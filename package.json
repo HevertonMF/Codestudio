@@ -9,5 +9,8 @@
   "devDependencies": {
     "wrangler": "^4.163.0"
   },
-  "type": "module"
+  "type": "module",
+  "allowScripts": {
+    "workerd@1.20261116.1": true
+  }
 }

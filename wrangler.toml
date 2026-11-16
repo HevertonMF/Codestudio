@@ -18,3 +18,26 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 12
   period = 60
+
+# Banco de dados das contas e do progresso
+[[d1_databases]]
+binding = "DB"
+database_name = "treino-entrevista-db"
+database_id = "819ff4b4-edcf-45b7-b8e2-eebd82e3f125"
+migrations_dir = "migrations"
+
+# No máximo 10 tentativas de login/cadastro por minuto por IP
+[[ratelimits]]
+name = "LIMITE_LOGIN"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+# No máximo 5 tentativas de login por minuto para o mesmo e-mail
+[[ratelimits]]
+name = "LIMITE_EMAIL"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 5
+  period = 60

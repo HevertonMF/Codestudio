@@ -123,12 +123,189 @@ async function entrevistador(request, env) {
   return json({ resposta });
 }
 
+// ---------------------------------------------------------------------------
+// Contas (e-mail e senha) e progresso no D1
+// Senha: PBKDF2-SHA256 com sal aleatório (100.000 iterações, o máximo aceito no Workers).
+// Sessão: token aleatório no cookie HttpOnly; no banco fica só o SHA-256 do token.
+// ---------------------------------------------------------------------------
+const ITERACOES = 100000;
+const SESSAO_SEG = 30 * 24 * 3600;
+const MAX_PROGRESSO = 300000;   // caracteres do JSON de progresso
+const COOKIE = "sessao";
+const enc = new TextEncoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const agora = () => Math.floor(Date.now() / 1000);
+
+async function pbkdf2(senha, sal, iteracoes) {
+  const chave = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sal, iterations: iteracoes }, chave, 256));
+}
+async function sha256(texto) { return b64(await crypto.subtle.digest("SHA-256", enc.encode(texto))); }
+function iguais(a, b) {  // comparação em tempo constante
+  if (a.length !== b.length) return false;
+  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function lerCookie(request, nome) {
+  const m = (request.headers.get("Cookie") || "").match(new RegExp("(?:^|;\\s*)" + nome + "=([^;]+)"));
+  return m ? m[1] : null;
+}
+function cookieSessao(token, maxAge) {
+  return `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+function comCookie(resp, cookie) { resp.headers.append("Set-Cookie", cookie); return resp; }
+
+async function lerJson(request, limite) {
+  const bruto = await request.text();
+  if (bruto.length > limite) return { erro: json({ erro: "grande" }, 413) };
+  try { const v = JSON.parse(bruto); if (v && typeof v === "object") return { valor: v }; } catch {}
+  return { erro: json({ erro: "json" }, 400) };
+}
+
+async function limitar(env, nome, chave) {
+  if (!env[nome]) return true;
+  const { success } = await env[nome].limit({ key: chave });
+  return success;
+}
+
+async function criarSessao(env, usuarioId) {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.DB.prepare("DELETE FROM sessoes WHERE usuario_id = ? AND expira_em <= ?").bind(usuarioId, agora()).run();
+  await env.DB.prepare("INSERT INTO sessoes (token_hash, usuario_id, expira_em) VALUES (?, ?, ?)")
+    .bind(await sha256(token), usuarioId, agora() + SESSAO_SEG).run();
+  return token;
+}
+
+async function usuarioDaSessao(request, env) {
+  const token = lerCookie(request, COOKIE);
+  if (!token || token.length > 100) return null;
+  return env.DB.prepare("SELECT u.id, u.email FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = ? AND s.expira_em > ?")
+    .bind(await sha256(token), agora()).first();
+}
+
+function validarCredenciais(c) {
+  const email = String(c.email ?? "").trim().toLowerCase();
+  const senha = String(c.senha ?? "");
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: "email_invalido" };
+  if (senha.length < 8 || senha.length > 200) return { erro: "senha_curta" };
+  return { email, senha };
+}
+
+async function cadastro(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "anon";
+  if (!(await limitar(env, "LIMITE_LOGIN", "ip:" + ip))) return json({ erro: "limite" }, 429);
+  const { valor, erro } = await lerJson(request, 2000); if (erro) return erro;
+  const c = validarCredenciais(valor); if (c.erro) return json({ erro: c.erro }, 400);
+  const existe = await env.DB.prepare("SELECT 1 FROM usuarios WHERE email = ?").bind(c.email).first();
+  if (existe) return json({ erro: "email_em_uso" }, 409);
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(c.senha, sal, ITERACOES);
+  let r;
+  try {
+    r = await env.DB.prepare("INSERT INTO usuarios (email, senha_hash, sal, iteracoes, criado_em) VALUES (?, ?, ?, ?, ?)")
+      .bind(c.email, hash, b64(sal), ITERACOES, agora()).run();
+  } catch { return json({ erro: "email_em_uso" }, 409); }   // corrida entre dois cadastros iguais
+  const token = await criarSessao(env, r.meta.last_row_id);
+  return comCookie(json({ email: c.email, progresso: null }), cookieSessao(token, SESSAO_SEG));
+}
+
+const SAL_FALSO = new Uint8Array(16);
+async function entrar(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "anon";
+  if (!(await limitar(env, "LIMITE_LOGIN", "ip:" + ip))) return json({ erro: "limite" }, 429);
+  const { valor, erro } = await lerJson(request, 2000); if (erro) return erro;
+  const c = validarCredenciais(valor); if (c.erro) return json({ erro: "credenciais" }, 401);
+  // além do limite por IP, no máximo 5 tentativas por minuto para o mesmo e-mail (força bruta distribuída)
+  if (!(await limitar(env, "LIMITE_EMAIL", "email:" + (await sha256(c.email))))) return json({ erro: "limite" }, 429);
+  const u = await env.DB.prepare("SELECT id, email, senha_hash, sal, iteracoes FROM usuarios WHERE email = ?").bind(c.email).first();
+  // Mesmo sem usuário calcula um hash, para o tempo de resposta não revelar quais e-mails existem
+  const hash = await pbkdf2(c.senha, u ? deB64(u.sal) : SAL_FALSO, u ? u.iteracoes : ITERACOES);
+  if (!u || !iguais(hash, u.senha_hash)) return json({ erro: "credenciais" }, 401);
+  const token = await criarSessao(env, u.id);
+  const p = await env.DB.prepare("SELECT dados FROM progresso WHERE usuario_id = ?").bind(u.id).first();
+  return comCookie(json({ email: u.email, progresso: p ? JSON.parse(p.dados) : null }), cookieSessao(token, SESSAO_SEG));
+}
+
+async function sair(request, env) {
+  const token = lerCookie(request, COOKIE);
+  if (token && token.length <= 100) await env.DB.prepare("DELETE FROM sessoes WHERE token_hash = ?").bind(await sha256(token)).run();
+  return comCookie(json({ ok: true }), cookieSessao("", 0));
+}
+
+async function eu(request, env) {
+  const u = await usuarioDaSessao(request, env);
+  if (!u) return json({ email: null });
+  const p = await env.DB.prepare("SELECT dados FROM progresso WHERE usuario_id = ?").bind(u.id).first();
+  return json({ email: u.email, progresso: p ? JSON.parse(p.dados) : null });
+}
+
+// Junta o progresso que chegou (a) com o guardado (b) sem perder nada; mesma regra do navegador.
+// Assim duas abas ou dois aparelhos salvando ao mesmo tempo não apagam o trabalho um do outro.
+const obj = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+const lista = v => (Array.isArray(v) ? v : []);
+function juntarProgresso(a, b) {
+  a = obj(a); b = obj(b);
+  const r = { ...b, ...a, problemas: { ...obj(b.problemas) }, comport: { ...obj(b.comport) } };
+  for (const [k, x0] of Object.entries(obj(a.problemas))) {
+    const x = obj(x0), y = r.problemas[k] ? obj(r.problemas[k]) : null;
+    if (!y) { r.problemas[k] = x; continue; }
+    const tempos = [x.melhor_tempo_seg, y.melhor_tempo_seg].filter(v => typeof v === "number");
+    r.problemas[k] = { resolvido: !!(x.resolvido || y.resolvido), tentativas: Math.max(+x.tentativas || 0, +y.tentativas || 0),
+      dicas: Math.max(+x.dicas || 0, +y.dicas || 0), desistiu: !!(x.desistiu || y.desistiu),
+      melhor_tempo_seg: tempos.length ? Math.min(...tempos) : null, codigo: String(x.codigo || y.codigo || "") };
+  }
+  for (const [k, x0] of Object.entries(obj(a.comport))) {
+    const x = obj(x0), y = r.comport[k] ? obj(r.comport[k]) : null;
+    r.comport[k] = !y ? x : { praticada: !!(x.praticada || y.praticada), resposta: String(x.resposta || y.resposta || "") };
+  }
+  const qa = obj(a.quiz), qb = obj(b.quiz);
+  r.quiz = { respondidas: Math.max(+qa.respondidas || 0, +qb.respondidas || 0), acertos: Math.max(+qa.acertos || 0, +qb.acertos || 0) };
+  const vistos = new Set(), sims = [];
+  for (const x of [...lista(a.simulados), ...lista(b.simulados)]) { const c = JSON.stringify(x); if (!vistos.has(c)) { vistos.add(c); sims.push(x); } }
+  r.simulados = sims.sort((p, q) => String(obj(q).data || "").localeCompare(String(obj(p).data || ""))).slice(0, 10);
+  r.dias = [...new Set([...lista(b.dias), ...lista(a.dias)].map(String))].sort().slice(-60);
+  return r;
+}
+
+async function salvarProgresso(request, env) {
+  const u = await usuarioDaSessao(request, env);
+  if (!u) return json({ erro: "sessao" }, 401);
+  const { valor, erro } = await lerJson(request, MAX_PROGRESSO); if (erro) return erro;
+  if (!valor.progresso || typeof valor.progresso !== "object" || Array.isArray(valor.progresso)) return json({ erro: "json" }, 400);
+  let final = valor.progresso;
+  if (valor.substituir !== true) {   // "Zerar progresso" manda substituir: true; o resto sempre junta
+    const atual = await env.DB.prepare("SELECT dados FROM progresso WHERE usuario_id = ?").bind(u.id).first();
+    if (atual) final = juntarProgresso(valor.progresso, JSON.parse(atual.dados));
+  }
+  const dados = JSON.stringify(final);
+  if (dados.length > MAX_PROGRESSO) return json({ erro: "grande" }, 413);
+  await env.DB.prepare("INSERT INTO progresso (usuario_id, dados, atualizado_em) VALUES (?, ?, ?) ON CONFLICT(usuario_id) DO UPDATE SET dados = excluded.dados, atualizado_em = excluded.atualizado_em")
+    .bind(u.id, dados, agora()).run();
+  return json({ ok: true, progresso: final });
+}
+
+const ROTAS = {
+  "POST /api/entrevistador": entrevistador,
+  "POST /api/cadastro": cadastro,
+  "POST /api/entrar": entrar,
+  "POST /api/sair": sair,
+  "GET /api/eu": eu,
+  "PUT /api/progresso": salvarProgresso,
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/entrevistador") {
-      if (request.method !== "POST") return json({ erro: "metodo" }, 405);
-      return entrevistador(request, env);
+    if (url.pathname.startsWith("/api/")) {
+      const rota = ROTAS[`${request.method} ${url.pathname}`];
+      if (!rota) return json({ erro: "rota" }, 404);
+      // pedidos que mudam algo só podem vir do próprio site
+      const origem = request.headers.get("Origin");
+      if (request.method !== "GET" && origem !== url.origin) return json({ erro: "origem" }, 403);
+      try { return await rota(request, env); }
+      catch (e) { console.log("erro em", url.pathname, String(e).slice(0, 300)); return json({ erro: "interno" }, 500); }
     }
     return env.ASSETS.fetch(request);
   },
