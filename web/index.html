@@ -299,7 +299,7 @@ json.dumps(_res)
             if (syncTimer) await enviarProgresso();
             let ok = false; try { ok = (await fetch("/api/sair", { method:"POST" })).ok; } catch (_) {}
             if (!ok) { $("#syncEstado").textContent = t("⚠ Não foi possível sair agora (sem conexão?). Tente de novo antes de deixar este computador."); return; }
-            conta = null; syncEstado = ""; progress = progressoVazio(); saveLocal();  // não deixa o progresso da conta neste navegador
+            conta = null; syncEstado = ""; contaAba = "entrar"; progress = progressoVazio(); saveLocal();  // não deixa o progresso da conta neste navegador
             d.close(); atualizarConta(); selectedProblem = null; ws = {}; redesenhar();
           };
         } else {
@@ -324,7 +324,7 @@ json.dumps(_res)
             try { r = await fetch(nova ? "/api/cadastro" : "/api/entrar", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ email:f.email.value, senha:f.senha.value }) }); dados = await r.json(); } catch (_) {}
             btn.disabled = false;
             if (r && r.ok && dados.email) {
-              conta = dados.email; progress = juntar(progress, dados.progresso); saveLocal(); f.senha.value = "";
+              conta = dados.email; contaAba = "entrar"; progress = juntar(progress, dados.progresso); saveLocal(); f.senha.value = "";
               await enviarProgresso(); d.close(); redesenhar(); return;
             }
             err.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
