@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treino Entrevista</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+  <style>
+    :root {
+      --bg: #0b1020; --surface: #131a2f; --surface-2: #1b2541; --text: #eef2ff;
+      --muted: #a7b2ce; --line: #2a3658; --primary: #7c6cff; --primary-2: #9b8cff;
+      --green: #36d399; --red: #fb7185; --yellow: #fbbf24; --blue: #60a5fa;
+      --shadow: 0 18px 55px rgba(0,0,0,.25);
+    }
+    [data-theme="light"] {
+      --bg: #f4f6fb; --surface: #fff; --surface-2: #eef2ff; --text: #172033;
+      --muted: #5c6982; --line: #d9e0ef; --primary: #6254d8; --primary-2: #6254d8;
+      --green: #087443; --red: #c22944; --yellow: #805000; --blue: #2563eb;
+      --shadow: 0 16px 45px rgba(43,54,90,.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: Inter, sans-serif; }
+    button, select { font: inherit; }
+    button { cursor: pointer; border: 0; }
+    button:focus-visible, select:focus-visible, .nav-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+    #app { min-height: 100vh; display: grid; grid-template-columns: 255px 1fr; }
+    aside { border-right: 1px solid var(--line); padding: 25px 16px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+    .brand { display:flex; gap:11px; align-items:center; font-size:18px; font-weight:800; padding: 0 10px 26px; }
+    .brand-mark { width:35px; height:35px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg,var(--primary),#21c8ff); box-shadow:0 8px 20px #6354d844; }
+    .nav-btn { display:flex; gap:12px; width:100%; text-align:left; padding:12px 13px; margin:4px 0; border-radius:10px; color:var(--muted); background:transparent; font-weight:600; }
+    .nav-btn:hover, .nav-btn.active { background:var(--surface-2); color:var(--text); }
+    .nav-btn.active { color:#fff; background:linear-gradient(100deg,var(--primary),#5c8cff); }
+    [data-theme="light"] .nav-btn.active { color:white; }
+    .theme-btn { margin:25px 8px 0; color:var(--muted); background:transparent; }
+    .lang-btn { display:block; margin-top:12px; } .lang-short { display:none; }
+    main { min-width:0; padding: 40px clamp(24px,4vw,64px); max-width: 1600px; width:100%; margin:auto; }
+    .view { display:none; animation:fade .25s ease; } .view.active { display:block; }
+    @keyframes fade { from { opacity:0; transform:translateY(5px) } to { opacity:1; transform:none } }
+    h1,h2,h3,p { margin-top:0; } h1 { font-size:clamp(28px,4vw,40px); line-height:1.15; letter-spacing:-.03em; margin-bottom:10px; } h2 { font-size:22px; line-height:1.25; letter-spacing:-.015em; } h3 { font-size:16px; line-height:1.35; }
+    .muted { color:var(--muted); } .topline, .between { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+    .grid { display:grid; gap:16px; } .stats { grid-template-columns:repeat(4,minmax(130px,1fr)); margin:25px 0; }
+    .stat-value { font-size:28px; font-weight:800; margin-top:7px; }.stat-label { color:var(--muted); font-size:13px; }
+    .mode-grid { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); margin-top:22px; }
+    .mode { min-height:185px; text-align:left; color:var(--text); background:linear-gradient(145deg,var(--surface),var(--surface-2)); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 8px 22px rgba(0,0,0,.10); transition:.18s transform,.18s border-color,.18s box-shadow; }
+    .mode:hover { transform:translateY(-4px); border-color:var(--primary); box-shadow:0 14px 30px rgba(92,140,255,.18); }.mode-icon { font-size:28px; }.mode h2 { margin:16px 0 8px; }
+    .progress-row { display:grid; grid-template-columns:82px 1fr 35px; align-items:center; gap:10px; margin:14px 0; color:var(--muted); font-size:13px; }
+    .bar { height:9px; border-radius:99px; overflow:hidden; background:var(--surface-2); }.bar > i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--primary),#21c8ff); }
+    .streak { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }.day { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; background:var(--surface-2); color:var(--muted); font-size:11px; }.day.on { background:#36d39929; color:var(--green); border:1px solid #36d39955; }
+    .filters { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }.filter { min-height:44px; padding:8px 13px; color:var(--muted); background:var(--surface); border:1px solid var(--line); border-radius:999px; }.filter.active { background:var(--primary); border-color:var(--primary); color:white; }
+    .problem-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:13px; }.problem-card { text-align:left; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; transition:.18s; }.problem-card:hover { border-color:var(--primary); transform:translateY(-2px); }.pill { font-size:11px; font-weight:700; padding:4px 8px; border-radius:999px; background:var(--surface-2); color:var(--muted); }.easy { color:var(--green); }.medium { color:var(--yellow); }.hard { color:var(--red); }
+    .problem-workspace { display:grid; grid-template-columns:minmax(280px,.88fr) minmax(380px,1.12fr); gap:20px; }.problem-workspace > *, .view, .card { min-width:0; }.statement { line-height:1.65; }.example, pre { white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; font:13px/1.55 "JetBrains Mono",monospace; }
+    .hint { padding:12px; margin-top:9px; border-left:3px solid var(--yellow); background:#fbbf2412; color:var(--muted); border-radius:0 9px 9px 0; }.hidden { display:none !important; }
+    .editor-wrap { overflow:hidden; border:1px solid var(--line); border-radius:12px; }.editor-wrap:focus-within { outline:3px solid var(--yellow); outline-offset:3px; }.CodeMirror { height:350px; font:14px/1.55 "JetBrains Mono",monospace; }.actions { display:flex; flex-wrap:wrap; gap:9px; margin:13px 0; }
+    .btn { min-height:44px; padding:10px 15px; border-radius:10px; font-weight:700; background:var(--surface-2); color:var(--text); border:1px solid var(--line); transition:transform .15s,filter .15s,border-color .15s; }.btn:hover:not(:disabled) { filter:brightness(1.12); transform:translateY(-1px); }.btn:disabled { opacity:.55; cursor:not-allowed; }.btn.primary { color:white; background:linear-gradient(135deg,var(--primary),#5c8cff); border-color:var(--primary); }.btn.danger { color:#fff; background:#dc3f5a; border-color:#dc3f5a; }.btn.ghost { color:var(--muted); background:transparent; }
+    .timer { color:var(--yellow); font:600 16px "JetBrains Mono",monospace; padding:8px 11px; background:#fbbf2412; border-radius:8px; }.results { margin-top:20px; }.test { display:grid; grid-template-columns:28px 1fr; gap:10px; border:1px solid var(--line); border-left:4px solid var(--line); padding:13px; margin:8px 0; border-radius:10px; }.test.ok { border-color:#36d39977; border-left-color:var(--green); background:#36d3990b; }.test.no { border-color:#fb718577; border-left-color:var(--red); background:#fb71850b; }.test .ico { font-size:18px; }.test-data { font:12px/1.5 "JetBrains Mono",monospace; color:var(--muted); overflow-wrap:anywhere; }.test-data strong { color:var(--text); }
+    .sim-nav { display:flex; gap:8px; margin:18px 0; }.sim-nav button { flex:1; padding:11px; border-radius:9px; color:var(--muted); background:var(--surface); border:1px solid var(--line); }.sim-nav button.active { color:white; background:var(--primary); border-color:var(--primary); }
+    .quiz-box { max-width:760px; }.question-count { color:var(--primary-2); font-weight:700; }.options { display:grid; gap:10px; margin:21px 0; }.option { text-align:left; padding:15px; border:1px solid var(--line); color:var(--text); background:var(--surface-2); border-radius:10px; }.option:not(:disabled):hover { border-color:var(--primary); }.option.correct { border-color:var(--green); background:#36d39920; }.option.wrong { border-color:var(--red); background:#fb718520; }.feedback { padding:14px; border-radius:10px; background:var(--surface-2); line-height:1.5; }
+    table { width:100%; border-collapse:collapse; } th,td { padding:12px; text-align:left; border-bottom:1px solid var(--line); font-size:13px; } th { color:var(--muted); }
+    dialog { color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:14px; max-width:430px; box-shadow:var(--shadow); }.dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:20px; }
+    .star { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }.star > div { background:var(--surface-2); border-radius:10px; padding:12px; line-height:1.5; }.star b { display:block; color:var(--primary-2); font-size:12px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:4px; }
+    textarea.answer { width:100%; min-height:170px; resize:vertical; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font:15px/1.55 inherit; }textarea.answer:focus-visible { outline:3px solid var(--yellow); outline-offset:3px; }
+    .tips { padding-left:20px; line-height:1.6; margin:8px 0 14px; }.tips li { margin:4px 0; }.model { border-left:4px solid var(--primary); background:var(--surface-2); padding:14px; border-radius:0 10px 10px 0; line-height:1.65; white-space:pre-wrap; }
+    .ia-box:not(:empty) { margin-top:20px; }
+    .chat { display:flex; flex-direction:column; gap:10px; max-height:440px; overflow-y:auto; padding:4px 2px; margin:14px 0; }
+    .msg { max-width:85%; padding:11px 14px; border-radius:14px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .msg.ia { align-self:flex-start; background:var(--surface-2); border-bottom-left-radius:4px; }
+    .msg.eu { align-self:flex-end; color:#fff; background:linear-gradient(135deg,var(--primary),#5c8cff); border-bottom-right-radius:4px; }
+    .msg.erro { border:1px solid var(--red); color:var(--red); background:transparent; }
+    .chat-form { display:flex; gap:9px; align-items:flex-end; } .chat-form textarea.answer { flex:1; min-height:64px; }
+    .btn.small { min-height:34px; padding:5px 11px; font-size:13px; margin-top:8px; }
+    #confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
+    @media(max-width:850px) { #app { grid-template-columns:1fr; } aside { display:flex; overflow:auto; align-items:center; padding:10px; border-right:0; border-bottom:1px solid var(--line); }.brand { padding:0 10px 0 0; white-space:nowrap; }.nav-btn { width:auto; white-space:nowrap; }.theme-btn { margin:0 0 0 auto; white-space:nowrap; } .lang-btn { margin:0 0 0 14px; } .lang-full { display:none; } .lang-short { display:inline; }.stats,.mode-grid { grid-template-columns:repeat(2,1fr); }.problem-workspace { grid-template-columns:minmax(0,1fr); } main { padding-top:24px; } }
+    aside nav { display:block; }
+    @media(max-width:850px) {
+      aside nav { display:flex; gap:4px; position:fixed; left:0; right:0; bottom:0; z-index:40; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line); }
+      aside .nav-btn { flex:1 1 0; min-width:0; min-height:48px; flex-direction:column; align-items:center; justify-content:center; margin:0; padding:6px 0; font-size:10.5px; line-height:1.2; gap:2px; white-space:nowrap; } aside .nav-btn .ni { font-size:17px; }
+      main { padding-bottom:90px; }
+    }
+    @media(max-width:600px) {
+      .stats,.mode-grid,.star { grid-template-columns:1fr; } .CodeMirror { height:280px; } .sim-nav { overflow-x:auto; padding-bottom:4px; } .sim-nav button { flex:0 0 150px; min-height:44px; }
+      aside nav { position:fixed; left:0; right:0; bottom:0; z-index:40; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line); }
+      aside .nav-btn { flex:1 1 0; min-width:0; min-height:48px; flex-direction:column; align-items:center; justify-content:center; margin:0; padding:6px 0; font-size:10.5px; line-height:1.2; gap:2px; white-space:nowrap; } aside .nav-btn .ni { font-size:17px; }
+      main { padding-bottom:90px; } .tema-rotulo { display:none; } aside .theme-btn { font-size:18px; padding:6px 8px; } .lang-btn { margin-left:6px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div id="app">
+    <aside>
+      <div class="brand"><span class="brand-mark">⌘</span> <span data-i18n="Treino Entrevista">Treino Entrevista</span></div>
+      <nav aria-label="Navegação principal" data-i18n-aria="Navegação principal">
+        <button class="nav-btn active" data-view="inicio"><span class="ni" aria-hidden="true">⌂</span><span data-i18n="Início">Início</span></button>
+        <button class="nav-btn" data-view="problemas"><span class="ni" aria-hidden="true">⌘</span><span data-i18n="Problemas">Problemas</span></button>
+        <button class="nav-btn" data-view="simulado"><span class="ni" aria-hidden="true">◷</span><span data-i18n="Simulado">Simulado</span></button>
+        <button class="nav-btn" data-view="quiz"><span class="ni" aria-hidden="true">✦</span><span data-i18n="Quiz">Quiz</span></button>
+        <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true">☺</span><span data-i18n="Soft skills">Soft skills</span></button>
+        <button class="nav-btn" data-view="progresso"><span class="ni" aria-hidden="true">▥</span><span data-i18n="Progresso">Progresso</span></button>
+      </nav>
+      <button class="theme-btn" id="themeBtn" aria-label="Alternar tema" data-i18n-aria="Alternar tema">☀ Tema claro</button>
+      <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><span aria-hidden="true">🌐</span> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
+    </aside>
+    <main>
+      <section class="view active" id="inicio"></section>
+      <section class="view" id="problemas"></section>
+      <section class="view" id="simulado"></section>
+      <section class="view" id="quiz"></section>
+      <section class="view" id="soft"></section>
+      <section class="view" id="progresso"></section>
+    </main>
+  </div>
+  <dialog id="confirmDialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+    <h2 id="dialogTitle" data-i18n="Confirmar ação">Confirmar ação</h2>
+    <p id="dialogText" class="muted"></p>
+    <div class="dialog-actions">
+      <button class="btn" id="dialogCancel" data-i18n="Cancelar">Cancelar</button>
+      <button class="btn danger" id="dialogConfirm" data-i18n="Confirmar">Confirmar</button>
+    </div>
+  </dialog>
+
+  <script type="text/plain" id="workerSrc">
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
+let py = null;
+self.onmessage = async (e) => {
+  const m = e.data;
+  try {
+    if (!py) py = await loadPyodide();
+    if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
+    py.globals.set("_codigo_usuario", m.code);
+    py.globals.set("_nome_funcao", m.name);
+    py.globals.set("_testes_json", JSON.stringify(m.tests));
+    const out = await py.runPythonAsync(m.runner);
+    self.postMessage({ id: m.id, ok: true, data: JSON.parse(out) });
+  } catch (err) {
+    self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) });
+  }
+};
+  </script>
+  <script type="text/plain" id="pyRunner">
+import sys, io, json, time, traceback
+_buf = io.StringIO()
+_antigo = sys.stdout
+sys.stdout = _buf
+_res = {"resultados": [], "erro_carregar": None}
+try:
+    _ns = {"__name__": "solucao"}
+    _f = None
+    try:
+        exec(compile(_codigo_usuario, "solucao.py", "exec"), _ns)
+        _f = _ns.get(_nome_funcao)
+        if not callable(_f):
+            _res["erro_carregar"] = f"NameError: a função '{_nome_funcao}' não foi encontrada no seu código (não mude o nome)."
+    except SyntaxError as e:
+        _res["erro_carregar"] = f"SyntaxError na linha {e.lineno}: {e.msg}"
+    except Exception as e:
+        _res["erro_carregar"] = f"{type(e).__name__}: {e}"
+    if _f is not None and not _res["erro_carregar"]:
+        def _norm(x):
+            return [_norm(v) for v in x] if isinstance(x, (list, tuple)) else x
+        for _args, _esp in json.loads(_testes_json):
+            _t = time.perf_counter()
+            try:
+                _obt = _f(*_args)
+                _ok = _norm(_obt) == _esp and isinstance(_obt, bool) == isinstance(_esp, bool)
+                _res["resultados"].append({"ok": _ok, "obtido": repr(_obt), "ms": round((time.perf_counter() - _t) * 1000, 2)})
+            except Exception as e:
+                _tb = [q for q in traceback.extract_tb(e.__traceback__) if q.filename == "solucao.py"]
+                _linha = f" (linha {_tb[-1].lineno})" if _tb else ""
+                _res["resultados"].append({"ok": False, "obtido": f"{type(e).__name__}: {e}{_linha}",
+                                           "ms": round((time.perf_counter() - _t) * 1000, 2)})
+finally:
+    sys.stdout = _antigo
+_res["stdout"] = _buf.getvalue()[:5000]
+json.dumps(_res)
+  </script>
+  <script src="dados.js"></script>
+  <script src="ui_es.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script>
+    (() => {
+      const D = window.DADOS || { problemas: [], perguntas: [] };
+      const $ = s => document.querySelector(s);
+      const $$ = s => [...document.querySelectorAll(s)];
+      const storageKey = "treino-entrevista-web-v1";
+      let progress = loadProgress(), editor, selectedProblem, problemStartedAt, problemTimer;
+      let activeFilter = "todos", sim, simResult = null, quiz, quizEndScore = null, worker, pending = new Map(), requestId = 0, ws = {};
+
+      // ---- Idioma: t() traduz textos da interface; tx() escolhe o campo do conteúdo (p.es.campo) ----
+      const UI_ES = window.UI_ES || {};
+      let lang = "pt";
+      try { if (localStorage.getItem("treino-idioma") === "es") lang = "es"; } catch (_) {}
+      function t(s, v) { let r = lang === "es" ? (UI_ES[s] ?? s) : s; if (v) r = r.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)); return r; }
+      function tx(o, k) { return lang === "es" && o.es && o.es[k] != null ? o.es[k] : o[k]; }
+      function applyStatic() {
+        document.documentElement.lang = lang === "es" ? "es" : "pt-BR";
+        document.title = t("Treino Entrevista");
+        $$("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+        $$("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
+        $("#langBtn .lang-full").textContent = lang === "es" ? "Português" : "Español";
+        $("#langBtn .lang-short").textContent = lang === "es" ? "PT" : "ES";
+        $("#langBtn").setAttribute("aria-label", lang === "es" ? "Mudar para português" : "Cambiar a español");
+      }
+      function setLang(l) {
+        lang = l; try { localStorage.setItem("treino-idioma", l); } catch (_) {}
+        applyStatic(); setTheme(document.documentElement.dataset.theme === "light");
+        const v = ($(".view.active") || {}).id || "inicio";
+        if (v === "quiz" && quiz) renderQuiz(); else if (v === "quiz" && quizEndScore != null) renderQuizEnd(quizEndScore); else if (v === "simulado" && !sim && !simResult) renderSimStart(); else switchView(v);
+      }
+
+      function loadProgress() {
+        const base = { problemas:{}, quiz:{respondidas:0,acertos:0}, simulados:[], dias:[], comport:{} };
+        try { return { ...base, ...JSON.parse(localStorage.getItem(storageKey) || "{}") }; } catch (_) { return base; }
+      }
+      function save() { try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch (_) {} }
+      function ps(p) { return progress.problemas[p.nome_funcao] ||= { resolvido:false,tentativas:0,dicas:0,desistiu:false,melhor_tempo_seg:null,codigo:"" }; }
+      function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
+      function fmt(v) { return typeof v === "string" ? '"' + v + '"' : JSON.stringify(v); }
+      function nivelClass(n) { return n === "fácil" ? "easy" : n === "médio" ? "medium" : "hard"; }
+      function shuffle(a) { return [...a].sort(() => Math.random() - .5); }
+      function time(sec) { sec=Math.max(0,Math.floor(sec)); return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`; }
+      function recordDay() { const d=new Date().toISOString().slice(0,10); if (!progress.dias.includes(d)) { progress.dias.push(d); progress.dias=progress.dias.slice(-60); save(); } }
+
+      function switchView(name) {
+        $$(".view").forEach(v => v.classList.toggle("active", v.id === name));
+        $$(".nav-btn").forEach(b => { const active = b.dataset.view === name; b.classList.toggle("active", active); b.toggleAttribute("aria-current", active); });
+        if (name === "inicio") renderHome();
+        if (name === "problemas") renderProblems();
+        if (name === "progresso") renderProgress();
+        if (name === "quiz" && !quiz) startQuiz();
+        if (name === "soft") renderSoft();
+        if (name === "simulado") { if (sim) renderSimProblem(); else if (simResult) renderSimEnd(); else if (!$("#simulado").innerHTML.trim()) renderSimStart(); }
+      }
+      $$(".nav-btn").forEach(b => { b.onclick = () => switchView(b.dataset.view); if (b.classList.contains("active")) b.setAttribute("aria-current", ""); });
+
+      function renderHome() {
+        const solved = D.problemas.filter(p=>ps(p).resolvido).length;
+        const today = new Date(), days=[], letras=t("D,S,T,Q,Q,S,S").split(",");
+        for(let i=6;i>=0;i--) { const d=new Date(today); d.setDate(today.getDate()-i); days.push(d.toISOString().slice(0,10)); }
+        const byLevel = ["fácil","médio","difícil"].map(n => {
+          const all=D.problemas.filter(p=>p.nivel===n), ok=all.filter(p=>ps(p).resolvido).length;
+          return `<div class="progress-row"><span class="${nivelClass(n)}">${t(n)}</span><div class="bar"><i style="width:${all.length ? ok/all.length*100 : 0}%"></i></div><b>${ok}/${all.length}</b></div>`;
+        }).join("");
+        $("#inicio").innerHTML = `
+          <div class="topline"><div><h1>${t("Olá, vamos praticar? 👋")}</h1><p class="muted">${t("Pequenos desafios agora. Mais segurança na entrevista depois.")}</p></div><span class="timer">${t("✓ {n} resolvidos",{n:solved})}</span></div>
+          <div class="grid stats">
+            <div class="card"><div class="stat-label">${t("Problemas resolvidos")}</div><div class="stat-value">${solved}</div></div>
+            <div class="card"><div class="stat-label">${t("Tentativas totais")}</div><div class="stat-value">${Object.values(progress.problemas).reduce((s,x)=>s+(x.tentativas||0),0)}</div></div>
+            <div class="card"><div class="stat-label">${t("Quiz: acertos")}</div><div class="stat-value">${progress.quiz.acertos}/${progress.quiz.respondidas}</div></div>
+            <div class="card"><div class="stat-label">${t("Simulados feitos")}</div><div class="stat-value">${progress.simulados.length}</div></div>
+          </div>
+          <div class="card"><div class="between"><h2>${t("Seu ritmo")}</h2><span class="muted">${t("últimos 7 dias")}</span></div><div class="streak">${days.map(d=>`<span class="day ${progress.dias.includes(d)?"on":""}">${letras[new Date(d+"T12:00:00").getDay()]}</span>`).join("")}</div><div style="margin-top:18px">${byLevel}</div></div>
+          <div class="mode-grid grid">
+            <button class="mode" data-go="problemas"><div class="mode-icon">⌘</div><h2>${t("Resolver problemas")}</h2><p class="muted">${t("Treine lógica, testes e explicação.")}</p></button>
+            <button class="mode" data-go="simulado"><div class="mode-icon">◷</div><h2>${t("Fazer simulado")}</h2><p class="muted">${t("45 minutos, três níveis, pressão real.")}</p></button>
+            <button class="mode" data-go="quiz"><div class="mode-icon">✦</div><h2>${t("Quiz teórico")}</h2><p class="muted">${t("Cinco perguntas para aquecer.")}</p></button>
+            <button class="mode" data-go="soft"><div class="mode-icon">☺</div><h2>${t("Comportamental")}</h2><p class="muted">${t("Histórias no método STAR, com resposta modelo.")}</p></button>
+          </div>`;
+        $$("[data-go]").forEach(b=>b.onclick=()=>switchView(b.dataset.go));
+      }
+
+      function renderProblems() {
+        if (selectedProblem) return renderWorkspace(selectedProblem, false);
+        const list = D.problemas.filter(p => activeFilter === "todos" || activeFilter === p.nivel || (activeFilter==="resolvidos"&&ps(p).resolvido) || (activeFilter==="desistiu"&&ps(p).desistiu));
+        $("#problemas").innerHTML = `<div class="topline"><div><h1>${t("Problemas")}</h1><p class="muted">${t("Escreva, teste e explique sua solução.")}</p></div></div>
+          <div class="filters">${[["todos","Todos"],["fácil","Fácil"],["médio","Médio"],["difícil","Difícil"],["resolvidos","✔ Resolvidos"],["desistiu","✘ Desistiu"]].map(([k,l])=>`<button class="filter ${activeFilter===k?"active":""}" data-filter="${k}">${t(l)}</button>`).join("")}</div>
+          <div class="problem-list">${list.map(p=>{const s=ps(p),n=s.tentativas||0;return `<button class="problem-card" data-problem="${p.nome_funcao}"><div class="between"><span class="pill ${nivelClass(p.nivel)}">${t(p.nivel)}</span><span>${s.resolvido?"✔":s.desistiu?"✘":""}</span></div><h2>${escapeHtml(tx(p,"titulo"))}</h2><p class="muted">${escapeHtml(p.assinatura)}</p><small class="muted">${t(n===1?"{n} tentativa":"{n} tentativas",{n})}</small></button>`}).join("") || `<p class='muted'>${t("Nenhum problema neste filtro. Escolha outro filtro acima ou volte para Todos.")}</p>`}</div>`;
+        $$("[data-filter]").forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;renderProblems()});
+        $$("[data-problem]").forEach(b=>{b.onclick=()=>{selectedProblem=D.problemas.find(p=>p.nome_funcao===b.dataset.problem);renderWorkspace(selectedProblem,false)}});
+      }
+
+      function renderWorkspace(p, isSim) {
+        clearInterval(problemTimer);
+        const s=ps(p), dicas=tx(p,"dicas"), blank=`${p.assinatura}\n    ${t("# sua solução aqui (não mude o nome)")}\n    ${t("# Ctrl+Enter executa os testes")}\n    pass\n`;
+        const saved=isSim ? (sim.codes[p.nome_funcao] ?? blank) : (s.codigo || blank);
+        const host = isSim ? $("#simulado") : $("#problemas"), h=sel=>host.querySelector(sel);
+        const startedAt = ws.p === p && ws.isSim === isSim && ws.startedAt ? ws.startedAt : Date.now();  // trocar idioma não zera o relógio
+        host.innerHTML = `${isSim ? simHeader() : `<button class="btn ghost" id="backProblems">${t("← Voltar aos problemas")}</button>`}
+          <div class="topline" style="margin:16px 0"><div><span class="pill ${nivelClass(p.nivel)}">${t(p.nivel)}</span><h1 style="margin:8px 0">${escapeHtml(tx(p,"titulo"))}</h1></div><span class="timer" id="problemTimer" title="${t("Tempo neste problema")}">${time((Date.now()-startedAt)/1000)}</span></div>
+          <div class="problem-workspace">
+            <article class="card statement"><h2>${t("Desafio")}</h2><p>${escapeHtml(tx(p,"enunciado"))}</p><h3>${t("Exemplo")}</h3><pre>${escapeHtml(p.nome_funcao+"("+p.testes[0][0].map(fmt).join(", ")+")")}\n→ ${escapeHtml(fmt(p.testes[0][1]))}</pre><p class="muted" style="font-size:13px">${t("{v} testes visíveis",{v:p.testes.length})}${(p.ocultos||[]).length?t(" + {o} ocultos",{o:p.ocultos.length}):""} · ${t("{d} dicas disponíveis",{d:dicas.length})}</p><div id="hints"></div></article>
+            <article><div class="editor-wrap"><textarea id="code" aria-label="${t("Editor de código")}">${escapeHtml(saved)}</textarea></div><div class="actions"><button class="btn primary" id="runBtn">${t("▶ Executar testes")} <small>(Ctrl+Enter)</small></button><button class="btn" id="hintBtn">${t("💡 Dica")}</button><button class="btn" id="solutionBtn">${t("Ver solução")}</button><button class="btn ghost" id="restoreBtn">${t("Restaurar código")}</button><button class="btn" id="iaBtn">🎤 ${t("Entrevistador IA")}</button></div><div id="runStatus" class="muted" aria-live="polite"></div></article>
+          </div><div id="iaBox" class="ia-box"></div><div id="results" class="results" aria-live="polite"></div>`;
+        const ed = CodeMirror.fromTextArea(h("#code"), { mode:"python", theme:"dracula", lineNumbers:true, indentUnit:4, indentWithTabs:false, matchBrackets:true,
+          extraKeys:{"Tab":cm=>cm.somethingSelected()?cm.indentSelection("add"):cm.replaceSelection("    ","end"),"Shift-Tab":cm=>cm.indentSelection("subtract"),"Ctrl-Enter":()=>runTests(p),"Cmd-Enter":()=>runTests(p)} });
+        editor = ed;
+        ws = { host, p, isSim, editor: ed, startedAt };
+        ed.on("change",()=>{ if(isSim){ if(sim) sim.codes[p.nome_funcao]=ed.getValue(); } else { s.codigo=ed.getValue(); save(); } });
+        setTimeout(()=>ed.refresh(),0);
+        const W=ws; problemTimer=setInterval(()=>{const el=h("#problemTimer"); if(el) el.textContent=time((Date.now()-W.startedAt)/1000);},1000);
+        if (!isSim) h("#backProblems").onclick=()=>{clearInterval(problemTimer);selectedProblem=null;ws={};renderProblems()};
+        h("#runBtn").onclick=()=>runTests(p);
+        let shown=0;
+        h("#hintBtn").onclick=()=>{ if(shown<dicas.length){ h("#hints").insertAdjacentHTML("beforeend",`<div class="hint">💡 <b>${t("Dica {n}:",{n:shown+1})}</b> ${escapeHtml(dicas[shown])}</div>`); shown++; s.dicas=(s.dicas||0)+1; save(); if(shown===dicas.length) h("#hintBtn").disabled=true; } };
+        h("#solutionBtn").onclick=()=>confirm(t("Ver solução?"), isSim?t("A solução será exibida, mas este problema não contará no resultado do simulado."):t("A solução será exibida e este problema será marcado como desistido. Você ainda poderá testá-la e estudá-la."), ()=>{ if(isSim) sim.gaveUp.add(p.nome_funcao); else { s.desistiu=true; save(); } h("#hints").insertAdjacentHTML("beforeend",`<h3 style="margin-top:18px">${t("Solução comentada")}</h3><pre>${escapeHtml(tx(p,"solucao"))}</pre>`); h("#solutionBtn").disabled=true; });
+        h("#iaBtn").onclick=()=>abrirEntrevistador(h("#iaBox"),"tecnico",()=>({titulo:tx(p,"titulo"),enunciado:tx(p,"enunciado"),codigo:ed.getValue(),testes:h("#runStatus").textContent}));
+        h("#restoreBtn").onclick=()=>confirm(t("Restaurar código?"), t("Seu código atual será substituído pela assinatura inicial."),()=>ed.setValue(blank));
+      }
+
+      // ---- Execução do Python (Pyodide num Web Worker; laço infinito -> terminate) ----
+      let pyReady=false, pyLoading=null;
+      function createWorker() {
+        if(worker) worker.terminate();
+        pyReady=false; pyLoading=null;
+        for(const q of pending.values()) q.resolve(null);
+        pending.clear();
+        worker=new Worker(URL.createObjectURL(new Blob([$("#workerSrc").textContent],{type:"text/javascript"})));
+        worker.onmessage=e=>{const q=pending.get(e.data.id);if(q){pending.delete(e.data.id);q.resolve(e.data);}};
+        worker.onerror=e=>{for(const q of pending.values()) q.resolve({ok:false,error:t("Falha no worker: ")+(e.message||t("erro desconhecido"))});pending.clear();};
+      }
+      function call(msg) {
+        if(!worker) createWorker();
+        return new Promise(resolve=>{const id=++requestId;pending.set(id,{resolve});worker.postMessage({...msg,id});});
+      }
+      function ensurePython() {
+        if(pyReady) return Promise.resolve({ok:true});
+        if(!pyLoading) pyLoading=call({type:"init"}).then(r=>{pyReady=!!(r&&r.ok);if(!pyReady)pyLoading=null;return r;});
+        return pyLoading;
+      }
+      function runnerSrc() {  // mensagens de erro do Python no idioma escolhido
+        const pt=["a função '{_nome_funcao}' não foi encontrada no seu código (não mude o nome).","SyntaxError na linha","(linha "];
+        return pt.reduce((src,s)=>src.split(s).join(t(s)),$("#pyRunner").textContent);
+      }
+      async function runTests(p) {
+        const W=ws, h=sel=>W.host.querySelector(sel), s=ps(p);
+        if(!W.editor || h("#runBtn").disabled) return;
+        s.tentativas=(s.tentativas||0)+1; recordDay(); save();
+        h("#runBtn").disabled=true;
+        if(!pyReady) h("#runStatus").textContent=t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
+        const init=await ensurePython();
+        if(!init||!init.ok){h("#runBtn").disabled=false;h("#runStatus").textContent=t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.");return;}
+        h("#runStatus").textContent=t("Executando testes...");
+        let estourou=false;
+        const timer=setTimeout(()=>{estourou=true;createWorker();ensurePython();h("#runBtn").disabled=false;h("#runStatus").textContent=t("⏱ Provável laço infinito: o Python foi reiniciado.");h("#results").innerHTML=`<div class="test no"><span class="ico">✘</span><div>${t("Os testes passaram de 8 segundos. Revise laços e recursões.")}</div></div>`;},8000);
+        const r=await call({type:"run",code:W.editor.getValue(),name:p.nome_funcao,tests:p.testes.concat(p.ocultos||[]),runner:runnerSrc()});
+        clearTimeout(timer);
+        if(estourou||!r) return;
+        h("#runBtn").disabled=false;
+        if(!r.ok){h("#runStatus").textContent=t("Erro ao executar.");h("#results").innerHTML=`<div class="test no"><span class="ico">✘</span><div><pre>${escapeHtml(r.error.split("\n").slice(-6).join("\n"))}</pre></div></div>`;return;}
+        const data=r.data, stdout=data.stdout?`<h3>${t("Saída de print()")}</h3><pre>${escapeHtml(data.stdout)}</pre>`:"";
+        if(data.erro_carregar){h("#runStatus").textContent=t("Seu código não carregou.");h("#results").innerHTML=`<div class="test no"><span class="ico">✘</span><div><strong>${t("Não consegui carregar sua solução")}</strong><div class="test-data">${escapeHtml(data.erro_carregar)}</div></div></div>${stdout}`;return;}
+        const ok=data.resultados.filter(x=>x.ok).length, all=ok===data.resultados.length, nv=p.testes.length, oc=data.resultados.slice(nv), okO=oc.filter(x=>x.ok).length, okV=ok-okO, falhO=oc.length-okO;
+        const L={entrada:t("Entrada:"),esperado:t("Esperado:"),obtido:t("Obtido:")};
+        h("#runStatus").textContent=all?(oc.length?t("Todos os testes passaram, inclusive os ocultos!"):t("Todos os testes passaram!")):okV===nv?t(falhO>1?"Os visíveis passaram, mas {n} ocultos falharam.":"Os visíveis passaram, mas 1 oculto falhou.",{n:falhO}):t("{ok} de {total} testes passaram.",{ok,total:data.resultados.length});
+        const hiddenHtml=oc.length?`<h3 style="margin-top:20px">${t("Testes ocultos")} · ${okO}/${oc.length}</h3>${oc.map((x,i)=>`<div class="test ${x.ok?"ok":"no"}"><span class="ico">${x.ok?"✓":"✘"}</span><div><strong>${t(x.ok?"Teste oculto {n} passou":"Teste oculto {n} falhou",{n:i+1})}</strong> <span class="muted">(${x.ms} ms)</span>${x.ok?"":`<div class="test-data">${t("Entrada escondida, como numa prova real. Pense em casos de borda: vazio, um elemento, repetidos, negativos, valores grandes.")}<br><button class="btn ghost small" data-reveal="${i}">${t("Revelar entrada (conta como dica)")}</button></div>`}</div></div>`).join("")}`:"";
+        h("#results").innerHTML=`<h2>${t("Resultados")} · ${ok}/${data.resultados.length}</h2>${data.resultados.slice(0,nv).map((x,i)=>`<div class="test ${x.ok?"ok":"no"}"><span class="ico">${x.ok?"✓":"✘"}</span><div><strong>${t(x.ok?"Teste {n} passou":"Teste {n} falhou",{n:i+1})}</strong> <span class="muted">(${x.ms} ms)</span><div class="test-data">${L.entrada} ${escapeHtml(p.nome_funcao+"("+p.testes[i][0].map(fmt).join(", ")+")")}<br>${L.esperado} <strong>${escapeHtml(fmt(p.testes[i][1]))}</strong><br>${L.obtido} <strong>${escapeHtml(x.obtido)}</strong></div></div></div>`).join("")}${hiddenHtml}${stdout}`;
+        W.host.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=()=>{const i=+b.dataset.reveal,c=p.ocultos[i];s.dicas=(s.dicas||0)+1;save();b.parentElement.innerHTML=`${L.entrada} ${escapeHtml(p.nome_funcao+"("+c[0].map(fmt).join(", ")+")")}<br>${L.esperado} <strong>${escapeHtml(fmt(c[1]))}</strong><br>${L.obtido} <strong>${escapeHtml(oc[i].obtido)}</strong>`;});
+        if(!all) return;
+        const elapsed=Math.floor((Date.now()-W.startedAt)/1000);
+        if(W.isSim){ if(sim&&!sim.gaveUp.has(p.nome_funcao)) sim.completed.add(p.nome_funcao); }
+        else if(!s.desistiu){s.resolvido=true;s.melhor_tempo_seg=s.melhor_tempo_seg==null?elapsed:Math.min(s.melhor_tempo_seg,elapsed);}
+        save();
+        const valeu=W.isSim?!(sim&&sim.gaveUp.has(p.nome_funcao)):!s.desistiu;
+        if(valeu) celebrate();
+        const pend=W.isSim?[]:D.problemas.filter(q=>q!==p&&!ps(q).resolvido&&!ps(q).desistiu), prox=pend.find(q=>q.nivel===p.nivel)||pend[0];
+        const proxBtn=W.isSim?"":`<div class="actions" style="margin-bottom:0"><button class="btn primary" id="nextProblem">${prox?t("Próximo: {titulo} →",{titulo:escapeHtml(tx(prox,"titulo"))}):t("Ver todos os problemas")}</button></div>`;
+        h("#results").insertAdjacentHTML("afterbegin",`<div class="feedback" style="border:1px solid var(--green)">${valeu?t("🎉 Resolvido em {tempo}! Agora explique em voz alta a complexidade de tempo e espaço da sua solução.",{tempo:time(elapsed)}):t("✓ Passou, mas não conta como resolvido porque você viu a solução. Tente de novo outro dia sem olhar!")}${proxBtn}</div>`);
+        if(!W.isSim) h("#nextProblem").onclick=()=>{clearInterval(problemTimer);ws={};if(prox){selectedProblem=prox;renderWorkspace(prox,false);scrollTo(0,0);}else{selectedProblem=null;renderProblems();}};
+        if(W.isSim&&sim) $$("[data-sim]").forEach(b=>{const q=sim.problems[+b.dataset.sim];b.textContent=`${+b.dataset.sim+1}. ${tx(q,"titulo")} ${sim.completed.has(q.nome_funcao)?"✓":""}`});
+      }
+
+      function renderSimStart() {
+        $("#simulado").innerHTML=`<div class="card" style="max-width:720px"><h1>${t("Simulado de entrevista")}</h1><p class="muted">${t("Você terá 45 minutos para resolver três problemas: um fácil, um médio e um difícil. Execute os testes para marcar um problema como resolvido; você pode alternar entre eles, mas o cronômetro continua correndo.")}</p><div class="grid stats"><div class="card"><div class="stat-label">${t("Problemas")}</div><div class="stat-value">3</div></div><div class="card"><div class="stat-label">${t("Duração")}</div><div class="stat-value">45 min</div></div><div class="card"><div class="stat-label">${t("Níveis")}</div><div class="stat-value">3</div></div><div class="card"><div class="stat-label">${t("Pressão")}</div><div class="stat-value">${t("real")}</div></div></div><button class="btn primary" id="startSim">${t("Começar simulado")}</button></div>`;
+        $("#startSim").onclick=startSim;
+      }
+      function startSim() {
+        const pick=n=>shuffle(D.problemas.filter(p=>p.nivel===n))[0];
+        simResult=null;
+        sim={problems:["fácil","médio","difícil"].map(pick),index:0,end:Date.now()+45*60*1000,completed:new Set(),gaveUp:new Set(),codes:{},interval:null};
+        sim.interval=setInterval(()=>{if(!sim)return;const rem=Math.max(0,sim.end-Date.now());const el=$("#simTimer");if(el)el.textContent=time(rem/1000);if(!rem)finishSim()},1000);
+        renderSimProblem();
+      }
+      function simHeader() {
+        return `<div class="topline"><div><button class="btn danger" id="endSim">${t("Encerrar simulado")}</button></div><span class="timer">⏱ <span id="simTimer">${time((sim.end-Date.now())/1000)}</span></span></div><div class="sim-nav">${sim.problems.map((p,i)=>`<button class="${i===sim.index?"active":""}" data-sim="${i}">${i+1}. ${escapeHtml(tx(p,"titulo"))} ${sim.completed.has(p.nome_funcao)?"✓":""}</button>`).join("")}</div>`;
+      }
+      function renderSimProblem() {
+        renderWorkspace(sim.problems[sim.index],true);
+        $$("[data-sim]").forEach(b=>b.onclick=()=>{sim.index=+b.dataset.sim;renderSimProblem()});
+        $("#endSim").onclick=()=>confirm(t("Encerrar simulado?"), t("O resultado será salvo no seu histórico."),finishSim);
+      }
+      function finishSim() {
+        if(!sim)return; clearInterval(sim.interval); clearInterval(problemTimer); ws={};
+        const total=sim.problems.length, ok=sim.completed.size, mins=Math.max(0,Math.round((45*60-(sim.end-Date.now())/1000)/60));
+        progress.simulados.unshift({data:new Date().toISOString().slice(0,10),acertos:ok,total,tempo:mins});progress.simulados=progress.simulados.slice(0,10);save();sim=null;
+        simResult={ok,total,mins}; renderSimEnd();
+      }
+      function renderSimEnd() {
+        const {ok,total,mins}=simResult;
+        const evaluation=ok===3?t("Excelente desempenho: você resolveu todos os desafios."):ok===2?t("Bom desempenho: revise o problema pendente e tente explicar suas escolhas."):ok===1?t("Continue praticando: foque em estruturar a solução antes de codar."):t("Use este resultado como diagnóstico: comece pelo fácil e evolua com consistência.");
+        $("#simulado").innerHTML=`<div class="card" style="max-width:700px"><h1>${t("Simulado encerrado")}</h1><div class="grid stats"><div class="card"><div class="stat-label">${t("Nota")}</div><div class="stat-value">${ok}/${total}</div></div><div class="card"><div class="stat-label">${t("Tempo usado")}</div><div class="stat-value">${mins} min</div></div></div><h2>${t("Avaliação")}</h2><p class="muted">${evaluation}</p><button class="btn primary" id="newSim">${t("Novo simulado")}</button></div>`;
+        $("#newSim").onclick=()=>{simResult=null;renderSimStart()};
+      }
+      function dataLocal(d) {  // datas antigas já vinham formatadas em pt-BR; as novas são AAAA-MM-DD
+        return /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d+"T12:00:00").toLocaleDateString(lang==="es"?"es-ES":"pt-BR") : d;
+      }
+
+      function startQuiz() {
+        quizEndScore=null;quiz={questions:shuffle(D.perguntas).slice(0,5),index:0,score:0,answered:false,choice:null};
+        renderQuiz();
+      }
+      function renderQuiz() {
+        const q=quiz.questions[quiz.index];
+        if(!q){progress.quiz.respondidas+=5;progress.quiz.acertos+=quiz.score;save();const sc=quiz.score;quiz=null;quizEndScore=sc;renderQuizEnd(sc);return;}
+        $("#quiz").innerHTML=`<div class="card quiz-box"><div class="question-count">${t("PERGUNTA {n} DE 5",{n:quiz.index+1})}</div><h1 style="margin-top:14px">${escapeHtml(tx(q,"pergunta"))}</h1><div class="options">${tx(q,"opcoes").map((o,i)=>`<button class="option" data-option="${i}"><b>${"ABCD"[i]}.</b> ${escapeHtml(o)}</button>`).join("")}</div><div id="quizFeedback"></div><button class="btn primary hidden" id="nextQuestion">${quiz.index===4?t("Ver resultado"):t("Próxima pergunta →")}</button></div>`;
+        $$("[data-option]").forEach(b=>b.onclick=()=>answerQuiz(+b.dataset.option));
+        if(quiz.answered) paintAnswer();
+      }
+      function renderQuizEnd(sc) {
+        $("#quiz").innerHTML=`<div class="card quiz-box"><h1>${t("Quiz concluído! ✦")}</h1><div class="stat-value">${sc}/5</div><p class="muted">${sc>=4?t("Ótimo domínio teórico!"):t("Continue revisando: consistência vence.")}</p><button class="btn primary" id="againQuiz">${t("Fazer outro quiz")}</button></div>`;
+        $("#againQuiz").onclick=startQuiz;
+      }
+      function answerQuiz(i) {
+        if(quiz.answered)return;quiz.answered=true;quiz.choice=i;if(i===quiz.questions[quiz.index].resposta)quiz.score++;
+        paintAnswer();
+      }
+      function paintAnswer() {
+        const q=quiz.questions[quiz.index], i=quiz.choice, ok=i===q.resposta;
+        $$("[data-option]").forEach(b=>{b.disabled=true;const n=+b.dataset.option;if(n===q.resposta)b.classList.add("correct");else if(n===i)b.classList.add("wrong")});
+        $("#quizFeedback").innerHTML=`<div class="feedback">${ok?t("✓ Resposta correta!"):t("✘ Não foi dessa vez.")}<br><span class="muted">${escapeHtml(tx(q,"explicacao"))}</span></div>`;
+        $("#nextQuestion").classList.remove("hidden");$("#nextQuestion").onclick=()=>{quiz.index++;quiz.answered=false;quiz.choice=null;renderQuiz()};
+      }
+
+      // ---- Entrevistador IA (Groq, via Worker /api/entrevistador) ----
+      function abrirEntrevistador(box, tipo, contexto) {
+        if (box.dataset.aberto) { box.innerHTML = ""; delete box.dataset.aberto; return; }
+        box.dataset.aberto = "1";
+        const msgs = [];
+        box.innerHTML = `<div class="card"><div class="between"><h2>🎤 ${t("Entrevistador IA")}</h2><span class="muted" style="font-size:13px">${t("Groq · respostas geradas por IA, podem errar")}</span></div>
+          <div class="chat" aria-live="polite"></div>
+          <div class="chat-form"><textarea class="answer" rows="2" aria-label="${t("Sua resposta ao entrevistador")}" placeholder="${t("Responda como numa entrevista real... (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn primary" data-enviar>${t("Enviar")}</button></div>
+          <div class="actions"><button class="btn ghost" data-fim>${t("Encerrar e ver feedback")}</button></div></div>`;
+        const chat = box.querySelector(".chat"), ta = box.querySelector("textarea"), btn = box.querySelector("[data-enviar]"), fim = box.querySelector("[data-fim]");
+        const pinta = (el, txt) => { el.innerHTML = escapeHtml(txt).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); };
+        const add = (quem, txt) => { const d = document.createElement("div"); d.className = "msg " + quem; pinta(d, txt); chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d; };
+        const erros = {
+          limite: "Muitas mensagens seguidas. Espere um minuto e tente de novo.",
+          limite_groq: "A cota gratuita da IA acabou por agora. Tente mais tarde.",
+          sem_chave: "A chave da Groq ainda não foi configurada no Cloudflare.",
+        };
+        async function enviar(texto) {
+          if (btn.disabled) return;
+          if (texto) { msgs.push({ role: "user", content: texto }); add("eu", texto); }
+          btn.disabled = fim.disabled = true;
+          const espera = add("ia", "…");
+          let r = null, d = {};
+          try {
+            r = await fetch("/api/entrevistador", { method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ tipo, idioma: lang, contexto: contexto(), mensagens: msgs }) });
+            d = await r.json().catch(() => ({}));
+          } catch (_) {}
+          btn.disabled = fim.disabled = false;
+          if (r && r.ok && d.resposta) { msgs.push({ role: "assistant", content: d.resposta }); pinta(espera, d.resposta); }
+          else {
+            espera.classList.add("erro");
+            espera.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
+              ? t("O entrevistador IA só funciona na versão publicada (Cloudflare); rodando no computador com abrir_web.py ele não responde.")
+              : t(erros[d.erro] || "A IA não respondeu. Tente de novo.");
+            if (texto) { msgs.pop(); ta.value = texto; }
+          }
+          chat.scrollTop = chat.scrollHeight;
+        }
+        btn.onclick = () => { const v = ta.value.trim(); if (!v) return; ta.value = ""; enviar(v); };
+        ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); btn.click(); } };
+        fim.onclick = () => enviar(t("encerrar"));
+        enviar(null);
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      // ---- Entrevista comportamental (soft skills) ----
+      let softSel=null, softFilter="todas", softTimer, softStart=0;
+      function cs(q) { const c=progress.comport ||= {}; return c[q.pergunta] ||= { praticada:false, resposta:"" }; }
+      function cap(s) { return s ? s[0].toUpperCase()+s.slice(1) : s; }
+      function renderSoft() {
+        clearInterval(softTimer);
+        const C=D.comportamentais||[];
+        if (softSel) return renderSoftQuestion(softSel);
+        const cats=[...new Set(C.map(q=>q.categoria))], feitas=C.filter(q=>cs(q).praticada).length;
+        const catLabel=c=>cap(tx(C.find(q=>q.categoria===c),"categoria"));
+        const list=C.filter(q=>softFilter==="todas"||q.categoria===softFilter||(softFilter==="pendentes"&&!cs(q).praticada));
+        $("#soft").innerHTML=`<div class="topline"><div><h1>${t("Entrevista comportamental")}</h1><p class="muted">${t("Quase toda entrevista tem esta parte. Responda em voz alta antes de ver a resposta modelo.")}</p></div><span class="timer">${t("✓ {feitas}/{total} praticadas",{feitas,total:C.length})}</span></div>
+          <div class="card" style="margin-top:22px"><h2>${t("Método STAR")}</h2><p class="muted">${t("Para perguntas do tipo \"conte uma vez em que...\", organize a história em quatro partes e fale por 1 a 2 minutos.")}</p><div class="star"><div><b>${t("S · Situação")}</b>${t("O contexto, rápido: onde, quando, qual era o problema.")}</div><div><b>${t("T · Tarefa")}</b>${t("Qual era a <em>sua</em> responsabilidade ali.")}</div><div><b>${t("A · Ação")}</b>${t("O que você fez e por quê. É a maior parte da resposta.")}</div><div><b>${t("R · Resultado")}</b>${t("O que mudou, com números se possível, e o que você aprendeu.")}</div></div></div>
+          <div class="filters">${[["todas",t("Todas")],...cats.map(c=>[c,catLabel(c)]),["pendentes",t("Não praticadas")]].map(([k,l])=>`<button class="filter ${softFilter===k?"active":""}" data-sfilter="${escapeHtml(k)}">${escapeHtml(l)}</button>`).join("")}<button class="filter" id="softRandom">${t("🎲 Pergunta aleatória")}</button></div>
+          <div class="problem-list">${list.map(q=>`<button class="problem-card" data-soft="${C.indexOf(q)}"><div class="between"><span class="pill">${escapeHtml(tx(q,"categoria"))}</span><span>${cs(q).praticada?"✔":""}</span></div><h2 style="font-size:18px;margin-top:12px">${escapeHtml(tx(q,"pergunta"))}</h2></button>`).join("")||`<p class='muted'>${t("Nenhuma pergunta neste filtro. Escolha outro filtro acima.")}</p>`}</div>`;
+        $$("[data-sfilter]").forEach(b=>b.onclick=()=>{softFilter=b.dataset.sfilter;renderSoft()});
+        $$("[data-soft]").forEach(b=>b.onclick=()=>{softSel=C[+b.dataset.soft];softStart=0;renderSoft();scrollTo(0,0)});
+        $("#softRandom").onclick=()=>{const pend=C.filter(q=>!cs(q).praticada),pool=pend.length?pend:C;if(!pool.length)return;softSel=pool[Math.floor(Math.random()*pool.length)];softStart=0;renderSoft();scrollTo(0,0)};
+      }
+      function renderSoftQuestion(q) {
+        const C=D.comportamentais, st=cs(q), dicas=tx(q,"dicas");
+        if(!softStart) softStart=Date.now();
+        const inicio=softStart, praticadaTxt=()=>st.praticada?t("✔ Praticada"):t("Marcar como praticada");
+        $("#soft").innerHTML=`<button class="btn ghost" id="backSoft">${t("← Voltar às perguntas")}</button>
+          <div class="topline" style="margin:16px 0"><div><span class="pill">${escapeHtml(tx(q,"categoria"))}</span><h1 style="margin:8px 0">${escapeHtml(tx(q,"pergunta"))}</h1><p class="muted">🎯 ${escapeHtml(tx(q,"o_que_avaliam"))}</p></div><span class="timer" id="softClock" title="${t("Tempo falando")}">${time((Date.now()-inicio)/1000)}</span></div>
+          <div class="problem-workspace">
+            <article class="card"><h2>${t("Sua resposta")}</h2><p class="muted">${t("Fale em voz alta como se fosse a entrevista (o ideal é 1 a 2 minutos) ou anote os pontos principais aqui. Fica salvo neste navegador.")}</p><textarea class="answer" id="softAnswer" aria-label="${t("Sua resposta")}" placeholder="${q.star?t("Situação: ...&#10;Tarefa: ...&#10;Ação: ...&#10;Resultado: ..."):t("Seus pontos principais...")}">${escapeHtml(st.resposta)}</textarea>
+              <div class="actions"><button class="btn primary" id="softReveal">${t("Ver resposta modelo")}</button><button class="btn" id="softDone">${praticadaTxt()}</button><button class="btn ghost" id="softNext">${t("Próxima pergunta →")}</button><button class="btn" id="softIa">🎤 ${t("Treinar com o entrevistador IA")}</button></div></article>
+            <article class="card" id="softModel"><h2>${t("Dicas")}</h2><ul class="tips">${dicas.map(d=>`<li>${escapeHtml(d)}</li>`).join("")}</ul><p class="muted" style="font-size:13px">${t("A resposta modelo aparece quando você clicar em \"Ver resposta modelo\". Tente responder antes de olhar: é assim que a resposta fica sua.")}</p></article>
+          </div><div id="softIaBox" class="ia-box"></div>`;
+        softTimer=setInterval(()=>{const el=$("#softClock");if(el)el.textContent=time((Date.now()-inicio)/1000);else clearInterval(softTimer)},1000);
+        $("#softIa").onclick=()=>abrirEntrevistador($("#softIaBox"),"comportamental",()=>({pergunta:tx(q,"pergunta"),criterio:tx(q,"o_que_avaliam")}));
+        $("#backSoft").onclick=()=>{softSel=null;renderSoft()};
+        $("#softAnswer").oninput=e=>{st.resposta=e.target.value;save()};
+        $("#softDone").onclick=()=>{st.praticada=!st.praticada;if(st.praticada)recordDay();save();$("#softDone").textContent=praticadaTxt()};
+        $("#softNext").onclick=()=>{const i=C.indexOf(q),ordem=[...C.slice(i+1),...C.slice(0,i)];softSel=ordem.find(x=>!cs(x).praticada)||ordem[0]||q;softStart=0;renderSoft();scrollTo(0,0)};
+        $("#softReveal").onclick=()=>{
+          const S=tx(q,"star");
+          $("#softModel").innerHTML=`<h2>${t("Resposta modelo")}</h2>${S?`<div class="star"><div><b>${t("S · Situação")}</b>${escapeHtml(S.situacao)}</div><div><b>${t("T · Tarefa")}</b>${escapeHtml(S.tarefa)}</div><div><b>${t("A · Ação")}</b>${escapeHtml(S.acao)}</div><div><b>${t("R · Resultado")}</b>${escapeHtml(S.resultado)}</div></div><h3 style="margin-top:16px">${t("Como soaria falando")}</h3>`:""}<div class="model">${escapeHtml(tx(q,"resposta_modelo"))}</div>
+            <h3 style="margin-top:16px">${t("Dicas")}</h3><ul class="tips">${dicas.map(d=>`<li>${escapeHtml(d)}</li>`).join("")}</ul>
+            <h3>${t("Evite")}</h3><ul class="tips">${tx(q,"evite").map(d=>`<li>✘ ${escapeHtml(d)}</li>`).join("")}</ul>
+            <p class="muted" style="font-size:13px">${t("Use o modelo como referência, não para decorar: troque pela sua história real.")}</p>`;
+          $("#softReveal").disabled=true;
+        };
+      }
+
+      function renderProgress() {
+        const solved=D.problemas.filter(p=>ps(p).resolvido).length, attempts=Object.values(progress.problemas).reduce((a,s)=>a+(s.tentativas||0),0);
+        $("#progresso").innerHTML=`<div class="topline"><div><h1>${t("Seu progresso")}</h1><p class="muted">${t("Acompanhe sua evolução ao longo do tempo.")}</p></div><button class="btn danger" id="resetProgress">${t("Zerar progresso")}</button></div>
+          <div class="grid stats"><div class="card"><div class="stat-label">${t("Resolvidos")}</div><div class="stat-value">${solved}/${D.problemas.length}</div></div><div class="card"><div class="stat-label">${t("Tentativas")}</div><div class="stat-value">${attempts}</div></div><div class="card"><div class="stat-label">${t("Quiz")}</div><div class="stat-value">${progress.quiz.acertos}/${progress.quiz.respondidas}</div></div><div class="card"><div class="stat-label">${t("Simulados")}</div><div class="stat-value">${progress.simulados.length}</div></div></div>
+          <div class="card"><h2>${t("Histórico de simulados")}</h2>${progress.simulados.length?`<table><thead><tr><th>${t("Data")}</th><th>${t("Resultado")}</th><th>${t("Tempo usado")}</th></tr></thead><tbody>${progress.simulados.map(x=>`<tr><td>${escapeHtml(dataLocal(x.data))}</td><td>${x.acertos}/${x.total}</td><td>${x.tempo} min</td></tr>`).join("")}</tbody></table>`:`<p class='muted'>${t("Ainda não há simulados. Quando fizer um, ele aparecerá aqui.")}</p>`}</div>`;
+        $("#resetProgress").onclick=()=>confirm(t("Zerar todo o progresso?"), t("Esta ação remove problemas, quiz e histórico salvos neste navegador."),()=>{progress={problemas:{},quiz:{respondidas:0,acertos:0},simulados:[],dias:[],comport:{}};save();renderProgress()});
+      }
+
+      function confirm(title,text,fn) {
+        $("#dialogTitle").textContent=title;$("#dialogText").textContent=text;const d=$("#confirmDialog");d.showModal();
+        $("#dialogCancel").onclick=()=>d.close();$("#dialogConfirm").onclick=()=>{d.close();fn()};
+      }
+      function setTheme(light){document.documentElement.dataset.theme=light?"light":"dark";const rot=light?t("◐ Tema escuro"):t("☀ Tema claro");$("#themeBtn").innerHTML=`${rot.slice(0,1)}<span class="tema-rotulo">${escapeHtml(rot.slice(1))}</span>`;$("#themeBtn").setAttribute("aria-label",rot.slice(2));try{localStorage.setItem("treino-tema",light?"light":"dark")}catch(_){}}
+      $("#themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme!=="light");
+      $("#langBtn").onclick=()=>setLang(lang==="es"?"pt":"es");
+      applyStatic();
+      let temaClaro=false; try{ temaClaro=localStorage.getItem("treino-tema")==="light"; }catch(_){}
+      setTheme(temaClaro);
+
+      function celebrate() {
+        const c=$("#confetti"),ctx=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+        const bits=Array.from({length:130},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.2,vx:(Math.random()-.5)*7,vy:2+Math.random()*5,r:4+Math.random()*6,color:["#7c6cff","#36d399","#fbbf24","#fb7185","#60a5fa"][Math.floor(Math.random()*5)]}));
+        let frame=0;(function draw(){ctx.clearRect(0,0,c.width,c.height);bits.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.vy+=.09;ctx.fillStyle=b.color;ctx.fillRect(b.x,b.y,b.r,b.r)});if(frame++<115)requestAnimationFrame(draw);else ctx.clearRect(0,0,c.width,c.height)})();
+      }
+      window.addEventListener("resize",()=>{const c=$("#confetti");c.width=innerWidth;c.height=innerHeight});
+      renderHome();
+    })();
+  </script>
+</body>
+</html>

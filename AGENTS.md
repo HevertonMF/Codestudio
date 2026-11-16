@@ -1,0 +1,32 @@
+# Regras do projeto — Treino Entrevista (para todas as IAs)
+
+Este arquivo vale para Claude, GPT/Codex, Gemini e modelos locais (Ollama).
+
+## O projeto
+- App para treinar entrevista de programação: problemas com testes visíveis e ocultos, simulado de 45 min, quiz, entrevista comportamental (STAR) e entrevistador IA. Português e espanhol.
+- Terminal: `treino_entrevista.py` (soluções em `solucoes/`, progresso em `progresso.json`, ambos fora do git). Web: `web/index.html` + `web/dados.js` e `web/ui_es.js`, gerados por `python exportar_web.py` a partir de `banco_extra.json`, `ocultos.json`, `comportamentais.json`, `traducoes_es.json` e `ui_es.json`.
+- Publicação: Cloudflare Worker (`worker.js`, `wrangler.toml`; só a pasta `web/` vai como site). A rota `/api/entrevistador` chama a Groq com o segredo `GROQ_API_KEY` (nunca em arquivo). GitHub privado. Publicar só quando o usuário mandar: `npx wrangler deploy`.
+
+## Regras
+- Fale com o usuário em **português do Brasil**.
+- Nunca colocar chaves, senhas ou tokens em arquivos ou no chat.
+- Nunca publicar (deploy) sem o usuário mandar.
+- Uma IA por arquivo de cada vez: antes de mexer, marque a tarefa em `TAREFAS.md` com o seu nome.
+- Quem gera conteúdo não é quem aprova: o que uma IA gera é revisado por outra e conferido pelo Claude antes de entrar no projeto.
+
+## Papéis
+| Agente | Onde roda | Papel |
+|---|---|---|
+| **Claude** (Claude Code) | Habblaud — `agentes/agente-claude.cmd` | Coordena, escreve o código, testa, publica quando o usuário manda |
+| **GPT** (Codex) | Habblaud — `agentes/agente-gpt.cmd` | Revisa código e textos, segunda opinião, imagens |
+| **Local** (Ollama) | Ajudante, chamado por qualquer agente: `python scripts/local.py "pedido"` | Rascunhos em volume, variações, listas (grátis, no PC). Sempre conferir |
+| **Gemini** | Ajudante: `gemini --skip-trust -p "pedido"` | Pesquisa e revisão quando a cota grátis deixar |
+
+O usuário escolhe quem faz cada tarefa escrevendo o nome do agente em `TAREFAS.md` (ou mandando mensagem pelo Habblaud).
+
+## Como trabalhar em equipe
+1. **Ao começar**, leia `TAREFAS.md`. Faça só as tarefas com o seu nome (`Claude`, `GPT`) ou sem dono — e ponha o seu nome antes de começar.
+2. **Ao terminar**, marque `[x]`, escreva o resultado em uma linha e faça commit (`git add` só dos arquivos que você mexeu).
+3. **Pedir ajuda a outro agente**: escreva na seção "Pedidos de ajuda" do `TAREFAS.md`: `- [ ] @GPT: revisar X — de Claude`. O outro agente responde ali mesmo.
+4. **Pedir ajuda ao modelo local** (grátis): use `scripts/local.py` para rascunhos; nunca entregue a saída sem conferir.
+5. **Nunca** mexa num arquivo que outra tarefa em andamento está usando.

@@ -1,0 +1,13 @@
+# Dados pessoais de quem usa o app no terminal
+progresso.json
+solucoes/
+
+# Segredos locais do wrangler (chave da Groq para testes) e arquivos gerados
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.wrangler/
+node_modules/
+__pycache__/
+*.pyc

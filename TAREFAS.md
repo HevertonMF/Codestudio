@@ -1,0 +1,21 @@
+# Quadro de tarefas — Treino Entrevista
+
+Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claude`, `GPT`, `Local` (Ollama) ou `usuário`.
+Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
+
+## Em andamento
+
+## A fazer
+
+## Pedidos de ajuda
+<!-- Exemplo: - [ ] @GPT: revisar o texto da tela inicial — de Claude -->
+
+## Feito
+- [x] Entrevistador IA (Groq, openai/gpt-oss-120b) — GPT escreveu os prompts dos entrevistadores técnico e comportamental, traduziu os textos e revisou a segurança; Claude fez o Worker (worker.js) e o chat, aplicou 3 correções da revisão e testou (18 testes do Worker, chat simulado em pt/es)
+- [x] Idioma espanhol/português — GPT traduziu em 12 conversas paralelas (52 problemas, 30 perguntas, 16 comportamentais, 172 textos de interface) → traducoes_es.json e ui_es.json; Claude validou (código das soluções idêntico e testes passando, notação do quiz, marcadores) e corrigiu: vogal removida de uma solução, 4 caracteres corrompidos, 5 chaves com símbolo trocado e uma concordância. Botão 🌐 no menu; abas embaixo também no tablet
+- [x] Rodada 2, GPT em 12 conversas paralelas: +21 problemas (dois ponteiros, janela, busca binária, heap, árvore, backtracking, pilha monotônica) → 52; 166 testes ocultos (ocultos.json); 16 perguntas comportamentais com STAR (comportamentais.json). Claude validou com soluções independentes: corrigiu 3 esperados errados, 1 enunciado ambíguo, 1 variável em bengali, 2 JSON quebrados (refeitos) e 1 labirinto. Nova aba Soft skills e barra do celular com 6 abas
+- [x] Revisão de visual/celular/fluxo — GPT em 3 conversas paralelas (Gemini sem cota) — 21 sugestões, Claude aplicou todas (juntou 2 repetidas, melhorou o "próximo problema") e corrigiu a rolagem lateral no celular que uma delas causou
+- [x] +12 problemas em 4 lotes paralelos — GPT — validados contra soluções independentes do Claude; corrigido formato do labirinto, níveis com maiúscula e nomes em inglês → 31 problemas
+- [x] Versão web (web/index.html) — GPT gerou, Claude corrigiu o motor de execução (código não rodava), trapaça da solução, dicas, simulado e menu no celular; testado no navegador
+- [x] 15 perguntas novas — Local (Qwen) — Claude corrigiu 4, descartou 2, embaralhou respostas → 13 em banco_extra.json
+- [x] 6 problemas novos em 2 lotes paralelos — GPT — Claude corrigiu formato e um esperado errado (ilhas) → banco_extra.json

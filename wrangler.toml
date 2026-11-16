@@ -1,0 +1,20 @@
+name = "treino-entrevista"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# Só a pasta web/ vai para o site (os .py, .json de origem e .md ficam de fora)
+[assets]
+directory = "./web"
+binding = "ASSETS"
+
+[vars]
+# Modelo da Groq. Os Llama 3.x foram desligados em 16/08/2026; gpt-oss-120b é o substituto recomendado.
+MODELO = "openai/gpt-oss-120b"
+
+# No máximo 12 mensagens por minuto por IP no entrevistador (protege a cota da chave)
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 12
+  period = 60
