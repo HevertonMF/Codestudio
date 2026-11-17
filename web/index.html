@@ -503,7 +503,7 @@ json.dumps(_resultado)
       function formCuenta(c, aoEntrar, extra = "") {
         const nueva = cuentaPestana === "crear";
         c.innerHTML = `<h2 id="cuentaTitulo">${nueva ? t("Criar conta") : t("Entrar")}</h2>
-          <div class="tabs" role="tablist"><button type="button" role="tab" data-pestana="entrar" class="${nueva?"":"active"}" aria-selected="${!nueva}">${t("Entrar")}</button><button type="button" role="tab" data-pestana="criar" class="${nueva?"active":""}" aria-selected="${nueva}">${t("Criar conta")}</button></div>
+          <div class="tabs" role="tablist"><button type="button" role="tab" data-pestana="entrar" class="${nueva?"":"active"}" aria-selected="${!nueva}">${t("Entrar")}</button><button type="button" role="tab" data-pestana="crear" class="${nueva?"active":""}" aria-selected="${nueva}">${t("Criar conta")}</button></div>
           <form novalidate data-formulario-cuenta>
             <label class="campo">${t("E-mail")}<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
             <label class="campo">${t("Senha")}<input type="password" name="contrasena" autocomplete="${nueva?"new-password":"current-password"}" required minlength="8" maxlength="200"></label>
