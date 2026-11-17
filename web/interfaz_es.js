@@ -353,5 +353,17 @@ window.INTERFAZ_ES = {
  "Descartar alterações?": "¿Descartar cambios?",
  "Há arquivos com alterações não salvas no editor.": "Hay archivos con cambios sin guardar en el editor.",
  "({a} já existiam e foram atualizados)": "({a} ya existían y se actualizaron)",
- "a função '{_nome_funcao}' não foi encontrada no seu código (não mude o nome).": "la función '{_nome_funcao}' no se encontró en tu código (no cambies el nombre)."
+ "a função '{_nome_funcao}' não foi encontrada no seu código (não mude o nome).": "la función '{_nome_funcao}' no se encontró en tu código (no cambies el nombre).",
+ "■ Parar servidor": "■ Detener servidor",
+ "Voltar": "Atrás",
+ "Recarregar": "Recargar",
+ "Endereço": "Dirección",
+ "■ Servidor parado.": "■ Servidor detenido.",
+ "Link externo ignorado: {url}": "Enlace externo ignorado: {url}",
+ "(conteúdo binário: {tipo})": "(contenido binario: {tipo})",
+ "Iniciando o servidor Flask (na primeira vez o Flask é baixado, ~2 MB)…": "Iniciando el servidor Flask (la primera vez se descarga Flask, ~2 MB)…",
+ "🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.": "🌐 La app Flask se está ejecutando dentro del navegador: haz clic en los enlaces y envía los formularios en la ventana de abajo. Detén el servidor para traer al editor lo que la app guardó en los archivos.",
+ "Este arquivo importa o Flask, mas não criou nenhum app (app = Flask(__name__)).": "Este archivo importa Flask, pero no creó ninguna app (app = Flask(__name__)).",
+ "O servidor parou (tempo limite ou erro). Execute de novo.": "El servidor se detuvo (tiempo límite o error). Ejecútalo de nuevo.",
+ "Para ver o app funcionando, abra a aba Código e clique em ▶ Executar.": "Para ver la app funcionando, abre la pestaña Código y pulsa ▶ Ejecutar."
 };

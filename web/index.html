@@ -126,6 +126,11 @@
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
     .ide-previa { height:420px; margin-top:8px; }
+    .ide-nav { display:flex; gap:6px; align-items:center; margin-top:8px; padding:6px 8px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:var(--surface-2); }
+    .ide-nav[hidden] { display:none; }
+    .ide-nav .btn.small { margin-top:0; }
+    .ide-direccion { flex:1; min-width:0; font:12px "JetBrains Mono",monospace; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:999px; padding:5px 12px; }
+    .ide-previa.ide-previa-servidor { margin-top:0; height:540px; border-top-left-radius:0; border-top-right-radius:0; background:#fff; }
     @media(max-width:850px) { .ide-cuerpo { grid-template-columns:minmax(0,1fr); } .ide-lateral { border-right:0; border-bottom:1px solid var(--line); max-height:260px; } .ide-editor .CodeMirror { height:360px; } .ide-estado { width:100%; margin-left:0; } }
     .btn.small { min-height:34px; padding:5px 11px; font-size:13px; margin-top:8px; }
     #confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
@@ -196,7 +201,13 @@ self.onmessage = async (e) => {
     if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
     if (m.type === "sql") await py.loadPackage("sqlite3");
     if (m.type === "exec" && m.datos) {
-      for (const a of m.datos.archivos || []) if (!a.binario && /\.py$/.test(a.ruta)) { try { await py.loadPackagesFromImports(a.contenido); } catch (_) {} }
+      const pys = (m.datos.archivos || []).filter(a => !a.binario && /\.py$/.test(a.ruta)).map(a => a.contenido);
+      for (const c of pys) { try { await py.loadPackagesFromImports(c); } catch (_) {} }
+      await py.loadPackage("sqlite3");   // el MySQL simulado guarda en SQLite
+      if (pys.some(c => /^\s*(from|import)\s+flask\b/m.test(c))) {
+        await py.loadPackage("micropip");
+        await py.pyimport("micropip").install("flask");
+      }
     }
     py.globals.set("_datos_json", JSON.stringify(m.datos ?? null));
     py.globals.set("_codigo_usuario", m.codigo);
@@ -212,6 +223,7 @@ self.onmessage = async (e) => {
   <script type="text/plain" id="pyExec">
 import sys, io, json, os, shutil, runpy, builtins, traceback, base64
 _d = json.loads(_datos_json)
+_srv = None   # una ejecución nueva apaga el servidor Flask anterior
 _raiz = "/home/pyodide/projeto"
 shutil.rmtree(_raiz, ignore_errors=True); os.makedirs(_raiz, exist_ok=True)
 for _a in _d["archivos"]:
@@ -220,6 +232,19 @@ for _a in _d["archivos"]:
         with open(_p, "wb") as _f: _f.write(base64.b64decode(_a["contenido"]))
     else:
         with open(_p, "w", encoding="utf-8") as _f: _f.write(_a["contenido"])
+_instalar_mysql(_raiz, _d.get("sql_extra"))
+# Flask: app.run() no abre un puerto; deja la app lista para el servidor virtual del editor
+_apps_flask = []
+if any(re.search(r"^\s*(from|import)\s+flask\b", _a["contenido"], re.M) for _a in _d["archivos"] if not _a.get("binario") and _a["ruta"].endswith(".py")):
+    try:
+        import flask
+        def _run_virtual(self, host=None, port=None, *args, **kwargs):
+            _apps_flask.append(self); self._puerto_virtual = port or 5000
+            if _d.get("servidor"): print(f" * Serving Flask app '{self.import_name}'\n * Running on http://127.0.0.1:{port or 5000} (servidor virtual dentro del navegador)")
+            else: print("MSG_USAR_CODIGO")
+        flask.Flask.run = _run_virtual
+    except ImportError:
+        pass
 _objetivo = os.path.join(_raiz, _d["archivo"])
 _salida = io.StringIO()
 _viejos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd())
@@ -233,28 +258,80 @@ def _leer_entrada(prompt=""):
     return linea
 builtins.input = _leer_entrada
 _error = None
+_g = {}
 os.chdir(os.path.dirname(_objetivo)); sys.path.insert(0, os.path.dirname(_objetivo))
 try:
-    runpy.run_path(_objetivo, run_name="__main__")
+    _g = runpy.run_path(_objetivo, run_name="__main__")
 except SystemExit:
     pass
 except BaseException:
     _error = "\n".join(traceback.format_exc().splitlines()[-6:]).replace(_raiz + "/", "")
 finally:
     sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.path.pop(0)
+_info_servidor = None
+if _d.get("servidor") and not _error:
+    _app = _apps_flask[-1] if _apps_flask else next((v for v in _g.values() if type(v).__name__ == "Flask"), None)
+    if _app is not None:
+        _app.testing = True   # los errores llegan al servidor virtual con su traceback
+        _srv = {"app": _app, "cliente": _app.test_client(), "dir": os.path.dirname(_objetivo)}
+        _info_servidor = {"puerto": int(getattr(_app, "_puerto_virtual", 5000) or 5000)}
 # archivos del proyecto después de ejecutar (el editor muestra los creados o cambiados)
-_archivos = []
-for _r, _ds, _fs in os.walk(_raiz):
-    _ds[:] = [x for x in _ds if x != "__pycache__"]
-    for _n in _fs:
-        _c = os.path.join(_r, _n); _rel = os.path.relpath(_c, _raiz).replace(os.sep, "/")
-        if os.path.getsize(_c) > 400000: continue
-        with open(_c, "rb") as _f: _b = _f.read()
-        try: _archivos.append({"ruta": _rel, "contenido": _b.decode("utf-8")})
-        except UnicodeDecodeError: _archivos.append({"ruta": _rel, "contenido": base64.b64encode(_b).decode("ascii"), "binario": True})
-json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _archivos})
+def _listar_archivos():
+    lista = []
+    for r, ds, fs in os.walk(_raiz):
+        ds[:] = [x for x in ds if x != "__pycache__"]
+        for n in fs:
+            c = os.path.join(r, n); rel = os.path.relpath(c, _raiz).replace(os.sep, "/")
+            if os.path.getsize(c) > 400000: continue
+            with open(c, "rb") as f: b = f.read()
+            try: lista.append({"ruta": rel, "contenido": b.decode("utf-8")})
+            except UnicodeDecodeError: lista.append({"ruta": rel, "contenido": base64.b64encode(b).decode("ascii"), "binario": True})
+    return lista
+json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _listar_archivos(), "servidor": _info_servidor})
   </script>
-  <script type="text/plain" id="pySql">
+  <script type="text/plain" id="pyPeticion">
+import json, os, sys, io, base64, html, traceback, datetime
+_p = json.loads(_datos_json)
+_r = {"estado": 0, "tipo": "", "texto": None, "b64": None, "ruta": _p["ruta"], "salida": "", "log": ""}
+if not globals().get("_srv"):
+    _r["error"] = "MSG_SIN_SERVIDOR"
+else:
+    from werkzeug.datastructures import MultiDict
+    _buf = io.StringIO(); _vie = (sys.stdout, sys.stderr, os.getcwd())
+    sys.stdout = sys.stderr = _buf
+    os.chdir(_srv["dir"]); sys.path.insert(0, _srv["dir"])
+    try:
+        _kw = {"method": _p["metodo"], "follow_redirects": True}
+        if _p.get("datos") is not None:
+            _kw["data"] = MultiDict([(str(k), str(v)) for k, v in _p["datos"]])
+        elif _p.get("cuerpo") is not None:
+            _kw["data"] = _p["cuerpo"].encode("utf-8")
+            if _p.get("tipo_cuerpo"): _kw["content_type"] = _p["tipo_cuerpo"]
+        _resp = _srv["cliente"].open(_p["ruta"], **_kw)
+        _r["estado"] = _resp.status_code; _r["tipo"] = _resp.mimetype or "text/html"
+        try: _r["ruta"] = _resp.request.full_path.rstrip("?") or _p["ruta"]
+        except Exception: pass
+        _cuerpo = _resp.get_data()
+        if _r["tipo"].startswith("text/") or _r["tipo"] in ("application/json", "application/javascript", "image/svg+xml", "application/xml"):
+            _r["texto"] = _cuerpo.decode(_resp.mimetype_params.get("charset", "utf-8"), errors="replace")
+        else:
+            _r["b64"] = base64.b64encode(_cuerpo).decode("ascii")
+    except Exception:
+        _tb = traceback.format_exc().replace("/home/pyodide/projeto/", "")
+        print(_tb)
+        _r.update(estado=500, tipo="text/html", texto="<!doctype html><meta charset='utf-8'><title>500 Internal Server Error</title><body style='font-family:monospace;padding:16px'><h2 style='color:#c0392b'>500 Internal Server Error</h2><pre style='white-space:pre-wrap'>" + html.escape(_tb) + "</pre>")
+    finally:
+        sys.stdout, sys.stderr = _vie[:2]; os.chdir(_vie[2]); sys.path.pop(0)
+    _r["salida"] = _buf.getvalue()[-20000:]
+    _r["log"] = f'127.0.0.1 - - [{datetime.datetime.now():%d/%b/%Y %H:%M:%S}] "{_p["metodo"]} {_p["ruta"]} HTTP/1.1" {_r["estado"]}'
+json.dumps(_r)
+  </script>
+  <script type="text/plain" id="pyParar">
+import json
+_srv = None
+json.dumps({"archivos": _listar_archivos()})
+  </script>
+  <script type="text/plain" id="pySqlBase">
 import json, re, sqlite3, datetime
 
 def _comandos(sql):
@@ -338,6 +415,136 @@ def _ejecutar_script(con, sql, adaptar=True):
             except Exception as e: errores.append(f"{type(e).__name__}: {e} → {c[:80]}")
     return ok, total, errores
 
+# ---- mysql.connector / pymysql simulados sobre SQLite (los proyectos de clase usan MySQL) ----
+# Cada base se crea una vez con los .sql del proyecto y conserva lo que el programa guarda mientras la página siga abierta.
+import sys as _sys, types as _types, os as _os, hashlib as _hashlib
+_CARPETA_MYSQL = "/home/pyodide/mysql"
+_RAIZ_MYSQL = "/home/pyodide/projeto"
+_SQL_EXTRA = []   # .sql de otros ejercicios de la misma unidad que crean las tablas que faltan
+
+class _ErrorMySQL(Exception):
+    def __init__(self, msg="", errno=None, *args):
+        super().__init__(msg); self.msg = msg; self.errno = errno
+class _IntegridadMySQL(_ErrorMySQL): pass
+
+def _a_parametros_sqlite(s):
+    """%s -> ?, %(nombre)s -> :nombre, %% -> % (fuera de las comillas)."""
+    salida, i, n, q = [], 0, len(s), None
+    while i < n:
+        c = s[i]
+        if q:
+            salida.append(c)
+            if c == "\\" and i + 1 < n: salida.append(s[i + 1]); i += 2; continue
+            if c == q: q = None
+            i += 1; continue
+        if c in "'\"`": q = c; salida.append(c); i += 1; continue
+        if s.startswith("%s", i): salida.append("?"); i += 2; continue
+        if s.startswith("%%", i): salida.append("%"); i += 2; continue
+        m = re.match(r"%\((\w+)\)s", s[i:i + 80])
+        if m: salida.append(":" + m.group(1)); i += m.end(); continue
+        salida.append(c); i += 1
+    return "".join(salida)
+
+def _ruta_bd_mysql(nombre):
+    scripts = []
+    for r, ds, fs in _os.walk(_RAIZ_MYSQL):
+        ds[:] = sorted(x for x in ds if x != "__pycache__")
+        for f in sorted(fs):
+            if f.lower().endswith(".sql"):
+                p = _os.path.join(r, f)
+                with open(p, encoding="utf-8", errors="replace") as fh: scripts.append((_os.path.relpath(p, _RAIZ_MYSQL), fh.read()))
+    scripts.sort()
+    scripts = [(a["ruta"], a["contenido"]) for a in _SQL_EXTRA] + scripts   # primero lo que se creó en clases anteriores
+    huella = _hashlib.sha1("\0".join(a + "\0" + b for a, b in scripts).encode("utf-8")).hexdigest()[:12]
+    _os.makedirs(_CARPETA_MYSQL, exist_ok=True)
+    ruta = _os.path.join(_CARPETA_MYSQL, re.sub(r"\W+", "_", str(nombre or "mysql")) + "-" + huella + ".db")
+    if not _os.path.exists(ruta):
+        con = sqlite3.connect(ruta); _funciones(con)
+        for _, texto in scripts: _ejecutar_script(con, texto, True)
+        con.commit(); con.close()
+        print(f" * MySQL simulado con SQLite: base '{nombre}' creada con {len(scripts)} archivo(s) .sql" + (f" ({len(_SQL_EXTRA)} de otros ejercicios de la unidad)" if _SQL_EXTRA else ""))
+    return ruta
+
+class _CursorMySQL:
+    def __init__(self, conexion, diccionario=False):
+        self._conexion = conexion; self._cur = conexion._con.cursor(); self._dic = diccionario
+        self.description = None; self.rowcount = -1; self.lastrowid = None
+    def execute(self, operacion, params=None, multi=False):
+        sql = (operacion.decode("utf-8") if isinstance(operacion, bytes) else str(operacion)).strip().rstrip(";").strip()
+        if multi:   # varias sentencias: se ejecutan una por una y se devuelve un iterable, como mysql.connector
+            return iter([self for c in _comandos(sql) if self.execute(c, params) is not None])
+        if not sql or _DESCARTAR.match(sql):
+            self.description = None; self.rowcount = 0; return 0
+        if params: sql = _a_parametros_sqlite(sql)
+        sql = _adaptar_comando(sql)
+        if params is None: params = ()
+        elif not isinstance(params, dict): params = tuple(params) if isinstance(params, (list, tuple)) else (params,)
+        try: self._cur.execute(sql, params)
+        except sqlite3.IntegrityError as e: raise _IntegridadMySQL(str(e)) from None
+        except sqlite3.Error as e: raise _ErrorMySQL(str(e)) from None
+        self.description = self._cur.description; self.rowcount = self._cur.rowcount; self.lastrowid = self._cur.lastrowid
+        if self._conexion.autocommit: self._conexion._con.commit()
+        return self.rowcount
+    def executemany(self, operacion, secuencia):
+        total = 0
+        for p in secuencia: total += max(self.execute(operacion, p), 0)
+        self.rowcount = total; return total
+    def _fila(self, f):
+        if f is None or not self._dic: return f
+        return {d[0]: v for d, v in zip(self.description, f)}
+    def fetchone(self): return self._fila(self._cur.fetchone())
+    def fetchall(self): return [self._fila(f) for f in self._cur.fetchall()]
+    def fetchmany(self, size=1): return [self._fila(f) for f in self._cur.fetchmany(size)]
+    def __iter__(self): return iter(self.fetchall())
+    def close(self): return True
+    @property
+    def with_rows(self): return self.description is not None
+    @property
+    def column_names(self): return tuple(d[0] for d in self.description or ())
+    def __enter__(self): return self
+    def __exit__(self, *a): self.close()
+
+class _ConexionMySQL:
+    def __init__(self, *args, **kw):
+        nombres = ("host", "user", "password", "database")   # pymysql.connect(host, user, password, database)
+        kw = {**{k: v for k, v in zip(nombres, args)}, **kw}
+        self.database = kw.get("database") or kw.get("db") or "mysql"
+        self._con = sqlite3.connect(_ruta_bd_mysql(self.database), check_same_thread=False)
+        _funciones(self._con)
+        self._con.execute("PRAGMA foreign_keys = ON")   # como InnoDB
+        self._clase_cursor = kw.get("cursorclass")
+        self.autocommit = bool(kw.get("autocommit", False))
+    def cursor(self, *args, dictionary=False, buffered=None, named_tuple=None, **kw):
+        clase = args[0] if args else kw.get("cursor", self._clase_cursor)   # pymysql: conexion.cursor(DictCursor)
+        return _CursorMySQL(self, bool(dictionary) or "Dict" in getattr(clase, "__name__", ""))
+    def commit(self): self._con.commit()
+    def rollback(self): self._con.rollback()
+    def close(self): self._con.close()   # como en MySQL: sin commit() lo no confirmado se pierde
+    def is_connected(self): return True
+    def ping(self, *a, **k): return True
+    def start_transaction(self, *a, **k): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): self.close()
+
+def _instalar_mysql(raiz, extra=None):
+    global _RAIZ_MYSQL, _SQL_EXTRA
+    _RAIZ_MYSQL = raiz; _SQL_EXTRA = [a for a in (extra or []) if isinstance(a, dict) and isinstance(a.get("contenido"), str)]
+    def conectar(*args, **kw): return _ConexionMySQL(*args, **kw)
+    mysql = _types.ModuleType("mysql"); conector = _types.ModuleType("mysql.connector")
+    errores = _types.ModuleType("mysql.connector.errors"); codigos = _types.ModuleType("mysql.connector.errorcode")
+    codigos.ER_ACCESS_DENIED_ERROR = 1045; codigos.ER_BAD_DB_ERROR = 1049
+    pymysql = _types.ModuleType("pymysql"); cursores = _types.ModuleType("pymysql.cursors")
+    for m in (conector, errores, pymysql):
+        m.Error = m.DatabaseError = m.ProgrammingError = m.OperationalError = m.InterfaceError = _ErrorMySQL
+        m.IntegrityError = _IntegridadMySQL
+    conector.connect = conector.Connect = conectar; conector.MySQLConnection = _ConexionMySQL
+    conector.errors = errores; conector.errorcode = codigos; mysql.connector = conector
+    cursores.Cursor = type("Cursor", (), {}); cursores.DictCursor = type("DictCursor", (), {})
+    pymysql.connect = pymysql.Connect = conectar; pymysql.cursors = cursores; pymysql.MySQLError = _ErrorMySQL
+    _sys.modules.update({"mysql": mysql, "mysql.connector": conector, "mysql.connector.errors": errores,
+                         "mysql.connector.errorcode": codigos, "pymysql": pymysql, "pymysql.cursors": cursores})
+  </script>
+  <script type="text/plain" id="pySql">
 _d = json.loads(_datos_json)
 _con = sqlite3.connect(":memory:")
 _funciones(_con)
@@ -968,20 +1175,24 @@ json.dumps(_resultado)
       }
 
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
+      const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + $("#" + id).textContent;
       async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado) {
+        if (tipo !== "peticion" && tipo !== "parar" && servidorIde) await detenerServidorIde();   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
         const arranque = await asegurarPython();
         if (!arranque || !arranque.ok) return { error: t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.") };
         if (elEstado) elEstado.textContent = t("Executando…");
         let excedio = false;
-        const temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, tipo === "sql" ? 30000 : 25000);
-        const r = await llamar({ type: tipo, datos, ejecutor: $("#" + idEjecutor).textContent });
+        const temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, tipo === "sql" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000);
+        const r = await llamar({ type: tipo, datos, ejecutor: fuentePython(idEjecutor) });
         clearTimeout(temporizador);
         if (elEstado) elEstado.textContent = "";
+        if (excedio && servidorIde) servidorCaido();
         if (excedio) return { error: t("Passou do tempo limite: provável laço infinito ou o programa ficou esperando mais entrada.") };
         if (!r || !r.ok) return { error: (r && r.error) || t("Erro ao executar.") };
         const d = r.data;
         if (d.salida) d.salida = d.salida.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");   // elimina los códigos de color del terminal
+        if (d.salida) d.salida = d.salida.replace(/MSG_USAR_CODIGO/g, t("Para ver o app funcionando, abra a aba Código e clique em ▶ Executar."));
         if (d.error) d.error = d.error.replace("MSG_FIN_ENTRADA", t("a entrada acabou: o programa pediu mais input() do que você forneceu"));
         return d;
       }
@@ -1090,7 +1301,13 @@ json.dumps(_resultado)
               <div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
               <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>
               <pre class="saida ide-salida" id="ideSalida">${t("Pressione ▶ Executar (F5) para rodar o arquivo aberto.")}</pre>
-              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-modals" title="${t("Prévia")}" hidden></iframe>
+              <div class="ide-nav" id="ideNav" hidden>
+                <button class="ide-mini" id="ideAtras" title="${t("Voltar")}" aria-label="${t("Voltar")}">←</button>
+                <button class="ide-mini" id="ideRecargar" title="${t("Recarregar")}" aria-label="${t("Recarregar")}">⟳</button>
+                <input class="ide-direccion" id="ideDireccion" spellcheck="false" aria-label="${t("Endereço")}">
+                <button class="btn small ghost" id="ideParar">${t("■ Parar servidor")}</button>
+              </div>
+              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" title="${t("Prévia")}" hidden></iframe>
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
             </div>
           </div>`;
@@ -1104,12 +1321,20 @@ json.dumps(_resultado)
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideZip").onclick = descargarZipIde;
+        $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
+        $("#ideRecargar").onclick = () => { if (servidorIde) navegarIde("GET", servidorIde.ruta || "/", null, { historial: false }); };
+        $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
+        $("#ideParar").onclick = () => detenerServidorIde();
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ejecutarIde(); }
         };
         if (window.matchMedia("(max-width:850px)").matches) $(".ide-lateral").open = false;
         pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(); estadoIde();
+        if (servidorIde && servidorIde.est === ide) {   // volviste a un ejercicio con el servidor encendido
+          $("#ideSalida").textContent = t("🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.");
+          mostrarNavegadorIde(true); navegarIde("GET", servidorIde.ruta || "/", null, { historial: false });
+        }
       }
       function estadoIde(msg) {
         const el = $("#ideEstado"); if (!el || !ide) return;
@@ -1262,28 +1487,23 @@ json.dumps(_resultado)
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
           previa.hidden = true; salida.hidden = false;
+          if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (e2 === "py") {
+            const conServidor = est.archivos.some(x => !x.binario && /\.py$/.test(x.ruta) && usaFlask(x.contenido));
             const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
-            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: $("#ideEntrada").value }, "pyExec", $("#ideEstado"));
+            if (conServidor) $("#ideEstado").textContent = t("Iniciando o servidor Flask (na primeira vez o Flask é baixado, ~2 MB)…");
+            const sqlExtra = await sqlDeLaUnidadIde(est);
+            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: $("#ideEntrada").value, servidor: conServidor, sql_extra: sqlExtra }, "pyExec", $("#ideEstado"));
             let texto = (r.salida || "") + (r.error ? (r.salida ? "\n" : "") + "✘ " + r.error : "");
-            if (r.error && /ModuleNotFoundError: No module named '(flask|mysql|pymysql|tkinter)/i.test(r.error))
+            if (r.error && /ModuleNotFoundError: No module named '(flask|tkinter|turtle|pygame)/i.test(r.error))
               texto += "\n\n" + t("Esse módulo não roda no navegador (precisa de servidor ou de janelas). Baixe o projeto (.zip) e rode no seu computador com: python {arquivo}", { arquivo: a.ruta.split("/").pop() });
-            // archivos creados o cambiados por el programa (ej.: un .csv) vuelven al editor,
-            // salvo los que editaste mientras se ejecutaba (no se pisa tu texto)
-            const cambiados = [], omitidos = [];
-            for (const n of comoLista(r.archivos)) {
-              if (!rutaValida(n.ruta)) continue;
-              const viejo = est.archivos.find(x => x.ruta === n.ruta);
-              if (viejo && viejo.contenido === n.contenido) continue;
-              const d = est.docs.get(n.ruta);
-              if (d && !d.isClean(generaciones.get(n.ruta))) { omitidos.push(n.ruta); continue; }
-              if (viejo) { viejo.contenido = n.contenido; if (d && !n.binario) d.setValue(n.contenido); }
-              else est.archivos.push({ ruta: n.ruta, lenguaje: n.binario ? "binario" : (LENGUAJE_POR_EXT[ext(n.ruta)] || "texto"), contenido: n.contenido, ...(n.binario ? { binario: true, mime: MIME_POR_EXT[ext(n.ruta)] || "application/octet-stream" } : {}) });
-              est.sucios.add(n.ruta); cambiados.push(n.ruta);
-            }
+            const { cambiados, omitidos } = fusionarArchivosIde(est, comoLista(r.archivos), generaciones);
             if (cambiados.length) texto += "\n\n" + t("📁 Arquivos criados ou alterados pelo programa (salve para guardar): {lista}", { lista: cambiados.join(", ") });
             if (omitidos.length) texto += "\n" + t("Não atualizei {lista} porque você editou durante a execução.", { lista: omitidos.join(", ") });
-            if (ide === est) { salida.textContent = texto || t("(o programa não imprimiu nada)"); if (cambiados.length) { pintarArbolIde(); pintarPestanasIde(); } }
+            if (conServidor && !r.error && !r.servidor) texto += "\n\n" + t("Este arquivo importa o Flask, mas não criou nenhum app (app = Flask(__name__)).");
+            if (r.servidor) texto += "\n\n" + t("🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.");
+            if (ide === est) salida.textContent = texto || t("(o programa não imprimiu nada)");
+            if (r.servidor) iniciarServidorIde(est, r.servidor.puerto);
           } else if (e2 === "sql") {
             const r = await ejecutarEnPython("sql", { bases: [], sql: a.contenido, adaptar: true }, "pySql", $("#ideEstado"));
             const res = r.resultado;
@@ -1304,6 +1524,232 @@ json.dumps(_resultado)
           if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; estadoIde(); }
         }
       }
+
+      // ---- Servidor Flask virtual: el Flask del proyecto corre dentro del Python del navegador ----
+      // Un mini navegador (dirección, atrás, recargar) manda los clics, los formularios y los fetch() de la página a ese servidor.
+      const ORIGEN_VIRTUAL = "http://127.0.0.1:5000";
+      // la página del proyecto no tiene red: solo estilos, fuentes y scripts de los CDN más comunes (no reciben datos)
+      const CDN_PREVIA = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com";
+      const CSP_SERVIDOR = `default-src 'none'; script-src 'unsafe-inline' ${CDN_PREVIA}; style-src 'unsafe-inline' ${CDN_PREVIA} https://fonts.googleapis.com; img-src data: blob:; font-src data: ${CDN_PREVIA} https://fonts.gstatic.com; connect-src 'none'; form-action 'none'; base-uri 'none'`;
+      const PUENTE_IDE = `(() => {
+  const clave = document.currentScript.dataset.clave; document.currentScript.remove();
+  const enviar = m => parent.postMessage(Object.assign({ __srv: 1, clave }, m), "*");
+  const pares = fd => { const d = []; for (const [k, v] of fd) if (typeof v === "string") d.push([k, v]); return d; };
+  document.addEventListener("click", e => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
+    const h = a.getAttribute("href");
+    if (!h || h[0] === "#" || /^(javascript|mailto|tel):/i.test(h)) return;
+    e.preventDefault(); enviar({ tipo: "ir", metodo: "GET", ruta: h });
+  });
+  document.addEventListener("submit", e => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const f = e.target; let fd;
+    try { fd = new FormData(f, e.submitter || undefined); } catch (_) { fd = new FormData(f); }
+    enviar({ tipo: "ir", metodo: (f.getAttribute("method") || "GET").toUpperCase(), ruta: f.getAttribute("action") || "", datos: pares(fd) });
+  });
+  let n = 0; const pendientes = new Map();
+  addEventListener("message", e => {
+    const d = e.data; if (e.source !== parent || !d || d.__srvr !== 1 || d.clave !== clave) return;
+    const p = pendientes.get(d.id); if (!p) return; pendientes.delete(d.id);
+    if (!d.estado) { p.no(new TypeError("Failed to fetch")); return; }
+    const cuerpo = [101, 204, 205, 304].includes(d.estado) ? null : d.b64 != null ? Uint8Array.from(atob(d.b64), c => c.charCodeAt(0)) : (d.texto || "");
+    p.si(new Response(cuerpo, { status: d.estado, headers: { "Content-Type": d.tipo || "text/plain" } }));
+  });
+  window.fetch = (url, o = {}) => new Promise((si, no) => {
+    const id = ++n; pendientes.set(id, { si, no });
+    let porDefecto = {};
+    if (url && typeof url === "object" && url.url) { porDefecto = { method: url.method, headers: url.headers }; url = url.url; }
+    const metodo = String(o.method || porDefecto.method || "GET").toUpperCase(); let cuerpo = o.body, tipo = null;
+    const h = o.headers || porDefecto.headers; if (h) tipo = typeof h.get === "function" ? h.get("content-type") : (h["Content-Type"] || h["content-type"] || null);
+    if (cuerpo instanceof FormData) { enviar({ tipo: "fetch", id, metodo, ruta: String(url), datos: pares(cuerpo) }); return; }
+    if (cuerpo instanceof URLSearchParams) { tipo = "application/x-www-form-urlencoded"; cuerpo = cuerpo.toString(); }
+    else if (cuerpo != null && typeof cuerpo !== "string") cuerpo = String(cuerpo);
+    if (cuerpo != null && !tipo) tipo = "text/plain;charset=UTF-8";
+    enviar({ tipo: "fetch", id, metodo, ruta: String(url), cuerpo: cuerpo == null ? null : cuerpo, tipoCuerpo: tipo });
+  });
+})();`;
+      let servidorIde = null;   // { est, ruta, historial, cache, cola, generaciones }
+      const usaFlask = codigo => /^\s*(from\s+flask\s+import|import\s+flask\b)/m.test(codigo);
+
+      // MySQL simulado: si el programa usa tablas que ningún .sql del proyecto crea, busca los .sql que las crean
+      // en los otros ejercicios (en clase la base se creó antes, en el mismo servidor): primero la misma unidad
+      async function sqlDeLaUnidadIde(est) {
+        const pys = est.archivos.filter(a => !a.binario && /\.py$/.test(a.ruta)).map(a => a.contenido).join("\n");
+        if (!/\b(mysql\.connector|pymysql)\b/.test(pys)) return [];
+        const crea = txt => new Set([...txt.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(\w+)/gi)].map(m => m[1].toLowerCase()));
+        const usa = txt => [...txt.matchAll(/\b(?:FROM|INTO|UPDATE|JOIN)\s+[`"]?(\w+)/gi)].map(m => m[1].toLowerCase());
+        const sqlPropio = est.archivos.filter(a => !a.binario && /\.sql$/i.test(a.ruta)).map(a => a.contenido).join("\n");
+        const faltan = new Set([...usa(pys), ...usa(sqlPropio)]);
+        for (const tb of crea(sqlPropio)) faltan.delete(tb);
+        if (!faltan.size) return [];
+        const slug = est.ej.slug || "", unidad = slug.includes("--") ? slug.split("--")[0] + "--" : "\u0000";
+        let otros;
+        try {
+          const [conSlug, todos] = await Promise.all([api("/api/ejercicios?slugs=1"), api("/api/ejercicios")]);
+          const conSql = new Set(comoLista(todos.ejercicios).filter(x => comoLista(x.lenguajes).includes("sql")).map(x => x.id));
+          otros = comoLista(conSlug.ejercicios).filter(x => x.slug && x.id !== est.ej.id && (x.slug.startsWith(unidad) || conSql.has(x.id)));
+        } catch (_) { return []; }
+        // misma unidad primero (los anteriores más cercanos, después los siguientes); luego el resto
+        const orden = x => x.slug.startsWith(unidad) ? (x.slug < slug ? 0 : 1) : 2;
+        otros.sort((x, y) => (orden(x) - orden(y)) || (orden(x) === 0 ? y.slug.localeCompare(x.slug) : x.slug.localeCompare(y.slug)));
+        const usados = [];
+        for (const x of otros.slice(0, 40)) {
+          if (!faltan.size) break;
+          let e; try { e = await api("/api/ejercicios/" + x.id); e = e.ejercicio || e; } catch (_) { continue; }
+          const sqls = comoLista(e.archivos).filter(a => !a.binario && /\.sql$/i.test(a.ruta));
+          const creadas = crea(sqls.map(a => a.contenido).join("\n"));
+          if (![...faltan].some(tb => creadas.has(tb))) continue;
+          creadas.forEach(tb => faltan.delete(tb));
+          usados.push({ slug: x.slug, sqls });
+        }
+        usados.sort((x, y) => x.slug.localeCompare(y.slug));
+        return usados.flatMap(u => u.sqls.map(a => ({ ruta: u.slug + "/" + a.ruta, contenido: a.contenido })));
+      }
+      function resolverRutaIde(ref, base) {   // solo rutas del propio servidor virtual
+        try {
+          const u = new URL(String(ref == null ? "" : ref).trim(), ORIGEN_VIRTUAL + (base || "/"));
+          if (!/^https?:$/.test(u.protocol) || !["127.0.0.1", "localhost"].includes(u.hostname)) return null;
+          return u.pathname + u.search;
+        } catch (_) { return null; }
+      }
+      function fusionarArchivosIde(est, lista, generaciones) {
+        // archivos creados o cambiados por el programa (ej.: un .csv, un .db) vuelven al editor,
+        // salvo los que editaste mientras se ejecutaba (no se pisa tu texto)
+        const cambiados = [], omitidos = [];
+        for (const n of lista) {
+          if (!rutaValida(n.ruta)) continue;
+          const viejo = est.archivos.find(x => x.ruta === n.ruta);
+          if (viejo && viejo.contenido === n.contenido) continue;
+          const d = est.docs.get(n.ruta);
+          if (d && generaciones && generaciones.has(n.ruta) && !d.isClean(generaciones.get(n.ruta))) { omitidos.push(n.ruta); continue; }
+          if (viejo) { viejo.contenido = n.contenido; if (d && !n.binario) d.setValue(n.contenido); }
+          else est.archivos.push({ ruta: n.ruta, lenguaje: n.binario ? "binario" : (LENGUAJE_POR_EXT[ext(n.ruta)] || "texto"), contenido: n.contenido, ...(n.binario ? { binario: true, mime: MIME_POR_EXT[ext(n.ruta)] || "application/octet-stream" } : {}) });
+          est.sucios.add(n.ruta); cambiados.push(n.ruta);
+        }
+        if (cambiados.length && ide === est) { pintarArbolIde(); pintarPestanasIde(); estadoIde(); }
+        return { cambiados, omitidos };
+      }
+      function anotarSalidaIde(texto) {
+        const s = $("#ideSalida"); if (!s || !texto) return;
+        s.textContent = (s.textContent + (s.textContent ? "\n" : "") + texto).slice(-30000);
+        s.scrollTop = s.scrollHeight;
+      }
+      function mostrarNavegadorIde(visible) {
+        const nav = $("#ideNav"), previa = $("#idePrevia"); if (!nav) return;
+        nav.hidden = !visible; previa.hidden = !visible; previa.classList.toggle("ide-previa-servidor", visible);
+        if (!visible) previa.removeAttribute("srcdoc");
+      }
+      function iniciarServidorIde(est, puerto) {
+        servidorIde = { est, ruta: null, pendientes: 0, clave: crypto.getRandomValues(new Uint32Array(4)).join("-"), origen: "http://127.0.0.1:" + (Number.isInteger(puerto) && puerto > 0 && puerto < 65536 ? puerto : 5000), historial: [], cache: new Map(), cola: Promise.resolve(),
+          generaciones: new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()])) };
+        if (ide === est) { mostrarNavegadorIde(true); navegarIde("GET", "/"); }
+      }
+      function servidorCaido() {
+        const s = servidorIde; if (!s) return;
+        servidorIde = null;
+        if (ide === s.est) { mostrarNavegadorIde(false); anotarSalidaIde("✘ " + t("O servidor parou (tempo limite ou erro). Execute de novo.")); }
+      }
+      async function detenerServidorIde() {
+        const s = servidorIde; if (!s) return;
+        servidorIde = null;   // antes de llamar a Python: así "parar" no vuelve a entrar aquí
+        await s.cola;         // espera la petición en curso
+        const r = await ejecutarEnPython("parar", {}, "pyParar", null);
+        const { cambiados } = fusionarArchivosIde(s.est, comoLista(r && r.archivos), s.generaciones);
+        if (ide === s.est) {
+          mostrarNavegadorIde(false);
+          anotarSalidaIde(t("■ Servidor parado.") + (cambiados.length ? "\n" + t("📁 Arquivos criados ou alterados pelo programa (salve para guardar): {lista}", { lista: cambiados.join(", ") }) : ""));
+        }
+      }
+      function peticionServidor(datos) {   // una petición por vez, en orden
+        const s = servidorIde; if (!s) return Promise.resolve(null);
+        s.pendientes++;
+        const p = s.cola.then(() => servidorIde === s ? ejecutarEnPython("peticion", datos, "pyPeticion", null) : null).finally(() => { s.pendientes--; });
+        s.cola = p.catch(() => {});
+        return p.then(r => {
+          if (r && r.error && !r.estado) { if (servidorIde === s) servidorCaido(); return null; }
+          if (r && servidorIde === s && ide === s.est) anotarSalidaIde([r.salida && r.salida.trimEnd(), r.log].filter(Boolean).join("\n"));
+          return r;
+        });
+      }
+      async function navegarIde(metodo, ruta, datos = null, { historial = true } = {}) {
+        const s = servidorIde; if (!s) return;
+        let destino = resolverRutaIde(ruta, s.ruta || "/");
+        if (destino == null) { anotarSalidaIde(t("Link externo ignorado: {url}", { url: String(ruta).slice(0, 200) })); return; }
+        if (metodo === "GET" && datos) { const u = new URL(destino, ORIGEN_VIRTUAL); u.search = new URLSearchParams(datos).toString(); destino = u.pathname + u.search; datos = null; }
+        if ($("#ideDireccion")) $("#ideDireccion").value = s.origen + destino;
+        const r = await peticionServidor({ metodo, ruta: destino, datos });
+        if (!r || servidorIde !== s) return;
+        if (historial && s.ruta != null && s.ruta !== r.ruta) s.historial.push(s.ruta);
+        s.ruta = r.ruta;
+        if (ide !== s.est || !$("#idePrevia")) return;
+        const pagina = await paginaServidorIde(s, r);
+        if (servidorIde !== s || s.ruta !== r.ruta || ide !== s.est) return;   // llegó otra navegación mientras tanto
+        $("#ideDireccion").value = s.origen + r.ruta;
+        $("#ideAtras").disabled = !s.historial.length;
+        $("#idePrevia").srcdoc = pagina;
+      }
+      async function paginaServidorIde(s, r) {
+        const meta = `<meta http-equiv="Content-Security-Policy" content="${CSP_SERVIDOR}">`;
+        if (r.texto != null && /html/.test(r.tipo)) return incrustarRecursosIde(s, r.texto, r.ruta);
+        if (r.b64 != null && MIME_IMAGEN.has(r.tipo)) return `${meta}<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#222"><img alt="" src="data:${r.tipo};base64,${r.b64}">`;
+        return `${meta}<meta charset="utf-8"><pre style="white-space:pre-wrap;font:13px/1.5 monospace;padding:12px;margin:0">${escaparHtml(r.texto != null ? r.texto : t("(conteúdo binário: {tipo})", { tipo: r.tipo }))}</pre>`;
+      }
+      // El iframe no tiene red: el CSS, el JS y las imágenes del propio servidor (static/, url_for...) se incrustan en la página
+      async function incrustarRecursosIde(s, html, base) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const local = (ref, desde) => !!ref && !/^\s*(data:|blob:|#|javascript:|mailto:|tel:)/i.test(ref) && resolverRutaIde(ref, desde) != null;
+        const obtener = (ref, desde) => {
+          const ruta = resolverRutaIde(ref, desde);
+          if (!s.cache.has(ruta)) s.cache.set(ruta, peticionServidor({ metodo: "GET", ruta }).then(r => (r && r.estado < 400 ? r : null)));
+          return s.cache.get(ruta);
+        };
+        const comoDato = r => r.b64 != null ? `data:${r.tipo};base64,${r.b64}` : `data:${r.tipo};charset=utf-8,${encodeURIComponent(r.texto)}`;
+        const cssConUrls = async (css, desde) => {
+          const refs = [...new Set([...css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)].map(m => m[1]).filter(x => local(x, desde)))];
+          for (const ref of refs) { const r = await obtener(ref, desde); if (r) css = css.split(ref).join(comoDato(r)); }
+          return css;
+        };
+        for (const l of doc.querySelectorAll('link[rel~="stylesheet" i][href]')) {
+          const href = l.getAttribute("href"); if (!local(href, base)) continue;
+          const r = await obtener(href, base); if (!r || r.texto == null) continue;
+          const st = doc.createElement("style"); st.textContent = await cssConUrls(r.texto, r.ruta); l.replaceWith(st);
+        }
+        for (const sc of doc.querySelectorAll("script[src]")) {
+          const src = sc.getAttribute("src"); if (!local(src, base)) continue;
+          const r = await obtener(src, base); if (!r || r.texto == null) continue;
+          sc.removeAttribute("src"); sc.textContent = r.texto.replace(/<\/script/gi, "<\\/script");
+        }
+        for (const el of doc.querySelectorAll("img[src], source[src], video[src], audio[src], input[src], link[rel~='icon' i][href]")) {
+          const atr = el.hasAttribute("src") ? "src" : "href", ref = el.getAttribute(atr); if (!local(ref, base)) continue;
+          const r = await obtener(ref, base); if (r) el.setAttribute(atr, comoDato(r));
+        }
+        for (const el of doc.querySelectorAll("[style]")) el.setAttribute("style", await cssConUrls(el.getAttribute("style"), base));
+        for (const st of doc.querySelectorAll("style")) st.textContent = await cssConUrls(st.textContent, base);
+        const meta = doc.createElement("meta"); meta.httpEquiv = "Content-Security-Policy"; meta.content = CSP_SERVIDOR;
+        const puente = doc.createElement("script"); puente.textContent = PUENTE_IDE; puente.dataset.clave = s.clave;
+        doc.head.prepend(meta, puente);
+        return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+      }
+      // mensajes de la página que corre en el iframe: navegar (enlaces, formularios) y fetch()
+      window.addEventListener("message", async ev => {
+        const s = servidorIde, previa = $("#idePrevia");
+        if (!s || !previa || ev.source !== previa.contentWindow || ide !== s.est) return;
+        const d = ev.data;
+        if (!d || d.__srv !== 1 || d.clave !== s.clave || typeof d.ruta !== "string" || d.ruta.length > 4000) return;
+        if (s.pendientes > 40) return;   // una página que inunda de pedidos no traba el editor
+        const metodo = /^(GET|POST|PUT|PATCH|DELETE)$/.test(d.metodo) ? d.metodo : "GET";
+        const datos = Array.isArray(d.datos) ? d.datos.filter(p => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string").slice(0, 1000) : null;
+        if (d.tipo === "ir") { navegarIde(metodo, d.ruta, datos); return; }
+        if (d.tipo !== "fetch" || !Number.isInteger(d.id)) return;
+        const destino = resolverRutaIde(d.ruta, s.ruta || "/");
+        const r = destino == null ? null : await peticionServidor({ metodo, ruta: destino, datos,
+          cuerpo: datos ? null : (typeof d.cuerpo === "string" ? d.cuerpo.slice(0, 1_000_000) : null),
+          tipo_cuerpo: typeof d.tipoCuerpo === "string" ? d.tipoCuerpo.slice(0, 120) : null });
+        if (servidorIde !== s || !previa.contentWindow) return;
+        previa.contentWindow.postMessage({ __srvr: 1, clave: s.clave, id: d.id, estado: (r && r.estado) || 0, tipo: (r && r.tipo) || "", texto: r ? r.texto : null, b64: r ? r.b64 : null }, "*");
+      });
 
       async function mostrarEjercicios() {
         const anfitrion = $("#ejercicios");
