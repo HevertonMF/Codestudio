@@ -369,7 +369,7 @@ async function guardarProgreso(solicitud, entorno) {
 // ---------------------------------------------------------------------------
 // Mis ejercicios: biblioteca privada de proyectos/ejercicios de cada usuario
 // ---------------------------------------------------------------------------
-const MAX_EJERCICIO = 1_500_000;   // caracteres del JSON de un ejercicio (archivos incluidos)
+const MAX_EJERCICIO = 1_800_000;   // caracteres del JSON de un ejercicio (archivos incluidos; la fila de D1 admite hasta 2 MB)
 const MAX_EJERCICIOS = 500;        // por usuario
 const MAX_TOTAL = 25_000_000;      // caracteres sumados de todos los ejercicios de un usuario
 const txt = (v, n) => String(v ?? "").slice(0, n);
@@ -380,7 +380,9 @@ function normalizarEjercicio(e) {
   if (!titulo) return null;
   const archivos = (Array.isArray(e.archivos) ? e.archivos : []).slice(0, 400)
     .filter(a => a && typeof a.ruta === "string" && typeof a.contenido === "string")
-    .map(a => ({ ruta: txt(a.ruta, 300), lenguaje: txt(a.lenguaje, 30), contenido: a.contenido }));
+    .map(a => ({ ruta: txt(a.ruta, 300), lenguaje: txt(a.lenguaje, 30), contenido: a.contenido,
+      // archivos binarios (bases .db, imágenes) van en base64
+      ...(a.binario === true ? { binario: true, mime: txt(a.mime, 60) } : {}) }));
   const lista = v => (Array.isArray(v) ? v : []).map(x => txt(x, 40).toLowerCase().trim()).filter(Boolean).slice(0, 20);
   return { ...e, titulo, archivos, lenguajes: lista(e.lenguajes), etiquetas: lista(e.etiquetas) };
 }
@@ -388,6 +390,11 @@ function normalizarEjercicio(e) {
 async function listarEjercicios(solicitud, entorno, u) {
   const q = txt(new URL(solicitud.url).searchParams.get("q"), 100).trim();
   const completo = new URL(solicitud.url).searchParams.get("completo") === "1";
+  // solo id y slug: la importación actualiza los ejercicios que ya existen en vez de duplicarlos
+  if (new URL(solicitud.url).searchParams.get("slugs") === "1") {
+    const r = await entorno.DB.prepare("SELECT id, json_extract(datos, '$.slug') AS slug FROM ejercicios WHERE usuario_id = ?").bind(u.id).all();
+    return responderJson({ ejercicios: r.results });
+  }
   const campos = completo ? "id, datos, creado_en, actualizado_en" : "id, titulo, lenguajes, etiquetas, resumen, creado_en, actualizado_en";
   let r;
   if (q) {

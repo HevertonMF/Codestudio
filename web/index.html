@@ -100,6 +100,33 @@
     .ej-form textarea, .ej-form input[type=text], .ej-form select { width:100%; min-height:44px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; } .ej-form textarea { min-height:90px; resize:vertical; } .ej-form textarea.codigo { min-height:220px; font:13px/1.5 "JetBrains Mono",monospace; }
     .ej-arch-edit { border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0; }
     @media(max-width:850px) { .ej-archivos { grid-template-columns:minmax(0,1fr); } .ej-lista-arch { max-height:180px; } .ej-archivos .CodeMirror { height:380px; } .previa { height:440px; } }
+    /* Editor estilo VS Code */
+    .ide { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--surface); }
+    .ide-barra { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px; border-bottom:1px solid var(--line); background:var(--surface-2); }
+    .ide-barra .btn.small { margin-top:0; }
+    .ide-estado { font-size:12px; margin-left:auto; }
+    .ide-cuerpo { display:grid; grid-template-columns:minmax(170px,240px) minmax(0,1fr); min-height:460px; }
+    .ide-lateral { border-right:1px solid var(--line); background:var(--bg); overflow:auto; max-height:560px; }
+    .ide-lateral > summary { padding:8px 10px; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); cursor:pointer; }
+    .ide-arbol details > summary { padding:3px 8px 3px calc(8px + var(--n,0) * 12px); font-size:13px; cursor:pointer; color:var(--muted); }
+    .ide-fila { display:flex; align-items:center; padding-left:calc(var(--n,0) * 12px); }
+    .ide-fila.active { background:var(--surface-2); }
+    .ide-arch { flex:1; min-width:0; text-align:left; padding:5px 8px; background:transparent; color:var(--text); font:13px/1.3 "JetBrains Mono",monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ide-acciones { display:none; } .ide-fila:hover .ide-acciones, .ide-fila.active .ide-acciones { display:inline-flex; }
+    .ide-mini { background:transparent; color:var(--muted); padding:2px 6px; font-size:13px; border-radius:6px; } .ide-mini:hover { background:var(--surface-2); color:var(--text); }
+    .ide-centro { display:flex; flex-direction:column; min-width:0; }
+    .ide-pestanas { display:flex; overflow-x:auto; border-bottom:1px solid var(--line); background:var(--surface-2); min-height:36px; }
+    .ide-pestana { display:flex; align-items:center; border-right:1px solid var(--line); flex:0 0 auto; }
+    .ide-pestana.active { background:var(--bg); box-shadow:inset 0 -2px 0 var(--primary); }
+    .ide-pestana-nombre { background:transparent; color:var(--text); padding:8px 6px 8px 10px; font:12px "JetBrains Mono",monospace; white-space:nowrap; }
+    .ide-editor { flex:1; min-height:0; } .ide-editor .CodeMirror { height:440px; }
+    .ide-vista { padding:16px; overflow:auto; max-height:440px; } .ide-vista img { max-width:100%; border-radius:8px; background:#fff; }
+    .ide-panel { border-top:1px solid var(--line); padding:8px; background:var(--bg); }
+    .ide-panel-barra { margin-bottom:6px; font-size:13px; }
+    .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+    .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
+    .ide-previa { height:420px; margin-top:8px; }
+    @media(max-width:850px) { .ide-cuerpo { grid-template-columns:minmax(0,1fr); } .ide-lateral { border-right:0; border-bottom:1px solid var(--line); max-height:260px; } .ide-editor .CodeMirror { height:360px; } .ide-estado { width:100%; margin-left:0; } }
     .btn.small { min-height:34px; padding:5px 11px; font-size:13px; margin-top:8px; }
     #confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
     @media(max-width:850px) { #app { grid-template-columns:1fr; } aside { display:flex; overflow:auto; align-items:center; padding:10px; border-right:0; border-bottom:1px solid var(--line); }.brand { padding:0 10px 0 0; white-space:nowrap; }.nav-btn { width:auto; white-space:nowrap; }.theme-btn { margin:0 0 0 auto; white-space:nowrap; } .lang-btn { margin:0 0 0 14px; } .cuenta-btn { margin:0 0 0 14px; } .cuenta-etiqueta { display:none; } .lang-full { display:none; } .lang-short { display:inline; }.stats,.mode-grid { grid-template-columns:repeat(2,1fr); }.problem-workspace { grid-template-columns:minmax(0,1fr); } main { padding-top:24px; } }
@@ -168,6 +195,9 @@ self.onmessage = async (e) => {
     if (!py) py = await loadPyodide();
     if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
     if (m.type === "sql") await py.loadPackage("sqlite3");
+    if (m.type === "exec" && m.datos) {
+      for (const a of m.datos.archivos || []) if (!a.binario && /\.py$/.test(a.ruta)) { try { await py.loadPackagesFromImports(a.contenido); } catch (_) {} }
+    }
     py.globals.set("_datos_json", JSON.stringify(m.datos ?? null));
     py.globals.set("_codigo_usuario", m.codigo);
     py.globals.set("_nombre_funcion", m.name);
@@ -180,13 +210,16 @@ self.onmessage = async (e) => {
 };
   </script>
   <script type="text/plain" id="pyExec">
-import sys, io, json, os, shutil, runpy, builtins, traceback
+import sys, io, json, os, shutil, runpy, builtins, traceback, base64
 _d = json.loads(_datos_json)
 _raiz = "/home/pyodide/projeto"
 shutil.rmtree(_raiz, ignore_errors=True); os.makedirs(_raiz, exist_ok=True)
 for _a in _d["archivos"]:
     _p = os.path.join(_raiz, _a["ruta"]); os.makedirs(os.path.dirname(_p), exist_ok=True)
-    with open(_p, "w", encoding="utf-8") as _f: _f.write(_a["contenido"])
+    if _a.get("binario"):
+        with open(_p, "wb") as _f: _f.write(base64.b64decode(_a["contenido"]))
+    else:
+        with open(_p, "w", encoding="utf-8") as _f: _f.write(_a["contenido"])
 _objetivo = os.path.join(_raiz, _d["archivo"])
 _salida = io.StringIO()
 _viejos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd())
@@ -209,7 +242,17 @@ except BaseException:
     _error = "\n".join(traceback.format_exc().splitlines()[-6:]).replace(_raiz + "/", "")
 finally:
     sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.path.pop(0)
-json.dumps({"salida": _salida.getvalue()[:100000], "error": _error})
+# archivos del proyecto después de ejecutar (el editor muestra los creados o cambiados)
+_archivos = []
+for _r, _ds, _fs in os.walk(_raiz):
+    _ds[:] = [x for x in _ds if x != "__pycache__"]
+    for _n in _fs:
+        _c = os.path.join(_r, _n); _rel = os.path.relpath(_c, _raiz).replace(os.sep, "/")
+        if os.path.getsize(_c) > 400000: continue
+        with open(_c, "rb") as _f: _b = _f.read()
+        try: _archivos.append({"ruta": _rel, "contenido": _b.decode("utf-8")})
+        except UnicodeDecodeError: _archivos.append({"ruta": _rel, "contenido": base64.b64encode(_b).decode("ascii"), "binario": True})
+json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _archivos})
   </script>
   <script type="text/plain" id="pySql">
 import json, re, sqlite3, datetime
@@ -891,7 +934,7 @@ json.dumps(_resultado)
       function errorApi(e) {
         if (e.status === 401) return t("Sua sessão expirou. Entre de novo.");
         if ((e.status === 404 || e.status === 405 || e.status === 501) && !e.error) return t("Os exercícios só funcionam na versão publicada (Cloudflare).");
-        if (e.error === "grande") return t("Grande demais para salvar (máx. 1,5 MB de texto).");
+        if (e.error === "grande") return t("Grande demais para salvar (máx. 1,8 MB).");
         if (e.error === "cuota") return t("Sua biblioteca chegou ao limite de 25 MB.");
         if (e.error === "muchos") return t("Limite de 500 exercícios atingido.");
         if (e.error === "limite" || e.error === "limite_groq") return t("Muitas mensagens seguidas. Espere um minuto e tente de novo.");
@@ -931,7 +974,7 @@ json.dumps(_resultado)
         if (!arranque || !arranque.ok) return { error: t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.") };
         if (elEstado) elEstado.textContent = t("Executando…");
         let excedio = false;
-        const temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, tipo === "sql" ? 30000 : 10000);
+        const temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, tipo === "sql" ? 30000 : 25000);
         const r = await llamar({ type: tipo, datos, ejecutor: $("#" + idEjecutor).textContent });
         clearTimeout(temporizador);
         if (elEstado) elEstado.textContent = "";
@@ -956,6 +999,11 @@ json.dumps(_resultado)
           return acumulado.join("/");
         };
         let html = mapa.get(ruta) || "";
+        // imágenes del proyecto como data: URI (la vista previa no tiene red)
+        const binarios = new Map(comoLista(e.archivos).filter(a => a.binario && a.mime).map(a => [a.ruta, `data:${a.mime};base64,${a.contenido}`]));
+        const conImagenes = texto => texto
+          .replace(/(\b(?:src|href)\s*=\s*["'])([^"']+)(["'])/gi, (m, a, ref, b) => { const d = binarios.get(resolver(ref)); return d ? a + d + b : m; })
+          .replace(/url\(\s*["']?([^"')]+)["']?\s*\)/gi, (m, ref) => { const d = binarios.get(resolver(ref)); return d ? `url("${d}")` : m; });
         html = html.replace(/<link\b[^>]*>/gi, tag => {
           if (!/stylesheet/i.test(tag)) return tag;
           const m = tag.match(/href\s*=\s*["']([^"']+)["']/i), c = m && mapa.get(resolver(m[1]));
@@ -965,7 +1013,7 @@ json.dumps(_resultado)
           const c = mapa.get(resolver(fuente));
           return c != null ? "<script" + a + b + ">" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>" : tag;
         });
-        return html;
+        return conImagenes(html);
       }
       function ejecutarJsAislado(iframe, codigo, salidaEl) {
         salidaEl.textContent = "";
@@ -978,6 +1026,283 @@ json.dumps(_resultado)
         const captura = "const _e=(t,a)=>parent.postMessage({__ex:1,t,m:a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')},'*');" +
           "['log','info','warn','error'].forEach(k=>{const o=console[k];console[k]=(...a)=>{_e(k,a);o.apply(console,a)}});window.onerror=(m,s,l)=>{_e('error',[m+' ('+l+')'])};";
         iframe.srcdoc = CSP_PREVIA + "<script>" + captura + "<\/script><script>" + codigo.replace(/<\/script/gi, "<\\/script") + "<\/script>";
+      }
+
+      // ---- Editor estilo VS Code (pestaña "Código"): árbol, pestañas, editar, guardar, ejecutar ----
+      // Cada ejercicio conserva su propio estado: cambiar de ejercicio o de vista no pierde lo que no se guardó.
+      const estadosIde = new Map();   // id del ejercicio -> { ej, archivos, abiertos, activo, sucios:Set, docs:Map, ejecutando }
+      let ide = null;                 // estado del ejercicio abierto ahora
+      const iconoArchivo = r => ({ py: "🐍", sql: "🗄", html: "🌐", htm: "🌐", css: "🎨", js: "📜", json: "{ }", csv: "📊", md: "📝", txt: "📄", db: "🗃", sqlite: "🗃",
+        png: "🖼", jpg: "🖼", jpeg: "🖼", gif: "🖼", webp: "🖼", svg: "🖼", ico: "🖼", xml: "📰" })[ext(r)] || "📄";
+      const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", json: "json", csv: "csv", md: "markdown", txt: "texto", xml: "xml", svg: "svg" };
+      const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon" };
+      const MIME_IMAGEN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);   // solo imágenes de mapa de bits
+      const esImagen = a => a.binario && MIME_IMAGEN.has(a.mime);
+      function hayCambiosSinGuardar() { return [...estadosIde.values()].some(s => s.sucios.size); }
+      window.addEventListener("beforeunload", ev => { if (hayCambiosSinGuardar()) { ev.preventDefault(); ev.returnValue = ""; } });
+      // rutas relativas simples: sin "..", sin "\", sin unidad "C:" ni bytes nulos (el .zip se extrae en Windows)
+      function rutaValida(r) {
+        return typeof r === "string" && r.length > 0 && r.length <= 300 && !/[\\:\0]/.test(r) && !r.startsWith("/") && !r.split("/").some(p => !p || p === "." || p === "..");
+      }
+
+      function abrirIde(e) {
+        const previo = estadosIde.get(e.id);
+        if (previo && (previo.sucios.size || previo.ej === e)) { ide = previo; return; }
+        const archivos = JSON.parse(JSON.stringify(comoLista(e.archivos))).filter(a => rutaValida(a.ruta));
+        const primero = (archivos.find(a => a.ruta === e.archivo_principal) || archivos.find(a => !a.binario) || archivos[0] || {}).ruta;
+        ide = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
+        estadosIde.set(e.id, ide);
+      }
+      function docDe(ruta) {
+        const est = ide;
+        if (!est.docs.has(ruta)) {
+          const a = est.archivos.find(x => x.ruta === ruta);
+          const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
+          d.on("change", () => { if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
+          est.docs.set(ruta, d);
+        }
+        return est.docs.get(ruta);
+      }
+      function sincronizarDocs(est = ide) {   // copia el texto de los documentos a est.archivos
+        for (const [ruta, d] of est.docs) { const a = est.archivos.find(x => x.ruta === ruta); if (a && !a.binario) a.contenido = d.getValue(); }
+      }
+
+      function dibujarIde(c, e) {
+        abrirIde(e);
+        c.innerHTML = `<div class="ide" id="ide">
+            <div class="ide-barra">
+              <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${t("▶ Executar")}</button>
+              <button class="btn small" id="ideGuardar" title="Ctrl+S">${t("💾 Salvar")}</button>
+              <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
+              <button class="btn small ghost" id="ideSubir">${t("⬆ Enviar arquivo")}</button><input type="file" id="ideSubirInput" multiple hidden>
+              <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
+              <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
+            </div>
+            <div class="ide-cuerpo">
+              <details class="ide-lateral" open><summary>${t("Arquivos")}</summary><nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav></details>
+              <div class="ide-centro">
+                <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
+                <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
+                <div class="ide-vista" id="ideVista" hidden></div>
+              </div>
+            </div>
+            <div class="ide-panel">
+              <div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
+              <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>
+              <pre class="saida ide-salida" id="ideSalida">${t("Pressione ▶ Executar (F5) para rodar o arquivo aberto.")}</pre>
+              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-modals" title="${t("Prévia")}" hidden></iframe>
+              <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
+            </div>
+          </div>`;
+        if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
+        ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
+          extraKeys: { "Tab": cm => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"), "Shift-Tab": cm => cm.indentSelection("subtract"),
+            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() } });
+        $("#ideEjecutar").onclick = ejecutarIde;
+        $("#ideGuardar").onclick = guardarIde;
+        $("#ideNuevo").onclick = nuevoArchivoIde;
+        $("#ideSubir").onclick = () => $("#ideSubirInput").click();
+        $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
+        $("#ideZip").onclick = descargarZipIde;
+        $("#ide").onkeydown = ev => {
+          if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
+          else if (ev.key === "F5") { ev.preventDefault(); ejecutarIde(); }
+        };
+        if (window.matchMedia("(max-width:850px)").matches) $(".ide-lateral").open = false;
+        pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(); estadoIde();
+      }
+      function estadoIde(msg) {
+        const el = $("#ideEstado"); if (!el || !ide) return;
+        el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) : t("Tudo salvo"));
+      }
+      function pintarArbolIde() {
+        const el = $("#ideArbol"); if (!el) return;
+        const arbol = {};
+        for (const a of ide.archivos) {
+          const partes = a.ruta.split("/"); let nodo = arbol;
+          partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || {}; nodo = nodo[p + "/"]; });
+          nodo[partes[partes.length - 1]] = a.ruta;
+        }
+        const html = (nodo, nivel) => Object.keys(nodo).sort((x, y) => (y.endsWith("/") - x.endsWith("/")) || x.localeCompare(y)).map(k => {
+          if (k.endsWith("/")) return `<details open style="--n:${nivel}"><summary>📁 ${escaparHtml(k.slice(0, -1))}</summary>${html(nodo[k], nivel + 1)}</details>`;
+          const r = nodo[k];
+          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
+            <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")}" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
+        }).join("");
+        el.innerHTML = html(arbol, 0) || `<p class="muted" style="padding:8px">${t("Nenhum arquivo.")}</p>`;
+        el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideArch));
+        el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => renombrarArchivoIde(b.dataset.ideRen));
+        el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
+      }
+      function pintarPestanasIde() {
+        const el = $("#idePestanas"); if (!el) return;
+        el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
+            <button class="ide-pestana-nombre" data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(r.split("/").pop())}${ide.sucios.has(r) ? " ●" : ""}</button>
+            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">×</button></div>`).join("");
+        el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
+        el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
+          ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
+          if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
+          pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
+        });
+      }
+      function abrirArchivoIde(ruta) {
+        if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
+        ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
+      }
+      function mostrarArchivoIde() {
+        const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
+        if (!editor) return;
+        if (!a || a.binario) {
+          editor.hidden = true; vista.hidden = false;
+          if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
+          else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="data:${escaparHtml(a.mime)};base64,${escaparHtml(a.contenido)}">`;
+          else vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><p class="muted">${/\.(db|sqlite3?)$/i.test(a.ruta)
+              ? t("Banco SQLite ({kb} KB). O seu código Python pode abri-lo com sqlite3.connect(\"{nome}\").", { kb: Math.round(a.contenido.length * 0.75 / 1024), nome: a.ruta.split("/").pop() })
+              : t("Arquivo binário: não dá para editar aqui, mas ele vai junto ao executar e no .zip.")}</p>`;
+          return;
+        }
+        editor.hidden = false; vista.hidden = true;
+        ide.cm.swapDoc(docDe(a.ruta));
+        setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); ide.cm.focus(); } }, 0);
+      }
+
+      async function guardarIde() {
+        const est = ide; if (!est || est.guardando) return;
+        sincronizarDocs(est);
+        // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
+        const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
+        const enviados = new Set(est.sucios);
+        const archivos = JSON.parse(JSON.stringify(est.archivos));
+        const nuevo = { ...est.ej, archivos };
+        if (JSON.stringify(nuevo).length > 1_800_000) { estadoIde(t("Grande demais para salvar (máx. 1,8 MB).")); return; }
+        est.guardando = true; estadoIde(t("Salvando…"));
+        try {
+          await api("/api/ejercicios/" + est.ej.id, { method: "PUT", body: JSON.stringify(nuevo) });
+          est.ej.archivos = archivos; est.ej.archivo_principal = nuevo.archivo_principal; ejLista = null;
+          for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
+          if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo")); }
+        } catch (err) { if (ide === est) estadoIde(errorApi(err)); }
+        finally { est.guardando = false; }
+      }
+      function nuevoArchivoIde() {
+        const ruta = (prompt(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), "nuevo.py") || "").trim();
+        if (!ruta) return;
+        if (!rutaValida(ruta) || ide.archivos.some(a => a.ruta === ruta)) { estadoIde(t("Nome inválido ou já existe.")); return; }
+        ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
+        ide.sucios.add(ruta); abrirArchivoIde(ruta); estadoIde();
+      }
+      function renombrarArchivoIde(ruta) {
+        const nueva = (prompt(t("Novo nome:"), ruta) || "").trim();
+        if (!nueva || nueva === ruta) return;
+        if (!rutaValida(nueva) || ide.archivos.some(a => a.ruta === nueva)) { estadoIde(t("Nome inválido ou já existe.")); return; }
+        sincronizarDocs();
+        const a = ide.archivos.find(x => x.ruta === ruta); a.ruta = nueva;
+        if (!a.binario) a.lenguaje = LENGUAJE_POR_EXT[ext(nueva)] || "texto";
+        if (ide.ej.archivo_principal === ruta) ide.ej.archivo_principal = nueva;
+        if (ide.ej.ejecutar && ide.ej.ejecutar.archivo === ruta) ide.ej.ejecutar = { ...ide.ej.ejecutar, archivo: nueva };
+        ide.docs.delete(ruta); ide.sucios.delete(ruta); ide.sucios.add(nueva);
+        ide.abiertos = ide.abiertos.map(x => x === ruta ? nueva : x); if (ide.activo === ruta) ide.activo = nueva;
+        pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde();
+      }
+      function borrarArchivoIde(ruta) {
+        const est = ide;
+        confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste exercício quando você salvar.", { nome: ruta }), () => {
+          est.archivos = est.archivos.filter(x => x.ruta !== ruta); est.docs.delete(ruta); est.sucios.delete(ruta);
+          est.abiertos = est.abiertos.filter(x => x !== ruta); if (est.activo === ruta) est.activo = est.abiertos[0] || null;
+          if (est.ej.archivo_principal === ruta) est.ej.archivo_principal = (est.archivos.find(a => !a.binario) || {}).ruta || "";
+          est.sucios.add("(" + t("apagado") + ") " + ruta);
+          if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
+        });
+      }
+      async function subirArchivosIde(lista) {
+        const est = ide;
+        for (const f of [...lista]) {
+          if (f.size > 400_000) { estadoIde(t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: f.name })); continue; }
+          if (!rutaValida(f.name)) { estadoIde(t("Nome inválido ou já existe.")); continue; }
+          let ruta = f.name, n = 2;
+          while (est.archivos.some(a => a.ruta === ruta)) ruta = f.name.replace(/(\.[^.]*)?$/, m => `-${n++}${m}`);
+          const e2 = ext(ruta);
+          let nuevo;
+          if (LENGUAJE_POR_EXT[e2]) nuevo = { ruta, lenguaje: LENGUAJE_POR_EXT[e2], contenido: await f.text() };
+          else {
+            const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(f); });
+            nuevo = { ruta, lenguaje: "binario", binario: true, mime: MIME_POR_EXT[e2] || "application/octet-stream", contenido: b64 };
+          }
+          est.archivos.push(nuevo); est.sucios.add(ruta);   // siempre en el ejercicio donde empezó la subida
+          if (ide === est) abrirArchivoIde(ruta);
+        }
+        if ($("#ideSubirInput")) $("#ideSubirInput").value = "";
+        if (ide === est) estadoIde();
+      }
+      async function descargarZipIde() {
+        sincronizarDocs();
+        try {
+          if (!window.JSZip) await new Promise((ok, falla) => {
+            const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+            s.integrity = "sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==";   // el navegador rechaza una copia alterada
+            s.crossOrigin = "anonymous"; s.referrerPolicy = "no-referrer"; s.onload = ok; s.onerror = falla; document.head.appendChild(s);
+          });
+          const zip = new JSZip();
+          for (const a of ide.archivos) if (rutaValida(a.ruta)) zip.file(a.ruta, a.contenido, a.binario ? { base64: true } : {});   // nada de "../" al extraer
+          const blob = await zip.generateAsync({ type: "blob" });
+          const enlace = document.createElement("a"); enlace.href = URL.createObjectURL(blob);
+          enlace.download = (ide.ej.slug || ide.ej.titulo || "proyecto").replace(/[^\w.-]+/g, "-") + ".zip";
+          document.body.appendChild(enlace); enlace.click(); enlace.remove(); setTimeout(() => URL.revokeObjectURL(enlace.href), 3000);
+        } catch (_) { estadoIde(t("Não foi possível gerar o .zip (sem conexão?).")); }
+      }
+
+      async function ejecutarIde() {
+        const est = ide;
+        if (!est || !est.activo || est.ejecutando) return;   // una ejecución por vez
+        sincronizarDocs(est);
+        const a = est.archivos.find(x => x.ruta === est.activo), salida = $("#ideSalida"), previa = $("#idePrevia");
+        if (!a) return;
+        est.ejecutando = true; $("#ideEjecutar").disabled = true;
+        try {
+          const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
+          previa.hidden = true; salida.hidden = false;
+          if (e2 === "py") {
+            const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
+            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: $("#ideEntrada").value }, "pyExec", $("#ideEstado"));
+            let texto = (r.salida || "") + (r.error ? (r.salida ? "\n" : "") + "✘ " + r.error : "");
+            if (r.error && /ModuleNotFoundError: No module named '(flask|mysql|pymysql|tkinter)/i.test(r.error))
+              texto += "\n\n" + t("Esse módulo não roda no navegador (precisa de servidor ou de janelas). Baixe o projeto (.zip) e rode no seu computador com: python {arquivo}", { arquivo: a.ruta.split("/").pop() });
+            // archivos creados o cambiados por el programa (ej.: un .csv) vuelven al editor,
+            // salvo los que editaste mientras se ejecutaba (no se pisa tu texto)
+            const cambiados = [], omitidos = [];
+            for (const n of comoLista(r.archivos)) {
+              if (!rutaValida(n.ruta)) continue;
+              const viejo = est.archivos.find(x => x.ruta === n.ruta);
+              if (viejo && viejo.contenido === n.contenido) continue;
+              const d = est.docs.get(n.ruta);
+              if (d && !d.isClean(generaciones.get(n.ruta))) { omitidos.push(n.ruta); continue; }
+              if (viejo) { viejo.contenido = n.contenido; if (d && !n.binario) d.setValue(n.contenido); }
+              else est.archivos.push({ ruta: n.ruta, lenguaje: n.binario ? "binario" : (LENGUAJE_POR_EXT[ext(n.ruta)] || "texto"), contenido: n.contenido, ...(n.binario ? { binario: true, mime: MIME_POR_EXT[ext(n.ruta)] || "application/octet-stream" } : {}) });
+              est.sucios.add(n.ruta); cambiados.push(n.ruta);
+            }
+            if (cambiados.length) texto += "\n\n" + t("📁 Arquivos criados ou alterados pelo programa (salve para guardar): {lista}", { lista: cambiados.join(", ") });
+            if (omitidos.length) texto += "\n" + t("Não atualizei {lista} porque você editou durante a execução.", { lista: omitidos.join(", ") });
+            if (ide === est) { salida.textContent = texto || t("(o programa não imprimiu nada)"); if (cambiados.length) { pintarArbolIde(); pintarPestanasIde(); } }
+          } else if (e2 === "sql") {
+            const r = await ejecutarEnPython("sql", { bases: [], sql: a.contenido, adaptar: true }, "pySql", $("#ideEstado"));
+            const res = r.resultado;
+            let texto = r.error ? "✘ " + r.error + "\n" : "";
+            if (res && res.columnas && res.columnas.length) texto += res.columnas.join(" | ") + "\n" + res.lineas.map(l => l.map(v => v == null ? "NULL" : v).join(" | ")).join("\n") + "\n" + t("{n} linha(s)", { n: res.lineas.length });
+            else if (!r.error) texto += t("Comando executado.");
+            if (comoLista(r.tablas).length) texto += "\n\n" + t("Tabelas no banco:") + " " + r.tablas.join(", ");
+            if (ide === est) salida.textContent = texto;
+          } else if (e2 === "html" || e2 === "htm") {
+            salida.hidden = true; previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
+          } else if (e2 === "js") {
+            ejecutarJsAislado($("#ideJs"), a.contenido, salida);
+          } else {
+            salida.textContent = t("Este tipo de arquivo não é executado. Abra um .py, .sql, .html ou .js.");
+          }
+        } finally {
+          est.ejecutando = false;
+          if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; estadoIde(); }
+        }
       }
 
       async function mostrarEjercicios() {
@@ -1029,7 +1354,7 @@ json.dumps(_resultado)
         catch (err) { anfitrion.innerHTML = `<button class="btn ghost" id="ejVolver">${t("← Voltar aos exercícios")}</button><p class="aviso-error">${errorApi(err)}</p>`; $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); }; return; }
         if (ejSel !== id) return;
         const archs = comoLista(e.archivos), pruebas = comoLista(e.pruebas), modos = modosDisponibles(e);
-        const pestanas = [["explicacion", t("Explicação")], ["archivos", t("Arquivos") + ` (${archs.length})`], ["ejecutar", t("Rodar")], ["pruebas", t("Testes") + ` (${pruebas.length})`]];
+        const pestanas = [["explicacion", t("Explicação")], ["archivos", t("Código") + ` (${archs.length})`], ["ejecutar", t("Rodar")], ["pruebas", t("Testes") + ` (${pruebas.length})`]];
         anfitrion.innerHTML = `<div class="between"><button class="btn ghost" id="ejVolver">${t("← Voltar aos exercícios")}</button>
             <div class="actions" style="margin:0"><button class="btn" id="ejEditar">${t("Editar")}</button><button class="btn ghost" id="ejDescargar">${t("Baixar .json")}</button><button class="btn danger" id="ejEliminar">${t("Excluir")}</button></div></div>
           <div style="margin:16px 0 4px">${comoLista(e.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
@@ -1037,8 +1362,12 @@ json.dumps(_resultado)
           <p class="muted" style="margin:0">${comoLista(e.etiquetas).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}${urlGithub(e.origen && e.origen.url) ? ` · <a href="${escaparHtml(urlGithub(e.origen.url))}" target="_blank" rel="noopener noreferrer">${t("ver no GitHub ↗")}</a>` : ""}</p>
           <div class="ej-abas" role="tablist">${pestanas.map(([k, l]) => `<button role="tab" data-ejaba="${k}" class="${ejPestana === k ? "active" : ""}" aria-selected="${ejPestana === k}">${l}</button>`).join("")}</div>
           <div id="ejCuerpo"></div>`;
-        $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); };
-        $("#ejEditar").onclick = () => { ejSel = { form: true, datos: e }; mostrarEjercicios(); scrollTo(0, 0); };
+        const conCambios = () => { const est = estadosIde.get(e.id); return !!(est && est.sucios.size); };
+        $("#ejVolver").onclick = () => { ide = null; ejSel = null; mostrarEjercicios(); };   // lo no guardado queda en estadosIde
+        $("#ejEditar").onclick = () => {
+          const ir = () => { estadosIde.delete(e.id); ide = null; ejSel = { form: true, datos: e }; mostrarEjercicios(); scrollTo(0, 0); };
+          conCambios() ? confirm(t("Descartar alterações?"), t("Há arquivos com alterações não salvas no editor."), ir) : ir();
+        };
         $("#ejDescargar").onclick = () => descargar((e.slug || e.titulo).replace(/[^\w.-]+/g, "-") + ".json", JSON.stringify({ version: 1, ejercicios: [e] }, null, 1), "application/json");
         $("#ejEliminar").onclick = () => confirm(t("Excluir exercício?"), t("\"{titulo}\" será apagado da sua biblioteca. Esta ação não pode ser desfeita.", { titulo: ejTitulo(e) }), async () => {
           try { await api("/api/ejercicios/" + e.id, { method: "DELETE" }); ejSel = null; ejLista = null; mostrarEjercicios(); } catch (err) { alert(errorApi(err)); }
@@ -1064,22 +1393,7 @@ json.dumps(_resultado)
           c.innerHTML = `<article class="card">${cuerpo || `<p class="muted">${t("Ainda não há explicação. Use \"Editar\" e depois \"✨ Gerar explicação com IA\".")}</p>`}</article>`;
           return;
         }
-        if (ejPestana === "archivos") {
-          if (!archs.length) { c.innerHTML = `<p class="muted">${t("Nenhum arquivo neste exercício.")}</p>`; return; }
-          if (!ejArch || !archs.some(a => a.ruta === ejArch)) ejArch = (archs.find(a => a.ruta === e.archivo_principal) || archs[0]).ruta;
-          const excluidos = comoLista(e.excluidos);
-          c.innerHTML = `<div class="ej-archivos"><nav class="ej-lista-arch" aria-label="${t("Arquivos")}">${archs.map(a => `<button data-arch="${escaparHtml(a.ruta)}" class="${a.ruta === ejArch ? "active" : ""}">${escaparHtml(a.ruta)}</button>`).join("")}</nav>
-              <div><div class="between" style="margin-bottom:8px"><code class="muted" style="overflow-wrap:anywhere">${escaparHtml(ejArch)}</code><div class="actions" style="margin:0"><button class="btn small" id="archCopiar">${t("Copiar")}</button><button class="btn small ghost" id="archDescargar">${t("Baixar")}</button></div></div>
-              <div class="editor-wrap"><textarea id="archCodigo"></textarea></div></div></div>
-            ${excluidos.length ? `<p class="muted" style="font-size:13px;margin-top:14px">${t("Não guardados aqui (imagens ou arquivos grandes):")} ${excluidos.map(x => escaparHtml(x.ruta)).join(", ")}${urlGithub(e.origen && e.origen.url) ? ` · <a href="${escaparHtml(urlGithub(e.origen.url))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>` : ""}</p>` : ""}`;
-          const actual = archs.find(a => a.ruta === ejArch);
-          const cm = CodeMirror.fromTextArea($("#archCodigo"), { mode: modoCM(ejArch), theme: "dracula", lineNumbers: true, readOnly: true, lineWrapping: false });
-          cm.setValue(actual.contenido); setTimeout(() => cm.refresh(), 0);
-          $$("[data-arch]").forEach(b => b.onclick = () => { ejArch = b.dataset.arch; dibujarPestana(e, modos); });
-          $("#archCopiar").onclick = evento => copiar(actual.contenido, evento.target);
-          $("#archDescargar").onclick = () => descargar(actual.ruta, actual.contenido);
-          return;
-        }
+        if (ejPestana === "archivos") { dibujarIde(c, e); return; }
         if (ejPestana === "ejecutar") {
           if (!modos.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este exercício não tem arquivos que rodem no navegador (Python, SQL, HTML ou JavaScript).")}</p></div>`; return; }
           const preferido = e.ejecutar && e.ejecutar.tipo;
@@ -1271,13 +1585,20 @@ json.dumps(_resultado)
         if (!elementos.length) { st.textContent = t("Arquivo inválido: escolha um .json exportado pelo app."); return; }
         elementos = elementos.slice(0, 500).map(convertirEjercicioAntiguo);
         let ok = 0; const fallos = [];
+        let existentes = new Map(), actualizados = 0;
+        try { existentes = new Map(comoLista((await api("/api/ejercicios?slugs=1")).ejercicios).filter(x => x.slug).map(x => [x.slug, x.id])); } catch (_) {}
         for (let i = 0; i < elementos.length; i++) {
           st.textContent = t("Importando {i} de {n}…", { i: i + 1, n: elementos.length });
           const { id, creado_en, actualizado_en, ...datos } = elementos[i] || {};
-          try { await api("/api/ejercicios", { method: "POST", body: JSON.stringify(datos) }); ok++; }
+          const idExistente = datos.slug && existentes.get(datos.slug);
+          try {
+            if (idExistente) { await api("/api/ejercicios/" + idExistente, { method: "PUT", body: JSON.stringify(datos) }); actualizados++; }
+            else await api("/api/ejercicios", { method: "POST", body: JSON.stringify(datos) });
+            ok++;
+          }
           catch (e) { fallos.push(((elementos[i] || {}).titulo || "?") + ": " + errorApi(e)); if (e.status === 401) break; }
         }
-        const msg = t("{ok} de {n} importados.", { ok, n: elementos.length }) + (fallos.length ? " " + fallos.join(" · ") : "");
+        const msg = t("{ok} de {n} importados.", { ok, n: elementos.length }) + (actualizados ? " " + t("({a} já existiam e foram atualizados)", { a: actualizados }) : "") + (fallos.length ? " " + fallos.join(" · ") : "");
         ejLista = null; await cargarLista(); if ($("#ejStatus")) $("#ejStatus").textContent = msg;
       }
       async function exportarTodo() {
