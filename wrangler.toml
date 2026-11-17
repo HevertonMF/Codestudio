@@ -10,6 +10,8 @@ binding = "ASSETS"
 [vars]
 # Modelo de Groq. Los Llama 3.x se apagaron el 16/08/2026; gpt-oss-120b es el sustituto recomendado.
 MODELO = "openai/gpt-oss-120b"
+# Modelo rápido para el autocompletar del editor
+MODELO_RAPIDO = "openai/gpt-oss-20b"
 
 # Como máximo 12 mensajes por minuto por IP en el entrevistador (protege la cuota de la clave)
 [[ratelimits]]
@@ -48,4 +50,20 @@ name = "LIMITE_EXPLICAR"
 namespace_id = "1004"
   [ratelimits.simple]
   limit = 5
+  period = 60
+
+# Autocompletar del editor: como máximo 5 sugerencias por minuto por usuario (cuota gratis de Groq: 8K tokens/min, 1K pedidos/día)
+[[ratelimits]]
+name = "LIMITE_COMPLETAR"
+namespace_id = "1005"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# Asistente de IA del editor: como máximo 6 mensajes por minuto por usuario
+[[ratelimits]]
+name = "LIMITE_ASISTENTE"
+namespace_id = "1006"
+  [ratelimits.simple]
+  limit = 6
   period = 60

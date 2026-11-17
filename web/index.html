@@ -69,8 +69,8 @@
     .chat { display:flex; flex-direction:column; gap:10px; max-height:440px; overflow-y:auto; padding:4px 2px; margin:14px 0; }
     .msg { max-width:85%; padding:11px 14px; border-radius:14px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
     .msg.ia { align-self:flex-start; background:var(--surface-2); border-bottom-left-radius:4px; }
-    .msg.eu { align-self:flex-end; color:#fff; background:linear-gradient(135deg,var(--primary),#5c8cff); border-bottom-right-radius:4px; }
-    .msg.erro { border:1px solid var(--red); color:var(--red); background:transparent; }
+    .msg.yo { align-self:flex-end; color:#fff; background:linear-gradient(135deg,var(--primary),#5c8cff); border-bottom-right-radius:4px; }
+    .msg.error { border:1px solid var(--red); color:var(--red); background:transparent; }
     .chat-form { display:flex; gap:9px; align-items:flex-end; } .chat-form textarea.answer { flex:1; min-height:64px; }
     .cuenta-btn { display:block; margin-top:12px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #cuentaDialog { width:min(420px, calc(100vw - 32px)); }
@@ -126,6 +126,27 @@
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
     .ide-previa { height:420px; margin-top:8px; }
+    .ide-fantasma { color:var(--muted); opacity:.8; font-style:italic; white-space:pre; pointer-events:none; }
+    .ide-cuerpo.con-chat { grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(260px,360px); }
+    .ide-chat { border-left:1px solid var(--line); background:var(--bg); display:flex; flex-direction:column; min-width:0; max-height:560px; }
+    .ide-chat[hidden] { display:none; }
+    .ide-chat-barra { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+    .ide-chat-barra .ide-mini { margin-left:auto; }
+    .ide-chat-acciones { display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); }
+    .ide-chat-acciones button { font-size:12px; padding:3px 9px; border-radius:999px; background:var(--surface-2); color:var(--text); }
+    .ide-chat .chat { flex:1; margin:0; padding:8px; max-height:none; min-height:140px; }
+    .ide-chat .msg { font-size:13px; max-width:100%; padding:8px 10px; }
+    .ide-chat-vacio { font-size:13px; padding:4px; }
+    .ide-chat-form { display:flex; gap:6px; align-items:flex-end; padding:8px; border-top:1px solid var(--line); }
+    .ide-chat-form textarea { flex:1; min-width:0; min-height:44px; max-height:140px; resize:vertical; font:13px/1.4 inherit; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+    .ide-chat-form .btn.small { margin-top:0; }
+    .ia-texto { white-space:pre-wrap; }
+    .ia-texto code { font:12px "JetBrains Mono",monospace; background:var(--bg); padding:1px 4px; border-radius:4px; }
+    .ia-codigo { margin:6px 0; border:1px solid var(--line); border-radius:8px; overflow:hidden; white-space:normal; }
+    .ia-codigo-barra { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:2px 6px; background:var(--surface); font-size:11px; color:var(--muted); }
+    .ia-codigo pre { margin:0; padding:8px; overflow:auto; max-height:320px; font:12px/1.45 "JetBrains Mono",monospace; background:var(--bg); white-space:pre; border-radius:0; }
+    @media(max-width:1250px) { .ide-cuerpo.con-chat { grid-template-columns:minmax(150px,220px) minmax(0,1fr); } .ide-cuerpo.con-chat .ide-chat { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); max-height:520px; } }
+    @media(max-width:850px) { .ide-cuerpo.con-chat { grid-template-columns:minmax(0,1fr); } .ide-chat { border-left:0; border-top:1px solid var(--line); max-height:none; } }
     .ide-nav { display:flex; gap:6px; align-items:center; margin-top:8px; padding:6px 8px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:var(--surface-2); }
     .ide-nav[hidden] { display:none; }
     .ide-nav .btn.small { margin-top:0; }
@@ -1287,6 +1308,8 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
               <button class="btn small ghost" id="ideSubir">${t("⬆ Enviar arquivo")}</button><input type="file" id="ideSubirInput" multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
+              <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões de código enquanto você digita (Tab aceita, Esc descarta, Ctrl+Espaço pede uma)")}"></button>
+              <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("🤖 Assistente IA")}</button>
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
             <div class="ide-cuerpo">
@@ -1296,6 +1319,7 @@ json.dumps(_resultado)
                 <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                 <div class="ide-vista" id="ideVista" hidden></div>
               </div>
+              ${htmlChatIde()}
             </div>
             <div class="ide-panel">
               <div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
@@ -1313,7 +1337,9 @@ json.dumps(_resultado)
           </div>`;
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
-          extraKeys: { "Tab": cm => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"), "Shift-Tab": cm => cm.indentSelection("subtract"),
+          extraKeys: { "Tab": cm => fantasma.texto ? aceptarFantasma(cm) : cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"),
+            "Esc": cm => { if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma(); else return CodeMirror.Pass; },
+            "Ctrl-Space": cm => { pedirFantasma(cm, true); }, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() } });
         $("#ideEjecutar").onclick = ejecutarIde;
         $("#ideGuardar").onclick = guardarIde;
@@ -1321,6 +1347,9 @@ json.dumps(_resultado)
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideZip").onclick = descargarZipIde;
+        conectarFantasma(ide.cm); pintarBotonAutoIA();
+        $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
+        conectarChatIde();
         $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
         $("#ideRecargar").onclick = () => { if (servidorIde) navegarIde("GET", servidorIde.ruta || "/", null, { historial: false }); };
         $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
@@ -1376,6 +1405,7 @@ json.dumps(_resultado)
         ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
       }
       function mostrarArchivoIde() {
+        cancelarFantasma();
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
         if (!a || a.binario) {
@@ -1522,6 +1552,182 @@ json.dumps(_resultado)
         } finally {
           est.ejecutando = false;
           if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; estadoIde(); }
+        }
+      }
+
+      // ---- Autocompletar con IA (texto fantasma, como Copilot): Tab acepta, Esc descarta, Ctrl+Espacio pide una ----
+      let autoIA = (() => { try { return localStorage.getItem("autoIA") !== "0"; } catch (_) { return true; } })();
+      const fantasma = { pedido: 0, marca: null, texto: "", temporizador: null, control: null, pausaHasta: 0, recienEscrito: false, sinSesion: false, cache: new Map() };
+      function cancelarFantasma() {
+        fantasma.pedido++;
+        clearTimeout(fantasma.temporizador); fantasma.temporizador = null;
+        if (fantasma.control) { fantasma.control.abort(); fantasma.control = null; }
+        if (fantasma.marca) fantasma.marca.clear();
+        fantasma.marca = null; fantasma.texto = "";
+      }
+      function programarFantasma(cm) {
+        cancelarFantasma();
+        if (!autoIA || !cuenta || fantasma.sinSesion || Date.now() < fantasma.pausaHasta) return;
+        fantasma.temporizador = setTimeout(() => pedirFantasma(cm, false), 900);   // espera una pausa al escribir
+      }
+      async function pedirFantasma(cm, manual) {
+        cancelarFantasma();
+        if (!ide || ide.cm !== cm || cm.somethingSelected() || $("#ideEditor").hidden) return;
+        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar a IA.")); return; }
+        if (Date.now() < fantasma.pausaHasta) { if (manual) estadoIde(t("IA: limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
+        const doc = cm.getDoc(), cur = cm.getCursor(), resto = cm.getLine(cur.line).slice(cur.ch);
+        if (!manual && !/^[\s)\]}"':;,]*$/.test(resto)) return;   // en mitad de una línea solo si lo que sigue son cierres
+        const pos = doc.indexFromPos(cur), total = doc.getValue();
+        const prefijo = total.slice(Math.max(0, pos - 2000), pos), sufijo = total.slice(pos, pos + 600);
+        if (!prefijo.trim()) return;
+        const clave = ide.activo + "\u0000" + prefijo.slice(-400) + "\u0000" + sufijo.slice(0, 200);
+        const generacion = doc.changeGeneration(), pedido = fantasma.pedido;
+        let texto = fantasma.cache.get(clave);
+        if (texto == null) {
+          const control = new AbortController(); fantasma.control = control;
+          try {
+            const r = await fetch("/api/completar", { method: "POST", headers: { "content-type": "application/json" }, signal: control.signal,
+              body: JSON.stringify({ ruta: ide.activo, lenguaje: LENGUAJE_POR_EXT[ext(ide.activo || "")] || "texto", prefijo, sufijo }) });
+            if (r.status === 401) { fantasma.sinSesion = true; return; }
+            if (r.status === 429) { fantasma.pausaHasta = Date.now() + 60000; estadoIde(t("IA: limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
+            if (!r.ok) return;
+            texto = String((await r.json()).texto || "");
+          } catch (_) { return; }
+          finally { if (fantasma.control === control) fantasma.control = null; }
+          fantasma.cache.set(clave, texto);
+          if (fantasma.cache.size > 80) fantasma.cache.delete(fantasma.cache.keys().next().value);
+        }
+        // solo si nada cambió mientras tanto (mismo archivo, mismo texto, mismo cursor)
+        if (!texto || pedido !== fantasma.pedido || !ide || ide.cm !== cm || cm.getDoc() !== doc || !doc.isClean(generacion) || CodeMirror.cmpPos(cm.getCursor(), cur) !== 0 || cm.somethingSelected()) return;
+        const span = document.createElement("span"); span.className = "ide-fantasma"; span.textContent = texto;
+        fantasma.marca = cm.setBookmark(cur, { widget: span, insertLeft: true });
+        fantasma.texto = texto;
+      }
+      function aceptarFantasma(cm) {
+        const texto = fantasma.texto; cancelarFantasma();
+        cm.replaceRange(texto, cm.getCursor(), null, "+ia");
+      }
+      function pintarBotonAutoIA() {
+        const b = $("#ideAutoIA"); if (!b) return;
+        b.textContent = autoIA ? t("✨ IA: ligada") : t("✨ IA: desligada");
+        b.setAttribute("aria-pressed", String(autoIA));
+      }
+      function conectarFantasma(cm) {
+        cm.on("change", (cm, cambio) => {
+          if (cambio.origin === "+input") { fantasma.recienEscrito = true; programarFantasma(cm); }
+          else cancelarFantasma();
+        });
+        cm.on("cursorActivity", () => { if (fantasma.recienEscrito) { fantasma.recienEscrito = false; return; } cancelarFantasma(); });
+        cm.on("blur", () => cancelarFantasma());
+      }
+
+      // ---- Asistente de IA (como Copilot Chat): ve el archivo abierto, la selección y la última salida ----
+      const ACCIONES_IA = {
+        explicar: ["Explicar", "Explique o que este código faz, passo a passo (a seleção, se houver; senão o arquivo inteiro)."],
+        corregir: ["Corrigir erro", "O programa deu erro ou não fez o esperado. Veja a última saída, encontre a causa e mostre o código corrigido."],
+        mejorar: ["Melhorar", "Sugira melhorias para este código (legibilidade, erros possíveis, boas práticas) e mostre a versão melhorada."],
+        comentar: ["Comentar", "Reescreva o código selecionado (ou o arquivo) com comentários claros em espanhol, sem mudar o comportamento."],
+        pruebas: ["Criar testes", "Escreva testes simples para este código."],
+      };
+      function htmlChatIde() {
+        return `<aside class="ide-chat" id="ideChat" hidden aria-label="${t("🤖 Assistente IA")}">
+            <div class="ide-chat-barra"><strong>${t("🤖 Assistente IA")}</strong><span class="muted" style="font-size:11px">${t("Groq · respostas geradas por IA, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
+            <div class="ide-chat-acciones">${Object.entries(ACCIONES_IA).map(([k, [rotulo]]) => `<button data-ia-accion="${k}">${t(rotulo)}</button>`).join("")}</div>
+            <div class="chat ide-chat-mensajes" id="ideChatMensajes" aria-live="polite"></div>
+            <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
+          </aside>`;
+      }
+      function conectarChatIde() {
+        $("#ideAbrirChat").onclick = () => alternarChatIde();
+        $("#ideChatCerrar").onclick = () => alternarChatIde(false);
+        $("#ideChatEnviar").onclick = () => { const v = $("#ideChatTexto").value.trim(); if (!v) return; $("#ideChatTexto").value = ""; enviarChatIde(v); };
+        $("#ideChatTexto").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ideChatEnviar").click(); } };
+        document.querySelectorAll("[data-ia-accion]").forEach(b => b.onclick = () => enviarChatIde(t(ACCIONES_IA[b.dataset.iaAccion][1])));
+        if (ide.chatAbierto) alternarChatIde(true);
+      }
+      function alternarChatIde(abrir) {
+        const chat = $("#ideChat"); if (!chat || !ide) return;
+        ide.chatAbierto = abrir == null ? chat.hidden : abrir;
+        chat.hidden = !ide.chatAbierto;
+        $(".ide-cuerpo").classList.toggle("con-chat", ide.chatAbierto);
+        $("#ideAbrirChat").setAttribute("aria-pressed", String(ide.chatAbierto));
+        if (ide.chatAbierto) { pintarChatIde(); $("#ideChatTexto").focus(); }
+        if (ide.cm) ide.cm.refresh();
+      }
+      function pintarChatIde() {
+        const caja = $("#ideChatMensajes"); if (!caja) return;
+        ide.chat = ide.chat || [];
+        caja.innerHTML = ide.chat.length ? "" : `<p class="muted ide-chat-vacio">${t("Pergunte sobre o arquivo aberto: o assistente vê o código, a seleção e a última saída do programa.")}</p>`;
+        for (const m of ide.chat) agregarMensajeChatIde(m.role === "user" ? "yo" : "ia", m.content);
+      }
+      function agregarMensajeChatIde(quien, texto) {
+        const caja = $("#ideChatMensajes"); if (!caja) return null;
+        const d = document.createElement("div"); d.className = "msg " + quien;
+        if (quien === "ia") pintarMarkdownIA(d, texto); else d.textContent = texto;
+        caja.appendChild(d); caja.scrollTop = caja.scrollHeight;
+        return d;
+      }
+      // Markdown mínimo: párrafos, `código`, **negrita** y bloques ``` con botones para insertar o copiar
+      function pintarMarkdownIA(el, texto) {
+        el.innerHTML = "";
+        const partes = String(texto).split(/```([^\n`]*)\n([\s\S]*?)(?:```|$)/g);
+        for (let i = 0; i < partes.length; i += 3) {
+          if (partes[i] && partes[i].trim()) {
+            const p = document.createElement("div"); p.className = "ia-texto";
+            p.innerHTML = escaparHtml(partes[i].trim()).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+            el.appendChild(p);
+          }
+          if (i + 2 < partes.length) {
+            const lenguaje = partes[i + 1].trim(), codigo = partes[i + 2].replace(/\n$/, "");
+            const caja = document.createElement("div"); caja.className = "ia-codigo";
+            caja.innerHTML = `<div class="ia-codigo-barra"><span>${escaparHtml(lenguaje || t("código"))}</span><span><button class="ide-mini" data-ia-insertar>${t("⤵ Inserir no editor")}</button><button class="ide-mini" data-ia-copiar>${t("Copiar")}</button></span></div><pre></pre>`;
+            caja.querySelector("pre").textContent = codigo;
+            caja.querySelector("[data-ia-insertar]").onclick = () => insertarCodigoIA(codigo);
+            caja.querySelector("[data-ia-copiar]").onclick = async ev => { try { await navigator.clipboard.writeText(codigo); ev.target.textContent = t("✓ Copiado"); } catch (_) {} };
+            el.appendChild(caja);
+          }
+        }
+      }
+      function insertarCodigoIA(codigo) {
+        if (!ide || !ide.cm || $("#ideEditor").hidden) { estadoIde(t("Abra um arquivo de texto para inserir o código.")); return; }
+        ide.cm.replaceSelection(codigo, "end", "+ia");   // reemplaza la selección o inserta en el cursor
+        ide.cm.focus();
+      }
+      async function enviarChatIde(texto) {
+        const est = ide; if (!est || est.chatEnviando || !texto.trim()) return;
+        est.chat = est.chat || [];
+        if (!est.chatAbierto) alternarChatIde(true);
+        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar a IA.")); if (d) d.classList.add("error"); return; }
+        sincronizarDocs(est);
+        const vacio = $(".ide-chat-vacio"); if (vacio) vacio.remove();
+        est.chat.push({ role: "user", content: texto });
+        agregarMensajeChatIde("yo", texto);
+        const espera = agregarMensajeChatIde("ia", "…");
+        est.chatEnviando = true; $("#ideChatEnviar").disabled = true;
+        const a = est.archivos.find(x => x.ruta === est.activo);
+        const contexto = { archivo: est.activo || "", lenguaje: a ? (a.lenguaje || "") : "", archivos: est.archivos.map(x => x.ruta),
+          codigo: a && !a.binario ? a.contenido : "", seleccion: est.cm && est.cm.somethingSelected() ? est.cm.getSelection() : "",
+          salida: (($("#ideSalida") || {}).textContent || "").slice(-4000) };
+        try {
+          const control = new AbortController(), reloj = setTimeout(() => control.abort(), 60000);
+          const d = await api("/api/asistente", { method: "POST", signal: control.signal, body: JSON.stringify({ idioma: idiomaActual, contexto, mensajes: est.chat.slice(-8) }) })
+            .finally(() => clearTimeout(reloj));
+          est.chat.push({ role: "assistant", content: d.respuesta || "" });
+          if (ide === est && espera && espera.isConnected) pintarMarkdownIA(espera, d.respuesta || "");
+        } catch (e) {
+          est.chat.pop();
+          if (ide === est && espera && espera.isConnected) {
+            espera.classList.add("error");
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar a IA.")
+              : e.error === "limite_groq" ? t("A cota gratuita da IA acabou por agora. Tente mais tarde.")
+              : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
+              : e.error === "sin_clave" ? t("A chave da Groq ainda não foi configurada no Cloudflare.")
+              : t("A IA não respondeu. Tente de novo.");
+            if ($("#ideChatTexto") && !$("#ideChatTexto").value) $("#ideChatTexto").value = texto;
+          }
+        } finally {
+          est.chatEnviando = false;
+          if (ide === est && $("#ideChatEnviar")) $("#ideChatEnviar").disabled = false;
         }
       }
 
