@@ -1,7 +1,7 @@
 {
   "name": "treino-entrevista",
   "private": true,
-  "description": "App de treino para entrevistas de programação (site estático + Cloudflare Worker com entrevistador IA via Groq)",
+  "description": "App de entrenamiento para entrevistas de programación (sitio estático + Cloudflare Worker con entrevistador IA vía Groq)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"

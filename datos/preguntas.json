@@ -1,0 +1,332 @@
+[
+ {
+  "pregunta": "Qual a complexidade de buscar um item numa lista NÃO ordenada?",
+  "opciones": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n²)"
+  ],
+  "respuesta": 2,
+  "explicacion": "No pior caso é preciso olhar todos os elementos: O(n)."
+ },
+ {
+  "pregunta": "Qual a complexidade média de buscar uma chave num dict do Python?",
+  "opciones": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ],
+  "respuesta": 0,
+  "explicacion": "dict é uma tabela hash: acesso médio O(1) (pior caso O(n) com muitas colisões)."
+ },
+ {
+  "pregunta": "Qual a complexidade do merge sort?",
+  "opciones": [
+   "O(n)",
+   "O(n log n)",
+   "O(n²)",
+   "O(2^n)"
+  ],
+  "respuesta": 1,
+  "explicacion": "Divide em log n níveis e cada nível faz O(n) de trabalho: O(n log n) sempre."
+ },
+ {
+  "pregunta": "Qual estrutura segue a regra LIFO (último a entrar, primeiro a sair)?",
+  "opciones": [
+   "Fila",
+   "Pilha",
+   "Heap",
+   "Árvore"
+  ],
+  "respuesta": 1,
+  "explicacion": "Pilha (stack). Fila (queue) é FIFO."
+ },
+ {
+  "pregunta": "Para fazer uma busca em largura (BFS) num grafo, a estrutura usada é:",
+  "opciones": [
+   "Pilha",
+   "Fila",
+   "Dicionário ordenado",
+   "Heap máximo"
+  ],
+  "respuesta": 1,
+  "explicacion": "BFS usa fila; DFS usa pilha (ou recursão)."
+ },
+ {
+  "pregunta": "Em Python, qual destes tipos é imutável?",
+  "opciones": [
+   "list",
+   "dict",
+   "set",
+   "tuple"
+  ],
+  "respuesta": 3,
+  "explicacion": "tuple é imutável (por isso pode ser chave de dict). list, dict e set são mutáveis."
+ },
+ {
+  "pregunta": "O que acontece em: def f(x, lista=[]): lista.append(x); return lista — chamando f(1) e depois f(2)?",
+  "opciones": [
+   "[1] e [2]",
+   "[1] e [1, 2]",
+   "Erro",
+   "[2] e [2]"
+  ],
+  "respuesta": 1,
+  "explicacion": "O valor padrão é criado UMA vez. Use lista=None e crie a lista dentro da função."
+ },
+ {
+  "pregunta": "Qual a diferença entre '==' e 'is' em Python?",
+  "opciones": [
+   "Nenhuma",
+   "'is' compara identidade (mesmo objeto); '==' compara valor",
+   "'==' compara identidade; 'is' compara valor",
+   "'is' só funciona com números"
+  ],
+  "respuesta": 1,
+  "explicacion": "Use 'is' para None (x is None) e '==' para comparar valores."
+ },
+ {
+  "pregunta": "Em SQL, qual cláusula filtra resultados DEPOIS de um GROUP BY?",
+  "opciones": [
+   "WHERE",
+   "HAVING",
+   "ORDER BY",
+   "LIMIT"
+  ],
+  "respuesta": 1,
+  "explicacion": "WHERE filtra linhas antes de agrupar; HAVING filtra os grupos."
+ },
+ {
+  "pregunta": "Um LEFT JOIN entre A e B retorna:",
+  "opciones": [
+   "Só linhas com par nas duas tabelas",
+   "Todas as linhas de A, com B quando houver par",
+   "Todas as linhas de B",
+   "O produto cartesiano"
+  ],
+  "respuesta": 1,
+  "explicacion": "Linhas de A sem par em B aparecem com NULL nas colunas de B."
+ },
+ {
+  "pregunta": "Qual comando do Git cria um novo commit que desfaz um commit anterior, sem reescrever o histórico?",
+  "opciones": [
+   "git reset --hard",
+   "git revert",
+   "git checkout",
+   "git stash"
+  ],
+  "respuesta": 1,
+  "explicacion": "git revert é seguro em branches compartilhadas; reset reescreve o histórico."
+ },
+ {
+  "pregunta": "O que faz 'git rebase'?",
+  "opciones": [
+   "Apaga a branch",
+   "Reaplica seus commits em cima de outra base",
+   "Envia commits ao servidor",
+   "Junta dois repositórios"
+  ],
+  "respuesta": 1,
+  "explicacion": "Deixa o histórico linear. Nunca faça rebase de commits que outras pessoas já baixaram."
+ },
+ {
+  "pregunta": "Em POO, 'polimorfismo' significa:",
+  "opciones": [
+   "Esconder atributos",
+   "Objetos de classes diferentes responderem à mesma interface/método",
+   "Uma classe herdar de várias",
+   "Criar objetos sem classe"
+  ],
+  "respuesta": 1,
+  "explicacion": "Ex.: forma.area() funciona para Circulo e Quadrado, cada um com sua implementação."
+ },
+ {
+  "pregunta": "O 'S' de SOLID significa:",
+  "opciones": [
+   "Single Responsibility (responsabilidade única)",
+   "Static typing",
+   "Separation of data",
+   "Simple design"
+  ],
+  "respuesta": 0,
+  "explicacion": "Cada classe deve ter um único motivo para mudar."
+ },
+ {
+  "pregunta": "Qual a complexidade de inserir no INÍCIO de uma list do Python (list.insert(0, x))?",
+  "opciones": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n²)"
+  ],
+  "respuesta": 2,
+  "explicacion": "Todos os elementos andam uma posição. Para isso use collections.deque (appendleft é O(1))."
+ },
+ {
+  "pregunta": "Uma função recursiva sem caso base vai:",
+  "opciones": [
+   "Retornar None",
+   "Rodar até estourar o limite de recursão (RecursionError)",
+   "Ser otimizada pelo Python",
+   "Retornar 0"
+  ],
+  "respuesta": 1,
+  "explicacion": "Python não otimiza recursão de cauda; o limite padrão é ~1000 chamadas."
+ },
+ {
+  "pregunta": "Qual a altura de uma árvore binária de busca BALANCEADA com n nós?",
+  "opciones": [
+   "O(1)",
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ],
+  "respuesta": 1,
+  "explicacion": "Por isso busca/inserção nela custam O(log n). Desbalanceada pode virar O(n)."
+ },
+ {
+  "pregunta": "Qual a complexidade de inserir um elemento no INÍCIO de uma lista encadeada?",
+  "opciones": [
+   "O(n log n)",
+   "O(n)",
+   "O(1)",
+   "O(log n)"
+  ],
+  "respuesta": 2,
+  "explicacion": "Basta criar o nó e apontá-lo para a antiga cabeça: O(1). Inserir no meio exige percorrer até a posição: O(n)."
+ },
+ {
+  "pregunta": "Qual estrutura é a mais eficiente para buscar um valor a partir de uma chave?",
+  "opciones": [
+   "Grafo",
+   "Tabela hash (dict)",
+   "Lista ordenada",
+   "Heap"
+  ],
+  "respuesta": 1,
+  "explicacion": "A tabela hash (dict em Python) faz busca por chave em O(1) em média."
+ },
+ {
+  "pregunta": "O que o GIL (Global Interpreter Lock) faz no CPython?",
+  "opciones": [
+   "Permite que threads rodem em vários núcleos ao mesmo tempo",
+   "Garante que só uma thread execute bytecode Python por vez",
+   "Criptografa o código",
+   "Acelera operações de I/O"
+  ],
+  "respuesta": 1,
+  "explicacion": "Por causa do GIL, threads não aceleram código que só usa CPU; para isso use multiprocessing. Para I/O, threads ainda ajudam."
+ },
+ {
+  "pregunta": "Qual a principal vantagem de um gerador (x for x in dados) sobre uma list comprehension [x for x in dados]?",
+  "opciones": [
+   "Permite acessar por índice",
+   "Pode ser percorrido várias vezes",
+   "É sempre mais rápido",
+   "Produz os valores sob demanda, usando pouca memória"
+  ],
+  "respuesta": 3,
+  "explicacion": "O gerador não monta a lista inteira na memória; em compensação só pode ser percorrido uma vez."
+ },
+ {
+  "pregunta": "Qual comando SQL é usado para criar índices em uma tabela?",
+  "opciones": [
+   "INSERT INTO",
+   "CREATE INDEX",
+   "ALTER TABLE",
+   "UPDATE"
+  ],
+  "respuesta": 1,
+  "explicacion": "O comando CREATE INDEX é usado para adicionar índices a uma tabela para melhorar a eficiência de consultas."
+ },
+ {
+  "pregunta": "Qual método HTTP é usado para recuperar dados de um servidor?",
+  "opciones": [
+   "PUT",
+   "DELETE",
+   "GET",
+   "POST"
+  ],
+  "respuesta": 2,
+  "explicacion": "O método GET é usado para solicitar dados de um servidor."
+ },
+ {
+  "pregunta": "Qual é a vantagem de usar decorators em Python?",
+  "opciones": [
+   "Aumentar a segurança do código",
+   "Facilitar a manutenção do código",
+   "Adicionar funcionalidades a funções ou métodos",
+   "Aumentar a velocidade de execução"
+  ],
+  "respuesta": 2,
+  "explicacion": "Decorators permitem adicionar funcionalidades adicionais a funções ou métodos de forma concisa e modular."
+ },
+ {
+  "pregunta": "Qual é a diferença entre *args e **kwargs em Python?",
+  "opciones": [
+   "Ambos são usados para passar argumentos",
+   "*args é usado para passar argumentos nomeados, **kwargs para argumentos posicionais",
+   "Não há diferença",
+   "*args é usado para passar argumentos posicionais, **kwargs para argumentos nomeados"
+  ],
+  "respuesta": 3,
+  "explicacion": "*args é usado para passar argumentos posicionais, enquanto **kwargs é usado para passar argumentos nomeados."
+ },
+ {
+  "pregunta": "Qual é o propósito do JOIN em SQL?",
+  "opciones": [
+   "Filtrar linhas com base em uma condição",
+   "Ordenar os resultados de uma consulta",
+   "Combinar linhas de várias tabelas",
+   "Limitar o número de resultados"
+  ],
+  "respuesta": 2,
+  "explicacion": "O JOIN é usado para combinar linhas de várias tabelas com base em uma condição de relacionamento."
+ },
+ {
+  "pregunta": "Qual é a diferença entre testes unitários e testes de integração?",
+  "opciones": [
+   "Testes unitários testam a interação entre componentes, testes de integração testam unidades de código",
+   "Ambos são usados para testar a mesma coisa",
+   "Não há diferença",
+   "Testes unitários testam unidades de código, testes de integração testam a interação entre componentes"
+  ],
+  "respuesta": 3,
+  "explicacion": "Testes unitários se concentram em unidades de código individuais, enquanto testes de integração avaliam a interação entre diferentes partes do sistema."
+ },
+ {
+  "pregunta": "Qual é o conceito de POO (Programação Orientada a Objetos)?",
+  "opciones": [
+   "Programação baseada em eventos",
+   "Programação baseada em funções",
+   "Programação baseada em classes e objetos",
+   "Programação baseada em procedimentos"
+  ],
+  "respuesta": 2,
+  "explicacion": "POO é uma abordagem de programação que usa classes e objetos para organizar e estruturar o código."
+ },
+ {
+  "pregunta": "Qual é a função do método __init__ em uma classe Python?",
+  "opciones": [
+   "Gerenciar exceções",
+   "Definir métodos da classe",
+   "Exibir mensagens",
+   "Inicializar os atributos do objeto (instância)"
+  ],
+  "respuesta": 3,
+  "explicacion": "O método __init__ é chamado automaticamente quando uma instância de uma classe é criada, usada para inicializar os atributos."
+ },
+ {
+  "pregunta": "Para que serve a cláusula GROUP BY em SQL?",
+  "opciones": [
+   "Limitar o número de resultados",
+   "Agrupar linhas com base em uma ou mais colunas",
+   "Ordenar os resultados de uma consulta",
+   "Filtrar linhas com base em uma condição"
+  ],
+  "respuesta": 1,
+  "explicacion": "O GROUP BY é usado para agrupar linhas com base em uma ou mais colunas, permitindo a aplicação de funções agregadas como SUM ou AVG."
+ }
+]

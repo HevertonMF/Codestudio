@@ -1,4 +1,4 @@
-window.UI_ES = {
+window.INTERFAZ_ES = {
  "Treino Entrevista": "Entreno Entrevista",
  "D,S,T,Q,Q,S,S": "D,L,M,X,J,V,S",
  "Olá, vamos praticar? 👋": "Hola, ¿practicamos? 👋",
@@ -73,7 +73,7 @@ window.UI_ES = {
  "Teste {n} falhou": "La prueba {n} falló",
  "Próximo: {titulo} →": "Siguiente: {titulo} →",
  "Ver todos os problemas": "Ver todos los problemas",
- "🎉 Resolvido em {tempo}! Agora explique em voz alta a complexidade de tempo e espaço da sua solução.": "🎉 ¡Resuelto en {tempo}! Ahora explica en voz alta la complejidad de tiempo y espacio de tu solución.",
+ "🎉 Resolvido em {tiempo}! Agora explique em voz alta a complexidade de tempo e espaço da sua solução.": "🎉 ¡Resuelto en {tiempo}! Ahora explica en voz alta la complejidad de tiempo y espacio de tu solución.",
  "✓ Passou, mas não conta como resolvido porque você viu a solução. Tente de novo outro dia sem olhar!": "✓ Pasó, pero no cuenta como resuelto porque viste la solución. ¡Inténtalo de nuevo otro día sin mirar!",
  "Simulado de entrevista": "Simulacro de entrevista",
  "Você terá 45 minutos para resolver três problemas: um fácil, um médio e um difícil. Execute os testes para marcar um problema como resolvido; você pode alternar entre eles, mas o cronômetro continua correndo.": "Tendrás 45 minutos para resolver tres problemas: uno fácil, uno medio y uno difícil. Ejecuta las pruebas para marcar un problema como resuelto; puedes alternar entre ellos, pero el cronómetro sigue corriendo.",
@@ -105,7 +105,7 @@ window.UI_ES = {
  "✘ Não foi dessa vez.": "✘ Esta vez no fue.",
  "Entrevista comportamental": "Entrevista conductual",
  "Quase toda entrevista tem esta parte. Responda em voz alta antes de ver a resposta modelo.": "Casi toda entrevista tiene esta parte. Responde en voz alta antes de ver la respuesta modelo.",
- "✓ {feitas}/{total} praticadas": "✓ {feitas}/{total} practicadas",
+ "✓ {hechas}/{total} praticadas": "✓ {hechas}/{total} practicadas",
  "Método STAR": "Método STAR",
  "Para perguntas do tipo \"conte uma vez em que...\", organize a história em quatro partes e fale por 1 a 2 minutos.": "Para preguntas del tipo \"cuenta una vez en la que...\", organiza la historia en cuatro partes y habla durante 1 a 2 minutos.",
  "S · Situação": "S · Situación",
@@ -168,7 +168,7 @@ window.UI_ES = {
  "fácil": "fácil",
  "médio": "medio",
  "difícil": "difícil",
- "a função '{_nome_funcao}' não foi encontrada no seu código (não mude o nome).": "la función '{_nome_funcao}' no se encontró en tu código (no cambies el nombre).",
+ "a função '{_nombre_funcion}' não foi encontrada no seu código (não mude o nome).": "la función '{_nombre_funcion}' no se encontró en tu código (no cambies el nombre).",
  "SyntaxError na linha": "SyntaxError en la línea",
  "(linha ": "(línea ",
  "Entrevistador IA": "Entrevistador IA",

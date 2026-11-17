@@ -2,16 +2,16 @@ name = "treino-entrevista"
 main = "worker.js"
 compatibility_date = "2025-09-01"
 
-# Só a pasta web/ vai para o site (os .py, .json de origem e .md ficam de fora)
+# Solo la carpeta web/ se publica (los .py, los .json de origen y los .md quedan fuera)
 [assets]
 directory = "./web"
 binding = "ASSETS"
 
 [vars]
-# Modelo da Groq. Os Llama 3.x foram desligados em 16/08/2026; gpt-oss-120b é o substituto recomendado.
+# Modelo de Groq. Los Llama 3.x se apagaron el 16/08/2026; gpt-oss-120b es el sustituto recomendado.
 MODELO = "openai/gpt-oss-120b"
 
-# No máximo 12 mensagens por minuto por IP no entrevistador (protege a cota da chave)
+# Como máximo 12 mensajes por minuto por IP en el entrevistador (protege la cuota de la clave)
 [[ratelimits]]
 name = "LIMITE"
 namespace_id = "1001"
@@ -19,14 +19,14 @@ namespace_id = "1001"
   limit = 12
   period = 60
 
-# Banco de dados das contas e do progresso
+# Base de datos de las cuentas, el progreso y los ejercicios
 [[d1_databases]]
 binding = "DB"
 database_name = "treino-entrevista-db"
 database_id = "819ff4b4-edcf-45b7-b8e2-eebd82e3f125"
 migrations_dir = "migrations"
 
-# No máximo 10 tentativas de login/cadastro por minuto por IP
+# Como máximo 10 intentos de inicio de sesión/registro por minuto por IP
 [[ratelimits]]
 name = "LIMITE_LOGIN"
 namespace_id = "1002"
@@ -34,7 +34,7 @@ namespace_id = "1002"
   limit = 10
   period = 60
 
-# No máximo 5 tentativas de login por minuto para o mesmo e-mail
+# Como máximo 5 intentos de inicio de sesión por minuto para el mismo correo
 [[ratelimits]]
 name = "LIMITE_EMAIL"
 namespace_id = "1003"
@@ -42,7 +42,7 @@ namespace_id = "1003"
   limit = 5
   period = 60
 
-# "Gerar explicação com IA": no máximo 5 por minuto por usuário
+# "Generar explicación con IA": como máximo 5 por minuto por usuario
 [[ratelimits]]
 name = "LIMITE_EXPLICAR"
 namespace_id = "1004"

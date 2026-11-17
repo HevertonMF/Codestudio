@@ -1,8 +1,12 @@
-# Dados pessoais de quem usa o app no terminal
+# Datos personales de quien usa la app de terminal (y las copias de antes del cambio de nombres)
+progreso.json
+soluciones/
 progresso.json
+progresso.json.antiguo
 solucoes/
+solucoes_antiguo/
 
-# Segredos locais do wrangler (chave da Groq para testes) e arquivos gerados
+# Secretos locales de wrangler (clave de Groq para pruebas) y archivos generados
 .dev.vars
 .dev.vars.*
 .env
@@ -12,5 +16,5 @@ node_modules/
 __pycache__/
 *.pyc
 
-# Biblioteca pessoal gerada para importar no app (é o seu código; não vai para o git)
+# Biblioteca personal generada para importar en la app (es tu código; no va a git)
 importar/

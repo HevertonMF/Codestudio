@@ -1,0 +1,303 @@
+[
+ {
+  "pregunta": "Conte uma vez em que você teve um conflito com um colega de trabalho.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Como você lida com conflitos sem prejudicar a colaboração e a entrega.",
+  "pistas": [
+   "Explique o fato sem atacar a pessoa",
+   "Mostre como ouviu o outro lado",
+   "Feche com um resultado prático"
+  ],
+  "star": {
+   "situacion": "Durante uma entrega de integração, eu e outro desenvolvedor discordávamos sobre quem deveria corrigir falhas na API.",
+   "tarea": "Precisávamos resolver os erros sem atrasar o deploy previsto para a semana.",
+   "accion": "Marquei uma conversa curta, levantamos os logs e dividimos as responsabilidades com base na origem de cada problema.",
+   "resultado": "Corrigimos 12 falhas antes do deploy e mantivemos uma relação de trabalho mais clara."
+  },
+  "respuesta_modelo": "Em uma entrega de integração, um colega e eu começamos a discordar sobre a origem de erros que apareciam no ambiente de homologação. A conversa estava ficando improdutiva porque cada um acreditava que o problema vinha do código do outro. Em vez de continuar discutindo no chat, sugeri uma chamada de 20 minutos. Levamos logs, exemplos de requisição e o histórico de mudanças. Descobrimos que havia uma validação incompleta no meu serviço e uma inconsistência no contrato da API dele. Dividimos as correções e combinamos testes conjuntos. Em dois dias, corrigimos 12 erros e o deploy ocorreu no prazo. Depois disso, criamos uma checklist de integração para evitar o mesmo tipo de atrito.",
+  "evita": [
+   "Culpar o colega durante toda a resposta",
+   "Dizer que nunca teve conflitos"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você cometeu um erro em um projeto.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Se você assume responsabilidade, corrige impactos e aprende com falhas.",
+  "pistas": [
+   "Assuma sua parte claramente",
+   "Mostre a correção imediata",
+   "Explique o aprendizado aplicado"
+  ],
+  "star": {
+   "situacion": "Eu publiquei uma alteração de banco sem considerar um relatório que ainda dependia de uma coluna antiga.",
+   "tarea": "Restaurar o funcionamento do relatório e reduzir o impacto para os usuários.",
+   "accion": "Acionei o time, reverti a migração, corrigi o código e adicionei validações ao processo de deploy.",
+   "resultado": "O serviço foi normalizado em 35 minutos e a falha não voltou a ocorrer."
+  },
+  "respuesta_modelo": "Em um projeto interno, eu removi uma coluna do banco depois de atualizar a aplicação principal, mas deixei passar um relatório agendado que ainda consultava essa coluna. Na manhã seguinte, o relatório falhou e cerca de 18 pessoas ficaram sem acesso aos dados atualizados. Assim que identifiquei o problema, avisei o time e assumi a responsabilidade. Reverti a migração, corrigi a consulta do relatório e validei o fluxo em homologação antes de publicar novamente. O serviço voltou ao normal em aproximadamente 35 minutos. Depois disso, propus uma checklist para mudanças de schema, incluindo jobs, relatórios e integrações. Ela passou a ser usada nos deploys e evitou recorrências semelhantes.",
+  "evita": [
+   "Tentar transformar o erro em culpa de outra pessoa",
+   "Escolher um erro sem impacto nem aprendizado"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você trabalhou com um prazo apertado.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Como você prioriza, comunica riscos e entrega valor sob pressão.",
+  "pistas": [
+   "Explique como definiu o essencial",
+   "Comunique riscos e trade-offs",
+   "Mostre o que foi entregue"
+  ],
+  "star": {
+   "situacion": "Uma regra fiscal mudou e precisava estar no sistema em quatro dias úteis.",
+   "tarea": "Entregar a funcionalidade com segurança antes do fechamento mensal.",
+   "accion": "Quebrei o escopo em partes, alinhei um MVP com produto e implementei testes para os casos críticos.",
+   "resultado": "A regra entrou em produção um dia antes do prazo, sem incidentes nos primeiros 30 dias."
+  },
+  "respuesta_modelo": "Em um produto de gestão, recebemos uma mudança de regra fiscal que precisava ser entregue em quatro dias úteis, antes do fechamento mensal de clientes. Eu analisei o impacto com uma pessoa de produto e percebemos que havia funcionalidades secundárias que poderiam ficar para uma segunda etapa. Organizei o trabalho em três blocos: cálculo da regra, validação dos dados e tela de acompanhamento. Avisei diariamente o time sobre riscos e progresso. Também priorizei testes automatizados para 15 cenários críticos, incluindo casos de borda. Conseguimos publicar a funcionalidade um dia antes do prazo. Nos 30 dias seguintes, processamos mais de 8 mil registros sem incidentes relacionados à mudança. A melhoria visual planejada foi entregue na sprint seguinte.",
+  "evita": [
+   "Dizer que apenas trabalhou mais horas",
+   "Ignorar riscos, testes ou comunicação"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você discordou de uma decisão técnica.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Sua capacidade de defender ideias com dados e aceitar decisões do time.",
+  "pistas": [
+   "Baseie a discordância em evidências",
+   "Proponha uma alternativa viável",
+   "Mostre respeito pela decisão final"
+  ],
+  "star": {
+   "situacion": "O time queria reescrever um módulo legado inteiro para resolver problemas de performance.",
+   "tarea": "Avaliar se a reescrita era necessária dentro do prazo disponível.",
+   "accion": "Medi gargalos, apresentei uma prova de conceito e comparei custo, risco e ganho esperado.",
+   "resultado": "Otimizamos consultas e cache, reduzindo o tempo médio de resposta de 2,8 para 0,7 segundo."
+  },
+  "respuesta_modelo": "Em um sistema legado, parte do time sugeriu reescrever um módulo inteiro porque algumas telas estavam lentas. Eu concordava que havia um problema, mas achei arriscado fazer uma reescrita perto de uma campanha importante. Em vez de apenas discordar, medi as principais rotas e identifiquei que 80% da lentidão vinha de duas consultas sem índice e de chamadas repetidas ao mesmo serviço. Preparei uma prova de conceito com índices, paginação e cache de cinco minutos. Apresentei os resultados e os riscos da reescrita. O time decidiu seguir a otimização primeiro e manter a reescrita como melhoria futura. O tempo médio de resposta caiu de 2,8 para 0,7 segundo, sem alterar o comportamento da funcionalidade.",
+  "evita": [
+   "Tratar a ideia do time como ruim sem dados",
+   "Insistir na própria solução após uma decisão coletiva"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você recebeu um feedback difícil.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Se você recebe feedback com maturidade e transforma isso em melhoria concreta.",
+  "pistas": [
+   "Não tente se justificar demais",
+   "Mostre a mudança de comportamento",
+   "Traga evidência de evolução"
+  ],
+  "star": {
+   "situacion": "Recebi feedback de que minhas explicações em code reviews eram muito curtas e pouco didáticas.",
+   "tarea": "Tornar minhas revisões mais úteis sem travar o fluxo do time.",
+   "accion": "Passei a separar bloqueios de sugestões e a explicar o impacto técnico de cada comentário.",
+   "resultado": "O tempo médio para aprovação caiu e os colegas passaram a pedir minhas revisões em mudanças mais sensíveis."
+  },
+  "respuesta_modelo": "Em uma conversa de acompanhamento, minha liderança comentou que meus code reviews eram tecnicamente corretos, mas pareciam secos e pouco claros para pessoas menos experientes. No início, fiquei desconfortável porque eu achava que estava sendo objetivo. Depois, pedi exemplos concretos e percebi que eu apontava o problema sem explicar o impacto ou sugerir um caminho. Passei a classificar comentários como bloqueio, sugestão ou dúvida, sempre explicando o motivo. Também comecei a reconhecer pontos positivos quando fazia sentido. Em cerca de dois meses, o tempo médio de ajustes por pull request caiu de três para duas rodadas. Um colega júnior comentou que os reviews passaram a ajudá-lo a entender melhor as decisões do projeto.",
+  "evita": [
+   "Responder que feedback difícil nunca aconteceu",
+   "Dizer que mudou sem explicar como"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você precisou aprender algo rapidamente.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Sua autonomia para aprender e aplicar uma tecnologia em um contexto real.",
+  "pistas": [
+   "Diga por que precisou aprender",
+   "Explique sua estratégia prática",
+   "Mostre aplicação e resultado"
+  ],
+  "star": {
+   "situacion": "O projeto precisava integrar uma fila de mensagens que eu ainda não conhecia.",
+   "tarea": "Implementar o processamento assíncrono de notificações em uma semana.",
+   "accion": "Estudei a documentação, montei um protótipo local e validei o fluxo com testes de falha e reprocessamento.",
+   "resultado": "A integração processou 25 mil eventos no primeiro mês com menos de 0,2% de falhas."
+  },
+  "respuesta_modelo": "Em um projeto, precisávamos tirar o envio de notificações do fluxo síncrono porque ele aumentava o tempo de resposta da aplicação. Eu ainda não tinha trabalhado diretamente com fila de mensagens. Tive uma semana para implementar a primeira versão. Comecei pela documentação oficial e por um curso curto focado nos conceitos necessários. Em seguida, criei um protótipo local com produtor, consumidor e fila de erro. Antes de integrar ao sistema, testei mensagens duplicadas, indisponibilidade do consumidor e reprocessamento. A solução entrou em produção e reduziu o tempo da operação principal de 1,9 segundo para 600 milissegundos. No primeiro mês, processamos cerca de 25 mil eventos com menos de 0,2% de falhas, todas recuperadas automaticamente.",
+  "evita": [
+   "Falar só que assistiu aulas",
+   "Escolher algo aprendido sem aplicação prática"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você assumiu liderança ou tomou uma iniciativa.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Se você identifica problemas e mobiliza pessoas para melhorar o trabalho.",
+  "pistas": [
+   "Mostre o problema observado",
+   "Explique a iniciativa sem exagerar autoridade",
+   "Quantifique o impacto quando possível"
+  ],
+  "star": {
+   "situacion": "Os deploys causavam retrabalho frequente porque o time não tinha um processo padrão de validação.",
+   "tarea": "Reduzir falhas sem depender de uma mudança grande de infraestrutura.",
+   "accion": "Mapeei as etapas, criei uma checklist e conduzi uma sessão curta para alinhar o time.",
+   "resultado": "Os rollbacks mensais caíram de quatro para um em três meses."
+  },
+  "respuesta_modelo": "Percebi que o time tinha vários problemas pequenos após deploys: configuração esquecida, variável de ambiente ausente e testes manuais feitos de forma diferente por cada pessoa. Não era uma demanda formal minha, mas propus mapear o processo. Conversei com desenvolvimento, QA e uma pessoa de infraestrutura para entender os pontos de falha. Com isso, criei uma checklist simples de pré-deploy e pós-deploy, incluindo validação de migrations, feature flags e métricas básicas. Também organizei uma sessão de 30 minutos para apresentar o fluxo e ouvir ajustes. Nos três meses seguintes, os rollbacks mensais caíram de quatro para um. A iniciativa não resolveu tudo, mas criou uma base comum e facilitou depois a automação de parte dessas verificações.",
+  "evita": [
+   "Confundir liderança com mandar nos outros",
+   "Atribuir todo o resultado apenas a si"
+  ]
+ },
+ {
+  "pregunta": "Conte uma vez em que você resolveu um problema técnico difícil.",
+  "categoria": "história (STAR)",
+  "que_evaluan": "Como você investiga problemas complexos, testa hipóteses e chega a uma solução confiável.",
+  "pistas": [
+   "Descreva o impacto do problema",
+   "Mostre seu raciocínio investigativo",
+   "Explique como preveniu recorrência"
+  ],
+  "star": {
+   "situacion": "Uma aplicação apresentava erros intermitentes apenas em horários de pico.",
+   "tarea": "Encontrar a causa sem interromper o serviço para todos os usuários.",
+   "accion": "Correlacionei logs, métricas e traces, reproduzi a carga e identifiquei esgotamento de conexões no banco.",
+   "resultado": "A taxa de erro caiu de 3,5% para menos de 0,1% após ajustes e monitoramento."
+  },
+  "respuesta_modelo": "Em uma aplicação de pedidos, começamos a receber erros intermitentes nos horários de pico, mas não conseguíamos reproduzir o problema em desenvolvimento. A taxa de erro chegava a 3,5% entre 12h e 14h, afetando principalmente a confirmação de pedidos. Eu reuni logs, métricas de banco e traces das requisições. Percebi que as falhas coincidiam com o limite de conexões do banco sendo atingido. Montei um teste de carga parecido com o tráfego real e confirmei a hipótese. Ajustamos o pool de conexões, corrigimos uma consulta que demorava demais e adicionamos alertas antes do limite ser alcançado. Após a publicação, a taxa de erro ficou abaixo de 0,1% e não tivemos novos picos durante o mês seguinte.",
+  "evita": [
+   "Pular direto para a solução sem investigação",
+   "Focar só na tecnologia e esquecer o impacto"
+  ]
+ },
+ {
+  "pregunta": "Fale sobre você.",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer entender sua trajetória, foco técnico e aderência à vaga.",
+  "pistas": [
+   "Comece pelo momento profissional atual",
+   "Cite tecnologias e entregas relevantes",
+   "Conecte sua experiência à vaga"
+  ],
+  "star": null,
+  "respuesta_modelo": "Sou desenvolvedor full stack com cerca de três anos de experiência, atuando principalmente com JavaScript, TypeScript, React e Node.js. No meu trabalho atual, participo de um produto SaaS usado por aproximadamente 4 mil clientes, com foco em novas funcionalidades, correções em produção e melhoria da estabilidade. Recentemente, liderei a revisão de um fluxo de cadastro que reduziu erros de preenchimento em 28% e diminuiu em 20% os chamados relacionados a esse processo. Gosto de trabalhar próximo de produto e QA, porque isso evita desenvolver algo tecnicamente correto, mas pouco útil para quem usa. Estou buscando uma vaga em que eu possa aprofundar minha atuação em arquitetura e entregar funcionalidades com impacto mensurável.",
+  "evita": [
+   "Contar toda a vida pessoal",
+   "Recitar o currículo sem relação com a vaga"
+  ]
+ },
+ {
+  "pregunta": "Por que quer trabalhar aqui?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer descobrir se você pesquisou a empresa e tem uma motivação alinhada ao contexto da vaga.",
+  "pistas": [
+   "Pesquise produto e desafios da empresa",
+   "Relacione a vaga à sua experiência",
+   "Seja específico sem elogios vazios"
+  ],
+  "star": null,
+  "respuesta_modelo": "Quero trabalhar aqui porque vejo uma combinação interessante entre o desafio técnico da vaga e o impacto do produto. Pelo que pesquisei, a empresa está em uma fase de crescimento e precisa manter velocidade de entrega sem perder qualidade, que é um tipo de cenário em que já atuei. No meu trabalho atual, ajudamos a reduzir o tempo médio de deploy de duas horas para cerca de 35 minutos, automatizando validações e melhorando a comunicação entre desenvolvimento e QA. Também me chamou atenção o foco da vaga em colaboração entre times e evolução contínua do produto. Eu busco um ambiente em que possa contribuir com experiência prática em desenvolvimento web, aprender com pessoas mais experientes e acompanhar de perto o resultado das entregas para os usuários.",
+  "evita": [
+   "Dizer apenas que a empresa é famosa",
+   "Usar uma resposta genérica para qualquer empresa"
+  ]
+ },
+ {
+  "pregunta": "Qual é seu ponto fraco?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer avaliar autoconhecimento, maturidade e sua capacidade de melhorar comportamentos.",
+  "pistas": [
+   "Escolha um ponto real e gerenciável",
+   "Mostre ações concretas de melhoria",
+   "Não transforme qualidade em falso defeito"
+  ],
+  "star": null,
+  "respuesta_modelo": "Um ponto que venho trabalhando é a tendência de tentar resolver sozinho um problema por tempo demais antes de pedir ajuda. No início da minha carreira, eu associava pedir apoio a não dominar o assunto, então às vezes gastava horas investigando algo que outra pessoa poderia contextualizar em poucos minutos. Hoje eu estabeleço um limite: se, após cerca de 40 minutos de investigação estruturada, eu não avanço, organizo o que já testei e peço ajuda com uma pergunta objetiva. Isso melhorou bastante minha produtividade e também a comunicação com o time. Em um incidente recente, essa prática ajudou a identificar uma configuração incorreta em menos de uma hora, evitando que o problema se prolongasse durante o horário de maior uso.",
+  "evita": [
+   "Responder que não tem defeitos",
+   "Citar algo grave sem mostrar evolução"
+  ]
+ },
+ {
+  "pregunta": "Onde se vê em 5 anos?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer entender suas ambições e se elas são compatíveis com as possibilidades da empresa.",
+  "pistas": [
+   "Mostre direção, não um cargo inflexível",
+   "Inclua evolução técnica e colaboração",
+   "Conecte seu plano ao impacto no produto"
+  ],
+  "star": null,
+  "respuesta_modelo": "Em cinco anos, quero ser uma pessoa de referência técnica em um time de produto, capaz de transformar problemas de negócio em soluções simples, confiáveis e bem mantidas. Tenho interesse em evoluir para um nível sênior, principalmente fortalecendo conhecimentos em arquitetura, observabilidade, segurança e decisões de escalabilidade. Também quero desenvolver a parte de colaboração: fazer boas revisões de código, apoiar pessoas mais novas e ajudar o time a entregar com previsibilidade. Não vejo esse objetivo apenas como uma mudança de título. Para mim, significa assumir problemas mais amplos e gerar impacto mensurável, como reduzir incidentes, melhorar desempenho e encurtar o ciclo entre uma necessidade do usuário e uma funcionalidade em produção. Quero construir esse caminho contribuindo de forma consistente no dia a dia.",
+  "evita": [
+   "Exigir promoção em prazo fixo",
+   "Dar uma resposta sem objetivo profissional"
+  ]
+ },
+ {
+  "pregunta": "Por que quer sair do emprego atual ou mudar de área?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer entender sua motivação, postura profissional e se a mudança é consciente.",
+  "pistas": [
+   "Fale do que busca, não do que odeia",
+   "Mantenha respeito pela empresa atual",
+   "Relacione a mudança ao próximo desafio"
+  ],
+  "star": null,
+  "respuesta_modelo": "Aprendi bastante no meu emprego atual, especialmente sobre manutenção de sistemas em produção, comunicação com suporte e entregas em ciclos curtos. Neste momento, porém, sinto que o produto e a estrutura do time oferecem menos espaço para os desafios que quero desenvolver, como participar mais de decisões de arquitetura e trabalhar com uma base técnica mais ampla. Não é uma saída motivada por conflito; tenho uma boa relação com o time e quero fazer uma transição responsável, documentando o que estiver sob minha responsabilidade. Estou buscando uma oportunidade em que eu possa continuar entregando com autonomia, mas também aprender em um ambiente com desafios diferentes. A vaga parece alinhada porque envolve produto em evolução, colaboração entre áreas e uma stack próxima da que venho usando.",
+  "evita": [
+   "Falar mal de gestores ou colegas",
+   "Focar somente em salário ou benefícios"
+  ]
+ },
+ {
+  "pregunta": "Qual é sua pretensão salarial?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer verificar se suas expectativas estão dentro da faixa e se você negocia com clareza.",
+  "pistas": [
+   "Pesquise a faixa do mercado",
+   "Informe um intervalo realista",
+   "Considere remuneração total e escopo"
+  ],
+  "star": null,
+  "respuesta_modelo": "Considerando minha experiência com desenvolvimento full stack, o escopo da vaga e as faixas que pesquisei para posições semelhantes, busco uma remuneração entre R$ X e R$ Y mensais (troque pela faixa que você pesquisou) no regime CLT. Estou aberto a conversar, porque também considero fatores como desafios técnicos, plano de desenvolvimento, benefícios e modelo de trabalho. Meu principal critério é que exista compatibilidade entre a responsabilidade esperada, o nível da posição e a remuneração total. Caso a empresa já tenha uma faixa definida para a vaga, fico à vontade para entender melhor e avaliar se estamos próximos. Tenho interesse real na oportunidade, então prefiro conduzir essa conversa de forma transparente e baseada no escopo que discutimos.",
+  "evita": [
+   "Responder sem pesquisar uma faixa",
+   "Dar um número inflexível sem contexto"
+  ]
+ },
+ {
+  "pregunta": "De qual projeto você mais se orgulha?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer avaliar impacto, profundidade técnica, colaboração e senso de responsabilidade.",
+  "pistas": [
+   "Escolha um projeto com problema claro",
+   "Explique sua contribuição específica",
+   "Quantifique o resultado alcançado"
+  ],
+  "star": {
+   "situacion": "O checkout de um produto SaaS apresentava falhas intermitentes e gerava muitos chamados ao suporte.",
+   "tarea": "Investigar a causa, reduzir os erros e liberar uma solução sem interromper vendas.",
+   "accion": "Analisei logs, reproduzi o problema, ajustei integrações assíncronas, incluí monitoramento e trabalhei com QA e produto na validação.",
+   "resultado": "A taxa de falhas caiu de 3,8% para 0,7% e os chamados sobre pagamento reduziram 42% em dois meses."
+  },
+  "respuesta_modelo": "O projeto de que mais me orgulho foi a estabilização do checkout de uma plataforma SaaS. Tínhamos uma taxa de falha de 3,8% nas tentativas de pagamento e o suporte recebia muitos chamados, principalmente em horários de pico. Minha responsabilidade foi investigar o problema e coordenar a correção com outro desenvolvedor, QA e produto. Analisei logs e métricas, reproduzi cenários de timeout e identificamos que a integração assíncrona com o provedor não tratava bem respostas duplicadas. Implementamos idempotência, novas tentativas controladas e alertas para erros críticos. Também criamos testes de integração para os fluxos principais. Depois da entrega, a taxa de falha caiu para 0,7% e os chamados relacionados a pagamento reduziram 42% em dois meses. Foi importante porque combinou investigação técnica, impacto direto no negócio e trabalho em equipe.",
+  "evita": [
+   "Atribuir todo o mérito só a si",
+   "Explicar tecnologia sem mostrar impacto"
+  ]
+ },
+ {
+  "pregunta": "Que perguntas você tem para nós?",
+  "categoria": "clássica",
+  "que_evaluan": "O entrevistador quer descobrir seu interesse pela oportunidade e sua capacidade de avaliar o ambiente de trabalho.",
+  "pistas": [
+   "Pergunte sobre desafios reais da vaga",
+   "Explore expectativas dos primeiros meses",
+   "Busque entender time e processo técnico"
+  ],
+  "star": null,
+  "respuesta_modelo": "Tenho algumas perguntas para entender melhor como eu poderia contribuir. Quais são os principais problemas técnicos ou de produto que essa pessoa deverá enfrentar nos primeiros 90 dias? Como o time define prioridades e equilibra entrega de funcionalidades, correção de bugs e redução de dívida técnica? Também gostaria de saber como funciona o processo de code review e quais práticas usam para garantir qualidade antes de uma mudança chegar à produção. Por fim, como vocês avaliam que uma pessoa está indo bem nessa posição depois dos primeiros seis meses? Essas respostas me ajudam a entender as expectativas reais da vaga, a dinâmica de colaboração e onde minha experiência com manutenção de sistemas, testes e entregas iterativas pode gerar mais valor desde o início.",
+  "evita": [
+   "Dizer que não tem perguntas",
+   "Perguntar apenas sobre férias e benefícios logo no início"
+  ]
+ }
+]
