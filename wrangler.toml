@@ -41,3 +41,11 @@ namespace_id = "1003"
   [ratelimits.simple]
   limit = 5
   period = 60
+
+# "Gerar explicação com IA": no máximo 5 por minuto por usuário
+[[ratelimits]]
+name = "LIMITE_EXPLICAR"
+namespace_id = "1004"
+  [ratelimits.simple]
+  limit = 5
+  period = 60

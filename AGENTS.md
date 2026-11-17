@@ -5,10 +5,11 @@ Este arquivo vale para Claude, GPT/Codex, Gemini e modelos locais (Ollama).
 ## O projeto
 - App para treinar entrevista de programação: problemas com testes visíveis e ocultos, simulado de 45 min, quiz, entrevista comportamental (STAR) e entrevistador IA. Português e espanhol.
 - Terminal: `treino_entrevista.py` (soluções em `solucoes/`, progresso em `progresso.json`, ambos fora do git). Web: `web/index.html` + `web/dados.js` e `web/ui_es.js`, gerados por `python exportar_web.py` a partir de `banco_extra.json`, `ocultos.json`, `comportamentais.json`, `traducoes_es.json` e `ui_es.json`.
-- Publicação: Cloudflare Worker (`worker.js`, `wrangler.toml`; só a pasta `web/` vai como site). A rota `/api/entrevistador` chama a Groq com o segredo `GROQ_API_KEY` (nunca em arquivo). Contas (e-mail e senha, PBKDF2) e progresso ficam no D1 `treino-entrevista-db` (tabelas em `migrations/`; aplicar com `npx wrangler d1 migrations apply treino-entrevista-db --remote`). GitHub privado. Publicar só quando o usuário mandar: `npx wrangler deploy`.
+- Publicação: Cloudflare Worker (`worker.js`, `wrangler.toml`; só a pasta `web/` vai como site). A rota `/api/entrevistador` chama a Groq com o segredo `GROQ_API_KEY` (nunca em arquivo). Contas (e-mail e senha, PBKDF2) e progresso ficam no D1 `treino-entrevista-db` (tabelas em `migrations/`; aplicar com `npx wrangler d1 migrations apply treino-entrevista-db --remote`). "Meus exercícios": biblioteca privada por usuário (tabela `exercicios`, rotas `/api/exercicios`), com Python/SQL rodando no navegador (Pyodide; o SQL de MySQL é adaptado para SQLite) e prévia de HTML/JS em iframe isolado sem rede. A biblioteca dos projetos do GitHub do usuário fica em `importar/biblioteca.json` (fora do git) e é importada pela tela. GitHub privado. Publicar só quando o usuário mandar: `npx wrangler deploy`.
 
 ## Regras
 - Fale com o usuário em **português do Brasil**.
+- **Código novo em espanhol**: nomes de variáveis/funções/tabelas, comentários e textos. Fica em inglês só o que a linguagem ou a biblioteca exige (palavras-chave, APIs, métodos existentes), para não dar erro.
 - Nunca colocar chaves, senhas ou tokens em arquivos ou no chat.
 - Nunca publicar (deploy) sem o usuário mandar.
 - Uma IA por arquivo de cada vez: antes de mexer, marque a tarefa em `TAREFAS.md` com o seu nome.

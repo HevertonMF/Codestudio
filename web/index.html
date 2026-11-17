@@ -77,6 +77,29 @@
     .tabs { display:flex; gap:6px; margin:4px 0 16px; } .tabs button { flex:1; min-height:42px; border-radius:9px; color:var(--muted); background:var(--surface-2); border:1px solid var(--line); font-weight:700; } .tabs button.active { color:#fff; background:var(--primary); border-color:var(--primary); }
     .campo { display:grid; gap:6px; margin:12px 0; font-size:14px; color:var(--muted); } .campo input { min-height:44px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; } .campo input:focus-visible { outline:3px solid var(--yellow); outline-offset:2px; }
     .aviso-erro { color:var(--red); min-height:1.4em; font-size:14px; margin:6px 0 0; } .sync { font-size:13px; color:var(--muted); }
+    /* Página de entrada (login antes do app) */
+    #entrada { position:fixed; inset:0; z-index:60; overflow-y:auto; background:radial-gradient(1200px 600px at 15% -10%, #7c6cff33, transparent), radial-gradient(900px 500px at 110% 110%, #21c8ff26, transparent), var(--bg); display:grid; place-items:center; padding:24px 16px; }
+    #entrada[hidden] { display:none; }
+    .entrada-caixa { width:min(980px,100%); display:grid; grid-template-columns:1.1fr .9fr; gap:28px; align-items:center; }
+    .entrada-topo { display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; }
+    .entrada-pitch h1 { font-size:clamp(30px,5vw,48px); } .entrada-pitch ul { list-style:none; padding:0; margin:22px 0 0; display:grid; gap:12px; } .entrada-pitch li { display:flex; gap:12px; align-items:flex-start; color:var(--muted); line-height:1.5; } .entrada-pitch li b { color:var(--text); }
+    .entrada-pitch .ico { width:34px; height:34px; flex:0 0 34px; border-radius:10px; display:grid; place-items:center; background:var(--surface-2); }
+    .convidado { display:block; width:100%; margin-top:14px; text-align:center; color:var(--muted); background:transparent; text-decoration:underline; min-height:44px; }
+    .carregando { color:var(--muted); text-align:center; }
+    @media(max-width:850px) { .entrada-caixa { grid-template-columns:1fr; } .entrada-pitch ul { display:none; } }
+    /* Meus exercícios */
+    .ex-barra { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin:18px 0; } .ex-barra input[type=search] { flex:1 1 240px; min-height:44px; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:inherit; }
+    .lang-pill { font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:#7c6cff22; color:var(--primary-2); margin:0 4px 4px 0; display:inline-block; }
+    .tag { display:inline-block; font-size:12px; color:var(--muted); margin-right:8px; overflow-wrap:anywhere; } .lang-pill { display:inline-block; }
+    .ex-abas { display:flex; gap:6px; margin:18px 0; overflow-x:auto; } .ex-abas button { flex:0 0 auto; min-height:42px; padding:8px 16px; border-radius:9px; color:var(--muted); background:var(--surface); border:1px solid var(--line); font-weight:700; } .ex-abas button.active { color:#fff; background:var(--primary); border-color:var(--primary); }
+    .ex-arquivos { display:grid; grid-template-columns:minmax(180px,260px) minmax(0,1fr); gap:14px; } .ex-lista-arq { display:flex; flex-direction:column; gap:4px; max-height:520px; overflow:auto; } .ex-lista-arq button { text-align:left; padding:9px 11px; border-radius:8px; color:var(--muted); background:transparent; font:13px/1.35 "JetBrains Mono",monospace; overflow-wrap:anywhere; } .ex-lista-arq button.active { background:var(--surface-2); color:var(--text); }
+    .ex-arquivos .CodeMirror { height:520px; }
+    .saida { white-space:pre-wrap; overflow-wrap:anywhere; max-height:420px; overflow:auto; }
+    .previa { width:100%; height:560px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .tabela-sql { overflow:auto; max-height:420px; } .tabela-sql td, .tabela-sql th { font:12px/1.4 "JetBrains Mono",monospace; white-space:nowrap; }
+    .ex-form textarea, .ex-form input[type=text], .ex-form select { width:100%; min-height:44px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; } .ex-form textarea { min-height:90px; resize:vertical; } .ex-form textarea.codigo { min-height:220px; font:13px/1.5 "JetBrains Mono",monospace; }
+    .ex-arq-edit { border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0; }
+    @media(max-width:850px) { .ex-arquivos { grid-template-columns:minmax(0,1fr); } .ex-lista-arq { max-height:180px; } .ex-arquivos .CodeMirror { height:380px; } .previa { height:440px; } }
     .btn.small { min-height:34px; padding:5px 11px; font-size:13px; margin-top:8px; }
     #confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
     @media(max-width:850px) { #app { grid-template-columns:1fr; } aside { display:flex; overflow:auto; align-items:center; padding:10px; border-right:0; border-bottom:1px solid var(--line); }.brand { padding:0 10px 0 0; white-space:nowrap; }.nav-btn { width:auto; white-space:nowrap; }.theme-btn { margin:0 0 0 auto; white-space:nowrap; } .lang-btn { margin:0 0 0 14px; } .conta-btn { margin:0 0 0 14px; } .conta-rotulo { display:none; } .lang-full { display:none; } .lang-short { display:inline; }.stats,.mode-grid { grid-template-columns:repeat(2,1fr); }.problem-workspace { grid-template-columns:minmax(0,1fr); } main { padding-top:24px; } }
@@ -96,6 +119,7 @@
 </head>
 <body>
   <canvas id="confetti" aria-hidden="true"></canvas>
+  <div id="entrada" role="dialog" aria-modal="true" aria-label="Treino Entrevista"><p class="carregando">⌘</p></div>
   <div id="app">
     <aside>
       <div class="brand"><span class="brand-mark">⌘</span> <span data-i18n="Treino Entrevista">Treino Entrevista</span></div>
@@ -104,6 +128,7 @@
         <button class="nav-btn" data-view="problemas"><span class="ni" aria-hidden="true">⌘</span><span data-i18n="Problemas">Problemas</span></button>
         <button class="nav-btn" data-view="simulado"><span class="ni" aria-hidden="true">◷</span><span data-i18n="Simulado">Simulado</span></button>
         <button class="nav-btn" data-view="quiz"><span class="ni" aria-hidden="true">✦</span><span data-i18n="Quiz">Quiz</span></button>
+        <button class="nav-btn" data-view="exercicios" id="navExerc" hidden><span class="ni" aria-hidden="true">❏</span><span data-i18n="Exercícios">Exercícios</span></button>
         <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true">☺</span><span data-i18n="Soft skills">Soft skills</span></button>
         <button class="nav-btn" data-view="progresso"><span class="ni" aria-hidden="true">▥</span><span data-i18n="Progresso">Progresso</span></button>
       </nav>
@@ -117,6 +142,7 @@
       <section class="view" id="simulado"></section>
       <section class="view" id="quiz"></section>
       <section class="view" id="soft"></section>
+      <section class="view" id="exercicios"></section>
       <section class="view" id="progresso"></section>
     </main>
   </div>
@@ -141,6 +167,8 @@ self.onmessage = async (e) => {
   try {
     if (!py) py = await loadPyodide();
     if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
+    if (m.type === "sql") await py.loadPackage("sqlite3");
+    py.globals.set("_dados_json", JSON.stringify(m.dados ?? null));
     py.globals.set("_codigo_usuario", m.code);
     py.globals.set("_nome_funcao", m.name);
     py.globals.set("_testes_json", JSON.stringify(m.tests));
@@ -150,6 +178,153 @@ self.onmessage = async (e) => {
     self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) });
   }
 };
+  </script>
+  <script type="text/plain" id="pyExec">
+import sys, io, json, os, shutil, runpy, builtins, traceback
+_d = json.loads(_dados_json)
+_raiz = "/home/pyodide/projeto"
+shutil.rmtree(_raiz, ignore_errors=True); os.makedirs(_raiz, exist_ok=True)
+for _a in _d["arquivos"]:
+    _p = os.path.join(_raiz, _a["caminho"]); os.makedirs(os.path.dirname(_p), exist_ok=True)
+    with open(_p, "w", encoding="utf-8") as _f: _f.write(_a["conteudo"])
+_alvo = os.path.join(_raiz, _d["arquivo"])
+_saida = io.StringIO()
+_velhos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd())
+sys.stdout = sys.stderr = _saida
+sys.stdin = io.StringIO(_d.get("entrada") or "")
+def _input(prompt=""):
+    print(prompt, end="")
+    linha = sys.stdin.readline()
+    if not linha: raise EOFError("MSG_FIM_ENTRADA")
+    linha = linha.rstrip("\n"); print(linha)
+    return linha
+builtins.input = _input
+_erro = None
+os.chdir(os.path.dirname(_alvo)); sys.path.insert(0, os.path.dirname(_alvo))
+try:
+    runpy.run_path(_alvo, run_name="__main__")
+except SystemExit:
+    pass
+except BaseException:
+    _erro = "\n".join(traceback.format_exc().splitlines()[-6:]).replace(_raiz + "/", "")
+finally:
+    sys.stdout, sys.stderr, sys.stdin, builtins.input = _velhos[:4]; os.chdir(_velhos[4]); sys.path.pop(0)
+json.dumps({"saida": _saida.getvalue()[:100000], "erro": _erro})
+  </script>
+  <script type="text/plain" id="pySql">
+import json, re, sqlite3, datetime
+
+def _comandos(sql):
+    """Separa o script em comandos por ';', respeitando aspas e comentários."""
+    out, buf, i, n, q = [], [], 0, len(sql), None
+    while i < n:
+        c = sql[i]
+        if q:
+            buf.append(c)
+            if c == "\\" and i + 1 < n: buf.append(sql[i + 1]); i += 2; continue
+            if c == q: q = None
+            i += 1; continue
+        if c in "'\"`": q = c; buf.append(c); i += 1; continue
+        if c == "-" and sql.startswith("--", i) or c == "#":
+            j = sql.find("\n", i); i = n if j < 0 else j; continue
+        if c == "/" and sql.startswith("/*", i):
+            j = sql.find("*/", i + 2); j = n if j < 0 else j + 2
+            if sql.startswith("/*!", i): pass          # comentário condicional do MySQL: descarta
+            i = j; buf.append(" "); continue
+        if c == ";":
+            s = "".join(buf).strip()
+            if s: out.append(s)
+            buf = []; i += 1; continue
+        buf.append(c); i += 1
+    s = "".join(buf).strip()
+    if s: out.append(s)
+    return out
+
+_DESCARTAR = re.compile(r"^(USE|SET|LOCK\s+TABLES?|UNLOCK\s+TABLES?|(CREATE|DROP)\s+(DATABASE|SCHEMA|USER)|ALTER\s+USER|GRANT|REVOKE|FLUSH|DELIMITER|SHOW|DESCRIBE|DESC|EXPLAIN|START\s+TRANSACTION|BEGIN|COMMIT)\b", re.I)
+
+_TERMINAL = re.compile(r"^(\s*([A-Za-z]:\\\S*|mysql(\.exe)?\s|cd\s)[^\n]*\n)+", re.I)   # linhas de terminal coladas no SQL
+
+def _adaptar_comando(s):
+    s = re.sub(r"\b(INT|INTEGER|BIGINT|SMALLINT|TINYINT|MEDIUMINT)(\s*\(\d+\))?(\s+UNSIGNED)?(\s+NOT\s+NULL)?\s+AUTO_INCREMENT(\s+NOT\s+NULL)?\s+PRIMARY\s+KEY", "INTEGER PRIMARY KEY AUTOINCREMENT", s, flags=re.I)
+    s = re.sub(r"\b(INT|INTEGER|BIGINT|SMALLINT|TINYINT|MEDIUMINT)(\s*\(\d+\))?(\s+UNSIGNED)?\s+PRIMARY\s+KEY\s+AUTO_INCREMENT", "INTEGER PRIMARY KEY AUTOINCREMENT", s, flags=re.I)
+    s = re.sub(r"\bAUTO_INCREMENT(\s*=\s*\d+)?", "", s, flags=re.I)
+    s = re.sub(r"\bUNSIGNED\b|\bZEROFILL\b", "", s, flags=re.I)
+    s = re.sub(r"\bENUM\s*\([^)]*\)|\bSET\s*\(\s*'[^)]*\)", "TEXT", s, flags=re.I)
+    s = re.sub(r"\b(DEFAULT\s+)?(CHARACTER\s+SET|CHARSET|COLLATE)\s*=?\s*\w+", "", s, flags=re.I)
+    s = re.sub(r"\bON\s+UPDATE\s+CURRENT_TIMESTAMP(\(\))?", "", s, flags=re.I)
+    s = re.sub(r"\bCOMMENT\s*=?\s*'(?:[^'\\]|\\.)*'", "", s, flags=re.I)
+    s = re.sub(r"\)\s*(ENGINE|ROW_FORMAT|PACK_KEYS|CHECKSUM|STATS_\w+)\b[^)]*$", ")", s, flags=re.I)
+    # índices dentro do CREATE TABLE (KEY / UNIQUE KEY / INDEX / FULLTEXT) viram nada; UNIQUE KEY vira UNIQUE
+    s = re.sub(r",\s*UNIQUE\s+(KEY|INDEX)\s+[`\"\w]+\s*(\([^)]*\))", r", UNIQUE \2", s, flags=re.I)
+    s = re.sub(r",\s*(FULLTEXT\s+|SPATIAL\s+)?(KEY|INDEX)\s+[`\"\w]+\s*\([^)]*\)", "", s, flags=re.I)
+    s = re.sub(r"\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b", "ADD COLUMN", s, flags=re.I)
+    s = re.sub(r"\\'", "''", s)   # aspas escapadas ao estilo MySQL
+    return s
+
+def _dividir_alter(s):
+    """ALTER TABLE t ADD a ..., ADD b ... -> um ALTER por coluna (o SQLite só aceita um)."""
+    m = re.match(r"(ALTER\s+TABLE\s+[`\"\w]+\s+)(.*)$", s, flags=re.I | re.S)
+    if not m: return [s]
+    partes = re.split(r",\s*(?=ADD\s|DROP\s|MODIFY\s|CHANGE\s|RENAME\s)", m.group(2), flags=re.I)
+    return [m.group(1) + p for p in partes] if len(partes) > 1 else [s]
+
+def _funcoes(con):
+    def data(v):
+        try: return datetime.datetime.fromisoformat(str(v)[:19])
+        except Exception: return None
+    con.create_function("YEAR", 1, lambda v: (data(v).year if data(v) else None))
+    con.create_function("MONTH", 1, lambda v: (data(v).month if data(v) else None))
+    con.create_function("DAY", 1, lambda v: (data(v).day if data(v) else None))
+    con.create_function("NOW", 0, lambda: datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    con.create_function("CURDATE", 0, lambda: datetime.date.today().isoformat())
+    con.create_function("CONCAT", -1, lambda *a: None if any(x is None for x in a) else "".join(str(x) for x in a))
+
+def _rodar_script(con, sql, adaptar=True):
+    """Roda comando por comando; um erro não derruba o resto. Devolve (ok, total, erros)."""
+    ok, total, erros = 0, 0, []
+    for cmd in _comandos(sql):
+        if adaptar:
+            cmd = _TERMINAL.sub("", cmd + "\n").strip()
+            if not cmd or _DESCARTAR.match(cmd): continue
+            cmds = _dividir_alter(_adaptar_comando(cmd))
+        else:
+            cmds = [cmd]
+        for c in cmds:
+            total += 1
+            try: con.execute(c); ok += 1
+            except Exception as e: erros.append(f"{type(e).__name__}: {e} → {c[:80]}")
+    return ok, total, erros
+
+_d = json.loads(_dados_json)
+_con = sqlite3.connect(":memory:")
+_funcoes(_con)
+_res = {"base": [], "resultado": None, "erro": None}
+_adapta = _d.get("adaptar", True)
+for _a in _d["bases"]:
+    _ok, _tot, _err = _rodar_script(_con, _a["conteudo"], _adapta)
+    _res["base"].append({"arquivo": _a["caminho"], "ok": not _err, "comandos": f"{_ok}/{_tot}", "erro": "\n".join(_err[:3])})
+_q = (_d.get("sql") or "").strip()
+if _q:
+    try:
+        _cmds = []
+        for _c in _comandos(_q):
+            if _adapta:
+                _c = _TERMINAL.sub("", _c + "\n").strip()
+                if not _c or _DESCARTAR.match(_c): continue
+                _cmds += _dividir_alter(_adaptar_comando(_c))
+            else:
+                _cmds.append(_c)
+        for _c in _cmds[:-1]: _con.execute(_c)
+        _cur = _con.execute(_cmds[-1]) if _cmds else None
+        if _cur is not None and _cur.description:
+            _linhas = [[v if (v is None or isinstance(v, (int, float, str))) else str(v) for v in r] for r in _cur.fetchmany(500)]
+            _res["resultado"] = {"colunas": [c[0] for c in _cur.description], "linhas": _linhas}
+        else:
+            _res["resultado"] = {"colunas": [], "linhas": [], "alteradas": _con.total_changes}
+    except Exception as e:
+        _res["erro"] = f"{type(e).__name__}: {e}"
+_res["tabelas"] = [r[0] for r in _con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+json.dumps(_res)
   </script>
   <script type="text/plain" id="pyRunner">
 import sys, io, json, time, traceback
@@ -193,6 +368,11 @@ json.dumps(_res)
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script>
     (() => {
       const D = window.DADOS || { problemas: [], perguntas: [] };
@@ -279,16 +459,75 @@ json.dumps(_res)
           const d = await (await fetch("/api/eu", { cache:"no-store" })).json();
           if (d.email) { conta = d.email; progress = juntar(progress, d.progresso); saveLocal(); await enviarProgresso(); redesenhar(); }
         } catch (_) {}
-        atualizarConta();
+        atualizarConta(); decidirEntrada();
       }
       function redesenhar() { const v = ($(".view.active") || {}).id || "inicio"; if (v !== "quiz" && v !== "simulado") switchView(v); }
       function atualizarConta() {
         const rot = $("#contaRotulo"); if (!rot) return;
         rot.textContent = conta || t("Entrar");
+        $("#navExerc").hidden = !conta;
         $("#contaBtn").setAttribute("aria-label", conta ? t("Minha conta: {email}", { email:conta }) : t("Entrar ou criar conta"));
         $("#contaBtn").title = conta ? conta + (syncEstado === "salvando" ? " · " + t("salvando…") : syncEstado === "erro" ? " · " + t("não sincronizado") : "") : t("Entrar ou criar conta");
         const st = $("#syncEstado"); if (st) st.textContent = syncEstado === "salvando" ? t("Salvando…") : syncEstado === "erro" ? t("⚠ Não foi possível salvar agora; tentaremos de novo na próxima mudança.") : t("✓ Progresso salvo na sua conta.");
       }
+      // Formulário Entrar / Criar conta (usado na janela da conta e na página de entrada)
+      function formConta(c, aoEntrar, extra = "") {
+        const nova = contaAba === "criar";
+        c.innerHTML = `<h2 id="contaTitulo">${nova ? t("Criar conta") : t("Entrar")}</h2>
+          <div class="tabs" role="tablist"><button type="button" role="tab" data-aba="entrar" class="${nova?"":"active"}" aria-selected="${!nova}">${t("Entrar")}</button><button type="button" role="tab" data-aba="criar" class="${nova?"active":""}" aria-selected="${nova}">${t("Criar conta")}</button></div>
+          <form novalidate data-form-conta>
+            <label class="campo">${t("E-mail")}<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+            <label class="campo">${t("Senha")}<input type="password" name="senha" autocomplete="${nova?"new-password":"current-password"}" required minlength="8" maxlength="200"></label>
+            <p class="muted" style="font-size:13px;margin:0">${nova ? t("Mínimo de 8 caracteres. Seu progresso deste navegador vai junto para a conta.") : t("Seu progresso deste navegador será juntado ao da conta.")}</p>
+            <p class="aviso-erro" role="alert" data-erro></p>
+            <div class="dialog-actions">${extra ? "" : `<button type="button" class="btn" data-fechar>${t("Cancelar")}</button>`}<button class="btn primary" data-enviar style="${extra ? "width:100%" : ""}">${nova ? t("Criar conta") : t("Entrar")}</button></div>
+          </form>${extra}`;
+        c.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { contaAba = b.dataset.aba; formConta(c, aoEntrar, extra); c.querySelector("input").focus(); });
+        const erros = { email_invalido:"Digite um e-mail válido.", senha_curta:"A senha precisa ter pelo menos 8 caracteres.", email_em_uso:"Já existe uma conta com este e-mail. Use \"Entrar\".",
+          credenciais:"E-mail ou senha incorretos.", limite:"Muitas tentativas. Espere um minuto e tente de novo." };
+        c.querySelector("[data-form-conta]").onsubmit = async e => {
+          e.preventDefault();
+          const f = e.target, btn = c.querySelector("[data-enviar]"), err = c.querySelector("[data-erro]");
+          btn.disabled = true; err.textContent = "";
+          let r = null, dados = {};
+          try { r = await fetch(nova ? "/api/cadastro" : "/api/entrar", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ email:f.email.value, senha:f.senha.value }) }); dados = await r.json(); } catch (_) {}
+          btn.disabled = false;
+          if (r && r.ok && dados.email) {
+            conta = dados.email; contaAba = "entrar"; progress = juntar(progress, dados.progresso); saveLocal(); f.senha.value = "";
+            await enviarProgresso(); atualizarConta(); aoEntrar(); redesenhar(); return;
+          }
+          err.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
+            ? t("O login só funciona na versão publicada (Cloudflare).")
+            : t(erros[dados.erro] || "Algo deu errado. Tente de novo.");
+        };
+      }
+      // Página de entrada: aparece antes do app para quem não está logado (e não escolheu continuar sem conta)
+      function mostrarEntrada() {
+        const el = $("#entrada"); el.hidden = false; document.body.style.overflow = "hidden";
+        el.innerHTML = `<div class="entrada-caixa">
+          <div class="entrada-pitch">
+            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark">⌘</span> ${t("Treino Entrevista")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${lang === "es" ? "Português" : "Español"}</button></div>
+            <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
+            <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador com IA e a sua biblioteca de exercícios.")}</p>
+            <ul>
+              <li><span class="ico">⌘</span><span><b>${t("52 problemas")}</b> · ${t("com testes visíveis e ocultos, como numa prova real.")}</span></li>
+              <li><span class="ico">🎤</span><span><b>${t("Entrevistador IA")}</b> · ${t("pergunta, aprofunda e dá feedback com nota.")}</span></li>
+              <li><span class="ico">❏</span><span><b>${t("Meus exercícios")}</b> · ${t("seus projetos de aula com código, explicação e testes para reaproveitar.")}</span></li>
+            </ul>
+          </div>
+          <div class="card" id="entradaForm"></div>
+        </div>`;
+        formConta($("#entradaForm"), esconderEntrada, `<button type="button" class="convidado" id="convidadoBtn">${t("Continuar sem conta →")}</button>`);
+        $("#convidadoBtn").onclick = () => { try { sessionStorage.setItem("treino-convidado", "1"); } catch (_) {} esconderEntrada(); };
+        $("#entradaLang").onclick = () => { setLang(lang === "es" ? "pt" : "es"); mostrarEntrada(); };
+        const primeiro = $("#entradaForm input"); if (primeiro) primeiro.focus();
+      }
+      function esconderEntrada() { $("#entrada").hidden = true; $("#entrada").innerHTML = ""; document.body.style.overflow = ""; }
+      function decidirEntrada() {
+        let convidado = false; try { convidado = sessionStorage.getItem("treino-convidado") === "1"; } catch (_) {}
+        if (conta || convidado) esconderEntrada(); else mostrarEntrada();
+      }
+
       function abrirConta() {
         const d = $("#contaDialog"), c = $("#contaCorpo");
         if (conta) {
@@ -300,37 +539,10 @@ json.dumps(_res)
             let ok = false; try { ok = (await fetch("/api/sair", { method:"POST" })).ok; } catch (_) {}
             if (!ok) { $("#syncEstado").textContent = t("⚠ Não foi possível sair agora (sem conexão?). Tente de novo antes de deixar este computador."); return; }
             conta = null; syncEstado = ""; contaAba = "entrar"; progress = progressoVazio(); saveLocal();  // não deixa o progresso da conta neste navegador
-            d.close(); atualizarConta(); selectedProblem = null; ws = {}; redesenhar();
+            d.close(); atualizarConta(); selectedProblem = null; ws = {}; exSel = null; exLista = null; try { sessionStorage.removeItem("treino-convidado"); } catch (_) {} if ($("#exercicios").classList.contains("active")) switchView("inicio"); else redesenhar(); mostrarEntrada();
           };
         } else {
-          const nova = contaAba === "criar";
-          c.innerHTML = `<h2 id="contaTitulo">${nova ? t("Criar conta") : t("Entrar")}</h2>
-            <div class="tabs" role="tablist"><button type="button" role="tab" data-aba="entrar" class="${nova?"":"active"}" aria-selected="${!nova}">${t("Entrar")}</button><button type="button" role="tab" data-aba="criar" class="${nova?"active":""}" aria-selected="${nova}">${t("Criar conta")}</button></div>
-            <form id="contaForm" novalidate>
-              <label class="campo">${t("E-mail")}<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-              <label class="campo">${t("Senha")}<input type="password" name="senha" autocomplete="${nova?"new-password":"current-password"}" required minlength="8" maxlength="200"></label>
-              <p class="muted" style="font-size:13px;margin:0">${nova ? t("Mínimo de 8 caracteres. Seu progresso deste navegador vai junto para a conta.") : t("Seu progresso deste navegador será juntado ao da conta.")}</p>
-              <p class="aviso-erro" id="contaErro" role="alert"></p>
-              <div class="dialog-actions"><button type="button" class="btn" data-fechar>${t("Cancelar")}</button><button class="btn primary" id="contaEnviar">${nova ? t("Criar conta") : t("Entrar")}</button></div>
-            </form>`;
-          c.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { contaAba = b.dataset.aba; abrirConta(); });
-          const erros = { email_invalido:"Digite um e-mail válido.", senha_curta:"A senha precisa ter pelo menos 8 caracteres.", email_em_uso:"Já existe uma conta com este e-mail. Use \"Entrar\".",
-            credenciais:"E-mail ou senha incorretos.", limite:"Muitas tentativas. Espere um minuto e tente de novo." };
-          $("#contaForm").onsubmit = async e => {
-            e.preventDefault();
-            const f = e.target, btn = $("#contaEnviar"), err = $("#contaErro");
-            btn.disabled = true; err.textContent = "";
-            let r = null, dados = {};
-            try { r = await fetch(nova ? "/api/cadastro" : "/api/entrar", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ email:f.email.value, senha:f.senha.value }) }); dados = await r.json(); } catch (_) {}
-            btn.disabled = false;
-            if (r && r.ok && dados.email) {
-              conta = dados.email; contaAba = "entrar"; progress = juntar(progress, dados.progresso); saveLocal(); f.senha.value = "";
-              await enviarProgresso(); d.close(); redesenhar(); return;
-            }
-            err.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
-              ? t("O login só funciona na versão publicada (Cloudflare).")
-              : t(erros[dados.erro] || "Algo deu errado. Tente de novo.");
-          };
+          formConta(c, () => { d.close(); });
         }
         c.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => d.close());
         if (!d.open) d.showModal();
@@ -352,9 +564,10 @@ json.dumps(_res)
         if (name === "progresso") renderProgress();
         if (name === "quiz" && !quiz) startQuiz();
         if (name === "soft") renderSoft();
+        if (name === "exercicios") renderExercicios();
         if (name === "simulado") { if (sim) renderSimProblem(); else if (simResult) renderSimEnd(); else if (!$("#simulado").innerHTML.trim()) renderSimStart(); }
       }
-      $$(".nav-btn").forEach(b => { b.onclick = () => switchView(b.dataset.view); if (b.classList.contains("active")) b.setAttribute("aria-current", ""); });
+      $$(".nav-btn").forEach(b => { b.onclick = () => { if (b.dataset.view === "exercicios") { exSel = null; } switchView(b.dataset.view); }; if (b.classList.contains("active")) b.setAttribute("aria-current", ""); });
 
       function renderHome() {
         const solved = D.problemas.filter(p=>ps(p).resolvido).length;
@@ -633,6 +846,409 @@ json.dumps(_res)
             <p class="muted" style="font-size:13px">${t("Use o modelo como referência, não para decorar: troque pela sua história real.")}</p>`;
           $("#softReveal").disabled=true;
         };
+      }
+
+      // ---- Meus exercícios: biblioteca privada de projetos e exercícios de aula ----
+      let exSel = null, exLista = null, exBusca = "", exLing = "todas", exAba = "explicacao", exArq = null, exModo = null, exBuscaTimer;
+      const ex = (o, k) => { const es = lang === "es" && o.es && o.es[k] != null && o.es[k] !== "" ? o.es[k] : null; return es ?? (o.pt || {})[k] ?? ""; };
+      const exTitulo = o => (lang === "es" && o.titulo_es) || o.titulo;
+      const lst = v => Array.isArray(v) ? v : [];
+      async function api(caminho, op = {}) {
+        const r = await fetch(caminho, { headers: { "content-type": "application/json" }, ...op });
+        let d = {}; try { d = await r.json(); } catch (_) {}
+        if (!r.ok) throw Object.assign(new Error(d.erro || String(r.status)), { status: r.status, erro: d.erro });
+        return d;
+      }
+      function erroApi(e) {
+        if (e.status === 401) return t("Sua sessão expirou. Entre de novo.");
+        if ((e.status === 404 || e.status === 405 || e.status === 501) && !e.erro) return t("Os exercícios só funcionam na versão publicada (Cloudflare).");
+        if (e.erro === "grande") return t("Grande demais para salvar (máx. 1,5 MB de texto).");
+        if (e.erro === "cota") return t("Sua biblioteca chegou ao limite de 25 MB.");
+        if (e.erro === "muitos") return t("Limite de 500 exercícios atingido.");
+        if (e.erro === "limite" || e.erro === "limite_groq") return t("Muitas mensagens seguidas. Espere um minuto e tente de novo.");
+        if (e.erro === "sem_chave") return t("A chave da Groq ainda não foi configurada no Cloudflare.");
+        return t("Algo deu errado. Tente de novo.");
+      }
+      function modoCM(caminho) {
+        const e = (caminho.split(".").pop() || "").toLowerCase();
+        return { py:"python", sql:"text/x-mysql", js:"javascript", json:{ name:"javascript", json:true }, jsonc:{ name:"javascript", json:true }, html:"htmlmixed", htm:"htmlmixed", css:"css", xml:"xml" }[e] || null;
+      }
+      function baixar(nome, conteudo, tipo = "text/plain") {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo + ";charset=utf-8" }));
+        a.download = nome.split("/").pop(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }
+      async function copiar(texto, btn) {
+        try { await navigator.clipboard.writeText(texto); const o = btn.textContent; btn.textContent = t("✓ Copiado"); setTimeout(() => btn.textContent = o, 1500); } catch (_) {}
+      }
+      const ext = c => (c.split(".").pop() || "").toLowerCase();
+      // só links https://github.com/... (um .json importado poderia trazer javascript: ou outro esquema)
+      const urlGithub = v => { try { const u = new URL(String(v || "")); return u.protocol === "https:" && u.hostname === "github.com" ? u.href : ""; } catch (_) { return ""; } };
+      // nada de rede nas prévias: só o código do próprio projeto roda
+      const CSP_PREVIA = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+      function modosDisponiveis(e) {
+        const exts = new Set(lst(e.arquivos).map(a => ext(a.caminho)));
+        const m = [];
+        if (exts.has("py")) m.push("python");
+        if (exts.has("sql")) m.push("sql");
+        if (exts.has("html") || exts.has("htm")) m.push("html");
+        if (exts.has("js")) m.push("javascript");
+        return m;
+      }
+
+      // Execução no navegador (mesmo Pyodide dos problemas; laço infinito -> reinicia o worker)
+      async function rodarNoPython(tipo, dados, runnerId, statusEl) {
+        if (!pyReady && statusEl) statusEl.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
+        const init = await ensurePython();
+        if (!init || !init.ok) return { erro: t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.") };
+        if (statusEl) statusEl.textContent = t("Executando…");
+        let estourou = false;
+        const timer = setTimeout(() => { estourou = true; createWorker(); ensurePython(); }, tipo === "sql" ? 30000 : 10000);
+        const r = await call({ type: tipo, dados, runner: $("#" + runnerId).textContent });
+        clearTimeout(timer);
+        if (statusEl) statusEl.textContent = "";
+        if (estourou) return { erro: t("Passou do tempo limite: provável laço infinito ou o programa ficou esperando mais entrada.") };
+        if (!r || !r.ok) return { erro: (r && r.error) || t("Erro ao executar.") };
+        const d = r.data;
+        if (d.saida) d.saida = d.saida.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");   // tira códigos de cor do terminal
+        if (d.erro) d.erro = d.erro.replace("MSG_FIM_ENTRADA", t("a entrada acabou: o programa pediu mais input() do que você forneceu"));
+        return d;
+      }
+      const rodarPy = (e, arquivo, entrada, st) => rodarNoPython("exec", { arquivos: lst(e.arquivos), arquivo, entrada }, "pyExec", st);
+      const rodarSql = (e, bases, sql, st, adaptar = true) => rodarNoPython("sql", { bases: bases.map(c => lst(e.arquivos).find(a => a.caminho === c)).filter(Boolean), sql, adaptar }, "pySql", st);
+
+      // Prévia de HTML: junta CSS/JS do próprio projeto e roda num iframe isolado (sem acesso aos dados do app)
+      function montarHtml(e, caminho) {
+        const mapa = new Map(lst(e.arquivos).map(a => [a.caminho, a.conteudo]));
+        const dir = caminho.includes("/") ? caminho.slice(0, caminho.lastIndexOf("/") + 1) : "";
+        const resolver = href => {
+          if (/^([a-z]+:)?\/\//i.test(href) || href.startsWith("data:")) return null;
+          const out = [];
+          for (const p of (dir + href.split(/[?#]/)[0]).split("/")) { if (p === "..") out.pop(); else if (p && p !== ".") out.push(p); }
+          return out.join("/");
+        };
+        let html = mapa.get(caminho) || "";
+        html = html.replace(/<link\b[^>]*>/gi, tag => {
+          if (!/stylesheet/i.test(tag)) return tag;
+          const m = tag.match(/href\s*=\s*["']([^"']+)["']/i), c = m && mapa.get(resolver(m[1]));
+          return c != null ? "<style>" + c + "</style>" : tag;
+        });
+        html = html.replace(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (tag, a, src, b) => {
+          const c = mapa.get(resolver(src));
+          return c != null ? "<script" + a + b + ">" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>" : tag;
+        });
+        return html;
+      }
+      function rodarJsIsolado(iframe, codigo, saidaEl) {
+        saidaEl.textContent = "";
+        const ouvir = ev => {
+          if (ev.source !== iframe.contentWindow || !ev.data || !ev.data.__ex) return;
+          saidaEl.textContent += (ev.data.t === "error" ? "✘ " : ev.data.t === "warn" ? "⚠ " : "") + ev.data.m + "\n";
+        };
+        window.addEventListener("message", ouvir);
+        setTimeout(() => window.removeEventListener("message", ouvir), 15000);
+        const captura = "const _e=(t,a)=>parent.postMessage({__ex:1,t,m:a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')},'*');" +
+          "['log','info','warn','error'].forEach(k=>{const o=console[k];console[k]=(...a)=>{_e(k,a);o.apply(console,a)}});window.onerror=(m,s,l)=>{_e('error',[m+' ('+l+')'])};";
+        iframe.srcdoc = CSP_PREVIA + "<script>" + captura + "<\/script><script>" + codigo.replace(/<\/script/gi, "<\\/script") + "<\/script>";
+      }
+
+      async function renderExercicios() {
+        const host = $("#exercicios");
+        if (!conta) { host.innerHTML = `<p class="muted">${t("Entre na sua conta para ver seus exercícios.")}</p>`; return; }
+        if (exSel && exSel.form) return renderExForm(exSel.dados);
+        if (exSel) return renderExDetalhe(exSel);
+        host.innerHTML = `<div class="topline"><div><h1>${t("Meus exercícios")}</h1><p class="muted">${t("Seus projetos e exercícios de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
+            <div class="actions" style="margin:0"><button class="btn primary" id="exNovo">${t("+ Novo exercício")}</button><button class="btn" id="exImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="exExportar">${t("Exportar tudo")}</button><input type="file" id="exArquivoImp" accept=".json,application/json" hidden></div></div>
+          <div class="ex-barra"><input type="search" id="exBusca" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar exercícios")}" value="${escapeHtml(exBusca)}"></div>
+          <div class="filters" id="exFiltros" style="margin-top:0"></div>
+          <div id="exStatus" class="muted" aria-live="polite"></div>
+          <div class="problem-list" id="exGrade"></div>`;
+        $("#exNovo").onclick = () => { exSel = { form: true, dados: null }; renderExercicios(); scrollTo(0, 0); };
+        $("#exImportar").onclick = () => $("#exArquivoImp").click();
+        $("#exArquivoImp").onchange = ev => importarExercicios(ev.target.files[0]);
+        $("#exExportar").onclick = exportarTudo;
+        $("#exBusca").oninput = ev => { exBusca = ev.target.value.trim(); clearTimeout(exBuscaTimer); exBuscaTimer = setTimeout(carregarLista, 350); };
+        if (exLista) desenharLista();
+        carregarLista();
+      }
+      async function carregarLista() {
+        const st = $("#exStatus"); if (!st) return;
+        if (!exLista) st.textContent = t("Carregando…");
+        try { exLista = (await api("/api/exercicios" + (exBusca ? "?q=" + encodeURIComponent(exBusca) : ""))).exercicios; st.textContent = ""; }
+        catch (e) { exLista = []; st.textContent = erroApi(e); }
+        desenharLista();
+      }
+      function desenharLista() {
+        const grade = $("#exGrade"); if (!grade) return;
+        const contagem = {}; exLista.forEach(x => lst(x.linguagens).forEach(l => contagem[l] = (contagem[l] || 0) + 1));
+        if (exLing !== "todas" && !contagem[exLing]) exLing = "todas";
+        $("#exFiltros").innerHTML = [["todas", t("Todas") + ` (${exLista.length})`], ...Object.keys(contagem).sort().map(l => [l, `${l} (${contagem[l]})`])]
+          .map(([k, l]) => `<button class="filter ${exLing === k ? "active" : ""}" data-exling="${escapeHtml(k)}">${escapeHtml(l)}</button>`).join("");
+        $$("[data-exling]").forEach(b => b.onclick = () => { exLing = b.dataset.exling; desenharLista(); });
+        const lista = exLista.filter(x => exLing === "todas" || lst(x.linguagens).includes(exLing));
+        grade.innerHTML = lista.map(x => `<button class="problem-card" data-ex="${x.id}"><div>${lst(x.linguagens).map(l => `<span class="lang-pill">${escapeHtml(l)}</span>`).join("")}</div>
+            <h2 style="font-size:18px;margin:10px 0 6px">${escapeHtml(x.titulo)}</h2><p class="muted" style="font-size:14px;line-height:1.5;margin:0 0 8px">${escapeHtml(x.resumo || "")}</p>
+            <div>${lst(x.tags).slice(0, 6).map(g => `<span class="tag">#${escapeHtml(g)}</span>`).join("")}</div></button>`).join("")
+          || `<div class="card" style="grid-column:1/-1"><h2>${exBusca ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${exBusca ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um exercício com \"+ Novo exercício\".")}</p></div>`;
+        $$("[data-ex]").forEach(b => b.onclick = () => { exSel = +b.dataset.ex; exAba = "explicacao"; exArq = null; exModo = null; renderExercicios(); scrollTo(0, 0); });
+      }
+
+      async function renderExDetalhe(id) {
+        const host = $("#exercicios");
+        host.innerHTML = `<p class="muted">${t("Carregando…")}</p>`;
+        let e;
+        try { e = await api("/api/exercicios/" + id); }
+        catch (err) { host.innerHTML = `<button class="btn ghost" id="exVoltar">${t("← Voltar aos exercícios")}</button><p class="aviso-erro">${erroApi(err)}</p>`; $("#exVoltar").onclick = () => { exSel = null; renderExercicios(); }; return; }
+        if (exSel !== id) return;
+        const arqs = lst(e.arquivos), testes = lst(e.testes), modos = modosDisponiveis(e);
+        const abas = [["explicacao", t("Explicação")], ["arquivos", t("Arquivos") + ` (${arqs.length})`], ["rodar", t("Rodar")], ["testes", t("Testes") + ` (${testes.length})`]];
+        host.innerHTML = `<div class="between"><button class="btn ghost" id="exVoltar">${t("← Voltar aos exercícios")}</button>
+            <div class="actions" style="margin:0"><button class="btn" id="exEditar">${t("Editar")}</button><button class="btn ghost" id="exBaixar">${t("Baixar .json")}</button><button class="btn danger" id="exExcluir">${t("Excluir")}</button></div></div>
+          <div style="margin:16px 0 4px">${lst(e.linguagens).map(l => `<span class="lang-pill">${escapeHtml(l)}</span>`).join("")}</div>
+          <h1 style="margin:6px 0">${escapeHtml(exTitulo(e))}</h1>
+          <p class="muted" style="margin:0">${lst(e.tags).map(g => `<span class="tag">#${escapeHtml(g)}</span>`).join("")}${urlGithub(e.origem && e.origem.url) ? ` · <a href="${escapeHtml(urlGithub(e.origem.url))}" target="_blank" rel="noopener noreferrer">${t("ver no GitHub ↗")}</a>` : ""}</p>
+          <div class="ex-abas" role="tablist">${abas.map(([k, l]) => `<button role="tab" data-exaba="${k}" class="${exAba === k ? "active" : ""}" aria-selected="${exAba === k}">${l}</button>`).join("")}</div>
+          <div id="exCorpo"></div>`;
+        $("#exVoltar").onclick = () => { exSel = null; renderExercicios(); };
+        $("#exEditar").onclick = () => { exSel = { form: true, dados: e }; renderExercicios(); scrollTo(0, 0); };
+        $("#exBaixar").onclick = () => baixar((e.slug || e.titulo).replace(/[^\w.-]+/g, "-") + ".json", JSON.stringify({ versao: 1, exercicios: [e] }, null, 1), "application/json");
+        $("#exExcluir").onclick = () => confirm(t("Excluir exercício?"), t("\"{titulo}\" será apagado da sua biblioteca. Esta ação não pode ser desfeita.", { titulo: exTitulo(e) }), async () => {
+          try { await api("/api/exercicios/" + e.id, { method: "DELETE" }); exSel = null; exLista = null; renderExercicios(); } catch (err) { alert(erroApi(err)); }
+        });
+        $$("[data-exaba]").forEach(b => b.onclick = () => { exAba = b.dataset.exaba; $$("[data-exaba]").forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", x === b); }); desenharAba(e, modos); });
+        desenharAba(e, modos);
+      }
+
+      function desenharAba(e, modos) {
+        const c = $("#exCorpo"), arqs = lst(e.arquivos);
+        if (exAba === "explicacao") {
+          const lista = (k, tag = "ul") => { const v = lst(ex(e, k)); return v.length ? `<${tag} class="tips">${v.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</${tag}>` : ""; };
+          const secao = (titulo, corpo) => corpo ? `<h3 style="margin-top:18px">${titulo}</h3>${corpo}` : "";
+          const corpo = [
+            ex(e, "resumo") ? `<p style="font-size:17px;line-height:1.6">${escapeHtml(ex(e, "resumo"))}</p>` : "",
+            secao(t("O que faz"), ex(e, "o_que_faz") ? `<p style="line-height:1.65">${escapeHtml(ex(e, "o_que_faz"))}</p>` : ""),
+            secao(t("Como usar"), lista("como_usar", "ol")),
+            secao(t("Onde reaproveitar"), lista("onde_usar")),
+            secao(t("Detalhes técnicos"), lista("detalhes")),
+            secao(t("Como evoluiu"), ex(e, "evolucao") ? `<p style="line-height:1.65">${escapeHtml(ex(e, "evolucao"))}</p>` : ""),
+            secao(t("Limitações e melhorias"), lista("limitacoes")),
+          ].join("");
+          c.innerHTML = `<article class="card">${corpo || `<p class="muted">${t("Ainda não há explicação. Use \"Editar\" e depois \"✨ Gerar explicação com IA\".")}</p>`}</article>`;
+          return;
+        }
+        if (exAba === "arquivos") {
+          if (!arqs.length) { c.innerHTML = `<p class="muted">${t("Nenhum arquivo neste exercício.")}</p>`; return; }
+          if (!exArq || !arqs.some(a => a.caminho === exArq)) exArq = (arqs.find(a => a.caminho === e.arquivo_principal) || arqs[0]).caminho;
+          const fora = lst(e.fora);
+          c.innerHTML = `<div class="ex-arquivos"><nav class="ex-lista-arq" aria-label="${t("Arquivos")}">${arqs.map(a => `<button data-arq="${escapeHtml(a.caminho)}" class="${a.caminho === exArq ? "active" : ""}">${escapeHtml(a.caminho)}</button>`).join("")}</nav>
+              <div><div class="between" style="margin-bottom:8px"><code class="muted" style="overflow-wrap:anywhere">${escapeHtml(exArq)}</code><div class="actions" style="margin:0"><button class="btn small" id="arqCopiar">${t("Copiar")}</button><button class="btn small ghost" id="arqBaixar">${t("Baixar")}</button></div></div>
+              <div class="editor-wrap"><textarea id="arqCodigo"></textarea></div></div></div>
+            ${fora.length ? `<p class="muted" style="font-size:13px;margin-top:14px">${t("Não guardados aqui (imagens ou arquivos grandes):")} ${fora.map(x => escapeHtml(x.caminho)).join(", ")}${urlGithub(e.origem && e.origem.url) ? ` · <a href="${escapeHtml(urlGithub(e.origem.url))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>` : ""}</p>` : ""}`;
+          const atual = arqs.find(a => a.caminho === exArq);
+          const cm = CodeMirror.fromTextArea($("#arqCodigo"), { mode: modoCM(exArq), theme: "dracula", lineNumbers: true, readOnly: true, lineWrapping: false });
+          cm.setValue(atual.conteudo); setTimeout(() => cm.refresh(), 0);
+          $$("[data-arq]").forEach(b => b.onclick = () => { exArq = b.dataset.arq; desenharAba(e, modos); });
+          $("#arqCopiar").onclick = ev => copiar(atual.conteudo, ev.target);
+          $("#arqBaixar").onclick = () => baixar(atual.caminho, atual.conteudo);
+          return;
+        }
+        if (exAba === "rodar") {
+          if (!modos.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este exercício não tem arquivos que rodem no navegador (Python, SQL, HTML ou JavaScript).")}</p></div>`; return; }
+          const pref = e.executar && e.executar.tipo;
+          if (!exModo || !modos.includes(exModo)) exModo = modos.includes(pref) ? pref : modos[0];
+          const nomes = { python: "Python", sql: "SQL", html: "HTML/CSS", javascript: "JavaScript" };
+          const deTipo = tp => arqs.filter(a => tp === "python" ? ext(a.caminho) === "py" : tp === "sql" ? ext(a.caminho) === "sql" : tp === "html" ? ["html", "htm"].includes(ext(a.caminho)) : ext(a.caminho) === "js");
+          const lista = deTipo(exModo);
+          const padrao = (e.executar && lista.some(a => a.caminho === e.executar.arquivo) && e.executar.arquivo) || (lista.find(a => a.caminho === e.arquivo_principal) || lista[lista.length - 1]).caminho;
+          const seletor = `<label class="campo">${t("Arquivo")}<select id="rodArq" class="ex-form" style="min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${lista.map(a => `<option ${a.caminho === padrao ? "selected" : ""}>${escapeHtml(a.caminho)}</option>`).join("")}</select></label>`;
+          const obs = e.executar && (lang === "es" ? e.executar.observacao_es : e.executar.observacao_pt);
+          let corpo = "";
+          if (exModo === "python") corpo = `${seletor}<label class="campo">${t("Entrada (o que você digitaria no input(), uma linha por resposta)")}<textarea id="rodEntrada" class="answer" style="min-height:110px;font:13px/1.5 'JetBrains Mono',monospace">${escapeHtml((e.executar && e.executar.tipo === "python" && e.executar.entrada) || "")}</textarea></label>
+              <div class="actions"><button class="btn primary" id="rodBtn">${t("▶ Rodar")}</button></div><div id="rodStatus" class="muted" aria-live="polite"></div><pre class="saida" id="rodSaida" hidden></pre>`;
+          const completos = lista.filter(a => /backup|init|basedatos|base de datos|pythonanywhere|dump/i.test(a.caminho) && !/consulta|select/i.test(a.caminho));
+          const basesPadrao = (completos.length ? [completos[completos.length - 1]] : lista.filter(a => !/consulta|select/i.test(a.caminho))).map(a => a.caminho);
+          if (exModo === "sql") corpo = `<p class="muted" style="font-size:13px">${t("Roda num SQLite de teste dentro do navegador.")}</p><label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-size:14px"><input type="checkbox" id="rodAdaptar" checked> ${t("Adaptar MySQL para SQLite (tira CREATE DATABASE, USE, ENGINE, AUTO_INCREMENT...)")}</label>
+              <fieldset class="card" style="padding:12px"><legend class="muted" style="font-size:13px">${t("Arquivos para montar o banco (na ordem)")}</legend>${lista.map(a => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font:13px 'JetBrains Mono',monospace"><input type="checkbox" data-base="${escapeHtml(a.caminho)}" ${basesPadrao.includes(a.caminho) ? "checked" : ""}> <span class="muted" style="font-size:12px" data-basecont="${escapeHtml(a.caminho)}"></span> ${escapeHtml(a.caminho)}</label>`).join("")}</fieldset>
+              <label class="campo">${t("Consulta")}<textarea id="rodSql" class="answer" style="min-height:90px;font:13px/1.5 'JetBrains Mono',monospace" placeholder="SELECT * FROM ..."></textarea></label>
+              <div class="actions"><button class="btn primary" id="rodBtn">${t("▶ Rodar")}</button></div><div id="rodStatus" class="muted" aria-live="polite"></div><div id="rodSaida"></div>`;
+          if (exModo === "html") corpo = `${seletor}<p class="muted" style="font-size:13px">${t("Prévia isolada e sem internet: CSS e JS do próprio projeto são incluídos; imagens e chamadas a servidor não funcionam aqui.")}</p><iframe class="previa" id="rodPrevia" sandbox="allow-scripts allow-modals" title="${t("Prévia")}"></iframe>`;
+          if (exModo === "javascript") corpo = `${seletor}<div class="actions"><button class="btn primary" id="rodBtn">${t("▶ Rodar")}</button></div><p class="muted" style="font-size:13px">${t("Saída do console:")}</p><pre class="saida" id="rodSaida"></pre><iframe id="rodIframe" sandbox="allow-scripts" hidden title="JS"></iframe>`;
+          c.innerHTML = `<div class="filters" style="margin-top:0">${modos.map(m => `<button class="filter ${m === exModo ? "active" : ""}" data-modo="${m}">${nomes[m]}</button>`).join("")}</div>
+            ${obs ? `<p class="muted">${escapeHtml(obs)}</p>` : ""}<div class="card">${corpo}</div>`;
+          $$("[data-modo]").forEach(b => b.onclick = () => { exModo = b.dataset.modo; desenharAba(e, modos); });
+          if (exModo === "html") { const mostrar = () => { $("#rodPrevia").srcdoc = CSP_PREVIA + montarHtml(e, $("#rodArq").value); }; $("#rodArq").onchange = mostrar; mostrar(); return; }
+          if (exModo === "javascript") { $("#rodBtn").onclick = () => rodarJsIsolado($("#rodIframe"), (arqs.find(a => a.caminho === $("#rodArq").value) || {}).conteudo || "", $("#rodSaida")); return; }
+          $("#rodBtn").onclick = async () => {
+            const b = $("#rodBtn"); b.disabled = true;
+            if (exModo === "python") {
+              const r = await rodarPy(e, $("#rodArq").value, $("#rodEntrada").value, $("#rodStatus"));
+              const out = $("#rodSaida"); if (!out) return; out.hidden = false;
+              out.textContent = (r.saida || "") + (r.erro ? (r.saida ? "\n" : "") + "✘ " + r.erro : "") || t("(o programa não imprimiu nada)");
+            } else {
+              const bases = $$("[data-base]").filter(x => x.checked).map(x => x.dataset.base);
+              const r = await rodarSql(e, bases, $("#rodSql").value, $("#rodStatus"), $("#rodAdaptar").checked);
+              const out = $("#rodSaida"); if (!out) return;
+              if (r.erro && !r.base) { out.innerHTML = `<p class="aviso-erro">${escapeHtml(r.erro)}</p>`; }
+              else {
+                const base = lst(r.base).map(x => `<div class="test ${x.ok ? "ok" : "no"}" style="padding:8px 12px"><span class="ico">${x.ok ? "✓" : "⚠"}</span><div style="font:12px 'JetBrains Mono',monospace">${escapeHtml(x.arquivo)} · ${t("{c} comandos", { c: x.comandos || "" })}${x.ok ? "" : `<br>${escapeHtml(x.erro)}`}</div></div>`).join("");
+                const res = r.resultado, tabela = res && res.colunas.length ? `<div class="tabela-sql"><table><thead><tr>${res.colunas.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${res.linhas.map(l => `<tr>${l.map(v => `<td>${escapeHtml(v == null ? "NULL" : v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="muted" style="font-size:13px">${t("{n} linha(s)", { n: res.linhas.length })}</p>` : res ? `<p class="muted">${t("Comando executado.")}</p>` : "";
+                const tabs = lst(r.tabelas).length ? `<p class="muted" style="font-size:13px">${t("Tabelas no banco:")} ${lst(r.tabelas).map(x => `<code>${escapeHtml(x)}</code>`).join(", ")}</p>` : "";
+                out.innerHTML = base + tabs + (r.erro ? `<p class="aviso-erro">${escapeHtml(r.erro)}</p>` : "") + tabela;
+              }
+            }
+            b.disabled = false;
+          };
+          return;
+        }
+        if (exAba === "testes") {
+          const testes = lst(e.testes);
+          if (!testes.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este exercício ainda não tem testes.")}</p></div>`; return; }
+          const rodaveis = testes.filter(x => x.tipo === "python_saida" || x.tipo === "sql").length;
+          c.innerHTML = `${rodaveis ? `<div class="actions" style="margin-top:0"><button class="btn primary" id="testesTodos">${t("▶ Rodar todos os testes automáticos")}</button><span id="testesStatus" class="muted" aria-live="polite"></span></div>` : ""}
+            ${testes.map((x, i) => {
+              const nome = escapeHtml((lang === "es" && x.nome_es) || x.nome_pt || x.nome || t("Teste {n}", { n: i + 1 }));
+              if (x.tipo === "manual") {
+                const passos = lst((lang === "es" && x.passos_es) || x.passos_pt);
+                return `<div class="card" style="margin:10px 0"><h3 style="margin:0 0 8px">☐ ${nome} <span class="pill">${t("manual")}</span></h3>${passos.map(p => `<label style="display:flex;gap:10px;margin:6px 0;line-height:1.5"><input type="checkbox"> <span>${escapeHtml(p)}</span></label>`).join("")}</div>`;
+              }
+              const det = x.tipo === "python_saida"
+                ? `<div class="test-data">${t("Arquivo:")} ${escapeHtml(x.arquivo || "")}<br>${t("Entrada:")} <strong>${escapeHtml((x.entrada || "").replace(/\n/g, " ⏎ "))}</strong><br>${t("Deve aparecer:")} ${lst(x.esperado_contem).map(s => `<strong>${escapeHtml(s)}</strong>`).join(", ")}</div>`
+                : `<div class="test-data">${t("Banco:")} ${lst(x.arquivos_base).map(escapeHtml).join(", ")}<br>SQL: <strong>${escapeHtml(x.sql || "")}</strong><br>${t("Linhas esperadas:")} <strong>${escapeHtml(x.esperado_linhas)}</strong></div>`;
+              return `<div class="test" id="teste${i}" style="margin:10px 0"><span class="ico">•</span><div><strong>${nome}</strong> <span class="pill">${x.tipo === "sql" ? "SQL" : "Python"}</span>${det}<div class="actions" style="margin:8px 0 0"><button class="btn small" data-teste="${i}">${t("▶ Rodar teste")}</button></div><pre class="saida" hidden></pre></div></div>`;
+            }).join("")}`;
+          const rodarTeste = async i => {
+            const x = testes[i], box = $("#teste" + i); if (!box) return false;
+            const pre = box.querySelector("pre"), ico = box.querySelector(".ico");
+            let ok = false, info = "";
+            if (x.tipo === "python_saida") {
+              const r = await rodarPy(e, x.arquivo, x.entrada || "", null);
+              const faltam = lst(x.esperado_contem).filter(s => !(r.saida || "").includes(s));
+              ok = !r.erro && !faltam.length;
+              info = (r.saida || "") + (r.erro ? "\n✘ " + r.erro : "") + (faltam.length ? "\n\n" + t("Não apareceu:") + " " + faltam.join(" | ") : "");
+            } else {
+              const r = await rodarSql(e, lst(x.arquivos_base), x.sql || "", null);
+              const n = r.resultado ? r.resultado.linhas.length : null;
+              ok = !r.erro && lst(r.base).every(b => b.ok) && n === Number(x.esperado_linhas);
+              info = r.erro || lst(r.base).filter(b => !b.ok).map(b => b.arquivo + ": " + b.erro).join("\n") || t("{n} linha(s); esperado: {e}", { n, e: x.esperado_linhas });
+            }
+            box.className = "test " + (ok ? "ok" : "no"); ico.textContent = ok ? "✓" : "✘";
+            pre.hidden = false; pre.textContent = info.trim();
+            return ok;
+          };
+          $$("[data-teste]").forEach(b => b.onclick = async () => { b.disabled = true; await rodarTeste(+b.dataset.teste); b.disabled = false; });
+          if ($("#testesTodos")) $("#testesTodos").onclick = async () => {
+            const b = $("#testesTodos"), st = $("#testesStatus"); b.disabled = true; let ok = 0, n = 0;
+            for (let i = 0; i < testes.length; i++) if (testes[i].tipo !== "manual") { n++; st.textContent = t("Rodando {i} de {n}…", { i: n, n: rodaveis }); if (await rodarTeste(i)) ok++; }
+            st.textContent = t("{ok} de {n} testes passaram.", { ok, n }); b.disabled = false;
+          };
+        }
+      }
+
+      // Novo / editar exercício
+      function renderExForm(e) {
+        const host = $("#exercicios"), novo = !e, bloco = lang === "es" ? "es" : "pt";
+        const d = e ? JSON.parse(JSON.stringify(e)) : { titulo: "", linguagens: [], tags: [], pt: {}, es: {}, arquivos: [{ caminho: "main.py", linguagem: "python", conteudo: "" }], testes: [], executar: { tipo: "python", arquivo: "main.py", entrada: "" } };
+        const b = d[bloco] || d.pt || {};
+        const linhas = v => lst(v).join("\n");
+        host.innerHTML = `<button class="btn ghost" id="formVoltar">${t("← Voltar")}</button>
+          <h1 style="margin:16px 0">${novo ? t("Novo exercício") : t("Editar exercício")}</h1>
+          <form class="ex-form" id="exForm" novalidate>
+            <div class="card">
+              <label class="campo">${t("Título")}<input type="text" name="titulo" maxlength="200" required value="${escapeHtml((bloco === "es" && d.titulo_es) || d.titulo)}"></label>
+              <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+                <label class="campo">${t("Linguagens (separadas por vírgula)")}<input type="text" name="linguagens" value="${escapeHtml(lst(d.linguagens).join(", "))}" placeholder="python, sql"></label>
+                <label class="campo">${t("Tags (separadas por vírgula)")}<input type="text" name="tags" value="${escapeHtml(lst(d.tags).join(", "))}" placeholder="crud, csv, classes"></label>
+              </div>
+            </div>
+            <div class="card" style="margin-top:16px"><div class="between"><h2>${t("Arquivos")}</h2><button type="button" class="btn small" id="formArqNovo">${t("+ Arquivo")}</button></div><div id="formArquivos"></div></div>
+            <div class="card" style="margin-top:16px"><div class="between"><h2>${t("Explicação")}</h2><button type="button" class="btn" id="formIA">${t("✨ Gerar explicação com IA")}</button></div>
+              <p class="muted" style="font-size:13px" id="formIAStatus" aria-live="polite"></p>
+              <label class="campo">${t("Resumo")}<textarea name="resumo">${escapeHtml(b.resumo || "")}</textarea></label>
+              <label class="campo">${t("O que faz")}<textarea name="o_que_faz">${escapeHtml(b.o_que_faz || "")}</textarea></label>
+              <label class="campo">${t("Como usar (um passo por linha)")}<textarea name="como_usar">${escapeHtml(linhas(b.como_usar))}</textarea></label>
+              <label class="campo">${t("Onde reaproveitar (uma ideia por linha)")}<textarea name="onde_usar">${escapeHtml(linhas(b.onde_usar))}</textarea></label>
+              <label class="campo">${t("Detalhes técnicos (um por linha)")}<textarea name="detalhes">${escapeHtml(linhas(b.detalhes))}</textarea></label>
+            </div>
+            <div class="card" style="margin-top:16px"><h2>${t("Como rodar")}</h2>
+              <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+                <label class="campo">${t("Tipo")}<select name="exec_tipo">${["python", "sql", "html", "javascript", "nenhum"].map(x => `<option ${(d.executar || {}).tipo === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+                <label class="campo">${t("Arquivo principal")}<input type="text" name="exec_arquivo" value="${escapeHtml((d.executar || {}).arquivo || d.arquivo_principal || "")}"></label>
+              </div>
+              <label class="campo">${t("Entrada de exemplo para o input() (opcional)")}<textarea name="exec_entrada" class="codigo" style="min-height:80px">${escapeHtml((d.executar || {}).entrada || "")}</textarea></label>
+            </div>
+            <p class="aviso-erro" id="formErro" role="alert"></p>
+            <div class="actions"><button class="btn primary" id="formSalvar">${t("Salvar")}</button><button type="button" class="btn ghost" id="formCancelar">${t("Cancelar")}</button></div>
+          </form>`;
+        const desenharArquivos = () => {
+          $("#formArquivos").innerHTML = lst(d.arquivos).map((a, i) => `<div class="ex-arq-edit"><div class="between" style="gap:8px"><input type="text" data-arqnome="${i}" value="${escapeHtml(a.caminho)}" aria-label="${t("Nome do arquivo")}" style="flex:1;font-family:'JetBrains Mono',monospace"><button type="button" class="btn small danger" data-arqdel="${i}">${t("Remover")}</button></div>
+            <textarea class="codigo" data-arqcod="${i}" spellcheck="false" aria-label="${t("Código")}" style="margin-top:8px">${escapeHtml(a.conteudo)}</textarea></div>`).join("") || `<p class="muted">${t("Nenhum arquivo.")}</p>`;
+          $$("[data-arqnome]").forEach(x => x.oninput = () => { d.arquivos[+x.dataset.arqnome].caminho = x.value.trim(); });
+          $$("[data-arqcod]").forEach(x => x.oninput = () => { d.arquivos[+x.dataset.arqcod].conteudo = x.value; });
+          $$("[data-arqdel]").forEach(x => x.onclick = () => { d.arquivos.splice(+x.dataset.arqdel, 1); desenharArquivos(); });
+        };
+        desenharArquivos();
+        const voltar = () => { exSel = e ? e.id : null; renderExercicios(); scrollTo(0, 0); };
+        $("#formVoltar").onclick = voltar; $("#formCancelar").onclick = voltar;
+        $("#formArqNovo").onclick = () => { d.arquivos.push({ caminho: "novo.py", linguagem: "", conteudo: "" }); desenharArquivos(); };
+        const f = $("#exForm");
+        $("#formIA").onclick = async () => {
+          const st = $("#formIAStatus"), btn = $("#formIA"); btn.disabled = true; st.textContent = t("A IA está lendo o código…");
+          try {
+            const r = await api("/api/explicar", { method: "POST", body: JSON.stringify({ titulo: f.titulo.value, arquivos: d.arquivos }) });
+            if (r.pt) d.pt = { ...d.pt, ...r.pt }; if (r.es) d.es = { ...d.es, ...r.es };
+            if (lst(r.tags).length && !f.tags.value.trim()) f.tags.value = r.tags.join(", ");
+            const nb = d[bloco] || {};
+            f.resumo.value = nb.resumo || ""; f.o_que_faz.value = nb.o_que_faz || ""; f.como_usar.value = linhas(nb.como_usar); f.onde_usar.value = linhas(nb.onde_usar); f.detalhes.value = linhas(nb.detalhes);
+            st.textContent = t("✓ Explicação gerada (português e espanhol). Revise antes de salvar.");
+          } catch (err) { st.textContent = erroApi(err); }
+          btn.disabled = false;
+        };
+        f.onsubmit = async ev => {
+          ev.preventDefault();
+          const err = $("#formErro"), btn = $("#formSalvar"); err.textContent = "";
+          const titulo = f.titulo.value.trim();
+          if (!titulo) { err.textContent = t("Dê um título ao exercício."); return; }
+          const separar = v => v.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+          const porLinha = v => v.split("\n").map(x => x.trim()).filter(Boolean);
+          if (bloco === "es") { d.titulo_es = titulo; if (!d.titulo) d.titulo = titulo; } else d.titulo = titulo;
+          d.linguagens = separar(f.linguagens.value);
+          if (!d.linguagens.length) d.linguagens = [...new Set(d.arquivos.map(a => ({ py: "python", sql: "sql", html: "html", css: "css", js: "javascript" })[ext(a.caminho)]).filter(Boolean))];
+          d.tags = separar(f.tags.value);
+          d[bloco] = { ...(d[bloco] || {}), resumo: f.resumo.value.trim(), o_que_faz: f.o_que_faz.value.trim(), como_usar: porLinha(f.como_usar.value), onde_usar: porLinha(f.onde_usar.value), detalhes: porLinha(f.detalhes.value) };
+          d.arquivos = d.arquivos.filter(a => a.caminho);
+          d.executar = { ...(d.executar || {}), tipo: f.exec_tipo.value, arquivo: f.exec_arquivo.value.trim(), entrada: f.exec_entrada.value };
+          d.arquivo_principal = d.executar.arquivo || d.arquivo_principal;
+          btn.disabled = true;
+          try {
+            const r = e ? await api("/api/exercicios/" + e.id, { method: "PUT", body: JSON.stringify(d) }) : await api("/api/exercicios", { method: "POST", body: JSON.stringify(d) });
+            exLista = null; exSel = r.id; exAba = "explicacao"; renderExercicios(); scrollTo(0, 0);
+          } catch (x) { err.textContent = erroApi(x); btn.disabled = false; }
+        };
+      }
+
+      async function importarExercicios(arquivo) {
+        const st = $("#exStatus"); if (!arquivo) return;
+        let itens;
+        if (arquivo.size > 10 * 1024 * 1024) { st.textContent = t("Arquivo grande demais para importar (máx. 10 MB)."); return; }
+        try { const j = JSON.parse(await arquivo.text()); itens = Array.isArray(j) ? j : lst(j.exercicios); } catch (_) { st.textContent = t("Arquivo inválido: escolha um .json exportado pelo app."); return; }
+        if (!itens.length) { st.textContent = t("Arquivo inválido: escolha um .json exportado pelo app."); return; }
+        itens = itens.slice(0, 500);
+        let ok = 0; const falhas = [];
+        for (let i = 0; i < itens.length; i++) {
+          st.textContent = t("Importando {i} de {n}…", { i: i + 1, n: itens.length });
+          const { id, criado_em, atualizado_em, ...dados } = itens[i] || {};
+          try { await api("/api/exercicios", { method: "POST", body: JSON.stringify(dados) }); ok++; }
+          catch (e) { falhas.push(((itens[i] || {}).titulo || "?") + ": " + erroApi(e)); if (e.status === 401) break; }
+        }
+        const msg = t("{ok} de {n} importados.", { ok, n: itens.length }) + (falhas.length ? " " + falhas.join(" · ") : "");
+        exLista = null; await carregarLista(); if ($("#exStatus")) $("#exStatus").textContent = msg;
+      }
+      async function exportarTudo() {
+        const st = $("#exStatus"); st.textContent = t("Carregando…");
+        try {
+          const r = await api("/api/exercicios?completo=1");
+          baixar("meus-exercicios.json", JSON.stringify({ versao: 1, exportado_em: new Date().toISOString(), exercicios: r.exercicios }, null, 1), "application/json");
+          st.textContent = t("{n} exercícios exportados.", { n: r.exercicios.length });
+        } catch (e) { st.textContent = erroApi(e); }
       }
 
       function renderProgress() {

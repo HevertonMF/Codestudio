@@ -11,3 +11,6 @@ solucoes/
 node_modules/
 __pycache__/
 *.pyc
+
+# Biblioteca pessoal gerada para importar no app (é o seu código; não vai para o git)
+importar/
