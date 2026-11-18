@@ -337,6 +337,24 @@ if _d.get("interactivo"):
         if not linea: raise EOFError("MSG_FIN_ENTRADA")
         return linea.rstrip("\n")
     builtins.input = _leer_entrada
+# open("datos/x.json") pensado desde la raíz del proyecto (VS Code ejecuta desde la carpeta abierta):
+# si no está junto al .py, se busca desde la raíz y, si hay uno solo con ese nombre, en cualquier carpeta
+import io as _io
+_abrir_original = builtins.open
+def _abrir(archivo, modo="r", *args, **kwargs):
+    try:
+        return _abrir_original(archivo, modo, *args, **kwargs)
+    except FileNotFoundError:
+        if isinstance(archivo, os.PathLike): archivo = os.fspath(archivo)   # también pathlib.Path
+        if not isinstance(archivo, str) or os.path.isabs(archivo) or any(c in str(modo) for c in "wax+"): raise   # solo lectura pura
+        candidatos = [os.path.join(_raiz, archivo)]
+        nombre = os.path.basename(archivo)
+        iguales = [os.path.join(r, nombre) for r, _ds, fs in os.walk(_raiz) if nombre in fs]
+        if len(iguales) == 1: candidatos.append(iguales[0])
+        for c in candidatos:
+            if os.path.isfile(c): return _abrir_original(c, modo, *args, **kwargs)
+        raise
+builtins.open = _io.open = _abrir
 _error = None
 _g = {}
 os.chdir(os.path.dirname(_objetivo)); sys.path.insert(0, os.path.dirname(_objetivo))
@@ -350,6 +368,7 @@ except BaseException:
 finally:
     if _d.get("interactivo"): _vivo.flush()
     sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.path.pop(0)
+    builtins.open = _io.open = _abrir_original
 _info_servidor = None
 if _d.get("servidor") and not _error:
     _app = _apps_flask[-1] if _apps_flask else next((v for v in _g.values() if type(v).__name__ == "Flask"), None)
@@ -1308,6 +1327,70 @@ json.dumps(_resultado)
       const ejecutarPy = (e, archivo, entrada, st) => ejecutarEnPython("exec", { archivos: comoLista(e.archivos), archivo, entrada }, "pyExec", st);
       const ejecutarSql = (e, bases, sql, st, adaptar = true) => ejecutarEnPython("sql", { bases: bases.map(c => comoLista(e.archivos).find(a => a.ruta === c)).filter(Boolean), sql, adaptar }, "pySql", st);
 
+      // fetch("datos.json"), XMLHttpRequest y $.getJSON en la vista previa: responden con los archivos del propio proyecto
+      // console.log / errores de la página de la vista previa -> terminal del editor
+      let consolaPrevia = null;
+      window.addEventListener("message", ev => {
+        const p = $("#idePrevia"), c = consolaPrevia, d = ev.data;
+        if (!c || !p || ev.source !== p.contentWindow || servidorIde || ide !== c.est || !d || d.__ex !== 1 || typeof d.m !== "string") return;
+        if (++c.lineas > 500) return;
+        const icono = d.t === "error" ? "✘ " : d.t === "warn" ? "⚠ " : "";
+        terminalEscribir(c.est, icono + d.m + "\n", d.t === "error" ? "ide-error" : d.t === "warn" ? "ide-terminal-info" : null);
+      });
+      function puenteArchivosPrevia(e, ruta) {
+        const tope = 3_000_000; let total = 0;
+        const archivos = {};
+        for (const a of comoLista(e.archivos)) {
+          if (!a || typeof a.contenido !== "string" || total + a.contenido.length > tope) continue;
+          total += a.contenido.length;
+          archivos[a.ruta] = a.binario ? { b: a.contenido, m: a.mime || "application/octet-stream" } : { t: a.contenido };
+        }
+        const dir = ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/") + 1) : "";
+        const datos = JSON.stringify({ archivos, dir }).replace(/</g, "\\u003c");
+        return `<script>(() => {
+  const enviar = (t, a) => { try { parent.postMessage({ __ex: 1, t, m: a.map(x => { try { return typeof x === "string" ? x : x instanceof Error ? String(x) : JSON.stringify(x, null, 1); } catch (_) { return String(x); } }).join(" ").slice(0, 5000) }, "*"); } catch (_) {} };
+  ["log", "info", "warn", "error", "table"].forEach(k => { const o = console[k]; console[k] = (...a) => { enviar(k, a); o.apply(console, a); }; });
+  addEventListener("error", ev => enviar("error", [ev.message + (ev.lineno ? " (línea " + ev.lineno + ")" : "")]));
+  addEventListener("unhandledrejection", ev => enviar("error", ["Promise: " + (ev.reason && ev.reason.message || ev.reason)]));
+  const { archivos, dir } = ${datos};
+  const TIPOS = { json: "application/json", txt: "text/plain", csv: "text/csv", xml: "application/xml", html: "text/html", htm: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", md: "text/markdown" };
+  const local = u => { try { const x = new URL(String(u), "http://proyecto.local/" + dir); return x.host === "proyecto.local" ? decodeURIComponent(x.pathname.slice(1)) : null; } catch (_) { return null; } };
+  const tipo = r => archivos[r].m || TIPOS[r.split(".").pop().toLowerCase()] || "text/plain";
+  const bytes = a => a.b != null ? Uint8Array.from(atob(a.b), c => c.charCodeAt(0)) : a.t;
+  const fetchOriginal = window.fetch;
+  window.fetch = (u, o) => {
+    const r = local(u && typeof u === "object" && u.url ? u.url : u);
+    if (r == null) return fetchOriginal(u, o);
+    if (!archivos[r]) { console.error("404: " + r + " no está en el proyecto"); return Promise.resolve(new Response("Not found", { status: 404, statusText: "Not Found" })); }
+    return Promise.resolve(new Response(bytes(archivos[r]), { status: 200, headers: { "Content-Type": tipo(r) } }));
+  };
+  window.XMLHttpRequest = class {
+    constructor() { Object.assign(this, { readyState: 0, status: 0, statusText: "", responseText: "", response: "", responseType: "", responseURL: "", _oyentes: {} }); }
+    open(metodo, u, asincrono = true) { this._ruta = local(u); this._asincrono = asincrono !== false; this.readyState = 1; }
+    setRequestHeader() {} overrideMimeType() {} abort() {}
+    getResponseHeader(k) { return /content-type/i.test(k) && archivos[this._ruta] ? tipo(this._ruta) : null; }
+    getAllResponseHeaders() { return archivos[this._ruta] ? "content-type: " + tipo(this._ruta) + "\\r\\n" : ""; }
+    addEventListener(n, f) { (this._oyentes[n] = this._oyentes[n] || []).push(f); }
+    removeEventListener(n, f) { this._oyentes[n] = (this._oyentes[n] || []).filter(x => x !== f); }
+    _disparar(n) { const ev = new Event(n); if (typeof this["on" + n] === "function") this["on" + n](ev); (this._oyentes[n] || []).forEach(f => f.call(this, ev)); }
+    send() {
+      const fin = () => {
+        const a = this._ruta != null ? archivos[this._ruta] : null;
+        if (this._ruta == null) console.error("La vista previa no tiene red: solo se leen archivos del proyecto");
+        else if (!a) console.error("404: " + this._ruta + " no está en el proyecto");
+        this.readyState = 4; this.status = a ? 200 : this._ruta != null ? 404 : 0; this.statusText = a ? "OK" : "Not Found"; this.responseURL = this._ruta || "";
+        this.responseText = a ? (a.t != null ? a.t : atob(a.b)) : "";
+        const t = this.responseType;
+        this.response = t === "json" ? (() => { try { return JSON.parse(this.responseText); } catch (_) { return null; } })()
+          : t === "arraybuffer" && a ? (a.b != null ? bytes(a).buffer : new TextEncoder().encode(a.t).buffer)
+          : t === "blob" && a ? new Blob([bytes(a)], { type: tipo(this._ruta) }) : this.responseText;
+        this._disparar("readystatechange"); this._disparar(this._ruta != null ? "load" : "error"); this._disparar("loadend");
+      };
+      this._asincrono ? setTimeout(fin, 0) : fin();
+    }
+  };
+})();<\/script>`;
+      }
       // Vista previa de HTML: combina el CSS/JS del propio proyecto y se ejecuta en un iframe aislado (sin acceso a los datos de la app)
       function armarHtml(e, ruta) {
         const mapa = new Map(comoLista(e.archivos).map(a => [a.ruta, a.contenido]));
@@ -1333,6 +1416,10 @@ json.dumps(_resultado)
           const c = mapa.get(resolver(fuente));
           return c != null ? "<script" + a + b + ">" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>" : tag;
         });
+        // el puente de archivos va antes de cualquier script de la página
+        const puente = puenteArchivosPrevia(e, ruta), cabeza = html.match(/<head\b[^>]*>/i);
+        const doctype = !cabeza && html.match(/^\s*<!doctype[^>]*>/i);
+        html = cabeza ? html.replace(cabeza[0], cabeza[0] + puente) : doctype ? doctype[0] + puente + html.slice(doctype[0].length) : puente + html;
         return conImagenes(html);
       }
       function ejecutarJsAislado(iframe, codigo, salidaEl) {
@@ -1655,7 +1742,10 @@ json.dumps(_resultado)
             if (comoLista(r.tablas).length) texto += "\n\n" + t("Tabelas no banco:") + " " + r.tablas.join(", ");
             if (ide === est) salida.textContent = texto;
           } else if (e2 === "html" || e2 === "htm") {
-            salida.hidden = true; previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
+            est.terminal = ""; salida.textContent = "";
+            terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
+            consolaPrevia = { est, lineas: 0 };
+            previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
           } else if (e2 === "js") {
             ejecutarJsAislado($("#ideJs"), a.contenido, salida);
           } else {

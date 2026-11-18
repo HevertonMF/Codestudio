@@ -394,5 +394,6 @@
  "✓ Programa terminou.": "✓ El programa terminó.",
  "[saída muito grande: o resto não aparece ao vivo]": "[salida muy grande: el resto no se muestra en vivo]",
  "Resposta para o input() do programa": "Respuesta para el input() del programa",
- "Abrir {arquivo} na linha {n}": "Abrir {arquivo} en la línea {n}"
+ "Abrir {arquivo} na linha {n}": "Abrir {arquivo} en la línea {n}",
+ "Prévia de {arquivo} · console da página:": "Vista previa de {arquivo} · consola de la página:"
 }
