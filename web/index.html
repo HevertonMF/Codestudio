@@ -126,6 +126,37 @@
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
     .ide-previa { height:420px; margin-top:8px; }
+    /* alturas variables: pantalla completa, maximizar y barra arrastrable */
+    .ide .ide-editor .CodeMirror { height:var(--alto-editor, 440px); }
+    .ide .ide-vista { max-height:var(--alto-editor, 440px); }
+    .ide .ide-lateral { max-height:calc(var(--alto-editor, 440px) + 120px); }
+    .ide .ide-chat { max-height:calc(var(--alto-editor, 440px) + 120px); }
+    .ide .ide-salida { max-height:var(--alto-salida, 300px); }
+    .ide .ide-previa { height:var(--alto-previa, 420px); }
+    .ide .ide-previa.ide-previa-servidor { height:var(--alto-previa, 540px); }
+    .ide.pantalla-completa { position:fixed; inset:0; z-index:3000; border-radius:0; border:0; overflow:auto; }
+    html.ide-bloqueo, html.ide-bloqueo body { overflow:hidden; }
+    .ide.solo-editor .ide-panel > :not(.ide-panel-barra) { display:none !important; }
+    .ide.solo-panel .ide-cuerpo, .ide.solo-panel .ide-divisor, .ide.solo-editor .ide-divisor { display:none; }
+    .ide.solo-panel .ide-salida, .ide.pantalla-completa .ide-salida { min-height:var(--alto-salida, 300px); }
+    .ide-divisor { height:9px; cursor:row-resize; background:var(--surface-2); border-top:1px solid var(--line); touch-action:none; position:relative; }
+    .ide-divisor::after { content:""; position:absolute; left:50%; top:3px; width:44px; height:3px; margin-left:-22px; border-radius:3px; background:var(--muted); opacity:.45; }
+    .ide-divisor:hover, .ide-divisor:focus-visible { background:var(--primary); outline:none; }
+    .ide-centro { position:relative; }
+    .ide-pestanas { padding-right:34px; }
+    .ide-max-editor { position:absolute; top:5px; right:6px; z-index:2; }
+    .ide-panel-barra { gap:8px; align-items:center; }
+    .ide-panel-barra .ide-max-panel { margin-left:auto; }
+    .ide-buscador { padding:6px 8px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:1; }
+    .ide-filtro { width:100%; font:12px/1.3 inherit; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+    .ide-filtro:focus { border-color:var(--primary); outline:none; }
+    .ide-arbol mark, .ide-busqueda mark { background:rgba(255,200,0,.35); color:inherit; border-radius:2px; }
+    .ide-busqueda { border-top:1px solid var(--line); padding:4px 0 8px; }
+    .ide-busqueda-titulo { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); padding:6px 10px; }
+    .ide-resultado { display:block; width:100%; text-align:left; background:transparent; color:var(--text); padding:4px 10px; font:12px/1.35 "JetBrains Mono",monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:0; }
+    .ide-resultado:hover, .ide-resultado:focus { background:var(--surface-2); }
+    .ide-resultado-ruta { color:var(--primary); display:block; overflow:hidden; text-overflow:ellipsis; }
+    .ide-resultado-texto { color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; padding-left:10px; }
     .ide-salida { cursor:text; }
     .ide-comando { color:var(--muted); }
     .ide-terminal-eco { color:var(--primary); font-weight:600; }
@@ -1486,21 +1517,28 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
               <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões de código enquanto você digita (Tab aceita, Esc descarta, Ctrl+Espaço pede uma)")}"></button>
               <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("🤖 Assistente IA")}</button>
+              <button class="btn small ghost" id="idePantalla" aria-pressed="false" title="Esc">${t("⛶ Tela cheia")}</button>
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
             <div class="ide-cuerpo">
-              <details class="ide-lateral" open><summary>${t("Arquivos")}</summary><nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav></details>
+              <details class="ide-lateral" open><summary>${t("Arquivos")}</summary>
+                <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("🔍 Buscar arquivo ou texto… (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
+                <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
+                <div class="ide-busqueda" id="ideBusqueda" hidden></div>
+              </details>
               <div class="ide-centro">
+                <button class="ide-mini ide-max-editor" id="ideMaxEditor" aria-label="${t("Maximizar o editor")}">⤢</button>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
                 <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                 <div class="ide-vista" id="ideVista" hidden></div>
               </div>
               ${htmlChatIde()}
             </div>
+            <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" title="${t("Arraste para mudar a altura (ou use ↑/↓)")}" aria-label="${t("Arraste para mudar a altura (ou use ↑/↓)")}"></div>
             <div class="ide-panel">
               ${TERMINAL_EN_VIVO
-                ? `<div class="between ide-panel-barra"><strong>${t("Terminal")}</strong><span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span></div>`
-                : `<div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
+                ? `<div class="between ide-panel-barra"><strong>${t("Terminal")}</strong><span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>`
+                : `<div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>
               <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>`}
               <pre class="saida ide-salida" id="ideSalida">${t("Pressione ▶ Executar (F5) para rodar o arquivo aberto.")}</pre>
               <div class="ide-nav" id="ideNav" hidden>
@@ -1516,7 +1554,7 @@ json.dumps(_resultado)
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
           extraKeys: { "Tab": cm => fantasma.texto ? aceptarFantasma(cm) : cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"),
-            "Esc": cm => { if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma(); else return CodeMirror.Pass; },
+            "Esc": cm => { if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma(); else if (!salirVistaIde()) return CodeMirror.Pass; },
             "Ctrl-Space": cm => { pedirFantasma(cm, true); }, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() } });
         $("#ideEjecutar").onclick = ejecutarIde;
@@ -1529,6 +1567,7 @@ json.dumps(_resultado)
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
+        conectarVistasIde(); conectarFiltroIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
         conectarChatIde();
         $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
@@ -1538,6 +1577,8 @@ json.dumps(_resultado)
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
+          else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "p" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) { ev.preventDefault(); enfocarFiltroIde(); }
+          else if (ev.key === "Escape" && !ev.defaultPrevented && salirVistaIde()) ev.preventDefault();
         };
         if (window.matchMedia("(max-width:850px)").matches) $(".ide-lateral").open = false;
         pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(); estadoIde();
@@ -1556,7 +1597,7 @@ json.dumps(_resultado)
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
         const arbol = {};
-        for (const a of ide.archivos) {
+        for (const a of archivosFiltradosIde()) {
           const partes = a.ruta.split("/"); let nodo = arbol;
           partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || {}; nodo = nodo[p + "/"]; });
           nodo[partes[partes.length - 1]] = a.ruta;
@@ -1564,10 +1605,10 @@ json.dumps(_resultado)
         const html = (nodo, nivel) => Object.keys(nodo).sort((x, y) => (y.endsWith("/") - x.endsWith("/")) || x.localeCompare(y)).map(k => {
           if (k.endsWith("/")) return `<details open style="--n:${nivel}"><summary>📁 ${escaparHtml(k.slice(0, -1))}</summary>${html(nodo[k], nivel + 1)}</details>`;
           const r = nodo[k];
-          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
+          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
             <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")}" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
         }).join("");
-        el.innerHTML = html(arbol, 0) || `<p class="muted" style="padding:8px">${t("Nenhum arquivo.")}</p>`;
+        el.innerHTML = html(arbol, 0) || `<p class="muted" style="padding:8px">${ide.filtro && ide.filtro.trim() ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
         el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideArch));
         el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => renombrarArchivoIde(b.dataset.ideRen));
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
@@ -1701,7 +1742,7 @@ json.dumps(_resultado)
         limpiarErroresIde(est);
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
-          previa.hidden = true; salida.hidden = false;
+          previa.hidden = true; salida.hidden = false; ajustarAlturasIde();
           if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (e2 === "py") {
             const conServidor = est.archivos.some(x => !x.binario && /\.py$/.test(x.ruta) && usaFlask(x.contenido));
@@ -1745,7 +1786,7 @@ json.dumps(_resultado)
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
             consolaPrevia = { est, lineas: 0 };
-            previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
+            previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
           } else if (e2 === "js") {
             ejecutarJsAislado($("#ideJs"), a.contenido, salida);
           } else {
@@ -1755,6 +1796,147 @@ json.dumps(_resultado)
           est.ejecutando = false; est.esperandoEntrada = false;
           if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; $("#ideDetener").hidden = true; estadoIde(); }
         }
+      }
+
+      // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
+      const altoEditorPorDefecto = () => (matchMedia("(max-width:850px)").matches ? 360 : 440);
+      function espacioLibreIde() {   // alto disponible para editor + panel en pantalla completa
+        const barra = $(".ide-barra"), pest = $("#idePestanas"), cab = $(".ide-panel-barra");
+        return innerHeight - (barra ? barra.offsetHeight : 50) - (pest ? pest.offsetHeight : 36) - (cab ? cab.offsetHeight : 30) - 40;
+      }
+      function ajustarAlturasIde() {
+        const raiz = $("#ide"); if (!raiz || !ide) return;
+        const lleno = !!ide.pantallaCompleta, vista = ide.vista || "normal";
+        raiz.classList.toggle("pantalla-completa", lleno);
+        raiz.classList.toggle("solo-editor", vista === "editor");
+        raiz.classList.toggle("solo-panel", vista === "panel");
+        document.documentElement.classList.toggle("ide-bloqueo", lleno);
+        let editor, panel = null;
+        if (lleno) {
+          const libre = espacioLibreIde();
+          if (vista === "editor") editor = libre;
+          else if (vista === "panel") { editor = 0; panel = libre + ($("#idePestanas") ? $("#idePestanas").offsetHeight : 36); }
+          else { editor = Math.round(libre * (ide.fraccionEditor || 0.6)); panel = libre - editor; }
+        } else {
+          editor = ide.altoEditor || altoEditorPorDefecto();
+          if (vista === "editor") editor = Math.max(editor, innerHeight - 240);
+          if (vista === "panel") panel = Math.max(420, innerHeight - 240);
+        }
+        raiz.style.setProperty("--alto-editor", Math.max(120, editor) + "px");
+        if (panel == null) { raiz.style.removeProperty("--alto-salida"); raiz.style.removeProperty("--alto-previa"); }
+        else {
+          const conPrevia = $("#idePrevia") && !$("#idePrevia").hidden, nav = $("#ideNav") && !$("#ideNav").hidden ? $("#ideNav").offsetHeight : 0;
+          const salida = conPrevia ? Math.min(160, Math.round(panel * 0.3)) : panel;
+          raiz.style.setProperty("--alto-salida", Math.max(60, salida) + "px");
+          raiz.style.setProperty("--alto-previa", Math.max(120, panel - (conPrevia ? salida + nav + 16 : 0)) + "px");
+        }
+        $("#idePantalla").setAttribute("aria-pressed", String(lleno));
+        $("#idePantalla").textContent = lleno ? t("⛶ Sair da tela cheia") : t("⛶ Tela cheia");
+        $("#ideMaxEditor").textContent = vista === "editor" ? "⤡" : "⤢";
+        $("#ideMaxEditor").title = vista === "editor" ? t("Restaurar (Esc)") : t("Maximizar o editor");
+        $("#ideMaxPanel").textContent = vista === "panel" ? "⤡" : "⤢";
+        $("#ideMaxPanel").title = vista === "panel" ? t("Restaurar (Esc)") : t("Maximizar terminal e prévia");
+        if (ide.cm) ide.cm.refresh();
+      }
+      // Esc: primero deja de maximizar, después sale de pantalla completa; devuelve si hizo algo
+      function salirVistaIde() {
+        if (!ide) return false;
+        if (ide.vista && ide.vista !== "normal") { ide.vista = "normal"; ajustarAlturasIde(); return true; }
+        if (ide.pantallaCompleta) { alternarPantallaIde(false); return true; }
+        return false;
+      }
+      function cambiarVistaIde(vista) { if (!ide) return; ide.vista = ide.vista === vista ? "normal" : vista; ajustarAlturasIde(); }
+      function alternarPantallaIde(valor) { if (!ide) return; ide.pantallaCompleta = valor == null ? !ide.pantallaCompleta : valor; ajustarAlturasIde(); if (ide.cm) ide.cm.focus(); }
+      function cambiarAltoEditorIde(px) {
+        if (!ide) return;
+        if (ide.pantallaCompleta) ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde())));
+        else { ide.altoEditor = Math.min(1600, Math.max(150, Math.round(px))); try { localStorage.setItem("ideAltoEditor", String(ide.altoEditor)); } catch (_) {} }
+        ajustarAlturasIde();
+      }
+      function conectarVistasIde() {
+        if (!ide.altoEditor) { try { ide.altoEditor = Number(localStorage.getItem("ideAltoEditor")) || 0; } catch (_) {} }
+        $("#idePantalla").onclick = () => alternarPantallaIde();
+        $("#ideMaxEditor").onclick = () => cambiarVistaIde("editor");
+        $("#ideMaxPanel").onclick = () => cambiarVistaIde("panel");
+        $("#idePestanas").ondblclick = ev => { if (ev.target === $("#idePestanas")) cambiarVistaIde("editor"); };
+        $(".ide-panel-barra").ondblclick = ev => { if (!ev.target.closest("button")) cambiarVistaIde("panel"); };
+        const divisor = $("#ideDivisor"), altoActual = () => parseInt(getComputedStyle($("#ide")).getPropertyValue("--alto-editor"), 10) || altoEditorPorDefecto();
+        divisor.onpointerdown = ev => {
+          ev.preventDefault(); divisor.setPointerCapture(ev.pointerId);
+          const y0 = ev.clientY, alto0 = altoActual();
+          divisor.onpointermove = m => cambiarAltoEditorIde(alto0 + m.clientY - y0);
+          divisor.onpointerup = divisor.onpointercancel = () => { divisor.onpointermove = divisor.onpointerup = divisor.onpointercancel = null; };
+        };
+        divisor.onkeydown = ev => {
+          if (ev.key === "ArrowUp" || ev.key === "ArrowDown") { ev.preventDefault(); cambiarAltoEditorIde(altoActual() + (ev.key === "ArrowUp" ? -40 : 40)); }
+        };
+        ajustarAlturasIde();
+      }
+      addEventListener("resize", () => { if (ide && $("#ide")) ajustarAlturasIde(); });
+      // Esc también con el foco fuera del editor (por ejemplo, con el terminal maximizado)
+      addEventListener("keydown", ev => { const raiz = $("#ide"); if (ev.key === "Escape" && !ev.defaultPrevented && raiz && !raiz.contains(ev.target) && salirVistaIde()) ev.preventDefault(); });
+
+      // ---- Buscar archivos: filtro del árbol (Ctrl+P) y búsqueda en el contenido ----
+      const normalizarBusqueda = v => String(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const terminosIde = () => normalizarBusqueda(ide.filtro || "").split(/\s+/).filter(Boolean);
+      function archivosFiltradosIde() {
+        const ts = terminosIde(); if (!ts.length) return ide.archivos;
+        return ide.archivos.filter(a => { const r = normalizarBusqueda(a.ruta); return ts.every(x => r.includes(x)); });
+      }
+      function resaltarIde(texto) {   // marca los términos buscados (sin acentos ni mayúsculas); siempre escapa el HTML
+        const ts = terminosIde(); if (!ts.length) return escaparHtml(texto);
+        const n = normalizarBusqueda(texto), marcas = new Array(texto.length).fill(false);
+        if (n.length === texto.length) for (const x of ts) { let i = n.indexOf(x); while (i >= 0) { for (let k = i; k < i + x.length; k++) marcas[k] = true; i = n.indexOf(x, i + x.length); } }
+        let html = "", abierta = false;
+        for (let i = 0; i < texto.length; i++) {
+          if (marcas[i] && !abierta) { html += "<mark>"; abierta = true; }
+          if (!marcas[i] && abierta) { html += "</mark>"; abierta = false; }
+          html += escaparHtml(texto[i]);
+        }
+        return html + (abierta ? "</mark>" : "");
+      }
+      function pintarBusquedaContenidoIde() {
+        const caja = $("#ideBusqueda"); if (!caja) return;
+        const q = normalizarBusqueda((ide.filtro || "").trim());
+        if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
+        sincronizarDocs();
+        const encontrados = []; let total = 0;
+        for (const a of ide.archivos) {
+          if (a.binario) continue;
+          const lineas = a.contenido.split("\n");
+          for (let i = 0; i < lineas.length; i++) {
+            if (!normalizarBusqueda(lineas[i]).includes(q)) continue;
+            total++;
+            if (encontrados.length < 60) encontrados.push({ ruta: a.ruta, n: i + 1, texto: lineas[i].trim().slice(0, 140) });
+          }
+        }
+        caja.hidden = false;
+        caja.innerHTML = `<div class="ide-busqueda-titulo">${t("No conteúdo: {n} resultado(s)", { n: total })}</div>` + encontrados.map((r, i) =>
+          `<button class="ide-resultado" data-res="${i}" title="${escaparHtml(r.ruta)}:${r.n}"><span class="ide-resultado-ruta">${escaparHtml(r.ruta.split("/").pop())}:${r.n}</span> <span class="ide-resultado-texto">${resaltarFraseIde(r.texto, q)}</span></button>`).join("");
+        caja.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const r = encontrados[+b.dataset.res]; irALineaIde(r.ruta, r.n); });
+      }
+      function resaltarFraseIde(texto, q) {
+        const n = normalizarBusqueda(texto), i = n.indexOf(q);
+        if (i < 0 || n.length !== texto.length) return escaparHtml(texto);
+        return escaparHtml(texto.slice(0, i)) + "<mark>" + escaparHtml(texto.slice(i, i + q.length)) + "</mark>" + escaparHtml(texto.slice(i + q.length));
+      }
+      function conectarFiltroIde() {
+        const campo = $("#ideFiltro");
+        campo.value = ide.filtro || "";
+        let reloj = null;
+        campo.oninput = () => { ide.filtro = campo.value; pintarArbolIde(); clearTimeout(reloj); reloj = setTimeout(pintarBusquedaContenidoIde, 200); };
+        campo.onkeydown = ev => {
+          if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); campo.value = ""; campo.oninput(); if (ide.cm) ide.cm.focus(); }
+          else if (ev.key === "Enter") { ev.preventDefault(); const b = $("#ideArbol [data-ide-arch]") || $("#ideBusqueda [data-res]"); if (b) b.click(); }
+          else if (ev.key === "ArrowDown") { ev.preventDefault(); const b = $("#ideArbol [data-ide-arch]") || $("#ideBusqueda [data-res]"); if (b) b.focus(); }
+        };
+        if (ide.filtro) pintarBusquedaContenidoIde();
+      }
+      function enfocarFiltroIde() {
+        if (!$("#ideFiltro")) return;
+        $(".ide-lateral").open = true;
+        if (ide.vista === "panel") cambiarVistaIde("panel");
+        $("#ideFiltro").focus(); $("#ideFiltro").select();
       }
 
       // ---- Terminal interactivo (como el de VS Code): la salida llega en vivo e input() espera lo que escribes ----
@@ -2148,7 +2330,7 @@ json.dumps(_resultado)
       }
       function mostrarNavegadorIde(visible) {
         const nav = $("#ideNav"), previa = $("#idePrevia"); if (!nav) return;
-        nav.hidden = !visible; previa.hidden = !visible; previa.classList.toggle("ide-previa-servidor", visible);
+        nav.hidden = !visible; previa.hidden = !visible; previa.classList.toggle("ide-previa-servidor", visible); ajustarAlturasIde();
         if (!visible) previa.removeAttribute("srcdoc");
       }
       function iniciarServidorIde(est, puerto) {

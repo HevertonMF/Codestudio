@@ -395,5 +395,15 @@ window.INTERFAZ_ES = {
  "[saída muito grande: o resto não aparece ao vivo]": "[salida muy grande: el resto no se muestra en vivo]",
  "Resposta para o input() do programa": "Respuesta para el input() del programa",
  "Abrir {arquivo} na linha {n}": "Abrir {arquivo} en la línea {n}",
- "Prévia de {arquivo} · console da página:": "Vista previa de {arquivo} · consola de la página:"
+ "Prévia de {arquivo} · console da página:": "Vista previa de {arquivo} · consola de la página:",
+ "⛶ Tela cheia": "⛶ Pantalla completa",
+ "⛶ Sair da tela cheia": "⛶ Salir de pantalla completa",
+ "Restaurar (Esc)": "Restaurar (Esc)",
+ "Maximizar o editor": "Maximizar el editor",
+ "Maximizar terminal e prévia": "Maximizar terminal y vista previa",
+ "🔍 Buscar arquivo ou texto… (Ctrl+P)": "🔍 Buscar archivo o texto… (Ctrl+P)",
+ "Buscar arquivo ou texto": "Buscar archivo o texto",
+ "Arraste para mudar a altura (ou use ↑/↓)": "Arrastra para cambiar la altura (o usa ↑/↓)",
+ "Nenhum arquivo com esse nome.": "Ningún archivo con ese nombre.",
+ "No conteúdo: {n} resultado(s)": "En el contenido: {n} resultado(s)"
 };
