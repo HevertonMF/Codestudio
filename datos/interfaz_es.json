@@ -386,5 +386,13 @@
  "⤵ Inserir no editor": "⤵ Insertar en el editor",
  "código": "código",
  "Abra um arquivo de texto para inserir o código.": "Abre un archivo de texto para insertar el código.",
- "IA: limite por minuto atingido; o autocompletar volta em 1 min.": "IA: límite por minuto alcanzado; el autocompletado vuelve en 1 min."
+ "IA: limite por minuto atingido; o autocompletar volta em 1 min.": "IA: límite por minuto alcanzado; el autocompletado vuelve en 1 min.",
+ "Terminal": "Terminal",
+ "O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar": "El input() espera que escribas aquí · ↑ respuestas anteriores · Ctrl+C o Shift+F5 para detener",
+ "■ Parar": "■ Detener",
+ "■ Execução interrompida.": "■ Ejecución interrumpida.",
+ "✓ Programa terminou.": "✓ El programa terminó.",
+ "[saída muito grande: o resto não aparece ao vivo]": "[salida muy grande: el resto no se muestra en vivo]",
+ "Resposta para o input() do programa": "Respuesta para el input() del programa",
+ "Abrir {arquivo} na linha {n}": "Abrir {arquivo} en la línea {n}"
 }

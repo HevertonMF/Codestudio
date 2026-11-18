@@ -1,0 +1,5 @@
+# Página aislada (crossOriginIsolated): permite SharedArrayBuffer, con el que el input() de Python
+# espera lo que escribes en el terminal del editor. "credentialless" deja cargar los CDN sin cambios.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless

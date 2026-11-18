@@ -126,6 +126,14 @@
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
     .ide-previa { height:420px; margin-top:8px; }
+    .ide-salida { cursor:text; }
+    .ide-comando { color:var(--muted); }
+    .ide-terminal-eco { color:var(--primary); font-weight:600; }
+    .ide-terminal-info { color:var(--muted); }
+    .ide-error { color:var(--red); }
+    .ide-enlace-linea { background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer; }
+    .ide-terminal-entrada { font:inherit; color:var(--text); background:transparent; border:0; outline:none; border-bottom:1px dashed var(--primary); width:40ch; max-width:100%; padding:0; caret-color:var(--primary); }
+    .CodeMirror .ide-linea-error { background:rgba(255,85,85,.2); }
     .ide-fantasma { color:var(--muted); opacity:.8; font-style:italic; white-space:pre; pointer-events:none; }
     .ide-cuerpo.con-chat { grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(260px,360px); }
     .ide-chat { border-left:1px solid var(--line); background:var(--bg); display:flex; flex-direction:column; min-width:0; max-height:560px; }
@@ -214,9 +222,22 @@
 
   <script type="text/plain" id="workerSrc">
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
-let py = null;
+let py = null, idActual = 0;
+// terminal interactivo: la salida se manda en vivo y input() espera la línea en un SharedArrayBuffer
+self.salidaEnVivo = texto => self.postMessage({ id: idActual, evento: "salida", texto });
+self.leerLineaEnVivo = () => {
+  if (!self.canalEntrada) return null;
+  const control = new Int32Array(self.canalEntrada, 0, 2), datos = new Uint8Array(self.canalEntrada, 8);
+  Atomics.store(control, 0, 0);
+  self.postMessage({ id: idActual, evento: "entrada" });
+  Atomics.wait(control, 0, 0);                       // se despierta cuando escribes y pulsas Enter
+  if (Atomics.load(control, 0) === 2) return null;   // Ctrl+D: fin de la entrada
+  return new TextDecoder().decode(datos.slice(0, Atomics.load(control, 1)));
+};
 self.onmessage = async (e) => {
   const m = e.data;
+  if (m.type === "canal") { self.canalEntrada = m.sab; return; }
+  idActual = m.id;
   try {
     if (!py) py = await loadPyodide();
     if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
@@ -278,6 +299,44 @@ def _leer_entrada(prompt=""):
     linea = linea.rstrip("\n"); print(linea)
     return linea
 builtins.input = _leer_entrada
+if _d.get("interactivo"):
+    import js
+    class _SalidaEnVivo(io.TextIOBase):
+        """Manda lo que el programa escribe al terminal del editor, línea por línea."""
+        def __init__(self):
+            super().__init__(); self._partes = []; self._enviado = 0
+        def writable(self): return True
+        def write(self, s):
+            s = str(s); _salida.write(s)
+            if self._enviado < 300000:
+                self._partes.append(s)
+                if "\n" in s or sum(len(p) for p in self._partes) > 2000: self.flush()
+            return len(s)
+        def flush(self):
+            if not self._partes: return
+            texto = "".join(self._partes); self._partes = []
+            self._enviado += len(texto)
+            if self._enviado >= 300000: texto += "\nMSG_SALIDA_CORTADA\n"
+            js.salidaEnVivo(texto)
+    class _EntradaEnVivo(io.TextIOBase):
+        """sys.stdin que espera lo que escribes en el terminal."""
+        def readable(self): return True
+        def readline(self, *args):
+            _vivo.flush()
+            linea = js.leerLineaEnVivo()
+            if linea is None: return ""
+            _salida.write(linea + "\n")
+            return linea + "\n"
+        def read(self, *args): return self.readline()
+    _vivo = _SalidaEnVivo()
+    sys.stdout = sys.stderr = _vivo
+    sys.stdin = _EntradaEnVivo()
+    def _leer_entrada(prompt=""):
+        if prompt != "": _vivo.write(str(prompt))
+        linea = sys.stdin.readline()
+        if not linea: raise EOFError("MSG_FIN_ENTRADA")
+        return linea.rstrip("\n")
+    builtins.input = _leer_entrada
 _error = None
 _g = {}
 os.chdir(os.path.dirname(_objetivo)); sys.path.insert(0, os.path.dirname(_objetivo))
@@ -286,8 +345,10 @@ try:
 except SystemExit:
     pass
 except BaseException:
-    _error = "\n".join(traceback.format_exc().splitlines()[-6:]).replace(_raiz + "/", "")
+    # sin las líneas internas de runpy: solo los archivos del alumno
+    _error = "\n".join([l for l in traceback.format_exc().splitlines() if '"<frozen ' not in l and '"<exec>"' not in l][-6:]).replace(_raiz + "/", "")
 finally:
+    if _d.get("interactivo"): _vivo.flush()
     sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.path.pop(0)
 _info_servidor = None
 if _d.get("servidor") and not _error:
@@ -935,13 +996,35 @@ json.dumps(_resultado)
 
       // ---- Ejecución de Python (Pyodide en un Web Worker; bucle infinito -> terminate) ----
       let pythonListo=false, cargandoPython=null;
+      // terminal interactivo: necesita la página aislada (cabeceras COOP/COEP en web/_headers); si no, input() usa la caja de respuestas
+      const TERMINAL_EN_VIVO = !!(self.crossOriginIsolated && typeof SharedArrayBuffer === "function");
+      let canalEntrada = null, eventosEjecucion = null, ejecucionInterrumpida = false;
+      function enviarEntrada(linea) {   // null = fin de la entrada (Ctrl+D)
+        if (!canalEntrada) return;
+        const control = new Int32Array(canalEntrada, 0, 2), datos = new Uint8Array(canalEntrada, 8);
+        // hasta 16000 caracteres: caben siempre en los 64 KB del canal sin cortar un carácter UTF-8
+        if (linea != null) { const b = new TextEncoder().encode(String(linea).slice(0, 16000)); datos.set(b); Atomics.store(control, 1, b.length); }
+        Atomics.store(control, 0, linea == null ? 2 : 1);
+        Atomics.notify(control, 0);
+        if (eventosEjecucion) eventosEjecucion.rearmar();
+      }
       function crearWorker() {
         if(trabajador) trabajador.terminate();
         pythonListo=false; cargandoPython=null;
         for(const q of solicitudesPendientes.values()) q.resolve(null);
         solicitudesPendientes.clear();
         trabajador=new Worker(URL.createObjectURL(new Blob([$("#workerSrc").textContent],{type:"text/javascript"})));
-        trabajador.onmessage=e=>{const q=solicitudesPendientes.get(e.data.id);if(q){solicitudesPendientes.delete(e.data.id);q.resolve(e.data);}};
+        trabajador.onmessage=e=>{
+          if(e.data&&e.data.evento){   // terminal en vivo
+            const ev=eventosEjecucion&&eventosEjecucion.id===e.data.id?eventosEjecucion:null;   // nada de mensajes de una ejecución anterior
+            if(ev&&e.data.evento==="salida") ev.salida(e.data.texto);
+            else if(e.data.evento==="entrada") { if(ev) ev.entrada(); else enviarEntrada(null); }
+            return;
+          }
+          const q=solicitudesPendientes.get(e.data.id);if(q){solicitudesPendientes.delete(e.data.id);q.resolve(e.data);}
+        };
+        canalEntrada=TERMINAL_EN_VIVO?new SharedArrayBuffer(8+65536):null;
+        if(canalEntrada) trabajador.postMessage({type:"canal",sab:canalEntrada});
         trabajador.onerror=e=>{for(const q of solicitudesPendientes.values()) q.resolve({ok:false,error:t("Falha no worker: ")+(e.message||t("erro desconhecido"))});solicitudesPendientes.clear();};
       }
       function llamar(msg) {
@@ -1197,17 +1280,22 @@ json.dumps(_resultado)
 
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
       const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + $("#" + id).textContent;
-      async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado) {
+      async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado, vivo = null) {
         if (tipo !== "peticion" && tipo !== "parar" && servidorIde) await detenerServidorIde();   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
         const arranque = await asegurarPython();
         if (!arranque || !arranque.ok) return { error: t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.") };
         if (elEstado) elEstado.textContent = t("Executando…");
-        let excedio = false;
-        const temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, tipo === "sql" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000);
+        let excedio = false, temporizador = null;
+        const limite = tipo === "sql" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000;
+        const armar = () => { clearTimeout(temporizador); temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, limite); };
+        armar();
+        if (vivo) { ejecucionInterrumpida = false; eventosEjecucion = { id: idSolicitud + 1, salida: vivo.alSalida, entrada: () => { clearTimeout(temporizador); vivo.alPedirEntrada(); }, rearmar: armar }; }
         const r = await llamar({ type: tipo, datos, ejecutor: fuentePython(idEjecutor) });
         clearTimeout(temporizador);
+        if (vivo) eventosEjecucion = null;
         if (elEstado) elEstado.textContent = "";
+        if (vivo && ejecucionInterrumpida) { ejecucionInterrumpida = false; return { error: t("■ Execução interrompida."), interrumpido: true }; }
         if (excedio && servidorIde) servidorCaido();
         if (excedio) return { error: t("Passou do tempo limite: provável laço infinito ou o programa ficou esperando mais entrada.") };
         if (!r || !r.ok) return { error: (r && r.error) || t("Erro ao executar.") };
@@ -1304,6 +1392,7 @@ json.dumps(_resultado)
         c.innerHTML = `<div class="ide" id="ide">
             <div class="ide-barra">
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${t("▶ Executar")}</button>
+              <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${t("💾 Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
               <button class="btn small ghost" id="ideSubir">${t("⬆ Enviar arquivo")}</button><input type="file" id="ideSubirInput" multiple hidden>
@@ -1322,8 +1411,10 @@ json.dumps(_resultado)
               ${htmlChatIde()}
             </div>
             <div class="ide-panel">
-              <div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
-              <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>
+              ${TERMINAL_EN_VIVO
+                ? `<div class="between ide-panel-barra"><strong>${t("Terminal")}</strong><span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span></div>`
+                : `<div class="between ide-panel-barra"><strong>${t("Saída")}</strong><span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
+              <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>`}
               <pre class="saida ide-salida" id="ideSalida">${t("Pressione ▶ Executar (F5) para rodar o arquivo aberto.")}</pre>
               <div class="ide-nav" id="ideNav" hidden>
                 <button class="ide-mini" id="ideAtras" title="${t("Voltar")}" aria-label="${t("Voltar")}">←</button>
@@ -1342,6 +1433,9 @@ json.dumps(_resultado)
             "Ctrl-Space": cm => { pedirFantasma(cm, true); }, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() } });
         $("#ideEjecutar").onclick = ejecutarIde;
+        $("#ideDetener").onclick = detenerEjecucionIde;
+        // clic en el terminal: vuelve a la línea de respuesta (sin estorbar si estás seleccionando texto)
+        $("#ideSalida").onclick = () => { const c = $(".ide-terminal-entrada"); if (c && (!getSelection() || getSelection().isCollapsed)) c.focus(); };
         $("#ideGuardar").onclick = guardarIde;
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
@@ -1356,10 +1450,13 @@ json.dumps(_resultado)
         $("#ideParar").onclick = () => detenerServidorIde();
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
-          else if (ev.key === "F5") { ev.preventDefault(); ejecutarIde(); }
+          else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
         };
         if (window.matchMedia("(max-width:850px)").matches) $(".ide-lateral").open = false;
         pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(); estadoIde();
+        if (ide.terminal) $("#ideSalida").textContent = ide.terminal;
+        if (ide.ejecutando) { $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false; }
+        if (ide.esperandoEntrada) { ide.esperandoEntrada = false; terminalPedirEntrada(ide); }
         if (servidorIde && servidorIde.est === ide) {   // volviste a un ejercicio con el servidor encendido
           $("#ideSalida").textContent = t("🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.");
           mostrarNavegadorIde(true); navegarIde("GET", servidorIde.ruta || "/", null, { historial: false });
@@ -1513,7 +1610,8 @@ json.dumps(_resultado)
         sincronizarDocs(est);
         const a = est.archivos.find(x => x.ruta === est.activo), salida = $("#ideSalida"), previa = $("#idePrevia");
         if (!a) return;
-        est.ejecutando = true; $("#ideEjecutar").disabled = true;
+        est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
+        limpiarErroresIde(est);
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
           previa.hidden = true; salida.hidden = false;
@@ -1523,16 +1621,30 @@ json.dumps(_resultado)
             const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
             if (conServidor) $("#ideEstado").textContent = t("Iniciando o servidor Flask (na primeira vez o Flask é baixado, ~2 MB)…");
             const sqlExtra = await sqlDeLaUnidadIde(est);
-            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: $("#ideEntrada").value, servidor: conServidor, sql_extra: sqlExtra }, "pyExec", $("#ideEstado"));
-            let texto = (r.salida || "") + (r.error ? (r.salida ? "\n" : "") + "✘ " + r.error : "");
+            const enVivo = TERMINAL_EN_VIVO;
+            est.terminal = ""; est.esperandoEntrada = false; est.historialEntradas = est.historialEntradas || [];
+            if (ide === est) salida.textContent = "";
+            if (enVivo) terminalEscribir(est, "$ python " + a.ruta + "\n", "ide-comando");
+            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: ($("#ideEntrada") || {}).value || "", servidor: conServidor, sql_extra: sqlExtra, interactivo: enVivo }, "pyExec", $("#ideEstado"),
+              enVivo ? { alSalida: texto => terminalEscribir(est, limpiarSalidaPy(texto)), alPedirEntrada: () => terminalPedirEntrada(est) } : null);
+            est.esperandoEntrada = false;
+            if (ide === est && $("#ideSalida")) { const c = $("#ideSalida").querySelector(".ide-terminal-linea"); if (c) c.remove(); }
+            if (!enVivo) terminalEscribir(est, r.salida || "");
+            if (r.error) {
+              terminalError(est, (est.terminal && !est.terminal.endsWith("\n") ? "\n" : "") + (r.interrumpido ? "" : "✘ ") + r.error + "\n");
+              if (ide === est) marcarErrorIde(est, r.error);
+            }
+            let texto = "";
             if (r.error && /ModuleNotFoundError: No module named '(flask|tkinter|turtle|pygame)/i.test(r.error))
-              texto += "\n\n" + t("Esse módulo não roda no navegador (precisa de servidor ou de janelas). Baixe o projeto (.zip) e rode no seu computador com: python {arquivo}", { arquivo: a.ruta.split("/").pop() });
+              texto += "\n" + t("Esse módulo não roda no navegador (precisa de servidor ou de janelas). Baixe o projeto (.zip) e rode no seu computador com: python {arquivo}", { arquivo: a.ruta.split("/").pop() });
             const { cambiados, omitidos } = fusionarArchivosIde(est, comoLista(r.archivos), generaciones);
-            if (cambiados.length) texto += "\n\n" + t("📁 Arquivos criados ou alterados pelo programa (salve para guardar): {lista}", { lista: cambiados.join(", ") });
+            if (cambiados.length) texto += "\n" + t("📁 Arquivos criados ou alterados pelo programa (salve para guardar): {lista}", { lista: cambiados.join(", ") });
             if (omitidos.length) texto += "\n" + t("Não atualizei {lista} porque você editou durante a execução.", { lista: omitidos.join(", ") });
-            if (conServidor && !r.error && !r.servidor) texto += "\n\n" + t("Este arquivo importa o Flask, mas não criou nenhum app (app = Flask(__name__)).");
-            if (r.servidor) texto += "\n\n" + t("🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.");
-            if (ide === est) salida.textContent = texto || t("(o programa não imprimiu nada)");
+            if (conServidor && !r.error && !r.servidor) texto += "\n" + t("Este arquivo importa o Flask, mas não criou nenhum app (app = Flask(__name__)).");
+            if (r.servidor) texto += "\n" + t("🌐 O app Flask está rodando dentro do navegador: clique nos links e envie os formulários na janela abaixo. Pare o servidor para trazer ao editor o que o app gravou nos arquivos.");
+            if (enVivo && !r.error && !r.servidor) texto += "\n" + t("✓ Programa terminou.");
+            terminalEscribir(est, texto.replace(/^\n/, est.terminal && !est.terminal.endsWith("\n") ? "\n" : ""), "ide-terminal-info");
+            if (ide === est && !est.terminal.replace(/^\$ .*\n/, "").trim()) salida.textContent = t("(o programa não imprimiu nada)");
             if (r.servidor) iniciarServidorIde(est, r.servidor.puerto);
           } else if (e2 === "sql") {
             const r = await ejecutarEnPython("sql", { bases: [], sql: a.contenido, adaptar: true }, "pySql", $("#ideEstado"));
@@ -1550,9 +1662,111 @@ json.dumps(_resultado)
             salida.textContent = t("Este tipo de arquivo não é executado. Abra um .py, .sql, .html ou .js.");
           }
         } finally {
-          est.ejecutando = false;
-          if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; estadoIde(); }
+          est.ejecutando = false; est.esperandoEntrada = false;
+          if (ide === est && $("#ideEjecutar")) { $("#ideEjecutar").disabled = false; $("#ideDetener").hidden = true; estadoIde(); }
         }
+      }
+
+      // ---- Terminal interactivo (como el de VS Code): la salida llega en vivo e input() espera lo que escribes ----
+      const limpiarSalidaPy = texto => String(texto).replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+        .replace(/MSG_USAR_CODIGO/g, t("Para ver o app funcionando, abra a aba Código e clique em ▶ Executar."))
+        .replace(/MSG_SALIDA_CORTADA/g, t("[saída muito grande: o resto não aparece ao vivo]"));
+      function terminalEscribir(est, texto, clase) {
+        if (!texto) return;
+        texto = String(texto).slice(-200000);
+        est.terminal = ((est.terminal || "") + texto).slice(-200000);
+        if (ide !== est) return;
+        const s = $("#ideSalida"); if (!s) return;
+        if (s.textContent.length + texto.length > 250000) {   // no deja crecer el DOM sin límite: vuelve a pintar lo último
+          s.textContent = est.terminal; s.scrollTop = s.scrollHeight;
+          if (est.esperandoEntrada) { est.esperandoEntrada = false; terminalPedirEntrada(est); }
+          return;
+        }
+        const nodo = clase ? Object.assign(document.createElement("span"), { className: clase, textContent: texto }) : document.createTextNode(texto);
+        s.insertBefore(nodo, s.querySelector(".ide-terminal-linea"));   // la línea donde escribes queda siempre al final
+        s.scrollTop = s.scrollHeight;
+      }
+      // traceback con enlaces: File "x.py", line 3 abre el archivo en esa línea
+      function terminalError(est, texto) {
+        est.terminal = ((est.terminal || "") + texto).slice(-200000);
+        if (ide !== est || !$("#ideSalida")) return;
+        const caja = document.createElement("span"); caja.className = "ide-error";
+        let desde = 0;
+        for (const m of texto.matchAll(/File "([^"]+)", line (\d+)/g)) {
+          caja.append(texto.slice(desde, m.index));
+          const ruta = archivoDelTraceback(est, m[1]);
+          if (ruta) {
+            const b = document.createElement("button"); b.className = "ide-enlace-linea"; b.textContent = m[0];
+            b.title = t("Abrir {arquivo} na linha {n}", { arquivo: ruta, n: m[2] });
+            b.onclick = () => irALineaIde(ruta, Number(m[2]));
+            caja.append(b);
+          } else caja.append(m[0]);
+          desde = m.index + m[0].length;
+        }
+        caja.append(texto.slice(desde));
+        const s = $("#ideSalida"); s.insertBefore(caja, s.querySelector(".ide-terminal-linea")); s.scrollTop = s.scrollHeight;
+      }
+      const archivoDelTraceback = (est, ruta) => (est.archivos.find(a => !a.binario && (a.ruta === ruta || a.ruta.endsWith("/" + ruta))) || {}).ruta || null;
+      function irALineaIde(ruta, linea) {
+        if (!ide) return;
+        abrirArchivoIde(ruta);
+        setTimeout(() => {
+          if (!ide || !ide.cm || ide.activo !== ruta) return;
+          const n = Math.min(Math.max(linea - 1, 0), ide.cm.lineCount() - 1);
+          ide.cm.setCursor({ line: n, ch: ide.cm.getLine(n).search(/\S|$/) });
+          ide.cm.scrollIntoView(null, 120); ide.cm.focus();
+        }, 30);
+      }
+      // marca en rojo la última línea del traceback que es de un archivo del proyecto
+      function marcarErrorIde(est, texto) {
+        if (ide !== est) return;   // docDe() trabaja sobre el ejercicio abierto
+        const ms = [...String(texto).matchAll(/File "([^"]+)", line (\d+)/g)].map(m => [archivoDelTraceback(est, m[1]), Number(m[2])]).filter(x => x[0]);
+        if (!ms.length) return;
+        const [ruta, linea] = ms[ms.length - 1], doc = docDe(ruta);
+        if (linea < 1 || linea > doc.lineCount()) return;
+        est.marcasError = est.marcasError || [];
+        const marca = doc.addLineClass(linea - 1, "background", "ide-linea-error");
+        const quitar = () => { doc.off("change", quitar); try { doc.removeLineClass(marca, "background", "ide-linea-error"); } catch (_) {} };
+        doc.on("change", quitar);
+        est.marcasError.push({ doc, marca, quitar });
+      }
+      function limpiarErroresIde(est) {
+        for (const { quitar } of est.marcasError || []) quitar();
+        est.marcasError = [];
+      }
+      function terminalPedirEntrada(est) {
+        est.esperandoEntrada = true;
+        if (ide !== est) return;
+        const s = $("#ideSalida"); if (!s || s.querySelector(".ide-terminal-linea")) return;
+        est.historialEntradas = est.historialEntradas || [];
+        const caja = document.createElement("span"); caja.className = "ide-terminal-linea";
+        const campo = document.createElement("input"); campo.className = "ide-terminal-entrada"; campo.spellcheck = false; campo.autocomplete = "off";
+        campo.setAttribute("aria-label", t("Resposta para o input() do programa"));
+        caja.append(campo); s.append(caja);
+        campo.focus({ preventScroll: true }); s.scrollTop = s.scrollHeight;
+        let pos = est.historialEntradas.length;
+        campo.onkeydown = ev => {
+          const tecla = ev.key.toLowerCase();
+          if (ev.key === "Enter") { ev.preventDefault(); responderTerminal(est, campo.value); }
+          else if (ev.key === "ArrowUp") { ev.preventDefault(); if (pos > 0) campo.value = est.historialEntradas[--pos]; }
+          else if (ev.key === "ArrowDown") { ev.preventDefault(); pos = Math.min(pos + 1, est.historialEntradas.length); campo.value = est.historialEntradas[pos] || ""; }
+          else if (ev.ctrlKey && tecla === "c" && campo.selectionStart === campo.selectionEnd) { ev.preventDefault(); detenerEjecucionIde(); }
+          else if (ev.ctrlKey && tecla === "d") { ev.preventDefault(); responderTerminal(est, null); }
+        };
+      }
+      function responderTerminal(est, linea) {
+        if (!est.esperandoEntrada || !eventosEjecucion) return;
+        est.esperandoEntrada = false;
+        const caja = $("#ideSalida") && $("#ideSalida").querySelector(".ide-terminal-linea"); if (caja) caja.remove();
+        terminalEscribir(est, linea == null ? "^D\n" : linea + "\n", "ide-terminal-eco");
+        if (linea && est.historialEntradas[est.historialEntradas.length - 1] !== linea) est.historialEntradas.push(linea);
+        enviarEntrada(linea);
+      }
+      function detenerEjecucionIde() {
+        const est = ide; if (!est || !est.ejecutando) return;
+        ejecucionInterrumpida = true;
+        est.esperandoEntrada = false;
+        crearWorker(); asegurarPython();   // como Ctrl+C: el Python se reinicia
       }
 
       // ---- Autocompletar con IA (texto fantasma, como Copilot): Tab acepta, Esc descarta, Ctrl+Espacio pide una ----
