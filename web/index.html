@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css" integrity="sha512-YwkMTlTHn8dBnwa47IF+cKsS00HPiiVhQ4DpwT1KF2gUftfFR7aefepabSPLAs6zrMyD89M3w0Ow6mQ5XJEUCw==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/lint/lint.min.css" integrity="sha512-jP1+o6s94WQS9boYeDP3Azh8ihI5BxGgBZNjkABhx05MqH5WuDzfzSnoPxGxVzWi/gxxVHZHvWkdRM6SMy5B0Q==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <style>
     :root {
       --bg: #0b1020; --surface: #131a2f; --surface-2: #1b2541; --text: #eef2ff;
@@ -129,8 +131,9 @@
     /* alturas variables: pantalla completa, maximizar y barra arrastrable */
     .ide .ide-editor .CodeMirror { height:var(--alto-editor, 440px); }
     .ide .ide-vista { max-height:var(--alto-editor, 440px); }
-    .ide .ide-lateral { max-height:calc(var(--alto-editor, 440px) + 120px); }
-    .ide .ide-chat { max-height:calc(var(--alto-editor, 440px) + 120px); }
+    .ide .ide-cuerpo { min-height:0; }
+    .ide .ide-lateral { max-height:calc(var(--alto-editor, 440px) + 60px); }
+    .ide .ide-chat { max-height:calc(var(--alto-editor, 440px) + 60px); }
     .ide .ide-salida { max-height:var(--alto-salida, 300px); }
     .ide .ide-previa { height:var(--alto-previa, 420px); }
     .ide .ide-previa.ide-previa-servidor { height:var(--alto-previa, 540px); }
@@ -158,6 +161,46 @@
     .ide-resultado-ruta { color:var(--primary); display:block; overflow:hidden; text-overflow:ellipsis; }
     .ide-resultado-texto { color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; padding-left:10px; }
     .ide-salida { cursor:text; }
+    /* editor como el de VS Code: buscar/reemplazar, barra de estado, atajos, errores y arrastrar */
+    .ide { position:relative; }
+    .ide-buscar { position:absolute; top:42px; right:18px; z-index:6; display:flex; gap:4px; align-items:flex-start; background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:5px 6px; box-shadow:0 8px 22px rgba(0,0,0,.35); max-width:calc(100% - 30px); }
+    .ide-buscar[hidden], .ide-buscar-fila[hidden], .ide-atajos[hidden] { display:none; }
+    .ide-buscar-filas { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .ide-buscar-fila { display:flex; gap:3px; align-items:center; min-width:0; }
+    .ide-buscar input { width:210px; min-width:0; flex:1 1 auto; font:12px/1.3 "JetBrains Mono",monospace; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+    .ide-buscar input:focus { border-color:var(--primary); outline:none; }
+    .ide-buscar input.invalido { border-color:var(--red); }
+    .ide-buscar .ide-mini { font:12px/1.2 "JetBrains Mono",monospace; padding:3px 6px; }
+    .ide-opcion[aria-pressed="true"] { background:var(--primary); color:#fff; }
+    .ide-opcion-palabra { text-decoration:underline; }
+    .ide-buscar-cuenta { font-size:11px; color:var(--muted); min-width:72px; text-align:center; white-space:nowrap; }
+    .ide-buscar-cuenta.nada { color:var(--red); }
+    .ide-buscar .ide-texto-boton { font:12px/1.2 inherit; padding:3px 8px; border:1px solid var(--line); }
+    .CodeMirror .ide-coincidencia { background:rgba(255,184,108,.25); border-radius:2px; }
+    .CodeMirror .ide-coincidencia-actual { background:rgba(255,184,108,.6); outline:1px solid #ffb86c; }
+    .ide-rodape { display:flex; align-items:center; gap:6px; padding:1px 6px; font:11px/1.7 "JetBrains Mono",monospace; background:var(--surface-2); border-top:1px solid var(--line); color:var(--muted); min-height:22px; white-space:nowrap; overflow:hidden; }
+    .ide-rodape button { background:transparent; color:inherit; padding:0 6px; font:inherit; border-radius:4px; margin:0; }
+    .ide-rodape button:hover, .ide-rodape button[aria-pressed="true"], .ide-rodape button[aria-expanded="true"] { background:var(--bg); color:var(--text); }
+    .ide-rodape button[hidden] { display:none; }
+    .ide-rodape .con-errores { color:var(--red); } .ide-rodape .con-avisos { color:var(--yellow); }
+    .ide-rodape-msg { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .ide-atajos { position:absolute; right:10px; bottom:30px; z-index:7; width:min(440px, calc(100% - 20px)); max-height:min(460px, 80%); overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; box-shadow:0 10px 26px rgba(0,0,0,.4); font-size:13px; }
+    .ide-atajos dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0; }
+    .ide-atajos dt { white-space:nowrap; } .ide-atajos dd { margin:0; color:var(--muted); }
+    .ide-atajos kbd { font:11px "JetBrains Mono",monospace; background:var(--surface-2); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+    .CodeMirror-lint-tooltip { z-index:4000; font:12px/1.4 "JetBrains Mono",monospace; background:var(--surface-2); color:var(--text); border:1px solid var(--line); border-radius:6px; }
+    .CodeMirror-foldmarker { color:var(--primary); text-shadow:none; font-family:inherit; }
+    .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { color:var(--muted); }
+    .ide-arbol details > summary { display:flex; align-items:center; gap:2px; list-style:none; }
+    .ide-arbol details > summary::-webkit-details-marker { display:none; }
+    .ide-carpeta-icono::before { content:"▸"; display:inline-block; width:12px; }
+    .ide-arbol details[open] > summary .ide-carpeta-icono::before { content:"▾"; }
+    .ide-carpeta-nombre { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ide-arbol summary:hover .ide-acciones { display:inline-flex; }
+    .ide-arbol .destino { background:rgba(189,147,249,.25); outline:1px dashed var(--primary); outline-offset:-1px; }
+    .ide-arbol { min-height:60px; }
+    .ide.soltando { outline:2px dashed var(--primary); outline-offset:-3px; }
+    .ide.soltando::after { content:attr(data-soltar); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:8; pointer-events:none; background:var(--surface-2); color:var(--text); border:1px solid var(--primary); border-radius:10px; padding:10px 16px; font-weight:600; box-shadow:0 8px 22px rgba(0,0,0,.4); }
     .ide-comando { color:var(--muted); }
     .ide-terminal-eco { color:var(--primary); font-weight:600; }
     .ide-terminal-info { color:var(--muted); }
@@ -292,6 +335,66 @@ self.onmessage = async (e) => {
     self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) });
   }
 };
+  </script>
+  <script type="text/plain" id="workerAyudante">
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
+// Python aparte solo para revisar el código mientras escribes (pyflakes) y formatearlo (autopep8)
+let preparado = null, fuente = "";
+async function preparar() {
+  const py = await loadPyodide();
+  await py.loadPackage("micropip");
+  try { await py.pyimport("micropip").install(["pyflakes", "autopep8"]); } catch (_) {}   // sin ellos queda solo el aviso de sintaxis
+  py.runPython(fuente);
+  return py;
+}
+self.onmessage = async e => {
+  const m = e.data;
+  if (m.fuente) { fuente = m.fuente; return; }
+  try {
+    preparado = preparado || preparar().catch(err => { preparado = null; throw err; });
+    const py = await preparado;
+    const f = py.globals.get(m.tipo === "formatear" ? "_formatear" : "_revisar");
+    try { self.postMessage({ id: m.id, ok: true, data: f(m.codigo) }); } finally { f.destroy(); }
+  } catch (err) {
+    self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) });
+  }
+};
+  </script>
+  <script type="text/plain" id="pyRevisor">
+import ast, json
+try:
+    from pyflakes import checker as _checker
+except Exception:
+    _checker = None
+try:
+    import autopep8 as _autopep8
+except Exception:
+    _autopep8 = None
+
+_GRAVES = {"UndefinedName", "UndefinedLocal", "UndefinedExport", "ReturnOutsideFunction", "YieldOutsideFunction",
+           "ContinueOutsideLoop", "BreakOutsideLoop", "DefaultExceptNotLast", "TwoStarredExpressions",
+           "TooManyExpressionsInStarredAssignment", "DuplicateArgument", "RaiseNotImplemented"}
+
+def _revisar(codigo):
+    try:
+        arbol = ast.parse(codigo, "<editor>")
+    except SyntaxError as e:
+        return json.dumps([{"linea": e.lineno or 1, "col": max((e.offset or 1) - 1, 0), "tipo": "SyntaxError",
+                            "texto": e.msg, "args": [e.msg], "grave": True}])
+    if _checker is None:
+        return "[]"
+    res = []
+    for m in _checker.Checker(arbol, "<editor>").messages:
+        nombre = type(m).__name__
+        res.append({"linea": m.lineno, "col": getattr(m, "col", 0) or 0, "tipo": nombre,
+                    "texto": m.message % m.message_args, "args": [str(a) for a in m.message_args], "grave": nombre in _GRAVES})
+    res.sort(key=lambda x: (x["linea"], x["col"]))
+    return json.dumps(res[:200])
+
+def _formatear(codigo):
+    if _autopep8 is None:
+        raise RuntimeError("SIN_FORMATEADOR")
+    return _autopep8.fix_code(codigo, options={"max_line_length": 120})
   </script>
   <script type="text/plain" id="pyExec">
 import sys, io, json, os, shutil, runpy, builtins, traceback, base64
@@ -755,6 +858,18 @@ json.dumps(_resultado)
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js" integrity="sha512-+ZfZDC9gi1y9Xoxi9UUsSp+5k+AcFE0TRNjI0pfaAHQ7VZTaaoEpBZp9q9OvHdSomOze/7s5w27rcsYpT6xU6g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js" integrity="sha512-UaJ8Lcadz5cc5mkWmdU8cJr0wMn7d8AZX5A24IqVGUd1MZzPJTq9dLLW6I102iljTcdB39YvVcCgBhM0raGAZQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/keymap/sublime.min.js" integrity="sha512-SV3qeFFtzcmGtUQPLM7HLy/7GKJ/x3c2PdiF5GZQnbHzIlI2q7r77y0IgLLbBDeHiNfCSBYDQt898Xp0tcZOeA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js" integrity="sha512-tsjcYO5hFvViRssxiM7Jhd8601epWOx1He3Hl4yuI5dKKPxr43KxkOhc9GZeeqzlYJm9ABb7UPA9697NiqZZ7Q==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/xml-fold.min.js" integrity="sha512-3/N6i9E1fOr1I/8Yt3KL9uFeoEcjh3ceFXf83X6vIlElMZEq0LKF1JDYsIJYaZIJeG2YD9TnGCA4KAR2bEbz/w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js" integrity="sha512-XYx5xhl4B5vKNlaRBWh/nlti0+IPM6eT+dSFc3/oc4rERn2DpwbS3q4OblprqqBLXyRSVePKmf+8mHkDLtGZpg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js" integrity="sha512-Q2qfEJEU257Qlqc4/5g6iKuJNnn5L0xu2D48p8WHe9YC/kLj2UfkdGD01qfxWk+XIcHsZngcA8WuKcizF8MAHA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js" integrity="sha512-TRBGROluEM9UrFPnoCk0vW2PqqcMUyGJETe60qzktKTEiXmPhmxqJLYqOf7TsX4ulMbANjdpLY+DYk0aoht4gA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/brace-fold.min.js" integrity="sha512-5MuaB1PVXvhsYVG0Ozb0bwauN7/D1VU4P8dwo5E/xiB9SXY+VSEhIyxt1ggYk2xaB/RKqKL7rPXpm1o1IlTQDA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js" integrity="sha512-Q6g5qQfa6ko+Y+0BwAciUAq01qxgfScTPFP2Fsrr+zIrTe5Yq3tN5xaA919MmBs/1RMz/jyctknYavjc3k+/xg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js" integrity="sha512-0sDhEPgX5DsfNcL5ty4kP6tR8H2vPkn40GwA0RYTshkbksURAlsRVnG4ECPPBQh7ZYU6S3rGvp5uhlGQUNrcmA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/lint/lint.min.js" integrity="sha512-pbCRN8TEb9NSIsKf10EkT4ZSfE2QxHjX8q6ajtMR8PQaDKcIGn2fo33U1BjYdXB76dri5dyhSlheQ2XoI/Lbaw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
     (() => {
       const D = window.DATOS || { problemas: [], preguntas: [] };
@@ -1507,7 +1622,7 @@ json.dumps(_resultado)
 
       function dibujarIde(c, e) {
         abrirIde(e);
-        c.innerHTML = `<div class="ide" id="ide">
+        c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             <div class="ide-barra">
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${t("▶ Executar")}</button>
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
@@ -1531,6 +1646,37 @@ json.dumps(_resultado)
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
                 <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                 <div class="ide-vista" id="ideVista" hidden></div>
+                <div class="ide-rodape" id="ideRodape">
+                  <button id="ideProblemas" title="${t("Problemas no arquivo: clique ou F8 para ir ao próximo")}"></button>
+                  <span class="ide-rodape-msg" id="ideProblemaMsg"></span>
+                  <button id="ideIrLinea" title="${t("Ir para a linha")} (Ctrl+G)"></button>
+                  <span>${t("Espaços: 4")}</span>
+                  <span id="ideLenguaje"></span>
+                  <button id="ideAjuste" aria-pressed="false" title="${t("Quebra de linha")} (Alt+Z)">↩</button>
+                  <button id="ideFormatear" title="Shift+Alt+F">${t("✨ Formatar")}</button>
+                  <button id="ideAtajos" aria-expanded="false" title="${t("Atalhos do editor")}">⌨</button>
+                </div>
+                <div class="ide-buscar" id="ideBuscar" role="search" hidden>
+                  <button class="ide-mini" id="ideBuscarExpandir" aria-expanded="false" aria-label="${t("Mostrar substituir")}" title="${t("Mostrar substituir")} (Ctrl+H)">›</button>
+                  <div class="ide-buscar-filas">
+                    <div class="ide-buscar-fila">
+                      <input id="ideBuscarTexto" spellcheck="false" autocomplete="off" placeholder="${t("Buscar")}" aria-label="${t("Buscar")}">
+                      <button class="ide-mini ide-opcion" id="ideBuscarMay" aria-pressed="false" title="${t("Diferenciar maiúsculas")} (Alt+C)">Aa</button>
+                      <button class="ide-mini ide-opcion ide-opcion-palabra" id="ideBuscarPalabra" aria-pressed="false" title="${t("Palavra inteira")} (Alt+W)">ab</button>
+                      <button class="ide-mini ide-opcion" id="ideBuscarRegex" aria-pressed="false" title="${t("Expressão regular")} (Alt+R)">.*</button>
+                      <span class="ide-buscar-cuenta" id="ideBuscarCuenta" aria-live="polite"></span>
+                      <button class="ide-mini" id="ideBuscarAnt" title="${t("Anterior")} (Shift+Enter)" aria-label="${t("Anterior")}">↑</button>
+                      <button class="ide-mini" id="ideBuscarSig" title="${t("Próximo")} (Enter)" aria-label="${t("Próximo")}">↓</button>
+                      <button class="ide-mini" id="ideBuscarCerrar" title="${t("Fechar")} (Esc)" aria-label="${t("Fechar")}">×</button>
+                    </div>
+                    <div class="ide-buscar-fila" id="ideReemplazarFila" hidden>
+                      <input id="ideReemplazarTexto" spellcheck="false" autocomplete="off" placeholder="${t("Substituir")}" aria-label="${t("Substituir")}">
+                      <button class="ide-mini ide-texto-boton" id="ideReemplazarUno" title="Enter">${t("Substituir")}</button>
+                      <button class="ide-mini ide-texto-boton" id="ideReemplazarTodo" title="Ctrl+Alt+Enter">${t("Tudo")}</button>
+                    </div>
+                  </div>
+                </div>
+                ${htmlAtajosIde()}
               </div>
               ${htmlChatIde()}
             </div>
@@ -1553,8 +1699,25 @@ json.dumps(_resultado)
           </div>`;
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
+          keyMap: "sublime", autoCloseBrackets: true, autoCloseTags: true, styleActiveLine: true, lineWrapping: ajusteGuardado(),
+          foldGutter: { rangeFinder: plegadoIde }, foldOptions: { rangeFinder: plegadoIde, widget: "⋯" },
+          gutters: ["CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+          lint: { getAnnotations: revisarIde, async: true, delay: 700 },
+          // como en VS Code: Alt+clic añade un cursor y Shift+Alt+arrastrar selecciona en columna
+          configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
+            unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
           extraKeys: { "Tab": cm => fantasma.texto ? aceptarFantasma(cm) : cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"),
-            "Esc": cm => { if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma(); else if (!salirVistaIde()) return CodeMirror.Pass; },
+            "Esc": cm => {
+              if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma();
+              else if (cm.listSelections().length > 1) return CodeMirror.Pass;   // vuelve a un solo cursor
+              else if (!$("#ideAtajosPanel").hidden) $("#ideAtajosCerrar").click();
+              else if (busqueda.abierta) cerrarBusquedaIde();
+              else if (!salirVistaIde()) return CodeMirror.Pass;
+            },
+            "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
+            "Ctrl-G": "jumpToLine", "Shift-Alt-F": () => formatearIde(), "F8": () => irAProblemaIde(1), "Shift-F8": () => irAProblemaIde(-1),
+            "F2": () => renombrarArchivoIde(ide && ide.activo), "Ctrl-Shift-[": "fold", "Ctrl-Shift-]": "unfold", "Alt-Z": () => alternarAjusteIde(),
+            "Ctrl-Shift-F": () => enfocarFiltroIde(), "Ctrl-P": () => enfocarFiltroIde(),
             "Ctrl-Space": cm => { pedirFantasma(cm, true); }, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() } });
         $("#ideEjecutar").onclick = ejecutarIde;
@@ -1567,7 +1730,7 @@ json.dumps(_resultado)
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
-        conectarVistasIde(); conectarFiltroIde();
+        conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
         conectarChatIde();
         $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
@@ -1577,7 +1740,11 @@ json.dumps(_resultado)
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
+          else if (ev.defaultPrevented) return;   // ya lo atendió el editor o la barra de búsqueda
           else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "p" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) { ev.preventDefault(); enfocarFiltroIde(); }
+          else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ["f", "h"].includes(ev.key.toLowerCase()) && !$("#ideEditor").hidden && !ev.target.closest(".ide-terminal-linea")) { ev.preventDefault(); abrirBusquedaIde(ev.key.toLowerCase() === "h"); }
+          else if (ev.key === "F2" && ev.target.closest && ev.target.closest("#ideArbol")) { ev.preventDefault(); renombrarArchivoIde(ide.activo); }
+          else if (ev.key === "Escape" && !$("#ideAtajosPanel").hidden) { ev.preventDefault(); $("#ideAtajosCerrar").click(); }
           else if (ev.key === "Escape" && !ev.defaultPrevented && salirVistaIde()) ev.preventDefault();
         };
         if (window.matchMedia("(max-width:850px)").matches) $(".ide-lateral").open = false;
@@ -1596,22 +1763,36 @@ json.dumps(_resultado)
       }
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
+        ide.cerradas = ide.cerradas || new Set();
+        const filtrando = !!(ide.filtro && ide.filtro.trim());
         const arbol = {};
         for (const a of archivosFiltradosIde()) {
           const partes = a.ruta.split("/"); let nodo = arbol;
           partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || {}; nodo = nodo[p + "/"]; });
           nodo[partes[partes.length - 1]] = a.ruta;
         }
-        const html = (nodo, nivel) => Object.keys(nodo).sort((x, y) => (y.endsWith("/") - x.endsWith("/")) || x.localeCompare(y)).map(k => {
-          if (k.endsWith("/")) return `<details open style="--n:${nivel}"><summary>📁 ${escaparHtml(k.slice(0, -1))}</summary>${html(nodo[k], nivel + 1)}</details>`;
+        const html = (nodo, nivel, prefijo) => Object.keys(nodo).sort((x, y) => (y.endsWith("/") - x.endsWith("/")) || x.localeCompare(y)).map(k => {
+          if (k.endsWith("/")) {
+            const carpeta = prefijo + k.slice(0, -1), c = escaparHtml(carpeta);
+            return `<details ${filtrando || !ide.cerradas.has(carpeta) ? "open" : ""} style="--n:${nivel}" data-carpeta="${c}"><summary draggable="true" title="${c}"><span class="ide-carpeta-icono" aria-hidden="true"></span><span class="ide-carpeta-nombre">📁 ${resaltarIde(k.slice(0, -1))}</span>
+              <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">✎</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">🗑</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
+          }
           const r = nodo[k];
-          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
-            <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")}" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
+          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
+            <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
         }).join("");
-        el.innerHTML = html(arbol, 0) || `<p class="muted" style="padding:8px">${ide.filtro && ide.filtro.trim() ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
+        el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
         el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideArch));
         el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => renombrarArchivoIde(b.dataset.ideRen));
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
+        const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
+        el.querySelectorAll("[data-carp-nuevo]").forEach(boton(b => nuevoArchivoIde(b.dataset.carpNuevo)));
+        el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
+        el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
+        el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando) return; d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); });
+        // arrastrar dentro del árbol: archivos y carpetas a otra carpeta (o a la raíz)
+        el.querySelectorAll("[data-ide-mover]").forEach(f => f.ondragstart = ev => { ev.dataTransfer.setData("application/x-ide-ruta", f.dataset.ideMover); ev.dataTransfer.effectAllowed = "move"; });
+        el.querySelectorAll("details[data-carpeta] > summary").forEach(s => s.ondragstart = ev => { ev.stopPropagation(); ev.dataTransfer.setData("application/x-ide-ruta", s.parentElement.dataset.carpeta + "/"); ev.dataTransfer.effectAllowed = "move"; });
       }
       function pintarPestanasIde() {
         const el = $("#idePestanas"); if (!el) return;
@@ -1640,10 +1821,12 @@ json.dumps(_resultado)
           else vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><p class="muted">${/\.(db|sqlite3?)$/i.test(a.ruta)
               ? t("Banco SQLite ({kb} KB). O seu código Python pode abri-lo com sqlite3.connect(\"{nome}\").", { kb: Math.round(a.contenido.length * 0.75 / 1024), nome: a.ruta.split("/").pop() })
               : t("Arquivo binário: não dá para editar aqui, mas ele vai junto ao executar e no .zip.")}</p>`;
+          if (busqueda.abierta) cerrarBusquedaIde(false);
+          pintarRodapeIde();
           return;
         }
         editor.hidden = false; vista.hidden = true;
-        ide.cm.swapDoc(docDe(a.ruta));
+        ide.cm.swapDoc(docDe(a.ruta)); alCambiarDocIde();
         setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); ide.cm.focus(); } }, 0);
       }
 
@@ -1665,43 +1848,98 @@ json.dumps(_resultado)
         } catch (err) { if (ide === est) estadoIde(errorApi(err)); }
         finally { est.guardando = false; }
       }
-      function nuevoArchivoIde() {
-        const ruta = (prompt(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), "nuevo.py") || "").trim();
+      function nuevoArchivoIde(carpeta = "") {
+        const ruta = (prompt(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), (carpeta ? carpeta + "/" : "") + "nuevo.py") || "").trim();
         if (!ruta) return;
         if (!rutaValida(ruta) || ide.archivos.some(a => a.ruta === ruta)) { estadoIde(t("Nome inválido ou já existe.")); return; }
         ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
+        if (carpeta) ide.cerradas && ide.cerradas.delete(carpeta);
         ide.sucios.add(ruta); abrirArchivoIde(ruta); estadoIde();
       }
-      function renombrarArchivoIde(ruta) {
-        const nueva = (prompt(t("Novo nome:"), ruta) || "").trim();
-        if (!nueva || nueva === ruta) return;
-        if (!rutaValida(nueva) || ide.archivos.some(a => a.ruta === nueva)) { estadoIde(t("Nome inválido ou já existe.")); return; }
+      // cambia la ruta de un archivo (renombrar o mover); devuelve false si el nombre no vale o ya existe
+      function cambiarRutaIde(ruta, nueva, repintar = true) {
+        if (!rutaValida(nueva) || ide.archivos.some(a => a.ruta === nueva)) return false;
         sincronizarDocs();
-        const a = ide.archivos.find(x => x.ruta === ruta); a.ruta = nueva;
+        const a = ide.archivos.find(x => x.ruta === ruta); if (!a) return false;
+        a.ruta = nueva;
         if (!a.binario) a.lenguaje = LENGUAJE_POR_EXT[ext(nueva)] || "texto";
         if (ide.ej.archivo_principal === ruta) ide.ej.archivo_principal = nueva;
         if (ide.ej.ejecutar && ide.ej.ejecutar.archivo === ruta) ide.ej.ejecutar = { ...ide.ej.ejecutar, archivo: nueva };
         ide.docs.delete(ruta); ide.sucios.delete(ruta); ide.sucios.add(nueva);
+        if (ide.problemas) ide.problemas.delete(ruta);
         ide.abiertos = ide.abiertos.map(x => x === ruta ? nueva : x); if (ide.activo === ruta) ide.activo = nueva;
+        if (repintar) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
+        return true;
+      }
+      function renombrarArchivoIde(ruta) {
+        if (!ruta) return;
+        const nueva = (prompt(t("Novo nome:"), ruta) || "").trim();
+        if (!nueva || nueva === ruta) return;
+        if (!cambiarRutaIde(ruta, nueva)) estadoIde(t("Nome inválido ou já existe."));
+      }
+      // mueve todos los archivos de "vieja/" a "nueva/"; nada cambia si alguno choca con un archivo que ya existe
+      function cambiarCarpetaIde(vieja, nueva) {
+        const lista = ide.archivos.filter(a => a.ruta.startsWith(vieja + "/")).map(a => [a.ruta, nueva + a.ruta.slice(vieja.length)]);
+        if (!lista.length || lista.some(([, n]) => !rutaValida(n) || ide.archivos.some(a => a.ruta === n))) return false;
+        // en dos pasos (nombre temporal y luego el final), así ningún archivo choca con otro que también se está moviendo;
+        // el prefijo temporal no coincide con ningún archivo del proyecto
+        let prefijo = "\u0001mover-" + Date.now() + "-";
+        while (ide.archivos.some(a => a.ruta.startsWith(prefijo))) prefijo += "x";
+        lista.forEach(([v], i) => cambiarRutaIde(v, prefijo + i, false));
+        lista.forEach(([, n], i) => cambiarRutaIde(prefijo + i, n, false));
+        if (ide.cerradas && ide.cerradas.has(vieja)) { ide.cerradas.delete(vieja); ide.cerradas.add(nueva); }
         pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde();
+        return true;
+      }
+      function renombrarCarpetaIde(carpeta) {
+        const nueva = (prompt(t("Novo nome da pasta:"), carpeta) || "").trim().replace(/\/+$/, "");
+        if (!nueva || nueva === carpeta) return;
+        if (nueva.startsWith(carpeta + "/") || !cambiarCarpetaIde(carpeta, nueva)) estadoIde(t("Nome inválido ou já existe."));
+      }
+      function moverAIde(origen, carpeta) {   // origen: "ruta/archivo.py" o "carpeta/" (termina en /)
+        if (origen.endsWith("/")) {
+          const vieja = origen.slice(0, -1), nueva = (carpeta ? carpeta + "/" : "") + vieja.split("/").pop();
+          if (nueva === vieja || carpeta === vieja || carpeta.startsWith(vieja + "/")) return;
+          if (!cambiarCarpetaIde(vieja, nueva)) estadoIde(t("Já existe um arquivo com esse nome lá."));
+          return;
+        }
+        const nueva = (carpeta ? carpeta + "/" : "") + origen.split("/").pop();
+        if (nueva === origen) return;
+        if (!cambiarRutaIde(origen, nueva)) estadoIde(t("Já existe um arquivo com esse nome lá."));
+        else estadoIde(t("Movido para {destino}", { destino: carpeta || t("a raiz do projeto") }));
+      }
+      function quitarArchivoIde(est, ruta) {
+        est.archivos = est.archivos.filter(x => x.ruta !== ruta); est.docs.delete(ruta); est.sucios.delete(ruta);
+        if (est.problemas) est.problemas.delete(ruta);
+        est.abiertos = est.abiertos.filter(x => x !== ruta); if (est.activo === ruta) est.activo = est.abiertos[0] || null;
+        if (est.ej.archivo_principal === ruta) est.ej.archivo_principal = (est.archivos.find(a => !a.binario) || {}).ruta || "";
+        est.sucios.add("(" + t("apagado") + ") " + ruta);
       }
       function borrarArchivoIde(ruta) {
         const est = ide;
         confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste exercício quando você salvar.", { nome: ruta }), () => {
-          est.archivos = est.archivos.filter(x => x.ruta !== ruta); est.docs.delete(ruta); est.sucios.delete(ruta);
-          est.abiertos = est.abiertos.filter(x => x !== ruta); if (est.activo === ruta) est.activo = est.abiertos[0] || null;
-          if (est.ej.archivo_principal === ruta) est.ej.archivo_principal = (est.archivos.find(a => !a.binario) || {}).ruta || "";
-          est.sucios.add("(" + t("apagado") + ") " + ruta);
+          quitarArchivoIde(est, ruta);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         });
       }
-      async function subirArchivosIde(lista) {
-        const est = ide;
-        for (const f of [...lista]) {
-          if (f.size > 400_000) { estadoIde(t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: f.name })); continue; }
-          if (!rutaValida(f.name)) { estadoIde(t("Nome inválido ou já existe.")); continue; }
-          let ruta = f.name, n = 2;
-          while (est.archivos.some(a => a.ruta === ruta)) ruta = f.name.replace(/(\.[^.]*)?$/, m => `-${n++}${m}`);
+      function borrarCarpetaIde(carpeta) {
+        const est = ide, rutas = est.archivos.filter(a => a.ruta.startsWith(carpeta + "/")).map(a => a.ruta);
+        confirm(t("Apagar pasta?"), t("A pasta \"{nome}\" e os seus {n} arquivo(s) serão removidos deste exercício quando você salvar.", { nome: carpeta, n: rutas.length }), () => {
+          for (const r of rutas) quitarArchivoIde(est, r);
+          if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
+        });
+      }
+      // lista: File del botón "Enviar arquivo" o { archivo, ruta } al arrastrar carpetas; carpeta: destino dentro del proyecto
+      async function subirArchivosIde(lista, carpeta = "") {
+        const est = ide; let agregados = 0, primero = null, aviso = "";
+        for (const x of [...lista]) {
+          const { archivo: f, ruta: relativa } = x instanceof File ? { archivo: x, ruta: x.name } : x;
+          if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(relativa)) continue;
+          if (f.size > 400_000) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
+          const base = (carpeta ? carpeta + "/" : "") + relativa;
+          if (!rutaValida(base)) { aviso = t("Nome inválido ou já existe."); continue; }
+          let ruta = base, n = 2;
+          while (est.archivos.some(a => a.ruta === ruta)) ruta = base.replace(/(\.[^./]*)?$/, m => `-${n++}${m}`);
           const e2 = ext(ruta);
           let nuevo;
           if (LENGUAJE_POR_EXT[e2]) nuevo = { ruta, lenguaje: LENGUAJE_POR_EXT[e2], contenido: await f.text() };
@@ -1709,11 +1947,13 @@ json.dumps(_resultado)
             const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(f); });
             nuevo = { ruta, lenguaje: "binario", binario: true, mime: MIME_POR_EXT[e2] || "application/octet-stream", contenido: b64 };
           }
-          est.archivos.push(nuevo); est.sucios.add(ruta);   // siempre en el ejercicio donde empezó la subida
-          if (ide === est) abrirArchivoIde(ruta);
+          est.archivos.push(nuevo); est.sucios.add(ruta); agregados++; primero = primero || ruta;   // siempre en el ejercicio donde empezó la subida
         }
         if ($("#ideSubirInput")) $("#ideSubirInput").value = "";
-        if (ide === est) estadoIde();
+        if (ide !== est) return;
+        if (carpeta && est.cerradas) est.cerradas.delete(carpeta);
+        if (primero) abrirArchivoIde(primero); else pintarArbolIde();
+        estadoIde(aviso || (agregados ? t("{n} arquivo(s) adicionado(s) ao projeto.", { n: agregados }) : undefined));
       }
       async function descargarZipIde() {
         sincronizarDocs();
@@ -1798,11 +2038,422 @@ json.dumps(_resultado)
         }
       }
 
+      // ---- Editor como el de VS Code: buscar y reemplazar, errores mientras escribes, formatear, barra de estado y arrastrar archivos ----
+      const BIBLIOTECAS = {   // se descargan solo cuando hacen falta; el navegador rechaza una copia alterada
+        jshint: [["https://cdnjs.cloudflare.com/ajax/libs/jshint/2.13.6/jshint.min.js", "sha512-MCUpdWtSMK1rm+4sWFpfFuz4UTpXEud5p236Otyw1Ea4kdVyNxy+eMHR76u7xfY5DlpDmOzgEhgDq1ZGLHqkCA=="]],
+        prettier: [
+          ["https://cdn.jsdelivr.net/npm/prettier@3.3.3/standalone.js", "sha512-a1mUS/Mj2FNoL8FvBJ1C1fYAgCTkdQ+5lAk+ibfddgFCwrwZBlv0Psl7XUPm6bzXWAfUZTssINhZuFOiVDc1zQ=="],
+          ["https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/babel.js", "sha512-Kd5Mx7PbC/19GKrgKUlvmvUIO8XYUxxu1ZH3y7/qtZV8QUE42VWyT2IBVP8ywfiCKU5ixLCVtTd8/O2GzFRdYQ=="],
+          ["https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/estree.js", "sha512-dJ2JuasH9IuuVeBn7vg6t9/GGHZpoML30ZQbGlagT3ZODOrCDpQa0xaIYbzibyK3orJiXUQg/uuJdQgUAlX/xw=="],
+          ["https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/html.js", "sha512-N/32zWUKdy/KmUfGb5hZ5SRJz5lr82wlcJ1eSLGp9k1mMYk8ExaY+fBjuLEOHdSJRnNt0y3hkDeHLK2WiGYshg=="],
+          ["https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/postcss.js", "sha512-Owi5OW1pYUk7CoaipXcVPtgetFm6Zt+OuHHMXHWT8i9TFsL8vdkAjRB4z62sX90qVwwEkTTkfYgmXNL/qaTsUg=="]
+        ]
+      };
+      const scriptsCargados = new Map();
+      function cargarScript([src, integridad]) {
+        if (!scriptsCargados.has(src)) scriptsCargados.set(src, new Promise((ok, falla) => {
+          const s = document.createElement("script"); s.src = src; s.integrity = integridad; s.crossOrigin = "anonymous"; s.referrerPolicy = "no-referrer";
+          s.onload = ok; s.onerror = () => { scriptsCargados.delete(src); s.remove(); falla(new Error("cdn")); };
+          document.head.appendChild(s);
+        }));
+        return scriptsCargados.get(src);
+      }
+      const cargarBiblioteca = nombre => Promise.all(BIBLIOTECAS[nombre].map(cargarScript));
+
+      // Python para revisar y formatear: un worker aparte, así no espera a que termine el programa que está corriendo
+      let ayudantePy = null, idAyudante = 0;
+      const pendientesAyudante = new Map();
+      function llamarAyudantePy(tipo, codigo) {
+        if (!ayudantePy) {
+          ayudantePy = new Worker(URL.createObjectURL(new Blob([$("#workerAyudante").textContent], { type: "text/javascript" })));
+          ayudantePy.postMessage({ fuente: $("#pyRevisor").textContent });
+          ayudantePy.onmessage = e => { const q = pendientesAyudante.get(e.data.id); if (q) { pendientesAyudante.delete(e.data.id); e.data.ok ? q.ok(e.data.data) : q.falla(new Error(e.data.error)); } };
+          ayudantePy.onerror = () => { for (const q of pendientesAyudante.values()) q.falla(new Error("worker")); pendientesAyudante.clear(); ayudantePy.terminate(); ayudantePy = null; };
+        }
+        return new Promise((ok, falla) => { const id = ++idAyudante; pendientesAyudante.set(id, { ok, falla }); ayudantePy.postMessage({ id, tipo, codigo }); });
+      }
+
+      // -- errores mientras escribes (subrayado rojo/amarillo, como en VS Code) --
+      const MENSAJES_PY = {
+        SyntaxError: "Erro de sintaxe: {0}",
+        UndefinedName: "'{0}' não está definido",
+        UndefinedLocal: "a variável local '{0}' é usada antes de receber um valor",
+        UndefinedExport: "'{0}' está em __all__ mas não existe",
+        UnusedImport: "'{0}' foi importado e não é usado",
+        UnusedVariable: "a variável '{0}' recebe um valor mas nunca é usada",
+        RedefinedWhileUnused: "'{0}' foi redefinido sem ter sido usado (linha {1})",
+        ImportShadowedByLoopVar: "a variável do laço '{0}' esconde o import da linha {1}",
+        ImportStarUsed: "'from {0} import *': não dá para saber quais nomes existem",
+        DuplicateArgument: "argumento '{0}' repetido na função",
+        MultiValueRepeatedKeyLiteral: "a chave {0} aparece mais de uma vez no dicionário",
+        ReturnOutsideFunction: "'return' fora de uma função",
+        YieldOutsideFunction: "'yield' fora de uma função",
+        ContinueOutsideLoop: "'continue' fora de um laço",
+        BreakOutsideLoop: "'break' fora de um laço",
+        IsLiteral: "use == em vez de 'is' para comparar com um valor",
+        FStringMissingPlaceholders: "f-string sem nenhuma {chave}: o f não serve para nada aqui",
+        RaiseNotImplemented: "use 'raise NotImplementedError' (NotImplemented não é uma exceção)",
+        DefaultExceptNotLast: "o 'except:' sem tipo precisa ser o último",
+        TooManyExpressionsInStarredAssignment: "expressões demais na atribuição com *",
+        TwoStarredExpressions: "duas expressões com * na mesma atribuição",
+        AssertTuple: "assert com tupla é sempre verdadeiro"
+      };
+      function rangoDe(doc, linea, col) {   // del punto del error hasta el final de la palabra
+        const l = Math.min(Math.max(linea, 0), doc.lastLine()), texto = doc.getLine(l);
+        let c = Math.min(Math.max(col || 0, 0), texto.length);
+        if (c === texto.length && c > 0) c--;
+        const m = /^[\w$]+/.exec(texto.slice(c));
+        return { from: CodeMirror.Pos(l, c), to: CodeMirror.Pos(l, Math.min(texto.length, c + (m ? m[0].length : 1))) };
+      }
+      function revisarPy(texto, doc) {
+        return llamarAyudantePy("revisar", texto).then(json => JSON.parse(json).map(x => {
+          const args = Object.fromEntries((x.args || []).map((v, i) => [i, v]));
+          const plantilla = MENSAJES_PY[x.tipo];
+          return { ...rangoDe(doc, x.linea - 1, x.col), severity: x.grave ? "error" : "warning", message: plantilla ? t(plantilla, args) : x.texto };
+        }));
+      }
+      async function revisarJs(texto, doc) {
+        await cargarBiblioteca("jshint");
+        JSHINT(texto, { esversion: 11, browser: true, devel: true, jquery: true, asi: true, laxbreak: true, expr: true, unused: "vars", undef: false, "-W069": true }, {});
+        return (JSHINT.errors || []).filter(e => e && e.line).slice(0, 200).map(e => ({ ...rangoDe(doc, e.line - 1, (e.character || 1) - 1),
+          severity: e.code && e.code[0] === "E" ? "error" : "warning", message: e.reason }));
+      }
+      function revisarJson(texto, doc) {
+        if (!texto.trim()) return [];
+        try { JSON.parse(texto); return []; } catch (err) {
+          const m = String(err.message), lc = m.match(/line (\d+) column (\d+)/), p = m.match(/position (\d+)/);
+          const pos = lc ? CodeMirror.Pos(+lc[1] - 1, +lc[2] - 1) : p ? doc.posFromIndex(+p[1]) : CodeMirror.Pos(doc.lastLine(), 0);
+          return [{ ...rangoDe(doc, pos.line, pos.ch), severity: "error", message: t("JSON inválido: {0}", { 0: m.replace(/^JSON\.parse: /, "") }) }];
+        }
+      }
+      function revisarIde(texto, listo, _opciones, cm) {
+        const est = ide, ruta = est && est.activo, doc = cm.getDoc(), generacion = doc.changeGeneration();
+        const terminar = lista => {
+          if (!est || est.docs.get(ruta) !== doc || !doc.isClean(generacion)) return;   // el texto cambió: ya viene otra revisión
+          est.problemas = est.problemas || new Map(); est.problemas.set(ruta, lista);
+          listo(lista);
+          if (ide === est) pintarRodapeIde();
+        };
+        if (!ruta || est.docs.get(ruta) !== doc || texto.length > 300000) { terminar([]); return; }
+        const e = ext(ruta);
+        const p = e === "py" ? revisarPy(texto, doc) : e === "js" ? revisarJs(texto, doc) : e === "json" ? Promise.resolve(revisarJson(texto, doc)) : Promise.resolve([]);
+        p.then(terminar, () => terminar([]));
+      }
+      function problemasIde() { return ((ide && ide.problemas && ide.problemas.get(ide.activo)) || []).slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from)); }
+      function irAProblemaIde(dir = 1) {
+        if (!ide || !ide.cm || $("#ideEditor").hidden) return;
+        const ps = problemasIde();
+        if (!ps.length) { estadoIde(t("Nenhum problema neste arquivo.")); return; }
+        const c = ide.cm.getCursor();
+        let i = dir > 0 ? ps.findIndex(p => CodeMirror.cmpPos(p.from, c) > 0) : ps.findLastIndex(p => CodeMirror.cmpPos(p.from, c) < 0);
+        if (i < 0) i = dir > 0 ? 0 : ps.length - 1;
+        ide.cm.setSelection(ps[i].from, ps[i].to); ide.cm.scrollIntoView({ from: ps[i].from, to: ps[i].to }, 100); ide.cm.focus();
+        estadoIde(`${i + 1}/${ps.length}: ${ps[i].message}`);
+      }
+
+      // -- formatear (Shift+Alt+F): Python con autopep8, web con Prettier, JSON con la sangría que ya tenía --
+      // sangría del archivo: 4 si hay líneas con 4 espacios y ninguna con 2 (así queda como lo guardó json.dump(indent=4)); si no, 2
+      const sangriaDe = texto => /^\t/m.test(texto) ? "\t" : /^ {4}\S/m.test(texto) && !/^ {2}\S/m.test(texto) ? 4 : 2;
+      async function formatearIde() {
+        const est = ide; if (!est || !est.cm) return;
+        const ruta = est.activo, a = est.archivos.find(x => x.ruta === ruta); if (!a || a.binario) return;
+        const doc = est.docs.get(ruta) || docDe(ruta), original = doc.getValue(), e = ext(ruta);
+        const avisar = msg => { if (ide === est) estadoIde(msg); };
+        let nuevo;
+        try {
+          if (e === "json") nuevo = JSON.stringify(JSON.parse(original), null, sangriaDe(original)) + "\n";
+          else if (e === "py") { avisar(t("Formatando…")); nuevo = await llamarAyudantePy("formatear", original); }
+          else if (["js", "html", "htm", "css"].includes(e)) {
+            avisar(t("Formatando…")); await cargarBiblioteca("prettier");
+            nuevo = await prettier.format(original, { parser: e === "js" ? "babel" : e === "css" ? "css" : "html", plugins: Object.values(prettierPlugins), printWidth: 110,
+              ...(sangriaDe(original) === "\t" ? { useTabs: true } : { tabWidth: sangriaDe(original) }) });
+          }
+          else { avisar(t("Não sei formatar arquivos .{ext}.", { ext: e })); return; }
+        } catch (err) {
+          avisar(/SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message)) ? t("O formatador não carregou (sem conexão?).") : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+          return;
+        }
+        if (doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
+        if (nuevo === original) { avisar(t("✓ Já estava formatado")); return; }
+        const cursor = doc.getCursor();
+        doc.replaceRange(nuevo, CodeMirror.Pos(doc.firstLine(), 0), CodeMirror.Pos(doc.lastLine()), "+formatear");   // Ctrl+Z deshace
+        doc.setCursor(Math.min(cursor.line, doc.lastLine()), cursor.ch);
+        avisar(t("✓ Formatado (Ctrl+Z desfaz)"));
+      }
+
+      // -- buscar y reemplazar dentro del archivo (Ctrl+F / Ctrl+H) --
+      const busqueda = { abierta: false, texto: "", mayus: false, palabra: false, regex: false, res: [], actual: -1, marcas: [], marcaActual: null, reloj: null };
+      function regexBusquedaIde() {
+        const q = busqueda.texto; if (!q) return null;
+        let fuente = busqueda.regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // palabra entera: \b no entiende acentos (café, ação), por eso los límites son letras/números Unicode
+        if (busqueda.palabra) fuente = "(?<![\\p{L}\\p{N}_])(?:" + fuente + ")(?![\\p{L}\\p{N}_])";
+        try { return new RegExp(fuente, "gm" + (busqueda.mayus ? "" : "i") + (busqueda.palabra ? "u" : "")); } catch (_) { return false; }
+      }
+      function coincidenciasIde(doc, re, limite) {
+        const res = [], texto = doc.getValue(); let m;
+        while ((m = re.exec(texto)) && res.length < limite) {
+          if (!m[0].length) { re.lastIndex += 1; continue; }
+          res.push({ desde: doc.posFromIndex(m.index), hasta: doc.posFromIndex(m.index + m[0].length), m: [...m] });
+        }
+        return res;
+      }
+      function limpiarMarcasBusquedaIde() {
+        for (const m of busqueda.marcas) m.clear();
+        if (busqueda.marcaActual) busqueda.marcaActual.clear();
+        busqueda.marcas = []; busqueda.marcaActual = null; busqueda.res = []; busqueda.actual = -1;
+      }
+      function actualizarBusquedaIde(mover) {
+        limpiarMarcasBusquedaIde();
+        const cm = ide && ide.cm, campo = $("#ideBuscarTexto"); if (!cm || !campo || !busqueda.abierta) return;
+        const re = regexBusquedaIde();
+        campo.classList.toggle("invalido", re === false);
+        if (re) {
+          const doc = cm.getDoc();
+          busqueda.res = coincidenciasIde(doc, re, 5000);
+          cm.operation(() => { for (const r of busqueda.res.slice(0, 2000)) busqueda.marcas.push(doc.markText(r.desde, r.hasta, { className: "ide-coincidencia" })); });
+          const c = doc.getCursor("from"), i = busqueda.res.findIndex(r => CodeMirror.cmpPos(r.desde, c) >= 0);
+          busqueda.actual = busqueda.res.length ? (i < 0 ? 0 : i) : -1;
+        }
+        if (mover && busqueda.actual >= 0) irACoincidenciaIde(busqueda.actual); else marcarActualIde();
+      }
+      function marcarActualIde() {
+        if (busqueda.marcaActual) { busqueda.marcaActual.clear(); busqueda.marcaActual = null; }
+        const r = busqueda.res[busqueda.actual], cuenta = $("#ideBuscarCuenta");
+        if (r && ide && ide.cm) busqueda.marcaActual = ide.cm.getDoc().markText(r.desde, r.hasta, { className: "ide-coincidencia-actual" });
+        if (!cuenta) return;
+        const re = regexBusquedaIde();
+        cuenta.textContent = re === false ? t("Regex inválida") : !busqueda.texto ? "" : !busqueda.res.length ? t("Nenhum resultado")
+          : t("{i} de {n}", { i: busqueda.actual + 1, n: busqueda.res.length + (busqueda.res.length >= 5000 ? "+" : "") });
+        cuenta.classList.toggle("nada", !!busqueda.texto && !busqueda.res.length);
+      }
+      function irACoincidenciaIde(i) {
+        const r = busqueda.res[i]; if (!r || !ide || !ide.cm) return;
+        busqueda.actual = i;
+        ide.cm.setSelection(r.desde, r.hasta);
+        ide.cm.scrollIntoView({ from: r.desde, to: r.hasta }, 80);
+        marcarActualIde();
+      }
+      function siguienteCoincidenciaIde(dir) {
+        if (!busqueda.abierta) { abrirBusquedaIde(false); return; }
+        const n = busqueda.res.length; if (!n) return;
+        const doc = ide.cm.getDoc(), sel = doc.getCursor(dir > 0 ? "to" : "from");
+        let i = dir > 0 ? busqueda.res.findIndex(r => CodeMirror.cmpPos(r.desde, sel) >= 0) : busqueda.res.findLastIndex(r => CodeMirror.cmpPos(r.hasta, sel) <= 0);
+        if (i < 0) i = dir > 0 ? 0 : n - 1;
+        irACoincidenciaIde(i);
+      }
+      function textoReemplazoIde(r) {
+        const v = $("#ideReemplazarTexto").value;
+        if (!busqueda.regex) return v;
+        return v.replace(/\$(\$|&|\d{1,2})/g, (x, k) => {
+          if (k === "$") return "$";
+          if (k === "&") return r.m[0];
+          if (k.length === 2 && +k >= r.m.length) return (r.m[+k[0]] ?? "") + k[1];
+          return r.m[+k] ?? "";
+        });
+      }
+      function reemplazarIde() {
+        const r = busqueda.res[busqueda.actual]; if (!r) return;
+        const doc = ide.cm.getDoc();
+        const seleccionado = CodeMirror.cmpPos(doc.getCursor("from"), r.desde) === 0 && CodeMirror.cmpPos(doc.getCursor("to"), r.hasta) === 0;
+        if (!seleccionado) { irACoincidenciaIde(busqueda.actual); return; }   // primero muestra cuál va a cambiar
+        doc.replaceRange(textoReemplazoIde(r), r.desde, r.hasta, "+buscar");
+        actualizarBusquedaIde(true);
+      }
+      function reemplazarTodoIde() {
+        const re = regexBusquedaIde(); if (!re || !busqueda.res.length) return;
+        const doc = ide.cm.getDoc(), res = coincidenciasIde(doc, re, Infinity);   // todas, sin el tope de 5000 de la lista
+        ide.cm.operation(() => { for (let i = res.length - 1; i >= 0; i--) doc.replaceRange(textoReemplazoIde(res[i]), res[i].desde, res[i].hasta, "+buscar"); });   // un solo Ctrl+Z
+        actualizarBusquedaIde(false);
+        estadoIde(t("{n} substituição(ões) · Ctrl+Z desfaz", { n: res.length }));
+      }
+      function abrirBusquedaIde(reemplazar) {
+        if (!ide || !ide.cm || $("#ideEditor").hidden || !$("#ideBuscar")) return;
+        $("#ideBuscar").hidden = false; busqueda.abierta = true;
+        if (reemplazar) mostrarReemplazoIde(true);
+        const sel = ide.cm.getSelection();
+        if (sel && !sel.includes("\n") && sel.length < 200) { busqueda.texto = busqueda.regex ? sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : sel; }
+        const campo = $("#ideBuscarTexto"); campo.value = busqueda.texto;
+        if (reemplazar && busqueda.texto) $("#ideReemplazarTexto").focus(); else { campo.focus(); campo.select(); }
+        actualizarBusquedaIde(false);
+      }
+      function cerrarBusquedaIde(enfocar = true) {
+        clearTimeout(busqueda.reloj); limpiarMarcasBusquedaIde(); busqueda.abierta = false;
+        if ($("#ideBuscar")) $("#ideBuscar").hidden = true;
+        if (enfocar && ide && ide.cm) ide.cm.focus();
+      }
+      function mostrarReemplazoIde(ver) {
+        $("#ideReemplazarFila").hidden = !ver;
+        $("#ideBuscarExpandir").setAttribute("aria-expanded", String(ver));
+        $("#ideBuscarExpandir").textContent = ver ? "⌄" : "›";
+      }
+      function conectarBusquedaIde() {
+        busqueda.abierta = false; busqueda.marcas = []; busqueda.marcaActual = null; busqueda.res = [];
+        const campo = $("#ideBuscarTexto"), reemplazo = $("#ideReemplazarTexto");
+        const opcion = (id, clave) => { const b = $(id); b.setAttribute("aria-pressed", String(busqueda[clave])); b.onclick = () => { busqueda[clave] = !busqueda[clave]; b.setAttribute("aria-pressed", String(busqueda[clave])); actualizarBusquedaIde(true); }; };
+        opcion("#ideBuscarMay", "mayus"); opcion("#ideBuscarPalabra", "palabra"); opcion("#ideBuscarRegex", "regex");
+        campo.oninput = () => { busqueda.texto = campo.value; actualizarBusquedaIde(true); };
+        const teclas = ev => {
+          const k = ev.key.toLowerCase();
+          if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cerrarBusquedaIde(); }
+          else if (ev.altKey && ["c", "w", "r"].includes(k)) { ev.preventDefault(); $({ c: "#ideBuscarMay", w: "#ideBuscarPalabra", r: "#ideBuscarRegex" }[k]).click(); }
+          else if ((ev.ctrlKey || ev.metaKey) && k === "f") { ev.preventDefault(); campo.focus(); campo.select(); }
+          else if ((ev.ctrlKey || ev.metaKey) && k === "h") { ev.preventDefault(); mostrarReemplazoIde(true); reemplazo.focus(); }
+          else if (ev.key === "F3") { ev.preventDefault(); siguienteCoincidenciaIde(ev.shiftKey ? -1 : 1); }
+          else return false;
+          return true;
+        };
+        $("#ideBuscar").onkeydown = teclas;   // en toda la barra (campos y botones): Esc la cierra sin salir de pantalla completa
+        campo.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); siguienteCoincidenciaIde(ev.shiftKey ? -1 : 1); } };
+        reemplazo.onkeydown = ev => {
+          if (ev.key === "Enter") { ev.preventDefault(); (ev.ctrlKey && ev.altKey) || ev.metaKey ? reemplazarTodoIde() : reemplazarIde(); }
+        };
+        $("#ideBuscarSig").onclick = () => siguienteCoincidenciaIde(1);
+        $("#ideBuscarAnt").onclick = () => siguienteCoincidenciaIde(-1);
+        $("#ideBuscarCerrar").onclick = () => cerrarBusquedaIde();
+        $("#ideBuscarExpandir").onclick = () => mostrarReemplazoIde($("#ideReemplazarFila").hidden);
+        $("#ideReemplazarUno").onclick = reemplazarIde;
+        $("#ideReemplazarTodo").onclick = reemplazarTodoIde;
+      }
+      // las teclas del mapa "sublime" llaman a estos comandos; fuera del editor de proyectos siguen como antes
+      const comandoIde = fn => cm => (ide && cm === ide.cm ? fn(cm) : CodeMirror.Pass);
+      CodeMirror.commands.find = comandoIde(() => abrirBusquedaIde(false));
+      CodeMirror.commands.replace = comandoIde(() => abrirBusquedaIde(true));
+      CodeMirror.commands.findNext = comandoIde(() => siguienteCoincidenciaIde(1));
+      CodeMirror.commands.findPrev = comandoIde(() => siguienteCoincidenciaIde(-1));
+      CodeMirror.commands.jumpToLine = comandoIde(cm => {
+        const v = prompt(t("Ir para a linha (1 a {n}):", { n: cm.lineCount() }), String(cm.getCursor().line + 1));
+        const n = parseInt(v, 10); if (n > 0 && ide.activo) irALineaIde(ide.activo, n);
+      });
+
+      // -- barra de estado (abajo del editor) --
+      const NOMBRE_LENGUAJE = { py: "Python", js: "JavaScript", json: "JSON", html: "HTML", htm: "HTML", css: "CSS", sql: "SQL", md: "Markdown", txt: "Texto", csv: "CSV", xml: "XML", svg: "SVG" };
+      function pintarRodapeIde() {
+        if (!ide || !$("#ideRodape")) return;
+        const a = ide.archivos.find(x => x.ruta === ide.activo), editable = !!(a && !a.binario && ide.cm);
+        const ps = problemasIde(), errores = ps.filter(p => p.severity === "error").length, avisos = ps.length - errores;
+        const b = $("#ideProblemas");
+        b.textContent = `⊗ ${errores}  ⚠ ${avisos}`;
+        b.classList.toggle("con-errores", errores > 0); b.classList.toggle("con-avisos", !errores && avisos > 0);
+        let posicion = "", msg = "";
+        if (editable) {
+          const c = ide.cm.getCursor(), sel = ide.cm.getSelections().reduce((n, s) => n + s.length, 0), cursores = ide.cm.listSelections().length;
+          posicion = t("Ln {l}, Col {c}", { l: c.line + 1, c: c.ch + 1 }) + (sel ? " " + t("({n} selecionados)", { n: sel }) : "") + (cursores > 1 ? " · " + t("{n} cursores", { n: cursores }) : "");
+          const p = ps.find(p => p.from.line === c.line);
+          msg = p ? p.message : "";
+        }
+        $("#ideIrLinea").textContent = posicion; $("#ideIrLinea").hidden = !editable;
+        $("#ideProblemaMsg").textContent = msg; $("#ideProblemaMsg").title = msg;
+        $("#ideLenguaje").textContent = editable ? (NOMBRE_LENGUAJE[ext(a.ruta)] || ext(a.ruta).toUpperCase() || t("Texto")) : "";
+        $("#ideFormatear").hidden = !editable || !["py", "js", "json", "html", "htm", "css"].includes(ext(a.ruta));
+        $("#ideAjuste").setAttribute("aria-pressed", String(!!ide.cm.getOption("lineWrapping")));
+      }
+      function alCambiarDocIde() {   // llamado después de cada swapDoc
+        if (!ide || !ide.cm) return;
+        if (ide.cm.state.lint) ide.cm.performLint();
+        if (busqueda.abierta) actualizarBusquedaIde(false);
+        pintarRodapeIde();
+      }
+      function conectarEditorIde() {
+        const cm = ide.cm;
+        cm.on("cursorActivity", pintarRodapeIde);
+        cm.on("changes", () => { if (!busqueda.abierta) return; clearTimeout(busqueda.reloj); busqueda.reloj = setTimeout(() => actualizarBusquedaIde(false), 150); });
+        conectarBusquedaIde();
+        $("#ideProblemas").onclick = () => irAProblemaIde(1);
+        $("#ideIrLinea").onclick = () => CodeMirror.commands.jumpToLine(cm);
+        $("#ideFormatear").onclick = formatearIde;
+        $("#ideAjuste").onclick = () => alternarAjusteIde();
+        $("#ideAtajos").onclick = () => { const p = $("#ideAtajosPanel"); p.hidden = !p.hidden; $("#ideAtajos").setAttribute("aria-expanded", String(!p.hidden)); };
+        $("#ideAtajosCerrar").onclick = () => { $("#ideAtajosPanel").hidden = true; $("#ideAtajos").setAttribute("aria-expanded", "false"); cm.focus(); };
+        pintarRodapeIde();
+      }
+      function alternarAjusteIde() {
+        const v = !ide.cm.getOption("lineWrapping");
+        ide.cm.setOption("lineWrapping", v);
+        try { localStorage.setItem("ideAjuste", v ? "1" : "0"); } catch (_) {}
+        pintarRodapeIde();
+      }
+      const ajusteGuardado = () => { try { return localStorage.getItem("ideAjuste") === "1"; } catch (_) { return false; } };
+      function plegadoIde(cm, pos) {   // Python por sangría, HTML por etiquetas, el resto por llaves
+        const e = ide && ide.activo ? ext(ide.activo) : "";
+        const f = e === "py" ? CodeMirror.fold.indent : /^(html?|xml|svg)$/.test(e) ? CodeMirror.fold.combine(CodeMirror.fold.xml, CodeMirror.fold.brace) : CodeMirror.fold.brace;
+        return f(cm, pos);
+      }
+      const ATAJOS_IDE = [
+        ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
+        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
+        ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
+        ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear o arquivo"],
+        ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
+        ["Ctrl+Espaço", "Pedir sugestão da IA"], ["Esc", "Fechar a busca / sair da tela cheia"]
+      ];
+      const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos do editor")}">
+          <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
+          <dl>${ATAJOS_IDE.map(([k, d]) => `<dt><kbd>${escaparHtml(t(k))}</kbd></dt><dd>${t(d)}</dd>`).join("")}</dl>
+          <p class="muted" style="font-size:12px;margin:8px 0 0">${t("Arraste arquivos ou pastas do seu computador para dentro do editor para adicioná-los ao projeto.")}</p>
+        </div>`;
+
+      // -- arrastrar: archivos y carpetas del PC al proyecto; mover archivos entre carpetas del árbol --
+      async function archivosDeArrastreIde(dt) {
+        const entradas = [...(dt.items || [])].map(i => i.kind === "file" && i.webkitGetAsEntry ? i.webkitGetAsEntry() : null).filter(Boolean);   // hay que pedirlas antes de cualquier await
+        const res = [];
+        res.omitidos = 0;   // pasan del límite de 300 o no se pudieron leer
+        if (!entradas.length) { res.push(...[...(dt.files || [])].map(f => ({ archivo: f, ruta: f.name }))); return res; }
+        const leer = async (entrada, base) => {
+          try {
+            if (entrada.isFile) {
+              if (res.length >= 300) { res.omitidos++; return; }
+              res.push({ archivo: await new Promise((ok, mal) => entrada.file(ok, mal)), ruta: base + entrada.name });
+            } else if (entrada.isDirectory) {
+              if (/^(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode)$/.test(entrada.name)) return;
+              const lector = entrada.createReader(); let lote;
+              do { lote = await new Promise((ok, mal) => lector.readEntries(ok, mal)); for (const e of lote) await leer(e, base + entrada.name + "/"); } while (lote.length);
+            }
+          } catch (_) { res.omitidos++; }
+        };
+        for (const e of entradas) await leer(e, "");
+        return res;
+      }
+      function conectarArrastreIde() {
+        const raiz = $("#ide"), arbol = $("#ideArbol");
+        const tieneArchivos = ev => [...(ev.dataTransfer && ev.dataTransfer.types || [])].includes("Files");
+        const carpetaBajo = ev => { const d = ev.target.closest && ev.target.closest("details[data-carpeta]"); return d && arbol.contains(d) ? d.dataset.carpeta : ""; };
+        const marcarDestino = ev => {
+          arbol.querySelectorAll(".destino").forEach(x => x.classList.remove("destino"));
+          if (!arbol.contains(ev.target)) return;
+          const d = ev.target.closest("details[data-carpeta]");
+          (d ? d.querySelector(":scope > summary") : arbol).classList.add("destino");
+        };
+        const limpiar = () => { raiz.classList.remove("soltando"); arbol.querySelectorAll(".destino").forEach(x => x.classList.remove("destino")); };
+        raiz.addEventListener("dragover", ev => {
+          const tipos = [...(ev.dataTransfer.types || [])], mover = tipos.includes("application/x-ide-ruta");
+          if (!tieneArchivos(ev) && !mover) return;
+          if (mover && !arbol.contains(ev.target)) return;
+          ev.preventDefault(); ev.stopPropagation();
+          ev.dataTransfer.dropEffect = mover ? "move" : "copy";
+          if (!mover) raiz.classList.add("soltando");
+          marcarDestino(ev);
+        }, true);
+        raiz.addEventListener("dragleave", ev => { if (!ev.relatedTarget || !raiz.contains(ev.relatedTarget)) limpiar(); });
+        raiz.addEventListener("drop", async ev => {
+          const ruta = ev.dataTransfer.getData("application/x-ide-ruta"), carpeta = carpetaBajo(ev);
+          if (ruta) { if (!arbol.contains(ev.target)) return; ev.preventDefault(); ev.stopPropagation(); limpiar(); moverAIde(ruta, carpeta); return; }
+          if (!tieneArchivos(ev)) return;
+          ev.preventDefault(); ev.stopPropagation(); limpiar();   // sin esto el editor pegaría el texto del archivo
+          const est = ide, lista = await archivosDeArrastreIde(ev.dataTransfer);
+          if (ide !== est) return;
+          await subirArchivosIde(lista, carpeta);
+          if (lista.omitidos && ide === est) estadoIde(t("{n} arquivo(s) adicionado(s); {m} ficaram de fora (limite de 300 ou não deu para ler).", { n: lista.length, m: lista.omitidos }));
+        }, true);
+        raiz.addEventListener("dragend", limpiar);
+      }
+
       // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
       const altoEditorPorDefecto = () => (matchMedia("(max-width:850px)").matches ? 360 : 440);
       function espacioLibreIde() {   // alto disponible para editor + panel en pantalla completa
         const barra = $(".ide-barra"), pest = $("#idePestanas"), cab = $(".ide-panel-barra");
-        return innerHeight - (barra ? barra.offsetHeight : 50) - (pest ? pest.offsetHeight : 36) - (cab ? cab.offsetHeight : 30) - 40;
+        const rodape = $("#ideRodape");
+        return innerHeight - (barra ? barra.offsetHeight : 50) - (pest ? pest.offsetHeight : 36) - (cab ? cab.offsetHeight : 30) - (rodape ? rodape.offsetHeight : 22) - 40;
       }
       function ajustarAlturasIde() {
         const raiz = $("#ide"); if (!raiz || !ide) return;
