@@ -239,6 +239,18 @@
     .ide-prob:hover, .ide-prob:focus { background:var(--surface-2); }
     .ide-prob-icono { margin-right:6px; }
     .ide-problemas-vacio { padding:8px 12px; margin:0; }
+    /* buscar en mis ejercicios */
+    .ide-biblio { border-top:1px solid var(--line); padding:2px 0 8px; }
+    .ide-buscador-biblio { position:static; border-bottom:0; padding-top:0; }
+    .ide-biblio-nota { font-size:12px; padding:2px 10px; margin:0; }
+    .ide-biblio-ej > summary { padding:4px 10px; cursor:pointer; font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ide-biblio-acciones { display:flex; gap:4px; padding:0 10px 4px; flex-wrap:wrap; }
+    .ide-biblio-btn { font-size:11px; padding:2px 8px; border-radius:999px; background:var(--surface-2); color:var(--text); margin:0; }
+    .ide-biblio-fila { display:flex; align-items:center; }
+    .ide-biblio-fila .ide-resultado { flex:1; min-width:0; }
+    .ide-externo-titulo { font-size:12px; font-weight:600; color:var(--primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40%; }
+    .ide-externo-titulo[hidden], .ide-derecho-barra button[hidden] { display:none; }
+    .CodeMirror .ide-linea-externo { background:rgba(255,200,0,.18); }
     .ide-comando { color:var(--muted); }
     .ide-terminal-eco { color:var(--primary); font-weight:600; }
     .ide-terminal-info { color:var(--muted); }
@@ -346,9 +358,25 @@ self.leerLineaEnVivo = () => {
   if (Atomics.load(control, 0) === 2) return null;   // Ctrl+D: fin de la entrada
   return new TextDecoder().decode(datos.slice(0, Atomics.load(control, 1)));
 };
+// red (requests.post a Ollama...): la página hace el fetch y responde en canalRed; sin página aislada, XHR síncrono desde aquí
+self.pedirRed = (url, metodo, cabeceras, cuerpo, segundos) => {
+  if (!self.canalRed) {
+    try {
+      const x = new XMLHttpRequest(); x.open(metodo, url, false);
+      const c = JSON.parse(cabeceras || "{}"); for (const k in c) { try { x.setRequestHeader(k, c[k]); } catch (_) {} }
+      x.send(cuerpo == null ? null : String(cuerpo));
+      return JSON.stringify({ status: x.status, url: x.responseURL || url, cuerpo: x.responseText, cabeceras: {} });
+    } catch (_) { return JSON.stringify({ error: "Não consegui conectar com " + url }); }
+  }
+  const control = new Int32Array(self.canalRed, 0, 2), datos = new Uint8Array(self.canalRed, 8);
+  Atomics.store(control, 0, 0);
+  self.postMessage({ id: idActual, evento: "red", url: String(url), metodo: String(metodo), cabeceras: JSON.parse(cabeceras || "{}"), cuerpo: cuerpo == null ? null : String(cuerpo), segundos: Number(segundos) });
+  Atomics.wait(control, 0, 0);                       // se despierta cuando llega la respuesta
+  return new TextDecoder().decode(datos.slice(0, Atomics.load(control, 1)));
+};
 self.onmessage = async (e) => {
   const m = e.data;
-  if (m.type === "canal") { self.canalEntrada = m.sab; return; }
+  if (m.type === "canal") { self.canalEntrada = m.sab; self.canalRed = m.red || null; return; }
   idActual = m.id;
   try {
     if (!py) py = await loadPyodide();
@@ -561,6 +589,96 @@ def _listar_archivos():
             except UnicodeDecodeError: lista.append({"ruta": rel, "contenido": base64.b64encode(b).decode("ascii"), "binario": True})
     return lista
 json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _listar_archivos(), "servidor": _info_servidor})
+  </script>
+  <script type="text/plain" id="pyRed">
+# requests en el navegador: aquí no hay sockets, así que la página hace la petición (fetch) y el Python espera la respuesta.
+# Sirve para la IA local: requests.post("http://localhost:11434/api/generate", json={...}).json()["response"]
+import sys as _sys, types as _types, json as _json_red
+
+def _crear_requests():
+    import js
+    from urllib.parse import urlencode
+    m = _types.ModuleType("requests")
+
+    class RequestException(IOError):
+        def __init__(self, *a, response=None, **k):
+            super().__init__(*a)
+            self.response = response
+    class ConnectionError(RequestException): pass
+    class HTTPError(RequestException): pass
+    class Timeout(RequestException): pass
+    class JSONDecodeError(RequestException, ValueError): pass
+
+    class Response:
+        def __init__(self, url, estado, texto, cabeceras):
+            self.url, self.status_code, self.text, self.headers = url, estado, texto, cabeceras
+            self.content = texto.encode("utf-8"); self.encoding = "utf-8"; self.reason = ""
+            self.ok = 200 <= estado < 400
+        def json(self, **k):
+            try:
+                return _json_red.loads(self.text, **k)
+            except ValueError as e:
+                raise JSONDecodeError(str(e), response=self)
+        def raise_for_status(self):
+            if not self.ok:
+                raise HTTPError(f"{self.status_code} Error: {self.url}", response=self)
+        def iter_lines(self, decode_unicode=False, **k):
+            for linea in self.text.splitlines():
+                yield linea if decode_unicode else linea.encode("utf-8")
+        def close(self): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def __bool__(self): return self.ok
+        def __repr__(self): return f"<Response [{self.status_code}]>"
+
+    def request(method, url, params=None, data=None, json=None, headers=None, timeout=None, **k):
+        url = str(url)
+        if params:
+            url += ("&" if "?" in url else "?") + urlencode(params, doseq=True)
+        cab = {str(a): str(b) for a, b in dict(headers or {}).items()}
+        cuerpo = None
+        if json is not None:
+            cuerpo = _json_red.dumps(json); cab.setdefault("Content-Type", "application/json")
+        elif isinstance(data, (dict, list, tuple)):
+            cuerpo = urlencode(data, doseq=True); cab.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        elif data is not None:
+            cuerpo = data.decode("utf-8") if isinstance(data, bytes) else str(data)
+        if isinstance(timeout, (tuple, list)):
+            timeout = timeout[-1]
+        segundos = float(timeout) if isinstance(timeout, (int, float)) and timeout > 0 else 600.0
+        r = _json_red.loads(js.pedirRed(url, str(method).upper(), _json_red.dumps(cab), cuerpo, segundos))
+        if r.get("error"):
+            raise (Timeout if r.get("tiempo") else ConnectionError)(r["error"])
+        return Response(r.get("url") or url, int(r.get("status", 0)), r.get("cuerpo", ""), r.get("cabeceras") or {})
+
+    def _metodo(nombre):
+        return lambda url, **k: request(nombre, url, **k)
+    for _n in ("get", "post", "put", "patch", "delete", "head", "options"):
+        setattr(m, _n, _metodo(_n))
+
+    class Session:
+        def __init__(self): self.headers = {}
+        def request(self, method, url, **k):
+            k["headers"] = {**self.headers, **(k.get("headers") or {})}
+            return request(method, url, **k)
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def close(self): pass
+    for _n in ("get", "post", "put", "patch", "delete", "head", "options"):
+        setattr(Session, _n, (lambda nombre: lambda self, url, **k: self.request(nombre, url, **k))(_n))
+
+    exc = _types.ModuleType("requests.exceptions")
+    for c in (RequestException, ConnectionError, HTTPError, Timeout, JSONDecodeError):
+        setattr(m, c.__name__, c); setattr(exc, c.__name__, c)
+    m.request, m.Response, m.Session, m.exceptions = request, Response, Session, exc
+    m.codes = _types.SimpleNamespace(ok=200)
+    _sys.modules["requests"] = m
+    _sys.modules["requests.exceptions"] = exc
+
+try:
+    _crear_requests()
+except Exception:
+    pass
   </script>
   <script type="text/plain" id="pyPeticion">
 import json, os, sys, io, base64, html, traceback, datetime
@@ -1215,6 +1333,43 @@ json.dumps(_resultado)
         Atomics.notify(control, 0);
         if (eventosEjecucion) eventosEjecucion.rearmar();
       }
+      // ---- Red para el Python del navegador: requests.post("http://localhost:11434/...") (Ollama) lo hace la página con fetch ----
+      // el worker espera la respuesta en canalRed (SharedArrayBuffer); mientras tanto el límite de tiempo de la ejecución queda en pausa
+      const TAM_RED = 4 * 1024 * 1024;
+      let canalRed = null, limiteEjecucion = null;
+      function responderRed(canal, obj) {
+        if (!canal) return;
+        const control = new Int32Array(canal, 0, 2), datos = new Uint8Array(canal, 8);
+        let b = new TextEncoder().encode(JSON.stringify(obj));
+        if (b.length > datos.length) b = new TextEncoder().encode(JSON.stringify({ error: t("A resposta passou de 4 MB.") }));
+        datos.set(b); Atomics.store(control, 1, b.length); Atomics.store(control, 0, 1); Atomics.notify(control, 0);
+      }
+      async function atenderRedIde(m) {
+        const canal = canalRed, pausa = limiteEjecucion; let destino = null;
+        if (pausa) pausa.pausar();
+        try {
+          destino = new URL(String(m.url));
+          if (!/^https?:$/.test(destino.protocol)) throw new Error(t("Só dá para chamar endereços http:// ou https://."));
+          if (destino.origin === location.origin) throw new Error(t("O seu código não pode chamar o próprio site do treino."));
+          if (ide) estadoIde(t("⏳ Esperando resposta de {host}…", { host: destino.host }));
+          const metodo = String(m.metodo || "GET").toUpperCase(), control = new AbortController();
+          const reloj = setTimeout(() => control.abort(), Math.min(Math.max(Number(m.segundos) || 600, 1), 1800) * 1000);
+          try {
+            const r = await fetch(destino.href, { method: metodo, headers: m.cabeceras || {}, body: metodo === "GET" || metodo === "HEAD" || m.cuerpo == null ? undefined : String(m.cuerpo),
+              credentials: "omit", mode: "cors", cache: "no-store", referrerPolicy: "no-referrer", signal: control.signal });
+            responderRed(canal, { status: r.status, url: r.url, cuerpo: await r.text(), cabeceras: Object.fromEntries(r.headers) });
+          } finally { clearTimeout(reloj); }
+          if (ide) estadoIde(t("✓ {host} respondeu", { host: destino.host }));
+        } catch (err) {
+          const tiempo = !!(err && err.name === "AbortError"), local = !!destino && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(destino.hostname);
+          const msg = tiempo ? t("Tempo esgotado esperando {host}.", { host: destino.host })
+            : local && err instanceof TypeError ? t("Não consegui falar com {host}. Se é o Ollama: 1) ele está aberto? 2) este site está liberado em OLLAMA_ORIGINS? 3) se o navegador perguntou sobre acessar a rede local, clique em Permitir.", { host: destino.host })
+            : (err && err.message) || t("Erro de rede.");
+          responderRed(canal, { error: msg, tiempo });
+          if (ide) estadoIde(msg);
+        } finally { if (pausa && limiteEjecucion === pausa) pausa.reanudar(); }
+      }
+
       function crearWorker() {
         if(trabajador) trabajador.terminate();
         pythonListo=false; cargandoPython=null;
@@ -1222,6 +1377,7 @@ json.dumps(_resultado)
         solicitudesPendientes.clear();
         trabajador=new Worker(URL.createObjectURL(new Blob([$("#workerSrc").textContent],{type:"text/javascript"})));
         trabajador.onmessage=e=>{
+          if(e.data&&e.data.evento==="red"){ atenderRedIde(e.data); return; }   // requests.post del Python (IA local)
           if(e.data&&e.data.evento){   // terminal en vivo
             const ev=eventosEjecucion&&eventosEjecucion.id===e.data.id?eventosEjecucion:null;   // nada de mensajes de una ejecución anterior
             if(ev&&e.data.evento==="salida") ev.salida(e.data.texto);
@@ -1231,7 +1387,8 @@ json.dumps(_resultado)
           const q=solicitudesPendientes.get(e.data.id);if(q){solicitudesPendientes.delete(e.data.id);q.resolve(e.data);}
         };
         canalEntrada=TERMINAL_EN_VIVO?new SharedArrayBuffer(8+65536):null;
-        if(canalEntrada) trabajador.postMessage({type:"canal",sab:canalEntrada});
+        canalRed=TERMINAL_EN_VIVO?new SharedArrayBuffer(8+TAM_RED):null;
+        if(canalEntrada) trabajador.postMessage({type:"canal",sab:canalEntrada,red:canalRed});
         trabajador.onerror=e=>{for(const q of solicitudesPendientes.values()) q.resolve({ok:false,error:t("Falha no worker: ")+(e.message||t("erro desconhecido"))});solicitudesPendientes.clear();};
       }
       function llamar(msg) {
@@ -1486,7 +1643,7 @@ json.dumps(_resultado)
       }
 
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
-      const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + $("#" + id).textContent;
+      const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + (id === "pyExec" ? $("#pyRed").textContent + "\n" : "") + $("#" + id).textContent;
       async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado, vivo = null) {
         if (tipo !== "peticion" && tipo !== "parar" && servidorIde) await detenerServidorIde();   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
@@ -1497,9 +1654,12 @@ json.dumps(_resultado)
         const limite = tipo === "sql" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000;
         const armar = () => { clearTimeout(temporizador); temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, limite); };
         armar();
+        const pausa = { pausar: () => clearTimeout(temporizador), reanudar: () => { if (!excedio) armar(); } };   // mientras espera a la IA local
+        limiteEjecucion = pausa;
         if (vivo) { ejecucionInterrumpida = false; eventosEjecucion = { id: idSolicitud + 1, salida: vivo.alSalida, entrada: () => { clearTimeout(temporizador); vivo.alPedirEntrada(); }, rearmar: armar }; }
         const r = await llamar({ type: tipo, datos, ejecutor: fuentePython(idEjecutor) });
         clearTimeout(temporizador);
+        if (limiteEjecucion === pausa) limiteEjecucion = null;
         if (vivo) eventosEjecucion = null;
         if (elEstado) elEstado.textContent = "";
         if (vivo && ejecucionInterrumpida) { ejecucionInterrumpida = false; return { error: t("■ Execução interrompida."), interrumpido: true }; }
@@ -1536,6 +1696,7 @@ json.dumps(_resultado)
         const dir = ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/") + 1) : "";
         const datos = JSON.stringify({ archivos, dir }).replace(/</g, "\\u003c");
         return `<script>(() => {
+  ${ANCLAS_PREVIA}
   const enviar = (t, a) => { try { parent.postMessage({ __ex: 1, t, m: a.map(x => { try { return typeof x === "string" ? x : x instanceof Error ? String(x) : JSON.stringify(x, null, 1); } catch (_) { return String(x); } }).join(" ").slice(0, 5000) }, "*"); } catch (_) {} };
   ["log", "info", "warn", "error", "table"].forEach(k => { const o = console[k]; console[k] = (...a) => { enviar(k, a); o.apply(console, a); }; });
   addEventListener("error", ev => enviar("error", [ev.message + (ev.lineno ? " (línea " + ev.lineno + ")" : "")]));
@@ -1682,6 +1843,11 @@ json.dumps(_resultado)
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("🔍 Buscar arquivo ou texto… (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
+                <div class="ide-biblio">
+                  <div class="ide-busqueda-titulo">${t("📚 Meus exercícios")}</div>
+                  <div class="ide-buscador ide-buscador-biblio"><input class="ide-filtro" id="ideBiblioTexto" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar código nos meus exercícios…")}" aria-label="${t("Buscar código nos meus exercícios…")}"></div>
+                  <div id="ideBiblioRes" aria-live="polite"></div>
+                </div>
               </details>
               <div class="ide-centro">
                 <button class="ide-mini ide-max-editor" id="ideMaxEditor" aria-label="${t("Maximizar o editor")}">⤢</button>
@@ -1691,7 +1857,7 @@ json.dumps(_resultado)
                   <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                   <div class="ide-vista" id="ideVista" hidden></div>
                   <div class="ide-editor ide-editor-derecho" id="ideEditor2" hidden>
-                    <div class="ide-derecho-barra"><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">×</button></div>
+                    <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">⧉</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">×</button></div>
                     <textarea id="ideTexto2"></textarea>
                   </div>
                 </div>
@@ -1783,7 +1949,7 @@ json.dumps(_resultado)
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        conectarSugerenciasIde(ide.cm); conectarDivisionIde();
+        conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde();
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
         mostrarPanelIde(ide.panel || "terminal"); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
@@ -2197,7 +2363,8 @@ json.dumps(_resultado)
           listo(lista);
           pintarRodapeIde(); pintarProblemasIde();
         };
-        if (!ruta || !docVigenteIde(cm, ruta, doc) || texto.length > 300000) { terminar([]); return; }
+        if (!ruta) { listo([]); return; }   // archivo de otro ejercicio: no se revisa
+        if (!docVigenteIde(cm, ruta, doc) || texto.length > 300000) { terminar([]); return; }
         analizarIde(ruta, texto, doc).then(terminar, () => terminar([]));
       }
       function problemasIde() { return ((ide && ide.problemas && ide.problemas.get(ide.activo)) || []).slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from)); }
@@ -2622,7 +2789,7 @@ json.dumps(_resultado)
       function soltarDerechaIde(est = ide) {
         if (!est) return;
         if (est.doc2 && est.origen2) { try { est.origen2.unlinkDoc(est.doc2); } catch (_) {} }
-        est.doc2 = est.origen2 = null;
+        est.doc2 = est.origen2 = null; est.claveExterno = null;
         if (est.cm2) est.cm2.swapDoc(CodeMirror.Doc(""));
       }
       function crearEditorDerechoIde() {
@@ -2643,11 +2810,33 @@ json.dumps(_resultado)
         const caja = $("#ideEditor2"); if (!caja || !ide) return;
         const a = ide.derecha && ide.archivos.find(x => x.ruta === ide.derecha && !x.binario);
         if (!a) ide.derecha = null;
-        caja.hidden = !ide.derecha;
-        $("#ideDividir").setAttribute("aria-pressed", String(!!ide.derecha));
-        $(".ide-editores").classList.toggle("dividido", !!ide.derecha);
-        if (!ide.derecha) { soltarDerechaIde(); return; }
+        const x = ide.externo, visible = !!(ide.derecha || x);
+        caja.hidden = !visible;
+        $("#ideDividir").setAttribute("aria-pressed", String(visible));
+        $(".ide-editores").classList.toggle("dividido", visible);
+        $("#ideExternoTitulo").hidden = $("#ideExternoCopiar").hidden = $("#ideExternoAgregar").hidden = !x;
+        if (!visible) { soltarDerechaIde(); return; }
         if (!ide.cm2) crearEditorDerechoIde();
+        if (x) {   // archivo de otro ejercicio (buscado en "Meus exercícios"): solo lectura
+          const textos = comoLista(x.e.archivos).filter(y => !y.binario && rutaValida(y.ruta)), ax = textos.find(y => y.ruta === x.ruta);
+          if (!ax) { ide.externo = null; pintarDivisionIde(); return; }
+          const clave = x.e.id + "\u0000" + x.ruta;
+          if (ide.claveExterno !== clave) {
+            soltarDerechaIde();
+            ide.doc2 = CodeMirror.Doc(String(ax.contenido), modoCM(ax.ruta) || "text/plain"); ide.claveExterno = clave;
+            ide.cm2.swapDoc(ide.doc2);
+          }
+          ide.cm2.setOption("readOnly", true);
+          $("#ideExternoTitulo").textContent = "📚 " + (x.e.titulo || ""); $("#ideExternoTitulo").title = (x.e.titulo || "") + " · " + t("só leitura");
+          $("#ideArchivo2").innerHTML = textos.map(y => `<option value="${escaparHtml(y.ruta)}"${y.ruta === x.ruta ? " selected" : ""}>${escaparHtml(y.ruta)}</option>`).join("");
+          setTimeout(() => {
+            if (!ide || !ide.cm2 || ide.externo !== x) return;
+            ide.cm2.refresh();
+            if (x.linea) { const n = Math.min(x.linea - 1, ide.cm2.lineCount() - 1); ide.cm2.setCursor(n, 0); ide.cm2.addLineClass(n, "background", "ide-linea-externo"); ide.cm2.scrollIntoView({ line: n, ch: 0 }, 120); x.linea = 0; }
+          }, 0);
+          return;
+        }
+        ide.cm2.setOption("readOnly", false);
         const origen = docDe(ide.derecha);
         if (ide.origen2 !== origen) {   // otro archivo, o el original se volvió a crear (renombrar/mover)
           soltarDerechaIde();
@@ -2661,11 +2850,11 @@ json.dumps(_resultado)
       }
       function alternarDivisionIde(ruta) {
         if (!ide) return;
-        if (ide.derecha && ruta == null) { ide.derecha = null; pintarDivisionIde(); if (ide.cm) { ide.cm.refresh(); ide.cm.focus(); } return; }
+        if ((ide.derecha || ide.externo) && ruta == null) { ide.derecha = null; ide.externo = null; pintarDivisionIde(); if (ide.cm) { ide.cm.refresh(); ide.cm.focus(); } return; }
         const otro = ruta || [...ide.abiertos].reverse().find(r => r !== ide.activo && ide.archivos.some(a => a.ruta === r && !a.binario))
           || (ide.archivos.find(a => a.ruta === ide.activo && !a.binario) || ide.archivos.find(a => !a.binario) || {}).ruta;
         if (!otro) return;
-        ide.derecha = otro; pintarDivisionIde();
+        ide.externo = null; ide.derecha = otro; pintarDivisionIde();
         if (ide.cm) ide.cm.refresh();
         if (ide.cm2) ide.cm2.focus();
       }
@@ -2744,6 +2933,96 @@ json.dumps(_resultado)
       }
 
       const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button></span>`;
+
+      // ---- Buscar en mis ejercicios: encuentra código en todos tus ejercicios guardados, lo abre a la derecha (solo lectura) y lo copia al proyecto ----
+      const ejerciciosCache = new Map();   // id -> { actualizado, ej }
+      async function ejercicioCompletoIde(x) {
+        const c = ejerciciosCache.get(x.id);
+        if (c && c.actualizado === x.actualizado_en) return c.ej;
+        const e = await api("/api/ejercicios/" + x.id);
+        ejerciciosCache.set(x.id, { actualizado: x.actualizado_en, ej: e });
+        if (ejerciciosCache.size > 40) ejerciciosCache.delete(ejerciciosCache.keys().next().value);
+        return e;
+      }
+      let busquedaBiblio = 0;
+      async function buscarBibliotecaIde(q) {
+        const caja = $("#ideBiblioRes"), est = ide; if (!caja || !est) return;
+        const id = ++busquedaBiblio; q = String(q || "").trim(); est.biblioQ = q;
+        if (q.length < 3) { est.biblio = null; caja.innerHTML = q ? `<p class="muted ide-biblio-nota">${t("Digite pelo menos 3 letras.")}</p>` : ""; return; }
+        caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Buscando…")}</p>`;
+        let lista;
+        try { lista = comoLista((await api("/api/ejercicios?q=" + encodeURIComponent(q.slice(0, 100)))).ejercicios).filter(x => x.id !== est.ej.id).slice(0, 15); }
+        catch (err) { if (id === busquedaBiblio && ide === est) caja.innerHTML = `<p class="muted ide-biblio-nota">${escaparHtml(errorApi(err))}</p>`; return; }
+        const n = normalizarBusqueda(q), grupos = [];
+        for (const x of lista) {
+          let e; try { e = await ejercicioCompletoIde(x); } catch (_) { continue; }
+          if (id !== busquedaBiblio || ide !== est) return;
+          const archivos = comoLista(e.archivos).filter(a => rutaValida(a.ruta)), lineas = [];
+          for (const a of archivos) {
+            if (normalizarBusqueda(a.ruta).includes(n)) lineas.push({ ruta: a.ruta, n: 0, texto: "", binario: !!a.binario });
+            if (a.binario) continue;
+            const ls = String(a.contenido).split("\n");
+            for (let i = 0; i < ls.length && lineas.length < 40; i++) if (normalizarBusqueda(ls[i]).includes(n)) lineas.push({ ruta: a.ruta, n: i + 1, texto: ls[i].trim().slice(0, 140) });
+          }
+          if (lineas.length || normalizarBusqueda(e.titulo || "").includes(n)) grupos.push({ e, lineas });
+        }
+        if (id !== busquedaBiblio || ide !== est) return;
+        est.biblio = grupos; pintarBibliotecaIde();
+      }
+      function pintarBibliotecaIde() {
+        const caja = $("#ideBiblioRes"); if (!caja || !ide || !ide.biblio) return;
+        const grupos = ide.biblio, q = normalizarBusqueda(ide.biblioQ || "");
+        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Nada encontrado nos seus exercícios.")}</p>`; return; }
+        const acciones = [], accion = fn => { acciones.push(fn); return acciones.length - 1; };
+        caja.innerHTML = grupos.map(({ e, lineas }) => {
+          const titulo = e.titulo || t("Sem título"), archivos = comoLista(e.archivos).filter(a => rutaValida(a.ruta));
+          return `<details class="ide-biblio-ej" open><summary title="${escaparHtml(titulo)}">📚 ${escaparHtml(titulo)} <span class="ide-prob-num">${archivos.length}</span></summary>
+            <div class="ide-biblio-acciones"><button class="ide-biblio-btn" data-biblio="${accion(() => abrirExternoIde(e, e.archivo_principal, 0))}">${t("👁 Ver arquivos")}</button><button class="ide-biblio-btn" data-biblio="${accion(() => copiarEjercicioIde(e))}">${t("＋ Copiar tudo")}</button></div>
+            ${lineas.map(l => `<div class="ide-biblio-fila"><button class="ide-resultado" data-biblio="${accion(() => l.binario ? agregarDeBibliotecaIde(e, [l.ruta]) : abrirExternoIde(e, l.ruta, l.n))}" title="${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}"><span class="ide-resultado-ruta">${iconoArchivo(l.ruta)} ${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}</span>${l.texto ? `<span class="ide-resultado-texto">${resaltarFraseIde(l.texto, q)}</span>` : ""}</button><button class="ide-mini" data-biblio="${accion(() => agregarDeBibliotecaIde(e, [l.ruta]))}" title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button></div>`).join("")}
+          </details>`;
+        }).join("");
+        caja.querySelectorAll("[data-biblio]").forEach(b => b.onclick = ev => { ev.preventDefault(); acciones[+b.dataset.biblio](); });
+      }
+      function abrirExternoIde(e, ruta, linea) {
+        if (!ide) return;
+        const textos = comoLista(e.archivos).filter(a => !a.binario && rutaValida(a.ruta));
+        const a = textos.find(x => x.ruta === ruta) || textos[0];
+        if (!a) { estadoIde(t("Esse exercício não tem arquivos de texto para mostrar.")); return; }
+        ide.externo = { e, ruta: a.ruta, linea: linea || 0 };
+        pintarDivisionIde();
+      }
+      function agregarDeBibliotecaIde(e, rutas) {
+        const est = ide; if (!est) return;
+        let agregados = 0, saltados = 0, primero = null;
+        for (const r of rutas) {
+          const a = comoLista(e.archivos).find(x => x.ruta === r); if (!a || !rutaValida(a.ruta)) continue;
+          if (est.archivos.some(x => x.ruta === a.ruta)) { saltados++; continue; }
+          est.archivos.push(a.binario ? { ruta: a.ruta, lenguaje: "binario", binario: true, mime: a.mime || "application/octet-stream", contenido: String(a.contenido) }
+            : { ruta: a.ruta, lenguaje: LENGUAJE_POR_EXT[ext(a.ruta)] || "texto", contenido: String(a.contenido) });
+          est.sucios.add(a.ruta); agregados++; primero = primero || a.ruta;
+        }
+        pintarArbolIde();
+        if (primero && rutas.length === 1) abrirArchivoIde(primero);
+        estadoIde(t("{n} arquivo(s) copiado(s) para o projeto.", { n: agregados }) + (saltados ? " " + t("{m} já existiam e não foram trocados.", { m: saltados }) : "") + (agregados ? " " + t("Não esqueça de 💾 Salvar.") : ""));
+      }
+      function copiarEjercicioIde(e) {
+        const rutas = comoLista(e.archivos).filter(a => rutaValida(a.ruta)).map(a => a.ruta);
+        confirm(t("Copiar todos os arquivos?"), t("Os {n} arquivo(s) de \"{titulo}\" serão copiados para este projeto, com as mesmas pastas (templates/, static/…). Os que já existirem aqui não são trocados.", { n: rutas.length, titulo: e.titulo || "" }),
+          () => agregarDeBibliotecaIde(e, rutas));
+      }
+      function conectarBibliotecaIde() {
+        const campo = $("#ideBiblioTexto"); let reloj = null;
+        campo.value = ide.biblioQ || "";
+        campo.oninput = () => { clearTimeout(reloj); reloj = setTimeout(() => buscarBibliotecaIde(campo.value), 450); };
+        campo.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(reloj); buscarBibliotecaIde(campo.value); } else if (ev.key === "Escape") { ev.stopPropagation(); campo.value = ""; buscarBibliotecaIde(""); } };
+        $("#ideArchivo2").onchange = ev => {
+          if (ide.externo) { ide.externo = { ...ide.externo, ruta: ev.target.value, linea: 0 }; pintarDivisionIde(); }
+          else alternarDivisionIde(ev.target.value);
+        };
+        $("#ideExternoCopiar").onclick = () => { if (ide.cm2) copiar(ide.cm2.getSelection() || ide.cm2.getValue(), $("#ideExternoCopiar")); };
+        $("#ideExternoAgregar").onclick = () => { if (ide.externo) agregarDeBibliotecaIde(ide.externo.e, [ide.externo.ruta]); };
+        pintarBibliotecaIde();
+      }
 
       // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
       const altoEditorPorDefecto = () => (matchMedia("(max-width:850px)").matches ? 360 : 440);
@@ -3173,10 +3452,22 @@ json.dumps(_resultado)
       // la página del proyecto no tiene red: solo estilos, fuentes y scripts de los CDN más comunes (no reciben datos)
       const CDN_PREVIA = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com";
       const CSP_SERVIDOR = `default-src 'none'; script-src 'unsafe-inline' ${CDN_PREVIA}; style-src 'unsafe-inline' ${CDN_PREVIA} https://fonts.googleapis.com; img-src data: blob:; font-src data: ${CDN_PREVIA} https://fonts.gstatic.com; connect-src 'none'; form-action 'none'; base-uri 'none'`;
+      // en un iframe srcdoc, ir a "#seccion" deja la página en blanco: el enlace solo desplaza hasta la sección (como en un navegador normal)
+      const ANCLAS_PREVIA = `document.addEventListener("click", e => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target.closest && e.target.closest("a[href^='#']"); if (!a) return;
+    e.preventDefault();
+    let id = a.getAttribute("href").slice(1); try { id = decodeURIComponent(id); } catch (_) {}
+    const el = id && (document.getElementById(id) || document.getElementsByName(id)[0]);
+    if (el) el.scrollIntoView({ behavior: "smooth" }); else if (!id) scrollTo({ top: 0, behavior: "smooth" });
+    try { history.replaceState(null, "", "#" + id); } catch (_) {}
+    try { dispatchEvent(new HashChangeEvent("hashchange")); } catch (_) {}
+  });`;
       const PUENTE_IDE = `(() => {
   const clave = document.currentScript.dataset.clave; document.currentScript.remove();
   const enviar = m => parent.postMessage(Object.assign({ __srv: 1, clave }, m), "*");
   const pares = fd => { const d = []; for (const [k, v] of fd) if (typeof v === "string") d.push([k, v]); return d; };
+  ${ANCLAS_PREVIA}
   document.addEventListener("click", e => {
     if (e.defaultPrevented || e.button !== 0) return;
     const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
