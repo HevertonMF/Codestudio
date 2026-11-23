@@ -589,5 +589,6 @@ window.INTERFAZ_ES = {
  "trecho pronto": "fragmento listo",
  "Só o editor, na tela inteira (Esc sai)": "Solo el editor, a pantalla completa (Esc sale)",
  "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)": "Solo la app en marcha (o el terminal), a pantalla completa (Esc sale)",
- "Sair da tela inteira (Esc)": "Salir de la pantalla completa (Esc)"
+ "Sair da tela inteira (Esc)": "Salir de la pantalla completa (Esc)",
+ "Janela inteira do editor na tela cheia (Esc sai)": "Toda la ventana del editor a pantalla completa (Esc sale)"
 };
