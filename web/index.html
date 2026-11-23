@@ -210,8 +210,25 @@
     .ide-hint-m .ide-hint-tipo { color:#bd93f9; } .ide-hint-k .ide-hint-tipo { color:#ff79c6; } .ide-hint-f .ide-hint-tipo { color:#50fa7b; }
     .ide-hint-o .ide-hint-tipo { color:#8be9fd; } .ide-hint-p .ide-hint-tipo { color:var(--muted); }
     li.CodeMirror-hint-active .ide-hint-tipo { color:#fff; }
-    .ide-pestanas { padding-right:64px; }
+    .ide-pestanas { padding-right:94px; }
     .ide-dividir { position:absolute; top:5px; right:34px; z-index:2; }
+    .ide-tela-editor { position:absolute; top:5px; right:62px; z-index:2; }
+    .ide-panel-barra .ide-tela-panel { margin-left:auto; }
+    .ide-panel-barra .ide-tela-panel + .ide-max-panel { margin-left:0; }
+    .ide-tela-editor[aria-pressed="true"], .ide-tela-panel[aria-pressed="true"] { color:var(--red); }
+    /* pantalla entera (F11) del editor: el código ocupa todo el monitor */
+    .ide-centro:fullscreen { background:var(--bg); display:flex; flex-direction:column; --alto-editor:calc(100vh - 62px); }
+    .ide-centro:fullscreen .ide-vista { max-height:calc(100vh - 62px); }
+    /* pantalla entera de la app en marcha: solo el mini navegador; sin app, el terminal */
+    .ide.solo-app .ide-panel > .ide-salida, .ide.solo-app .ide-panel > .ide-entrada, .ide.solo-app .ide-panel-barra > .muted { display:none !important; }
+    .ide.solo-app .ide-previa { height:calc(100vh - 150px) !important; }
+    .ide-panel:fullscreen { background:var(--bg); display:flex; flex-direction:column; padding:8px 10px; overflow:auto; }
+    .ide-panel:fullscreen:has(.ide-previa:not([hidden])) > .ide-salida,
+    .ide-panel:fullscreen:has(.ide-previa:not([hidden])) > .ide-entrada,
+    .ide-panel:fullscreen:has(.ide-previa:not([hidden])) > .ide-panel-barra > .muted { display:none !important; }
+    .ide-panel:fullscreen .ide-previa:not([hidden]) { flex:1 1 auto; height:auto !important; min-height:0; }
+    .ide-panel:fullscreen .ide-salida { flex:1 1 auto; max-height:none !important; min-height:0; }
+    .ide-panel:fullscreen .ide-problemas { flex:1 1 auto; max-height:none; }
     .ide-dividir[aria-pressed="true"] { color:var(--primary); }
     .ide-editores { display:flex; flex:1; min-height:0; min-width:0; }
     .ide-editores > .ide-editor, .ide-editores > .ide-vista { flex:1 1 0; min-width:0; }
@@ -2224,6 +2241,7 @@ json.dumps(_resultado)
               </details>
               <div class="ide-centro">
                 <button class="ide-mini ide-max-editor" id="ideMaxEditor" aria-label="${t("Maximizar o editor")}">⤢</button>
+                <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Só o editor, na tela inteira (Esc sai)")}" aria-label="${t("Só o editor, na tela inteira (Esc sai)")}">⛶</button>
                 <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
                 <div class="ide-editores">
@@ -2271,8 +2289,8 @@ json.dumps(_resultado)
             <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" title="${t("Arraste para mudar a altura (ou use ↑/↓)")}" aria-label="${t("Arraste para mudar a altura (ou use ↑/↓)")}"></div>
             <div class="ide-panel">
               ${TERMINAL_EN_VIVO
-                ? `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}<span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>`
-                : `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Saída"))}<span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>
+                ? `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}<span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span><button class="ide-mini ide-tela-panel" id="ideTelaPanel" aria-pressed="false" title="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}" aria-label="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}">⛶</button><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>`
+                : `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Saída"))}<span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span><button class="ide-mini ide-tela-panel" id="ideTelaPanel" aria-pressed="false" title="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}" aria-label="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}">⛶</button><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>
               <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>`}
               <pre class="saida ide-salida" id="ideSalida">${t("Pressione ▶ Executar (F5) para rodar o arquivo aberto.")}</pre>
               <div class="ide-problemas" id="ideProblemasLista" role="tabpanel" aria-label="${t("Problemas")}"></div>
@@ -2322,7 +2340,8 @@ json.dumps(_resultado)
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde(); setTimeout(ofrecerBorradorIde, 0);
+        conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
+        $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
         mostrarPanelIde(ide.panel || "terminal"); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
@@ -3155,7 +3174,8 @@ json.dumps(_resultado)
       function abrirSugerenciasIde(cm, manual) {
         if (!rutaDelEditorIde(cm)) return;
         if (manual) cancelarFantasma();
-        cm.showHint({ hint: sugerenciasIde, completeSingle: false, manual, closeCharacters: /[\s()\[\]{};:>,=+\-*\/]/ });
+        cm.showHint({ hint: sugerenciasIde, completeSingle: false, manual, closeCharacters: /[\s()\[\]{};:>,=+\-*\/]/,
+          container: document.fullscreenElement || undefined });   // en pantalla entera, lo que está fuera no se ve
       }
       function conectarSugerenciasIde(cm) {
         cm.on("inputRead", (cm, cambio) => {
@@ -3689,6 +3709,31 @@ json.dumps(_resultado)
         if (pos >= 0) cm.setCursor(cm.posFromIndex(cm.indexFromPos(desde) + pos));
       }
 
+      // ---- Pantalla entera de verdad (como F11): solo el editor, o solo la app que se está ejecutando (o el terminal) ----
+      function alternarTelaInteiraIde(cual) {
+        if (!ide || !$("#ide")) return;
+        if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+        if ((cual === "editor" && ide.vista === "panel") || (cual === "panel" && ide.vista === "editor")) cambiarVistaIde(ide.vista);   // vuelve a mostrar la parte escondida
+        const el = cual === "editor" ? $(".ide-centro") : $(".ide-panel");
+        // si el navegador no deja (o no contesta), lo más parecido dentro de la ventana: solo esa parte, y la app sin el terminal
+        let hecho = false;
+        const sustituto = () => { if (hecho || document.fullscreenElement) return; hecho = true; if (ide.vista !== cual) cambiarVistaIde(cual); ide.pantallaCompleta = true; ide.soloApp = cual === "panel"; ajustarAlturasIde(); };
+        if (!el.requestFullscreen) { sustituto(); return; }
+        el.requestFullscreen().then(() => { hecho = true; }, sustituto);
+        setTimeout(sustituto, 1500);
+      }
+      document.addEventListener("fullscreenchange", () => {
+        if (!ide || !$("#ide")) return;
+        const el = document.fullscreenElement;
+        for (const [id, sel, texto] of [["#ideTelaEditor", ".ide-centro", "Só o editor, na tela inteira (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)"]]) {
+          const b = $(id); if (!b) continue;
+          const activo = !!el && el === $(sel);
+          b.textContent = activo ? "✕" : "⛶"; b.setAttribute("aria-pressed", String(activo));
+          b.title = activo ? t("Sair da tela inteira (Esc)") : t(texto);
+        }
+        setTimeout(() => { if (ide && ide.cm) ide.cm.refresh(); if (ide && ide.cm2) ide.cm2.refresh(); }, 60);
+      });
+
       // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
       const altoEditorPorDefecto = () => (matchMedia("(max-width:850px)").matches ? 360 : 440);
       function espacioLibreIde() {   // alto disponible para editor + panel en pantalla completa
@@ -3702,6 +3747,8 @@ json.dumps(_resultado)
         raiz.classList.toggle("pantalla-completa", lleno);
         raiz.classList.toggle("solo-editor", vista === "editor");
         raiz.classList.toggle("solo-panel", vista === "panel");
+        if (vista !== "panel" || !lleno) ide.soloApp = false;
+        raiz.classList.toggle("solo-app", !!ide.soloApp && !!$("#idePrevia") && !$("#idePrevia").hidden);
         document.documentElement.classList.toggle("ide-bloqueo", lleno);
         let editor, panel = null;
         if (lleno) {

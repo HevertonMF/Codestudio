@@ -586,5 +586,8 @@
  "🧩 Gerar ida e volta": "🧩 Generar ida y vuelta",
  "🧩 Gerar ida e volta (Flask + SQLite)": "🧩 Generar ida y vuelta (Flask + SQLite)",
  "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)": "Mostrar sugerencias (y fragmentos listos: conexion, rutapost, ollama, formulario…)",
- "trecho pronto": "fragmento listo"
+ "trecho pronto": "fragmento listo",
+ "Só o editor, na tela inteira (Esc sai)": "Solo el editor, a pantalla completa (Esc sale)",
+ "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)": "Solo la app en marcha (o el terminal), a pantalla completa (Esc sale)",
+ "Sair da tela inteira (Esc)": "Salir de la pantalla completa (Esc)"
 }
