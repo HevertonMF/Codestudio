@@ -493,5 +493,18 @@
  "✓ Já estava formatado": "✓ Ya estaba formateado",
  "✨ Formatar": "✨ Formatear",
  "{n} cursores": "{n} cursores",
- "{n} arquivo(s) adicionado(s); {m} ficaram de fora (limite de 300 ou não deu para ler).": "{n} archivo(s) añadido(s); {m} se quedaron fuera (límite de 300 o no se pudieron leer)."
+ "{n} arquivo(s) adicionado(s); {m} ficaram de fora (limite de 300 ou não deu para ler).": "{n} archivo(s) añadido(s); {m} se quedaron fuera (límite de 300 o no se pudieron leer).",
+ "Arquivo à direita": "Archivo a la derecha",
+ "Dividir o editor: dois arquivos lado a lado": "Dividir el editor: dos archivos lado a lado",
+ "Fechar a divisão": "Cerrar la división",
+ "Mostrar sugestões": "Mostrar sugerencias",
+ "Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)": "Ningún problema en el proyecto ✓ (se analizan los archivos .py, .js y .json)",
+ "Painel de problemas do projeto": "Panel de problemas del proyecto",
+ "Problemas no projeto: clique para ver a lista (F8: próximo neste arquivo)": "Problemas en el proyecto: haz clic para ver la lista (F8: siguiente en este archivo)",
+ "Sugestões da IA enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)": "Sugerencias de la IA mientras escribes (Tab acepta, Esc descarta, Alt+\\ pide una)",
+ "função": "función",
+ "método": "método",
+ "módulo": "módulo",
+ "nome do projeto": "nombre del proyecto",
+ "palavra-chave": "palabra clave"
 }
