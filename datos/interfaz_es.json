@@ -590,5 +590,9 @@
  "Só o editor, na tela inteira (Esc sai)": "Solo el editor, a pantalla completa (Esc sale)",
  "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)": "Solo la app en marcha (o el terminal), a pantalla completa (Esc sale)",
  "Sair da tela inteira (Esc)": "Salir de la pantalla completa (Esc)",
- "Janela inteira do editor na tela cheia (Esc sai)": "Toda la ventana del editor a pantalla completa (Esc sale)"
+ "Janela inteira do editor na tela cheia (Esc sai)": "Toda la ventana del editor a pantalla completa (Esc sale)",
+ "✓ {n} arquivo(s) gerado(s). Criando o banco {bd}…": "✓ {n} archivo(s) generado(s). Creando la base {bd}…",
+ "Já existe um {bd} que não é um banco SQLite; o app.py cria outro ao rodar.": "Ya existe un {bd} que no es una base SQLite; app.py crea otra al ejecutarse.",
+ "Não consegui criar o {bd} agora; ele será criado quando você rodar o app.py.": "No pude crear {bd} ahora; se creará cuando ejecutes app.py.",
+ "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com a tabela. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con la tabla. Ejecuta app.py (F5) y después 💾 Guardar."
 }

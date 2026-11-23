@@ -287,6 +287,7 @@
     .ide-aviso .btn.small { margin-top:0; }
     .ide-generador { width:min(680px, calc(100vw - 32px)); background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:18px; }
     .ide-generador::backdrop { background:rgba(0,0,0,.5); }
+    .ide-dialogo-texto { width:min(460px, calc(100vw - 32px)); }
     .ide-gen-form { display:flex; flex-direction:column; gap:10px; }
     .ide-gen-form h3 { margin:0; }
     .ide-gen-form label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; }
@@ -2467,8 +2468,44 @@ json.dumps(_resultado)
         } catch (err) { if (ide === est) estadoIde(errorApi(err)); }
         finally { est.guardando = false; }
       }
-      function nuevoArchivoIde(carpeta = "") {
-        const ruta = (prompt(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), (carpeta ? carpeta + "/" : "") + "nuevo.py") || "").trim();
+      // pide un texto con una ventana de la propia página: el prompt() del navegador saca de la pantalla completa
+      function pedirTextoIde(titulo, valor = "") {
+        return new Promise(resolver => {
+          let d = document.getElementById("ideDialogoTexto");
+          if (!d) {
+            d = document.createElement("dialog"); d.id = "ideDialogoTexto"; d.className = "ide-generador ide-dialogo-texto";
+            d.innerHTML = `<form method="dialog" class="ide-gen-form"><label><span id="ideDialogoTitulo"></span><input id="ideDialogoValor" autocomplete="off" spellcheck="false"></label>
+              <div class="ide-gen-botones"><button class="btn small ghost" type="button" id="ideDialogoNo"></button><button class="btn small primary" type="button" id="ideDialogoSi">OK</button></div></form>`;
+          }
+          (document.fullscreenElement || document.body).appendChild(d);   // dentro de lo que está en pantalla completa
+          const campo = d.querySelector("#ideDialogoValor");
+          d.querySelector("#ideDialogoTitulo").textContent = titulo;
+          d.querySelector("#ideDialogoNo").textContent = t("Cancelar");
+          campo.value = valor;
+          let listo = false;
+          const cerrar = v => {   // la respuesta sale aquí mismo: no se espera el evento "close" (no siempre llega)
+            if (listo) return; listo = true;
+            if (d.open) d.close();
+            resolver(v);
+            if (ide && ide.cm && !$("#ideEditor").hidden) ide.cm.focus();
+          };
+          d.querySelector("#ideDialogoSi").onclick = () => cerrar(campo.value);
+          d.querySelector("#ideDialogoNo").onclick = () => cerrar(null);
+          campo.onkeydown = ev => {
+            if (ev.key === "Enter") { ev.preventDefault(); cerrar(campo.value); }
+            else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cerrar(null); }
+          };
+          d.oncancel = ev => { ev.preventDefault(); cerrar(null); };
+          d.onclose = () => cerrar(null);
+          d.showModal();
+          campo.focus();
+          const punto = valor.lastIndexOf("."), barra = valor.lastIndexOf("/") + 1;   // selecciona el nombre, sin la carpeta ni la extensión
+          campo.setSelectionRange(barra, punto > barra ? punto : valor.length);
+        });
+      }
+      async function nuevoArchivoIde(carpeta = "") {
+        if (typeof carpeta !== "string") carpeta = "";   // el botón "+ Arquivo" pasa el evento del clic
+        const ruta = ((await pedirTextoIde(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), (carpeta ? carpeta + "/" : "") + "nuevo.py")) || "").trim();
         if (!ruta) return;
         if (!rutaValida(ruta) || ide.archivos.some(a => a.ruta === ruta)) { estadoIde(t("Nome inválido ou já existe.")); return; }
         ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
@@ -2492,9 +2529,9 @@ json.dumps(_resultado)
         if (repintar) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         return true;
       }
-      function renombrarArchivoIde(ruta) {
+      async function renombrarArchivoIde(ruta) {
         if (!ruta) return;
-        const nueva = (prompt(t("Novo nome:"), ruta) || "").trim();
+        const nueva = ((await pedirTextoIde(t("Novo nome:"), ruta)) || "").trim();
         if (!nueva || nueva === ruta) return;
         if (!cambiarRutaIde(ruta, nueva)) estadoIde(t("Nome inválido ou já existe."));
       }
@@ -2512,8 +2549,8 @@ json.dumps(_resultado)
         pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde();
         return true;
       }
-      function renombrarCarpetaIde(carpeta) {
-        const nueva = (prompt(t("Novo nome da pasta:"), carpeta) || "").trim().replace(/\/+$/, "");
+      async function renombrarCarpetaIde(carpeta) {
+        const nueva = ((await pedirTextoIde(t("Novo nome da pasta:"), carpeta)) || "").trim().replace(/\/+$/, "");
         if (!nueva || nueva === carpeta) return;
         if (nueva.startsWith(carpeta + "/") || !cambiarCarpetaIde(carpeta, nueva)) estadoIde(t("Nome inválido ou já existe."));
       }
@@ -2944,9 +2981,9 @@ json.dumps(_resultado)
       CodeMirror.commands.replace = comandoIde(() => abrirBusquedaIde(true));
       CodeMirror.commands.findNext = comandoIde(() => siguienteCoincidenciaIde(1));
       CodeMirror.commands.findPrev = comandoIde(() => siguienteCoincidenciaIde(-1));
-      CodeMirror.commands.jumpToLine = comandoIde(cm => {
-        const v = prompt(t("Ir para a linha (1 a {n}):", { n: cm.lineCount() }), String(cm.getCursor().line + 1));
-        const n = parseInt(v, 10); if (n > 0 && ide.activo) irALineaIde(ide.activo, n);
+      CodeMirror.commands.jumpToLine = comandoIde(async cm => {
+        const v = await pedirTextoIde(t("Ir para a linha (1 a {n}):", { n: cm.lineCount() }), String(cm.getCursor().line + 1));
+        const n = parseInt(v, 10); if (n > 0 && ide && ide.activo) irALineaIde(ide.activo, n);
       });
 
       // -- barra de estado (abajo del editor) --
@@ -3639,12 +3676,27 @@ json.dumps(_resultado)
             est.sucios.add(ruta); n++;
           }
           if (!est.ej.archivo_principal || !est.archivos.some(a => a.ruta === est.ej.archivo_principal)) est.ej.archivo_principal = "app.py";
-          if (ide !== est) return;
-          abrirArchivoIde("app.py");
-          estadoIde(t("✓ {n} arquivo(s) gerado(s). Rode o app.py (F5) e depois 💾 Salvar.", { n }));
+          if (ide === est) { abrirArchivoIde("app.py"); estadoIde(t("✓ {n} arquivo(s) gerado(s). Criando o banco {bd}…", { n, bd })); }
+          crearBdGeneradaIde(est, bd, esquemaSqlite(info), n);
         };
         if (existentes.length) confirm(t("Substituir arquivos?"), t("Já existem: {lista}. Substituir pelos gerados? (Cancelar = não gera nada)", { lista: existentes.join(", ") }), () => aplicar(true));
         else aplicar(false);
+      }
+      // crea el .db (SQLite) con la tabla ya hecha; si ya existe, solo le añade la tabla si falta (no borra nada)
+      async function crearBdGeneradaIde(est, bd, esquema, n) {
+        const existente = est.archivos.find(a => a.ruta === bd);
+        if (existente && !existente.binario) { if (ide === est) estadoIde(t("Já existe um {bd} que não é um banco SQLite; o app.py cria outro ao rodar.", { bd })); return; }
+        const r = await ejecutarEnPython("bd", { ruta: bd, contenido: existente ? existente.contenido : "", sql: esquema, guardar: true, en_vivo: false }, "pyBd", null);
+        if (!r || r.error) { if (ide === est) estadoIde(t("Não consegui criar o {bd} agora; ele será criado quando você rodar o app.py.", { bd })); return; }
+        if (r.contenido) {
+          const actual = est.archivos.find(a => a.ruta === bd);
+          if (actual) actual.contenido = r.contenido;
+          else est.archivos.push({ ruta: bd, lenguaje: "binario", binario: true, mime: "application/x-sqlite3", contenido: r.contenido });
+          est.sucios.add(bd);
+        }
+        if (ide !== est) return;
+        pintarArbolIde();
+        estadoIde(t("✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com a tabela. Rode o app.py (F5) e depois 💾 Salvar.", { n, bd }));
       }
       const htmlGeneradorIde = () => `<dialog class="ide-generador" id="ideGenerador" aria-labelledby="ideGenTituloDlg">
           <form method="dialog" class="ide-gen-form">
