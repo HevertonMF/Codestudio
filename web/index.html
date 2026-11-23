@@ -3915,13 +3915,22 @@ json.dumps(_resultado)
         $("#formularioIA").onclick = async () => {
           const st = $("#formularioIAStatus"), boton = $("#formularioIA"); boton.disabled = true; st.textContent = t("A IA está lendo o código…");
           try {
-            const r = await api("/api/explicar", { method: "POST", body: JSON.stringify({ titulo: f.titulo.value, archivos: d.archivos }) });
+            // a la IA solo van archivos de texto (un .db o una imagen no le dicen nada y pasan del límite del pedido): el principal y el código primero
+            const orden = r => r === d.archivo_principal ? 0 : ({ py: 1, html: 2, htm: 2, sql: 3, js: 4, css: 5 })[ext(r)] || 6;
+            const paraIA = []; let total = 0;
+            for (const a of comoLista(d.archivos).filter(a => a && !a.binario && typeof a.contenido === "string" && a.contenido.trim()).sort((x, y) => orden(x.ruta) - orden(y.ruta))) {
+              if (paraIA.length >= 20 || total >= 34000) break;
+              const contenido = a.contenido.slice(0, Math.min(12000, 34000 - total));
+              paraIA.push({ ruta: a.ruta, contenido }); total += contenido.length;
+            }
+            if (!paraIA.length) { st.textContent = t("Não há arquivos de código para a IA ler."); boton.disabled = false; return; }
+            const r = await api("/api/explicar", { method: "POST", body: JSON.stringify({ titulo: f.titulo.value, archivos: paraIA }) });
             if (r.pt) d.pt = { ...d.pt, ...r.pt }; if (r.es) d.es = { ...d.es, ...r.es };
             if (comoLista(r.etiquetas).length && !f.etiquetas.value.trim()) f.etiquetas.value = r.etiquetas.join(", ");
             const nuevoBloque = d[bloque] || {};
             f.resumen.value = nuevoBloque.resumen || ""; f.que_hace.value = nuevoBloque.que_hace || ""; f.como_usar.value = lineas(nuevoBloque.como_usar); f.donde_usar.value = lineas(nuevoBloque.donde_usar); f.detalles.value = lineas(nuevoBloque.detalles);
             st.textContent = t("✓ Explicação gerada (português e espanhol). Revise antes de salvar.");
-          } catch (err) { st.textContent = errorApi(err); }
+          } catch (err) { st.textContent = err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.") : errorApi(err); }
           boton.disabled = false;
         };
         f.onsubmit = async evento => {

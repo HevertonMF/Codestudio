@@ -532,5 +532,7 @@ window.INTERFAZ_ES = {
  "✓ {host} respondeu": "✓ {host} respondió",
  "＋ Copiar tudo": "＋ Copiar todo",
  "👁 Ver arquivos": "👁 Ver archivos",
- "📚 Meus exercícios": "📚 Mis ejercicios"
+ "📚 Meus exercícios": "📚 Mis ejercicios",
+ "Não há arquivos de código para a IA ler.": "No hay archivos de código para que la IA los lea.",
+ "O código é grande demais para a IA ler de uma vez.": "El código es demasiado grande para que la IA lo lea de una vez."
 };
