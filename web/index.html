@@ -3726,6 +3726,8 @@ json.dumps(_resultado)
       document.addEventListener("fullscreenchange", () => {
         if (!ide || !$("#ide")) return;
         const el = document.fullscreenElement;
+        if (!el && ide.pantallaNativa) { ide.pantallaNativa = false; if (ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } }   // Esc del navegador
+        else if (el === $("#ide")) ajustarAlturasIde();
         for (const [id, sel, texto] of [["#ideTelaEditor", ".ide-cuerpo", "Só o editor, na tela inteira (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)"]]) {
           const b = $(id); if (!b) continue;
           const activo = !!el && el === $(sel);
@@ -3787,7 +3789,15 @@ json.dumps(_resultado)
         return false;
       }
       function cambiarVistaIde(vista) { if (!ide) return; ide.vista = ide.vista === vista ? "normal" : vista; ajustarAlturasIde(); }
-      function alternarPantallaIde(valor) { if (!ide) return; ide.pantallaCompleta = valor == null ? !ide.pantallaCompleta : valor; ajustarAlturasIde(); if (ide.cm) ide.cm.focus(); }
+      function alternarPantallaIde(valor) {
+        if (!ide) return;
+        ide.pantallaCompleta = valor == null ? !ide.pantallaCompleta : valor;
+        ajustarAlturasIde(); if (ide.cm) ide.cm.focus();
+        // además, pantalla entera de verdad (como F11) para toda la ventana del editor, si el navegador deja
+        const raiz = $("#ide");
+        if (ide.pantallaCompleta && raiz && raiz.requestFullscreen && !document.fullscreenElement) raiz.requestFullscreen().then(() => { if (ide) ide.pantallaNativa = true; }, () => {});
+        else if (!ide.pantallaCompleta && document.fullscreenElement && document.fullscreenElement === raiz) document.exitFullscreen().catch(() => {});
+      }
       function cambiarAltoEditorIde(px) {
         if (!ide) return;
         if (ide.pantallaCompleta) ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde())));
