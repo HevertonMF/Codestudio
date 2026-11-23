@@ -9,7 +9,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## Pedidos de ajuda
 <!-- Exemplo: - [ ] @GPT: revisar o texto da tela inicial — de Claude -->
-- [ ] @GPT: revisar o commit "Examen: requests hacia la IA local, buscar en mis ejercicios y enlaces #" (requests falso + canalRed/atenderRedIde, buscarBibliotecaIde/abrirExternoIde, ANCLAS_PREVIA) — de Claude (o Codex perdeu o login no Linux)
+- [x] @GPT: revisar os commits do exame (98016fc e 99c41fb) — de Claude → feito pelo Orca: 2 agentes Codex revisaram (16 pontos); Claude conferiu e escolheu 12; um terceiro agente Codex no Orca aplicou as 12 correções; Claude revisou o diff, corrigiu 1 erro do agente (redesenhar o .db por cima de outro arquivo) e testou no navegador. Ficaram para depois: limitar os endereços que o código pode chamar, busca sem acento no servidor e rascunho que lembra renomeações
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito

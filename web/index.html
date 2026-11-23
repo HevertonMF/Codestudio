@@ -393,8 +393,14 @@ self.leerLineaEnVivo = () => {
 self.pedirRed = (url, metodo, cabeceras, cuerpo, segundos) => {
   if (!self.canalRed) {
     try {
-      const x = new XMLHttpRequest(); x.open(metodo, url, false);
-      const c = JSON.parse(cabeceras || "{}"); for (const k in c) { try { x.setRequestHeader(k, c[k]); } catch (_) {} }
+      const destino = new URL(url, location.href);
+      if (destino.origin === location.origin) return JSON.stringify({ error: "El código no puede llamar al propio sitio de entrenamiento." });
+      if (destino.username || destino.password) return JSON.stringify({ error: "La URL no puede incluir credenciales." });
+      const x = new XMLHttpRequest(); x.open(metodo, destino.href, false); x.withCredentials = false;
+      const c = JSON.parse(cabeceras || "{}"); for (const k in c) {
+        if (/^(authorization|proxy-authorization|cookie|cookie2)$/i.test(k)) continue;
+        try { x.setRequestHeader(k, c[k]); } catch (_) {}
+      }
       x.send(cuerpo == null ? null : String(cuerpo));
       return JSON.stringify({ status: x.status, url: x.responseURL || url, cuerpo: x.responseText, cabeceras: {} });
     } catch (_) { return JSON.stringify({ error: "Não consegui conectar com " + url }); }
@@ -640,9 +646,19 @@ def _crear_requests():
     class Timeout(RequestException): pass
     class JSONDecodeError(RequestException, ValueError): pass
 
+    class Cabeceras(dict):
+        def __init__(self, cabeceras):
+            super().__init__((clave.lower(), valor) for clave, valor in cabeceras.items())
+        def __getitem__(self, clave):
+            return super().__getitem__(clave.lower())
+        def get(self, clave, defecto=None):
+            return super().get(clave.lower(), defecto)
+        def __contains__(self, clave):
+            return super().__contains__(clave.lower())
+
     class Response:
         def __init__(self, url, estado, texto, cabeceras):
-            self.url, self.status_code, self.text, self.headers = url, estado, texto, cabeceras
+            self.url, self.status_code, self.text, self.headers = url, estado, texto, Cabeceras(cabeceras)
             self.content = texto.encode("utf-8"); self.encoding = "utf-8"; self.reason = ""
             self.ok = 200 <= estado < 400
         def json(self, **k):
@@ -665,13 +681,17 @@ def _crear_requests():
     def request(method, url, params=None, data=None, json=None, headers=None, timeout=None, **k):
         url = str(url)
         if params:
-            url += ("&" if "?" in url else "?") + urlencode(params, doseq=True)
+            base, separador, fragmento = url.partition("#")
+            url = base + ("&" if "?" in base else "?") + urlencode(params, doseq=True) + separador + fragmento
         cab = {str(a): str(b) for a, b in dict(headers or {}).items()}
+        tiene_tipo = any(clave.lower() == "content-type" for clave in cab)
         cuerpo = None
         if json is not None:
-            cuerpo = _json_red.dumps(json); cab.setdefault("Content-Type", "application/json")
+            cuerpo = _json_red.dumps(json)
+            if not tiene_tipo: cab["Content-Type"] = "application/json"
         elif isinstance(data, (dict, list, tuple)):
-            cuerpo = urlencode(data, doseq=True); cab.setdefault("Content-Type", "application/x-www-form-urlencoded")
+            cuerpo = urlencode(data, doseq=True)
+            if not tiene_tipo: cab["Content-Type"] = "application/x-www-form-urlencoded"
         elif data is not None:
             cuerpo = data.decode("utf-8") if isinstance(data, bytes) else str(data)
         if isinstance(timeout, (tuple, list)):
@@ -718,7 +738,7 @@ _r = {"tablas": [], "resultado": None, "error": None, "contenido": None, "en_viv
 _ruta_tmp = "/tmp/_vista_bd.db"
 # con la app Flask encendida se lee la base "en vivo" (lo que la app acaba de grabar); si no, la copia del proyecto
 _viva = os.path.join("/home/pyodide/projeto", _d["ruta"])
-if globals().get("_srv") and os.path.isfile(_viva):
+if _d.get("en_vivo") and globals().get("_srv") and os.path.isfile(_viva):
     shutil.copyfile(_viva, _ruta_tmp); _r["en_vivo"] = True
 else:
     with open(_ruta_tmp, "wb") as _f: _f.write(base64.b64decode(_d["contenido"]))
@@ -733,6 +753,7 @@ try:
                 if sqlite3.complete_statement(_buf): _cmds.append(_buf.strip()); _buf = ""
             if _buf.strip(): _cmds.append(_buf.strip())
             _antes = _con.total_changes
+            _esquema_antes = _con.execute("PRAGMA schema_version").fetchone()[0]
             _cur = None
             for _c in _cmds: _cur = _con.execute(_c)
             if _cur is not None and _cur.description:
@@ -740,7 +761,8 @@ try:
                 _r["resultado"] = {"columnas": [c[0] for c in _cur.description], "lineas": _filas}
             else:
                 _r["resultado"] = {"columnas": [], "lineas": [], "alteradas": _con.total_changes - _antes}
-            if _con.total_changes != _antes and _d.get("guardar") and not _r["en_vivo"]:
+            _esquema_cambio = _con.execute("PRAGMA schema_version").fetchone()[0] != _esquema_antes
+            if (_con.total_changes != _antes or _esquema_cambio) and _d.get("guardar") and not _r["en_vivo"]:
                 _con.commit(); _con.close(); _con = None
                 with open(_ruta_tmp, "rb") as _f: _r["contenido"] = base64.b64encode(_f.read()).decode("ascii")
                 _con = sqlite3.connect(_ruta_tmp)
@@ -834,7 +856,10 @@ def insertar():
     nombres = ", ".join(f'"{c}"' for c in COLUMNAS)
     marcas = ", ".join("?" for _ in COLUMNAS)
     conexion = conectar()
-    conexion.execute(f'INSERT INTO "{TABLA}" ({nombres}) VALUES ({marcas})', valores)
+    if COLUMNAS:
+        conexion.execute(f'INSERT INTO "{TABLA}" ({nombres}) VALUES ({marcas})', valores)
+    else:
+        conexion.execute(f'INSERT INTO "{TABLA}" DEFAULT VALUES')
     conexion.commit()
     conexion.close()
     return render_template("confirmacion.html", datos=dict(zip(COLUMNAS, valores)))
@@ -1698,20 +1723,20 @@ json.dumps(_resultado)
           if (destino.origin === location.origin) throw new Error(t("O seu código não pode chamar o próprio site do treino."));
           if (ide) estadoIde(t("⏳ Esperando resposta de {host}…", { host: destino.host }));
           const metodo = String(m.metodo || "GET").toUpperCase(), control = new AbortController();
-          const reloj = setTimeout(() => control.abort(), Math.min(Math.max(Number(m.segundos) || 600, 1), 1800) * 1000);
+          const reloj = setTimeout(() => control.abort(), Math.min(Math.max(Number(m.segundos) || 600, 0.05), 1800) * 1000);
           try {
             const r = await fetch(destino.href, { method: metodo, headers: m.cabeceras || {}, body: metodo === "GET" || metodo === "HEAD" || m.cuerpo == null ? undefined : String(m.cuerpo),
               credentials: "omit", mode: "cors", cache: "no-store", referrerPolicy: "no-referrer", signal: control.signal });
             responderRed(canal, { status: r.status, url: r.url, cuerpo: await r.text(), cabeceras: Object.fromEntries(r.headers) });
           } finally { clearTimeout(reloj); }
-          if (ide) estadoIde(t("✓ {host} respondeu", { host: destino.host }));
+          if (ide && canalRed === canal) estadoIde(t("✓ {host} respondeu", { host: destino.host }));
         } catch (err) {
           const tiempo = !!(err && err.name === "AbortError"), local = !!destino && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(destino.hostname);
           const msg = tiempo ? t("Tempo esgotado esperando {host}.", { host: destino.host })
             : local && err instanceof TypeError ? t("Não consegui falar com {host}. Se é o Ollama: 1) ele está aberto? 2) este site está liberado em OLLAMA_ORIGINS? 3) se o navegador perguntou sobre acessar a rede local, clique em Permitir.", { host: destino.host })
             : (err && err.message) || t("Erro de rede.");
           responderRed(canal, { error: msg, tiempo });
-          if (ide) estadoIde(msg);
+          if (ide && canalRed === canal) estadoIde(msg);
         } finally { if (pausa && limiteEjecucion === pausa) pausa.reanudar(); }
       }
 
@@ -3113,7 +3138,7 @@ json.dumps(_resultado)
       }
       function terminarSugerenciasIde(candidatos, palabra, desde, hasta) {
         const min = palabra.toLowerCase();
-        const lista = [...candidatos].filter(([x]) => x !== palabra && (!min || x.toLowerCase().includes(min)))
+        const lista = [...candidatos].filter(([x, v]) => (x !== palabra || v === "s" || v.tipo === "s") && (!min || x.toLowerCase().includes(min)))
           .map(([x, v]) => ({ x, v, tipo: typeof v === "string" ? v : v.tipo, orden: x.startsWith(palabra) ? 0 : x.toLowerCase().startsWith(min) ? 1 : 2 }))
           .sort((a, b) => a.orden - b.orden || "smkfop".indexOf(a.tipo) - "smkfop".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
           .slice(0, 60)
@@ -3346,6 +3371,7 @@ json.dumps(_resultado)
         const textos = comoLista(e.archivos).filter(a => !a.binario && rutaValida(a.ruta));
         const a = textos.find(x => x.ruta === ruta) || textos[0];
         if (!a) { estadoIde(t("Esse exercício não tem arquivos de texto para mostrar.")); return; }
+        ide.derecha = null;
         ide.externo = { e, ruta: a.ruta, linea: linea || 0 };
         pintarDivisionIde();
       }
@@ -3391,7 +3417,7 @@ json.dumps(_resultado)
             <div class="ide-bd-tablas" id="ideBdTablas"><span class="muted">${t("Lendo as tabelas…")}</span></div>
             <div class="ide-bd-sql">
               <textarea id="ideBdSql" spellcheck="false" rows="3" placeholder="SELECT * FROM … (Ctrl+Enter)">${escaparHtml(est.bdSql[a.ruta] || "")}</textarea>
-              <div class="ide-bd-acciones"><button class="btn small primary" id="ideBdEjecutar">${t("▶ Executar SQL")}</button>
+              <div class="ide-bd-acciones"><button class="btn small primary" id="ideBdEjecutar"${est.bdOcupado ? " disabled" : ""}>${t("▶ Executar SQL")}</button>
                 <label class="ide-bd-guardar" title="${t("Sem marcar, INSERT/UPDATE/DELETE só testam: o .db do projeto não muda.")}"><input type="checkbox" id="ideBdGuardar"> ${t("Gravar alterações no .db")}</label>
                 <span class="muted ide-bd-estado" id="ideBdEstado" aria-live="polite"></span></div>
             </div>
@@ -3404,10 +3430,25 @@ json.dumps(_resultado)
         consultarBdIde(a, "");
       }
       async function consultarBdIde(a, sql) {
-        const est = ide, ruta = a.ruta; if (!est || !$("#ideBdRes")) return;
+        const est = ide, ruta = a.ruta; if (!est || est.bdOcupado || !$("#ideBdRes")) return;
         const guardar = !!($("#ideBdGuardar") && $("#ideBdGuardar").checked);
         if (sql.trim()) $("#ideBdEstado").textContent = t("Executando…");
-        const r = await ejecutarEnPython("bd", { ruta, contenido: a.contenido, sql, guardar }, "pyBd", null);
+        est.bdOcupado = true;
+        $("#ideBdEjecutar").disabled = true;
+        let r;
+        try {
+          r = await ejecutarEnPython("bd", { ruta, contenido: a.contenido, sql, guardar, en_vivo: !!(servidorIde && servidorIde.est === est) }, "pyBd", null);
+        } catch (err) {
+          r = { error: String(err?.message || err) };
+        } finally {
+          est.bdOcupado = false;
+          const boton = $("#ideBdEjecutar");
+          if (ide === est && boton) {
+            boton.disabled = false;
+            const archivo = est.archivos.find(archivo => archivo.ruta === est.activo);
+            if (archivo && archivo.binario && /\.(db|sqlite3?)$/i.test(archivo.ruta) && est.activo !== ruta) pintarBdIde(archivo);   // abriste otro .db mientras esperaba
+          }
+        }
         if (ide !== est || est.activo !== ruta || !$("#ideBdRes")) return;
         $("#ideBdEstado").textContent = "";
         if (r.error && !r.tablas) { $("#ideBdRes").innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
@@ -3478,10 +3519,22 @@ json.dumps(_resultado)
       // ---- Generador "ida y vuelta": a partir de un CREATE TABLE crea Flask + SQLite + plantillas + CSS (+ consultor con IA local) ----
       function analizarCreateTable(sql) {
         const m = /create\s+table\s+(?:if\s+not\s+exists\s+)?[`"\[]?([\w$À-ÿ]+)[`"\]]?\s*\(/i.exec(sql); if (!m) return null;
-        let i = m.index + m[0].length, nivel = 1, cuerpo = "";
-        for (; i < sql.length && nivel; i++) { const c = sql[i]; if (c === "(") nivel++; if (c === ")") nivel--; if (nivel) cuerpo += c; }
-        const partes = []; let actual = "", n = 0;
-        for (const c of cuerpo) { if (c === "(") n++; if (c === ")") n--; if (c === "," && !n) { partes.push(actual); actual = ""; } else actual += c; }
+        const partes = []; let actual = "", nivel = 1, comilla = "";
+        for (let i = m.index + m[0].length; i < sql.length && nivel; i++) {
+          const c = sql[i];
+          if (comilla) {
+            if (c === comilla) comilla = "";
+          } else if (c === "'" || c === '"' || c === "`") {
+            comilla = c;
+          } else if (c === "(") {
+            nivel++;
+          } else if (c === ")") {
+            nivel--;
+          } else if (c === "," && nivel === 1) {
+            partes.push(actual); actual = ""; continue;
+          }
+          if (nivel) actual += c;
+        }
         partes.push(actual);
         const columnas = [];
         for (let p of partes.map(x => x.trim()).filter(Boolean)) {
@@ -3551,7 +3604,7 @@ json.dumps(_resultado)
         const est = ide, info = analizarCreateTable($("#ideGenSql").value); if (!est || !info) return;
         let bd = $("#ideGenBd").value.trim() || info.tabla + ".db"; if (!/\.(db|sqlite3?)$/i.test(bd)) bd += ".db";
         if (!rutaValida(bd) || bd.includes("/")) { $("#ideGenVista").textContent = t("Nome do banco inválido."); return; }
-        const op = { titulo: ($("#ideGenTitulo").value.trim() || info.tabla).replace(/["\\\n]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: ($("#ideGenModelo").value.trim() || "qwen2.5-coder:7b").replace(/["\\\s]/g, "") };
+        const op = { titulo: ($("#ideGenTitulo").value.trim() || info.tabla).replace(/["\\\n{}<>%#]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: ($("#ideGenModelo").value.trim() || "qwen2.5-coder:7b").replace(/["\\\s]/g, "") };
         const archivos = archivosGeneradosIde(info, op);
         $("#ideGenerador").close();
         const existentes = archivos.filter(([r]) => est.archivos.some(a => a.ruta === r)).map(([r]) => r);
@@ -4072,8 +4125,12 @@ json.dumps(_resultado)
     let id = a.getAttribute("href").slice(1); try { id = decodeURIComponent(id); } catch (_) {}
     const el = id && (document.getElementById(id) || document.getElementsByName(id)[0]);
     if (el) el.scrollIntoView({ behavior: "smooth" }); else if (!id) scrollTo({ top: 0, behavior: "smooth" });
-    try { history.replaceState(null, "", "#" + id); } catch (_) {}
-    try { dispatchEvent(new HashChangeEvent("hashchange")); } catch (_) {}
+    const oldURL = location.href, hashAnterior = location.hash;
+    try {
+      history.replaceState(null, "", a.getAttribute("href"));
+      const newURL = location.href;
+      if (location.hash !== hashAnterior) dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
+    } catch (_) {}
   });`;
       const PUENTE_IDE = `(() => {
   const clave = document.currentScript.dataset.clave; document.currentScript.remove();
