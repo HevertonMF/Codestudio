@@ -3930,7 +3930,10 @@ json.dumps(_resultado)
             const nuevoBloque = d[bloque] || {};
             f.resumen.value = nuevoBloque.resumen || ""; f.que_hace.value = nuevoBloque.que_hace || ""; f.como_usar.value = lineas(nuevoBloque.como_usar); f.donde_usar.value = lineas(nuevoBloque.donde_usar); f.detalles.value = lineas(nuevoBloque.detalles);
             st.textContent = t("✓ Explicação gerada (português e espanhol). Revise antes de salvar.");
-          } catch (err) { st.textContent = err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.") : errorApi(err); }
+          } catch (err) {
+            st.textContent = err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.")
+              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não conseguiu gerar a explicação agora. Tente de novo em alguns segundos.") : errorApi(err);
+          }
           boton.disabled = false;
         };
         f.onsubmit = async evento => {

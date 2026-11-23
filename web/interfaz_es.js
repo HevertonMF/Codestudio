@@ -534,5 +534,6 @@ window.INTERFAZ_ES = {
  "👁 Ver arquivos": "👁 Ver archivos",
  "📚 Meus exercícios": "📚 Mis ejercicios",
  "Não há arquivos de código para a IA ler.": "No hay archivos de código para que la IA los lea.",
- "O código é grande demais para a IA ler de uma vez.": "El código es demasiado grande para que la IA lo lea de una vez."
+ "O código é grande demais para a IA ler de uma vez.": "El código es demasiado grande para que la IA lo lea de una vez.",
+ "A IA não conseguiu gerar a explicação agora. Tente de novo em alguns segundos.": "La IA no pudo generar la explicación ahora. Inténtalo de nuevo en unos segundos."
 };
