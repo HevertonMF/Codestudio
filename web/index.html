@@ -135,7 +135,7 @@
     .ide .ide-cuerpo { min-height:0; }
     .ide .ide-lateral { max-height:calc(var(--alto-editor, 440px) + 60px); }
     .ide .ide-chat { max-height:calc(var(--alto-editor, 440px) + 60px); }
-    .ide .ide-salida { max-height:var(--alto-salida, 300px); }
+    .ide .ide-salida { max-height:var(--alto-salida, 300px); overflow:auto; }
     .ide .ide-previa { height:var(--alto-previa, 420px); }
     .ide .ide-previa.ide-previa-servidor { height:var(--alto-previa, 540px); }
     .ide.pantalla-completa { position:fixed; inset:0; z-index:3000; border-radius:0; border:0; overflow:auto; }
@@ -251,6 +251,37 @@
     .ide-externo-titulo { font-size:12px; font-weight:600; color:var(--primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40%; }
     .ide-externo-titulo[hidden], .ide-derecho-barra button[hidden] { display:none; }
     .CodeMirror .ide-linea-externo { background:rgba(255,200,0,.18); }
+    /* .db en el editor, borrador, generador y trechos */
+    .ide-bd { display:flex; flex-direction:column; gap:8px; }
+    .ide-bd-tablas { display:flex; flex-wrap:wrap; gap:6px; }
+    .ide-bd-tabla { font:12px "JetBrains Mono",monospace; padding:4px 10px; border-radius:999px; background:var(--surface-2); color:var(--text); margin:0; }
+    .ide-bd-sql textarea { width:100%; font:13px/1.4 "JetBrains Mono",monospace; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; resize:vertical; }
+    .ide-bd-acciones { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .ide-bd-acciones .btn.small { margin-top:0; }
+    .ide-bd-guardar { font-size:12px; display:flex; gap:6px; align-items:center; }
+    .ide-bd-tabla-res { overflow:auto; max-height:calc(var(--alto-editor, 440px) - 190px); border:1px solid var(--line); border-radius:8px; }
+    .ide-bd-tabla-res table { border-collapse:collapse; font:12px "JetBrains Mono",monospace; width:100%; }
+    .ide-bd-tabla-res th, .ide-bd-tabla-res td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; max-width:320px; overflow:hidden; text-overflow:ellipsis; }
+    .ide-bd-tabla-res th { position:sticky; top:0; background:var(--surface-2); }
+    .ide-bd-nota { font-size:12px; margin:0; }
+    .ide-aviso { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; background:rgba(251,191,36,.15); border-bottom:1px solid var(--line); font-size:13px; }
+    .ide-aviso[hidden] { display:none; }
+    .ide-aviso .btn.small { margin-top:0; }
+    .ide-generador { width:min(680px, calc(100vw - 32px)); background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    .ide-generador::backdrop { background:rgba(0,0,0,.5); }
+    .ide-gen-form { display:flex; flex-direction:column; gap:10px; }
+    .ide-gen-form h3 { margin:0; }
+    .ide-gen-form label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; }
+    .ide-gen-form input, .ide-gen-form textarea { font:13px/1.4 "JetBrains Mono",monospace; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+    .ide-gen-fila { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .ide-gen-casilla { flex-direction:row !important; align-items:center; font-weight:400 !important; }
+    .ide-gen-vista { font-size:12px; color:var(--muted); }
+    .ide-gen-vista code { color:var(--text); }
+    .ide-gen-botones { display:flex; justify-content:flex-end; gap:8px; }
+    .ide-gen-botones .btn.small { margin-top:0; }
+    .ide-hint-s .ide-hint-tipo { color:#ffb86c; }
+    .ide-hint-desc { color:var(--muted); font-size:11px; margin-left:6px; }
+    li.CodeMirror-hint-active .ide-hint-desc { color:#e8e8ff; }
     .ide-comando { color:var(--muted); }
     .ide-terminal-eco { color:var(--primary); font-weight:600; }
     .ide-terminal-info { color:var(--muted); }
@@ -381,7 +412,7 @@ self.onmessage = async (e) => {
   try {
     if (!py) py = await loadPyodide();
     if (m.type === "init") { self.postMessage({ id: m.id, ok: true }); return; }
-    if (m.type === "sql") await py.loadPackage("sqlite3");
+    if (m.type === "sql" || m.type === "bd") await py.loadPackage("sqlite3");
     if (m.type === "exec" && m.datos) {
       const pys = (m.datos.archivos || []).filter(a => !a.binario && /\.py$/.test(a.ruta)).map(a => a.contenido);
       for (const c of pys) { try { await py.loadPackagesFromImports(c); } catch (_) {} }
@@ -679,6 +710,320 @@ try:
     _crear_requests()
 except Exception:
     pass
+  </script>
+  <script type="text/plain" id="pyBd">
+import json, sqlite3, base64, os, shutil
+_d = json.loads(_datos_json)
+_r = {"tablas": [], "resultado": None, "error": None, "contenido": None, "en_vivo": False}
+_ruta_tmp = "/tmp/_vista_bd.db"
+# con la app Flask encendida se lee la base "en vivo" (lo que la app acaba de grabar); si no, la copia del proyecto
+_viva = os.path.join("/home/pyodide/projeto", _d["ruta"])
+if globals().get("_srv") and os.path.isfile(_viva):
+    shutil.copyfile(_viva, _ruta_tmp); _r["en_vivo"] = True
+else:
+    with open(_ruta_tmp, "wb") as _f: _f.write(base64.b64decode(_d["contenido"]))
+_con = sqlite3.connect(_ruta_tmp)
+try:
+    _q = (_d.get("sql") or "").strip()
+    if _q:
+        try:
+            _cmds, _buf = [], ""
+            for _linea in _q.splitlines(True):
+                _buf += _linea
+                if sqlite3.complete_statement(_buf): _cmds.append(_buf.strip()); _buf = ""
+            if _buf.strip(): _cmds.append(_buf.strip())
+            _antes = _con.total_changes
+            _cur = None
+            for _c in _cmds: _cur = _con.execute(_c)
+            if _cur is not None and _cur.description:
+                _filas = [[v if (v is None or isinstance(v, (int, float, str))) else ("<blob %d bytes>" % len(v) if isinstance(v, bytes) else str(v)) for v in f] for f in _cur.fetchmany(500)]
+                _r["resultado"] = {"columnas": [c[0] for c in _cur.description], "lineas": _filas}
+            else:
+                _r["resultado"] = {"columnas": [], "lineas": [], "alteradas": _con.total_changes - _antes}
+            if _con.total_changes != _antes and _d.get("guardar") and not _r["en_vivo"]:
+                _con.commit(); _con.close(); _con = None
+                with open(_ruta_tmp, "rb") as _f: _r["contenido"] = base64.b64encode(_f.read()).decode("ascii")
+                _con = sqlite3.connect(_ruta_tmp)
+        except Exception as _e:
+            _r["error"] = f"{type(_e).__name__}: {_e}"
+    for (_n,) in _con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall():
+        try: _cuenta = _con.execute('SELECT count(*) FROM "%s"' % _n.replace('"', '""')).fetchone()[0]
+        except Exception: _cuenta = None
+        _r["tablas"].append({"nombre": _n, "filas": _cuenta})
+finally:
+    if _con: _con.close()
+json.dumps(_r)
+  </script>
+  <script type="text/plain" id="plantillaApp">
+# =========================================================
+#  __TITULO__
+#  __SUBTITULO__
+#  Generado como punto de partida: revisa y adapta al enunciado
+# =========================================================
+import os
+# --IA--
+import re
+# --/IA--
+import sqlite3
+
+# --IA--
+import requests
+# --/IA--
+from flask import Flask, render_template, request
+
+# Variables ##############################################
+CARPETA = os.path.dirname(os.path.abspath(__file__))        # Carpeta de este archivo
+BASE_DE_DATOS = os.path.join(CARPETA, "__BD__")             # Base de datos (se crea sola la primera vez)
+TABLA = "__TABLA__"
+COLUMNAS = __COLUMNAS__                                     # Columnas que rellena el formulario (sin el id automático)
+ESQUEMA = """
+__ESQUEMA__
+"""
+# --IA--
+RUTA_IA = "http://localhost:11434/api/generate"             # Ollama en este ordenador
+MODELO = "__MODELO__"
+# --/IA--
+
+app = Flask(__name__)
+
+
+# Funciones de ayuda #####################################
+def conectar():
+    """Abre la base de datos y devuelve las filas como diccionario."""
+    conexion = sqlite3.connect(BASE_DE_DATOS)
+    conexion.row_factory = sqlite3.Row
+    return conexion
+
+
+def crear_tabla():
+    """Crea la tabla si todavía no existe (no borra nada)."""
+    conexion = conectar()
+    conexion.executescript(ESQUEMA)
+    conexion.commit()
+    conexion.close()
+
+
+def nombres_columnas(conexion):
+    """Todas las columnas de la tabla, en orden."""
+    return [fila["name"] for fila in conexion.execute(f'PRAGMA table_info("{TABLA}")')]
+
+
+# Rutas: ida (formulario) y vuelta (listado) #############
+@app.route("/")
+def inicio():
+    buscar = request.args.get("buscar", "").strip()
+    conexion = conectar()
+    columnas = nombres_columnas(conexion)
+    if buscar:                                              # Busca el texto en todas las columnas
+        condiciones = " OR ".join(f'"{c}" LIKE ?' for c in columnas)
+        filas = conexion.execute(f'SELECT * FROM "{TABLA}" WHERE {condiciones}', [f"%{buscar}%"] * len(columnas)).fetchall()
+    else:
+        filas = conexion.execute(f'SELECT * FROM "{TABLA}"').fetchall()
+    conexion.close()
+    return render_template("index.html", filas=filas, columnas=columnas, buscar=buscar)
+
+
+@app.route("/formulario")
+def formulario():
+    return render_template("formulario.html")
+
+
+@app.route("/insertar", methods=["POST"])
+def insertar():
+    valores = [request.form.get(c, "").strip() for c in COLUMNAS]
+    nombres = ", ".join(f'"{c}"' for c in COLUMNAS)
+    marcas = ", ".join("?" for _ in COLUMNAS)
+    conexion = conectar()
+    conexion.execute(f'INSERT INTO "{TABLA}" ({nombres}) VALUES ({marcas})', valores)
+    conexion.commit()
+    conexion.close()
+    return render_template("confirmacion.html", datos=dict(zip(COLUMNAS, valores)))
+# --IA--
+
+
+# IA local: de pregunta en lenguaje natural a SQL #######
+def limpiar_sql(texto):
+    """Quita fences markdown, la palabra 'sql' suelta y espacios sobrantes."""
+    texto = (texto or "").strip()
+    bloque = re.search(r"```(?:sql)?\s*(.*?)```", texto, re.DOTALL | re.IGNORECASE)
+    if bloque:
+        texto = bloque.group(1)
+    texto = texto.replace("`", "").strip()
+    texto = re.sub(r"^sql\b\s*", "", texto, flags=re.IGNORECASE)
+    return texto.strip()
+
+
+def generar_sql(pregunta_usuario):
+    """Pide a Ollama el SQL para la pregunta del usuario."""
+    pregunta = f"""
+    Eres un generador de SQL para SQLite.
+    Dame el SQL para:
+    - {pregunta_usuario}
+    - La estructura de la tabla es esta:
+    {ESQUEMA}
+    - Devuelve UNA sola sentencia SQL.
+    - Para buscar texto usa LIKE con %.
+    - Responde SOLO con la sentencia SQL en texto plano, sin markdown ni explicaciones.
+    """
+    r = requests.post(RUTA_IA, json={
+        "model": MODELO,
+        "prompt": pregunta,
+        "stream": False,
+        "options": {"temperature": 0}                       # Respuestas más estables
+    })
+    return limpiar_sql(r.json()["response"])
+
+
+@app.route("/consultar", methods=["POST"])
+def consultar():
+    pregunta = request.form.get("pregunta", "").strip()
+    permitir = request.form.get("permitir") == "si"         # Casilla "permitir modificar datos"
+    sql = generar_sql(pregunta)
+    columnas, filas, error, cambios = [], [], None, None
+    if not permitir and not sql.lower().lstrip("( ").startswith(("select", "with")):
+        error = "La IA generó una sentencia que modifica datos. Marca 'Permitir modificar datos' si es lo que quieres."
+    else:
+        try:
+            conexion = conectar()
+            cursor = conexion.execute(sql)
+            if cursor.description:                          # SELECT: hay filas
+                columnas = [c[0] for c in cursor.description]
+                filas = cursor.fetchall()
+            else:                                           # INSERT / UPDATE / DELETE
+                conexion.commit()
+                cambios = cursor.rowcount
+            conexion.close()
+        except sqlite3.Error as e:
+            error = str(e)
+    return render_template("resultado.html", pregunta=pregunta, sql=sql, columnas=columnas, filas=filas, error=error, cambios=cambios)
+# --/IA--
+
+
+crear_tabla()
+
+if __name__ == "__main__":
+    app.run(debug=True)
+  </script>
+  <script type="text/plain" id="plantillaBase">
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__TITULO__</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  <header class="cabecera">
+    <h1>__TITULO__</h1>
+    <nav>
+      <a href="/">Listado</a>
+      <a href="/formulario">Añadir</a>
+    </nav>
+  </header>
+  <main class="contenedor">
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>
+  </script>
+  <script type="text/plain" id="plantillaIndex">
+{% extends "base.html" %}
+{% block contenido %}
+  <section class="tarjeta">
+    <h2>__TABLA_TITULO__</h2>
+    <form method="get" action="/" class="buscador">
+      <input name="buscar" value="{{ buscar }}" placeholder="Buscar…">
+      <button type="submit">Buscar</button>
+    </form>
+    <table>
+      <tr>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}</tr>
+      {% for fila in filas %}
+      <tr>{% for c in columnas %}<td>{{ fila[c] }}</td>{% endfor %}</tr>
+      {% else %}
+      <tr><td colspan="{{ columnas|length }}">No hay datos todavía.</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  <!--IA-->
+  <section class="tarjeta">
+    <h2>Pregúntale a la IA</h2>
+    <form method="post" action="/consultar">
+      <textarea name="pregunta" rows="3" placeholder="Ej.: dame los 5 más caros" required></textarea>
+      <label class="casilla"><input type="checkbox" name="permitir" value="si"> Permitir modificar datos</label>
+      <button type="submit">Generar y ejecutar</button>
+    </form>
+  </section>
+  <!--/IA-->
+{% endblock %}
+  </script>
+  <script type="text/plain" id="plantillaFormulario">
+{% extends "base.html" %}
+{% block contenido %}
+  <section class="tarjeta">
+    <h2>Añadir a __TABLA__</h2>
+    <form method="post" action="/insertar" class="formulario">
+__CAMPOS__
+      <button type="submit">Guardar</button>
+    </form>
+  </section>
+{% endblock %}
+  </script>
+  <script type="text/plain" id="plantillaConfirmacion">
+{% extends "base.html" %}
+{% block contenido %}
+  <section class="tarjeta">
+    <h2>✓ Guardado</h2>
+    <ul>
+      {% for clave, valor in datos.items() %}<li><strong>{{ clave }}:</strong> {{ valor }}</li>{% endfor %}
+    </ul>
+    <p><a href="/">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
+  </section>
+{% endblock %}
+  </script>
+  <script type="text/plain" id="plantillaResultado">
+{% extends "base.html" %}
+{% block contenido %}
+  <section class="tarjeta">
+    <h2>Resultado de la IA</h2>
+    <p><strong>Pregunta:</strong> {{ pregunta }}</p>
+    <pre class="sql">{{ sql }}</pre>
+    {% if error %}
+      <p class="error">{{ error }}</p>
+    {% elif columnas %}
+      <table>
+        <tr>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}</tr>
+        {% for fila in filas %}<tr>{% for valor in fila %}<td>{{ valor }}</td>{% endfor %}</tr>{% endfor %}
+      </table>
+      <p>{{ filas|length }} fila(s)</p>
+    {% else %}
+      <p>✓ Filas modificadas: {{ cambios }}</p>
+    {% endif %}
+    <p><a href="/">Volver</a></p>
+  </section>
+{% endblock %}
+  </script>
+  <script type="text/plain" id="plantillaCss">
+/* Estilo sencillo y limpio: cámbialo a tu gusto */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5fb; color: #1f2333; }
+.cabecera { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; background: #3b3f8f; color: #fff; }
+.cabecera h1 { margin: 0; font-size: 1.4rem; }
+.cabecera nav a { color: #fff; margin-left: 16px; text-decoration: none; font-weight: 600; }
+.contenedor { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+.tarjeta { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #e3e5ef; text-align: left; }
+th { background: #eef0fa; }
+input, textarea { width: 100%; padding: 8px 10px; border: 1px solid #c9cce0; border-radius: 8px; font: inherit; }
+label { display: block; margin: 10px 0 4px; font-weight: 600; }
+.casilla { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+.casilla input { width: auto; }
+.buscador { display: flex; gap: 8px; }
+button { margin-top: 12px; padding: 9px 18px; border: 0; border-radius: 8px; background: #3b3f8f; color: #fff; font-weight: 600; cursor: pointer; }
+.buscador button { margin-top: 0; }
+.sql { background: #1f2333; color: #9ef0b0; padding: 10px; border-radius: 8px; white-space: pre-wrap; }
+.error { color: #b3261e; font-weight: 600; }
   </script>
   <script type="text/plain" id="pyPeticion">
 import json, os, sys, io, base64, html, traceback, datetime
@@ -1645,13 +1990,13 @@ json.dumps(_resultado)
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
       const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + (id === "pyExec" ? $("#pyRed").textContent + "\n" : "") + $("#" + id).textContent;
       async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado, vivo = null) {
-        if (tipo !== "peticion" && tipo !== "parar" && servidorIde) await detenerServidorIde();   // otra ejecución reinicia la carpeta del proyecto
+        if (tipo !== "peticion" && tipo !== "parar" && tipo !== "bd" && servidorIde) await detenerServidorIde();   // ver el .db no apaga la app   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
         const arranque = await asegurarPython();
         if (!arranque || !arranque.ok) return { error: t("Não foi possível iniciar o Python. Verifique sua conexão, recarregue a página e execute os testes novamente.") };
         if (elEstado) elEstado.textContent = t("Executando…");
         let excedio = false, temporizador = null;
-        const limite = tipo === "sql" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000;
+        const limite = tipo === "sql" || tipo === "bd" ? 30000 : tipo === "peticion" || tipo === "parar" ? 20000 : datos && datos.servidor ? 90000 : 25000;
         const armar = () => { clearTimeout(temporizador); temporizador = setTimeout(() => { excedio = true; crearWorker(); asegurarPython(); }, limite); };
         armar();
         const pausa = { pausar: () => clearTimeout(temporizador), reanudar: () => { if (!excedio) armar(); } };   // mientras espera a la IA local
@@ -1814,7 +2159,7 @@ json.dumps(_resultado)
         if (!est.docs.has(ruta)) {
           const a = est.archivos.find(x => x.ruta === ruta);
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
-          d.on("change", () => { if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
+          d.on("change", () => { if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
           est.docs.set(ruta, d);
         }
         return est.docs.get(ruta);
@@ -1835,9 +2180,12 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
               <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões da IA enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
               <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("🤖 Assistente IA")}</button>
+              <button class="btn small ghost" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Gerar ida e volta")}</button>
               <button class="btn small ghost" id="idePantalla" aria-pressed="false" title="Esc">${t("⛶ Tela cheia")}</button>
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
+            <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
+            ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
               <details class="ide-lateral" open><summary>${t("Arquivos")}</summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("🔍 Buscar arquivo ou texto… (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
@@ -1949,7 +2297,7 @@ json.dumps(_resultado)
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde();
+        conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde(); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
         mostrarPanelIde(ide.panel || "terminal"); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
@@ -1983,7 +2331,8 @@ json.dumps(_resultado)
       function estadoIde(msg) {
         const el = $("#ideEstado"); if (!el || !ide) return;
         programarAnalisisIde();   // algo cambió en los archivos: el panel de problemas se pone al día
-        el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) : t("Tudo salvo"));
+        programarBorradorIde();   // y el borrador de este navegador también
+        el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) + (ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "") : t("Tudo salvo"));
       }
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
@@ -2042,6 +2391,7 @@ json.dumps(_resultado)
           editor.hidden = true; vista.hidden = false;
           if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
           else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="data:${escaparHtml(a.mime)};base64,${escaparHtml(a.contenido)}">`;
+          else if (/\.(db|sqlite3?)$/i.test(a.ruta)) pintarBdIde(a);
           else vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><p class="muted">${/\.(db|sqlite3?)$/i.test(a.ruta)
               ? t("Banco SQLite ({kb} KB). O seu código Python pode abri-lo com sqlite3.connect(\"{nome}\").", { kb: Math.round(a.contenido.length * 0.75 / 1024), nome: a.ruta.split("/").pop() })
               : t("Arquivo binário: não dá para editar aqui, mas ele vai junto ao executar e no .zip.")}</p>`;
@@ -2613,7 +2963,7 @@ json.dumps(_resultado)
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
         ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear o arquivo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
-        ["Ctrl+Espaço", "Mostrar sugestões"], ["Alt+\\", "Pedir sugestão da IA"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
+        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão da IA"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
@@ -2732,7 +3082,11 @@ json.dumps(_resultado)
         const ruta = rutaDelEditorIde(cm); if (!ruta) return null;
         const cur = cm.getCursor(), token = cm.getTokenAt(cur), e = ext(ruta);
         let modo = cm.getModeAt(cur).name;   // en un .html: xml, css o javascript según dónde estás
-        if (modo === "xml" && /^html?$/.test(e)) return CodeMirror.hint.html(cm, { completeSingle: false });
+        if (modo === "xml" && /^html?$/.test(e)) {   // fuera de una etiqueta, los trechos de HTML; dentro, las etiquetas
+          const antesH = cm.getLine(cur.line).slice(0, cur.ch), pal = /([\w]*)$/.exec(antesH)[1], tr = trechosParaIde("html", pal);
+          if (tr.length && !/<\/?[\w]*$/.test(antesH)) return terminarSugerenciasIde(new Map(tr.map(([k, [desc, cuerpo]]) => [k, { tipo: "s", desc, cuerpo }])), pal, CodeMirror.Pos(cur.line, cur.ch - pal.length), cur);
+          return CodeMirror.hint.html(cm, { completeSingle: false });
+        }
         if (modo === "css") return CodeMirror.hint.css ? CodeMirror.hint.css(cm, { completeSingle: false }) : null;
         if (/string|comment/.test(token.type || "") && !opciones.manual) return null;
         const linea = cm.getLine(cur.line), antes = linea.slice(0, cur.ch);
@@ -2749,6 +3103,7 @@ json.dumps(_resultado)
           poner(separar(Object.hasOwn(tabla, "") ? tabla[""] : ""), "m");
         } else {
           if (!palabra && !opciones.manual) return null;
+          for (const [k, [desc, cuerpo]] of trechosParaIde(e === "html" || e === "htm" ? "html" : lang, palabra)) candidatos.set(k, { tipo: "s", desc, cuerpo });
           poner(CLAVES_IDE[lang] || [], "k");
           poner(FUNCIONES_IDE[lang] || [], "f");
           if (lang === "py") poner(Object.keys(MIEMBROS_IDE.py).filter(Boolean), "o");
@@ -2759,14 +3114,17 @@ json.dumps(_resultado)
       function terminarSugerenciasIde(candidatos, palabra, desde, hasta) {
         const min = palabra.toLowerCase();
         const lista = [...candidatos].filter(([x]) => x !== palabra && (!min || x.toLowerCase().includes(min)))
-          .map(([x, tipo]) => ({ x, tipo, orden: x.startsWith(palabra) ? 0 : x.toLowerCase().startsWith(min) ? 1 : 2 }))
-          .sort((a, b) => a.orden - b.orden || "mkfop".indexOf(a.tipo) - "mkfop".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
+          .map(([x, v]) => ({ x, v, tipo: typeof v === "string" ? v : v.tipo, orden: x.startsWith(palabra) ? 0 : x.toLowerCase().startsWith(min) ? 1 : 2 }))
+          .sort((a, b) => a.orden - b.orden || "smkfop".indexOf(a.tipo) - "smkfop".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
           .slice(0, 60)
-          .map(({ x, tipo }) => ({ text: x, className: "ide-hint-" + tipo, render: (el, _s, d) => {
-            const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = { m: "⬡", k: "⌗", f: "ƒ", o: "▣", p: "abc" }[tipo];
-            i.title = t({ m: "método", k: "palavra-chave", f: "função", o: "módulo", p: "nome do projeto" }[tipo]);
-            el.append(i, document.createTextNode(d.text));
-          } }));
+          .map(({ x, v, tipo }) => ({ text: x, className: "ide-hint-" + tipo,
+            ...(tipo === "s" ? { hint: (cm, datos) => insertarTrechoIde(cm, v.cuerpo, datos.from, datos.to) } : {}),
+            render: (el, _s, d) => {
+              const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = { s: "✂", m: "⬡", k: "⌗", f: "ƒ", o: "▣", p: "abc" }[tipo];
+              i.title = t({ s: "trecho pronto", m: "método", k: "palavra-chave", f: "função", o: "módulo", p: "nome do projeto" }[tipo]);
+              el.append(i, document.createTextNode(d.text));
+              if (tipo === "s") { const dsc = document.createElement("span"); dsc.className = "ide-hint-desc"; dsc.textContent = " " + t(v.desc); el.append(dsc); }
+            } }));
         return lista.length ? { list: lista, from: desde, to: hasta } : null;
       }
       function abrirSugerenciasIde(cm, manual) {
@@ -3022,6 +3380,260 @@ json.dumps(_resultado)
         $("#ideExternoCopiar").onclick = () => { if (ide.cm2) copiar(ide.cm2.getSelection() || ide.cm2.getValue(), $("#ideExternoCopiar")); };
         $("#ideExternoAgregar").onclick = () => { if (ide.externo) agregarDeBibliotecaIde(ide.externo.e, [ide.externo.ruta]); };
         pintarBibliotecaIde();
+      }
+
+      // ---- Ver y consultar un .db (SQLite) dentro del editor: tablas, filas y una caja para SQL ----
+      function pintarBdIde(a) {
+        const vista = $("#ideVista"), est = ide; if (!vista || !est) return;
+        est.bdSql = est.bdSql || {};
+        vista.innerHTML = `<div class="ide-bd">
+            <div class="ide-bd-cab"><strong>🗄 ${escaparHtml(a.ruta)}</strong> <span class="muted">${Math.round(String(a.contenido).length * 0.75 / 1024)} KB</span> <span class="muted" id="ideBdVivo"></span></div>
+            <div class="ide-bd-tablas" id="ideBdTablas"><span class="muted">${t("Lendo as tabelas…")}</span></div>
+            <div class="ide-bd-sql">
+              <textarea id="ideBdSql" spellcheck="false" rows="3" placeholder="SELECT * FROM … (Ctrl+Enter)">${escaparHtml(est.bdSql[a.ruta] || "")}</textarea>
+              <div class="ide-bd-acciones"><button class="btn small primary" id="ideBdEjecutar">${t("▶ Executar SQL")}</button>
+                <label class="ide-bd-guardar" title="${t("Sem marcar, INSERT/UPDATE/DELETE só testam: o .db do projeto não muda.")}"><input type="checkbox" id="ideBdGuardar"> ${t("Gravar alterações no .db")}</label>
+                <span class="muted ide-bd-estado" id="ideBdEstado" aria-live="polite"></span></div>
+            </div>
+            <div class="ide-bd-res" id="ideBdRes"></div>
+          </div>`;
+        const campo = $("#ideBdSql");
+        campo.oninput = () => { est.bdSql[a.ruta] = campo.value; };
+        campo.onkeydown = ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); consultarBdIde(a, campo.value); } };
+        $("#ideBdEjecutar").onclick = () => consultarBdIde(a, campo.value);
+        consultarBdIde(a, "");
+      }
+      async function consultarBdIde(a, sql) {
+        const est = ide, ruta = a.ruta; if (!est || !$("#ideBdRes")) return;
+        const guardar = !!($("#ideBdGuardar") && $("#ideBdGuardar").checked);
+        if (sql.trim()) $("#ideBdEstado").textContent = t("Executando…");
+        const r = await ejecutarEnPython("bd", { ruta, contenido: a.contenido, sql, guardar }, "pyBd", null);
+        if (ide !== est || est.activo !== ruta || !$("#ideBdRes")) return;
+        $("#ideBdEstado").textContent = "";
+        if (r.error && !r.tablas) { $("#ideBdRes").innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
+        $("#ideBdVivo").textContent = r.en_vivo ? t("· ao vivo: dados do app Flask que está rodando") : "";
+        $("#ideBdTablas").innerHTML = (r.tablas || []).length
+          ? r.tablas.map(x => `<button class="ide-bd-tabla" data-tabla="${escaparHtml(x.nombre)}">${escaparHtml(x.nombre)} <span class="ide-prob-num">${x.filas ?? "?"}</span></button>`).join("")
+          : `<span class="muted">${t("Nenhuma tabela neste banco.")}</span>`;
+        $("#ideBdTablas").querySelectorAll("[data-tabla]").forEach(b => b.onclick = () => {
+          const q = `SELECT * FROM "${b.dataset.tabla.replace(/"/g, '""')}" LIMIT 200;`;
+          $("#ideBdSql").value = q; est.bdSql[ruta] = q; consultarBdIde(a, q);
+        });
+        if (r.contenido && !r.error) {   // INSERT/UPDATE/DELETE con "gravar" marcado: el .db del proyecto cambia
+          a.contenido = r.contenido; est.sucios.add(ruta); pintarArbolIde(); pintarPestanasIde(); estadoIde();
+        }
+        const res = $("#ideBdRes");
+        if (r.error) { res.innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
+        const x = r.resultado; if (!x) { res.innerHTML = ""; return; }
+        if (!x.columnas.length) {
+          res.innerHTML = `<p class="ide-bd-nota">${t("✓ {n} linha(s) alterada(s).", { n: x.alteradas || 0 })} ${r.contenido ? t("O .db do projeto foi atualizado: não esqueça de 💾 Salvar.") : r.en_vivo ? t("(com o app rodando, a mudança não é gravada: pare o servidor primeiro)") : guardar ? "" : t("(só teste: marque \"Gravar alterações no .db\" para valer)")}</p>`;
+          return;
+        }
+        res.innerHTML = `<div class="ide-bd-tabla-res"><table><tr>${x.columnas.map(c => `<th>${escaparHtml(c)}</th>`).join("")}</tr>${x.lineas.map(l => `<tr>${l.map(v => `<td>${v === null ? '<span class="muted">NULL</span>' : escaparHtml(String(v))}</td>`).join("")}</tr>`).join("")}</table></div>
+          <p class="ide-bd-nota muted">${t("{n} linha(s)", { n: x.lineas.length })}${x.lineas.length >= 500 ? " " + t("(mostrando as primeiras 500)") : ""}</p>`;
+      }
+
+      // ---- Borrador automático: lo que no guardaste queda en este navegador y se puede recuperar ----
+      const claveBorrador = est => "ideBorrador:" + est.ej.id;
+      let relojBorrador = null;
+      function programarBorradorIde() { const est = ide; clearTimeout(relojBorrador); relojBorrador = setTimeout(() => guardarBorradorIde(est), 1200); }
+      function guardarBorradorIde(est) {
+        if (!est || !est.ej || est.ej.id == null) return;
+        try {
+          if (!est.sucios.size) { localStorage.removeItem(claveBorrador(est)); est.borradorTs = 0; return; }
+          sincronizarDocs(est);
+          const json = JSON.stringify({ ts: Date.now(), archivos: est.archivos.filter(a => !a.binario).map(a => ({ ruta: a.ruta, contenido: a.contenido })) });
+          if (json.length > 2_500_000) return;   // el navegador guarda unos 5 MB por sitio
+          localStorage.setItem(claveBorrador(est), json);
+          est.borradorTs = Date.now();
+        } catch (_) {}
+      }
+      addEventListener("pagehide", () => { if (ide) guardarBorradorIde(ide); });
+      function ofrecerBorradorIde() {
+        const est = ide, caja = $("#ideAviso"); if (!est || !caja || est.borradorVisto) return;
+        let b = null; try { b = JSON.parse(localStorage.getItem(claveBorrador(est)) || "null"); } catch (_) {}
+        if (!b || !Array.isArray(b.archivos)) return;
+        sincronizarDocs(est);
+        const distintos = b.archivos.filter(x => x && rutaValida(x.ruta) && typeof x.contenido === "string"
+          && ((est.archivos.find(a => a.ruta === x.ruta) || {}).contenido !== x.contenido) && !(est.archivos.find(a => a.ruta === x.ruta) || {}).binario);
+        if (!distintos.length) { if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} return; }
+        est.borradorVisto = true;
+        caja.hidden = false;
+        caja.innerHTML = `<span>💾 ${t("Há um rascunho não salvo deste exercício, de {hora} ({n} arquivo(s)).", { hora: new Date(b.ts).toLocaleString(), n: distintos.length })}</span>
+          <button class="btn small primary" id="ideBorradorSi">${t("Recuperar")}</button><button class="btn small ghost" id="ideBorradorNo">${t("Descartar")}</button>`;
+        $("#ideBorradorNo").onclick = () => { caja.hidden = true; if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} };
+        $("#ideBorradorSi").onclick = () => {
+          caja.hidden = true;
+          for (const x of distintos) {
+            const a = est.archivos.find(y => y.ruta === x.ruta), d = est.docs.get(x.ruta);
+            if (a && d) d.setValue(x.contenido);
+            else if (a) a.contenido = x.contenido;
+            else est.archivos.push({ ruta: x.ruta, lenguaje: LENGUAJE_POR_EXT[ext(x.ruta)] || "texto", contenido: x.contenido });
+            est.sucios.add(x.ruta);
+          }
+          if (ide === est) { pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(); estadoIde(t("✓ Rascunho recuperado. Confira e clique em 💾 Salvar.")); }
+        };
+      }
+
+      // ---- Generador "ida y vuelta": a partir de un CREATE TABLE crea Flask + SQLite + plantillas + CSS (+ consultor con IA local) ----
+      function analizarCreateTable(sql) {
+        const m = /create\s+table\s+(?:if\s+not\s+exists\s+)?[`"\[]?([\w$À-ÿ]+)[`"\]]?\s*\(/i.exec(sql); if (!m) return null;
+        let i = m.index + m[0].length, nivel = 1, cuerpo = "";
+        for (; i < sql.length && nivel; i++) { const c = sql[i]; if (c === "(") nivel++; if (c === ")") nivel--; if (nivel) cuerpo += c; }
+        const partes = []; let actual = "", n = 0;
+        for (const c of cuerpo) { if (c === "(") n++; if (c === ")") n--; if (c === "," && !n) { partes.push(actual); actual = ""; } else actual += c; }
+        partes.push(actual);
+        const columnas = [];
+        for (let p of partes.map(x => x.trim()).filter(Boolean)) {
+          if (/^(primary|foreign|unique|check|constraint|key|index)\b/i.test(p)) {
+            const pk = /primary\s+key\s*\(\s*[`"\[]?([\w$À-ÿ]+)[`"\]]?[^)]*autoincrement/i.exec(p);
+            if (pk) { const col = columnas.find(c => c.nombre === pk[1]); if (col) col.auto = true; }
+            continue;
+          }
+          const c = /^[`"\[]?([\w$À-ÿ]+)[`"\]]?\s*([A-Za-z]+(?:\s*\([^)]*\))?)?(.*)$/s.exec(p); if (!c) continue;
+          const tipo = (c[2] || "TEXT").toUpperCase(), resto = c[3] || "";
+          columnas.push({ nombre: c[1], tipo, auto: /auto_?increment/i.test(resto) || (/primary\s+key/i.test(resto) && /^INT/.test(tipo)) });
+        }
+        return columnas.length ? { tabla: m[1], columnas } : null;
+      }
+      function esquemaSqlite(info) {   // CREATE TABLE que SQLite acepta (también si venía de MySQL)
+        const tipo = c => /^(INT|TINYINT|SMALLINT|MEDIUMINT|BIGINT|INTEGER)/.test(c.tipo) ? "INTEGER" : /^(REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC)/.test(c.tipo) ? "REAL" : "TEXT";
+        return `CREATE TABLE IF NOT EXISTS "${info.tabla}" (\n` + info.columnas.map(c => c.auto ? `    "${c.nombre}" INTEGER PRIMARY KEY AUTOINCREMENT` : `    "${c.nombre}" ${tipo(c)}`).join(",\n") + "\n);";
+      }
+      function quitarBloquesIA(texto, conIA) {
+        const marcas = [[/[ \t]*# --IA--\n/g, /[ \t]*# --\/IA--\n/g, /[ \t]*# --IA--\n[\s\S]*?[ \t]*# --\/IA--\n/g], [/[ \t]*<!--IA-->\n/g, /[ \t]*<!--\/IA-->\n/g, /[ \t]*<!--IA-->\n[\s\S]*?[ \t]*<!--\/IA-->\n/g]];
+        for (const [abre, cierra, todo] of marcas) texto = conIA ? texto.replace(abre, "").replace(cierra, "") : texto.replace(todo, "");
+        return texto;
+      }
+      function archivosGeneradosIde(info, op) {
+        const plantilla = id => quitarBloquesIA($("#" + id).textContent.replace(/^\n/, ""), op.ia);
+        const formulario = info.columnas.filter(c => !c.auto);
+        const pyLista = "[" + formulario.map(c => JSON.stringify(c.nombre)).join(", ") + "]";
+        const campos = formulario.map(c => {
+          const numero = /^(INT|TINYINT|SMALLINT|BIGINT|INTEGER|REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC)/.test(c.tipo);
+          return `      <label for="${c.nombre}">${c.nombre.replace(/_/g, " ")}</label>\n      <input id="${c.nombre}" name="${c.nombre}"${numero ? ' type="number" step="any"' : ""}>`;
+        }).join("\n");
+        const esquema = esquemaSqlite(info);
+        const reemplazar = s => s.split("__TITULO__").join(op.titulo).split("__SUBTITULO__").join(op.ia ? "Ida y vuelta: Flask + SQLite + IA local (Ollama)" : "Ida y vuelta: Flask + SQLite")
+          .split("__BD__").join(op.bd).split("__TABLA_TITULO__").join(info.tabla.charAt(0).toUpperCase() + info.tabla.slice(1)).split("__TABLA__").join(info.tabla)
+          .split("__COLUMNAS__").join(pyLista).split("__ESQUEMA__").join(esquema).split("__MODELO__").join(op.modelo).split("__CAMPOS__").join(campos);
+        return [
+          ["app.py", reemplazar(plantilla("plantillaApp"))],
+          ["basededatos.sql", `-- Estructura de la base de datos (${op.bd})\n${esquema}\n`],
+          ["templates/base.html", reemplazar(plantilla("plantillaBase"))],
+          ["templates/index.html", reemplazar(plantilla("plantillaIndex"))],
+          ["templates/formulario.html", reemplazar(plantilla("plantillaFormulario"))],
+          ["templates/confirmacion.html", reemplazar(plantilla("plantillaConfirmacion"))],
+          ...(op.ia ? [["templates/resultado.html", reemplazar(plantilla("plantillaResultado"))]] : []),
+          ["static/estilo.css", reemplazar(plantilla("plantillaCss"))]
+        ];
+      }
+      function abrirGeneradorIde() {
+        const est = ide; if (!est) return;
+        sincronizarDocs(est);
+        const sqlProyecto = (est.archivos.find(a => !a.binario && /create\s+table/i.test(a.contenido)) || {}).contenido || "";
+        const bdProyecto = (est.archivos.find(a => /\.(db|sqlite3?)$/i.test(a.ruta)) || {}).ruta || "";
+        const d = $("#ideGenerador");
+        $("#ideGenSql").value = d.dataset.usado ? $("#ideGenSql").value : (/create\s+table[\s\S]*?\)\s*;/i.exec(sqlProyecto) || [""])[0];
+        if (!d.dataset.usado) { $("#ideGenBd").value = bdProyecto; $("#ideGenTitulo").value = est.ej.titulo || ""; }
+        d.dataset.usado = "1";
+        actualizarGeneradorIde();
+        d.showModal(); $("#ideGenSql").focus();
+      }
+      function actualizarGeneradorIde() {
+        const info = analizarCreateTable($("#ideGenSql").value), caja = $("#ideGenVista");
+        if (!info) { caja.innerHTML = `<span class="muted">${t("Cole um CREATE TABLE para ver o que será gerado.")}</span>`; $("#ideGenOk").disabled = true; return; }
+        $("#ideGenOk").disabled = false;
+        if (!$("#ideGenBd").value.trim() || $("#ideGenBd").dataset.auto) { $("#ideGenBd").value = info.tabla + ".db"; $("#ideGenBd").dataset.auto = "1"; }
+        caja.innerHTML = `${t("Tabela")} <strong>${escaparHtml(info.tabla)}</strong>: ${info.columnas.map(c => `<code>${escaparHtml(c.nombre)}</code> ${escaparHtml(c.tipo)}${c.auto ? " 🔑" : ""}`).join(", ")}`;
+      }
+      function generarIdaVueltaIde() {
+        const est = ide, info = analizarCreateTable($("#ideGenSql").value); if (!est || !info) return;
+        let bd = $("#ideGenBd").value.trim() || info.tabla + ".db"; if (!/\.(db|sqlite3?)$/i.test(bd)) bd += ".db";
+        if (!rutaValida(bd) || bd.includes("/")) { $("#ideGenVista").textContent = t("Nome do banco inválido."); return; }
+        const op = { titulo: ($("#ideGenTitulo").value.trim() || info.tabla).replace(/["\\\n]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: ($("#ideGenModelo").value.trim() || "qwen2.5-coder:7b").replace(/["\\\s]/g, "") };
+        const archivos = archivosGeneradosIde(info, op);
+        $("#ideGenerador").close();
+        const existentes = archivos.filter(([r]) => est.archivos.some(a => a.ruta === r)).map(([r]) => r);
+        const aplicar = substituir => {
+          let n = 0;
+          for (const [ruta, contenido] of archivos) {
+            const a = est.archivos.find(x => x.ruta === ruta);
+            if (a && !substituir) continue;
+            if (a) { const d = est.docs.get(ruta); if (d) d.setValue(contenido); else a.contenido = contenido; }
+            else est.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido });
+            est.sucios.add(ruta); n++;
+          }
+          if (!est.ej.archivo_principal || !est.archivos.some(a => a.ruta === est.ej.archivo_principal)) est.ej.archivo_principal = "app.py";
+          if (ide !== est) return;
+          abrirArchivoIde("app.py");
+          estadoIde(t("✓ {n} arquivo(s) gerado(s). Rode o app.py (F5) e depois 💾 Salvar.", { n }));
+        };
+        if (existentes.length) confirm(t("Substituir arquivos?"), t("Já existem: {lista}. Substituir pelos gerados? (Cancelar = não gera nada)", { lista: existentes.join(", ") }), () => aplicar(true));
+        else aplicar(false);
+      }
+      const htmlGeneradorIde = () => `<dialog class="ide-generador" id="ideGenerador" aria-labelledby="ideGenTituloDlg">
+          <form method="dialog" class="ide-gen-form">
+            <h3 id="ideGenTituloDlg">${t("🧩 Gerar ida e volta (Flask + SQLite)")}</h3>
+            <p class="muted">${t("Cole a estrutura da tabela do enunciado. O app monta app.py, templates, CSS e o .sql; depois é só adaptar.")}</p>
+            <label>${t("Título do projeto")}<input id="ideGenTitulo" autocomplete="off"></label>
+            <label>CREATE TABLE<textarea id="ideGenSql" rows="8" spellcheck="false" placeholder='CREATE TABLE "libros" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "titulo" TEXT, "autor" TEXT, "precio" REAL);'></textarea></label>
+            <div class="ide-gen-vista" id="ideGenVista"></div>
+            <div class="ide-gen-fila">
+              <label>${t("Banco de dados (.db)")}<input id="ideGenBd" autocomplete="off"></label>
+              <label>${t("Modelo do Ollama")}<input id="ideGenModelo" value="qwen2.5-coder:7b" autocomplete="off"></label>
+            </div>
+            <label class="ide-gen-casilla"><input type="checkbox" id="ideGenIA" checked> ${t("Incluir o consultor com IA local (pergunta → SQL → resultado)")}</label>
+            <div class="ide-gen-botones"><button class="btn small ghost" value="cancelar">${t("Cancelar")}</button><button class="btn small primary" id="ideGenOk" type="button">${t("Gerar arquivos")}</button></div>
+          </form>
+        </dialog>`;
+      function conectarGeneradorIde() {
+        $("#ideGenerar").onclick = abrirGeneradorIde;
+        $("#ideGenSql").oninput = actualizarGeneradorIde;
+        $("#ideGenBd").oninput = () => { delete $("#ideGenBd").dataset.auto; };
+        $("#ideGenOk").onclick = generarIdaVueltaIde;
+      }
+
+      // ---- Trechos prontos (snippets): escribe la palabra y elige en la lista de sugerencias ----
+      const TRECHOS_IDE = {
+        py: {
+          conexion: ["conexão SQLite", 'conexion = sqlite3.connect("basededatos.db")\nconexion.row_factory = sqlite3.Row\ncursor = conexion.cursor()\n$0'],
+          consulta: ["SELECT e imprimir", 'cursor.execute("SELECT * FROM $0")\nfilas = cursor.fetchall()\nfor fila in filas:\n    print(dict(fila))'],
+          insertar: ["INSERT com ?", 'cursor.execute("INSERT INTO tabla (campo1, campo2) VALUES (?, ?)", (valor1, valor2))\nconexion.commit()$0'],
+          flaskapp: ["app Flask mínimo", 'from flask import Flask, render_template, request\n\napp = Flask(__name__)\n\n\n@app.route("/")\ndef inicio():\n    return render_template("index.html")$0\n\n\nif __name__ == "__main__":\n    app.run(debug=True)'],
+          ruta: ["rota GET", '@app.route("/$0")\ndef nombre():\n    return render_template("index.html")'],
+          rutapost: ["rota POST (formulário)", '@app.route("/$0", methods=["POST"])\ndef recibir():\n    dato = request.form["campo"]\n    return render_template("confirmacion.html", dato=dato)'],
+          ollama: ["pedir à IA local", 'r = requests.post("http://localhost:11434/api/generate", json={\n    "model": "qwen2.5-coder:7b",\n    "prompt": $0pregunta,\n    "stream": False\n})\nrespuesta = r.json()["response"]'],
+          limpiarsql: ["limpar o SQL da IA", 'def limpiar_sql(texto):\n    """Quita fences markdown, la palabra \'sql\' suelta y espacios sobrantes."""\n    texto = (texto or "").strip()\n    bloque = re.search(r"```(?:sql)?\\s*(.*?)```", texto, re.DOTALL | re.IGNORECASE)\n    if bloque:\n        texto = bloque.group(1)\n    texto = texto.replace("`", "").strip()\n    texto = re.sub(r"^sql\\b\\s*", "", texto, flags=re.IGNORECASE)\n    return texto.strip()$0'],
+          bucle: ["laço com input e sair", 'while True:\n    texto = input("Dime qué quieres (o \'salir\'): ")\n    if texto.lower() == "salir":\n        break\n    $0'],
+          leerjson: ["ler JSON", 'with open("datos.json", encoding="utf-8") as archivo:\n    datos = json.load(archivo)$0'],
+          guardarjson: ["gravar JSON", 'with open("datos.json", "w", encoding="utf-8") as archivo:\n    json.dump(datos, archivo, ensure_ascii=False, indent=4)$0'],
+          tryexcept: ["try/except do SQLite", 'try:\n    $0\nexcept sqlite3.Error as e:\n    print("Error en el SQL:", e)']
+        },
+        html: {
+          html5: ["página HTML com CSS", '<!doctype html>\n<html lang="es">\n<head>\n  <meta charset="utf-8">\n  <title>$0Título</title>\n  <link rel="stylesheet" href="{{ url_for(\'static\', filename=\'estilo.css\') }}">\n</head>\n<body>\n\n</body>\n</html>'],
+          formulario: ["formulário POST", '<form method="post" action="/$0insertar">\n  <label for="campo">Campo</label>\n  <input id="campo" name="campo">\n  <button type="submit">Enviar</button>\n</form>'],
+          tablajinja: ["tabela com Jinja", '<table>\n  <tr><th>Columna</th></tr>\n  {% for fila in filas %}\n  <tr><td>{{ fila["$0columna"] }}</td></tr>\n  {% endfor %}\n</table>'],
+          forjinja: ["for do Jinja", '{% for elemento in $0lista %}\n  {{ elemento }}\n{% endfor %}'],
+          extends: ["herdar base.html", '{% extends "base.html" %}\n{% block contenido %}\n  $0\n{% endblock %}'],
+          fetchpost: ["fetch POST JSON (JS)", 'fetch("/$0ruta", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ dato: valor })\n})\n  .then(r => r.json())\n  .then(datos => console.log(datos));']
+        },
+        sql: {
+          createtable: ["CREATE TABLE", 'CREATE TABLE IF NOT EXISTS "$0tabla" (\n    "id" INTEGER PRIMARY KEY AUTOINCREMENT,\n    "nombre" TEXT\n);'],
+          insertinto: ["INSERT INTO", 'INSERT INTO $0tabla (campo1, campo2) VALUES (\'valor1\', \'valor2\');'],
+          selectwhere: ["SELECT … WHERE LIKE", 'SELECT * FROM $0tabla WHERE campo LIKE \'%texto%\';']
+        }
+      };
+      function trechosParaIde(lang, palabra) {
+        const tabla = TRECHOS_IDE[lang] || {}, p = palabra.toLowerCase();
+        return p.length < 2 ? [] : Object.entries(tabla).filter(([k]) => k.startsWith(p));
+      }
+      function insertarTrechoIde(cm, cuerpo, desde, hasta) {
+        const sangria = /^\s*/.exec(cm.getLine(desde.line))[0];
+        const texto = cuerpo.split("\n").map((l, i) => i && l ? sangria + l : l).join("\n");
+        const pos = texto.indexOf("$0"), limpio = texto.replace("$0", "");
+        cm.replaceRange(limpio, desde, hasta, "+trecho");
+        if (pos >= 0) cm.setCursor(cm.posFromIndex(cm.indexFromPos(desde) + pos));
       }
 
       // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
