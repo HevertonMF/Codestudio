@@ -217,8 +217,9 @@
     .ide-panel-barra .ide-tela-panel + .ide-max-panel { margin-left:0; }
     .ide-tela-editor[aria-pressed="true"], .ide-tela-panel[aria-pressed="true"] { color:var(--red); }
     /* pantalla entera (F11) del editor: el código ocupa todo el monitor */
-    .ide-centro:fullscreen { background:var(--bg); display:flex; flex-direction:column; --alto-editor:calc(100vh - 62px); }
-    .ide-centro:fullscreen .ide-vista { max-height:calc(100vh - 62px); }
+    .ide-cuerpo:fullscreen { background:var(--bg); height:100vh; align-content:stretch; --alto-editor:calc(100vh - 62px); }
+    .ide-cuerpo:fullscreen .ide-vista { max-height:calc(100vh - 62px); }
+    .ide-cuerpo:fullscreen .ide-lateral, .ide-cuerpo:fullscreen .ide-chat { max-height:100vh; }
     /* pantalla entera de la app en marcha: solo el mini navegador; sin app, el terminal */
     .ide.solo-app .ide-panel > .ide-salida, .ide.solo-app .ide-panel > .ide-entrada, .ide.solo-app .ide-panel-barra > .muted { display:none !important; }
     .ide.solo-app .ide-previa { height:calc(100vh - 150px) !important; }
@@ -3714,7 +3715,7 @@ json.dumps(_resultado)
         if (!ide || !$("#ide")) return;
         if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
         if ((cual === "editor" && ide.vista === "panel") || (cual === "panel" && ide.vista === "editor")) cambiarVistaIde(ide.vista);   // vuelve a mostrar la parte escondida
-        const el = cual === "editor" ? $(".ide-centro") : $(".ide-panel");
+        const el = cual === "editor" ? $(".ide-cuerpo") : $(".ide-panel");   // el editor con la lista de archivos (y el asistente, si está abierto)
         // si el navegador no deja (o no contesta), lo más parecido dentro de la ventana: solo esa parte, y la app sin el terminal
         let hecho = false;
         const sustituto = () => { if (hecho || document.fullscreenElement) return; hecho = true; if (ide.vista !== cual) cambiarVistaIde(cual); ide.pantallaCompleta = true; ide.soloApp = cual === "panel"; ajustarAlturasIde(); };
@@ -3725,7 +3726,7 @@ json.dumps(_resultado)
       document.addEventListener("fullscreenchange", () => {
         if (!ide || !$("#ide")) return;
         const el = document.fullscreenElement;
-        for (const [id, sel, texto] of [["#ideTelaEditor", ".ide-centro", "Só o editor, na tela inteira (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)"]]) {
+        for (const [id, sel, texto] of [["#ideTelaEditor", ".ide-cuerpo", "Só o editor, na tela inteira (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)"]]) {
           const b = $(id); if (!b) continue;
           const activo = !!el && el === $(sel);
           b.textContent = activo ? "✕" : "⛶"; b.setAttribute("aria-pressed", String(activo));
