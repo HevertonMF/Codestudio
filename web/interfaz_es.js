@@ -506,5 +506,6 @@ window.INTERFAZ_ES = {
  "método": "método",
  "módulo": "módulo",
  "nome do projeto": "nombre del proyecto",
- "palavra-chave": "palabra clave"
+ "palavra-chave": "palabra clave",
+ "Analisando o projeto…": "Analizando el proyecto…"
 };

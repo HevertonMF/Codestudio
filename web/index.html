@@ -2033,12 +2033,12 @@ json.dumps(_resultado)
         } catch (_) { estadoIde(t("Não foi possível gerar o .zip (sem conexão?).")); }
       }
 
-      async function ejecutarIde() {
+      async function ejecutarIde(rutaPedida) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
         if (ide && ide.panel === "problemas") mostrarPanelIde("terminal");
-        const est = ide;
-        if (!est || !est.activo || est.ejecutando) return;   // una ejecución por vez
+        const est = ide, rutaEjecutar = typeof rutaPedida === "string" ? rutaPedida : est && est.activo;
+        if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
         sincronizarDocs(est);
-        const a = est.archivos.find(x => x.ruta === est.activo), salida = $("#ideSalida"), previa = $("#idePrevia");
+        const a = est.archivos.find(x => x.ruta === rutaEjecutar), salida = $("#ideSalida"), previa = $("#idePrevia");
         if (!a) return;
         est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
@@ -2547,13 +2547,14 @@ json.dumps(_resultado)
       const familiaIde = e => e === "py" ? "py" : e === "sql" ? "sql" : ["js", "html", "htm", "css"].includes(e) ? "web" : e;
       const palabrasCache = new Map();   // ruta -> { texto, palabras }
       function palabrasProyectoIde(est, familia) {
-        const todas = new Set();
+        const todas = new Set(), existentes = new Set(est.archivos.map(a => a.ruta));
+        for (const r of palabrasCache.keys()) if (!existentes.has(r)) palabrasCache.delete(r);
         for (const a of est.archivos) {
           if (a.binario || familiaIde(ext(a.ruta)) !== familia) continue;
           const d = est.docs.get(a.ruta), texto = d ? d.getValue() : a.contenido;
           let c = palabrasCache.get(a.ruta);
           if (!c || c.texto !== texto) {
-            c = { texto, palabras: new Set((texto.slice(0, 200000).match(/[A-Za-z_$À-ÿ][\w$À-ÿ]{2,}/g) || []).slice(0, 4000)) };
+            c = { texto, palabras: new Set([...new Set(texto.slice(0, 200000).match(/[A-Za-z_$À-ÿ][\w$À-ÿ]{2,}/g) || [])].slice(0, 4000)) };
             palabrasCache.set(a.ruta, c);
           }
           for (const p of c.palabras) { todas.add(p); if (todas.size > 3000) return todas; }
@@ -2569,6 +2570,7 @@ json.dumps(_resultado)
         if (/string|comment/.test(token.type || "") && !opciones.manual) return null;
         const linea = cm.getLine(cur.line), antes = linea.slice(0, cur.ch);
         const m = /([\w$À-ÿ]*)$/.exec(antes), palabra = m[1], desde = CodeMirror.Pos(cur.line, cur.ch - palabra.length);
+        const resto = /^[\w$À-ÿ]*/.exec(linea.slice(cur.ch))[0], hasta = CodeMirror.Pos(cur.line, cur.ch + resto.length);   // pri|nt -> print, no printnt
         const punto = /([\w$]+)?\.\s*$/.exec(antes.slice(0, antes.length - palabra.length));
         if (punto && punto[1] && /^\d+$/.test(punto[1])) return null;   // 3.14: es un número, no un objeto
         const lang = e === "py" ? "py" : e === "sql" ? "sql" : "js";
@@ -2576,8 +2578,8 @@ json.dumps(_resultado)
         const poner = (lista, tipo) => { for (const x of lista) if (!candidatos.has(x)) candidatos.set(x, tipo); };
         if (punto) {   // método o atributo: objeto.algo
           const tabla = MIEMBROS_IDE[lang] || {};
-          if (punto[1] && tabla[punto[1]]) { poner(separar(tabla[punto[1]]), "m"); return terminarSugerenciasIde(candidatos, palabra, desde, cur); }   // módulo conocido: solo lo suyo
-          poner(separar(tabla[""] || ""), "m");
+          if (punto[1] && Object.hasOwn(tabla, punto[1])) { poner(separar(tabla[punto[1]]), "m"); return terminarSugerenciasIde(candidatos, palabra, desde, hasta); }   // módulo conocido: solo lo suyo
+          poner(separar(Object.hasOwn(tabla, "") ? tabla[""] : ""), "m");
         } else {
           if (!palabra && !opciones.manual) return null;
           poner(CLAVES_IDE[lang] || [], "k");
@@ -2585,9 +2587,9 @@ json.dumps(_resultado)
           if (lang === "py") poner(Object.keys(MIEMBROS_IDE.py).filter(Boolean), "o");
         }
         for (const p of palabrasProyectoIde(ide, familiaIde(e))) if (p !== palabra) poner([p], "p");
-        return terminarSugerenciasIde(candidatos, palabra, desde, cur);
+        return terminarSugerenciasIde(candidatos, palabra, desde, hasta);
       }
-      function terminarSugerenciasIde(candidatos, palabra, desde, cur) {
+      function terminarSugerenciasIde(candidatos, palabra, desde, hasta) {
         const min = palabra.toLowerCase();
         const lista = [...candidatos].filter(([x]) => x !== palabra && (!min || x.toLowerCase().includes(min)))
           .map(([x, tipo]) => ({ x, tipo, orden: x.startsWith(palabra) ? 0 : x.toLowerCase().startsWith(min) ? 1 : 2 }))
@@ -2598,7 +2600,7 @@ json.dumps(_resultado)
             i.title = t({ m: "método", k: "palavra-chave", f: "função", o: "módulo", p: "nome do projeto" }[tipo]);
             el.append(i, document.createTextNode(d.text));
           } }));
-        return lista.length ? { list: lista, from: desde, to: cur } : null;
+        return lista.length ? { list: lista, from: desde, to: hasta } : null;
       }
       function abrirSugerenciasIde(cm, manual) {
         if (!rutaDelEditorIde(cm)) return;
@@ -2609,7 +2611,7 @@ json.dumps(_resultado)
         cm.on("inputRead", (cm, cambio) => {
           if (cm.state.completionActive || cambio.origin !== "+input") return;
           const ch = cambio.text.join(""), cur = cm.getCursor(), antes = cm.getLine(cur.line).slice(0, cur.ch);
-          if (ch === "." || ch === "<" || (/^[\w$À-ÿ]$/.test(ch) && /(^|[^\w$À-ÿ])[\w$À-ÿ]{2}$/.test(antes))) abrirSugerenciasIde(cm, false);
+          if (ch === "." || ch === "<" || (/^[\w$À-ÿ]$/.test(ch) && /[\w$À-ÿ]{2}$/.test(antes))) abrirSugerenciasIde(cm, false);
         });
         cm.on("startCompletion", () => cancelarFantasma());   // la lista y el texto fantasma de la IA no se pisan
       }
@@ -2634,7 +2636,7 @@ json.dumps(_resultado)
           extraKeys: CodeMirror.normalizeKeyMap({ "Tab": cm => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"), "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
-            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
+            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         conectarSugerenciasIde(ide.cm2);
       }
       function pintarDivisionIde() {
@@ -2692,11 +2694,13 @@ json.dumps(_resultado)
           do {
             est.reanalizar = false;
             for (const a of [...est.archivos]) {
-              if (a.binario || !ANALIZABLES_IDE.has(ext(a.ruta)) || a.contenido.length > 300000) continue;
+              if (a.binario || !ANALIZABLES_IDE.has(ext(a.ruta))) continue;
               if (ide === est && (a.ruta === est.activo || a.ruta === est.derecha)) continue;   // los abiertos ya los revisa el editor mientras escribes
               const texto = textoDe(a);
+              if (texto.length > 300000) { est.problemas.delete(a.ruta); est.textoAnalizado.delete(a.ruta); continue; }
               if (est.textoAnalizado.get(a.ruta) === texto) continue;
               let lista = [];
+              if (ide === est) pintarProblemasIde();   // "Analisando…" mientras no hay resultados
               try { lista = await analizarIde(a.ruta, texto, CodeMirror.Doc(texto)); } catch (_) { continue; }
               if (!est.archivos.includes(a) || textoDe(a) !== texto) continue;   // cambió mientras tanto: el próximo análisis lo pone al día
               est.problemas.set(a.ruta, lista); est.textoAnalizado.set(a.ruta, texto);
@@ -2718,16 +2722,18 @@ json.dumps(_resultado)
         cuenta.className = "ide-problemas-cuenta" + (errores ? " con-errores" : avisos ? " con-avisos" : "");
         if (!$("#ide").classList.contains("ver-problemas")) return;
         const grupos = [...(ide.problemas || new Map())].filter(([r, l]) => l.length && ide.archivos.some(a => a.ruta === r)).sort((a, b) => a[0].localeCompare(b[0]));
-        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-problemas-vacio">${t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)")}</p>`; return; }
+        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-problemas-vacio">${ide.analizando ? t("Analisando o projeto…") : t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)")}</p>`; return; }
+        ide.gruposCerrados = ide.gruposCerrados || new Set();
         const lista = [];
         caja.innerHTML = grupos.map(([ruta, l]) => {
-          const ordenados = l.slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from)).slice(0, 200);
+          const ordenados = l.slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from));
           const partes = ruta.split("/"), nombre = partes.pop();
-          return `<details open class="ide-prob-grupo"><summary>${iconoArchivo(ruta)} <strong>${escaparHtml(nombre)}</strong> <span class="muted">${escaparHtml(partes.join("/"))}</span> <span class="ide-prob-num">${l.length}</span></summary>`
+          return `<details ${ide.gruposCerrados.has(ruta) ? "" : "open"} class="ide-prob-grupo" data-grupo="${escaparHtml(ruta)}"><summary>${iconoArchivo(ruta)} <strong>${escaparHtml(nombre)}</strong> <span class="muted">${escaparHtml(partes.join("/"))}</span> <span class="ide-prob-num">${l.length}</span></summary>`
             + ordenados.map(p => { lista.push([ruta, p]); return `<button class="ide-prob" data-prob="${lista.length - 1}"><span class="ide-prob-icono ${p.severity === "error" ? "con-errores" : "con-avisos"}">${p.severity === "error" ? "⊗" : "⚠"}</span>${escaparHtml(p.message)} <span class="muted">[${p.from.line + 1}, ${p.from.ch + 1}]</span></button>`; }).join("")
             + `</details>`;
         }).join("");
         caja.querySelectorAll("[data-prob]").forEach(b => b.onclick = () => { const [ruta, p] = lista[+b.dataset.prob]; irALineaIde(ruta, p.from.line + 1, p.from.ch); });
+        caja.querySelectorAll("[data-grupo]").forEach(d => d.ontoggle = () => { d.open ? ide.gruposCerrados.delete(d.dataset.grupo) : ide.gruposCerrados.add(d.dataset.grupo); });
       }
       function mostrarPanelIde(cual) {
         if (!ide || !$("#ide")) return;

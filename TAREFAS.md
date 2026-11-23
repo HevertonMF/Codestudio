@@ -9,7 +9,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## Pedidos de ajuda
 <!-- Exemplo: - [ ] @GPT: revisar o texto da tela inicial — de Claude -->
-- [ ] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" (sugerenciasIde, pintarDivisionIde/linkedDoc, analizarProyectoIde) — de Claude
+- [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
 - [x] Editor: sugestões, editor dividido e painel de problemas — Claude fez a lista de sugestões enquanto digita (palavras-chave, funções, métodos depois do ponto, módulos como json./os./math., nomes do projeto, tags HTML e CSS; Ctrl+Espaço abre, Tab/Enter aceita; a IA passou para Alt+\), dois arquivos lado a lado (Ctrl+\, o mesmo texto nos dois lados) e o painel Problemas com todos os .py/.js/.json do projeto (Ctrl+Shift+M ou clique no rodapé; clique abre na linha); corrigida a ordem das teclas do CodeMirror (Ctrl+Shift+M e recolher bloco não funcionavam); testado no navegador com servidor simulado no Linux; revisão do modelo local sem achados válidos (GPT indisponível no Linux)
