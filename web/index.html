@@ -3919,8 +3919,8 @@ json.dumps(_resultado)
             const orden = r => r === d.archivo_principal ? 0 : ({ py: 1, html: 2, htm: 2, sql: 3, js: 4, css: 5 })[ext(r)] || 6;
             const paraIA = []; let total = 0;
             for (const a of comoLista(d.archivos).filter(a => a && !a.binario && typeof a.contenido === "string" && a.contenido.trim()).sort((x, y) => orden(x.ruta) - orden(y.ruta))) {
-              if (paraIA.length >= 20 || total >= 34000) break;
-              const contenido = a.contenido.slice(0, Math.min(12000, 34000 - total));
+              if (paraIA.length >= 20 || total >= 10000) break;   // el plan gratis de Groq admite 8000 tokens por pedido (código + respuesta)
+              const contenido = a.contenido.slice(0, Math.min(8000, 10000 - total));
               paraIA.push({ ruta: a.ruta, contenido }); total += contenido.length;
             }
             if (!paraIA.length) { st.textContent = t("Não há arquivos de código para a IA ler."); boton.disabled = false; return; }

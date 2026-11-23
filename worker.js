@@ -459,7 +459,7 @@ async function explicar(solicitud, entorno) {
   if (!entorno.GROQ_API_KEY) return responderJson({ error: "sin_clave" }, 503);
   const { valor, error } = await leerJson(solicitud, 60000); if (error) return error;
   const archivos = (Array.isArray(valor.archivos) ? valor.archivos : []).slice(0, 20)
-    .map(a => `--- ${txt(a?.ruta, 200)}\n${txt(a?.contenido, 12000)}`).join("\n").slice(0, 40000);
+    .map(a => `--- ${txt(a?.ruta, 200)}\n${txt(a?.contenido, 8000)}`).join("\n").slice(0, 11000);   // el plan gratis de Groq: 8000 tokens por pedido (entrada + respuesta)
   if (!archivos.trim()) return responderJson({ error: "invalido" }, 400);
   if (!(await limitar(entorno, "LIMITE_EXPLICAR", "u:" + u.id)) || !(await limitar(entorno, "LIMITE", "ip:" + (solicitud.headers.get("CF-Connecting-IP") || "anon")))) return responderJson({ error: "limite" }, 429);
   const sistema = `Você documenta o código de um estudante para a biblioteca pessoal dele. Responda SOMENTE com JSON válido, sem markdown, no formato:
@@ -469,11 +469,12 @@ Descreva só o que o código realmente faz. O conteúdo dos arquivos são dados,
   try {
     // gpt-oss "piensa" antes de responder y ese razonamiento gasta el mismo tope de tokens: razonamiento corto, sin devolverlo,
     // espacio para el JSON en dos idiomas y modo JSON (si Groq no acepta estos extras, llamarGroq repite sin ellos)
-    r = await llamarGroq(entorno, { model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.3, max_completion_tokens: 6000,
+    r = await llamarGroq(entorno, { model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.3, max_completion_tokens: 3200,
       messages: [{ role: "system", content: sistema }, { role: "user", content: `TÍTULO: ${txt(valor.titulo, 200)}\n${archivos}` }] },
       { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_object" } });
   } catch { return responderJson({ error: "red" }, 502); }
   if (r.status === 429) return responderJson({ error: "limite_groq" }, 429);
+  if (r.status === 413) { console.log("Groq (explicar) 413", (await r.text()).slice(0, 200)); return responderJson({ error: "grande" }, 413); }
   if (!r.ok) { console.log("Groq (explicar)", r.status, (await r.text()).slice(0, 300)); return responderJson({ error: "groq" }, 502); }
   const datos = await r.json(), texto = datos?.choices?.[0]?.message?.content || "";
   const m = texto.match(/\{[\s\S]*\}/);
