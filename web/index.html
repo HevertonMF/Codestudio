@@ -4652,7 +4652,7 @@ json.dumps(_resultado)
       // Nuevo / editar ejercicio
       function mostrarEjForm(e) {
         const anfitrion = $("#ejercicios"), nuevo = !e, bloque = idiomaActual === "es" ? "es" : "pt";
-        const d = e ? JSON.parse(JSON.stringify(e)) : { titulo: "", lenguajes: [], etiquetas: [], pt: {}, es: {}, archivos: [{ ruta: "main.py", lenguaje: "python", contenido: "" }], pruebas: [], ejecutar: { tipo: "python", archivo: "main.py", entrada: "" } };
+        const d = e ? JSON.parse(JSON.stringify(e)) : { titulo: "", lenguajes: [], etiquetas: [], pt: {}, es: {}, archivos: [], pruebas: [], ejecutar: { tipo: "python", archivo: "", entrada: "" } };   // ejercicio nuevo: vacío, sin main.py
         const b = d[bloque] || d.pt || {};
         const lineas = v => comoLista(v).join("\n");
         anfitrion.innerHTML = `<button class="btn ghost" id="formularioVolver">${t("← Voltar")}</button>
