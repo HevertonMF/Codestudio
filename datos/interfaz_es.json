@@ -324,7 +324,6 @@
  "Grande demais para salvar (máx. 1,8 MB).": "Demasiado grande para guardar (máx. 1,8 MB).",
  "▶ Executar": "▶ Ejecutar",
  "💾 Salvar": "💾 Guardar",
- "⬆ Enviar arquivo": "⬆ Enviar archivo",
  "⬇ Baixar projeto (.zip)": "⬇ Descargar proyecto (.zip)",
  "Saída": "Salida",
  "Entrada para input() (uma linha por resposta):": "Entrada para input() (una línea por respuesta):",
@@ -637,5 +636,8 @@
  "Falhou · esperado {esperado} · retornou {obtido}": "Falló · se esperaba {esperado} · devolvió {obtido}",
  "{n} de {total} testes passaram": "{n} de {total} pruebas superadas",
  "Organize o código, a explicação e os testes do exercício.": "Organiza el código, la explicación y las pruebas del ejercicio.",
- "solucao.py": "solucion.py"
+ "solucao.py": "solucion.py",
+ "📄 Abrir arquivos": "📄 Abrir archivos",
+ "📁 Abrir pasta": "📁 Abrir carpeta",
+ "Também dá para arrastar arquivos e pastas para cá": "También puedes arrastrar archivos y carpetas aquí"
 }

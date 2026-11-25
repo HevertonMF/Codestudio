@@ -3225,7 +3225,8 @@ json.dumps(_resultado)
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${t("💾 Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
-              <button class="btn small ghost" id="ideSubir">${t("⬆ Enviar arquivo")}</button><input type="file" id="ideSubirInput" multiple hidden>
+              <button class="btn small ghost" id="ideSubir" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📄 Abrir arquivos")}</button><input type="file" id="ideSubirInput" multiple hidden>
+              <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📁 Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
               <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões da IA enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
               <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("🤖 Assistente IA")}</button>
@@ -3344,6 +3345,8 @@ json.dumps(_resultado)
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
+        $("#ideSubirCarpeta").onclick = () => $("#ideSubirCarpetaInput").click();
+        $("#ideSubirCarpetaInput").onchange = ev => subirCarpetaIde(ev.target);
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
@@ -3619,6 +3622,16 @@ json.dumps(_resultado)
         if (carpeta && est.cerradas) est.cerradas.delete(carpeta);
         if (primero) abrirArchivoIde(primero); else pintarArbolIde();
         estadoIde(aviso || (agregados ? t("{n} arquivo(s) adicionado(s) ao projeto.", { n: agregados }) : undefined));
+      }
+      // botón "Abrir pasta": el navegador da todos los archivos con su ruta dentro de la carpeta (webkitRelativePath)
+      async function subirCarpetaIde(entrada) {
+        const ignorar = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode)\//;   // las mismas carpetas que se saltan al arrastrar
+        const todos = [...entrada.files].map(f => ({ archivo: f, ruta: f.webkitRelativePath || f.name })).filter(x => !ignorar.test(x.ruta));
+        entrada.value = "";   // así se puede elegir la misma carpeta otra vez
+        if (!todos.length) return;
+        const lista = todos.slice(0, 300), omitidos = todos.length - lista.length, est = ide;
+        await subirArchivosIde(lista);
+        if (omitidos && ide === est) estadoIde(t("{n} arquivo(s) adicionado(s); {m} ficaram de fora (limite de 300 ou não deu para ler).", { n: lista.length, m: omitidos }));
       }
       async function descargarZipIde() {
         sincronizarDocs();
