@@ -6049,7 +6049,8 @@ json.dumps(_resultado)
           if (!titulo) { err.textContent = t("Dê um título ao exercício."); return; }
           const separar = v => v.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
           const porLinea = v => v.split("\n").map(x => x.trim()).filter(Boolean);
-          if (bloque === "es") { d.titulo_es = titulo; if (!d.titulo) d.titulo = titulo; } else d.titulo = titulo;
+          // un solo título para los dos idiomas: la lista de ejercicios del servidor solo conoce "titulo"
+          d.titulo = titulo; if (d.titulo_es) d.titulo_es = titulo;
           d.lenguajes = separar(f.lenguajes.value);
           if (!d.lenguajes.length) d.lenguajes = [...new Set(d.archivos.map(a => ({ py: "python", sql: "sql", html: "html", css: "css", js: "javascript" })[ext(a.ruta)]).filter(Boolean))];
           d.etiquetas = separar(f.etiquetas.value);
