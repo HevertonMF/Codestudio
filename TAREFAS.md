@@ -38,3 +38,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Versão web (web/index.html) — GPT gerou, Claude corrigiu o motor de execução (código não rodava), trapaça da solução, dicas, simulado e menu no celular; testado no navegador
 - [x] 15 perguntas novas — Local (Qwen) — Claude corrigiu 4, descartou 2, embaralhou respostas → 13 em banco_extra.json
 - [x] 6 problemas novos em 2 lotes paralelos — GPT — Claude corrigiu formato e um esperado errado (ilhas) → banco_extra.json
+- [x] Gerador ida e volta no modelo da aula (007-Videojuegos) — Claude fez: app.py igual ao 011/006 (variáveis invariáveis, conectar(), /, /formulario, /recibedatos com INSERT explícito e request.form por coluna, /consultar com Ollama), templates index/formulario/confirmacion no mesmo formato, CSS próprio; opcional editar/apagar e tabela principal quando há várias; testado com Flask de verdade (inserir, listar, editar, apagar, consultor IA) e no navegador

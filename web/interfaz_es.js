@@ -548,6 +548,8 @@ window.INTERFAZ_ES = {
  "Há um rascunho não salvo deste exercício, de {hora} ({n} arquivo(s)).": "Hay un borrador sin guardar de este ejercicio, del {hora} ({n} archivo(s)).",
  "INSERT com ?": "INSERT con ?",
  "Incluir o consultor com IA local (pergunta → SQL → resultado)": "Incluir el consultor con IA local (pregunta → SQL → resultado)",
+ "Incluir também editar e apagar registros": "Incluir también editar y borrar registros",
+ "Tabela principal (listagem e formulário)": "Tabla principal (listado y formulario)",
  "Já existem: {lista}. Substituir pelos gerados? (Cancelar = não gera nada)": "Ya existen: {lista}. ¿Reemplazarlos por los generados? (Cancelar = no se genera nada)",
  "Lendo as tabelas…": "Leyendo las tablas…",
  "Modelo do Ollama": "Modelo de Ollama",

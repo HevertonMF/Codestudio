@@ -923,439 +923,608 @@ finally:
 json.dumps(_r)
   </script>
   <script type="text/plain" id="plantillaApp">
-import os
-from contextlib import closing
+# =========================================================
+#  __TITULO__
+#  Camino de ida y vuelta: formulario -> Flask -> SQLite -> listado
 # --IA--
+#  + consultor SQL con IA local (Ollama)
+# --/IA--
+# =========================================================
+
+# Importo las librerías
+from flask import __IMPORTS_FLASK__
+# --IA--
+import requests
 import re
 # --/IA--
 import sqlite3
 
+# Variables invariables ##################################
 # --IA--
-import requests
+RUTA = "http://localhost:11434/api/generate"             # Ruta de Ollama
+MODELO = __MODELO__                              # Modelo
 # --/IA--
-from flask import Flask, abort, redirect, render_template, request, url_for
+BASE_DE_DATOS = __BD__                 # Base de datos
 
-# Configuración ##########################################
-CARPETA = os.path.dirname(os.path.abspath(__file__))
-BASE_DE_DATOS = os.path.join(CARPETA, __BD__)
-TABLAS = __TABLAS__
-ESQUEMA = (
+ESQUEMA = """
 __ESQUEMA__
-)
-# --IA--
-RUTA_IA = "http://localhost:11434/api/generate"
-MODELO = __MODELO__
-# --/IA--
+"""
 
+# UNA sola aplicación
 app = Flask(__name__)
 
 
-# Base de datos y funciones de ayuda #####################
 def conectar():
-    """Abre la base y activa la comprobación de claves foráneas."""
+    # Me conecto a la base de datos y pido los resultados como diccionario
     conexion = sqlite3.connect(BASE_DE_DATOS)
     conexion.row_factory = sqlite3.Row
-    conexion.execute("PRAGMA foreign_keys = ON")
     return conexion
 
 
-def crear_tablas():
-    """Crea las tablas que faltan, conservando las filas existentes."""
-    with closing(conectar()) as conexion:
-        conexion.executescript(ESQUEMA)
-
-
-def identificador(nombre):
-    """Entrecomilla un nombre del esquema, incluidas sus comillas internas."""
-    return '"' + nombre.replace('"', '""') + '"'
-
-
-def datos_tabla(nombre):
-    if nombre not in TABLAS:
-        abort(404)
-    return TABLAS[nombre]
-
-
-def clave_sql(tabla):
-    return identificador(tabla["clave"]) if tabla["clave"] is not None else "rowid"
-
-
-def columnas_visibles(tabla):
-    columnas = tabla["columnas"]
-    clave = tabla["clave"]
-    return [clave, *columnas] if clave is not None and clave not in columnas else columnas
-
-
-def etiquetas(conexion, tabla, columna=None):
-    """Asocia cada valor referenciado al primer campo de texto disponible."""
-    datos = TABLAS.get(tabla)
-    if datos is None:
-        return {}
-    clave = identificador(columna) if columna is not None else clave_sql(datos)
-    campo = next((c for c in datos["columnas"] if datos["tipos"][c] == "TEXT"), None)
-    etiqueta = identificador(campo) if campo is not None else clave
-    filas = conexion.execute(f"SELECT {clave}, {etiqueta} FROM {identificador(tabla)}")
-    return {valor: texto if texto not in (None, "") else valor for valor, texto in filas}
-
-
-def opciones_relaciones(conexion, tabla):
-    return {
-        campo: etiquetas(conexion, destino, columna)
-        for campo, (destino, columna) in tabla["relaciones"].items()
-    }
-
-
-def valores_formulario(tabla):
-    valores = {}
-    for campo in tabla["columnas"]:
-        valor = request.form.get(campo, "").strip()
-        admite_nulo = tabla["tipos"][campo] in ("INTEGER", "REAL") or campo in tabla["relaciones"]
-        valores[campo] = None if valor == "" and admite_nulo else valor
-    return valores
-
-
-@app.context_processor
-def menu():
-    return {"tablas_menu": list(TABLAS)}
-
-
-# Rutas: inicio, listado y formularios ###################
-@app.route("/")
-def inicio():
-    with closing(conectar()) as conexion:
-        totales = {
-            nombre: conexion.execute(f"SELECT count(*) FROM {identificador(nombre)}").fetchone()[0]
-            for nombre in TABLAS
-        }
-    return render_template("index.html", totales=totales)
-
-
-def mostrar_tabla(nombre, error=None):
-    tabla = datos_tabla(nombre)
-    columnas = columnas_visibles(tabla)
-    buscar = request.args.get("buscar", "").strip()
-    seleccion = ", ".join(identificador(campo) for campo in columnas)
-    consulta = f"SELECT {clave_sql(tabla)} AS _clave, {seleccion} FROM {identificador(nombre)}"
-    parametros = []
-    if buscar and columnas:
-        condiciones = " OR ".join(f"{identificador(campo)} LIKE ?" for campo in columnas)
-        consulta += f" WHERE {condiciones}"
-        parametros = [f"%{buscar}%"] * len(columnas)
-    with closing(conectar()) as conexion:
-        filas = conexion.execute(consulta, parametros).fetchall()
-        opciones = opciones_relaciones(conexion, tabla)
-    return render_template(
-        "tabla.html", nombre=nombre, columnas=columnas, filas=filas, buscar=buscar,
-        opciones=opciones, mensaje=request.args.get("mensaje"), error=error,
-    )
-
-
-@app.route("/tabla/<nombre>")
-def ver_tabla(nombre):
-    return mostrar_tabla(nombre)
-
-
-@app.route("/tabla/<nombre>/nuevo", methods=["GET", "POST"])
-def nuevo(nombre):
-    return formulario(nombre)
-
-
-@app.route("/tabla/<nombre>/editar/<path:clave>", methods=["GET", "POST"])
-def editar(nombre, clave):
-    return formulario(nombre, clave)
-
-
-def formulario(nombre, clave=None):
-    tabla = datos_tabla(nombre)
-    campos = tabla["columnas"]
-    destino = identificador(nombre)
-    condicion = f"WHERE {clave_sql(tabla)} = ?"
-    error = None
-    valores = {}
-    with closing(conectar()) as conexion:
-        opciones = opciones_relaciones(conexion, tabla)
-        if clave is not None:
-            fila = conexion.execute(f"SELECT * FROM {destino} {condicion}", (clave,)).fetchone()
-            if fila is None:
-                abort(404)
-            valores = dict(fila)
-        if request.method == "POST":
-            valores = valores_formulario(tabla)
-            try:
-                if tabla["clave"] in campos and valores[tabla["clave"]] in (None, ""):
-                    raise sqlite3.IntegrityError("Introduce un valor para la clave primaria.")
-                # La transacción se revierte si SQLite rechaza algún valor.
-                with conexion:
-                    if clave is not None:
-                        if campos:
-                            cambios = ", ".join(f"{identificador(campo)} = ?" for campo in campos)
-                            conexion.execute(f"UPDATE {destino} SET {cambios} {condicion}", (*valores.values(), clave))
-                    elif campos:
-                        nombres = ", ".join(map(identificador, campos))
-                        marcas = ", ".join("?" for _ in campos)
-                        conexion.execute(f"INSERT INTO {destino} ({nombres}) VALUES ({marcas})", tuple(valores.values()))
-                    else:
-                        conexion.execute(f"INSERT INTO {destino} DEFAULT VALUES")
-                return redirect(url_for("ver_tabla", nombre=nombre, mensaje="Fila guardada."))
-            except sqlite3.Error as excepcion:
-                error = str(excepcion)
-    return render_template(
-        "formulario.html", nombre=nombre, tabla=tabla, valores=valores,
-        opciones=opciones, editando=clave is not None, error=error,
-    )
-
-
-@app.route("/tabla/<nombre>/borrar/<path:clave>", methods=["POST"])
-def borrar(nombre, clave):
-    tabla = datos_tabla(nombre)
-    try:
-        with closing(conectar()) as conexion, conexion:
-            conexion.execute(f"DELETE FROM {identificador(nombre)} WHERE {clave_sql(tabla)} = ?", (clave,))
-    except sqlite3.Error as excepcion:
-        return mostrar_tabla(nombre, error=str(excepcion))
-    return redirect(url_for("ver_tabla", nombre=nombre, mensaje="Fila borrada."))
+def crear_tabla():
+    # Creo la tabla si todavía no existe (no borra nada)
+    conexion = conectar()
+    conexion.executescript(ESQUEMA)
+    conexion.commit()
+    conexion.close()
 # --IA--
 
 
-# IA local: de pregunta en lenguaje natural a SQL #######
-def limpiar_sql(texto):
-    """Quita fences markdown, la palabra 'sql' suelta y espacios sobrantes."""
-    texto = (texto or "").strip()
-    bloque = re.search(r"```(?:sql)?\s*(.*?)```", texto, re.DOTALL | re.IGNORECASE)
-    if bloque:
-        texto = bloque.group(1)
-    texto = texto.replace("`", "").strip()
-    texto = re.sub(r"^sql\b\s*", "", texto, flags=re.IGNORECASE)
-    return texto.strip()
-
-
-def generar_sql(pregunta_usuario):
+def generar_sql(preguntausuario):
     """Pide a Ollama el SQL para la pregunta del usuario."""
     pregunta = f"""
     Eres un generador de SQL para SQLite.
     Dame el SQL para:
-    - {pregunta_usuario}
-    - La estructura de las tablas es esta:
+    - {preguntausuario}
+    - La estructura de la tabla es esta:
     {ESQUEMA}
-    - Devuelve UNA sola sentencia SQL.
-    - Para buscar texto usa LIKE con %.
-    - Responde SOLO con la sentencia SQL en texto plano, sin markdown ni explicaciones.
+    - Responde SOLO con la sentencia SQL en texto plano.
+    - Sin markdown, sin ```, sin la palabra sql delante, sin comentarios ni explicaciones.
     """
-    r = requests.post(RUTA_IA, json={
+    r = requests.post(RUTA, json={
         "model": MODELO,
         "prompt": pregunta,
         "stream": False,
-        "options": {"temperature": 0}                       # Respuestas más estables
-    })
-    return limpiar_sql(r.json()["response"])
+        "options": {"temperature": 0},
+    }, timeout=120)
+    r.raise_for_status()
+
+    sql = r.json()["response"].strip()
+    # Por si la IA pone ```sql ... ``` igualmente
+    sql = re.sub(r"^```(?:sql)?\s*", "", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"\s*```$", "", sql)
+    return sql.strip()
+
+
+def es_solo_lectura(sql):
+    """True si la sentencia solo consulta (no modifica datos)."""
+    primera = sql.lstrip().split(None, 1)[0].upper() if sql.strip() else ""
+    return primera in ("SELECT", "WITH", "PRAGMA")
+# --/IA--
+
+
+# Escucho en la raíz /  -> lista de __TABLA__
+@app.route("/")
+def inicio():
+    conexion = conectar()
+    datos = conexion.execute("SELECT * FROM __TABLA_SQL__").fetchall()
+    conexion.close()
+    return render_template("index.html", datos=datos__MODELO_PLANTILLA__)
+
+
+# Muestro el formulario para insertar __TABLA__
+@app.route("/formulario")
+def formulario():
+    return render_template("formulario.html")
+
+
+# Recibo los datos del formulario y los guardo
+@app.route("/recibedatos", methods=["POST"])
+def recibedatos():
+    conexion = conectar()
+    conexion.execute(
+        """
+        INSERT INTO __TABLA_SQL__ (__COLUMNAS_SQL__)
+                VALUES (__MARCAS__)
+                """,
+                (
+__VALORES__
+        ),
+    )
+    conexion.commit()  # Sin esto el INSERT no se guarda
+    conexion.close()
+    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])
+# --CRUD--
+
+
+# Muestro el formulario con los datos de un registro para editarlo
+@app.route("/editar/<__CONV__clave>")
+def editar(clave):
+    conexion = conectar()
+    dato = conexion.execute("SELECT * FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,)).fetchone()
+    conexion.close()
+    return render_template("editar.html", dato=dato)
+
+
+# Recibo los datos editados y los guardo
+@app.route("/actualizar/<__CONV__clave>", methods=["POST"])
+def actualizar(clave):
+    conexion = conectar()
+    conexion.execute(
+        """
+        UPDATE __TABLA_SQL__ SET __SET_SQL__
+                WHERE __CLAVE_SQL__ = ?
+                """,
+                (
+__VALORES__
+                    clave,
+        ),
+    )
+    conexion.commit()  # Sin esto el UPDATE no se guarda
+    conexion.close()
+    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])
+
+
+# Borro un registro y vuelvo al listado
+@app.route("/borrar/<__CONV__clave>", methods=["POST"])
+def borrar(clave):
+    conexion = conectar()
+    conexion.execute("DELETE FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,))
+    conexion.commit()  # Sin esto el DELETE no se guarda
+    conexion.close()
+    return redirect("/")
+# --/CRUD--
+# --IA--
 
 
 @app.route("/consultar", methods=["POST"])
 def consultar():
-    pregunta = request.form.get("pregunta", "").strip()
-    permitir = request.form.get("permitir") == "si"         # Casilla "permitir modificar datos"
-    sql = generar_sql(pregunta)
-    columnas, filas, error, cambios = [], [], None, None
-    if not permitir and not sql.lower().lstrip("( ").startswith(("select", "with")):
-        error = "La IA generó una sentencia que modifica datos. Marca 'Permitir modificar datos' si es lo que quieres."
-    else:
-        try:
-            with closing(conectar()) as conexion, conexion:
-                if not permitir:
-                    conexion.execute("PRAGMA query_only = ON")
-                cursor = conexion.execute(sql)
-                if cursor.description:
-                    columnas = [columna[0] for columna in cursor.description]
-                    filas = cursor.fetchall()
-                else:
-                    cambios = cursor.rowcount
-        except sqlite3.Error as e:
-            error = str(e)
-    return render_template("resultado.html", pregunta=pregunta, sql=sql, columnas=columnas, filas=filas, error=error, cambios=cambios)
+    datos = request.get_json(silent=True) or {}
+    preguntausuario = (datos.get("pregunta") or "").strip()
+    permitir_cambios = bool(datos.get("permitir_cambios"))
+
+    if not preguntausuario:
+        return jsonify({"error": "Escribe una pregunta."}), 400
+
+    # 1. Generar el SQL con la IA
+    try:
+        sql = generar_sql(preguntausuario)
+    except requests.exceptions.ConnectionError:
+        return jsonify({"error": "No se puede conectar con Ollama. ¿Está arrancado (ollama serve)?"}), 502
+    except Exception as e:
+        return jsonify({"error": f"Error al consultar la IA: {e}"}), 502
+
+    if not sql:
+        return jsonify({"error": "La IA no ha devuelto ningún SQL."}), 502
+
+    # 2. Proteger la base de datos si no se permiten cambios
+    if not permitir_cambios and not es_solo_lectura(sql):
+        return jsonify({
+            "sql": sql,
+            "error": "La IA ha generado una sentencia que modifica datos. "
+                     "Activa «Permitir modificar datos» si quieres ejecutarla.",
+        }), 400
+
+    # 3. Ejecutar
+    conexion = sqlite3.connect(BASE_DE_DATOS)
+    try:
+        cursor = conexion.cursor()
+        cursor.execute(sql)
+        filas = [list(f) for f in cursor.fetchall()]
+        columnas = [c[0] for c in cursor.description] if cursor.description else []
+        conexion.commit()
+        return jsonify({
+            "sql": sql,
+            "columnas": columnas,
+            "filas": filas,
+            "afectadas": cursor.rowcount if not columnas else None,
+        })
+    except sqlite3.Error as e:
+        return jsonify({"sql": sql, "error": f"Error en el SQL: {e}"}), 400
+    finally:
+        conexion.close()
 # --/IA--
 
 
-crear_tablas()
+crear_tabla()
 
 if __name__ == "__main__":
-    app.run(debug=True)
-  </script>
-  <script type="text/plain" id="plantillaBase">
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>__TITULO__</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
-</head>
-<body>
-  <header class="cabecera">
-    <h1>__TITULO__</h1>
-    <nav>
-      <a href="{{ url_for('inicio') }}">Inicio</a>
-      {% for tabla in tablas_menu %}
-        <a href="{{ url_for('ver_tabla', nombre=tabla) }}">{{ tabla }}</a>
-      {% endfor %}
-      <!--IA-->
-      <a href="{{ url_for('inicio', _anchor='consultor') }}">Consultor IA</a>
-      <!--/IA-->
-    </nav>
-  </header>
-  <main class="contenedor">
-    {% block contenido %}{% endblock %}
-  </main>
-</body>
-</html>
+    app.run(debug=True, threaded=True)   # atiende varias pestañas a la vez
   </script>
   <script type="text/plain" id="plantillaIndex">
-{% extends "base.html" %}
-{% block contenido %}
-  <div class="tarjetas">
-    {% for nombre, total in totales.items() %}
-      <section class="tarjeta">
-        <h2><a href="{{ url_for('ver_tabla', nombre=nombre) }}">{{ nombre }}</a></h2>
-        <p>{{ total }} {{ 'fila' if total == 1 else 'filas' }}</p>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__TITULO__</title>
+    <link rel="stylesheet" href="/static/estilo.css">
+  </head>
+  <body>
+    <header>
+      <h1>Listado __TABLA__</h1>
+      <nav>
+        <a href="/">__TABLA__</a>
+        <a href="/formulario">Insertar __TABLA__</a>
+        <!--IA-->
+        <a href="#consultor">Consultor IA</a>
+        <!--/IA-->
+      </nav>
+    </header>
+    <main>
+      <section class="listado">
+        {% for articulo in datos %}
+        <article>
+          <h3>{{__ART_NOMBRE__}}</h3>
+__PARRAFOS__
+          <!--CRUD-->
+          <div class="acciones-fila">
+            <a class="boton" href="/editar/{{__ART_CLAVE__}}">Editar</a>
+            <form method="post" action="/borrar/{{__ART_CLAVE__}}" onsubmit="return confirm('¿Borrar?')">
+              <button type="submit" class="boton borrar">Borrar</button>
+            </form>
+          </div>
+          <!--/CRUD-->
+        </article>
+        {% else %}
+        <p class="vacio">Todavía no hay __TABLA__. <a href="/formulario">Añade el primero</a>.</p>
+        {% endfor %}
       </section>
-    {% endfor %}
-  </div>
-  <!--IA-->
-  <section class="tarjeta" id="consultor">
-    <h2>Pregúntale a la IA</h2>
-    <form method="post" action="/consultar">
-      <textarea name="pregunta" rows="3" placeholder="Ej.: dame los 5 más caros" required></textarea>
-      <label class="casilla"><input type="checkbox" name="permitir" value="si"> Permitir modificar datos</label>
-      <button type="submit">Generar y ejecutar</button>
-    </form>
-  </section>
-  <!--/IA-->
-{% endblock %}
-  </script>
-  <script type="text/plain" id="plantillaTabla">
-{% extends "base.html" %}
-{% block contenido %}
-  <section class="tarjeta">
-    <h2>{{ nombre }}</h2>
-    {% if mensaje %}<p class="mensaje">{{ mensaje }}</p>{% endif %}
-    {% if error %}<p class="error">{{ error }}</p>{% endif %}
-    <div class="acciones">
-      <form method="get" action="{{ url_for('ver_tabla', nombre=nombre) }}" class="buscador">
-        <input name="buscar" value="{{ buscar }}" placeholder="Buscar…" aria-label="Buscar">
-        <button type="submit">Buscar</button>
-      </form>
-      <a class="boton" href="{{ url_for('nuevo', nombre=nombre) }}">Añadir</a>
-    </div>
-    <div class="tabla-desplazable">
-      <table>
-        <thead>
-          <tr>{% for campo in columnas %}<th>{{ campo }}</th>{% endfor %}<th>Acciones</th></tr>
-        </thead>
-        <tbody>
-          {% for fila in filas %}
-          <tr>
-            {% for campo in columnas %}
-              {% set valor = fila[loop.index] %}
-              <td>{{ opciones.get(campo, {}).get(valor, valor) if valor is not none else '' }}</td>
-            {% endfor %}
-            <td>
-              <div class="acciones">
-                <a class="boton pequeno" href="{{ url_for('editar', nombre=nombre, clave=fila[0]) }}">Editar</a>
-                <form method="post" action="{{ url_for('borrar', nombre=nombre, clave=fila[0]) }}" onsubmit="return confirm('¿Borrar?')">
-                  <button class="pequeno borrar" type="submit">Borrar</button>
-                </form>
-              </div>
-            </td>
-          </tr>
-          {% else %}
-          <tr><td colspan="{{ columnas|length + 1 }}">No hay filas.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-{% endblock %}
+      <!--IA-->
+
+      <section class="wrap" id="consultor">
+        <div class="cabecera-consultor">
+          <div class="logo">SQL</div>
+          <div>
+            <h2>Consultor SQL con IA</h2>
+            <div class="sub">Pregunta en lenguaje natural sobre la tabla <code>__TABLA__</code></div>
+          </div>
+          <div class="badge">Modelo: <b>{{ modelo }}</b></div>
+        </div>
+
+        <div class="card">
+          <h2>Tu pregunta</h2>
+          <textarea id="pregunta" placeholder="Ej.: __EJEMPLO__"></textarea>
+          <div class="chips">
+__CHIPS__
+          </div>
+          <div class="actions">
+            <button class="btn" id="enviar"><span class="spinner"></span><span id="btn-text">Generar y ejecutar</span></button>
+            <span class="hint">Ctrl + Enter para enviar</span>
+            <label class="toggle"><input type="checkbox" id="permitir"> Permitir modificar datos</label>
+          </div>
+          <div id="mensaje" class="msg hidden"></div>
+        </div>
+
+        <div class="card hidden" id="card-sql">
+          <h2>SQL generado</h2>
+          <div class="sql-box">
+            <pre id="sql"></pre>
+            <button class="copy" id="copiar">Copiar</button>
+          </div>
+        </div>
+
+        <div class="card hidden" id="card-res">
+          <h2>Resultado</h2>
+          <div class="table-wrap"><table id="tabla"></table></div>
+          <div class="count" id="contador"></div>
+        </div>
+
+        <div class="card">
+          <h2>Historial</h2>
+          <ul class="history" id="historial"></ul>
+          <div class="empty" id="hist-vacio">Todavía no has hecho ninguna consulta.</div>
+        </div>
+      </section>
+      <!--/IA-->
+    </main>
+    <footer>
+      (C) 2026 __TITULO__. Todos los derechos reservados.
+    </footer>
+    <!--IA-->
+
+    __ABRE_SCRIPT__
+      const $ = (id) => document.getElementById(id);
+      const historial = [];
+
+      // Pequeño resaltado de palabras clave SQL
+      const KW = /\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|LIKE|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|AS|COUNT|SUM|AVG|MIN|MAX|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|JOIN|LEFT|RIGHT|INNER|ON|ASC|DESC|IS|NULL|WITH|CASE|WHEN|THEN|ELSE|END|BETWEEN)\b/gi;
+      function escapar(t) {
+        return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      }
+      function resaltar(sql) {
+        return escapar(sql)
+          .replace(/('[^']*')/g, '<span class="str">$1</span>')
+          .replace(KW, m => `<span class="kw">${m.toUpperCase()}</span>`);
+      }
+
+      function mostrarMensaje(texto, tipo) {
+        const m = $("mensaje");
+        m.textContent = texto;
+        m.className = "msg " + tipo;
+      }
+      function ocultar(id) { $(id).classList.add("hidden"); }
+      function mostrar(id) { $(id).classList.remove("hidden"); }
+
+      function pintarTabla(columnas, filas) {
+        const tabla = $("tabla");
+        let html = "<thead><tr>" + columnas.map(c => `<th>${escapar(c)}</th>`).join("") + "</tr></thead><tbody>";
+        for (const fila of filas) {
+          html += "<tr>" + fila.map(v => v === null
+            ? '<td class="null">NULL</td>'
+            : `<td>${escapar(v)}</td>`).join("") + "</tr>";
+        }
+        tabla.innerHTML = html + "</tbody>";
+        $("contador").textContent = `${filas.length} fila${filas.length === 1 ? "" : "s"}`;
+      }
+
+      function anadirHistorial(pregunta) {
+        historial.unshift({ pregunta, hora: new Date().toLocaleTimeString("es-ES", {hour: "2-digit", minute: "2-digit"}) });
+        $("hist-vacio").classList.add("hidden");
+        $("historial").innerHTML = historial.slice(0, 10).map(h =>
+          `<li data-q="${escapar(h.pregunta)}"><span class="q">${escapar(h.pregunta)}</span><span class="t">${h.hora}</span></li>`
+        ).join("");
+      }
+
+      async function consultar() {
+        const pregunta = $("pregunta").value.trim();
+        if (!pregunta) { $("pregunta").focus(); return; }
+
+        const btn = $("enviar");
+        btn.disabled = true; btn.classList.add("loading");
+        $("btn-text").textContent = "Pensando…";
+        ocultar("mensaje"); ocultar("card-res");
+
+        try {
+          const r = await fetch("/consultar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pregunta, permitir_cambios: $("permitir").checked })
+          });
+          const data = await r.json();
+
+          if (data.sql) {
+            $("sql").innerHTML = resaltar(data.sql);
+            mostrar("card-sql");
+          } else {
+            ocultar("card-sql");
+          }
+
+          if (data.error) {
+            mostrarMensaje(data.error, "error");
+          } else if (data.columnas && data.columnas.length) {
+            pintarTabla(data.columnas, data.filas);
+            mostrar("card-res");
+          } else {
+            mostrarMensaje(`Sentencia ejecutada. Filas afectadas: ${data.afectadas ?? 0}`, "ok");
+          }
+          anadirHistorial(pregunta);
+        } catch (e) {
+          mostrarMensaje("No se pudo contactar con el servidor Flask.", "error");
+        } finally {
+          btn.disabled = false; btn.classList.remove("loading");
+          $("btn-text").textContent = "Generar y ejecutar";
+        }
+      }
+
+      $("enviar").addEventListener("click", consultar);
+      $("pregunta").addEventListener("keydown", e => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) consultar();
+      });
+      document.querySelectorAll(".chip").forEach(c =>
+        c.addEventListener("click", () => { $("pregunta").value = c.textContent; consultar(); })
+      );
+      $("historial").addEventListener("click", e => {
+        const li = e.target.closest("li");
+        if (li) { $("pregunta").value = li.dataset.q; $("pregunta").focus(); }
+      });
+      $("copiar").addEventListener("click", () => {
+        navigator.clipboard.writeText($("sql").textContent);
+        $("copiar").textContent = "¡Copiado!";
+        setTimeout(() => $("copiar").textContent = "Copiar", 1200);
+      });
+    __CIERRA_SCRIPT__
+    <!--/IA-->
+  </body>
+</html>
   </script>
   <script type="text/plain" id="plantillaFormulario">
-{% extends "base.html" %}
-{% block contenido %}
-  <section class="tarjeta">
-    <h2>{{ 'Editar' if editando else 'Añadir' }} en {{ nombre }}</h2>
-    {% if error %}<p class="error">{{ error }}</p>{% endif %}
-    <form method="post" class="formulario">
-      {% for campo in tabla.columnas %}
-        {% set valor = valores.get(campo) %}
-        <label for="campo-{{ loop.index }}">{{ campo|replace('_', ' ') }}</label>
-        {% if campo in opciones %}
-          <select id="campo-{{ loop.index }}" name="{{ campo }}"{% if campo == tabla.clave %} required{% endif %}>
-            <option value="">—</option>
-            {% for clave, texto in opciones[campo].items() %}
-              <option value="{{ clave }}"{% if valor is not none and clave|string == valor|string %} selected{% endif %}>{{ texto }}</option>
-            {% endfor %}
-          </select>
-        {% elif tabla.tipos[campo] in ('INTEGER', 'REAL') %}
-          <input id="campo-{{ loop.index }}" name="{{ campo }}" type="number" step="any" value="{{ '' if valor is none else valor }}"{% if campo == tabla.clave %} required{% endif %}>
-        {% else %}
-          <input id="campo-{{ loop.index }}" name="{{ campo }}" value="{{ '' if valor is none else valor }}"{% if campo == tabla.clave %} required{% endif %}>
-        {% endif %}
-      {% endfor %}
-      <button type="submit">Guardar</button>
-      <a href="{{ url_for('ver_tabla', nombre=nombre) }}">Cancelar</a>
-    </form>
-  </section>
-{% endblock %}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__TITULO__</title>
+    <link rel="stylesheet" href="/static/estilo.css">
+  </head>
+  <body>
+    <header>
+      <h1>__TABLA__</h1>
+      <nav>
+        <a href="/">__TABLA__</a>
+        <a href="/formulario">Insertar __TABLA__</a>
+      </nav>
+    </header>
+    <main>
+      <section class="tarjeta">
+        <h2>Añadir a __TABLA__</h2>
+        <form method="post" action="/recibedatos" class="formulario">
+__CAMPOS__
+          <button type="submit">Guardar</button>
+        </form>
+      </section>
+    </main>
+    <footer>
+      (C) 2026 __TITULO__. Todos los derechos reservados.
+    </footer>
+  </body>
+</html>
   </script>
-  <script type="text/plain" id="plantillaResultado">
-{% extends "base.html" %}
-{% block contenido %}
-  <section class="tarjeta">
-    <h2>Resultado de la IA</h2>
-    <p><strong>Pregunta:</strong> {{ pregunta }}</p>
-    <pre class="sql">{{ sql }}</pre>
-    {% if error %}
-      <p class="error">{{ error }}</p>
-    {% elif columnas %}
-      <table>
-        <tr>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}</tr>
-        {% for fila in filas %}<tr>{% for valor in fila %}<td>{{ valor }}</td>{% endfor %}</tr>{% endfor %}
-      </table>
-      <p>{{ filas|length }} fila(s)</p>
-    {% else %}
-      <p>✓ Filas modificadas: {{ cambios }}</p>
-    {% endif %}
-    <p><a href="/">Volver</a></p>
-  </section>
-{% endblock %}
+  <script type="text/plain" id="plantillaEditar">
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__TITULO__</title>
+    <link rel="stylesheet" href="/static/estilo.css">
+  </head>
+  <body>
+    <header>
+      <h1>__TABLA__</h1>
+      <nav>
+        <a href="/">__TABLA__</a>
+        <a href="/formulario">Insertar __TABLA__</a>
+      </nav>
+    </header>
+    <main>
+      <section class="tarjeta">
+        <h2>Editar __TABLA__</h2>
+        <form method="post" action="/actualizar/{{__DATO_CLAVE__}}" class="formulario">
+__CAMPOS_EDITAR__
+          <button type="submit">Guardar cambios</button>
+        </form>
+      </section>
+    </main>
+    <footer>
+      (C) 2026 __TITULO__. Todos los derechos reservados.
+    </footer>
+  </body>
+</html>
+  </script>
+  <script type="text/plain" id="plantillaConfirmacion">
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__TITULO__</title>
+    <link rel="stylesheet" href="/static/estilo.css">
+  </head>
+  <body>
+    <header>
+      <h1>__TABLA__</h1>
+      <nav>
+        <a href="/">__TABLA__</a>
+        <a href="/formulario">Insertar __TABLA__</a>
+      </nav>
+    </header>
+    <main>
+      <section class="tarjeta">
+        <h3 class="confirmacion">Guardado: {{ nombre }}</h3>
+        <p><a href="/">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
+      </section>
+    </main>
+    <footer>
+      (C) 2026 __TITULO__. Todos los derechos reservados.
+    </footer>
+  </body>
+</html>
   </script>
   <script type="text/plain" id="plantillaCss">
-/* Estilo sencillo y limpio: cámbialo a tu gusto */
+/* ===== Estilo del proyecto: claro, limpio y con un acento violeta ===== */
+:root {
+  --fondo: #f5f6fb;
+  --superficie: #ffffff;
+  --texto: #1d2333;
+  --suave: #5f6b85;
+  --linea: #e1e5f0;
+  --acento: #5b4bdb;
+  --acento-2: #7c6cff;
+  --ok: #0f8a5f;
+  --error: #c0362c;
+  --radio: 14px;
+  --sombra: 0 8px 24px rgba(30, 40, 80, .08);
+}
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5fb; color: #1f2333; }
-.cabecera { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; background: #3b3f8f; color: #fff; }
-.cabecera h1 { margin: 0; font-size: 1.4rem; }
-.cabecera nav a { color: #fff; margin-left: 16px; text-decoration: none; font-weight: 600; }
-.contenedor { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
-.tarjeta { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-th, td { padding: 8px 10px; border-bottom: 1px solid #e3e5ef; text-align: left; }
-th { background: #eef0fa; }
-input, textarea, select { width: 100%; padding: 8px 10px; border: 1px solid #c9cce0; border-radius: 8px; font: inherit; }
-label { display: block; margin: 10px 0 4px; font-weight: 600; }
-.casilla { font-weight: 400; display: flex; gap: 8px; align-items: center; }
-.casilla input { width: auto; }
-.buscador { display: flex; gap: 8px; }
-button { margin-top: 12px; padding: 9px 18px; border: 0; border-radius: 8px; background: #3b3f8f; color: #fff; font-weight: 600; cursor: pointer; }
-.buscador button { margin-top: 0; }
-.sql { background: #1f2333; color: #9ef0b0; padding: 10px; border-radius: 8px; white-space: pre-wrap; }
-.error { color: #b3261e; font-weight: 600; }
-.cabecera, .cabecera nav { display: flex; flex-wrap: wrap; gap: 12px 16px; }
-.cabecera nav a { margin-left: 0; }
-.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
-.acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.boton { display: inline-block; padding: 9px 18px; border-radius: 8px; background: #3b3f8f; color: #fff; font-weight: 600; text-decoration: none; }
-.acciones .pequeno { margin: 0; padding: 5px 9px; font-size: .9rem; }
-.borrar { background: #b3261e; }
-.mensaje { padding: 8px 10px; border-radius: 8px; background: #e2f4e8; color: #205633; }
-.tabla-desplazable { overflow-x: auto; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); line-height: 1.55; }
+a { color: var(--acento); }
+
+/* Cabecera y menú */
+header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 18px 32px; background: linear-gradient(120deg, var(--acento), var(--acento-2)); color: #fff; box-shadow: var(--sombra); }
+header h1 { margin: 0; font-size: 1.45rem; letter-spacing: -.01em; text-transform: capitalize; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav a { color: #fff; text-decoration: none; font-weight: 600; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); transition: background .15s; }
+nav a:hover { background: rgba(255, 255, 255, .28); }
+
+main { max-width: 1100px; margin: 28px auto; padding: 0 18px; }
+
+/* Listado: una tarjeta por registro */
+.listado { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+article { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 18px 20px; box-shadow: var(--sombra); transition: transform .15s, box-shadow .15s; }
+article:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(30, 40, 80, .12); }
+article h3 { margin: 0 0 10px; font-size: 1.1rem; color: var(--acento); }
+article p { margin: 3px 0; font-size: .92rem; color: var(--suave); overflow-wrap: anywhere; }
+.vacio { color: var(--suave); }
+.acciones-fila { display: flex; gap: 8px; margin-top: 12px; }
+.acciones-fila form { margin: 0; }
+.boton { display: inline-block; padding: 6px 14px; border-radius: 8px; border: 0; background: var(--acento); color: #fff; font: inherit; font-size: .88rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.boton.borrar { background: var(--error); }
+
+/* Formularios */
+.tarjeta { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 24px 26px; box-shadow: var(--sombra); max-width: 720px; margin: 0 auto; }
+.tarjeta h2 { margin-top: 0; }
+.formulario { display: grid; gap: 6px; }
+.formulario label { font-weight: 600; font-size: .9rem; margin-top: 8px; text-transform: capitalize; }
+input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 10px; font: inherit; background: #fbfcff; color: var(--texto); transition: border-color .15s, box-shadow .15s; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px rgba(91, 75, 219, .18); }
+button { cursor: pointer; }
+.formulario button { margin-top: 16px; padding: 11px 18px; border: 0; border-radius: 10px; background: var(--acento); color: #fff; font: inherit; font-weight: 700; }
+.formulario button:hover, .btn:hover, .boton:hover { filter: brightness(1.08); }
+.confirmacion { color: var(--ok); }
+
+/* Consultor SQL con IA */
+.wrap { margin-top: 40px; display: grid; gap: 18px; }
+.cabecera-consultor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cabecera-consultor h2 { margin: 0; }
+.logo { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--acento), var(--acento-2)); color: #fff; font-weight: 800; }
+.sub { color: var(--suave); font-size: .92rem; }
+.badge { margin-left: auto; padding: 6px 12px; border-radius: 999px; background: #ece9ff; color: var(--acento); font-size: .85rem; }
+.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 22px; box-shadow: var(--sombra); }
+.card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.card textarea { min-height: 90px; resize: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.chip { border: 1px solid var(--linea); background: #f3f2ff; color: var(--acento); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; }
+.chip:hover { background: #e6e2ff; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 10px; background: var(--acento); color: #fff; font: inherit; font-weight: 700; }
+.btn:disabled { opacity: .7; cursor: wait; }
+.spinner { display: none; width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255, .5); border-top-color: #fff; border-radius: 50%; animation: girar .8s linear infinite; }
+.btn.loading .spinner { display: inline-block; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.hint { color: var(--suave); font-size: .82rem; }
+.toggle { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+.toggle input { width: auto; }
+.msg { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: .92rem; }
+.msg.ok { background: #e7f7ef; color: var(--ok); }
+.msg.error { background: #fdecea; color: var(--error); }
+.hidden { display: none !important; }
+.sql-box { position: relative; }
+.sql-box pre { margin: 0; padding: 14px 16px; border-radius: 10px; background: #1d2333; color: #e8ebf5; white-space: pre-wrap; font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; }
+.kw { color: #b8a9ff; font-weight: 700; }
+.str { color: #8be3b0; }
+.copy { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 6px; padding: 4px 10px; background: rgba(255, 255, 255, .15); color: #fff; font: inherit; font-size: .8rem; }
+.table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--linea); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--linea); text-align: left; white-space: nowrap; }
+th { position: sticky; top: 0; background: #f1f3fa; }
+td.null { color: var(--suave); font-style: italic; }
+.count { margin-top: 8px; color: var(--suave); font-size: .85rem; }
+.history { list-style: none; margin: 0; padding: 0; }
+.history li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--linea); cursor: pointer; }
+.history li:hover .q { color: var(--acento); }
+.history .t { color: var(--suave); font-size: .82rem; }
+.empty { color: var(--suave); font-size: .9rem; }
+
+footer { text-align: center; color: var(--suave); font-size: .85rem; padding: 26px 16px 32px; }
+
+@media (max-width: 600px) {
+  header { padding: 14px 16px; }
+  .badge { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
   </script>
   <script type="text/plain" id="pyPeticion">
 import json, os, sys, io, base64, html, traceback, datetime
@@ -3987,51 +4156,77 @@ json.dumps(_resultado)
           return `CREATE TABLE IF NOT EXISTS ${nombreSqlite(tabla)} (\n${definiciones.join(",\n")}\n);`;
         }).join("\n\n");
       }
-      function quitarBloquesIA(texto, conIA) {
-        const marcas = [[/[ \t]*# --IA--\n/g, /[ \t]*# --\/IA--\n/g, /[ \t]*# --IA--\n[\s\S]*?[ \t]*# --\/IA--\n/g], [/[ \t]*<!--IA-->\n/g, /[ \t]*<!--\/IA-->\n/g, /[ \t]*<!--IA-->\n[\s\S]*?[ \t]*<!--\/IA-->\n/g]];
-        for (const [abre, cierra, todo] of marcas) texto = conIA ? texto.replace(abre, "").replace(cierra, "") : texto.replace(todo, "");
+      function quitarBloques(texto, marca, incluir) {   // marcas "# --X--" ... "# --/X--" en Python y "<!--X-->" ... "<!--/X-->" en HTML
+        for (const [a, c] of [["# --" + marca + "--", "# --/" + marca + "--"], ["<!--" + marca + "-->", "<!--/" + marca + "-->"]]) {
+          const abre = new RegExp("[ \\t]*" + a + "\\n", "g"), cierra = new RegExp("[ \\t]*" + c.replace("/", "\\/") + "\\n", "g");
+          const todo = new RegExp("[ \\t]*" + a + "\\n[\\s\\S]*?[ \\t]*" + c.replace("/", "\\/") + "\\n", "g");
+          texto = incluir ? texto.replace(abre, "").replace(cierra, "") : texto.replace(todo, "");
+        }
         return texto;
       }
+      const quitarBloquesIA = (texto, conIA) => quitarBloques(texto, "IA", conIA);
       function tieneClaveCompuesta(tablas) {
         return tablas.some(({ columnas }) => columnas.filter(c => c.pk || c.auto).length > 1);
       }
+      function tablaPrincipalGen(tablas, nombre) {
+        return tablas.find(x => x.tabla === nombre) || tablas.find(x => !x.columnas.some(c => c.ref)) || tablas[0];
+      }
       function archivosGeneradosIde(tablas, op) {
-        const plantilla = id => quitarBloquesIA($("#" + id).textContent.replace(/\r\n/g, "\n").replace(/^\n/, ""), op.ia);
-        const literal = valor => JSON.stringify(valor);
-        const diccionario = entradas => "{" + entradas.join(", ") + "}";
-        const metadatos = tablas.map(({ tabla, columnas }) => {
-          const clave = columnas.find(c => c.auto || c.pk);
-          const campos = columnas.filter(c => !c.auto);
-          const tipos = diccionario(campos.map(c => `${literal(c.nombre)}: ${literal(tipoSqlite(c))}`));
-          const relaciones = diccionario(columnas.filter(c => c.ref).map(c =>
-            `${literal(c.nombre)}: (${literal(c.ref.tabla)}, ${literal(c.ref.columna)})`));
-          return [
-            `    ${literal(tabla)}: {`,
-            `        "clave": ${clave ? literal(clave.nombre) : "None"},`,
-            `        "columnas": ${literal(campos.map(c => c.nombre))},`,
-            `        "tipos": ${tipos},`,
-            `        "relaciones": ${relaciones},`,
-            "    },"
-          ].join("\n");
-        });
-        const esquema = esquemaSqlite(tablas);
-        const titulo = op.titulo.replace(/[{}<>%#]/g, " ");
-        const marcas = {
-          __TITULO__: escaparHtml(titulo),
-          __BD__: literal(op.bd),
-          __TABLAS__: "{\n" + metadatos.join("\n") + "\n}",
-          __ESQUEMA__: esquema.split("\n").map(linea => "    " + literal(linea + "\n")).join("\n"),
-          __MODELO__: literal(op.modelo)
+        // Sigue el modelo de clase: variables invariables, conectar(), /, /formulario, /recibedatos (+ /consultar con IA)
+        const principal = tablaPrincipalGen(tablas, op.principal), cols = principal.columnas;
+        const clave = cols.find(c => c.auto) || cols.find(c => c.pk);
+        const campos = cols.filter(c => !c.auto);
+        const crud = !!(op.crud && clave);
+        const simple = n => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
+        const py = v => String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"');      // dentro de "..." de Python
+        const sqlId = n => simple(n) ? n : nombreSqlite(n);
+        const jinja = (obj, n) => simple(n) ? `${obj}.${n}` : `${obj}[${JSON.stringify(n)}]`;
+        const etiqueta = n => { const x = n.replace(/_/g, " "); return x.charAt(0).toUpperCase() + x.slice(1); };
+        const esTexto = c => tipoSqlite(c) === "TEXT";
+        const nombreCol = campos.find(c => esTexto(c) && !c.pk && !c.ref) || campos.find(esTexto) || campos[0] || clave;
+        const atributosTipo = c => /^(DATE)$/.test(c.tipo) ? ' type="date"' : tipoSqlite(c) === "INTEGER" ? ' type="number" step="1"' : tipoSqlite(c) === "REAL" ? ' type="number" step="any"' : "";
+        const campo = (c, valor) => {
+          const id = escaparHtml(c.nombre);
+          return `          <label for="${id}">${escaparHtml(c.nombre.replace(/_/g, " "))}</label>\n          <input id="${id}" name="${id}"${atributosTipo(c)}${valor ? ` value="{{ '' if ${jinja("dato", c.nombre)} is none else ${jinja("dato", c.nombre)} }}"` : ""}>`;
         };
-        const generar = id => plantilla(id).replace(/__(TITULO|BD|TABLAS|ESQUEMA|MODELO)__/g, marca => marcas[marca]);
+        const tabla = principal.tabla, texto = escaparHtml(tabla);
+        const numeros = campos.filter(c => tipoSqlite(c) !== "TEXT" && !c.ref && !/^(anio|año|year|fecha)/i.test(c.nombre));
+        const num = ["precio", "importe", "total", "nota", "valor", "punt", "venta", "stock", "cantidad"].map(p => numeros.find(c => c.nombre.toLowerCase().includes(p))).find(Boolean) || numeros[0], otraTexto = campos.find(c => esTexto(c) && c !== nombreCol);
+        const chips = [`Muéstrame todos los registros de ${tabla}`, `¿Cuántos registros hay en ${tabla}?`,
+          otraTexto ? `¿Cuántos ${tabla} hay por ${otraTexto.nombre.replace(/_/g, " ")}?` : null,
+          num ? `Los 5 ${tabla} con más ${num.nombre.replace(/_/g, " ")}` : null].filter(Boolean);
+        const esquema = esquemaSqlite(tablas);
+        const imports = ["Flask", "render_template", "request", ...(op.ia ? ["jsonify"] : []), ...(crud ? ["redirect"] : [])].join(", ");
+        const marcas = {
+          TITULO: escaparHtml(op.titulo), MODELO: JSON.stringify(op.modelo), BD: JSON.stringify(op.bd),
+          ESQUEMA: esquema.replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"'),
+          IMPORTS_FLASK: imports, MODELO_PLANTILLA: op.ia ? ", modelo=MODELO" : "",
+          TABLA: texto, TABLA_SQL: py(sqlId(tabla)),
+          CLAVE_SQL: clave ? py(sqlId(clave.nombre)) : "rowid", CONV: clave && tipoSqlite(clave) === "INTEGER" ? "int:" : "",
+          ART_CLAVE: clave ? jinja("articulo", clave.nombre) : "", DATO_CLAVE: clave ? jinja("dato", clave.nombre) : "",
+          ART_NOMBRE: jinja("articulo", nombreCol.nombre), CAMPO_NOMBRE: py(nombreCol.nombre),
+          COLUMNAS_SQL: campos.map(c => py(sqlId(c.nombre))).join(", "),
+          MARCAS: campos.map(() => "?").join(", "),
+          VALORES: campos.map(c => `                    request.form["${py(c.nombre)}"],`).join("\n"),
+          SET_SQL: campos.map(c => py(sqlId(c.nombre)) + " = ?").join(", "),
+          PARRAFOS: cols.filter(c => c !== nombreCol && !c.auto).map(c => `          <p>${escaparHtml(etiqueta(c.nombre))}: {{${jinja("articulo", c.nombre)}}}</p>`).join("\n"),
+          CAMPOS: campos.map(c => campo(c, false)).join("\n"),
+          CAMPOS_EDITAR: campos.map(c => campo(c, true)).join("\n"),
+          CHIPS: chips.map(x => `            <button class="chip">${escaparHtml(x)}</button>`).join("\n"),
+          EJEMPLO: escaparHtml(chips[chips.length - 1]), ABRE_SCRIPT: "<script>", CIERRA_SCRIPT: "</" + "script>"
+        };
+        const generar = id => {
+          let x = $("#" + id).textContent.replace(/\r\n/g, "\n").replace(/^\n/, "");
+          x = quitarBloques(quitarBloques(x, "IA", op.ia), "CRUD", crud);
+          return x.replace(/__([A-Z][A-Z_]*[A-Z])__/g, (m, k) => k in marcas ? marcas[k] : m).replace(/\s*$/, "\n");
+        };
         return [
           ["app.py", generar("plantillaApp")],
           ["basededatos.sql", `-- Estructura de la base de datos\n${esquema}\n`],
-          ["templates/base.html", generar("plantillaBase")],
           ["templates/index.html", generar("plantillaIndex")],
-          ["templates/tabla.html", generar("plantillaTabla")],
           ["templates/formulario.html", generar("plantillaFormulario")],
-          ...(op.ia ? [["templates/resultado.html", generar("plantillaResultado")]] : []),
+          ["templates/confirmacion.html", generar("plantillaConfirmacion")],
+          ...(crud ? [["templates/editar.html", generar("plantillaEditar")]] : []),
           ["static/estilo.css", generar("plantillaCss")]
         ];
       }
@@ -4091,6 +4286,10 @@ json.dumps(_resultado)
         $("#ideGenOk").disabled = !tablas.length || tieneClaveCompuesta(tablas);
         if (!tablas.length) { caja.textContent = t("Cole um CREATE TABLE para ver o que será gerado."); return; }
         if (!banco.value.trim() || banco.dataset.auto) { banco.value = tablas[0].tabla + ".db"; banco.dataset.auto = "1"; }
+        const sel = $("#ideGenPrincipal"), previa = sel.value;
+        sel.replaceChildren(...tablas.map(x => new Option(x.tabla, x.tabla)));
+        sel.value = tablaPrincipalGen(tablas, previa).tabla;
+        $("#ideGenPrincipalCaja").hidden = tablas.length < 2;
         caja.innerHTML = tablas.map(({ tabla, columnas }) =>
           `<div>${t("Tabela")} <strong>${escaparHtml(tabla)}</strong>: ${columnas.map(c =>
             `<code>${escaparHtml(c.nombre)}</code> ${escaparHtml(c.tipo)}${c.pk || c.auto ? " 🔑" : ""}${c.ref ? " → " + escaparHtml(c.ref.tabla) : ""}`
@@ -4106,7 +4305,7 @@ json.dumps(_resultado)
         const est = ide, tablas = analizarCreateTables($("#ideGenSql").value); if (!est || !tablas.length || tieneClaveCompuesta(tablas)) return;
         let bd = $("#ideGenBd").value.trim() || tablas[0].tabla + ".db"; if (!/\.(db|sqlite3?)$/i.test(bd)) bd += ".db";
         if (!rutaValida(bd) || (bd.includes("/") && !est.archivos.some(a => a.binario && a.ruta === bd))) { $("#ideGenVista").textContent = t("Nome do banco inválido."); return; }
-        const op = { titulo: ($("#ideGenTitulo").value.trim() || tablas[0].tabla).replace(/[{}<>%#]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: $("#ideGenModelo").value.trim() || "qwen2.5-coder:7b" };
+        const op = { titulo: ($("#ideGenTitulo").value.trim() || tablas[0].tabla).replace(/[{}<>%#]/g, " "), bd, ia: $("#ideGenIA").checked, crud: $("#ideGenCrud").checked, principal: $("#ideGenPrincipal").value, modelo: $("#ideGenModelo").value.trim() || "qwen2.5-coder:7b" };
         const archivos = archivosGeneradosIde(tablas, op);
         $("#ideGenerador").close();
         const existentes = archivos.filter(([r]) => est.archivos.some(a => a.ruta === r)).map(([r]) => r);
@@ -4154,7 +4353,9 @@ json.dumps(_resultado)
               <label>${t("Banco de dados (.db)")}<input id="ideGenBd" autocomplete="off"></label>
               <label>${t("Modelo do Ollama")}<input id="ideGenModelo" value="qwen2.5-coder:7b" autocomplete="off"></label>
             </div>
+            <label id="ideGenPrincipalCaja" hidden>${t("Tabela principal (listagem e formulário)")}<select id="ideGenPrincipal"></select></label>
             <label class="ide-gen-casilla"><input type="checkbox" id="ideGenIA" checked> ${t("Incluir o consultor com IA local (pergunta → SQL → resultado)")}</label>
+            <label class="ide-gen-casilla"><input type="checkbox" id="ideGenCrud"> ${t("Incluir também editar e apagar registros")}</label>
             <div class="ide-gen-botones"><button class="btn small ghost" value="cancelar">${t("Cancelar")}</button><button class="btn small primary" id="ideGenOk" type="button">${t("Gerar arquivos")}</button></div>
           </form>
         </dialog>`;
