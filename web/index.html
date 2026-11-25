@@ -931,12 +931,15 @@ json.dumps(_r)
 # --/IA--
 # =========================================================
 
-# Importo las librerías
+# Importo la librería de web
 from flask import __IMPORTS_FLASK__
 # --IA--
+# Importo la librería para hacer peticiones a la IA
 import requests
+# Importo la librería de expresiones regulares (para limpiar el SQL)
 import re
 # --/IA--
+# Importo la librería de bases de datos
 import sqlite3
 
 # Variables invariables ##################################
@@ -946,32 +949,34 @@ MODELO = __MODELO__                              # Modelo
 # --/IA--
 BASE_DE_DATOS = __BD__                 # Base de datos
 
+# Estructura de la base de datos (también se la paso a la IA)
 ESQUEMA = """
 __ESQUEMA__
 """
 
 # UNA sola aplicación
-app = Flask(__name__)
+app = Flask(__name__)                                    # Creo una aplicación web
 
 
 def conectar():
     # Me conecto a la base de datos y pido los resultados como diccionario
-    conexion = sqlite3.connect(BASE_DE_DATOS)
-    conexion.row_factory = sqlite3.Row
-    return conexion
+    conexion = sqlite3.connect(BASE_DE_DATOS)            # Abro la base de datos
+    conexion.row_factory = sqlite3.Row                   # Lo que venga lo quiero como diccionario
+    return conexion                                      # Devuelvo la conexión
 
 
 def crear_tabla():
     # Creo la tabla si todavía no existe (no borra nada)
-    conexion = conectar()
-    conexion.executescript(ESQUEMA)
-    conexion.commit()
-    conexion.close()
+    conexion = conectar()                                # Me conecto
+    conexion.executescript(ESQUEMA)                      # Ejecuto el CREATE TABLE IF NOT EXISTS
+    conexion.commit()                                    # Guardo los cambios
+    conexion.close()                                     # Cierro la conexión
 # --IA--
 
 
 def generar_sql(preguntausuario):
     """Pide a Ollama el SQL para la pregunta del usuario."""
+    # Establezco una pregunta con las instrucciones y la estructura de la tabla
     pregunta = f"""
     Eres un generador de SQL para SQLite.
     Dame el SQL para:
@@ -981,75 +986,79 @@ def generar_sql(preguntausuario):
     - Responde SOLO con la sentencia SQL en texto plano.
     - Sin markdown, sin ```, sin la palabra sql delante, sin comentarios ni explicaciones.
     """
-    r = requests.post(RUTA, json={
-        "model": MODELO,
-        "prompt": pregunta,
-        "stream": False,
-        "options": {"temperature": 0},
-    }, timeout=120)
-    r.raise_for_status()
+    r = requests.post(RUTA, json={                       # Hago una petición a Ollama
+        "model": MODELO,                                 # Elijo un modelo
+        "prompt": pregunta,                              # Le paso la pregunta
+        "stream": False,                                 # Quiero la respuesta entera de una vez
+        "options": {"temperature": 0},                   # Respuestas más estables
+    }, timeout=120)                                      # Espero como máximo 2 minutos
+    r.raise_for_status()                                 # Si Ollama devuelve un error, paro aquí
 
-    sql = r.json()["response"].strip()
+    sql = r.json()["response"].strip()                   # Saco el texto de la respuesta
     # Por si la IA pone ```sql ... ``` igualmente
-    sql = re.sub(r"^```(?:sql)?\s*", "", sql, flags=re.IGNORECASE)
-    sql = re.sub(r"\s*```$", "", sql)
-    return sql.strip()
+    sql = re.sub(r"^```(?:sql)?\s*", "", sql, flags=re.IGNORECASE)   # Quito el ```sql del principio
+    sql = re.sub(r"\s*```$", "", sql)                    # Quito el ``` del final
+    return sql.strip()                                   # Devuelvo el SQL limpio
 
 
 def es_solo_lectura(sql):
     """True si la sentencia solo consulta (no modifica datos)."""
+    # Miro la primera palabra de la sentencia
     primera = sql.lstrip().split(None, 1)[0].upper() if sql.strip() else ""
-    return primera in ("SELECT", "WITH", "PRAGMA")
+    return primera in ("SELECT", "WITH", "PRAGMA")       # Solo estas no cambian datos
 # --/IA--
 
 
 # Escucho en la raíz /  -> lista de __TABLA__
 @app.route("/")
 def inicio():
-    conexion = conectar()
-    datos = conexion.execute("SELECT * FROM __TABLA_SQL__").fetchall()
-    conexion.close()
-    return render_template("index.html", datos=datos__MODELO_PLANTILLA__)
+    conexion = conectar()                                # Me conecto a la base de datos
+    datos = conexion.execute("SELECT * FROM __TABLA_SQL__").fetchall()   # Saco los registros y los meto en una variable
+    conexion.close()                                     # Cierro la conexión
+    return render_template("index.html", datos=datos__MODELO_PLANTILLA__)   # Y se los paso a la plantilla
 
 
 # Muestro el formulario para insertar __TABLA__
 @app.route("/formulario")
 def formulario():
-    return render_template("formulario.html")
+    return render_template("formulario.html")            # Pinto la plantilla del formulario
 
 
 # Recibo los datos del formulario y los guardo
 @app.route("/recibedatos", methods=["POST"])
 def recibedatos():
-    conexion = conectar()
+    conexion = conectar()                                # Me conecto a la base de datos
+    # Inserto los datos con ? para que no haya inyección SQL
     conexion.execute(
         """
         INSERT INTO __TABLA_SQL__ (__COLUMNAS_SQL__)
                 VALUES (__MARCAS__)
                 """,
                 (
+                    # Cada valor viene del campo del formulario con el mismo nombre
 __VALORES__
         ),
     )
     conexion.commit()  # Sin esto el INSERT no se guarda
-    conexion.close()
-    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])
+    conexion.close()                                     # Cierro la conexión
+    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])   # Confirmo que se ha guardado
 # --CRUD--
 
 
 # Muestro el formulario con los datos de un registro para editarlo
 @app.route("/editar/<__CONV__clave>")
 def editar(clave):
-    conexion = conectar()
-    dato = conexion.execute("SELECT * FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,)).fetchone()
-    conexion.close()
-    return render_template("editar.html", dato=dato)
+    conexion = conectar()                                # Me conecto a la base de datos
+    dato = conexion.execute("SELECT * FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,)).fetchone()   # Busco el registro por su clave
+    conexion.close()                                     # Cierro la conexión
+    return render_template("editar.html", dato=dato)     # Pinto el formulario ya relleno
 
 
 # Recibo los datos editados y los guardo
 @app.route("/actualizar/<__CONV__clave>", methods=["POST"])
 def actualizar(clave):
-    conexion = conectar()
+    conexion = conectar()                                # Me conecto a la base de datos
+    # Actualizo el registro con los datos nuevos del formulario
     conexion.execute(
         """
         UPDATE __TABLA_SQL__ SET __SET_SQL__
@@ -1057,44 +1066,45 @@ def actualizar(clave):
                 """,
                 (
 __VALORES__
-                    clave,
+                    clave,                               # La clave va al final, para el WHERE
         ),
     )
     conexion.commit()  # Sin esto el UPDATE no se guarda
-    conexion.close()
-    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])
+    conexion.close()                                     # Cierro la conexión
+    return render_template("confirmacion.html", nombre=request.form["__CAMPO_NOMBRE__"])   # Confirmo que se ha guardado
 
 
 # Borro un registro y vuelvo al listado
 @app.route("/borrar/<__CONV__clave>", methods=["POST"])
 def borrar(clave):
-    conexion = conectar()
-    conexion.execute("DELETE FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,))
+    conexion = conectar()                                # Me conecto a la base de datos
+    conexion.execute("DELETE FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,))   # Borro el registro por su clave
     conexion.commit()  # Sin esto el DELETE no se guarda
-    conexion.close()
-    return redirect("/")
+    conexion.close()                                     # Cierro la conexión
+    return redirect("/")                                 # Vuelvo al listado
 # --/CRUD--
 # --IA--
 
 
+# Recibo la pregunta del consultor, la IA genera el SQL y lo ejecuto
 @app.route("/consultar", methods=["POST"])
 def consultar():
-    datos = request.get_json(silent=True) or {}
-    preguntausuario = (datos.get("pregunta") or "").strip()
-    permitir_cambios = bool(datos.get("permitir_cambios"))
+    datos = request.get_json(silent=True) or {}          # Leo el JSON que manda la página
+    preguntausuario = (datos.get("pregunta") or "").strip()   # La pregunta del usuario
+    permitir_cambios = bool(datos.get("permitir_cambios"))     # Si deja modificar datos o no
 
-    if not preguntausuario:
+    if not preguntausuario:                              # Si no ha escrito nada, aviso
         return jsonify({"error": "Escribe una pregunta."}), 400
 
     # 1. Generar el SQL con la IA
     try:
         sql = generar_sql(preguntausuario)
-    except requests.exceptions.ConnectionError:
+    except requests.exceptions.ConnectionError:          # Ollama no está arrancado
         return jsonify({"error": "No se puede conectar con Ollama. ¿Está arrancado (ollama serve)?"}), 502
-    except Exception as e:
+    except Exception as e:                               # Cualquier otro error de la IA
         return jsonify({"error": f"Error al consultar la IA: {e}"}), 502
 
-    if not sql:
+    if not sql:                                          # La IA no ha devuelto nada
         return jsonify({"error": "La IA no ha devuelto ningún SQL."}), 502
 
     # 2. Proteger la base de datos si no se permiten cambios
@@ -1106,28 +1116,29 @@ def consultar():
         }), 400
 
     # 3. Ejecutar
-    conexion = sqlite3.connect(BASE_DE_DATOS)
+    conexion = sqlite3.connect(BASE_DE_DATOS)            # Abro la base de datos
     try:
-        cursor = conexion.cursor()
-        cursor.execute(sql)
-        filas = [list(f) for f in cursor.fetchall()]
-        columnas = [c[0] for c in cursor.description] if cursor.description else []
-        conexion.commit()
-        return jsonify({
+        cursor = conexion.cursor()                       # Creo un cursor
+        cursor.execute(sql)                              # Ejecuto el SQL de la IA
+        filas = [list(f) for f in cursor.fetchall()]     # Recupero el resultado
+        columnas = [c[0] for c in cursor.description] if cursor.description else []   # Nombres de las columnas
+        conexion.commit()                                # Guarda si es INSERT/UPDATE/DELETE
+        return jsonify({                                 # Devuelvo todo a la página en JSON
             "sql": sql,
             "columnas": columnas,
             "filas": filas,
             "afectadas": cursor.rowcount if not columnas else None,
         })
-    except sqlite3.Error as e:
+    except sqlite3.Error as e:                           # Si el SQL está mal, no rompe el servidor
         return jsonify({"sql": sql, "error": f"Error en el SQL: {e}"}), 400
     finally:
-        conexion.close()
+        conexion.close()                                 # Cierro la conexión siempre
 # --/IA--
 
 
-crear_tabla()
+crear_tabla()                                            # Me aseguro de que la tabla existe
 
+# Arranco el servidor
 if __name__ == "__main__":
     app.run(debug=True, threaded=True)   # atiende varias pestañas a la vez
   </script>
@@ -1137,12 +1148,16 @@ if __name__ == "__main__":
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título de la pestaña del navegador -->
     <title>__TITULO__</title>
+    <!-- Hoja de estilos (carpeta static) -->
     <link rel="stylesheet" href="/static/estilo.css">
   </head>
   <body>
+    <!-- Cabecera con el título y el menú -->
     <header>
       <h1>Listado __TABLA__</h1>
+      <!-- Menú: listado y formulario -->
       <nav>
         <a href="/">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
@@ -1152,12 +1167,16 @@ if __name__ == "__main__":
       </nav>
     </header>
     <main>
+      <!-- Listado: Flask me pasa "datos" y pinto un artículo por cada registro -->
       <section class="listado">
+        {# Recorro los registros uno a uno #}
         {% for articulo in datos %}
         <article>
+          {# El primer campo de texto como título y el resto debajo #}
           <h3>{{__ART_NOMBRE__}}</h3>
 __PARRAFOS__
           <!--CRUD-->
+          <!-- Botones para editar y borrar este registro -->
           <div class="acciones-fila">
             <a class="boton" href="/editar/{{__ART_CLAVE__}}">Editar</a>
             <form method="post" action="/borrar/{{__ART_CLAVE__}}" onsubmit="return confirm('¿Borrar?')">
@@ -1166,12 +1185,14 @@ __PARRAFOS__
           </div>
           <!--/CRUD-->
         </article>
+        {# Si no hay ningún registro, lo digo #}
         {% else %}
         <p class="vacio">Todavía no hay __TABLA__. <a href="/formulario">Añade el primero</a>.</p>
         {% endfor %}
       </section>
       <!--IA-->
 
+      <!-- Consultor: escribo una pregunta, la IA la pasa a SQL y veo el resultado -->
       <section class="wrap" id="consultor">
         <div class="cabecera-consultor">
           <div class="logo">SQL</div>
@@ -1185,6 +1206,7 @@ __PARRAFOS__
         <div class="card">
           <h2>Tu pregunta</h2>
           <textarea id="pregunta" placeholder="Ej.: __EJEMPLO__"></textarea>
+          <!-- Preguntas de ejemplo: al pulsarlas se envían solas -->
           <div class="chips">
 __CHIPS__
           </div>
@@ -1196,6 +1218,7 @@ __CHIPS__
           <div id="mensaje" class="msg hidden"></div>
         </div>
 
+        <!-- Aquí aparece el SQL que ha generado la IA -->
         <div class="card hidden" id="card-sql">
           <h2>SQL generado</h2>
           <div class="sql-box">
@@ -1204,6 +1227,7 @@ __CHIPS__
           </div>
         </div>
 
+        <!-- Aquí aparece la tabla con el resultado -->
         <div class="card hidden" id="card-res">
           <h2>Resultado</h2>
           <div class="table-wrap"><table id="tabla"></table></div>
@@ -1211,6 +1235,7 @@ __CHIPS__
         </div>
 
         <div class="card">
+          <!-- Las últimas preguntas que he hecho -->
           <h2>Historial</h2>
           <ul class="history" id="historial"></ul>
           <div class="empty" id="hist-vacio">Todavía no has hecho ninguna consulta.</div>
@@ -1218,34 +1243,41 @@ __CHIPS__
       </section>
       <!--/IA-->
     </main>
+    <!-- Pie de página -->
     <footer>
       (C) 2026 __TITULO__. Todos los derechos reservados.
     </footer>
     <!--IA-->
 
     __ABRE_SCRIPT__
+      // Atajo para coger un elemento por su id
       const $ = (id) => document.getElementById(id);
-      const historial = [];
+      const historial = [];   // Guardo aquí las preguntas hechas
 
       // Pequeño resaltado de palabras clave SQL
       const KW = /\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|LIKE|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|AS|COUNT|SUM|AVG|MIN|MAX|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|JOIN|LEFT|RIGHT|INNER|ON|ASC|DESC|IS|NULL|WITH|CASE|WHEN|THEN|ELSE|END|BETWEEN)\b/gi;
+      // Evito que el texto se interprete como HTML
       function escapar(t) {
         return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
       }
+      // Pinto en colores las palabras clave y los textos del SQL
       function resaltar(sql) {
         return escapar(sql)
           .replace(/('[^']*')/g, '<span class="str">$1</span>')
           .replace(KW, m => `<span class="kw">${m.toUpperCase()}</span>`);
       }
 
+      // Muestro un aviso verde (ok) o rojo (error)
       function mostrarMensaje(texto, tipo) {
         const m = $("mensaje");
         m.textContent = texto;
         m.className = "msg " + tipo;
       }
+      // Oculto o muestro una tarjeta
       function ocultar(id) { $(id).classList.add("hidden"); }
       function mostrar(id) { $(id).classList.remove("hidden"); }
 
+      // Construyo la tabla HTML con las columnas y las filas que devuelve Flask
       function pintarTabla(columnas, filas) {
         const tabla = $("tabla");
         let html = "<thead><tr>" + columnas.map(c => `<th>${escapar(c)}</th>`).join("") + "</tr></thead><tbody>";
@@ -1258,6 +1290,7 @@ __CHIPS__
         $("contador").textContent = `${filas.length} fila${filas.length === 1 ? "" : "s"}`;
       }
 
+      // Añado la pregunta al historial con la hora
       function anadirHistorial(pregunta) {
         historial.unshift({ pregunta, hora: new Date().toLocaleTimeString("es-ES", {hour: "2-digit", minute: "2-digit"}) });
         $("hist-vacio").classList.add("hidden");
@@ -1266,6 +1299,7 @@ __CHIPS__
         ).join("");
       }
 
+      // Envío la pregunta a Flask (/consultar) y pinto lo que me devuelve
       async function consultar() {
         const pregunta = $("pregunta").value.trim();
         if (!pregunta) { $("pregunta").focus(); return; }
@@ -1276,12 +1310,13 @@ __CHIPS__
         ocultar("mensaje"); ocultar("card-res");
 
         try {
+          // Hago la petición al servidor con la pregunta en JSON
           const r = await fetch("/consultar", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ pregunta, permitir_cambios: $("permitir").checked })
           });
-          const data = await r.json();
+          const data = await r.json();   // Leo la respuesta
 
           if (data.sql) {
             $("sql").innerHTML = resaltar(data.sql);
@@ -1307,17 +1342,21 @@ __CHIPS__
         }
       }
 
+      // Botón de enviar y Ctrl + Enter
       $("enviar").addEventListener("click", consultar);
       $("pregunta").addEventListener("keydown", e => {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) consultar();
       });
+      // Al pulsar un ejemplo lo copio en la pregunta y consulto
       document.querySelectorAll(".chip").forEach(c =>
         c.addEventListener("click", () => { $("pregunta").value = c.textContent; consultar(); })
       );
+      // Al pulsar una pregunta del historial la vuelvo a poner
       $("historial").addEventListener("click", e => {
         const li = e.target.closest("li");
         if (li) { $("pregunta").value = li.dataset.q; $("pregunta").focus(); }
       });
+      // Copio el SQL al portapapeles
       $("copiar").addEventListener("click", () => {
         navigator.clipboard.writeText($("sql").textContent);
         $("copiar").textContent = "¡Copiado!";
@@ -1334,12 +1373,16 @@ __CHIPS__
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título de la pestaña del navegador -->
     <title>__TITULO__</title>
+    <!-- Hoja de estilos (carpeta static) -->
     <link rel="stylesheet" href="/static/estilo.css">
   </head>
   <body>
+    <!-- Cabecera con el título y el menú -->
     <header>
       <h1>__TABLA__</h1>
+      <!-- Menú: listado y formulario -->
       <nav>
         <a href="/">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
@@ -1348,12 +1391,16 @@ __CHIPS__
     <main>
       <section class="tarjeta">
         <h2>Añadir a __TABLA__</h2>
+        <!-- Al enviar, el formulario manda los datos por POST a Flask -->
+        <!-- Cada "name" tiene que llamarse igual que la columna de la tabla -->
         <form method="post" action="/recibedatos" class="formulario">
 __CAMPOS__
+          <!-- Botón que envía el formulario -->
           <button type="submit">Guardar</button>
         </form>
       </section>
     </main>
+    <!-- Pie de página -->
     <footer>
       (C) 2026 __TITULO__. Todos los derechos reservados.
     </footer>
@@ -1366,12 +1413,16 @@ __CAMPOS__
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título de la pestaña del navegador -->
     <title>__TITULO__</title>
+    <!-- Hoja de estilos (carpeta static) -->
     <link rel="stylesheet" href="/static/estilo.css">
   </head>
   <body>
+    <!-- Cabecera con el título y el menú -->
     <header>
       <h1>__TABLA__</h1>
+      <!-- Menú: listado y formulario -->
       <nav>
         <a href="/">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
@@ -1380,12 +1431,16 @@ __CAMPOS__
     <main>
       <section class="tarjeta">
         <h2>Editar __TABLA__</h2>
+        <!-- Al enviar, el formulario manda los datos por POST a Flask -->
+        <!-- Cada "name" tiene que llamarse igual que la columna de la tabla -->
         <form method="post" action="/actualizar/{{__DATO_CLAVE__}}" class="formulario">
 __CAMPOS_EDITAR__
+          <!-- Botón que envía el formulario -->
           <button type="submit">Guardar cambios</button>
         </form>
       </section>
     </main>
+    <!-- Pie de página -->
     <footer>
       (C) 2026 __TITULO__. Todos los derechos reservados.
     </footer>
@@ -1398,12 +1453,16 @@ __CAMPOS_EDITAR__
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título de la pestaña del navegador -->
     <title>__TITULO__</title>
+    <!-- Hoja de estilos (carpeta static) -->
     <link rel="stylesheet" href="/static/estilo.css">
   </head>
   <body>
+    <!-- Cabecera con el título y el menú -->
     <header>
       <h1>__TABLA__</h1>
+      <!-- Menú: listado y formulario -->
       <nav>
         <a href="/">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
@@ -1411,10 +1470,12 @@ __CAMPOS_EDITAR__
     </header>
     <main>
       <section class="tarjeta">
+        <!-- Flask me pasa "nombre" para decir qué se ha guardado -->
         <h3 class="confirmacion">Guardado: {{ nombre }}</h3>
         <p><a href="/">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
       </section>
     </main>
+    <!-- Pie de página -->
     <footer>
       (C) 2026 __TITULO__. Todos los derechos reservados.
     </footer>
@@ -1423,6 +1484,7 @@ __CAMPOS_EDITAR__
   </script>
   <script type="text/plain" id="plantillaCss">
 /* ===== Estilo del proyecto: claro, limpio y con un acento violeta ===== */
+/* Colores y medidas que uso en todo el estilo */
 :root {
   --fondo: #f5f6fb;
   --superficie: #ffffff;
@@ -1447,6 +1509,7 @@ nav { display: flex; flex-wrap: wrap; gap: 6px; }
 nav a { color: #fff; text-decoration: none; font-weight: 600; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); transition: background .15s; }
 nav a:hover { background: rgba(255, 255, 255, .28); }
 
+/* Contenido central con un ancho máximo */
 main { max-width: 1100px; margin: 28px auto; padding: 0 18px; }
 
 /* Listado: una tarjeta por registro */
@@ -1516,8 +1579,10 @@ td.null { color: var(--suave); font-style: italic; }
 .history .t { color: var(--suave); font-size: .82rem; }
 .empty { color: var(--suave); font-size: .9rem; }
 
+/* Pie de página */
 footer { text-align: center; color: var(--suave); font-size: .85rem; padding: 26px 16px 32px; }
 
+/* Móvil: menos márgenes */
 @media (max-width: 600px) {
   header { padding: 14px 16px; }
   .badge { margin-left: 0; }
