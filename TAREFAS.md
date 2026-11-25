@@ -44,3 +44,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Início em duas colunas e nova tela de entrada — GPT fez (ações em lista com seta, estatísticas em faixa, "Seu ritmo" ao lado, entrada com destaque e lista de recursos); Claude conferiu no navegador (computador, celular sem rolagem lateral, tela de entrada) e ajustou os 7 dias numa linha só
 - [x] Botões Abrir arquivos e Abrir pasta no IDE — Claude fez e testou (pasta com subpastas, node_modules ignorada)
 - [x] Nome Codestudio e logo — GPT desenhou a logo em SVG (chevrons com cursor); Claude conferiu (SVG limpo, legível em 16 px) e pôs no menu, na entrada e como favicon
+- [x] Ao atualizar a página, voltar à mesma tela (problema, exercício e aba) e rascunho que lembra arquivos renomeados — Claude fez e testou

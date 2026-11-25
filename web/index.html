@@ -2461,11 +2461,12 @@ json.dumps(_resultado)
       }
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && temporizadorSync) enviarProgreso(true); });
       async function iniciarCuenta() {
+        const lugar = lugarGuardado();   // antes de redibujar, que lo pisaría con la pantalla de inicio
         try {
           const d = await (await fetch("/api/yo", { cache:"no-store" })).json();
           if (d.email) { cuenta = d.email; progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar(); }
         } catch (_) {}
-        actualizarCuenta(); decidirEntrada();
+        actualizarCuenta(); decidirEntrada(); volverAlLugar(true, lugar);
       }
       function redibujar() { const v = ($(".view.active") || {}).id || "inicio"; if (v !== "quiz" && v !== "simulacro") cambiarVista(v); }
       function actualizarCuenta() {
@@ -2567,6 +2568,28 @@ json.dumps(_resultado)
         $("#tituloSeccion").textContent = activo ? activo.textContent : "";
       }
 
+      // ---- Recordar dónde estabas: al actualizar la página vuelves a la misma pantalla (solo en esta pestaña) ----
+      const CLAVE_LUGAR = "codestudio-lugar";
+      function recordarLugar() {
+        const vista = ($(".view.active") || {}).id || "inicio";
+        const lugar = { vista, problema: problemaSeleccionado ? problemaSeleccionado.nombre_funcion : null,
+          ejercicio: typeof ejSel === "number" ? ejSel : null, pestana: ejPestana };
+        try { sessionStorage.setItem(CLAVE_LUGAR, JSON.stringify(lugar)); } catch (_) {}
+      }
+      function lugarGuardado() { try { return JSON.parse(sessionStorage.getItem(CLAVE_LUGAR) || "null") || {}; } catch (_) { return {}; } }
+      function volverAlLugar(conCuenta, l = lugarGuardado()) {   // sin cuenta solo las pantallas abiertas; los ejercicios esperan a saber quién eres
+        const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "soft", "progreso"];
+        if (!vistas.includes(l.vista) || l.vista === "inicio") return false;
+        if (l.vista === "ejercicios") {
+          if (!conCuenta || !cuenta) return false;
+          ejSel = typeof l.ejercicio === "number" ? l.ejercicio : null;
+          if (["explicacion", "archivos", "ejecutar", "pruebas"].includes(l.pestana)) ejPestana = l.pestana;
+        } else if (conCuenta) return false;   // esa ya se abrió al cargar
+        if (l.vista === "problemas" && l.problema) problemaSeleccionado = D.problemas.find(p => p.nombre_funcion === l.problema) || null;
+        cambiarVista(l.vista);
+        return true;
+      }
+
       function cambiarVista(vista) {
         $$(".view").forEach(v => v.classList.toggle("active", v.id === vista));
         $$(".nav-btn").forEach(b => { const activo = b.dataset.view === vista; b.classList.toggle("active", activo); if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -2578,6 +2601,7 @@ json.dumps(_resultado)
         if (vista === "soft") mostrarHabilidades();
         if (vista === "ejercicios") mostrarEjercicios();
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
+        recordarLugar();
       }
       $$(".nav-btn").forEach(b => { b.onclick = () => { if (b.dataset.view === "ejercicios") { ejSel = null; } cambiarVista(b.dataset.view); }; if (b.classList.contains("active")) b.setAttribute("aria-current", "page"); });
 
@@ -2677,6 +2701,7 @@ json.dumps(_resultado)
       }
 
       function mostrarProblemas() {
+        if (!problemaSeleccionado) recordarLugar();
         if (problemaSeleccionado) return mostrarEspacioTrabajo(problemaSeleccionado, false);
         const listaFiltrada = D.problemas.filter(p => filtroActivo === "todos" || filtroActivo === p.nivel || (filtroActivo==="resueltos"&&ps(p).resuelto) || (filtroActivo==="rendido"&&ps(p).rendido));
         $("#problemas").innerHTML = `<div class="topline"><div><h1>${t("Problemas")}</h1><p class="muted">${t("Escreva, teste e explique sua solução.")}</p></div></div>
@@ -2687,6 +2712,7 @@ json.dumps(_resultado)
       }
 
       function mostrarEspacioTrabajo(p, esSim) {
+        if (!esSim) recordarLugar();
         clearInterval(temporizadorProblema);
         const s=ps(p), pistas=tx(p,"pistas"), plantilla=`${p.firma}\n    ${t("# sua solução aqui (não mude o nome)")}\n    ${t("# Ctrl+Enter executa os testes")}\n    pass\n`;
         const guardado=esSim ? (sim.codigos[p.nombre_funcion] ?? plantilla) : (s.codigo || plantilla);
@@ -4575,14 +4601,17 @@ json.dumps(_resultado)
         sincronizarDocs(est);
         const distintos = b.archivos.filter(x => x && rutaValida(x.ruta) && typeof x.contenido === "string"
           && ((est.archivos.find(a => a.ruta === x.ruta) || {}).contenido !== x.contenido) && !(est.archivos.find(a => a.ruta === x.ruta) || {}).binario);
-        if (!distintos.length) { if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} return; }
+        // archivos de texto que ya no estaban en el borrador: se renombraron o se borraron sin guardar
+        const sobran = b.archivos.length ? est.archivos.filter(a => !a.binario && !b.archivos.some(x => x && x.ruta === a.ruta)).map(a => a.ruta) : [];
+        if (!distintos.length && !sobran.length) { if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} return; }
         est.borradorVisto = true;
         caja.hidden = false;
-        caja.innerHTML = `<span>💾 ${t("Há um rascunho não salvo deste exercício, de {hora} ({n} arquivo(s)).", { hora: new Date(b.ts).toLocaleString(), n: distintos.length })}</span>
+        caja.innerHTML = `<span>💾 ${t("Há um rascunho não salvo deste exercício, de {hora} ({n} arquivo(s)).", { hora: new Date(b.ts).toLocaleString(), n: distintos.length + sobran.length })}</span>
           <button class="btn small primary" id="ideBorradorSi">${t("Recuperar")}</button><button class="btn small ghost" id="ideBorradorNo">${t("Descartar")}</button>`;
         $("#ideBorradorNo").onclick = () => { caja.hidden = true; if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} };
         $("#ideBorradorSi").onclick = () => {
           caja.hidden = true;
+          for (const r of sobran) quitarArchivoIde(est, r);
           for (const x of distintos) {
             const a = est.archivos.find(y => y.ruta === x.ruta), d = est.docs.get(x.ruta);
             if (a && d) d.setValue(x.contenido);
@@ -5687,6 +5716,7 @@ json.dumps(_resultado)
         const anfitrion = $("#ejercicios");
         if (!cuenta) { anfitrion.innerHTML = `<p class="muted">${t("Entre na sua conta para ver seus exercícios.")}</p>`; return; }
         if (ejSel && ejSel.form) return mostrarEjForm(ejSel.datos);
+        recordarLugar();
         if (ejSel) return mostrarEjDetalle(ejSel);
         anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus exercícios")}</h1><p class="muted">${t("Seus projetos e exercícios de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
             <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo exercício")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
@@ -5836,7 +5866,7 @@ json.dumps(_resultado)
 
       function dibujarPestana(e, modos) {
         const c = $("#ejCuerpo"), archs = comoLista(e.archivos);
-        vistaEjercicio = { e, modos };
+        vistaEjercicio = { e, modos }; recordarLugar();
         if (ejPestana === "explicacion") {
           const lista = (k, tag = "ul") => { const v = comoLista(ex(e, k)); return v.length ? `<${tag} class="tips">${v.map(x => `<li>${escaparHtml(x)}</li>`).join("")}</${tag}>` : ""; };
           const seccion = (titulo, cuerpo) => cuerpo ? `<h3 style="margin-top:18px">${titulo}</h3>${cuerpo}` : "";
@@ -6112,7 +6142,7 @@ json.dumps(_resultado)
         let cuadro=0;(function dibujar(){contexto2d.clearRect(0,0,c.width,c.height);trozos.forEach(b=>{b.x+=b.velX;b.y+=b.velY;b.velY+=.09;contexto2d.fillStyle=b.color;contexto2d.fillRect(b.x,b.y,b.r,b.r)});if(cuadro++<115)requestAnimationFrame(dibujar);else contexto2d.clearRect(0,0,c.width,c.height)})();
       }
       window.addEventListener("resize",()=>{const c=$("#confetti");c.width=innerWidth;c.height=innerHeight});
-      mostrarInicio();
+      if (!volverAlLugar(false)) mostrarInicio();
       iniciarCuenta();
     })();
   </script>
