@@ -601,5 +601,15 @@ window.INTERFAZ_ES = {
  "Não consegui ler o banco de dados.": "No pude leer la base de datos.",
  "O gerador aceita chaves primárias de uma coluna.": "El generador admite claves primarias de una sola columna.",
  "— colar CREATE TABLE —": "— pegar CREATE TABLE —",
- "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com as tabelas. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con las tablas. Ejecuta app.py (F5) y después 💾 Guardar."
+ "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com as tabelas. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con las tablas. Ejecuta app.py (F5) y después 💾 Guardar.",
+ "Apresentação do projeto": "Presentación del proyecto",
+ "📋 Copiar texto": "📋 Copiar texto",
+ "↻ Gerar de novo": "↻ Generar de nuevo",
+ "✍️ Reescrevendo o texto com o código novo…": "✍️ Reescribiendo el texto con el código nuevo…",
+ "✍️ Escrevendo a apresentação a partir do seu código… (uns 20 a 40 segundos)": "✍️ Escribiendo la presentación a partir de tu código… (unos 20 a 40 segundos)",
+ "Entre na sua conta para a IA escrever a apresentação.": "Inicia sesión para que la IA escriba la presentación.",
+ "O código mudou depois deste texto; ele vai ser reescrito.": "El código cambió después de este texto; se va a reescribir.",
+ "Escrita pela IA a partir do seu código, em espanhol e na primeira pessoa, seguindo a rúbrica. Leia e ajuste com o que você realmente fez antes de entregar.": "Escrita por la IA a partir de tu código, en español y en primera persona, siguiendo la rúbrica. Léela y ajústala con lo que realmente hiciste antes de entregarla.",
+ "A IA não conseguiu escrever o texto agora. Tente de novo em alguns segundos.": "La IA no pudo escribir el texto ahora. Inténtalo de nuevo en unos segundos.",
+ "Explicação detalhada": "Explicación detallada"
 };

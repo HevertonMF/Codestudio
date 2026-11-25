@@ -301,6 +301,10 @@
     .ide-hint-s .ide-hint-tipo { color:#ffb86c; }
     .ide-hint-desc { color:var(--muted); font-size:11px; margin-left:6px; }
     li.CodeMirror-hint-active .ide-hint-desc { color:#e8e8ff; }
+    .presentacion h3 { margin:20px 0 6px; }
+    .presentacion p { line-height:1.75; margin:0 0 12px; }
+    .presentacion-nota { font-size:13px; margin:8px 0 0; }
+    .error-texto { color:var(--red); }
     .ide-comando { color:var(--muted); }
     .ide-terminal-eco { color:var(--primary); font-weight:600; }
     .ide-terminal-info { color:var(--muted); }
@@ -2624,6 +2628,7 @@ json.dumps(_resultado)
         try {
           await api("/api/ejercicios/" + est.ej.id, { method: "PUT", body: JSON.stringify(nuevo) });
           est.ej.archivos = archivos; est.ej.archivo_principal = nuevo.archivo_principal; ejLista = null;
+          programarPresentacion(est.ej.id);
           for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo")); }
         } catch (err) { if (ide === est) estadoIde(errorApi(err)); }
@@ -4863,8 +4868,89 @@ json.dumps(_resultado)
         dibujarPestana(e, modos);
       }
 
+      // ---- Presentación del proyecto (rúbrica de clase): la IA la escribe sola, en primera persona, a partir del código ----
+      const TITULOS_PRESENTACION = [["introduccion", "Introducción"], ["para_que_sirve", "¿Para qué sirve el programa?"], ["tecnicas", "Cuestiones técnicas del proyecto"], ["cierre", "Despedida, cierre y resumen"]];
+      const presentacionesEnCurso = new Map(), fallosPresentacion = new Map(), relojesPresentacion = new Map();
+      let vistaEjercicio = null;   // { e, modos } de la ficha abierta, para volver a pintarla cuando llega el texto
+      function huellaEjercicio(e) {   // cambia cuando cambian el título o el código
+        const texto = (e.titulo || "") + "\u0000" + comoLista(e.archivos).filter(a => a && !a.binario).map(a => a.ruta + "\u0000" + a.contenido).sort().join("\u0001");
+        let h = 5381;
+        for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0;
+        return h.toString(36) + "-" + texto.length.toString(36);
+      }
+      function archivosParaIA(archivos, principal, tope = 9000) {   // solo texto, el principal y el código primero (Groq gratis: 8000 tokens por pedido)
+        const orden = r => r === principal ? 0 : ({ py: 1, html: 2, htm: 2, sql: 3, js: 4, css: 5 })[ext(r)] || 6;
+        const lista = []; let total = 0;
+        for (const a of comoLista(archivos).filter(a => a && !a.binario && typeof a.contenido === "string" && a.contenido.trim()).sort((x, y) => orden(x.ruta) - orden(y.ruta))) {
+          if (lista.length >= 20 || total >= tope) break;
+          const contenido = a.contenido.slice(0, Math.min(8000, tope - total));
+          lista.push({ ruta: a.ruta, contenido }); total += contenido.length;
+        }
+        return lista;
+      }
+      const presentacionAlDia = e => !!(e.presentacion && e.presentacion.introduccion && e.presentacion.huella === huellaEjercicio(e));
+      function refrescarPresentacion(id) {
+        if (vistaEjercicio && vistaEjercicio.e.id === id && ejPestana === "explicacion" && $("#ejCuerpo")) dibujarPestana(vistaEjercicio.e, vistaEjercicio.modos);
+      }
+      function generarPresentacion(e) {
+        if (presentacionesEnCurso.has(e.id)) return presentacionesEnCurso.get(e.id);
+        const archivos = archivosParaIA(e.archivos, e.archivo_principal);
+        if (!archivos.length || !cuenta) return Promise.resolve(null);
+        fallosPresentacion.delete(e.id);
+        const pedido = api("/api/presentacion", { method: "POST", body: JSON.stringify({ id: e.id, titulo: e.titulo, archivos, rutas: comoLista(e.archivos).map(a => a.ruta), huella: huellaEjercicio(e) }) })
+          .then(r => {
+            const p = r.presentacion; e.presentacion = p;
+            const est = estadosIde.get(e.id); if (est && est.ej) est.ej.presentacion = p;   // así guardar desde el editor la conserva
+            if (vistaEjercicio && vistaEjercicio.e.id === e.id) vistaEjercicio.e.presentacion = p;
+            return p;
+          })
+          .catch(err => {
+            fallosPresentacion.set(e.id, { cuando: Date.now(), texto: err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.")
+              : err.error === "limite" || err.error === "limite_groq" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
+              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não conseguiu escrever o texto agora. Tente de novo em alguns segundos.") : errorApi(err) });
+            return null;
+          })
+          .finally(() => { presentacionesEnCurso.delete(e.id); refrescarPresentacion(e.id); });
+        presentacionesEnCurso.set(e.id, pedido);
+        refrescarPresentacion(e.id);
+        return pedido;
+      }
+      function programarPresentacion(id, espera = 60000) {   // tras guardar desde el editor: espera a que dejes de guardar un rato
+        clearTimeout(relojesPresentacion.get(id));
+        relojesPresentacion.set(id, setTimeout(async () => {
+          relojesPresentacion.delete(id);
+          if (!cuenta) return;
+          let e; try { e = await api("/api/ejercicios/" + id); } catch (_) { return; }
+          if (!presentacionAlDia(e)) generarPresentacion(e);
+        }, espera));
+      }
+      function htmlPresentacion(e) {
+        const p = e.presentacion, cargando = presentacionesEnCurso.has(e.id), fallo = fallosPresentacion.get(e.id), alDia = presentacionAlDia(e);
+        const botones = p && p.introduccion ? `<button class="btn small" id="presCopiar">${t("📋 Copiar texto")}</button>` : "";
+        const regenerar = !cargando && cuenta ? `<button class="btn small ghost" id="presRegenerar">${t("↻ Gerar de novo")}</button>` : "";
+        let nota;
+        if (cargando) nota = p && p.introduccion ? t("✍️ Reescrevendo o texto com o código novo…") : t("✍️ Escrevendo a apresentação a partir do seu código… (uns 20 a 40 segundos)");
+        else if (fallo) nota = `<span class="error-texto">${escaparHtml(fallo.texto)}</span>`;
+        else if (!cuenta) nota = t("Entre na sua conta para a IA escrever a apresentação.");
+        else if (p && p.introduccion && !alDia) nota = t("O código mudou depois deste texto; ele vai ser reescrito.");
+        else nota = t("Escrita pela IA a partir do seu código, em espanhol e na primeira pessoa, seguindo a rúbrica. Leia e ajuste com o que você realmente fez antes de entregar.");
+        const texto = p && p.introduccion ? TITULOS_PRESENTACION.map(([k, titulo]) => p[k]
+          ? `<h3>${titulo}</h3>${String(p[k]).split(/\n\s*\n/).map(x => `<p>${escaparHtml(x.trim())}</p>`).join("")}` : "").join("") : "";
+        return `<article class="card presentacion"><div class="between" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${t("Apresentação do projeto")}</h2><div style="display:flex;gap:8px">${botones}${regenerar}</div></div>
+          <p class="muted presentacion-nota" aria-live="polite">${nota}</p>${texto}</article>`;
+      }
+      function conectarPresentacion(e) {
+        const copiarBoton = $("#presCopiar"), regenerarBoton = $("#presRegenerar"), p = e.presentacion;
+        if (copiarBoton && p) copiarBoton.onclick = () => copiar(TITULOS_PRESENTACION.filter(([k]) => p[k]).map(([k, titulo]) => titulo + "\n\n" + String(p[k]).trim()).join("\n\n"), copiarBoton);
+        if (regenerarBoton) regenerarBoton.onclick = () => generarPresentacion(e);
+        // automática: si falta o el código cambió (y no falló hace poco), se escribe sola
+        const fallo = fallosPresentacion.get(e.id);
+        if (cuenta && !presentacionAlDia(e) && !presentacionesEnCurso.has(e.id) && (!fallo || Date.now() - fallo.cuando > 300000)) generarPresentacion(e);
+      }
+
       function dibujarPestana(e, modos) {
         const c = $("#ejCuerpo"), archs = comoLista(e.archivos);
+        vistaEjercicio = { e, modos };
         if (ejPestana === "explicacion") {
           const lista = (k, tag = "ul") => { const v = comoLista(ex(e, k)); return v.length ? `<${tag} class="tips">${v.map(x => `<li>${escaparHtml(x)}</li>`).join("")}</${tag}>` : ""; };
           const seccion = (titulo, cuerpo) => cuerpo ? `<h3 style="margin-top:18px">${titulo}</h3>${cuerpo}` : "";
@@ -4877,7 +4963,8 @@ json.dumps(_resultado)
             seccion(t("Como evoluiu"), ex(e, "evolucion") ? `<p style="line-height:1.65">${escaparHtml(ex(e, "evolucion"))}</p>` : ""),
             seccion(t("Limitações e melhorias"), lista("limitaciones")),
           ].join("");
-          c.innerHTML = `<article class="card">${cuerpo || `<p class="muted">${t("Ainda não há explicação. Use \"Editar\" e depois \"✨ Gerar explicação com IA\".")}</p>`}</article>`;
+          c.innerHTML = htmlPresentacion(e) + (cuerpo ? `<details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">${t("Explicação detalhada")}</summary>${cuerpo}</details>` : "");
+          conectarPresentacion(e);
           return;
         }
         if (ejPestana === "archivos") { dibujarIde(c, e); return; }
@@ -5024,13 +5111,7 @@ json.dumps(_resultado)
           const st = $("#formularioIAStatus"), boton = $("#formularioIA"); boton.disabled = true; st.textContent = t("A IA está lendo o código…");
           try {
             // a la IA solo van archivos de texto (un .db o una imagen no le dicen nada y pasan del límite del pedido): el principal y el código primero
-            const orden = r => r === d.archivo_principal ? 0 : ({ py: 1, html: 2, htm: 2, sql: 3, js: 4, css: 5 })[ext(r)] || 6;
-            const paraIA = []; let total = 0;
-            for (const a of comoLista(d.archivos).filter(a => a && !a.binario && typeof a.contenido === "string" && a.contenido.trim()).sort((x, y) => orden(x.ruta) - orden(y.ruta))) {
-              if (paraIA.length >= 20 || total >= 10000) break;   // el plan gratis de Groq admite 8000 tokens por pedido (código + respuesta)
-              const contenido = a.contenido.slice(0, Math.min(8000, 10000 - total));
-              paraIA.push({ ruta: a.ruta, contenido }); total += contenido.length;
-            }
+            const paraIA = archivosParaIA(d.archivos, d.archivo_principal, 10000);
             if (!paraIA.length) { st.textContent = t("Não há arquivos de código para a IA ler."); boton.disabled = false; return; }
             const r = await api("/api/explicar", { method: "POST", body: JSON.stringify({ titulo: f.titulo.value, archivos: paraIA }) });
             if (r.pt) d.pt = { ...d.pt, ...r.pt }; if (r.es) d.es = { ...d.es, ...r.es };
