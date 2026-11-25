@@ -5009,7 +5009,13 @@ json.dumps(_resultado)
       // ---- Pantalla entera de verdad (como F11): solo el editor, o solo la app que se está ejecutando (o el terminal) ----
       function alternarTelaInteiraIde(cual) {
         if (!ide || !$("#ide")) return;
-        if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+        if (document.fullscreenElement) {
+          // con la ventana del editor ya en pantalla completa, el botón del terminal pone solo esa parte encima;
+          // al salir (✕ o Esc) se vuelve a la ventana del editor en pantalla completa
+          const panel = $(".ide-panel");
+          if (cual === "panel" && document.fullscreenElement === $("#ide") && panel && panel.requestFullscreen) { panel.requestFullscreen().catch(() => {}); return; }
+          document.exitFullscreen().catch(() => {}); return;
+        }
         if (cual === "editor") {   // la ventana entera del editor: botones, archivos, código y terminal/app
           if (ide.vista && ide.vista !== "normal") cambiarVistaIde(ide.vista);
           alternarPantallaIde(!ide.pantallaCompleta);
