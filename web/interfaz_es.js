@@ -594,5 +594,12 @@ window.INTERFAZ_ES = {
  "✓ {n} arquivo(s) gerado(s). Criando o banco {bd}…": "✓ {n} archivo(s) generado(s). Creando la base {bd}…",
  "Já existe um {bd} que não é um banco SQLite; o app.py cria outro ao rodar.": "Ya existe un {bd} que no es una base SQLite; app.py crea otra al ejecutarse.",
  "Não consegui criar o {bd} agora; ele será criado quando você rodar o app.py.": "No pude crear {bd} ahora; se creará cuando ejecutes app.py.",
- "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com a tabela. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con la tabla. Ejecuta app.py (F5) y después 💾 Guardar."
+ "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com a tabela. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con la tabla. Ejecuta app.py (F5) y después 💾 Guardar.",
+ "Cole comandos CREATE TABLE ou leia um banco do projeto. O gerador aceita várias tabelas e chaves estrangeiras.": "Pega comandos CREATE TABLE o lee una base del proyecto. El generador admite varias tablas y claves foráneas.",
+ "Lendo…": "Leyendo…",
+ "Ler estrutura de um banco do projeto": "Leer la estructura de una base del proyecto",
+ "Não consegui ler o banco de dados.": "No pude leer la base de datos.",
+ "O gerador aceita chaves primárias de uma coluna.": "El generador admite claves primarias de una sola columna.",
+ "— colar CREATE TABLE —": "— pegar CREATE TABLE —",
+ "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com as tabelas. Rode o app.py (F5) e depois 💾 Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con las tablas. Ejecuta app.py (F5) y después 💾 Guardar."
 };

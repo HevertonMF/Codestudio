@@ -291,7 +291,7 @@
     .ide-gen-form { display:flex; flex-direction:column; gap:10px; }
     .ide-gen-form h3 { margin:0; }
     .ide-gen-form label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; }
-    .ide-gen-form input, .ide-gen-form textarea { font:13px/1.4 "JetBrains Mono",monospace; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+    .ide-gen-form input, .ide-gen-form textarea, .ide-gen-form select { font:13px/1.4 "JetBrains Mono",monospace; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-gen-fila { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
     .ide-gen-casilla { flex-direction:row !important; align-items:center; font-weight:400 !important; }
     .ide-gen-vista { font-size:12px; color:var(--muted); }
@@ -796,12 +796,8 @@ finally:
 json.dumps(_r)
   </script>
   <script type="text/plain" id="plantillaApp">
-# =========================================================
-#  __TITULO__
-#  __SUBTITULO__
-#  Generado como punto de partida: revisa y adapta al enunciado
-# =========================================================
 import os
+from contextlib import closing
 # --IA--
 import re
 # --/IA--
@@ -810,78 +806,187 @@ import sqlite3
 # --IA--
 import requests
 # --/IA--
-from flask import Flask, render_template, request
+from flask import Flask, abort, redirect, render_template, request, url_for
 
-# Variables ##############################################
-CARPETA = os.path.dirname(os.path.abspath(__file__))        # Carpeta de este archivo
-BASE_DE_DATOS = os.path.join(CARPETA, "__BD__")             # Base de datos (se crea sola la primera vez)
-TABLA = "__TABLA__"
-COLUMNAS = __COLUMNAS__                                     # Columnas que rellena el formulario (sin el id automático)
-ESQUEMA = """
+# Configuración ##########################################
+CARPETA = os.path.dirname(os.path.abspath(__file__))
+BASE_DE_DATOS = os.path.join(CARPETA, __BD__)
+TABLAS = __TABLAS__
+ESQUEMA = (
 __ESQUEMA__
-"""
+)
 # --IA--
-RUTA_IA = "http://localhost:11434/api/generate"             # Ollama en este ordenador
-MODELO = "__MODELO__"
+RUTA_IA = "http://localhost:11434/api/generate"
+MODELO = __MODELO__
 # --/IA--
 
 app = Flask(__name__)
 
 
-# Funciones de ayuda #####################################
+# Base de datos y funciones de ayuda #####################
 def conectar():
-    """Abre la base de datos y devuelve las filas como diccionario."""
+    """Abre la base y activa la comprobación de claves foráneas."""
     conexion = sqlite3.connect(BASE_DE_DATOS)
     conexion.row_factory = sqlite3.Row
+    conexion.execute("PRAGMA foreign_keys = ON")
     return conexion
 
 
-def crear_tabla():
-    """Crea la tabla si todavía no existe (no borra nada)."""
-    conexion = conectar()
-    conexion.executescript(ESQUEMA)
-    conexion.commit()
-    conexion.close()
+def crear_tablas():
+    """Crea las tablas que faltan, conservando las filas existentes."""
+    with closing(conectar()) as conexion:
+        conexion.executescript(ESQUEMA)
 
 
-def nombres_columnas(conexion):
-    """Todas las columnas de la tabla, en orden."""
-    return [fila["name"] for fila in conexion.execute(f'PRAGMA table_info("{TABLA}")')]
+def identificador(nombre):
+    """Entrecomilla un nombre del esquema, incluidas sus comillas internas."""
+    return '"' + nombre.replace('"', '""') + '"'
 
 
-# Rutas: ida (formulario) y vuelta (listado) #############
+def datos_tabla(nombre):
+    if nombre not in TABLAS:
+        abort(404)
+    return TABLAS[nombre]
+
+
+def clave_sql(tabla):
+    return identificador(tabla["clave"]) if tabla["clave"] is not None else "rowid"
+
+
+def columnas_visibles(tabla):
+    columnas = tabla["columnas"]
+    clave = tabla["clave"]
+    return [clave, *columnas] if clave is not None and clave not in columnas else columnas
+
+
+def etiquetas(conexion, tabla, columna=None):
+    """Asocia cada valor referenciado al primer campo de texto disponible."""
+    datos = TABLAS.get(tabla)
+    if datos is None:
+        return {}
+    clave = identificador(columna) if columna is not None else clave_sql(datos)
+    campo = next((c for c in datos["columnas"] if datos["tipos"][c] == "TEXT"), None)
+    etiqueta = identificador(campo) if campo is not None else clave
+    filas = conexion.execute(f"SELECT {clave}, {etiqueta} FROM {identificador(tabla)}")
+    return {valor: texto if texto not in (None, "") else valor for valor, texto in filas}
+
+
+def opciones_relaciones(conexion, tabla):
+    return {
+        campo: etiquetas(conexion, destino, columna)
+        for campo, (destino, columna) in tabla["relaciones"].items()
+    }
+
+
+def valores_formulario(tabla):
+    valores = {}
+    for campo in tabla["columnas"]:
+        valor = request.form.get(campo, "").strip()
+        admite_nulo = tabla["tipos"][campo] in ("INTEGER", "REAL") or campo in tabla["relaciones"]
+        valores[campo] = None if valor == "" and admite_nulo else valor
+    return valores
+
+
+@app.context_processor
+def menu():
+    return {"tablas_menu": list(TABLAS)}
+
+
+# Rutas: inicio, listado y formularios ###################
 @app.route("/")
 def inicio():
+    with closing(conectar()) as conexion:
+        totales = {
+            nombre: conexion.execute(f"SELECT count(*) FROM {identificador(nombre)}").fetchone()[0]
+            for nombre in TABLAS
+        }
+    return render_template("index.html", totales=totales)
+
+
+def mostrar_tabla(nombre, error=None):
+    tabla = datos_tabla(nombre)
+    columnas = columnas_visibles(tabla)
     buscar = request.args.get("buscar", "").strip()
-    conexion = conectar()
-    columnas = nombres_columnas(conexion)
-    if buscar:                                              # Busca el texto en todas las columnas
-        condiciones = " OR ".join(f'"{c}" LIKE ?' for c in columnas)
-        filas = conexion.execute(f'SELECT * FROM "{TABLA}" WHERE {condiciones}', [f"%{buscar}%"] * len(columnas)).fetchall()
-    else:
-        filas = conexion.execute(f'SELECT * FROM "{TABLA}"').fetchall()
-    conexion.close()
-    return render_template("index.html", filas=filas, columnas=columnas, buscar=buscar)
+    seleccion = ", ".join(identificador(campo) for campo in columnas)
+    consulta = f"SELECT {clave_sql(tabla)} AS _clave, {seleccion} FROM {identificador(nombre)}"
+    parametros = []
+    if buscar and columnas:
+        condiciones = " OR ".join(f"{identificador(campo)} LIKE ?" for campo in columnas)
+        consulta += f" WHERE {condiciones}"
+        parametros = [f"%{buscar}%"] * len(columnas)
+    with closing(conectar()) as conexion:
+        filas = conexion.execute(consulta, parametros).fetchall()
+        opciones = opciones_relaciones(conexion, tabla)
+    return render_template(
+        "tabla.html", nombre=nombre, columnas=columnas, filas=filas, buscar=buscar,
+        opciones=opciones, mensaje=request.args.get("mensaje"), error=error,
+    )
 
 
-@app.route("/formulario")
-def formulario():
-    return render_template("formulario.html")
+@app.route("/tabla/<nombre>")
+def ver_tabla(nombre):
+    return mostrar_tabla(nombre)
 
 
-@app.route("/insertar", methods=["POST"])
-def insertar():
-    valores = [request.form.get(c, "").strip() for c in COLUMNAS]
-    nombres = ", ".join(f'"{c}"' for c in COLUMNAS)
-    marcas = ", ".join("?" for _ in COLUMNAS)
-    conexion = conectar()
-    if COLUMNAS:
-        conexion.execute(f'INSERT INTO "{TABLA}" ({nombres}) VALUES ({marcas})', valores)
-    else:
-        conexion.execute(f'INSERT INTO "{TABLA}" DEFAULT VALUES')
-    conexion.commit()
-    conexion.close()
-    return render_template("confirmacion.html", datos=dict(zip(COLUMNAS, valores)))
+@app.route("/tabla/<nombre>/nuevo", methods=["GET", "POST"])
+def nuevo(nombre):
+    return formulario(nombre)
+
+
+@app.route("/tabla/<nombre>/editar/<path:clave>", methods=["GET", "POST"])
+def editar(nombre, clave):
+    return formulario(nombre, clave)
+
+
+def formulario(nombre, clave=None):
+    tabla = datos_tabla(nombre)
+    campos = tabla["columnas"]
+    destino = identificador(nombre)
+    condicion = f"WHERE {clave_sql(tabla)} = ?"
+    error = None
+    valores = {}
+    with closing(conectar()) as conexion:
+        opciones = opciones_relaciones(conexion, tabla)
+        if clave is not None:
+            fila = conexion.execute(f"SELECT * FROM {destino} {condicion}", (clave,)).fetchone()
+            if fila is None:
+                abort(404)
+            valores = dict(fila)
+        if request.method == "POST":
+            valores = valores_formulario(tabla)
+            try:
+                if tabla["clave"] in campos and valores[tabla["clave"]] in (None, ""):
+                    raise sqlite3.IntegrityError("Introduce un valor para la clave primaria.")
+                # La transacción se revierte si SQLite rechaza algún valor.
+                with conexion:
+                    if clave is not None:
+                        if campos:
+                            cambios = ", ".join(f"{identificador(campo)} = ?" for campo in campos)
+                            conexion.execute(f"UPDATE {destino} SET {cambios} {condicion}", (*valores.values(), clave))
+                    elif campos:
+                        nombres = ", ".join(map(identificador, campos))
+                        marcas = ", ".join("?" for _ in campos)
+                        conexion.execute(f"INSERT INTO {destino} ({nombres}) VALUES ({marcas})", tuple(valores.values()))
+                    else:
+                        conexion.execute(f"INSERT INTO {destino} DEFAULT VALUES")
+                return redirect(url_for("ver_tabla", nombre=nombre, mensaje="Fila guardada."))
+            except sqlite3.Error as excepcion:
+                error = str(excepcion)
+    return render_template(
+        "formulario.html", nombre=nombre, tabla=tabla, valores=valores,
+        opciones=opciones, editando=clave is not None, error=error,
+    )
+
+
+@app.route("/tabla/<nombre>/borrar/<path:clave>", methods=["POST"])
+def borrar(nombre, clave):
+    tabla = datos_tabla(nombre)
+    try:
+        with closing(conectar()) as conexion, conexion:
+            conexion.execute(f"DELETE FROM {identificador(nombre)} WHERE {clave_sql(tabla)} = ?", (clave,))
+    except sqlite3.Error as excepcion:
+        return mostrar_tabla(nombre, error=str(excepcion))
+    return redirect(url_for("ver_tabla", nombre=nombre, mensaje="Fila borrada."))
 # --IA--
 
 
@@ -903,7 +1008,7 @@ def generar_sql(pregunta_usuario):
     Eres un generador de SQL para SQLite.
     Dame el SQL para:
     - {pregunta_usuario}
-    - La estructura de la tabla es esta:
+    - La estructura de las tablas es esta:
     {ESQUEMA}
     - Devuelve UNA sola sentencia SQL.
     - Para buscar texto usa LIKE con %.
@@ -928,22 +1033,22 @@ def consultar():
         error = "La IA generó una sentencia que modifica datos. Marca 'Permitir modificar datos' si es lo que quieres."
     else:
         try:
-            conexion = conectar()
-            cursor = conexion.execute(sql)
-            if cursor.description:                          # SELECT: hay filas
-                columnas = [c[0] for c in cursor.description]
-                filas = cursor.fetchall()
-            else:                                           # INSERT / UPDATE / DELETE
-                conexion.commit()
-                cambios = cursor.rowcount
-            conexion.close()
+            with closing(conectar()) as conexion, conexion:
+                if not permitir:
+                    conexion.execute("PRAGMA query_only = ON")
+                cursor = conexion.execute(sql)
+                if cursor.description:
+                    columnas = [columna[0] for columna in cursor.description]
+                    filas = cursor.fetchall()
+                else:
+                    cambios = cursor.rowcount
         except sqlite3.Error as e:
             error = str(e)
     return render_template("resultado.html", pregunta=pregunta, sql=sql, columnas=columnas, filas=filas, error=error, cambios=cambios)
 # --/IA--
 
 
-crear_tabla()
+crear_tablas()
 
 if __name__ == "__main__":
     app.run(debug=True)
@@ -961,8 +1066,13 @@ if __name__ == "__main__":
   <header class="cabecera">
     <h1>__TITULO__</h1>
     <nav>
-      <a href="/">Listado</a>
-      <a href="/formulario">Añadir</a>
+      <a href="{{ url_for('inicio') }}">Inicio</a>
+      {% for tabla in tablas_menu %}
+        <a href="{{ url_for('ver_tabla', nombre=tabla) }}">{{ tabla }}</a>
+      {% endfor %}
+      <!--IA-->
+      <a href="{{ url_for('inicio', _anchor='consultor') }}">Consultor IA</a>
+      <!--/IA-->
     </nav>
   </header>
   <main class="contenedor">
@@ -974,23 +1084,16 @@ if __name__ == "__main__":
   <script type="text/plain" id="plantillaIndex">
 {% extends "base.html" %}
 {% block contenido %}
-  <section class="tarjeta">
-    <h2>__TABLA_TITULO__</h2>
-    <form method="get" action="/" class="buscador">
-      <input name="buscar" value="{{ buscar }}" placeholder="Buscar…">
-      <button type="submit">Buscar</button>
-    </form>
-    <table>
-      <tr>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}</tr>
-      {% for fila in filas %}
-      <tr>{% for c in columnas %}<td>{{ fila[c] }}</td>{% endfor %}</tr>
-      {% else %}
-      <tr><td colspan="{{ columnas|length }}">No hay datos todavía.</td></tr>
-      {% endfor %}
-    </table>
-  </section>
+  <div class="tarjetas">
+    {% for nombre, total in totales.items() %}
+      <section class="tarjeta">
+        <h2><a href="{{ url_for('ver_tabla', nombre=nombre) }}">{{ nombre }}</a></h2>
+        <p>{{ total }} {{ 'fila' if total == 1 else 'filas' }}</p>
+      </section>
+    {% endfor %}
+  </div>
   <!--IA-->
-  <section class="tarjeta">
+  <section class="tarjeta" id="consultor">
     <h2>Pregúntale a la IA</h2>
     <form method="post" action="/consultar">
       <textarea name="pregunta" rows="3" placeholder="Ej.: dame los 5 más caros" required></textarea>
@@ -1001,27 +1104,76 @@ if __name__ == "__main__":
   <!--/IA-->
 {% endblock %}
   </script>
+  <script type="text/plain" id="plantillaTabla">
+{% extends "base.html" %}
+{% block contenido %}
+  <section class="tarjeta">
+    <h2>{{ nombre }}</h2>
+    {% if mensaje %}<p class="mensaje">{{ mensaje }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <div class="acciones">
+      <form method="get" action="{{ url_for('ver_tabla', nombre=nombre) }}" class="buscador">
+        <input name="buscar" value="{{ buscar }}" placeholder="Buscar…" aria-label="Buscar">
+        <button type="submit">Buscar</button>
+      </form>
+      <a class="boton" href="{{ url_for('nuevo', nombre=nombre) }}">Añadir</a>
+    </div>
+    <div class="tabla-desplazable">
+      <table>
+        <thead>
+          <tr>{% for campo in columnas %}<th>{{ campo }}</th>{% endfor %}<th>Acciones</th></tr>
+        </thead>
+        <tbody>
+          {% for fila in filas %}
+          <tr>
+            {% for campo in columnas %}
+              {% set valor = fila[loop.index] %}
+              <td>{{ opciones.get(campo, {}).get(valor, valor) if valor is not none else '' }}</td>
+            {% endfor %}
+            <td>
+              <div class="acciones">
+                <a class="boton pequeno" href="{{ url_for('editar', nombre=nombre, clave=fila[0]) }}">Editar</a>
+                <form method="post" action="{{ url_for('borrar', nombre=nombre, clave=fila[0]) }}" onsubmit="return confirm('¿Borrar?')">
+                  <button class="pequeno borrar" type="submit">Borrar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="{{ columnas|length + 1 }}">No hay filas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
+  </script>
   <script type="text/plain" id="plantillaFormulario">
 {% extends "base.html" %}
 {% block contenido %}
   <section class="tarjeta">
-    <h2>Añadir a __TABLA__</h2>
-    <form method="post" action="/insertar" class="formulario">
-__CAMPOS__
+    <h2>{{ 'Editar' if editando else 'Añadir' }} en {{ nombre }}</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" class="formulario">
+      {% for campo in tabla.columnas %}
+        {% set valor = valores.get(campo) %}
+        <label for="campo-{{ loop.index }}">{{ campo|replace('_', ' ') }}</label>
+        {% if campo in opciones %}
+          <select id="campo-{{ loop.index }}" name="{{ campo }}"{% if campo == tabla.clave %} required{% endif %}>
+            <option value="">—</option>
+            {% for clave, texto in opciones[campo].items() %}
+              <option value="{{ clave }}"{% if valor is not none and clave|string == valor|string %} selected{% endif %}>{{ texto }}</option>
+            {% endfor %}
+          </select>
+        {% elif tabla.tipos[campo] in ('INTEGER', 'REAL') %}
+          <input id="campo-{{ loop.index }}" name="{{ campo }}" type="number" step="any" value="{{ '' if valor is none else valor }}"{% if campo == tabla.clave %} required{% endif %}>
+        {% else %}
+          <input id="campo-{{ loop.index }}" name="{{ campo }}" value="{{ '' if valor is none else valor }}"{% if campo == tabla.clave %} required{% endif %}>
+        {% endif %}
+      {% endfor %}
       <button type="submit">Guardar</button>
+      <a href="{{ url_for('ver_tabla', nombre=nombre) }}">Cancelar</a>
     </form>
-  </section>
-{% endblock %}
-  </script>
-  <script type="text/plain" id="plantillaConfirmacion">
-{% extends "base.html" %}
-{% block contenido %}
-  <section class="tarjeta">
-    <h2>✓ Guardado</h2>
-    <ul>
-      {% for clave, valor in datos.items() %}<li><strong>{{ clave }}:</strong> {{ valor }}</li>{% endfor %}
-    </ul>
-    <p><a href="/">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
   </section>
 {% endblock %}
   </script>
@@ -1059,7 +1211,7 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5fb; color
 table { width: 100%; border-collapse: collapse; margin-top: 12px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e3e5ef; text-align: left; }
 th { background: #eef0fa; }
-input, textarea { width: 100%; padding: 8px 10px; border: 1px solid #c9cce0; border-radius: 8px; font: inherit; }
+input, textarea, select { width: 100%; padding: 8px 10px; border: 1px solid #c9cce0; border-radius: 8px; font: inherit; }
 label { display: block; margin: 10px 0 4px; font-weight: 600; }
 .casilla { font-weight: 400; display: flex; gap: 8px; align-items: center; }
 .casilla input { width: auto; }
@@ -1068,6 +1220,15 @@ button { margin-top: 12px; padding: 9px 18px; border: 0; border-radius: 8px; bac
 .buscador button { margin-top: 0; }
 .sql { background: #1f2333; color: #9ef0b0; padding: 10px; border-radius: 8px; white-space: pre-wrap; }
 .error { color: #b3261e; font-weight: 600; }
+.cabecera, .cabecera nav { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.cabecera nav a { margin-left: 0; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.boton { display: inline-block; padding: 9px 18px; border-radius: 8px; background: #3b3f8f; color: #fff; font-weight: 600; text-decoration: none; }
+.acciones .pequeno { margin: 0; padding: 5px 9px; font-size: .9rem; }
+.borrar { background: #b3261e; }
+.mensaje { padding: 8px 10px; border-radius: 8px; background: #e2f4e8; color: #205633; }
+.tabla-desplazable { overflow-x: auto; }
   </script>
   <script type="text/plain" id="pyPeticion">
 import json, os, sys, io, base64, html, traceback, datetime
@@ -3574,115 +3735,270 @@ json.dumps(_resultado)
         };
       }
 
-      // ---- Generador "ida y vuelta": a partir de un CREATE TABLE crea Flask + SQLite + plantillas + CSS (+ consultor con IA local) ----
-      function analizarCreateTable(sql) {
-        const m = /create\s+table\s+(?:if\s+not\s+exists\s+)?[`"\[]?([\w$À-ÿ]+)[`"\]]?\s*\(/i.exec(sql); if (!m) return null;
-        const partes = []; let actual = "", nivel = 1, comilla = "";
-        for (let i = m.index + m[0].length; i < sql.length && nivel; i++) {
-          const c = sql[i];
-          if (comilla) {
-            if (c === comilla) comilla = "";
-          } else if (c === "'" || c === '"' || c === "`") {
-            comilla = c;
-          } else if (c === "(") {
-            nivel++;
-          } else if (c === ")") {
-            nivel--;
-          } else if (c === "," && nivel === 1) {
-            partes.push(actual); actual = ""; continue;
+      // ---- Generador "ida y vuelta": Flask + SQLite a partir del esquema ----
+      function analizarCreateTables(sql) {
+        // Cada literal o identificador entrecomillado es una sola pieza.
+        const fichas = (sql.match(/--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|\\[\s\S]|[^'\\])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[\p{L}\p{N}_$]+|[^\s]/gu) || [])
+          .filter(ficha => !ficha.startsWith("--") && !ficha.startsWith("/*"));
+        const esNombre = ficha => !!ficha && /^[`"\[\p{L}\p{N}_$]/u.test(ficha);
+        const nombre = ficha => {
+          const marca = ficha[0];
+          if (marca === "[") return ficha.slice(1, -1);
+          return marca === '"' || marca === "`" ? ficha.slice(1, -1).split(marca + marca).join(marca) : ficha;
+        };
+        const superior = piezas => {
+          let nivel = 0;
+          return piezas.filter(ficha => {
+            if (ficha === "(") { nivel++; return false; }
+            if (ficha === ")") { nivel--; return false; }
+            return nivel === 0;
+          });
+        };
+        const buscar = (columnas, campo) => columnas.find(columna => columna.nombre.toLowerCase() === campo.toLowerCase());
+        const tablas = [];
+        const restriccion = /^(PRIMARY|FOREIGN|UNIQUE|CHECK|CONSTRAINT|KEY|INDEX)$/i;
+        const inicioPropiedad = /^(PRIMARY|REFERENCES|CONSTRAINT|AUTO_?INCREMENT|NOT|NULL|UNIQUE|CHECK|DEFAULT|COLLATE|GENERATED)$/i;
+        for (let i = 0; i < fichas.length; i++) {
+          if (!/^create$/i.test(fichas[i]) || !/^table$/i.test(fichas[i + 1])) continue;
+          let inicio = i + 2;
+          if (fichas.slice(inicio, inicio + 3).join(" ").toUpperCase() === "IF NOT EXISTS") inicio += 3;
+          if (!esNombre(fichas[inicio]) || fichas[inicio + 1] !== "(") continue;
+          const partes = [[]];
+          let nivel = 1, fin = inicio + 2;
+          for (; fin < fichas.length; fin++) {
+            const ficha = fichas[fin];
+            if (ficha === "(") nivel++;
+            if (ficha === ")") nivel--;
+            if (nivel === 0) break;
+            if (nivel === 1 && ficha === ",") partes.push([]);
+            else partes[partes.length - 1].push(ficha);
           }
-          if (nivel) actual += c;
-        }
-        partes.push(actual);
-        const columnas = [];
-        for (let p of partes.map(x => x.trim()).filter(Boolean)) {
-          if (/^(primary|foreign|unique|check|constraint|key|index)\b/i.test(p)) {
-            const pk = /primary\s+key\s*\(\s*[`"\[]?([\w$À-ÿ]+)[`"\]]?[^)]*autoincrement/i.exec(p);
-            if (pk) { const col = columnas.find(c => c.nombre === pk[1]); if (col) col.auto = true; }
-            continue;
+          if (nivel !== 0) break;
+          i = fin;
+          const columnas = [], restricciones = [];
+          for (const parte of partes) {
+            if (restriccion.test(parte[0])) { restricciones.push(parte); continue; }
+            if (!esNombre(parte[0])) continue;
+            const definicion = parte.slice(1);
+            const palabras = superior(definicion).join(" ");
+            const propiedad = definicion.findIndex(ficha => inicioPropiedad.test(ficha));
+            const tipo = definicion.slice(0, propiedad < 0 ? undefined : propiedad).join(" ")
+              .replace(/\s*\(\s*/g, "(").replace(/\s*\)/g, ")").toUpperCase() || "TEXT";
+            columnas.push({
+              nombre: nombre(parte[0]), tipo,
+              pk: /(?:^| )PRIMARY KEY(?: |$)/i.test(palabras),
+              auto: /(?:^| )AUTO_?INCREMENT(?: |$)/i.test(palabras),
+              ref: referencia(definicion)
+            });
           }
-          const c = /^[`"\[]?([\w$À-ÿ]+)[`"\]]?\s*([A-Za-z]+(?:\s*\([^)]*\))?)?(.*)$/s.exec(p); if (!c) continue;
-          const tipo = (c[2] || "TEXT").toUpperCase(), resto = c[3] || "";
-          columnas.push({ nombre: c[1], tipo, auto: /auto_?increment/i.test(resto) || (/primary\s+key/i.test(resto) && /^INT/.test(tipo)) });
+          for (const parte of restricciones) {
+            const regla = /^constraint$/i.test(parte[0]) ? parte.slice(2) : parte;
+            const clase = regla.slice(0, 2).join(" ").toUpperCase();
+            if (clase !== "PRIMARY KEY" && clase !== "FOREIGN KEY") continue;
+            if (regla[2] !== "(" || !esNombre(regla[3])) continue;
+            const finCampos = regla.indexOf(")");
+            const campos = regla.slice(3, finCampos).filter((ficha, indice, lista) => indice === 0 || lista[indice - 1] === ",");
+            if (clase === "PRIMARY KEY") {
+              for (const campo of campos) {
+                if (!esNombre(campo)) continue;
+                const columna = buscar(columnas, nombre(campo));
+                if (columna) columna.pk = true;
+              }
+            } else if (campos.length === 1) {
+              const columna = buscar(columnas, nombre(campos[0]));
+              if (columna) columna.ref = referencia(regla.slice(finCampos + 1));
+            }
+          }
+          for (const columna of columnas) {
+            if (columna.pk && /^(INTEGER|INT)(?:\(|$| )/.test(columna.tipo)) columna.auto = true;
+          }
+          if (columnas.length) tablas.push({ tabla: nombre(fichas[inicio]), columnas });
         }
-        return columnas.length ? { tabla: m[1], columnas } : null;
+        for (const { columnas } of tablas) {
+          for (const columna of columnas) {
+            if (!columna.ref) continue;
+            const destino = tablas.find(info => info.tabla.toLowerCase() === columna.ref.tabla.toLowerCase());
+            if (!destino) { columna.ref.columna ??= "id"; continue; }
+            columna.ref.tabla = destino.tabla;
+            const campo = columna.ref.columna ? buscar(destino.columnas, columna.ref.columna)
+              : destino.columnas.find(c => c.pk || c.auto);
+            columna.ref.columna = campo?.nombre ?? columna.ref.columna ?? "id";
+          }
+        }
+        return tablas;
+
+        function referencia(piezas) {
+          // Ubica REFERENCES fuera de expresiones DEFAULT y CHECK.
+          let nivel = 0;
+          const indice = piezas.findIndex(ficha => {
+            if (ficha === "(") nivel++;
+            if (ficha === ")") nivel--;
+            return nivel === 0 && /^references$/i.test(ficha);
+          });
+          if (indice < 0) return null;
+          const destino = piezas[indice + 1], campo = piezas[indice + 3];
+          if (!esNombre(destino)) return null;
+          return { tabla: nombre(destino), columna: piezas[indice + 2] === "(" && esNombre(campo) ? nombre(campo) : null };
+        }
       }
-      function esquemaSqlite(info) {   // CREATE TABLE que SQLite acepta (también si venía de MySQL)
-        const tipo = c => /^(INT|TINYINT|SMALLINT|MEDIUMINT|BIGINT|INTEGER)/.test(c.tipo) ? "INTEGER" : /^(REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC)/.test(c.tipo) ? "REAL" : "TEXT";
-        return `CREATE TABLE IF NOT EXISTS "${info.tabla}" (\n` + info.columnas.map(c => c.auto ? `    "${c.nombre}" INTEGER PRIMARY KEY AUTOINCREMENT` : `    "${c.nombre}" ${tipo(c)}`).join(",\n") + "\n);";
+      function tipoSqlite(columna) {
+        if (/^(INT|TINYINT|SMALLINT|MEDIUMINT|BIGINT|INTEGER)/.test(columna.tipo)) return "INTEGER";
+        if (/^(REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC)/.test(columna.tipo)) return "REAL";
+        return "TEXT";
+      }
+      function nombreSqlite(nombre) {
+        return '"' + nombre.replace(/"/g, '""') + '"';
+      }
+      function esquemaSqlite(tablas) {
+        return tablas.map(({ tabla, columnas }) => {
+          const definiciones = columnas.map(c => {
+            const tipo = c.auto ? "INTEGER PRIMARY KEY AUTOINCREMENT" : tipoSqlite(c) + (c.pk ? " PRIMARY KEY NOT NULL" : "");
+            const referencia = c.ref ? ` REFERENCES ${nombreSqlite(c.ref.tabla)}(${nombreSqlite(c.ref.columna)})` : "";
+            return `    ${nombreSqlite(c.nombre)} ${tipo}${referencia}`;
+          });
+          return `CREATE TABLE IF NOT EXISTS ${nombreSqlite(tabla)} (\n${definiciones.join(",\n")}\n);`;
+        }).join("\n\n");
       }
       function quitarBloquesIA(texto, conIA) {
         const marcas = [[/[ \t]*# --IA--\n/g, /[ \t]*# --\/IA--\n/g, /[ \t]*# --IA--\n[\s\S]*?[ \t]*# --\/IA--\n/g], [/[ \t]*<!--IA-->\n/g, /[ \t]*<!--\/IA-->\n/g, /[ \t]*<!--IA-->\n[\s\S]*?[ \t]*<!--\/IA-->\n/g]];
         for (const [abre, cierra, todo] of marcas) texto = conIA ? texto.replace(abre, "").replace(cierra, "") : texto.replace(todo, "");
         return texto;
       }
-      function archivosGeneradosIde(info, op) {
-        const plantilla = id => quitarBloquesIA($("#" + id).textContent.replace(/^\n/, ""), op.ia);
-        const formulario = info.columnas.filter(c => !c.auto);
-        const pyLista = "[" + formulario.map(c => JSON.stringify(c.nombre)).join(", ") + "]";
-        const campos = formulario.map(c => {
-          const numero = /^(INT|TINYINT|SMALLINT|BIGINT|INTEGER|REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC)/.test(c.tipo);
-          return `      <label for="${c.nombre}">${c.nombre.replace(/_/g, " ")}</label>\n      <input id="${c.nombre}" name="${c.nombre}"${numero ? ' type="number" step="any"' : ""}>`;
-        }).join("\n");
-        const esquema = esquemaSqlite(info);
-        const reemplazar = s => s.split("__TITULO__").join(op.titulo).split("__SUBTITULO__").join(op.ia ? "Ida y vuelta: Flask + SQLite + IA local (Ollama)" : "Ida y vuelta: Flask + SQLite")
-          .split("__BD__").join(op.bd).split("__TABLA_TITULO__").join(info.tabla.charAt(0).toUpperCase() + info.tabla.slice(1)).split("__TABLA__").join(info.tabla)
-          .split("__COLUMNAS__").join(pyLista).split("__ESQUEMA__").join(esquema).split("__MODELO__").join(op.modelo).split("__CAMPOS__").join(campos);
+      function tieneClaveCompuesta(tablas) {
+        return tablas.some(({ columnas }) => columnas.filter(c => c.pk || c.auto).length > 1);
+      }
+      function archivosGeneradosIde(tablas, op) {
+        const plantilla = id => quitarBloquesIA($("#" + id).textContent.replace(/\r\n/g, "\n").replace(/^\n/, ""), op.ia);
+        const literal = valor => JSON.stringify(valor);
+        const diccionario = entradas => "{" + entradas.join(", ") + "}";
+        const metadatos = tablas.map(({ tabla, columnas }) => {
+          const clave = columnas.find(c => c.auto || c.pk);
+          const campos = columnas.filter(c => !c.auto);
+          const tipos = diccionario(campos.map(c => `${literal(c.nombre)}: ${literal(tipoSqlite(c))}`));
+          const relaciones = diccionario(columnas.filter(c => c.ref).map(c =>
+            `${literal(c.nombre)}: (${literal(c.ref.tabla)}, ${literal(c.ref.columna)})`));
+          return [
+            `    ${literal(tabla)}: {`,
+            `        "clave": ${clave ? literal(clave.nombre) : "None"},`,
+            `        "columnas": ${literal(campos.map(c => c.nombre))},`,
+            `        "tipos": ${tipos},`,
+            `        "relaciones": ${relaciones},`,
+            "    },"
+          ].join("\n");
+        });
+        const esquema = esquemaSqlite(tablas);
+        const titulo = op.titulo.replace(/[{}<>%#]/g, " ");
+        const marcas = {
+          __TITULO__: escaparHtml(titulo),
+          __BD__: literal(op.bd),
+          __TABLAS__: "{\n" + metadatos.join("\n") + "\n}",
+          __ESQUEMA__: esquema.split("\n").map(linea => "    " + literal(linea + "\n")).join("\n"),
+          __MODELO__: literal(op.modelo)
+        };
+        const generar = id => plantilla(id).replace(/__(TITULO|BD|TABLAS|ESQUEMA|MODELO)__/g, marca => marcas[marca]);
         return [
-          ["app.py", reemplazar(plantilla("plantillaApp"))],
-          ["basededatos.sql", `-- Estructura de la base de datos (${op.bd})\n${esquema}\n`],
-          ["templates/base.html", reemplazar(plantilla("plantillaBase"))],
-          ["templates/index.html", reemplazar(plantilla("plantillaIndex"))],
-          ["templates/formulario.html", reemplazar(plantilla("plantillaFormulario"))],
-          ["templates/confirmacion.html", reemplazar(plantilla("plantillaConfirmacion"))],
-          ...(op.ia ? [["templates/resultado.html", reemplazar(plantilla("plantillaResultado"))]] : []),
-          ["static/estilo.css", reemplazar(plantilla("plantillaCss"))]
+          ["app.py", generar("plantillaApp")],
+          ["basededatos.sql", `-- Estructura de la base de datos\n${esquema}\n`],
+          ["templates/base.html", generar("plantillaBase")],
+          ["templates/index.html", generar("plantillaIndex")],
+          ["templates/tabla.html", generar("plantillaTabla")],
+          ["templates/formulario.html", generar("plantillaFormulario")],
+          ...(op.ia ? [["templates/resultado.html", generar("plantillaResultado")]] : []),
+          ["static/estilo.css", generar("plantillaCss")]
         ];
       }
       function abrirGeneradorIde() {
         const est = ide; if (!est) return;
         sincronizarDocs(est);
-        const sqlProyecto = (est.archivos.find(a => !a.binario && /create\s+table/i.test(a.contenido)) || {}).contenido || "";
-        const bdProyecto = (est.archivos.find(a => /\.(db|sqlite3?)$/i.test(a.ruta)) || {}).ruta || "";
-        const d = $("#ideGenerador");
-        $("#ideGenSql").value = d.dataset.usado ? $("#ideGenSql").value : (/create\s+table[\s\S]*?\)\s*;/i.exec(sqlProyecto) || [""])[0];
-        if (!d.dataset.usado) { $("#ideGenBd").value = bdProyecto; $("#ideGenTitulo").value = est.ej.titulo || ""; }
-        d.dataset.usado = "1";
+        const fuentes = est.archivos.filter(a => !a.binario && /create\s+table/i.test(a.contenido));
+        const sqlProyecto = (fuentes.find(a => ext(a.ruta) === "sql") || fuentes[0])?.contenido || "";
+        const dialogo = $("#ideGenerador"), selector = $("#ideGenDesdeBd");
+        selector.replaceChildren(new Option(t("— colar CREATE TABLE —"), ""));
+        for (const archivo of est.archivos) {
+          if (archivo.binario && /\.(db|sqlite3?)$/i.test(archivo.ruta)) selector.add(new Option(archivo.ruta, archivo.ruta));
+        }
+        if (!dialogo.dataset.usado) {
+          $("#ideGenSql").value = sqlProyecto;
+          $("#ideGenTitulo").value = est.ej.titulo || "";
+        }
+        dialogo.dataset.usado = "1";
         actualizarGeneradorIde();
-        d.showModal(); $("#ideGenSql").focus();
+        dialogo.showModal(); $("#ideGenSql").focus();
+      }
+      async function leerBdGeneradorIde() {
+        const est = ide, selector = $("#ideGenDesdeBd"), dialogo = $("#ideGenerador");
+        const sql = $("#ideGenSql"), banco = $("#ideGenBd"), vista = $("#ideGenVista");
+        const archivo = est?.archivos.find(a => a.binario && a.ruta === selector.value);
+        if (!archivo) { actualizarGeneradorIde(); return; }
+        const lectura = Symbol();
+        selector.lectura = lectura;
+        sql.disabled = banco.disabled = $("#ideGenOk").disabled = true;
+        vista.textContent = t("Lendo…");
+        try {
+          const respuesta = await ejecutarEnPython("bd", {
+            ruta: archivo.ruta, contenido: archivo.contenido,
+            sql: "SELECT sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY rowid;",
+            guardar: false, en_vivo: false
+          }, "pyBd", null);
+          if (!respuesta || respuesta.error) throw new Error(respuesta?.error || t("Não consegui ler o banco de dados."));
+          if (!vigente()) return;
+          const sentencias = (respuesta.resultado?.lineas || []).map(([sentencia]) => sentencia.trim().replace(/;$/, ""));
+          sql.value = sentencias.length ? sentencias.join(";\n\n") + ";" : "";
+          banco.value = archivo.ruta;
+          delete banco.dataset.auto;
+          actualizarGeneradorIde();
+        } catch (error) {
+          if (vigente()) {
+            selector.value = "";
+            actualizarGeneradorIde();
+            vista.textContent = error.message;
+          }
+        } finally {
+          if (vigente()) sql.disabled = banco.disabled = false;
+        }
+        function vigente() { return ide === est && dialogo.open && selector.lectura === lectura; }
       }
       function actualizarGeneradorIde() {
-        const info = analizarCreateTable($("#ideGenSql").value), caja = $("#ideGenVista");
-        if (!info) { caja.innerHTML = `<span class="muted">${t("Cole um CREATE TABLE para ver o que será gerado.")}</span>`; $("#ideGenOk").disabled = true; return; }
-        $("#ideGenOk").disabled = false;
-        if (!$("#ideGenBd").value.trim() || $("#ideGenBd").dataset.auto) { $("#ideGenBd").value = info.tabla + ".db"; $("#ideGenBd").dataset.auto = "1"; }
-        caja.innerHTML = `${t("Tabela")} <strong>${escaparHtml(info.tabla)}</strong>: ${info.columnas.map(c => `<code>${escaparHtml(c.nombre)}</code> ${escaparHtml(c.tipo)}${c.auto ? " 🔑" : ""}`).join(", ")}`;
+        const tablas = analizarCreateTables($("#ideGenSql").value), caja = $("#ideGenVista"), banco = $("#ideGenBd");
+        $("#ideGenOk").disabled = !tablas.length || tieneClaveCompuesta(tablas);
+        if (!tablas.length) { caja.textContent = t("Cole um CREATE TABLE para ver o que será gerado."); return; }
+        if (!banco.value.trim() || banco.dataset.auto) { banco.value = tablas[0].tabla + ".db"; banco.dataset.auto = "1"; }
+        caja.innerHTML = tablas.map(({ tabla, columnas }) =>
+          `<div>${t("Tabela")} <strong>${escaparHtml(tabla)}</strong>: ${columnas.map(c =>
+            `<code>${escaparHtml(c.nombre)}</code> ${escaparHtml(c.tipo)}${c.pk || c.auto ? " 🔑" : ""}${c.ref ? " → " + escaparHtml(c.ref.tabla) : ""}`
+          ).join(", ")}</div>`
+        ).join("");
+        if (tieneClaveCompuesta(tablas)) {
+          const aviso = document.createElement("div");
+          aviso.textContent = t("O gerador aceita chaves primárias de uma coluna.");
+          caja.append(aviso);
+        }
       }
       function generarIdaVueltaIde() {
-        const est = ide, info = analizarCreateTable($("#ideGenSql").value); if (!est || !info) return;
-        let bd = $("#ideGenBd").value.trim() || info.tabla + ".db"; if (!/\.(db|sqlite3?)$/i.test(bd)) bd += ".db";
-        if (!rutaValida(bd) || bd.includes("/")) { $("#ideGenVista").textContent = t("Nome do banco inválido."); return; }
-        const op = { titulo: ($("#ideGenTitulo").value.trim() || info.tabla).replace(/["\\\n{}<>%#]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: ($("#ideGenModelo").value.trim() || "qwen2.5-coder:7b").replace(/["\\\s]/g, "") };
-        const archivos = archivosGeneradosIde(info, op);
+        const est = ide, tablas = analizarCreateTables($("#ideGenSql").value); if (!est || !tablas.length || tieneClaveCompuesta(tablas)) return;
+        let bd = $("#ideGenBd").value.trim() || tablas[0].tabla + ".db"; if (!/\.(db|sqlite3?)$/i.test(bd)) bd += ".db";
+        if (!rutaValida(bd) || (bd.includes("/") && !est.archivos.some(a => a.binario && a.ruta === bd))) { $("#ideGenVista").textContent = t("Nome do banco inválido."); return; }
+        const op = { titulo: ($("#ideGenTitulo").value.trim() || tablas[0].tabla).replace(/[{}<>%#]/g, " "), bd, ia: $("#ideGenIA").checked, modelo: $("#ideGenModelo").value.trim() || "qwen2.5-coder:7b" };
+        const archivos = archivosGeneradosIde(tablas, op);
         $("#ideGenerador").close();
         const existentes = archivos.filter(([r]) => est.archivos.some(a => a.ruta === r)).map(([r]) => r);
-        const aplicar = substituir => {
+        const aplicar = reemplazar => {
           let n = 0;
           for (const [ruta, contenido] of archivos) {
             const a = est.archivos.find(x => x.ruta === ruta);
-            if (a && !substituir) continue;
+            if (a && !reemplazar) continue;
             if (a) { const d = est.docs.get(ruta); if (d) d.setValue(contenido); else a.contenido = contenido; }
             else est.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido });
             est.sucios.add(ruta); n++;
           }
           if (!est.ej.archivo_principal || !est.archivos.some(a => a.ruta === est.ej.archivo_principal)) est.ej.archivo_principal = "app.py";
           if (ide === est) { abrirArchivoIde("app.py"); estadoIde(t("✓ {n} arquivo(s) gerado(s). Criando o banco {bd}…", { n, bd })); }
-          crearBdGeneradaIde(est, bd, esquemaSqlite(info), n);
+          crearBdGeneradaIde(est, bd, esquemaSqlite(tablas), n);
         };
         if (existentes.length) confirm(t("Substituir arquivos?"), t("Já existem: {lista}. Substituir pelos gerados? (Cancelar = não gera nada)", { lista: existentes.join(", ") }), () => aplicar(true));
         else aplicar(false);
       }
-      // crea el .db (SQLite) con la tabla ya hecha; si ya existe, solo le añade la tabla si falta (no borra nada)
+      // Crea el banco o añade las tablas que faltan al banco existente.
       async function crearBdGeneradaIde(est, bd, esquema, n) {
         const existente = est.archivos.find(a => a.ruta === bd);
         if (existente && !existente.binario) { if (ide === est) estadoIde(t("Já existe um {bd} que não é um banco SQLite; o app.py cria outro ao rodar.", { bd })); return; }
@@ -3696,13 +4012,14 @@ json.dumps(_resultado)
         }
         if (ide !== est) return;
         pintarArbolIde();
-        estadoIde(t("✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com a tabela. Rode o app.py (F5) e depois 💾 Salvar.", { n, bd }));
+        estadoIde(t("✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com as tabelas. Rode o app.py (F5) e depois 💾 Salvar.", { n, bd }));
       }
       const htmlGeneradorIde = () => `<dialog class="ide-generador" id="ideGenerador" aria-labelledby="ideGenTituloDlg">
           <form method="dialog" class="ide-gen-form">
             <h3 id="ideGenTituloDlg">${t("🧩 Gerar ida e volta (Flask + SQLite)")}</h3>
-            <p class="muted">${t("Cole a estrutura da tabela do enunciado. O app monta app.py, templates, CSS e o .sql; depois é só adaptar.")}</p>
+            <p class="muted">${t("Cole comandos CREATE TABLE ou leia um banco do projeto. O gerador aceita várias tabelas e chaves estrangeiras.")}</p>
             <label>${t("Título do projeto")}<input id="ideGenTitulo" autocomplete="off"></label>
+            <label>${t("Ler estrutura de um banco do projeto")}<select id="ideGenDesdeBd"></select></label>
             <label>CREATE TABLE<textarea id="ideGenSql" rows="8" spellcheck="false" placeholder='CREATE TABLE "libros" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "titulo" TEXT, "autor" TEXT, "precio" REAL);'></textarea></label>
             <div class="ide-gen-vista" id="ideGenVista"></div>
             <div class="ide-gen-fila">
@@ -3715,7 +4032,14 @@ json.dumps(_resultado)
         </dialog>`;
       function conectarGeneradorIde() {
         $("#ideGenerar").onclick = abrirGeneradorIde;
-        $("#ideGenSql").oninput = actualizarGeneradorIde;
+        const selector = $("#ideGenDesdeBd");
+        const cancelarLectura = () => {
+          selector.lectura = null;
+          $("#ideGenSql").disabled = $("#ideGenBd").disabled = false;
+        };
+        selector.onchange = () => { cancelarLectura(); leerBdGeneradorIde(); };
+        $("#ideGenerador").onclose = cancelarLectura;
+        $("#ideGenSql").oninput = () => { selector.value = ""; actualizarGeneradorIde(); };
         $("#ideGenBd").oninput = () => { delete $("#ideGenBd").dataset.auto; };
         $("#ideGenOk").onclick = generarIdaVueltaIde;
       }
