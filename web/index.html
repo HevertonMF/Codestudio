@@ -896,7 +896,7 @@
         <button class="nav-btn" data-view="problemas"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1"/></svg></span><span data-i18n="Problemas">Problemas</span></button>
         <button class="nav-btn" data-view="simulacro"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 8v4m6-6 2-2"/></svg></span><span data-i18n="Simulado">Simulado</span></button>
         <button class="nav-btn" data-view="quiz"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 3-3m-5 11 2 2 3-3m4-8h9m-9 10h9"/></svg></span><span data-i18n="Quiz">Quiz</span></button>
-        <button class="nav-btn" data-view="ejercicios" id="navEjerc" hidden><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="m10 10-3 3 3 3m4-6 3 3-3 3"/></svg></span><span data-i18n="Exercícios">Exercícios</span></button>
+        <button class="nav-btn" data-view="ejercicios" id="navEjerc" hidden><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="m10 10-3 3 3 3m4-6 3 3-3 3"/></svg></span><span data-i18n="Projetos">Projetos</span></button>
         <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg></span><span data-i18n="Soft skills">Soft skills</span></button>
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
       </nav>
@@ -2515,11 +2515,11 @@ json.dumps(_resultado)
           <div class="entrada-pitch">
             <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 21 12 31l10 10m20-20 10 10-10 10M28 43h8"/></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
             <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
-            <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador com IA e a sua biblioteca de exercícios.")}</p>
+            <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador com IA e a sua biblioteca de projetos.")}</p>
             <ul>
               <li><span class="ico">⌘</span><span><b>${t("52 problemas")}</b> · ${t("com testes visíveis e ocultos, como numa prova real.")}</span></li>
               <li><span class="ico">🎤</span><span><b>${t("Entrevistador IA")}</b> · ${t("pergunta, aprofunda e dá feedback com nota.")}</span></li>
-              <li><span class="ico">❏</span><span><b>${t("Meus exercícios")}</b> · ${t("seus projetos de aula com código, explicação e testes para reaproveitar.")}</span></li>
+              <li><span class="ico">❏</span><span><b>${t("Meus projetos")}</b> · ${t("seus projetos de aula com código, explicação e testes para reaproveitar.")}</span></li>
             </ul>
           </div>
           <div class="card" id="entradaForm"></div>
@@ -3029,10 +3029,10 @@ json.dumps(_resultado)
       }
       function errorApi(e) {
         if (e.status === 401) return t("Sua sessão expirou. Entre de novo.");
-        if ((e.status === 404 || e.status === 405 || e.status === 501) && !e.error) return t("Os exercícios só funcionam na versão publicada (Cloudflare).");
+        if ((e.status === 404 || e.status === 405 || e.status === 501) && !e.error) return t("Os projetos só funcionam na versão publicada (Cloudflare).");
         if (e.error === "grande") return t("Grande demais para salvar (máx. 1,8 MB).");
         if (e.error === "cuota") return t("Sua biblioteca chegou ao limite de 25 MB.");
-        if (e.error === "muchos") return t("Limite de 500 exercícios atingido.");
+        if (e.error === "muchos") return t("Limite de 500 projetos atingido.");
         if (e.error === "limite" || e.error === "limite_groq") return t("Muitas mensagens seguidas. Espere um minuto e tente de novo.");
         if (e.error === "sin_clave") return t("A chave da Groq ainda não foi configurada no Cloudflare.");
         return t("Algo deu errado. Tente de novo.");
@@ -3269,8 +3269,8 @@ json.dumps(_resultado)
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
                 <div class="ide-biblio">
-                  <div class="ide-busqueda-titulo">${t("📚 Meus exercícios")}</div>
-                  <div class="ide-buscador ide-buscador-biblio"><input class="ide-filtro" id="ideBiblioTexto" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar código nos meus exercícios…")}" aria-label="${t("Buscar código nos meus exercícios…")}"></div>
+                  <div class="ide-busqueda-titulo">${t("📚 Meus projetos")}</div>
+                  <div class="ide-buscador ide-buscador-biblio"><input class="ide-filtro" id="ideBiblioTexto" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar código nos meus projetos…")}" aria-label="${t("Buscar código nos meus projetos…")}"></div>
                   <div id="ideBiblioRes" aria-live="polite"></div>
                 </div>
               </details>
@@ -3612,14 +3612,14 @@ json.dumps(_resultado)
       }
       function borrarArchivoIde(ruta) {
         const est = ide;
-        confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste exercício quando você salvar.", { nome: ruta }), () => {
+        confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste projeto quando você salvar.", { nome: ruta }), () => {
           quitarArchivoIde(est, ruta);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         });
       }
       function borrarCarpetaIde(carpeta) {
         const est = ide, rutas = est.archivos.filter(a => a.ruta.startsWith(carpeta + "/")).map(a => a.ruta);
-        confirm(t("Apagar pasta?"), t("A pasta \"{nome}\" e os seus {n} arquivo(s) serão removidos deste exercício quando você salvar.", { nome: carpeta, n: rutas.length }), () => {
+        confirm(t("Apagar pasta?"), t("A pasta \"{nome}\" e os seus {n} arquivo(s) serão removidos deste projeto quando você salvar.", { nome: carpeta, n: rutas.length }), () => {
           for (const r of rutas) quitarArchivoIde(est, r);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         });
@@ -4304,7 +4304,7 @@ json.dumps(_resultado)
         $("#ideExternoTitulo").hidden = $("#ideExternoCopiar").hidden = $("#ideExternoAgregar").hidden = !x;
         if (!visible) { soltarDerechaIde(); return; }
         if (!ide.cm2) crearEditorDerechoIde();
-        if (x) {   // archivo de otro ejercicio (buscado en "Meus exercícios"): solo lectura
+        if (x) {   // archivo de otro ejercicio (buscado en "Meus projetos"): solo lectura
           const textos = comoLista(x.e.archivos).filter(y => !y.binario && rutaValida(y.ruta)), ax = textos.find(y => y.ruta === x.ruta);
           if (!ax) { ide.externo = null; pintarDivisionIde(); return; }
           const clave = x.e.id + "\u0000" + x.ruta;
@@ -4459,7 +4459,7 @@ json.dumps(_resultado)
       function pintarBibliotecaIde() {
         const caja = $("#ideBiblioRes"); if (!caja || !ide || !ide.biblio) return;
         const grupos = ide.biblio, q = normalizarBusqueda(ide.biblioQ || "");
-        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Nada encontrado nos seus exercícios.")}</p>`; return; }
+        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Nada encontrado nos seus projetos.")}</p>`; return; }
         const acciones = [], accion = fn => { acciones.push(fn); return acciones.length - 1; };
         caja.innerHTML = grupos.map(({ e, lineas }) => {
           const titulo = e.titulo || t("Sem título"), archivos = comoLista(e.archivos).filter(a => rutaValida(a.ruta));
@@ -4474,7 +4474,7 @@ json.dumps(_resultado)
         if (!ide) return;
         const textos = comoLista(e.archivos).filter(a => !a.binario && rutaValida(a.ruta));
         const a = textos.find(x => x.ruta === ruta) || textos[0];
-        if (!a) { estadoIde(t("Esse exercício não tem arquivos de texto para mostrar.")); return; }
+        if (!a) { estadoIde(t("Esse projeto não tem arquivos de texto para mostrar.")); return; }
         ide.derecha = null;
         ide.externo = { e, ruta: a.ruta, linea: linea || 0 };
         pintarDivisionIde();
@@ -4606,7 +4606,7 @@ json.dumps(_resultado)
         if (!distintos.length && !sobran.length) { if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} return; }
         est.borradorVisto = true;
         caja.hidden = false;
-        caja.innerHTML = `<span>💾 ${t("Há um rascunho não salvo deste exercício, de {hora} ({n} arquivo(s)).", { hora: new Date(b.ts).toLocaleString(), n: distintos.length + sobran.length })}</span>
+        caja.innerHTML = `<span>💾 ${t("Há um rascunho não salvo deste projeto, de {hora} ({n} arquivo(s)).", { hora: new Date(b.ts).toLocaleString(), n: distintos.length + sobran.length })}</span>
           <button class="btn small primary" id="ideBorradorSi">${t("Recuperar")}</button><button class="btn small ghost" id="ideBorradorNo">${t("Descartar")}</button>`;
         $("#ideBorradorNo").onclick = () => { caja.hidden = true; if (!est.sucios.size) try { localStorage.removeItem(claveBorrador(est)); } catch (_) {} };
         $("#ideBorradorSi").onclick = () => {
@@ -5720,13 +5720,13 @@ json.dumps(_resultado)
 
       async function mostrarEjercicios() {
         const anfitrion = $("#ejercicios");
-        if (!cuenta) { anfitrion.innerHTML = `<p class="muted">${t("Entre na sua conta para ver seus exercícios.")}</p>`; return; }
+        if (!cuenta) { anfitrion.innerHTML = `<p class="muted">${t("Entre na sua conta para ver seus projetos.")}</p>`; return; }
         if (ejSel && ejSel.form) return mostrarEjForm(ejSel.datos);
         recordarLugar();
         if (ejSel) return mostrarEjDetalle(ejSel);
-        anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus exercícios")}</h1><p class="muted">${t("Seus projetos e exercícios de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
-            <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo exercício")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
-          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar exercícios")}" value="${escaparHtml(ejBusqueda)}"></div>
+        anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus projetos")}</h1><p class="muted">${t("Seus projetos, incluindo os trabalhos de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
+            <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo projeto")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
+          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"></div>
           <div class="filters" id="ejFiltros" style="margin-top:0"></div>
           <div id="ejStatus" class="muted" aria-live="polite"></div>
           <div class="problem-list" id="ejCuadricula"></div>`;
@@ -5756,7 +5756,7 @@ json.dumps(_resultado)
         cuadricula.innerHTML = lista.map(x => `<button class="problem-card" data-ej="${x.id}"><div>${comoLista(x.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
             <h2 style="font-size:18px;margin:10px 0 6px">${escaparHtml(x.titulo)}</h2><p class="muted" style="font-size:14px;line-height:1.5;margin:0 0 8px">${escaparHtml(x.resumen || "")}</p>
             <div>${comoLista(x.etiquetas).slice(0, 6).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}</div></button>`).join("")
-          || `<div class="card" style="grid-column:1/-1"><h2>${ejBusqueda ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${ejBusqueda ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um exercício com \"+ Novo exercício\".")}</p></div>`;
+          || `<div class="card" style="grid-column:1/-1"><h2>${ejBusqueda ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${ejBusqueda ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um projeto com \"+ Novo projeto\".")}</p></div>`;
         $$("[data-ej]").forEach(b => b.onclick = () => { ejSel = +b.dataset.ej; ejPestana = "explicacion"; ejArch = null; ejModo = null; mostrarEjercicios(); scrollTo(0, 0); });
       }
 
@@ -5765,11 +5765,11 @@ json.dumps(_resultado)
         anfitrion.innerHTML = `<p class="muted">${t("Carregando…")}</p>`;
         let e;
         try { e = await api("/api/ejercicios/" + id); }
-        catch (err) { anfitrion.innerHTML = `<button class="btn ghost" id="ejVolver">${t("← Voltar aos exercícios")}</button><p class="aviso-error">${errorApi(err)}</p>`; $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); }; return; }
+        catch (err) { anfitrion.innerHTML = `<button class="btn ghost" id="ejVolver">${t("← Voltar aos projetos")}</button><p class="aviso-error">${errorApi(err)}</p>`; $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); }; return; }
         if (ejSel !== id) return;
         const archs = comoLista(e.archivos), pruebas = comoLista(e.pruebas), modos = modosDisponibles(e);
         const pestanas = [["explicacion", t("Explicação")], ["archivos", t("Código") + ` (${archs.length})`], ["ejecutar", t("Rodar")], ["pruebas", t("Testes") + ` (${pruebas.length})`]];
-        anfitrion.innerHTML = `<div class="between"><button class="btn ghost" id="ejVolver">${t("← Voltar aos exercícios")}</button>
+        anfitrion.innerHTML = `<div class="between"><button class="btn ghost" id="ejVolver">${t("← Voltar aos projetos")}</button>
             <div class="actions" style="margin:0"><button class="btn" id="ejEditar">${t("Editar")}</button><button class="btn ghost" id="ejDescargar">${t("Baixar .json")}</button><button class="btn danger" id="ejEliminar">${t("Excluir")}</button></div></div>
           <div style="margin:16px 0 4px">${comoLista(e.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
           <h1 style="margin:6px 0">${escaparHtml(ejTitulo(e))}</h1>
@@ -5783,7 +5783,7 @@ json.dumps(_resultado)
           conCambios() ? confirm(t("Descartar alterações?"), t("Há arquivos com alterações não salvas no editor."), ir) : ir();
         };
         $("#ejDescargar").onclick = () => descargar((e.slug || e.titulo).replace(/[^\w.-]+/g, "-") + ".json", JSON.stringify({ version: 1, ejercicios: [e] }, null, 1), "application/json");
-        $("#ejEliminar").onclick = () => confirm(t("Excluir exercício?"), t("\"{titulo}\" será apagado da sua biblioteca. Esta ação não pode ser desfeita.", { titulo: ejTitulo(e) }), async () => {
+        $("#ejEliminar").onclick = () => confirm(t("Excluir projeto?"), t("\"{titulo}\" será apagado da sua biblioteca. Esta ação não pode ser desfeita.", { titulo: ejTitulo(e) }), async () => {
           try { await api("/api/ejercicios/" + e.id, { method: "DELETE" }); ejSel = null; ejLista = null; mostrarEjercicios(); } catch (err) { alert(errorApi(err)); }
         });
         $$("[data-ejaba]").forEach(b => b.onclick = () => { ejPestana = b.dataset.ejaba; $$("[data-ejaba]").forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", x === b); }); dibujarPestana(e, modos); });
@@ -5891,7 +5891,7 @@ json.dumps(_resultado)
         }
         if (ejPestana === "archivos") { dibujarIde(c, e); return; }
         if (ejPestana === "ejecutar") {
-          if (!modos.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este exercício não tem arquivos que rodem no navegador (Python, SQL, HTML ou JavaScript).")}</p></div>`; return; }
+          if (!modos.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este projeto não tem arquivos que rodem no navegador (Python, SQL, HTML ou JavaScript).")}</p></div>`; return; }
           const preferido = e.ejecutar && e.ejecutar.tipo;
           if (!ejModo || !modos.includes(ejModo)) ejModo = modos.includes(preferido) ? preferido : modos[0];
           const nombres = { python: "Python", sql: "SQL", html: "HTML/CSS", javascript: "JavaScript" };
@@ -5940,7 +5940,7 @@ json.dumps(_resultado)
         }
         if (ejPestana === "pruebas") {
           const pruebas = comoLista(e.pruebas);
-          if (!pruebas.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este exercício ainda não tem testes.")}</p></div>`; return; }
+          if (!pruebas.length) { c.innerHTML = `<div class="card"><p class="muted">${t("Este projeto ainda não tem testes.")}</p></div>`; return; }
           const ejecutables = pruebas.filter(x => x.tipo === "python_salida" || x.tipo === "sql").length;
           c.innerHTML = `${ejecutables ? `<div class="actions" style="margin-top:0"><button class="btn primary" id="pruebasTodos">${t("▶ Rodar todos os testes automáticos")}</button><span id="pruebasStatus" class="muted" aria-live="polite"></span></div>` : ""}
             ${pruebas.map((x, i) => {
@@ -5989,8 +5989,8 @@ json.dumps(_resultado)
         const b = d[bloque] || d.pt || {};
         const lineas = v => comoLista(v).join("\n");
         anfitrion.innerHTML = `<button class="btn ghost" id="formularioVolver">${t("← Voltar")}</button>
-          <h1 style="margin:16px 0">${nuevo ? t("Novo exercício") : t("Editar exercício")}</h1>
-          <p class="muted">${t("Organize o código, a explicação e os testes do exercício.")}</p>
+          <h1 style="margin:16px 0">${nuevo ? t("Novo projeto") : t("Editar projeto")}</h1>
+          <p class="muted">${t("Organize o código, a explicação e os testes do projeto.")}</p>
           <form class="ej-form" id="ejForm" novalidate>
             <div class="card">
               <label class="campo">${t("Título")}<input type="text" name="titulo" maxlength="200" required value="${escaparHtml((bloque === "es" && d.titulo_es) || d.titulo)}"></label>
@@ -6052,7 +6052,7 @@ json.dumps(_resultado)
           evento.preventDefault();
           const err = $("#formularioError"), boton = $("#formularioGuardar"); err.textContent = "";
           const titulo = f.titulo.value.trim();
-          if (!titulo) { err.textContent = t("Dê um título ao exercício."); return; }
+          if (!titulo) { err.textContent = t("Dê um título ao projeto."); return; }
           const separar = v => v.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
           const porLinea = v => v.split("\n").map(x => x.trim()).filter(Boolean);
           // un solo título para los dos idiomas: la lista de ejercicios del servidor solo conoce "titulo"
@@ -6109,8 +6109,8 @@ json.dumps(_resultado)
         const st = $("#ejStatus"); st.textContent = t("Carregando…");
         try {
           const r = await api("/api/ejercicios?completo=1");
-          descargar("meus-exercicios.json", JSON.stringify({ version: 1, exportado_en: new Date().toISOString(), ejercicios: r.ejercicios }, null, 1), "application/json");
-          st.textContent = t("{n} exercícios exportados.", { n: r.ejercicios.length });
+          descargar("meus-projetos.json", JSON.stringify({ version: 1, exportado_en: new Date().toISOString(), ejercicios: r.ejercicios }, null, 1), "application/json");
+          st.textContent = t("{n} projetos exportados.", { n: r.ejercicios.length });
         } catch (e) { st.textContent = errorApi(e); }
       }
 
