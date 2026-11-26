@@ -774,6 +774,108 @@ async function asistente(solicitud, entorno) {
   return typeof respuesta === "string" && respuesta.trim() ? responderJson({ respuesta }) : responderJson({ error: "groq" }, 502);
 }
 
+// Búsqueda con IA en el editor: "¿dónde conecto a la base de datos?" -> archivo, línea y por qué
+const SISTEMA_BUSCAR = `Eres el buscador de código de un editor. Recibes una PREGUNTA de un estudiante y archivos de su proyecto con las líneas numeradas ("12| código").
+Encuentra las líneas que responden a la pregunta: donde se hace, se define o se usa lo que busca (aunque use otras palabras, sinónimos o lo describa con sus palabras).
+Responde SOLO un objeto JSON: {"resultados":[{"ruta":"archivo exacto","linea":12,"motivo":"frase corta"}]}
+- Como máximo 8 resultados, del más importante al menos importante. Si nada responde, {"resultados":[]}.
+- "ruta" y "linea" deben existir en lo que recibiste. Prefiere la línea donde empieza el bloque (def, class, función, consulta SQL, etiqueta).
+- "motivo": máximo 12 palabras, en el IDIOMA indicado (pt = portugués de Brasil, es = español), diciendo qué hay en esa línea.`;
+
+async function buscarConIa(solicitud, entorno) {
+  const u = await usuarioDeLaSesion(solicitud, entorno);
+  if (!u) return responderJson({ error: "sesion" }, 401);
+  if (!entorno.GROQ_API_KEY) return responderJson({ error: "sin_clave" }, 503);
+  const { valor, error } = await leerJson(solicitud, 40000); if (error) return error;
+  const pregunta = txt(valor.pregunta, 300).trim();
+  if (!pregunta) return responderJson({ error: "invalido" }, 400);
+  let resto = 26000;   // la cuota gratis de Groq es pequeña: el editor ya manda solo lo más relevante
+  const archivos = [];
+  for (const a of (Array.isArray(valor.archivos) ? valor.archivos : []).slice(0, 60)) {
+    if (!a || typeof a.ruta !== "string" || typeof a.contenido !== "string" || resto <= 0) continue;
+    const c = a.contenido.slice(0, resto); resto -= c.length;
+    archivos.push(`=== ${txt(a.ruta, 200)} ===\n${c}`);
+  }
+  if (!archivos.length) return responderJson({ resultados: [] });
+  if (!(await limitar(entorno, "LIMITE_ASISTENTE", "u:" + u.id))) return responderJson({ error: "limite" }, 429);
+  let r;
+  try {
+    r = await llamarGroq(entorno, {
+      model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.1, max_completion_tokens: 1500,
+      messages: [{ role: "system", content: SISTEMA_BUSCAR },
+        { role: "user", content: `IDIOMA: ${valor.idioma === "es" ? "es" : "pt"}\nPREGUNTA: ${pregunta}\n\n${archivos.join("\n\n")}` }],
+    }, { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_object" } });
+  } catch { return responderJson({ error: "red" }, 502); }
+  if (r.status === 429) return responderJson({ error: "limite_groq" }, 429);
+  if (!r.ok) { console.log("Groq (buscar)", r.status); return responderJson({ error: "groq" }, 502); }
+  let lista = [];
+  try { lista = JSON.parse((await r.json())?.choices?.[0]?.message?.content || "{}").resultados; } catch { return responderJson({ error: "formato" }, 502); }
+  const resultados = (Array.isArray(lista) ? lista : []).slice(0, 8)
+    .filter(x => x && typeof x.ruta === "string" && Number.isSafeInteger(Number(x.linea)))
+    .map(x => ({ ruta: txt(x.ruta, 300), linea: Math.max(1, Number(x.linea)), motivo: txt(x.motivo, 200) }));
+  return responderJson({ resultados });
+}
+
+// Búsqueda con IA en todos los proyectos del usuario: un catálogo corto de cada uno (título, archivos y nombres del código)
+const SISTEMA_BUSCAR_PROYECTOS = `Eres el buscador de una biblioteca de proyectos de programación de un estudiante. Recibes una PREGUNTA y un CATÁLOGO: una línea por proyecto con "#id | título | etiquetas | archivos | nombres del código" (funciones, clases, tablas SQL, rutas, etiquetas HTML con id).
+Elige los proyectos y archivos que tienen lo que busca (aunque lo describa con otras palabras o sinónimos).
+Responde SOLO un objeto JSON: {"resultados":[{"id":12,"ruta":"archivo exacto del catálogo","motivo":"frase corta"}]}
+- Como máximo 10 resultados, del más relevante al menos. Puede haber varios archivos del mismo proyecto. Si nada encaja, {"resultados":[]}.
+- "id" y "ruta" deben existir en el catálogo.
+- "motivo": máximo 14 palabras, en el IDIOMA indicado (pt = portugués de Brasil, es = español), diciendo qué tiene ese archivo.`;
+const normalizarIa = x => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+function nombresDelCodigo(texto) {   // lo que mejor dice qué hace un archivo sin mandar todo el código
+  const nombres = new Set();
+  const patrones = [/\b(?:def|class|function)\s+([A-Za-z_]\w*)/g, /\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?[`"\[]?(\w+)/gi,
+    /@app\.route\(\s*["']([^"']+)/g, /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\(|function)/g, /\bid\s*=\s*["']([\w-]+)/g, /^import\s+([\w.]+)|^from\s+([\w.]+)/gm];
+  for (const p of patrones) for (const m of texto.matchAll(p)) { nombres.add(m[1] || m[2]); if (nombres.size >= 30) return [...nombres]; }
+  return [...nombres];
+}
+
+async function buscarProyectosConIa(solicitud, entorno) {
+  const u = await usuarioDeLaSesion(solicitud, entorno);
+  if (!u) return responderJson({ error: "sesion" }, 401);
+  if (!entorno.GROQ_API_KEY) return responderJson({ error: "sin_clave" }, 503);
+  const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
+  const pregunta = txt(valor.pregunta, 300).trim(), excluir = Number(valor.excluir) || 0;
+  if (!pregunta) return responderJson({ error: "invalido" }, 400);
+  const filas = (await entorno.DB.prepare("SELECT id, titulo, etiquetas, datos FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC LIMIT 500").bind(u.id).all()).results;
+  // primero los proyectos que comparten palabras con la pregunta: el catálogo entero no cabe en la cuota gratis de Groq
+  const palabras = normalizarIa(pregunta).split(/[^\p{L}\p{N}_]+/u).filter(x => x.length >= 3);
+  const lineas = [];
+  for (const f of filas) {
+    if (f.id === excluir) continue;
+    let e; try { e = JSON.parse(f.datos); } catch { continue; }
+    const archivos = (Array.isArray(e.archivos) ? e.archivos : []).filter(a => a && typeof a.ruta === "string").slice(0, 40);
+    const nombres = archivos.filter(a => !a.binario && typeof a.contenido === "string").flatMap(a => nombresDelCodigo(a.contenido.slice(0, 60000)));
+    const linea = `#${f.id} | ${txt(f.titulo, 80)} | ${txt(f.etiquetas, 80)} | ${archivos.map(a => a.ruta).join(", ").slice(0, 300)} | ${[...new Set(nombres)].join(", ").slice(0, 400)}`;
+    const texto = normalizarIa(f.titulo + " " + f.etiquetas + " " + f.datos.slice(0, 200000));
+    lineas.push({ linea, puntos: palabras.reduce((n, x) => n + (texto.includes(x) ? 1 : 0), 0) });
+  }
+  lineas.sort((a, b) => b.puntos - a.puntos);
+  let resto = 24000; const catalogo = [];
+  for (const x of lineas) { if (resto - x.linea.length < 0) break; catalogo.push(x.linea); resto -= x.linea.length; }
+  if (!catalogo.length) return responderJson({ resultados: [] });
+  if (!(await limitar(entorno, "LIMITE_ASISTENTE", "u:" + u.id))) return responderJson({ error: "limite" }, 429);
+  let r;
+  try {
+    r = await llamarGroq(entorno, {
+      model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.1, max_completion_tokens: 1500,
+      messages: [{ role: "system", content: SISTEMA_BUSCAR_PROYECTOS },
+        { role: "user", content: `IDIOMA: ${valor.idioma === "es" ? "es" : "pt"}\nPREGUNTA: ${pregunta}\n\nCATÁLOGO:\n${catalogo.join("\n")}` }],
+    }, { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_object" } });
+  } catch { return responderJson({ error: "red" }, 502); }
+  if (r.status === 429) return responderJson({ error: "limite_groq" }, 429);
+  if (!r.ok) { console.log("Groq (buscar proyectos)", r.status); return responderJson({ error: "groq" }, 502); }
+  let lista = [];
+  try { lista = JSON.parse((await r.json())?.choices?.[0]?.message?.content || "{}").resultados; } catch { return responderJson({ error: "formato" }, 502); }
+  const ids = new Set(filas.map(f => f.id));
+  const resultados = (Array.isArray(lista) ? lista : []).slice(0, 10)
+    .filter(x => x && ids.has(Number(x.id)) && Number(x.id) !== excluir)
+    .map(x => ({ id: Number(x.id), ruta: txt(x.ruta, 300), motivo: txt(x.motivo, 200) }));
+  return responderJson({ resultados });
+}
+
 const MANEJADORES = {
   "POST /api/entrevistador": entrevistador,
   "POST /api/registro": registro,
@@ -785,6 +887,8 @@ const MANEJADORES = {
   "POST /api/presentacion": presentar,
   "POST /api/completar": completar,
   "POST /api/asistente": asistente,
+  "POST /api/buscar": buscarConIa,
+  "POST /api/buscar-proyectos": buscarProyectosConIa,
 };
 
 export default {

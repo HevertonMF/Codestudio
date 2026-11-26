@@ -647,5 +647,15 @@ window.INTERFAZ_ES = {
  "você chegou ao limite de 300 MB de vídeos e fotos.": "llegaste al límite de 300 MB de vídeos y fotos.",
  "passa de 50 MB.": "pasa de 50 MB.",
  "esse formato não é aceito.": "ese formato no se admite.",
- "entre na sua conta para enviar vídeos e fotos grandes.": "entra en tu cuenta para subir vídeos y fotos grandes."
+ "entre na sua conta para enviar vídeos e fotos grandes.": "entra en tu cuenta para subir vídeos y fotos grandes.",
+ "✨ Procurando com IA…": "✨ Buscando con IA…",
+ "A IA não achou nada sobre isso no projeto.": "La IA no encontró nada sobre eso en el proyecto.",
+ "Com IA: {n} resultado(s)": "Con IA: {n} resultado(s)",
+ "✨ Perguntar à IA: \"{texto}\"": "✨ Preguntar a la IA: \"{texto}\"",
+ "Entre na sua conta para buscar com IA.": "Entra en tu cuenta para buscar con IA.",
+ "A IA não respondeu agora. Tente de novo em alguns segundos.": "La IA no respondió ahora. Inténtalo de nuevo en unos segundos.",
+ "✨ Perguntar à IA nos meus projetos": "✨ Preguntar a la IA en mis proyectos",
+ "✨ Buscar com IA": "✨ Buscar con IA",
+ "Escreva no campo de busca o que você procura (ex.: login com senha).": "Escribe en el buscador lo que buscas (ej.: login con contraseña).",
+ "✨ A IA achou {n} projeto(s) para \"{texto}\". Mude a busca para voltar à lista normal.": "✨ La IA encontró {n} proyecto(s) para \"{texto}\". Cambia la búsqueda para volver a la lista normal."
 };

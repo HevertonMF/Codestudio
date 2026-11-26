@@ -208,6 +208,11 @@
     .ide-resultado:hover, .ide-resultado:focus { background:var(--surface-2); }
     .ide-resultado-ruta { color:var(--primary); display:block; overflow:hidden; text-overflow:ellipsis; }
     .ide-resultado-texto { color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; padding-left:10px; }
+    .ide-ia-busqueda { border-bottom:1px solid var(--line); padding-bottom:4px; margin-bottom:4px; }
+    .ide-ia-busqueda-boton { display:block; width:calc(100% - 16px); margin:6px 8px; padding:6px 8px; text-align:left; font-size:12px; color:var(--primary-2); background:var(--acento-suave); border:1px solid var(--primary); border-radius:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ide-ia-busqueda-boton:hover { filter:brightness(1.15); }
+    .ide-ia-busqueda .ide-resultado-texto { white-space:normal; }
+    .ide-ia-busqueda-nota { margin:4px 10px; font-size:12px; color:var(--muted); }
     .ide-salida { cursor:text; }
     /* Búsqueda, barra de estado, atajos, errores y arrastre */
     .ide { position:relative; }
@@ -669,6 +674,7 @@
       border-radius:10px;
     }
     #ejBusqueda { max-width:640px; }
+    .ej-ia-motivos { margin:0 0 8px; padding:8px 10px; list-style:none; font-size:13px; line-height:1.45; color:var(--primary-2); background:var(--acento-suave); border-radius:8px; }
     #ejStatus:not(:empty) { margin-block-end:12px; }
     #ejercicios .ej-abas { border-radius:0; background:transparent; border:0; border-bottom:1px solid var(--line); }
     #ejercicios .ej-abas button.active { box-shadow:inset 0 -2px var(--primary); }
@@ -3017,6 +3023,7 @@ json.dumps(_resultado)
       }
 
       // ---- Mis ejercicios: biblioteca privada de proyectos y ejercicios de clase ----
+      let ejIa = null;   // resultado de "Buscar con IA" en la página de proyectos: { pregunta, motivos: Map id -> [frases] }
       let ejSel = null, ejLista = null, ejBusqueda = "", ejLeng = "todas", ejPestana = "explicacion", ejArch = null, ejModo = null, ejBusquedaTimer;
       const ex = (o, k) => { const es = idiomaActual === "es" && o.es && o.es[k] != null && o.es[k] !== "" ? o.es[k] : null; return es ?? (o.pt || {})[k] ?? ""; };
       const ejTitulo = o => (idiomaActual === "es" && o.titulo_es) || o.titulo;
@@ -3290,6 +3297,7 @@ json.dumps(_resultado)
                 <div class="ide-biblio">
                   <div class="ide-busqueda-titulo">${t("📚 Meus projetos")}</div>
                   <div class="ide-buscador ide-buscador-biblio"><input class="ide-filtro" id="ideBiblioTexto" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar código nos meus projetos…")}" aria-label="${t("Buscar código nos meus projetos…")}"></div>
+                  <button class="ide-ia-busqueda-boton" id="ideBiblioIa" title="Ctrl+Enter" hidden>${t("✨ Perguntar à IA nos meus projetos")}</button>
                   <div id="ideBiblioRes" aria-live="polite"></div>
                 </div>
               </details>
@@ -4514,6 +4522,36 @@ json.dumps(_resultado)
         if (id !== busquedaBiblio || ide !== est) return;
         est.biblio = grupos; pintarBibliotecaIde();
       }
+      // primera línea del archivo que tiene alguna palabra de la pregunta (para abrirlo ya en el lugar)
+      function lineaConPalabrasIde(a, pregunta) {
+        if (!a || a.binario) return 0;
+        const palabras = normalizarBusqueda(pregunta).split(/[^\p{L}\p{N}_]+/u).filter(x => x.length >= 3);
+        const ls = String(a.contenido).split("\n");
+        for (let i = 0; i < ls.length; i++) { const n = normalizarBusqueda(ls[i]); if (palabras.some(x => n.includes(x))) return i + 1; }
+        return 0;
+      }
+      async function buscarBibliotecaIaIde(q) {
+        const caja = $("#ideBiblioRes"), est = ide; if (!caja || !est) return;
+        const id = ++busquedaBiblio; q = String(q || "").trim(); est.biblioQ = q;
+        if (q.length < 3) return;
+        if (!cuenta) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Entre na sua conta para buscar com IA.")}</p>`; return; }
+        caja.innerHTML = `<p class="muted ide-biblio-nota">${t("✨ Procurando com IA…")}</p>`;
+        let r;
+        try { r = await api("/api/buscar-proyectos", { method: "POST", body: JSON.stringify({ pregunta: q, idioma: idiomaActual, excluir: est.ej.id }) }); }
+        catch (err) { if (id === busquedaBiblio && ide === est) caja.innerHTML = `<p class="muted ide-biblio-nota">${escaparHtml(err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err))}</p>`; return; }
+        const grupos = new Map();
+        for (const x of r.resultados || []) {
+          if (!grupos.has(x.id)) {
+            let e; try { e = await ejercicioCompletoIde({ id: x.id }); } catch (_) { continue; }
+            if (id !== busquedaBiblio || ide !== est) return;
+            grupos.set(x.id, { e, lineas: [] });
+          }
+          const g = grupos.get(x.id), a = comoLista(g.e.archivos).find(y => y.ruta === x.ruta);
+          if (a && rutaValida(a.ruta)) g.lineas.push({ ruta: a.ruta, n: lineaConPalabrasIde(a, q), texto: "✨ " + x.motivo, binario: !!a.binario });
+        }
+        if (id !== busquedaBiblio || ide !== est) return;
+        est.biblio = [...grupos.values()]; pintarBibliotecaIde();
+      }
       function pintarBibliotecaIde() {
         const caja = $("#ideBiblioRes"); if (!caja || !ide || !ide.biblio) return;
         const grupos = ide.biblio, q = normalizarBusqueda(ide.biblioQ || "");
@@ -4559,8 +4597,11 @@ json.dumps(_resultado)
       function conectarBibliotecaIde() {
         const campo = $("#ideBiblioTexto"); let reloj = null;
         campo.value = ide.biblioQ || "";
-        campo.oninput = () => { clearTimeout(reloj); reloj = setTimeout(() => buscarBibliotecaIde(campo.value), 450); };
-        campo.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(reloj); buscarBibliotecaIde(campo.value); } else if (ev.key === "Escape") { ev.stopPropagation(); campo.value = ""; buscarBibliotecaIde(""); } };
+        const botonIa = $("#ideBiblioIa"), verBoton = () => { botonIa.hidden = campo.value.trim().length < 3; };
+        botonIa.onclick = () => { clearTimeout(reloj); buscarBibliotecaIaIde(campo.value); };
+        verBoton();
+        campo.oninput = () => { verBoton(); clearTimeout(reloj); reloj = setTimeout(() => buscarBibliotecaIde(campo.value), 450); };
+        campo.onkeydown = ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); clearTimeout(reloj); buscarBibliotecaIaIde(campo.value); } else if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(reloj); buscarBibliotecaIde(campo.value); } else if (ev.key === "Escape") { ev.stopPropagation(); campo.value = ""; buscarBibliotecaIde(""); } };
         $("#ideArchivo2").onchange = ev => {
           if (ide.externo) { ide.externo = { ...ide.externo, ruta: ev.target.value, linea: 0 }; pintarDivisionIde(); }
           else alternarDivisionIde(ev.target.value);
@@ -5217,6 +5258,7 @@ json.dumps(_resultado)
         if (q.length < 2) { caja.hidden = true; caja.innerHTML = ""; return; }
         sincronizarDocs();
         const encontrados = []; let total = 0;
+        const pregunta = (ide.filtro || "").trim();
         for (const a of ide.archivos) {
           if (a.binario) continue;
           const lineas = a.contenido.split("\n");
@@ -5227,9 +5269,48 @@ json.dumps(_resultado)
           }
         }
         caja.hidden = false;
-        caja.innerHTML = `<div class="ide-busqueda-titulo">${t("No conteúdo: {n} resultado(s)", { n: total })}</div>` + encontrados.map((r, i) =>
+        caja.innerHTML = htmlBusquedaIa(pregunta) + `<div class="ide-busqueda-titulo">${t("No conteúdo: {n} resultado(s)", { n: total })}</div>` + encontrados.map((r, i) =>
           `<button class="ide-resultado" data-res="${i}" title="${escaparHtml(r.ruta)}:${r.n}"><span class="ide-resultado-ruta">${escaparHtml(r.ruta.split("/").pop())}:${r.n}</span> <span class="ide-resultado-texto">${resaltarFraseIde(r.texto, q)}</span></button>`).join("");
         caja.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const r = encontrados[+b.dataset.res]; irALineaIde(r.ruta, r.n); });
+        conectarBusquedaIa(caja);
+      }
+      // ---- Buscar con IA: describes lo que buscas con tus palabras y la IA dice archivo, línea y por qué ----
+      function htmlBusquedaIa(pregunta) {
+        if (pregunta.length < 3) return "";
+        const b = ide.busquedaIa && ide.busquedaIa.pregunta === pregunta ? ide.busquedaIa : null;
+        let cuerpo = "";
+        if (b && b.cargando) cuerpo = `<p class="ide-ia-busqueda-nota">${t("✨ Procurando com IA…")}</p>`;
+        else if (b && b.error) cuerpo = `<p class="ide-ia-busqueda-nota">${escaparHtml(b.error)}</p>`;
+        else if (b) cuerpo = b.resultados.length ? b.resultados.map((r, i) =>
+            `<button class="ide-resultado" data-res-ia="${i}" title="${escaparHtml(r.ruta)}:${r.linea}"><span class="ide-resultado-ruta">✨ ${escaparHtml(r.ruta.split("/").pop())}:${r.linea}</span> <span class="ide-resultado-texto">${escaparHtml(r.motivo)}</span></button>`).join("")
+          : `<p class="ide-ia-busqueda-nota">${t("A IA não achou nada sobre isso no projeto.")}</p>`;
+        return `<div class="ide-ia-busqueda">${b && !b.error ? `<div class="ide-busqueda-titulo">${t("Com IA: {n} resultado(s)", { n: b.cargando ? "…" : b.resultados.length })}</div>`
+          : `<button class="ide-ia-busqueda-boton" id="ideBuscarIa" title="Ctrl+Enter">${t("✨ Perguntar à IA: \"{texto}\"", { texto: pregunta.length > 40 ? pregunta.slice(0, 40) + "…" : pregunta })}</button>`}${cuerpo}</div>`;
+      }
+      function conectarBusquedaIa(caja) {
+        const boton = caja.querySelector("#ideBuscarIa"); if (boton) boton.onclick = () => buscarConIaIde();
+        const b = ide.busquedaIa;
+        caja.querySelectorAll("[data-res-ia]").forEach(x => x.onclick = () => { const r = b.resultados[+x.dataset.resIa]; irALineaIde(r.ruta, r.linea); });
+      }
+      async function buscarConIaIde() {
+        const est = ide, pregunta = (est.filtro || "").trim();
+        if (pregunta.length < 3 || (est.busquedaIa && est.busquedaIa.pregunta === pregunta && est.busquedaIa.cargando)) return;
+        const repintar = () => { if (ide === est && (est.filtro || "").trim() === pregunta) pintarBusquedaContenidoIde(); };
+        if (!cuenta) { est.busquedaIa = { pregunta, error: t("Entre na sua conta para buscar com IA.") }; repintar(); return; }
+        est.busquedaIa = { pregunta, cargando: true, resultados: [] }; repintar();
+        sincronizarDocs(est);
+        // primero el archivo abierto y los que comparten palabras con la pregunta: la IA solo lee unos 26 mil caracteres
+        const palabras = normalizarBusqueda(pregunta).split(/[^\p{L}\p{N}_]+/u).filter(x => x.length >= 3);
+        const puntos = a => (a.ruta === est.activo ? 1000 : 0) + palabras.reduce((n, x) => n + (normalizarBusqueda(a.ruta + "\n" + a.contenido).includes(x) ? 10 : 0), 0) - a.contenido.length / 100000;
+        const archivos = est.archivos.filter(a => !a.binario && rutaValida(a.ruta) && a.contenido.trim()).sort((x, y) => puntos(y) - puntos(x)).slice(0, 60)
+          .map(a => ({ ruta: a.ruta, contenido: a.contenido.split("\n").map((l, i) => `${i + 1}| ${l.slice(0, 200)}`).join("\n").slice(0, 26000) }));
+        let total = 0; const enviados = archivos.filter(a => (total += a.contenido.length) <= 30000 || a === archivos[0]);
+        try {
+          const r = await api("/api/buscar", { method: "POST", body: JSON.stringify({ pregunta, idioma: idiomaActual, archivos: enviados }) });
+          const resultados = (r.resultados || []).filter(x => est.archivos.some(a => a.ruta === x.ruta && !a.binario));
+          est.busquedaIa = { pregunta, resultados };
+        } catch (err) { est.busquedaIa = { pregunta, error: err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err) }; }
+        repintar();
       }
       function resaltarFraseIde(texto, q) {
         const n = normalizarBusqueda(texto), i = n.indexOf(q);
@@ -5243,7 +5324,8 @@ json.dumps(_resultado)
         campo.oninput = () => { ide.filtro = campo.value; pintarArbolIde(); clearTimeout(reloj); reloj = setTimeout(pintarBusquedaContenidoIde, 200); };
         campo.onkeydown = ev => {
           if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); campo.value = ""; campo.oninput(); if (ide.cm) ide.cm.focus(); }
-          else if (ev.key === "Enter") { ev.preventDefault(); const b = $("#ideArbol [data-ide-arch]") || $("#ideBusqueda [data-res]"); if (b) b.click(); }
+          else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); buscarConIaIde(); }
+          else if (ev.key === "Enter") { ev.preventDefault(); const b = $("#ideArbol [data-ide-arch]") || $("#ideBusqueda [data-res-ia], #ideBusqueda [data-res]"); if (b) b.click(); }
           else if (ev.key === "ArrowDown") { ev.preventDefault(); const b = $("#ideArbol [data-ide-arch]") || $("#ideBusqueda [data-res]"); if (b) b.focus(); }
         };
         if (ide.filtro) pintarBusquedaContenidoIde();
@@ -5818,7 +5900,7 @@ json.dumps(_resultado)
         if (ejSel) return mostrarEjDetalle(ejSel);
         anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus projetos")}</h1><p class="muted">${t("Seus projetos, incluindo os trabalhos de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
             <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo projeto")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
-          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"></div>
+          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"><button class="btn" id="ejBuscarIa" title="Ctrl+Enter">${t("✨ Buscar com IA")}</button></div>
           <div class="filters" id="ejFiltros" style="margin-top:0"></div>
           <div id="ejStatus" class="muted" aria-live="polite"></div>
           <div class="problem-list" id="ejCuadricula"></div>`;
@@ -5826,9 +5908,28 @@ json.dumps(_resultado)
         $("#ejImportar").onclick = () => $("#ejArchivoImp").click();
         $("#ejArchivoImp").onchange = evento => importarEjercicios(evento.target.files[0]);
         $("#ejExportar").onclick = exportarTodo;
-        $("#ejBusqueda").oninput = evento => { ejBusqueda = evento.target.value.trim(); clearTimeout(ejBusquedaTimer); ejBusquedaTimer = setTimeout(cargarLista, 350); };
+        $("#ejBusqueda").oninput = evento => { ejBusqueda = evento.target.value.trim(); ejIa = null; clearTimeout(ejBusquedaTimer); ejBusquedaTimer = setTimeout(cargarLista, 350); };
+        $("#ejBusqueda").onkeydown = ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); buscarProyectosIa(); } };
+        $("#ejBuscarIa").onclick = buscarProyectosIa;
         if (ejLista) dibujarLista();
         cargarLista();
+      }
+      // describe con tus palabras lo que buscas ("login con contraseña", "gráfico con canvas") y la IA filtra los proyectos
+      async function buscarProyectosIa() {
+        const st = $("#ejStatus"), pregunta = ejBusqueda; if (!st) return;
+        if (pregunta.length < 3) { st.textContent = t("Escreva no campo de busca o que você procura (ex.: login com senha)."); $("#ejBusqueda").focus(); return; }
+        st.textContent = t("✨ Procurando com IA…"); $("#ejBuscarIa").disabled = true;
+        try {
+          const r = await api("/api/buscar-proyectos", { method: "POST", body: JSON.stringify({ pregunta, idioma: idiomaActual }) });
+          if (ejBusqueda !== pregunta) return;   // escribiste otra cosa mientras esperaba
+          const motivos = new Map();
+          for (const x of r.resultados || []) { if (!motivos.has(x.id)) motivos.set(x.id, []); motivos.get(x.id).push(x.ruta.split("/").pop() + ": " + x.motivo); }
+          ejLista = (await api("/api/ejercicios")).ejercicios;   // la lista entera: la IA encuentra también lo que no tiene la palabra exacta
+          ejIa = { pregunta, motivos };
+          st.textContent = t("✨ A IA achou {n} projeto(s) para \"{texto}\". Mude a busca para voltar à lista normal.", { n: motivos.size, texto: pregunta });
+          dibujarLista();
+        } catch (err) { st.textContent = err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err); }
+        finally { if ($("#ejBuscarIa")) $("#ejBuscarIa").disabled = false; }
       }
       async function cargarLista() {
         const st = $("#ejStatus"); if (!st) return;
@@ -5844,9 +5945,11 @@ json.dumps(_resultado)
         $("#ejFiltros").innerHTML = [["todas", t("Todas") + ` (${ejLista.length})`], ...Object.keys(conteo).sort().map(l => [l, `${l} (${conteo[l]})`])]
           .map(([k, l]) => `<button class="filter ${ejLeng === k ? "active" : ""}" data-ejidioma="${escaparHtml(k)}">${escaparHtml(l)}</button>`).join("");
         $$("[data-ejidioma]").forEach(b => b.onclick = () => { ejLeng = b.dataset.ejidioma; dibujarLista(); });
-        const lista = ejLista.filter(x => ejLeng === "todas" || comoLista(x.lenguajes).includes(ejLeng));
+        let lista = ejLista.filter(x => ejLeng === "todas" || comoLista(x.lenguajes).includes(ejLeng));
+        if (ejIa) lista = [...ejIa.motivos.keys()].map(id => lista.find(x => x.id === id)).filter(Boolean);   // en el orden de la IA
         cuadricula.innerHTML = lista.map(x => `<button class="problem-card" data-ej="${x.id}"><div>${comoLista(x.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
             <h2 style="font-size:18px;margin:10px 0 6px">${escaparHtml(x.titulo)}</h2><p class="muted" style="font-size:14px;line-height:1.5;margin:0 0 8px">${escaparHtml(x.resumen || "")}</p>
+            ${ejIa && ejIa.motivos.get(x.id) ? `<ul class="ej-ia-motivos">${ejIa.motivos.get(x.id).map(m => `<li>✨ ${escaparHtml(m)}</li>`).join("")}</ul>` : ""}
             <div>${comoLista(x.etiquetas).slice(0, 6).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}</div></button>`).join("")
           || `<div class="card" style="grid-column:1/-1"><h2>${ejBusqueda ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${ejBusqueda ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um projeto com \"+ Novo projeto\".")}</p></div>`;
         $$("[data-ej]").forEach(b => b.onclick = () => { ejSel = +b.dataset.ej; ejPestana = "explicacion"; ejArch = null; ejModo = null; mostrarEjercicios(); scrollTo(0, 0); });
