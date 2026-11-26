@@ -3283,6 +3283,7 @@ json.dumps(_resultado)
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${t("💾 Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
+              <button class="btn small ghost" id="ideNuevaCarpeta">${t("+ Pasta")}</button>
               <button class="btn small ghost" id="ideSubir" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📄 Abrir arquivos")}</button><input type="file" id="ideSubirInput" multiple hidden>
               <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📁 Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
@@ -3402,6 +3403,7 @@ json.dumps(_resultado)
         $("#ideSalida").onclick = () => { const c = $(".ide-terminal-entrada"); if (c && (!getSelection() || getSelection().isCollapsed)) c.focus(); };
         $("#ideGuardar").onclick = guardarIde;
         $("#ideNuevo").onclick = nuevoArchivoIde;
+        $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideSubirCarpeta").onclick = () => $("#ideSubirCarpetaInput").click();
@@ -3455,13 +3457,14 @@ json.dumps(_resultado)
         for (const a of archivosFiltradosIde()) {
           const partes = a.ruta.split("/"); let nodo = arbol;
           partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || {}; nodo = nodo[p + "/"]; });
+          if (partes[partes.length - 1] === ".gitkeep") continue;   // solo mantiene la carpeta vacía: no se muestra
           nodo[partes[partes.length - 1]] = a.ruta;
         }
         const html = (nodo, nivel, prefijo) => Object.keys(nodo).sort((x, y) => (y.endsWith("/") - x.endsWith("/")) || x.localeCompare(y)).map(k => {
           if (k.endsWith("/")) {
             const carpeta = prefijo + k.slice(0, -1), c = escaparHtml(carpeta);
             return `<details ${filtrando || !ide.cerradas.has(carpeta) ? "open" : ""} style="--n:${nivel}" data-carpeta="${c}"><summary draggable="true" title="${c}"><span class="ide-carpeta-icono" aria-hidden="true"></span><span class="ide-carpeta-nombre">📁 ${resaltarIde(k.slice(0, -1))}</span>
-              <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">✎</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">🗑</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
+              <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-sub="${c}" title="${t("Nova pasta dentro desta")}" aria-label="${t("Nova pasta dentro desta")}">📁</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">✎</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">🗑</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
           }
           const r = nodo[k];
           return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
@@ -3473,6 +3476,7 @@ json.dumps(_resultado)
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
         const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
         el.querySelectorAll("[data-carp-nuevo]").forEach(boton(b => nuevoArchivoIde(b.dataset.carpNuevo)));
+        el.querySelectorAll("[data-carp-sub]").forEach(boton(b => nuevaCarpetaIde(b.dataset.carpSub)));
         el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
         el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
         el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando) return; d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); });
@@ -3581,6 +3585,17 @@ json.dumps(_resultado)
         ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
         if (carpeta) ide.cerradas && ide.cerradas.delete(carpeta);
         ide.sucios.add(ruta); abrirArchivoIde(ruta); estadoIde();
+      }
+      // carpeta nueva (también vacía): la guarda un archivo oculto ".gitkeep", como se hace en Git
+      async function nuevaCarpetaIde(dentro = "") {
+        const est = ide; if (!est) return;
+        const nombre = ((await pedirTextoIde(t("Nome da nova pasta (pode usar pasta/subpasta):"), (dentro ? dentro + "/" : "") + "nueva-carpeta")) || "").trim().replace(/\/+$/, "");
+        if (!nombre || ide !== est) return;
+        if (!rutaValida(nombre + "/.gitkeep") || est.archivos.some(a => a.ruta === nombre || a.ruta.startsWith(nombre + "/"))) { estadoIde(t("Nome inválido ou já existe.")); return; }
+        est.archivos.push({ ruta: nombre + "/.gitkeep", lenguaje: "texto", contenido: "" });
+        est.sucios.add(nombre + "/.gitkeep");
+        if (est.cerradas) nombre.split("/").forEach((_, i, ps) => est.cerradas.delete(ps.slice(0, i + 1).join("/")));   // abre el camino hasta ella
+        pintarArbolIde(); estadoIde(t("Pasta \"{nome}\" criada. Use + nela para criar arquivos.", { nome: nombre }));
       }
       // cambia la ruta de un archivo (renombrar o mover); devuelve false si el nombre no vale o ya existe
       function cambiarRutaIde(ruta, nueva, repintar = true) {

@@ -658,5 +658,9 @@ window.INTERFAZ_ES = {
  "🔎 Busca avançada": "🔎 Búsqueda avanzada",
  "Criar arquivos": "Crear archivos",
  "⚡ Autocompletar: ligado": "⚡ Autocompletar: activado",
- "Instalar app": "Instalar app"
+ "Instalar app": "Instalar app",
+ "+ Pasta": "+ Carpeta",
+ "Nova pasta dentro desta": "Nueva carpeta dentro de esta",
+ "Nome da nova pasta (pode usar pasta/subpasta):": "Nombre de la nueva carpeta (puedes usar carpeta/subcarpeta):",
+ "Pasta \"{nome}\" criada. Use + nela para criar arquivos.": "Carpeta \"{nome}\" creada. Usa + en ella para crear archivos."
 };
