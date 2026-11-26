@@ -158,6 +158,10 @@
     .ide { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--surface); }
     .ide-barra { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px; border-bottom:1px solid var(--line); background:var(--surface-2); }
     .ide-barra .btn.small { margin-top:0; }
+    .ide-menu { position:relative; display:inline-flex; }
+    .ide-menu-lista { position:absolute; top:calc(100% + 4px); left:0; z-index:60; display:flex; flex-direction:column; gap:2px; min-width:250px; padding:6px; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--sombra-elevada, 0 10px 30px #0006); }
+    .ide-menu-lista[hidden] { display:none; }
+    .ide-menu-lista .btn.small { width:100%; justify-content:flex-start; text-align:left; white-space:nowrap; }
     .ide-estado { font-size:12px; margin-left:auto; }
     .ide-cuerpo { display:grid; grid-template-columns:minmax(170px,240px) minmax(0,1fr); min-height:460px; }
     .ide-lateral { border-right:1px solid var(--line); background:var(--bg); overflow:auto; max-height:560px; }
@@ -3287,9 +3291,15 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideSubir" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📄 Abrir arquivos")}</button><input type="file" id="ideSubirInput" multiple hidden>
               <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📁 Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
-              <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
-              <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("💬 Assistente")}</button>
-              <button class="btn small ghost" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Ida e volta")}</button>
+              <div class="ide-menu" id="ideMenuAsistente">
+                <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false">${t("💬 Assistente")} ▾</button>
+                <div class="ide-menu-lista" id="ideMenuAsistenteLista" role="menu" hidden>
+                  <button class="btn small ghost" role="menuitem" id="ideAbrirChat" aria-pressed="false">${t("💬 Conversar com o assistente")}</button>
+                  <button class="btn small ghost" role="menuitem" id="ideAutoIA" title="${t("Sugestões enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
+                  <button class="btn small ghost" role="menuitem" id="ideMenuBusca" title="Ctrl+Enter">${t("🔎 Busca avançada no projeto")}</button>
+                  <button class="btn small ghost" role="menuitem" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Ida e volta")}</button>
+                </div>
+              </div>
               <button class="btn small ghost" id="idePantalla" aria-pressed="false" title="Esc">${t("⛶ Tela cheia")}</button>
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
@@ -3404,6 +3414,7 @@ json.dumps(_resultado)
         $("#ideGuardar").onclick = guardarIde;
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
+        conectarMenuAsistenteIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideSubirCarpeta").onclick = () => $("#ideSubirCarpetaInput").click();
@@ -3585,6 +3596,23 @@ json.dumps(_resultado)
         ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
         if (carpeta) ide.cerradas && ide.cerradas.delete(carpeta);
         ide.sucios.add(ruta); abrirArchivoIde(ruta); estadoIde();
+      }
+      // menú "Assistente": junta el chat, el autocompletar, la búsqueda avanzada y la ida y vuelta en un solo botón
+      document.addEventListener("click", ev => {   // clic fuera del menú: se cierra (un solo oyente para todo el sitio)
+        const lista = $("#ideMenuAsistenteLista");
+        if (lista && !lista.hidden && !ev.target.closest("#ideMenuAsistente")) { lista.hidden = true; $("#ideMenuAsistenteBtn").setAttribute("aria-expanded", "false"); }
+      });
+      function conectarMenuAsistenteIde() {
+        const boton = $("#ideMenuAsistenteBtn"), lista = $("#ideMenuAsistenteLista");
+        const cerrar = () => { lista.hidden = true; boton.setAttribute("aria-expanded", "false"); };
+        boton.onclick = ev => { ev.stopPropagation(); lista.hidden = !lista.hidden; boton.setAttribute("aria-expanded", String(!lista.hidden)); if (!lista.hidden) lista.querySelector("button").focus(); };
+        lista.addEventListener("click", ev => { if (ev.target.closest("button")) setTimeout(cerrar, 0); });   // primero corre la acción del botón
+        lista.addEventListener("keydown", ev => {
+          const items = [...lista.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+          if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cerrar(); boton.focus(); }
+          else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+        });
+        $("#ideMenuBusca").onclick = () => { enfocarFiltroIde(); estadoIde(t("Escreva com as suas palavras o que procura e aperte Ctrl+Enter.")); };
       }
       // carpeta nueva (también vacía): la guarda un archivo oculto ".gitkeep", como se hace en Git
       async function nuevaCarpetaIde(dentro = "") {

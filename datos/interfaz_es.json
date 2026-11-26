@@ -662,5 +662,8 @@
  "+ Pasta": "+ Carpeta",
  "Nova pasta dentro desta": "Nueva carpeta dentro de esta",
  "Nome da nova pasta (pode usar pasta/subpasta):": "Nombre de la nueva carpeta (puedes usar carpeta/subcarpeta):",
- "Pasta \"{nome}\" criada. Use + nela para criar arquivos.": "Carpeta \"{nome}\" creada. Usa + en ella para crear archivos."
+ "Pasta \"{nome}\" criada. Use + nela para criar arquivos.": "Carpeta \"{nome}\" creada. Usa + en ella para crear archivos.",
+ "💬 Conversar com o assistente": "💬 Hablar con el asistente",
+ "🔎 Busca avançada no projeto": "🔎 Búsqueda avanzada en el proyecto",
+ "Escreva com as suas palavras o que procura e aperte Ctrl+Enter.": "Escribe con tus palabras lo que buscas y pulsa Ctrl+Enter."
 }

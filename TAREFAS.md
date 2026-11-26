@@ -51,3 +51,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Botões e textos sem "IA" nem "gerador" (Assistente, Autocompletar, Busca avançada, Ida e volta, Entrevistador, Explicação automática) — Claude fez e conferiu nos dois idiomas
 - [x] Codestudio instalável como app (PWA): manifesto, ícones PNG da logo, service worker com página sem conexão e botão Instalar app — Claude fez; testado manifesto/ícones e a lógica do service worker (o painel do navegador daqui não roda service workers)
 - [x] Botão + Pasta no editor (e 📁 em cada pasta para subpasta); pasta vazia guardada com .gitkeep oculto — Claude fez e testou
+- [x] Menu 💬 Assistente ▾ no editor juntando conversa, autocompletar, busca avançada e ida e volta — Claude fez e testou
