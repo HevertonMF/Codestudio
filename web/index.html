@@ -2521,10 +2521,10 @@ json.dumps(_resultado)
           <div class="entrada-pitch">
             <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 21 12 31l10 10m20-20 10 10-10 10M28 43h8"/></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
             <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
-            <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador com IA e a sua biblioteca de projetos.")}</p>
+            <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador e a sua biblioteca de projetos.")}</p>
             <ul>
               <li><span class="ico">⌘</span><span><b>${t("52 problemas")}</b> · ${t("com testes visíveis e ocultos, como numa prova real.")}</span></li>
-              <li><span class="ico">🎤</span><span><b>${t("Entrevistador IA")}</b> · ${t("pergunta, aprofunda e dá feedback com nota.")}</span></li>
+              <li><span class="ico">🎤</span><span><b>${t("Entrevistador")}</b> · ${t("pergunta, aprofunda e dá feedback com nota.")}</span></li>
               <li><span class="ico">❏</span><span><b>${t("Meus projetos")}</b> · ${t("seus projetos de aula com código, explicação e testes para reaproveitar.")}</span></li>
             </ul>
           </div>
@@ -2728,7 +2728,7 @@ json.dumps(_resultado)
           <div class="topline" style="margin:16px 0"><div><span class="pill ${claseNivel(p.nivel)}">${t(p.nivel)}</span><h1 style="margin:8px 0">${escaparHtml(tx(p,"titulo"))}</h1></div><span class="timer" id="problemTimer" title="${t("Tempo neste problema")}">${formatoTiempo((Date.now()-iniciadoEn)/1000)}</span></div>
           <div class="problem-workspace">
             <article class="card statement"><h2>${t("Desafio")}</h2><p>${escaparHtml(tx(p,"enunciado"))}</p><h3>${t("Exemplo")}</h3><pre>${escaparHtml(p.nombre_funcion+"("+p.pruebas[0][0].map(formatear).join(", ")+")")}\n→ ${escaparHtml(formatear(p.pruebas[0][1]))}</pre><p class="muted" style="font-size:13px">${t("{v} testes visíveis",{v:p.pruebas.length})}${(p.ocultos||[]).length?t(" + {o} ocultos",{o:p.ocultos.length}):""} · ${t("{d} dicas disponíveis",{d:pistas.length})}</p><div id="hints"></div></article>
-            <article><div class="editor-wrap"><div class="barra-archivo"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6m-10 4-2 2 2 2m4-4 2 2-2 2"/></svg> ${t("solucao.py")} <span>Python</span></div><textarea id="code" aria-label="${t("Editor de código")}">${escaparHtml(guardado)}</textarea></div><div class="actions"><button class="btn primary" id="runBtn">${t("▶ Executar testes")} <small>(Ctrl+Enter)</small></button><button class="btn" id="hintBtn">${t("💡 Dica")}</button><button class="btn" id="solutionBtn">${t("Ver solução")}</button><button class="btn ghost" id="restoreBtn">${t("Restaurar código")}</button><button class="btn" id="iaBtn">🎤 ${t("Entrevistador IA")}</button></div><div id="runStatus" class="muted" aria-live="polite"></div></article>
+            <article><div class="editor-wrap"><div class="barra-archivo"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6m-10 4-2 2 2 2m4-4 2 2-2 2"/></svg> ${t("solucao.py")} <span>Python</span></div><textarea id="code" aria-label="${t("Editor de código")}">${escaparHtml(guardado)}</textarea></div><div class="actions"><button class="btn primary" id="runBtn">${t("▶ Executar testes")} <small>(Ctrl+Enter)</small></button><button class="btn" id="hintBtn">${t("💡 Dica")}</button><button class="btn" id="solutionBtn">${t("Ver solução")}</button><button class="btn ghost" id="restoreBtn">${t("Restaurar código")}</button><button class="btn" id="iaBtn">🎤 ${t("Entrevistador")}</button></div><div id="runStatus" class="muted" aria-live="polite"></div></article>
           </div><div id="iaBox" class="ia-box"></div><div id="results" class="results" aria-live="polite"></div>`;
         const ed = CodeMirror.fromTextArea(h("#code"), { mode:"python", theme:"dracula", lineNumbers:true, indentUnit:4, indentWithTabs:false, matchBrackets:true,
           extraKeys:{"Tab":cm=>cm.somethingSelected()?cm.indentSelection("add"):cm.replaceSelection("    ","end"),"Shift-Tab":cm=>cm.indentSelection("subtract"),"Ctrl-Enter":()=>ejecutarPruebas(p),"Cmd-Enter":()=>ejecutarPruebas(p)} });
@@ -2935,7 +2935,7 @@ json.dumps(_resultado)
         if (caja.dataset.abierto) { caja.innerHTML = ""; delete caja.dataset.abierto; return; }
         caja.dataset.abierto = "1";
         const msgs = [];
-        caja.innerHTML = `<div class="card"><div class="between"><h2>🎤 ${t("Entrevistador IA")}</h2><span class="muted" style="font-size:13px">${t("Groq · respostas geradas por IA, podem errar")}</span></div>
+        caja.innerHTML = `<div class="card"><div class="between"><h2>🎤 ${t("Entrevistador")}</h2><span class="muted" style="font-size:13px">${t("Respostas automáticas, podem errar")}</span></div>
           <div class="chat" aria-live="polite"></div>
           <div class="chat-form"><textarea class="answer" rows="2" aria-label="${t("Sua resposta ao entrevistador")}" placeholder="${t("Responda como numa entrevista real... (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn primary" data-enviar>${t("Enviar")}</button></div>
           <div class="actions"><button class="btn ghost" data-fin>${t("Encerrar e ver feedback")}</button></div></div>`;
@@ -2944,7 +2944,7 @@ json.dumps(_resultado)
         const add = (quien, txt) => { const d = document.createElement("div"); d.className = "msg " + quien; pintar(d, txt); chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d; };
         const errores = {
           limite: "Muitas mensagens seguidas. Espere um minuto e tente de novo.",
-          limite_groq: "A cota gratuita da IA acabou por agora. Tente mais tarde.",
+          limite_groq: "A cota gratuita acabou por agora. Tente mais tarde.",
           sin_clave: "A chave da Groq ainda não foi configurada no Cloudflare.",
         };
         async function enviar(texto) {
@@ -2963,8 +2963,8 @@ json.dumps(_resultado)
           else {
             espera.classList.add("error");
             espera.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
-              ? t("O entrevistador IA só funciona na versão publicada (Cloudflare); rodando no computador com abrir_web.py ele não responde.")
-              : t(errores[d.error] || "A IA não respondeu. Tente de novo.");
+              ? t("O entrevistador só funciona na versão publicada (Cloudflare); rodando no computador com abrir_web.py ele não responde.")
+              : t(errores[d.error] || "Sem resposta agora. Tente de novo.");
             if (texto) { msgs.pop(); areaTexto.value = texto; }
           }
           chat.scrollTop = chat.scrollHeight;
@@ -3003,7 +3003,7 @@ json.dumps(_resultado)
           <div class="topline" style="margin:16px 0"><div><span class="pill">${escaparHtml(tx(q,"categoria"))}</span><h1 style="margin:8px 0">${escaparHtml(tx(q,"pregunta"))}</h1><p class="muted">🎯 ${escaparHtml(tx(q,"que_evaluan"))}</p></div><span class="timer" id="softClock" title="${t("Tempo falando")}">${formatoTiempo((Date.now()-inicio)/1000)}</span></div>
           <div class="problem-workspace">
             <article class="card"><h2>${t("Sua resposta")}</h2><p class="muted">${t("Fale em voz alta como se fosse a entrevista (o ideal é 1 a 2 minutos) ou anote os pontos principais aqui. Fica salvo neste navegador.")}</p><textarea class="answer" id="softAnswer" aria-label="${t("Sua resposta")}" placeholder="${q.star?t("Situação: ...&#10;Tarefa: ...&#10;Ação: ...&#10;Resultado: ..."):t("Seus pontos principais...")}">${escaparHtml(st.respuesta)}</textarea>
-              <div class="actions"><button class="btn primary" id="softReveal">${t("Ver resposta modelo")}</button><button class="btn" id="softDone">${practicadaTxt()}</button><button class="btn ghost" id="softNext">${t("Próxima pergunta →")}</button><button class="btn" id="softIa">🎤 ${t("Treinar com o entrevistador IA")}</button></div></article>
+              <div class="actions"><button class="btn primary" id="softReveal">${t("Ver resposta modelo")}</button><button class="btn" id="softDone">${practicadaTxt()}</button><button class="btn ghost" id="softNext">${t("Próxima pergunta →")}</button><button class="btn" id="softIa">🎤 ${t("Treinar com o entrevistador")}</button></div></article>
             <article class="card" id="softModel"><h2>${t("Dicas")}</h2><ul class="tips">${pistas.map(d=>`<li>${escaparHtml(d)}</li>`).join("")}</ul><p class="muted" style="font-size:13px">${t("A resposta modelo aparece quando você clicar em \"Ver resposta modelo\". Tente responder antes de olhar: é assim que a resposta fica sua.")}</p></article>
           </div><div id="softIaBox" class="ia-box"></div>`;
         temporizadorHab=setInterval(()=>{const elemento=$("#softClock");if(elemento)elemento.textContent=formatoTiempo((Date.now()-inicio)/1000);else clearInterval(temporizadorHab)},1000);
@@ -3281,9 +3281,9 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideSubir" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📄 Abrir arquivos")}</button><input type="file" id="ideSubirInput" multiple hidden>
               <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📁 Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
-              <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões da IA enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
-              <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("🤖 Assistente IA")}</button>
-              <button class="btn small ghost" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Gerar ida e volta")}</button>
+              <button class="btn small ghost" id="ideAutoIA" title="${t("Sugestões enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
+              <button class="btn small ghost" id="ideAbrirChat" aria-pressed="false">${t("💬 Assistente")}</button>
+              <button class="btn small ghost" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Ida e volta")}</button>
               <button class="btn small ghost" id="idePantalla" aria-pressed="false" title="Esc">${t("⛶ Tela cheia")}</button>
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
@@ -3297,7 +3297,7 @@ json.dumps(_resultado)
                 <div class="ide-biblio">
                   <div class="ide-busqueda-titulo">${t("📚 Meus projetos")}</div>
                   <div class="ide-buscador ide-buscador-biblio"><input class="ide-filtro" id="ideBiblioTexto" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar código nos meus projetos…")}" aria-label="${t("Buscar código nos meus projetos…")}"></div>
-                  <button class="ide-ia-busqueda-boton" id="ideBiblioIa" title="Ctrl+Enter" hidden>${t("✨ Perguntar à IA nos meus projetos")}</button>
+                  <button class="ide-ia-busqueda-boton" id="ideBiblioIa" title="Ctrl+Enter" hidden>${t("🔎 Busca avançada nos meus projetos")}</button>
                   <div id="ideBiblioRes" aria-live="polite"></div>
                 </div>
               </details>
@@ -4157,7 +4157,7 @@ json.dumps(_resultado)
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
         ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear o arquivo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
-        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão da IA"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
+        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
@@ -4534,11 +4534,11 @@ json.dumps(_resultado)
         const caja = $("#ideBiblioRes"), est = ide; if (!caja || !est) return;
         const id = ++busquedaBiblio; q = String(q || "").trim(); est.biblioQ = q;
         if (q.length < 3) return;
-        if (!cuenta) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Entre na sua conta para buscar com IA.")}</p>`; return; }
-        caja.innerHTML = `<p class="muted ide-biblio-nota">${t("✨ Procurando com IA…")}</p>`;
+        if (!cuenta) { caja.innerHTML = `<p class="muted ide-biblio-nota">${t("Entre na sua conta para usar a busca avançada.")}</p>`; return; }
+        caja.innerHTML = `<p class="muted ide-biblio-nota">${t("🔎 Buscando…")}</p>`;
         let r;
         try { r = await api("/api/buscar-proyectos", { method: "POST", body: JSON.stringify({ pregunta: q, idioma: idiomaActual, excluir: est.ej.id }) }); }
-        catch (err) { if (id === busquedaBiblio && ide === est) caja.innerHTML = `<p class="muted ide-biblio-nota">${escaparHtml(err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err))}</p>`; return; }
+        catch (err) { if (id === busquedaBiblio && ide === est) caja.innerHTML = `<p class="muted ide-biblio-nota">${escaparHtml(err.error === "formato" || err.error === "groq" || err.error === "red" ? t("Sem resposta agora. Tente de novo em alguns segundos.") : errorApi(err))}</p>`; return; }
         const grupos = new Map();
         for (const x of r.resultados || []) {
           if (!grupos.has(x.id)) {
@@ -4547,7 +4547,7 @@ json.dumps(_resultado)
             grupos.set(x.id, { e, lineas: [] });
           }
           const g = grupos.get(x.id), a = comoLista(g.e.archivos).find(y => y.ruta === x.ruta);
-          if (a && rutaValida(a.ruta)) g.lineas.push({ ruta: a.ruta, n: lineaConPalabrasIde(a, q), texto: "✨ " + x.motivo, binario: !!a.binario });
+          if (a && rutaValida(a.ruta)) g.lineas.push({ ruta: a.ruta, n: lineaConPalabrasIde(a, q), texto: "🔎 " + x.motivo, binario: !!a.binario });
         }
         if (id !== busquedaBiblio || ide !== est) return;
         est.biblio = [...grupos.values()]; pintarBibliotecaIde();
@@ -4987,7 +4987,7 @@ json.dumps(_resultado)
         ).join("");
         if (tieneClaveCompuesta(tablas)) {
           const aviso = document.createElement("div");
-          aviso.textContent = t("O gerador aceita chaves primárias de uma coluna.");
+          aviso.textContent = t("Só são aceitas chaves primárias de uma coluna.");
           caja.append(aviso);
         }
       }
@@ -5033,8 +5033,8 @@ json.dumps(_resultado)
       }
       const htmlGeneradorIde = () => `<dialog class="ide-generador" id="ideGenerador" aria-labelledby="ideGenTituloDlg">
           <form method="dialog" class="ide-gen-form">
-            <h3 id="ideGenTituloDlg">${t("🧩 Gerar ida e volta (Flask + SQLite)")}</h3>
-            <p class="muted">${t("Cole comandos CREATE TABLE ou leia um banco do projeto. O gerador aceita várias tabelas e chaves estrangeiras.")}</p>
+            <h3 id="ideGenTituloDlg">${t("🧩 Ida e volta (Flask + SQLite)")}</h3>
+            <p class="muted">${t("Cole comandos CREATE TABLE ou leia um banco do projeto. Aceita várias tabelas e chaves estrangeiras.")}</p>
             <label>${t("Título do projeto")}<input id="ideGenTitulo" autocomplete="off"></label>
             <label>${t("Ler estrutura de um banco do projeto")}<select id="ideGenDesdeBd"></select></label>
             <label>CREATE TABLE<textarea id="ideGenSql" rows="8" spellcheck="false" placeholder='CREATE TABLE "libros" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "titulo" TEXT, "autor" TEXT, "precio" REAL);'></textarea></label>
@@ -5044,9 +5044,9 @@ json.dumps(_resultado)
               <label>${t("Modelo do Ollama")}<input id="ideGenModelo" value="qwen2.5-coder:7b" autocomplete="off"></label>
             </div>
             <label id="ideGenPrincipalCaja" hidden>${t("Tabela principal (listagem e formulário)")}<select id="ideGenPrincipal"></select></label>
-            <label class="ide-gen-casilla"><input type="checkbox" id="ideGenIA" checked> ${t("Incluir o consultor com IA local (pergunta → SQL → resultado)")}</label>
+            <label class="ide-gen-casilla"><input type="checkbox" id="ideGenIA" checked> ${t("Incluir o consultor local com Ollama (pergunta → SQL → resultado)")}</label>
             <label class="ide-gen-casilla"><input type="checkbox" id="ideGenCrud"> ${t("Incluir também editar e apagar registros")}</label>
-            <div class="ide-gen-botones"><button class="btn small ghost" value="cancelar">${t("Cancelar")}</button><button class="btn small primary" id="ideGenOk" type="button">${t("Gerar arquivos")}</button></div>
+            <div class="ide-gen-botones"><button class="btn small ghost" value="cancelar">${t("Cancelar")}</button><button class="btn small primary" id="ideGenOk" type="button">${t("Criar arquivos")}</button></div>
           </form>
         </dialog>`;
       function conectarGeneradorIde() {
@@ -5072,8 +5072,8 @@ json.dumps(_resultado)
           flaskapp: ["app Flask mínimo", 'from flask import Flask, render_template, request\n\napp = Flask(__name__)\n\n\n@app.route("/")\ndef inicio():\n    return render_template("index.html")$0\n\n\nif __name__ == "__main__":\n    app.run(debug=True)'],
           ruta: ["rota GET", '@app.route("/$0")\ndef nombre():\n    return render_template("index.html")'],
           rutapost: ["rota POST (formulário)", '@app.route("/$0", methods=["POST"])\ndef recibir():\n    dato = request.form["campo"]\n    return render_template("confirmacion.html", dato=dato)'],
-          ollama: ["pedir à IA local", 'r = requests.post("http://localhost:11434/api/generate", json={\n    "model": "qwen2.5-coder:7b",\n    "prompt": $0pregunta,\n    "stream": False\n})\nrespuesta = r.json()["response"]'],
-          limpiarsql: ["limpar o SQL da IA", 'def limpiar_sql(texto):\n    """Quita fences markdown, la palabra \'sql\' suelta y espacios sobrantes."""\n    texto = (texto or "").strip()\n    bloque = re.search(r"```(?:sql)?\\s*(.*?)```", texto, re.DOTALL | re.IGNORECASE)\n    if bloque:\n        texto = bloque.group(1)\n    texto = texto.replace("`", "").strip()\n    texto = re.sub(r"^sql\\b\\s*", "", texto, flags=re.IGNORECASE)\n    return texto.strip()$0'],
+          ollama: ["pedir ao Ollama", 'r = requests.post("http://localhost:11434/api/generate", json={\n    "model": "qwen2.5-coder:7b",\n    "prompt": $0pregunta,\n    "stream": False\n})\nrespuesta = r.json()["response"]'],
+          limpiarsql: ["limpar o SQL da resposta", 'def limpiar_sql(texto):\n    """Quita fences markdown, la palabra \'sql\' suelta y espacios sobrantes."""\n    texto = (texto or "").strip()\n    bloque = re.search(r"```(?:sql)?\\s*(.*?)```", texto, re.DOTALL | re.IGNORECASE)\n    if bloque:\n        texto = bloque.group(1)\n    texto = texto.replace("`", "").strip()\n    texto = re.sub(r"^sql\\b\\s*", "", texto, flags=re.IGNORECASE)\n    return texto.strip()$0'],
           bucle: ["laço com input e sair", 'while True:\n    texto = input("Dime qué quieres (o \'salir\'): ")\n    if texto.lower() == "salir":\n        break\n    $0'],
           leerjson: ["ler JSON", 'with open("datos.json", encoding="utf-8") as archivo:\n    datos = json.load(archivo)$0'],
           guardarjson: ["gravar JSON", 'with open("datos.json", "w", encoding="utf-8") as archivo:\n    json.dump(datos, archivo, ensure_ascii=False, indent=4)$0'],
@@ -5279,13 +5279,13 @@ json.dumps(_resultado)
         if (pregunta.length < 3) return "";
         const b = ide.busquedaIa && ide.busquedaIa.pregunta === pregunta ? ide.busquedaIa : null;
         let cuerpo = "";
-        if (b && b.cargando) cuerpo = `<p class="ide-ia-busqueda-nota">${t("✨ Procurando com IA…")}</p>`;
+        if (b && b.cargando) cuerpo = `<p class="ide-ia-busqueda-nota">${t("🔎 Buscando…")}</p>`;
         else if (b && b.error) cuerpo = `<p class="ide-ia-busqueda-nota">${escaparHtml(b.error)}</p>`;
         else if (b) cuerpo = b.resultados.length ? b.resultados.map((r, i) =>
-            `<button class="ide-resultado" data-res-ia="${i}" title="${escaparHtml(r.ruta)}:${r.linea}"><span class="ide-resultado-ruta">✨ ${escaparHtml(r.ruta.split("/").pop())}:${r.linea}</span> <span class="ide-resultado-texto">${escaparHtml(r.motivo)}</span></button>`).join("")
-          : `<p class="ide-ia-busqueda-nota">${t("A IA não achou nada sobre isso no projeto.")}</p>`;
-        return `<div class="ide-ia-busqueda">${b && !b.error ? `<div class="ide-busqueda-titulo">${t("Com IA: {n} resultado(s)", { n: b.cargando ? "…" : b.resultados.length })}</div>`
-          : `<button class="ide-ia-busqueda-boton" id="ideBuscarIa" title="Ctrl+Enter">${t("✨ Perguntar à IA: \"{texto}\"", { texto: pregunta.length > 40 ? pregunta.slice(0, 40) + "…" : pregunta })}</button>`}${cuerpo}</div>`;
+            `<button class="ide-resultado" data-res-ia="${i}" title="${escaparHtml(r.ruta)}:${r.linea}"><span class="ide-resultado-ruta">🔎 ${escaparHtml(r.ruta.split("/").pop())}:${r.linea}</span> <span class="ide-resultado-texto">${escaparHtml(r.motivo)}</span></button>`).join("")
+          : `<p class="ide-ia-busqueda-nota">${t("Nada encontrado sobre isso no projeto.")}</p>`;
+        return `<div class="ide-ia-busqueda">${b && !b.error ? `<div class="ide-busqueda-titulo">${t("Busca avançada: {n} resultado(s)", { n: b.cargando ? "…" : b.resultados.length })}</div>`
+          : `<button class="ide-ia-busqueda-boton" id="ideBuscarIa" title="Ctrl+Enter">${t("🔎 Busca avançada: \"{texto}\"", { texto: pregunta.length > 40 ? pregunta.slice(0, 40) + "…" : pregunta })}</button>`}${cuerpo}</div>`;
       }
       function conectarBusquedaIa(caja) {
         const boton = caja.querySelector("#ideBuscarIa"); if (boton) boton.onclick = () => buscarConIaIde();
@@ -5296,7 +5296,7 @@ json.dumps(_resultado)
         const est = ide, pregunta = (est.filtro || "").trim();
         if (pregunta.length < 3 || (est.busquedaIa && est.busquedaIa.pregunta === pregunta && est.busquedaIa.cargando)) return;
         const repintar = () => { if (ide === est && (est.filtro || "").trim() === pregunta) pintarBusquedaContenidoIde(); };
-        if (!cuenta) { est.busquedaIa = { pregunta, error: t("Entre na sua conta para buscar com IA.") }; repintar(); return; }
+        if (!cuenta) { est.busquedaIa = { pregunta, error: t("Entre na sua conta para usar a busca avançada.") }; repintar(); return; }
         est.busquedaIa = { pregunta, cargando: true, resultados: [] }; repintar();
         sincronizarDocs(est);
         // primero el archivo abierto y los que comparten palabras con la pregunta: la IA solo lee unos 26 mil caracteres
@@ -5309,7 +5309,7 @@ json.dumps(_resultado)
           const r = await api("/api/buscar", { method: "POST", body: JSON.stringify({ pregunta, idioma: idiomaActual, archivos: enviados }) });
           const resultados = (r.resultados || []).filter(x => est.archivos.some(a => a.ruta === x.ruta && !a.binario));
           est.busquedaIa = { pregunta, resultados };
-        } catch (err) { est.busquedaIa = { pregunta, error: err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err) }; }
+        } catch (err) { est.busquedaIa = { pregunta, error: err.error === "formato" || err.error === "groq" || err.error === "red" ? t("Sem resposta agora. Tente de novo em alguns segundos.") : errorApi(err) }; }
         repintar();
       }
       function resaltarFraseIde(texto, q) {
@@ -5458,8 +5458,8 @@ json.dumps(_resultado)
       async function pedirFantasma(cm, manual) {
         cancelarFantasma();
         if (!ide || ide.cm !== cm || cm.somethingSelected() || $("#ideEditor").hidden || cm.state.completionActive) return;
-        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar a IA.")); return; }
-        if (Date.now() < fantasma.pausaHasta) { if (manual) estadoIde(t("IA: limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
+        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar o assistente.")); return; }
+        if (Date.now() < fantasma.pausaHasta) { if (manual) estadoIde(t("Limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
         const doc = cm.getDoc(), cur = cm.getCursor(), resto = cm.getLine(cur.line).slice(cur.ch);
         if (!manual && !/^[\s)\]}"':;,]*$/.test(resto)) return;   // en mitad de una línea solo si lo que sigue son cierres
         const pos = doc.indexFromPos(cur), total = doc.getValue();
@@ -5474,7 +5474,7 @@ json.dumps(_resultado)
             const r = await fetch("/api/completar", { method: "POST", headers: { "content-type": "application/json" }, signal: control.signal,
               body: JSON.stringify({ ruta: ide.activo, lenguaje: LENGUAJE_POR_EXT[ext(ide.activo || "")] || "texto", prefijo, sufijo }) });
             if (r.status === 401) { fantasma.sinSesion = true; return; }
-            if (r.status === 429) { fantasma.pausaHasta = Date.now() + 60000; estadoIde(t("IA: limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
+            if (r.status === 429) { fantasma.pausaHasta = Date.now() + 60000; estadoIde(t("Limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
             if (!r.ok) return;
             texto = String((await r.json()).texto || "");
           } catch (_) { return; }
@@ -5494,7 +5494,7 @@ json.dumps(_resultado)
       }
       function pintarBotonAutoIA() {
         const b = $("#ideAutoIA"); if (!b) return;
-        b.textContent = autoIA ? t("✨ IA: ligada") : t("✨ IA: desligada");
+        b.textContent = autoIA ? t("⚡ Autocompletar: ligado") : t("⚡ Autocompletar: desligado");
         b.setAttribute("aria-pressed", String(autoIA));
       }
       function conectarFantasma(cm) {
@@ -5515,8 +5515,8 @@ json.dumps(_resultado)
         pruebas: ["Criar testes", "Escreva testes simples para este código."],
       };
       function htmlChatIde() {
-        return `<aside class="ide-chat" id="ideChat" hidden aria-label="${t("🤖 Assistente IA")}">
-            <div class="ide-chat-barra"><strong>${t("🤖 Assistente IA")}</strong><span class="muted" style="font-size:11px">${t("Groq · respostas geradas por IA, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
+        return `<aside class="ide-chat" id="ideChat" hidden aria-label="${t("💬 Assistente")}">
+            <div class="ide-chat-barra"><strong>${t("💬 Assistente")}</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
             <div class="ide-chat-acciones">${Object.entries(ACCIONES_IA).map(([k, [rotulo]]) => `<button data-ia-accion="${k}">${t(rotulo)}</button>`).join("")}</div>
             <div class="chat ide-chat-mensajes" id="ideChatMensajes" aria-live="polite"></div>
             <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
@@ -5582,7 +5582,7 @@ json.dumps(_resultado)
         const est = ide; if (!est || est.chatEnviando || !texto.trim()) return;
         est.chat = est.chat || [];
         if (!est.chatAbierto) alternarChatIde(true);
-        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar a IA.")); if (d) d.classList.add("error"); return; }
+        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar o assistente.")); if (d) d.classList.add("error"); return; }
         sincronizarDocs(est);
         const vacio = $(".ide-chat-vacio"); if (vacio) vacio.remove();
         est.chat.push({ role: "user", content: texto });
@@ -5603,11 +5603,11 @@ json.dumps(_resultado)
           est.chat.pop();
           if (ide === est && espera && espera.isConnected) {
             espera.classList.add("error");
-            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar a IA.")
-              : e.error === "limite_groq" ? t("A cota gratuita da IA acabou por agora. Tente mais tarde.")
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o assistente.")
+              : e.error === "limite_groq" ? t("A cota gratuita acabou por agora. Tente mais tarde.")
               : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
               : e.error === "sin_clave" ? t("A chave da Groq ainda não foi configurada no Cloudflare.")
-              : t("A IA não respondeu. Tente de novo.");
+              : t("Sem resposta agora. Tente de novo.");
             if ($("#ideChatTexto") && !$("#ideChatTexto").value) $("#ideChatTexto").value = texto;
           }
         } finally {
@@ -5900,7 +5900,7 @@ json.dumps(_resultado)
         if (ejSel) return mostrarEjDetalle(ejSel);
         anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus projetos")}</h1><p class="muted">${t("Seus projetos, incluindo os trabalhos de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
             <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo projeto")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
-          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"><button class="btn" id="ejBuscarIa" title="Ctrl+Enter">${t("✨ Buscar com IA")}</button></div>
+          <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"><button class="btn" id="ejBuscarIa" title="Ctrl+Enter">${t("🔎 Busca avançada")}</button></div>
           <div class="filters" id="ejFiltros" style="margin-top:0"></div>
           <div id="ejStatus" class="muted" aria-live="polite"></div>
           <div class="problem-list" id="ejCuadricula"></div>`;
@@ -5918,7 +5918,7 @@ json.dumps(_resultado)
       async function buscarProyectosIa() {
         const st = $("#ejStatus"), pregunta = ejBusqueda; if (!st) return;
         if (pregunta.length < 3) { st.textContent = t("Escreva no campo de busca o que você procura (ex.: login com senha)."); $("#ejBusqueda").focus(); return; }
-        st.textContent = t("✨ Procurando com IA…"); $("#ejBuscarIa").disabled = true;
+        st.textContent = t("🔎 Buscando…"); $("#ejBuscarIa").disabled = true;
         try {
           const r = await api("/api/buscar-proyectos", { method: "POST", body: JSON.stringify({ pregunta, idioma: idiomaActual }) });
           if (ejBusqueda !== pregunta) return;   // escribiste otra cosa mientras esperaba
@@ -5926,9 +5926,9 @@ json.dumps(_resultado)
           for (const x of r.resultados || []) { if (!motivos.has(x.id)) motivos.set(x.id, []); motivos.get(x.id).push(x.ruta.split("/").pop() + ": " + x.motivo); }
           ejLista = (await api("/api/ejercicios")).ejercicios;   // la lista entera: la IA encuentra también lo que no tiene la palabra exacta
           ejIa = { pregunta, motivos };
-          st.textContent = t("✨ A IA achou {n} projeto(s) para \"{texto}\". Mude a busca para voltar à lista normal.", { n: motivos.size, texto: pregunta });
+          st.textContent = t("🔎 {n} projeto(s) encontrado(s) para \"{texto}\". Mude a busca para voltar à lista normal.", { n: motivos.size, texto: pregunta });
           dibujarLista();
-        } catch (err) { st.textContent = err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não respondeu agora. Tente de novo em alguns segundos.") : errorApi(err); }
+        } catch (err) { st.textContent = err.error === "formato" || err.error === "groq" || err.error === "red" ? t("Sem resposta agora. Tente de novo em alguns segundos.") : errorApi(err); }
         finally { if ($("#ejBuscarIa")) $("#ejBuscarIa").disabled = false; }
       }
       async function cargarLista() {
@@ -5949,7 +5949,7 @@ json.dumps(_resultado)
         if (ejIa) lista = [...ejIa.motivos.keys()].map(id => lista.find(x => x.id === id)).filter(Boolean);   // en el orden de la IA
         cuadricula.innerHTML = lista.map(x => `<button class="problem-card" data-ej="${x.id}"><div>${comoLista(x.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
             <h2 style="font-size:18px;margin:10px 0 6px">${escaparHtml(x.titulo)}</h2><p class="muted" style="font-size:14px;line-height:1.5;margin:0 0 8px">${escaparHtml(x.resumen || "")}</p>
-            ${ejIa && ejIa.motivos.get(x.id) ? `<ul class="ej-ia-motivos">${ejIa.motivos.get(x.id).map(m => `<li>✨ ${escaparHtml(m)}</li>`).join("")}</ul>` : ""}
+            ${ejIa && ejIa.motivos.get(x.id) ? `<ul class="ej-ia-motivos">${ejIa.motivos.get(x.id).map(m => `<li>🔎 ${escaparHtml(m)}</li>`).join("")}</ul>` : ""}
             <div>${comoLista(x.etiquetas).slice(0, 6).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}</div></button>`).join("")
           || `<div class="card" style="grid-column:1/-1"><h2>${ejBusqueda ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${ejBusqueda ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um projeto com \"+ Novo projeto\".")}</p></div>`;
         $$("[data-ej]").forEach(b => b.onclick = () => { ejSel = +b.dataset.ej; ejPestana = "explicacion"; ejArch = null; ejModo = null; mostrarEjercicios(); scrollTo(0, 0); });
@@ -6022,9 +6022,9 @@ json.dumps(_resultado)
             return p;
           })
           .catch(err => {
-            fallosPresentacion.set(e.id, { cuando: Date.now(), texto: err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.")
+            fallosPresentacion.set(e.id, { cuando: Date.now(), texto: err.error === "grande" ? t("O código é grande demais para ler de uma vez.")
               : err.error === "limite" || err.error === "limite_groq" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
-              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não conseguiu escrever o texto agora. Tente de novo em alguns segundos.") : errorApi(err) });
+              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("Não deu para escrever o texto agora. Tente de novo em alguns segundos.") : errorApi(err) });
             return null;
           })
           .finally(() => { presentacionesEnCurso.delete(e.id); refrescarPresentacion(e.id); });
@@ -6044,13 +6044,13 @@ json.dumps(_resultado)
       function htmlPresentacion(e) {
         const p = e.presentacion, cargando = presentacionesEnCurso.has(e.id), fallo = fallosPresentacion.get(e.id), alDia = presentacionAlDia(e);
         const botones = p && p.introduccion ? `<button class="btn small" id="presCopiar">${t("📋 Copiar texto")}</button>` : "";
-        const regenerar = !cargando && cuenta ? `<button class="btn small ghost" id="presRegenerar">${t("↻ Gerar de novo")}</button>` : "";
+        const regenerar = !cargando && cuenta ? `<button class="btn small ghost" id="presRegenerar">${t("↻ Refazer")}</button>` : "";
         let nota;
         if (cargando) nota = p && p.introduccion ? t("✍️ Reescrevendo o texto com o código novo…") : t("✍️ Escrevendo a apresentação a partir do seu código… (uns 20 a 40 segundos)");
         else if (fallo) nota = `<span class="error-texto">${escaparHtml(fallo.texto)}</span>`;
-        else if (!cuenta) nota = t("Entre na sua conta para a IA escrever a apresentação.");
+        else if (!cuenta) nota = t("Entre na sua conta para escrever a apresentação automaticamente.");
         else if (p && p.introduccion && !alDia) nota = t("O código mudou depois deste texto; ele vai ser reescrito.");
-        else nota = t("Escrita pela IA a partir do seu código, em espanhol e na primeira pessoa, seguindo a rúbrica. Leia e ajuste com o que você realmente fez antes de entregar.");
+        else nota = t("Escrita automaticamente a partir do seu código, em espanhol e na primeira pessoa, seguindo a rúbrica. Leia e ajuste com o que você realmente fez antes de entregar.");
         const texto = p && p.introduccion ? TITULOS_PRESENTACION.map(([k, titulo]) => p[k]
           ? `<h3>${titulo}</h3>${String(p[k]).split(/\n\s*\n/).map(x => `<p>${escaparHtml(x.trim())}</p>`).join("")}` : "").join("") : "";
         return `<article class="card presentacion"><div class="between" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${t("Apresentação do projeto")}</h2><div style="display:flex;gap:8px">${botones}${regenerar}</div></div>
@@ -6195,7 +6195,7 @@ json.dumps(_resultado)
               </div>
             </div>
             <div class="card" style="margin-top:16px"><div class="between"><h2>${t("Arquivos")}</h2><button type="button" class="btn small" id="formularioArchNuevo">${t("+ Arquivo")}</button></div><div id="formularioArchivos"></div></div>
-            <div class="card" style="margin-top:16px"><div class="between"><h2>${t("Explicação")}</h2><button type="button" class="btn" id="formularioIA">${t("✨ Gerar explicação com IA")}</button></div>
+            <div class="card" style="margin-top:16px"><div class="between"><h2>${t("Explicação")}</h2><button type="button" class="btn" id="formularioIA">${t("✨ Explicação automática")}</button></div>
               <p class="muted" style="font-size:13px" id="formularioIAStatus" aria-live="polite"></p>
               <label class="campo">${t("Resumo")}<textarea name="resumen">${escaparHtml(b.resumen || "")}</textarea></label>
               <label class="campo">${t("O que faz")}<textarea name="que_hace">${escaparHtml(b.que_hace || "")}</textarea></label>
@@ -6226,11 +6226,11 @@ json.dumps(_resultado)
         $("#formularioArchNuevo").onclick = () => { d.archivos.push({ ruta: "novo.py", lenguaje: "", contenido: "" }); dibujarArchivos(); };
         const f = $("#ejForm");
         $("#formularioIA").onclick = async () => {
-          const st = $("#formularioIAStatus"), boton = $("#formularioIA"); boton.disabled = true; st.textContent = t("A IA está lendo o código…");
+          const st = $("#formularioIAStatus"), boton = $("#formularioIA"); boton.disabled = true; st.textContent = t("Lendo o código…");
           try {
             // a la IA solo van archivos de texto (un .db o una imagen no le dicen nada y pasan del límite del pedido): el principal y el código primero
             const paraIA = archivosParaIA(d.archivos, d.archivo_principal, 10000);
-            if (!paraIA.length) { st.textContent = t("Não há arquivos de código para a IA ler."); boton.disabled = false; return; }
+            if (!paraIA.length) { st.textContent = t("Não há arquivos de código para ler."); boton.disabled = false; return; }
             const r = await api("/api/explicar", { method: "POST", body: JSON.stringify({ titulo: f.titulo.value, archivos: paraIA }) });
             if (r.pt) d.pt = { ...d.pt, ...r.pt }; if (r.es) d.es = { ...d.es, ...r.es };
             if (comoLista(r.etiquetas).length && !f.etiquetas.value.trim()) f.etiquetas.value = r.etiquetas.join(", ");
@@ -6238,8 +6238,8 @@ json.dumps(_resultado)
             f.resumen.value = nuevoBloque.resumen || ""; f.que_hace.value = nuevoBloque.que_hace || ""; f.como_usar.value = lineas(nuevoBloque.como_usar); f.donde_usar.value = lineas(nuevoBloque.donde_usar); f.detalles.value = lineas(nuevoBloque.detalles);
             st.textContent = t("✓ Explicação gerada (português e espanhol). Revise antes de salvar.");
           } catch (err) {
-            st.textContent = err.error === "grande" ? t("O código é grande demais para a IA ler de uma vez.")
-              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("A IA não conseguiu gerar a explicação agora. Tente de novo em alguns segundos.") : errorApi(err);
+            st.textContent = err.error === "grande" ? t("O código é grande demais para ler de uma vez.")
+              : err.error === "formato" || err.error === "groq" || err.error === "red" ? t("Não deu para escrever a explicação agora. Tente de novo em alguns segundos.") : errorApi(err);
           }
           boton.disabled = false;
         };
