@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Codestudio",
+  "short_name": "Codestudio",
+  "description": "Plataforma de estudo, prática e edição de código: problemas, simulado, quiz e seus projetos com editor.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10111f",
+  "theme_color": "#5a40b8",
+  "categories": ["education", "developer"],
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512-mascara.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

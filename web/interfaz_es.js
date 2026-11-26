@@ -657,5 +657,6 @@ window.INTERFAZ_ES = {
  "↻ Refazer": "↻ Rehacer",
  "🔎 Busca avançada": "🔎 Búsqueda avanzada",
  "Criar arquivos": "Crear archivos",
- "⚡ Autocompletar: ligado": "⚡ Autocompletar: activado"
+ "⚡ Autocompletar: ligado": "⚡ Autocompletar: activado",
+ "Instalar app": "Instalar app"
 };

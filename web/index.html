@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Codestudio</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <!-- se puede instalar como app (PWA): ventana propia e icono en el menú del sistema -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#5a40b8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -906,6 +910,7 @@
         <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg></span><span data-i18n="Soft skills">Soft skills</span></button>
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
       </nav>
+      <button class="theme-btn lang-btn" id="instalarApp" hidden><span aria-hidden="true">⬇</span> <span class="lang-full" data-i18n="Instalar app">Instalar app</span><span class="lang-short">App</span></button>
       <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><span aria-hidden="true">🌐</span> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
       <button class="theme-btn cuenta-btn" id="cuentaBtn"><span aria-hidden="true">👤</span> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
     </aside>
@@ -6344,6 +6349,17 @@ json.dumps(_resultado)
         let cuadro=0;(function dibujar(){contexto2d.clearRect(0,0,c.width,c.height);trozos.forEach(b=>{b.x+=b.velX;b.y+=b.velY;b.velY+=.09;contexto2d.fillStyle=b.color;contexto2d.fillRect(b.x,b.y,b.r,b.r)});if(cuadro++<115)requestAnimationFrame(dibujar);else contexto2d.clearRect(0,0,c.width,c.height)})();
       }
       window.addEventListener("resize",()=>{const c=$("#confetti");c.width=innerWidth;c.height=innerHeight});
+      // ---- Instalar como app (PWA): el navegador avisa cuando se puede y el botón del menú abre su ventana de instalación ----
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+      let pedidoInstalar = null;
+      addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); pedidoInstalar = ev; $("#instalarApp").hidden = false; });
+      addEventListener("appinstalled", () => { pedidoInstalar = null; $("#instalarApp").hidden = true; });
+      $("#instalarApp").onclick = async () => {
+        if (!pedidoInstalar) return;
+        pedidoInstalar.prompt();
+        try { await pedidoInstalar.userChoice; } catch (_) {}
+        pedidoInstalar = null; $("#instalarApp").hidden = true;
+      };
       if (!volverAlLugar(false)) mostrarInicio();
       iniciarCuenta();
     })();
