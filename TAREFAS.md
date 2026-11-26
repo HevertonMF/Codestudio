@@ -52,3 +52,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Codestudio instalável como app (PWA): manifesto, ícones PNG da logo, service worker com página sem conexão e botão Instalar app — Claude fez; testado manifesto/ícones e a lógica do service worker (o painel do navegador daqui não roda service workers)
 - [x] Botão + Pasta no editor (e 📁 em cada pasta para subpasta); pasta vazia guardada com .gitkeep oculto — Claude fez e testou
 - [x] Menu 💬 Assistente ▾ no editor juntando conversa, autocompletar, busca avançada e ida e volta — Claude fez e testou
+- [x] Assistente virou Codi: desenho do mascote pelo GPT (codi.svg e codi-pensando.svg), no menu, no chat (boas-vindas e ao lado das respostas, pensando enquanto responde) e no rodapé do editor (pensa durante o autocompletar) — Claude conferiu os SVG e integrou

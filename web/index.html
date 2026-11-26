@@ -383,6 +383,19 @@
     .ide-chat .chat { flex:1; margin:0; padding:8px; max-height:none; min-height:140px; }
     .ide-chat .msg { font-size:13px; max-width:100%; padding:8px 10px; }
     .ide-chat-vacio { font-size:13px; padding:4px; }
+    .codi-icone { width:18px; height:18px; vertical-align:-4px; flex:none; }
+    .codi-titulo { display:inline-flex; align-items:center; gap:6px; }
+    .codi-bienvenida { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
+    .codi-bienvenida img { animation:codi-flota 3s ease-in-out infinite; }
+    .codi-bienvenida p { margin:0; }
+    .ide-chat .msg.ia { position:relative; margin-left:28px; }
+    .ide-chat .msg.ia::before { content:""; position:absolute; left:-28px; top:2px; width:22px; height:22px; background:url(codi.svg) center/contain no-repeat; }
+    .ide-chat .msg.ia.pensando::before { background-image:url(codi-pensando.svg); animation:codi-flota 1s ease-in-out infinite; }
+    .ide-rodape .ide-codi { display:inline-flex; align-items:center; gap:4px; color:var(--primary-2); }
+    .ide-rodape .ide-codi img { width:16px; height:16px; }
+    .ide-rodape .ide-codi.pensando img { animation:codi-flota .8s ease-in-out infinite; }
+    @keyframes codi-flota { 50% { transform:translateY(-3px); } }
+    @media (prefers-reduced-motion: reduce) { .codi-bienvenida img, .ide-chat .msg.ia.pensando::before, .ide-rodape .ide-codi.pensando img { animation:none; } }
     .ide-chat-form { display:flex; gap:6px; align-items:flex-end; padding:8px; border-top:1px solid var(--line); }
     .ide-chat-form textarea { flex:1; min-width:0; min-height:44px; max-height:140px; resize:vertical; font:inherit; font-size:13px; line-height:1.4; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-chat-form .btn.small { margin-top:0; }
@@ -2970,7 +2983,7 @@ json.dumps(_resultado)
           boton.disabled = fin.disabled = false;
           if (r && r.ok && d.respuesta) { msgs.push({ role: "assistant", content: d.respuesta }); pintar(espera, d.respuesta); }
           else {
-            espera.classList.add("error");
+            espera.classList.add("error"); espera.classList.remove("pensando");
             espera.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
               ? t("O entrevistador só funciona na versão publicada (Cloudflare); rodando no computador com abrir_web.py ele não responde.")
               : t(errores[d.error] || "Sem resposta agora. Tente de novo.");
@@ -3292,9 +3305,9 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${t("📁 Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${t("⬇ Baixar projeto (.zip)")}</button>
               <div class="ide-menu" id="ideMenuAsistente">
-                <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false">${t("💬 Assistente")} ▾</button>
+                <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Codi ▾</button>
                 <div class="ide-menu-lista" id="ideMenuAsistenteLista" role="menu" hidden>
-                  <button class="btn small ghost" role="menuitem" id="ideAbrirChat" aria-pressed="false">${t("💬 Conversar com o assistente")}</button>
+                  <button class="btn small ghost" role="menuitem" id="ideAbrirChat" aria-pressed="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> ${t("Conversar com o Codi")}</button>
                   <button class="btn small ghost" role="menuitem" id="ideAutoIA" title="${t("Sugestões enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
                   <button class="btn small ghost" role="menuitem" id="ideMenuBusca" title="Ctrl+Enter">${t("🔎 Busca avançada no projeto")}</button>
                   <button class="btn small ghost" role="menuitem" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${t("🧩 Ida e volta")}</button>
@@ -3331,6 +3344,7 @@ json.dumps(_resultado)
                   </div>
                 </div>
                 <div class="ide-rodape" id="ideRodape">
+                  <button id="ideCodi" class="ide-codi" title="${t("Codi: abrir a conversa")}" aria-label="${t("Codi: abrir a conversa")}"><img src="codi.svg" alt="" width="16" height="16"> Codi</button>
                   <button id="ideProblemas" title="${t("Problemas no projeto: clique para ver a lista (F8: próximo neste arquivo)")}"></button>
                   <span class="ide-rodape-msg" id="ideProblemaMsg"></span>
                   <button id="ideIrLinea" title="${t("Ir para a linha")} (Ctrl+G)"></button>
@@ -3414,6 +3428,7 @@ json.dumps(_resultado)
         $("#ideGuardar").onclick = guardarIde;
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
+        $("#ideCodi").onclick = () => alternarChatIde();
         conectarMenuAsistenteIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
@@ -5506,7 +5521,7 @@ json.dumps(_resultado)
       async function pedirFantasma(cm, manual) {
         cancelarFantasma();
         if (!ide || ide.cm !== cm || cm.somethingSelected() || $("#ideEditor").hidden || cm.state.completionActive) return;
-        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar o assistente.")); return; }
+        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar o Codi.")); return; }
         if (Date.now() < fantasma.pausaHasta) { if (manual) estadoIde(t("Limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
         const doc = cm.getDoc(), cur = cm.getCursor(), resto = cm.getLine(cur.line).slice(cur.ch);
         if (!manual && !/^[\s)\]}"':;,]*$/.test(resto)) return;   // en mitad de una línea solo si lo que sigue son cierres
@@ -5517,7 +5532,7 @@ json.dumps(_resultado)
         const generacion = doc.changeGeneration(), pedido = fantasma.pedido;
         let texto = fantasma.cache.get(clave);
         if (texto == null) {
-          const control = new AbortController(); fantasma.control = control;
+          const control = new AbortController(); fantasma.control = control; codiPensandoIde(true);
           try {
             const r = await fetch("/api/completar", { method: "POST", headers: { "content-type": "application/json" }, signal: control.signal,
               body: JSON.stringify({ ruta: ide.activo, lenguaje: LENGUAJE_POR_EXT[ext(ide.activo || "")] || "texto", prefijo, sufijo }) });
@@ -5526,7 +5541,7 @@ json.dumps(_resultado)
             if (!r.ok) return;
             texto = String((await r.json()).texto || "");
           } catch (_) { return; }
-          finally { if (fantasma.control === control) fantasma.control = null; }
+          finally { if (fantasma.control === control) fantasma.control = null; codiPensandoIde(false); }
           fantasma.cache.set(clave, texto);
           if (fantasma.cache.size > 80) fantasma.cache.delete(fantasma.cache.keys().next().value);
         }
@@ -5535,6 +5550,12 @@ json.dumps(_resultado)
         const span = document.createElement("span"); span.className = "ide-fantasma"; span.textContent = texto;
         fantasma.marca = cm.setBookmark(cur, { widget: span, insertLeft: true });
         fantasma.texto = texto;
+      }
+      // el Codi del pie del editor pone cara de "pensando" mientras busca una sugerencia
+      function codiPensandoIde(si) {
+        const img = document.querySelector("#ideCodi img"); if (!img) return;
+        img.src = si ? "codi-pensando.svg" : "codi.svg";
+        $("#ideCodi").classList.toggle("pensando", si);
       }
       function aceptarFantasma(cm) {
         const texto = fantasma.texto; cancelarFantasma();
@@ -5563,8 +5584,8 @@ json.dumps(_resultado)
         pruebas: ["Criar testes", "Escreva testes simples para este código."],
       };
       function htmlChatIde() {
-        return `<aside class="ide-chat" id="ideChat" hidden aria-label="${t("💬 Assistente")}">
-            <div class="ide-chat-barra"><strong>${t("💬 Assistente")}</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
+        return `<aside class="ide-chat" id="ideChat" hidden aria-label="Codi">
+            <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Codi</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
             <div class="ide-chat-acciones">${Object.entries(ACCIONES_IA).map(([k, [rotulo]]) => `<button data-ia-accion="${k}">${t(rotulo)}</button>`).join("")}</div>
             <div class="chat ide-chat-mensajes" id="ideChatMensajes" aria-live="polite"></div>
             <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
@@ -5590,7 +5611,7 @@ json.dumps(_resultado)
       function pintarChatIde() {
         const caja = $("#ideChatMensajes"); if (!caja) return;
         ide.chat = ide.chat || [];
-        caja.innerHTML = ide.chat.length ? "" : `<p class="muted ide-chat-vacio">${t("Pergunte sobre o arquivo aberto: o assistente vê o código, a seleção e a última saída do programa.")}</p>`;
+        caja.innerHTML = ide.chat.length ? "" : `<div class="ide-chat-vacio codi-bienvenida"><img src="codi.svg" alt="" width="72" height="72"><strong>${t("Olá! Eu sou o Codi.")}</strong><p class="muted">${t("Pergunte ao Codi sobre o arquivo aberto: ele vê o código, a seleção e a última saída do programa.")}</p></div>`;
         for (const m of ide.chat) agregarMensajeChatIde(m.role === "user" ? "yo" : "ia", m.content);
       }
       function agregarMensajeChatIde(quien, texto) {
@@ -5602,7 +5623,7 @@ json.dumps(_resultado)
       }
       // Markdown mínimo: párrafos, `código`, **negrita** y bloques ``` con botones para insertar o copiar
       function pintarMarkdownIA(el, texto) {
-        el.innerHTML = "";
+        el.innerHTML = ""; el.classList.remove("pensando");
         const partes = String(texto).split(/```([^\n`]*)\n([\s\S]*?)(?:```|$)/g);
         for (let i = 0; i < partes.length; i += 3) {
           if (partes[i] && partes[i].trim()) {
@@ -5630,12 +5651,12 @@ json.dumps(_resultado)
         const est = ide; if (!est || est.chatEnviando || !texto.trim()) return;
         est.chat = est.chat || [];
         if (!est.chatAbierto) alternarChatIde(true);
-        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar o assistente.")); if (d) d.classList.add("error"); return; }
+        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar o Codi.")); if (d) d.classList.add("error"); return; }
         sincronizarDocs(est);
         const vacio = $(".ide-chat-vacio"); if (vacio) vacio.remove();
         est.chat.push({ role: "user", content: texto });
         agregarMensajeChatIde("yo", texto);
-        const espera = agregarMensajeChatIde("ia", "…");
+        const espera = agregarMensajeChatIde("ia", "…"); if (espera) espera.classList.add("pensando");   // el Codi pensando mientras responde
         est.chatEnviando = true; $("#ideChatEnviar").disabled = true;
         const a = est.archivos.find(x => x.ruta === est.activo);
         const contexto = { archivo: est.activo || "", lenguaje: a ? (a.lenguaje || "") : "", archivos: est.archivos.map(x => x.ruta),
@@ -5650,8 +5671,8 @@ json.dumps(_resultado)
         } catch (e) {
           est.chat.pop();
           if (ide === est && espera && espera.isConnected) {
-            espera.classList.add("error");
-            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o assistente.")
+            espera.classList.add("error"); espera.classList.remove("pensando");
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Codi.")
               : e.error === "limite_groq" ? t("A cota gratuita acabou por agora. Tente mais tarde.")
               : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
               : e.error === "sin_clave" ? t("A chave da Groq ainda não foi configurada no Cloudflare.")

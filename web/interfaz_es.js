@@ -356,7 +356,6 @@ window.INTERFAZ_ES = {
  "Para ver o app funcionando, abra a aba Código e clique em ▶ Executar.": "Para ver la app funcionando, abre la pestaña Código y pulsa ▶ Ejecutar.",
  "Sugestões de código enquanto você digita (Tab aceita, Esc descarta, Ctrl+Espaço pede uma)": "Sugerencias de código mientras escribes (Tab acepta, Esc descarta, Ctrl+Espacio pide una)",
  "Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)": "Pregunta sobre el código… (Enter envía, Shift+Enter salto de línea)",
- "Pergunte sobre o arquivo aberto: o assistente vê o código, a seleção e a última saída do programa.": "Pregunta sobre el archivo abierto: el asistente ve el código, la selección y la última salida del programa.",
  "Explicar": "Explicar",
  "Corrigir erro": "Corregir error",
  "Melhorar": "Mejorar",
@@ -639,7 +638,6 @@ window.INTERFAZ_ES = {
  "Entre na sua conta para usar a busca avançada.": "Entra en tu cuenta para usar la búsqueda avanzada.",
  "🧩 Ida e volta (Flask + SQLite)": "🧩 Ida y vuelta (Flask + SQLite)",
  "Sem resposta agora. Tente de novo.": "Sin respuesta ahora. Inténtalo de nuevo.",
- "Entre na sua conta para usar o assistente.": "Entra en tu cuenta para usar el asistente.",
  "🔎 Busca avançada nos meus projetos": "🔎 Búsqueda avanzada en mis proyectos",
  "Treinar com o entrevistador": "Practicar con el entrevistador",
  "🔎 Busca avançada: \"{texto}\"": "🔎 Búsqueda avanzada: \"{texto}\"",
@@ -653,7 +651,6 @@ window.INTERFAZ_ES = {
  "Entrevistador": "Entrevistador",
  "pedir ao Ollama": "pedir a Ollama",
  "⚡ Autocompletar: desligado": "⚡ Autocompletar: desactivado",
- "💬 Assistente": "💬 Asistente",
  "↻ Refazer": "↻ Rehacer",
  "🔎 Busca avançada": "🔎 Búsqueda avanzada",
  "Criar arquivos": "Crear archivos",
@@ -663,7 +660,11 @@ window.INTERFAZ_ES = {
  "Nova pasta dentro desta": "Nueva carpeta dentro de esta",
  "Nome da nova pasta (pode usar pasta/subpasta):": "Nombre de la nueva carpeta (puedes usar carpeta/subcarpeta):",
  "Pasta \"{nome}\" criada. Use + nela para criar arquivos.": "Carpeta \"{nome}\" creada. Usa + en ella para crear archivos.",
- "💬 Conversar com o assistente": "💬 Hablar con el asistente",
  "🔎 Busca avançada no projeto": "🔎 Búsqueda avanzada en el proyecto",
- "Escreva com as suas palavras o que procura e aperte Ctrl+Enter.": "Escribe con tus palabras lo que buscas y pulsa Ctrl+Enter."
+ "Escreva com as suas palavras o que procura e aperte Ctrl+Enter.": "Escribe con tus palabras lo que buscas y pulsa Ctrl+Enter.",
+ "Pergunte ao Codi sobre o arquivo aberto: ele vê o código, a seleção e a última saída do programa.": "Pregúntale a Codi sobre el archivo abierto: ve el código, la selección y la última salida del programa.",
+ "Entre na sua conta para usar o Codi.": "Entra en tu cuenta para usar Codi.",
+ "Conversar com o Codi": "Hablar con Codi",
+ "Olá! Eu sou o Codi.": "¡Hola! Soy Codi.",
+ "Codi: abrir a conversa": "Codi: abrir la conversación"
 };
