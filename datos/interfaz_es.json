@@ -638,5 +638,14 @@
  "solucao.py": "solucion.py",
  "📄 Abrir arquivos": "📄 Abrir archivos",
  "📁 Abrir pasta": "📁 Abrir carpeta",
- "Também dá para arrastar arquivos e pastas para cá": "También puedes arrastrar archivos y carpetas aquí"
+ "Também dá para arrastar arquivos e pastas para cá": "También puedes arrastrar archivos y carpetas aquí",
+ "\"{nome}\": esse formato não é aceito (use mp4, webm, mp3, png, jpg, gif ou webp).": "\"{nome}\": ese formato no se admite (usa mp4, webm, mp3, png, jpg, gif o webp).",
+ "\"{nome}\" passa de 50 MB e não foi enviado.": "\"{nome}\" pasa de 50 MB y no se subió.",
+ "\"{nome}\" não foi enviado: {erro}": "\"{nome}\" no se subió: {erro}",
+ "sem conexão?": "¿sin conexión?",
+ "Enviando {nome}… {p}%": "Subiendo {nome}… {p}%",
+ "você chegou ao limite de 300 MB de vídeos e fotos.": "llegaste al límite de 300 MB de vídeos y fotos.",
+ "passa de 50 MB.": "pasa de 50 MB.",
+ "esse formato não é aceito.": "ese formato no se admite.",
+ "entre na sua conta para enviar vídeos e fotos grandes.": "entra en tu cuenta para subir vídeos y fotos grandes."
 }

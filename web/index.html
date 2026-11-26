@@ -170,7 +170,7 @@
     .ide-pestana.active { background:var(--editor); box-shadow:inset 0 2px var(--editor-acento); }
     .ide-pestana-nombre { background:transparent; color:var(--text); padding:8px 6px 8px 10px; font:12px var(--mono); white-space:nowrap; }
     .ide-editor { flex:1; min-height:0; } .ide-editor .CodeMirror { height:440px; }
-    .ide-vista { padding:16px; overflow:auto; max-height:440px; } .ide-vista img { max-width:100%; border-radius:8px; background:#fff; }
+    .ide-vista { padding:16px; overflow:auto; max-height:440px; } .ide-vista img { max-width:100%; border-radius:8px; background:#fff; } .ide-vista video { display:block; max-width:100%; max-height:70vh; border-radius:8px; background:#000; } .ide-vista audio { width:100%; max-width:520px; }
     .ide-panel { border-top:1px solid var(--line); padding:8px; background:var(--bg); }
     .ide-panel-barra { margin-bottom:6px; font-size:13px; }
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 var(--mono); background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
@@ -3052,7 +3052,7 @@ json.dumps(_resultado)
       // solo enlaces https://github.com/... (un .json importado podría incluir javascript: u otro esquema)
       const urlGithub = v => { try { const u = new URL(String(v || "")); return u.protocol === "https:" && u.hostname === "github.com" ? u.href : ""; } catch (_) { return ""; } };
       // nada de red en las vistas previas: solo se ejecuta el código del propio proyecto
-      const CSP_PREVIA = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+      const CSP_PREVIA = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
       function modosDisponibles(e) {
         const extensiones = new Set(comoLista(e.archivos).map(a => ext(a.ruta)));
         const m = [];
@@ -3066,6 +3066,7 @@ json.dumps(_resultado)
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
       const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + (id === "pyExec" ? $("#pyRed").textContent + "\n" : "") + $("#" + id).textContent;
       async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado, vivo = null) {
+        if (datos && Array.isArray(datos.archivos)) datos = { ...datos, archivos: datos.archivos.filter(a => !a.medio) };   // vídeos y fotos grandes no caben en el Python del navegador
         if (tipo !== "peticion" && tipo !== "parar" && tipo !== "bd" && servidorIde) await detenerServidorIde();   // ver el .db no apaga la app   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
         const arranque = await asegurarPython();
@@ -3110,7 +3111,7 @@ json.dumps(_resultado)
         const tope = 3_000_000; let total = 0;
         const archivos = {};
         for (const a of comoLista(e.archivos)) {
-          if (!a || typeof a.contenido !== "string" || total + a.contenido.length > tope) continue;
+          if (!a || a.medio || typeof a.contenido !== "string" || total + a.contenido.length > tope) continue;
           total += a.contenido.length;
           archivos[a.ruta] = a.binario ? { b: a.contenido, m: a.mime || "application/octet-stream" } : { t: a.contenido };
         }
@@ -3118,6 +3119,7 @@ json.dumps(_resultado)
         const datos = JSON.stringify({ archivos, dir }).replace(/</g, "\\u003c");
         return `<script>(() => {
   ${ANCLAS_PREVIA}
+  ${MEDIOS_PREVIA}
   const enviar = (t, a) => { try { parent.postMessage({ __ex: 1, t, m: a.map(x => { try { return typeof x === "string" ? x : x instanceof Error ? String(x) : JSON.stringify(x, null, 1); } catch (_) { return String(x); } }).join(" ").slice(0, 5000) }, "*"); } catch (_) {} };
   ["log", "info", "warn", "error", "table"].forEach(k => { const o = console[k]; console[k] = (...a) => { enviar(k, a); o.apply(console, a); }; });
   addEventListener("error", ev => enviar("error", [ev.message + (ev.lineno ? " (línea " + ev.lineno + ")" : "")]));
@@ -3173,9 +3175,13 @@ json.dumps(_resultado)
         };
         let html = mapa.get(ruta) || "";
         // imágenes del proyecto como data: URI (la vista previa no tiene red)
-        const binarios = new Map(comoLista(e.archivos).filter(a => a.binario && a.mime).map(a => [a.ruta, `data:${a.mime};base64,${a.contenido}`]));
+        const binarios = new Map(comoLista(e.archivos).filter(a => a.binario && a.mime && !a.medio).map(a => [a.ruta, srcBinario(a)]));
+        const medios = new Map(comoLista(e.archivos).filter(a => a.medio).map(a => [a.ruta, a.medio]));
         const conImagenes = texto => texto
-          .replace(/(\b(?:src|href)\s*=\s*["'])([^"']+)(["'])/gi, (m, a, ref, b) => { const d = binarios.get(resolver(ref)); return d ? a + d + b : m; })
+          .replace(/(\b(src|href|poster)\s*=\s*["'])([^"']+)(["'])/gi, (m, a, atr, ref, b) => {
+            const id = medios.get(resolver(ref)); if (id) return `data-cs-medio="${atr.toLowerCase()}:${id}"`;   // lo entrega MEDIOS_PREVIA
+            const d = binarios.get(resolver(ref)); return d ? a + d + b : m;
+          })
           .replace(/url\(\s*["']?([^"')]+)["']?\s*\)/gi, (m, ref) => { const d = binarios.get(resolver(ref)); return d ? `url("${d}")` : m; });
         html = html.replace(/<link\b[^>]*>/gi, tag => {
           if (!/stylesheet/i.test(tag)) return tag;
@@ -3210,11 +3216,24 @@ json.dumps(_resultado)
       const estadosIde = new Map();   // id del ejercicio -> { ej, archivos, abiertos, activo, sucios:Set, docs:Map, ejecutando }
       let ide = null;                 // estado del ejercicio abierto ahora
       const iconoArchivo = r => ({ py: "🐍", sql: "🗄", html: "🌐", htm: "🌐", css: "🎨", js: "📜", json: "{ }", csv: "📊", md: "📝", txt: "📄", db: "🗃", sqlite: "🗃",
-        png: "🖼", jpg: "🖼", jpeg: "🖼", gif: "🖼", webp: "🖼", svg: "🖼", ico: "🖼", xml: "📰" })[ext(r)] || "📄";
+        png: "🖼", jpg: "🖼", jpeg: "🖼", gif: "🖼", webp: "🖼", svg: "🖼", ico: "🖼", xml: "📰",
+        mp4: "🎬", webm: "🎬", ogv: "🎬", mov: "🎬", mp3: "🎵", wav: "🎵", ogg: "🎵", m4a: "🎵", aac: "🎵" })[ext(r)] || "📄";
       const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", json: "json", csv: "csv", md: "markdown", txt: "texto", xml: "xml", svg: "svg" };
-      const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon" };
+      const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
+        mp4: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac" };
       const MIME_IMAGEN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);   // solo imágenes de mapa de bits
       const esImagen = a => a.binario && MIME_IMAGEN.has(a.mime);
+      // fotos grandes, vídeos y audios: el servidor los guarda aparte (en pedazos) y el proyecto solo tiene su id
+      const MIME_MEDIO = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|ogg|wav|x-wav|webm|mp4|aac))$/;
+      const MAX_MEDIO = 50_000_000;
+      const urlMedio = a => location.origin + "/api/medios/" + a.medio;
+      const srcBinario = a => a.medio ? urlMedio(a) : `data:${a.mime};base64,${a.contenido}`;
+      function medioDeRutaIde(est, ruta) {   // "/static/video.mp4" del servidor Flask -> el archivo del proyecto
+        if (!est || !ruta) return null;
+        let p = ruta.split(/[?#]/)[0]; try { p = decodeURIComponent(p); } catch (_) {}
+        p = p.replace(/^\/+/, "");
+        return p ? est.archivos.find(a => a.medio && (a.ruta === p || a.ruta.endsWith("/" + p))) || null : null;
+      }
       function hayCambiosSinGuardar() { return [...estadosIde.values()].some(s => s.sucios.size); }
       window.addEventListener("beforeunload", ev => { if (hayCambiosSinGuardar()) { ev.preventDefault(); ev.returnValue = ""; } });
       // rutas relativas simples: sin "..", sin "\", sin unidad "C:" ni bytes nulos (el .zip se extrae en Windows)
@@ -3471,7 +3490,9 @@ json.dumps(_resultado)
         if (!a || a.binario) {
           editor.hidden = true; vista.hidden = false;
           if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
-          else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="data:${escaparHtml(a.mime)};base64,${escaparHtml(a.contenido)}">`;
+          else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="${escaparHtml(srcBinario(a))}">`;
+          else if (a.medio && /^video\//.test(a.mime)) vista.innerHTML = `<video controls preload="metadata" src="${escaparHtml(urlMedio(a))}"></video><p class="muted">${escaparHtml(a.ruta)} · ${a.tamano >= 1e6 ? (a.tamano / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(a.tamano / 1e3)) + " KB"}</p>`;
+          else if (a.medio && /^audio\//.test(a.mime)) vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><audio controls preload="metadata" src="${escaparHtml(urlMedio(a))}"></audio>`;
           else if (/\.(db|sqlite3?)$/i.test(a.ruta)) pintarBdIde(a);
           else vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><p class="muted">${/\.(db|sqlite3?)$/i.test(a.ruta)
               ? t("Banco SQLite ({kb} KB). O seu código Python pode abri-lo com sqlite3.connect(\"{nome}\").", { kb: Math.round(a.contenido.length * 0.75 / 1024), nome: a.ruta.split("/").pop() })
@@ -3630,14 +3651,21 @@ json.dumps(_resultado)
         for (const x of [...lista]) {
           const { archivo: f, ruta: relativa } = x instanceof File ? { archivo: x, ruta: x.name } : x;
           if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(relativa)) continue;
-          if (f.size > 400_000) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
+          const mime = MIME_POR_EXT[ext(relativa)] || f.type || "";
+          const comoMedio = /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime));   // vídeos, audios y fotos grandes van aparte
+          if (comoMedio && !MIME_MEDIO.test(mime)) { aviso = t("\"{nome}\": esse formato não é aceito (use mp4, webm, mp3, png, jpg, gif ou webp).", { nome: relativa }); continue; }
+          if (comoMedio && f.size > MAX_MEDIO) { aviso = t("\"{nome}\" passa de 50 MB e não foi enviado.", { nome: relativa }); continue; }
+          if (!comoMedio && f.size > 400_000) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
           const base = (carpeta ? carpeta + "/" : "") + relativa;
           if (!rutaValida(base)) { aviso = t("Nome inválido ou já existe."); continue; }
           let ruta = base, n = 2;
           while (est.archivos.some(a => a.ruta === ruta)) ruta = base.replace(/(\.[^./]*)?$/, m => `-${n++}${m}`);
           const e2 = ext(ruta);
           let nuevo;
-          if (LENGUAJE_POR_EXT[e2]) nuevo = { ruta, lenguaje: LENGUAJE_POR_EXT[e2], contenido: await f.text() };
+          if (comoMedio) {
+            try { nuevo = { ruta, lenguaje: "binario", binario: true, mime, medio: await subirMedioIde(f, mime, ruta, est), tamano: f.size, contenido: "" }; }
+            catch (err) { aviso = t("\"{nome}\" não foi enviado: {erro}", { nome: ruta, erro: err.status || err.error ? errorApiMedio(err) : t("sem conexão?") }); continue; }
+          } else if (LENGUAJE_POR_EXT[e2]) nuevo = { ruta, lenguaje: LENGUAJE_POR_EXT[e2], contenido: await f.text() };
           else {
             const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(f); });
             nuevo = { ruta, lenguaje: "binario", binario: true, mime: MIME_POR_EXT[e2] || "application/octet-stream", contenido: b64 };
@@ -3660,6 +3688,32 @@ json.dumps(_resultado)
         await subirArchivosIde(lista);
         if (omitidos && ide === est) estadoIde(t("{n} arquivo(s) adicionado(s); {m} ficaram de fora (limite de 300 ou não deu para ler).", { n: lista.length, m: omitidos }));
       }
+      // sube un vídeo o una foto grande en pedazos de 1 MB, mostrando el avance; devuelve el id
+      async function subirMedioIde(f, mime, ruta, est) {
+        if (!cuenta) throw Object.assign(new Error("sesion"), { status: 401 });
+        const ini = await api("/api/medios", { method: "POST", body: JSON.stringify({ mime, tamano: f.size }) });
+        try {
+          for (let n = 0; n < ini.partes; n++) {
+            const pedazo = f.slice(n * ini.parte, (n + 1) * ini.parte);
+            for (let intento = 1; ; intento++) {   // si la red falla un momento, se reintenta el mismo pedazo
+              const r = await fetch(`/api/medios/${ini.id}/${n}`, { method: "PUT", body: pedazo, headers: { "content-type": "application/octet-stream" } }).catch(() => null);
+              if (r && r.ok) break;
+              if (intento >= 3) { let d = {}; try { d = await r.json(); } catch (_) {} throw Object.assign(new Error("pedazo"), { status: r ? r.status : 0, error: d.error }); }
+              await new Promise(ok => setTimeout(ok, 1000 * intento));
+            }
+            if (ide === est) $("#ideEstado").textContent = t("Enviando {nome}… {p}%", { nome: ruta, p: Math.round((n + 1) / ini.partes * 100) });
+          }
+          await api(`/api/medios/${ini.id}/listo`, { method: "POST", body: "{}" });
+          return ini.id;
+        } catch (err) { fetch(`/api/medios/${ini.id}`, { method: "DELETE" }).catch(() => {}); throw err; }
+      }
+      function errorApiMedio(e) {
+        if (e.error === "cuota") return t("você chegou ao limite de 300 MB de vídeos e fotos.");
+        if (e.error === "grande") return t("passa de 50 MB.");
+        if (e.error === "tipo") return t("esse formato não é aceito.");
+        if (e.status === 401) return t("entre na sua conta para enviar vídeos e fotos grandes.");
+        return errorApi(e);
+      }
       async function descargarZipIde() {
         sincronizarDocs();
         try {
@@ -3669,7 +3723,11 @@ json.dumps(_resultado)
             s.crossOrigin = "anonymous"; s.referrerPolicy = "no-referrer"; s.onload = ok; s.onerror = falla; document.head.appendChild(s);
           });
           const zip = new JSZip();
-          for (const a of ide.archivos) if (rutaValida(a.ruta)) zip.file(a.ruta, a.contenido, a.binario ? { base64: true } : {});   // nada de "../" al extraer
+          for (const a of ide.archivos) {
+            if (!rutaValida(a.ruta)) continue;   // nada de "../" al extraer
+            if (a.medio) { const r = await fetch(urlMedio(a)); if (!r.ok) throw new Error("medio"); zip.file(a.ruta, await r.blob()); continue; }
+            zip.file(a.ruta, a.contenido, a.binario ? { base64: true } : {});
+          }
           const blob = await zip.generateAsync({ type: "blob" });
           const enlace = document.createElement("a"); enlace.href = URL.createObjectURL(blob);
           enlace.download = (ide.ej.slug || ide.ej.titulo || "proyecto").replace(/[^\w.-]+/g, "-") + ".zip";
@@ -4485,7 +4543,7 @@ json.dumps(_resultado)
         for (const r of rutas) {
           const a = comoLista(e.archivos).find(x => x.ruta === r); if (!a || !rutaValida(a.ruta)) continue;
           if (est.archivos.some(x => x.ruta === a.ruta)) { saltados++; continue; }
-          est.archivos.push(a.binario ? { ruta: a.ruta, lenguaje: "binario", binario: true, mime: a.mime || "application/octet-stream", contenido: String(a.contenido) }
+          est.archivos.push(a.binario ? { ruta: a.ruta, lenguaje: "binario", binario: true, mime: a.mime || "application/octet-stream", contenido: String(a.contenido), ...(a.medio ? { medio: a.medio, tamano: a.tamano } : {}) }
             : { ruta: a.ruta, lenguaje: LENGUAJE_POR_EXT[ext(a.ruta)] || "texto", contenido: String(a.contenido) });
           est.sucios.add(a.ruta); agregados++; primero = primero || a.ruta;
         }
@@ -5481,8 +5539,31 @@ json.dumps(_resultado)
       const ORIGEN_VIRTUAL = "http://127.0.0.1:5000";
       // la página del proyecto no tiene red: solo estilos, fuentes y scripts de los CDN más comunes (no reciben datos)
       const CDN_PREVIA = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com";
-      const CSP_SERVIDOR = `default-src 'none'; script-src 'unsafe-inline' ${CDN_PREVIA}; style-src 'unsafe-inline' ${CDN_PREVIA} https://fonts.googleapis.com; img-src data: blob:; font-src data: ${CDN_PREVIA} https://fonts.gstatic.com; connect-src 'none'; form-action 'none'; base-uri 'none'`;
+      const CSP_SERVIDOR = `default-src 'none'; script-src 'unsafe-inline' ${CDN_PREVIA}; style-src 'unsafe-inline' ${CDN_PREVIA} https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: ${CDN_PREVIA} https://fonts.gstatic.com; connect-src 'none'; form-action 'none'; base-uri 'none'`;
       // en un iframe srcdoc, ir a "#seccion" deja la página en blanco: el enlace solo desplaza hasta la sección (como en un navegador normal)
+      // la vista previa está aislada y sin red: pide al editor los vídeos y fotos grandes y los recibe como Blob
+      const MEDIOS_PREVIA = `(() => {
+    const pedidos = new Map();
+    addEventListener("message", e => {
+      const d = e.data; if (e.source !== parent || !d || !d.__medio || !(d.blob instanceof Blob)) return;
+      const url = URL.createObjectURL(d.blob);
+      for (const [el, atr] of pedidos.get(d.__medio) || []) { el.setAttribute(atr, url); if (el.tagName === "SOURCE" && el.parentElement && el.parentElement.load) el.parentElement.load(); }
+      pedidos.delete(d.__medio);
+    });
+    const buscar = () => { for (const el of document.querySelectorAll("[data-cs-medio]")) {
+      const [atr, id] = el.getAttribute("data-cs-medio").split(":"); el.removeAttribute("data-cs-medio");
+      if (!pedidos.has(id)) { pedidos.set(id, []); parent.postMessage({ __medioPide: id }, "*"); }
+      pedidos.get(id).push([el, atr]);
+    } };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buscar); else buscar();
+  })();`;
+      const blobsMedios = new Map();
+      window.addEventListener("message", ev => {
+        const id = ev.data && ev.data.__medioPide;
+        if (typeof id !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(id) || ![...document.querySelectorAll("iframe")].some(f => f.contentWindow === ev.source)) return;
+        if (!blobsMedios.has(id)) blobsMedios.set(id, fetch("/api/medios/" + id).then(r => (r.ok ? r.blob() : null)).catch(() => null));
+        blobsMedios.get(id).then(blob => { if (blob) ev.source.postMessage({ __medio: id, blob }, "*"); else blobsMedios.delete(id); });
+      });
       const ANCLAS_PREVIA = `document.addEventListener("click", e => {
     if (e.defaultPrevented || e.button !== 0) return;
     const a = e.target.closest && e.target.closest("a[href^='#']"); if (!a) return;
@@ -5502,6 +5583,7 @@ json.dumps(_resultado)
   const enviar = m => parent.postMessage(Object.assign({ __srv: 1, clave }, m), "*");
   const pares = fd => { const d = []; for (const [k, v] of fd) if (typeof v === "string") d.push([k, v]); return d; };
   ${ANCLAS_PREVIA}
+  ${MEDIOS_PREVIA}
   document.addEventListener("click", e => {
     if (e.defaultPrevented || e.button !== 0) return;
     const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
@@ -5588,7 +5670,7 @@ json.dumps(_resultado)
         for (const n of lista) {
           if (!rutaValida(n.ruta)) continue;
           const viejo = est.archivos.find(x => x.ruta === n.ruta);
-          if (viejo && viejo.contenido === n.contenido) continue;
+          if (viejo && (viejo.contenido === n.contenido || viejo.medio)) continue;
           const d = est.docs.get(n.ruta);
           if (d && generaciones && generaciones.has(n.ruta) && !d.isClean(generaciones.get(n.ruta))) { omitidos.push(n.ruta); continue; }
           if (viejo) { viejo.contenido = n.contenido; if (d && !n.binario) d.setValue(n.contenido); }
@@ -5675,7 +5757,11 @@ json.dumps(_resultado)
         const comoDato = r => r.b64 != null ? `data:${r.tipo};base64,${r.b64}` : `data:${r.tipo};charset=utf-8,${encodeURIComponent(r.texto)}`;
         const cssConUrls = async (css, desde) => {
           const refs = [...new Set([...css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)].map(m => m[1]).filter(x => local(x, desde)))];
-          for (const ref of refs) { const r = await obtener(ref, desde); if (r) css = css.split(ref).join(comoDato(r)); }
+          for (const ref of refs) {
+            const medio = medioDeRutaIde(s.est, resolverRutaIde(ref, desde));
+            if (medio) continue;   // url() de CSS con vídeo o foto grande: no llega a la vista previa aislada
+            const r = await obtener(ref, desde); if (r) css = css.split(ref).join(comoDato(r));
+          }
           return css;
         };
         for (const l of doc.querySelectorAll('link[rel~="stylesheet" i][href]')) {
@@ -5688,8 +5774,14 @@ json.dumps(_resultado)
           const r = await obtener(src, base); if (!r || r.texto == null) continue;
           sc.removeAttribute("src"); sc.textContent = r.texto.replace(/<\/script/gi, "<\\/script");
         }
+        for (const el of doc.querySelectorAll("video[poster]")) {
+          const medio = medioDeRutaIde(s.est, resolverRutaIde(el.getAttribute("poster"), base));
+          if (medio) { el.removeAttribute("poster"); el.setAttribute("data-cs-medio", "poster:" + medio.medio); }
+        }
         for (const el of doc.querySelectorAll("img[src], source[src], video[src], audio[src], input[src], link[rel~='icon' i][href]")) {
           const atr = el.hasAttribute("src") ? "src" : "href", ref = el.getAttribute(atr); if (!local(ref, base)) continue;
+          const medio = medioDeRutaIde(s.est, resolverRutaIde(ref, base));   // vídeos y fotos grandes: directo del sitio
+          if (medio) { el.removeAttribute(atr); el.setAttribute("data-cs-medio", atr + ":" + medio.medio); continue; }
           const r = await obtener(ref, base); if (r) el.setAttribute(atr, comoDato(r));
         }
         for (const el of doc.querySelectorAll("[style]")) el.setAttribute("style", await cssConUrls(el.getAttribute("style"), base));

@@ -382,7 +382,9 @@ function normalizarEjercicio(e) {
     .filter(a => a && typeof a.ruta === "string" && typeof a.contenido === "string")
     .map(a => ({ ruta: txt(a.ruta, 300), lenguaje: txt(a.lenguaje, 30), contenido: a.contenido,
       // archivos binarios (bases .db, imágenes) van en base64
-      ...(a.binario === true ? { binario: true, mime: txt(a.mime, 60) } : {}) }));
+      ...(a.binario === true ? { binario: true, mime: txt(a.mime, 60) } : {}),
+      // fotos y vídeos grandes: el contenido está en la tabla medios y aquí solo va su id
+      ...(a.binario === true && typeof a.medio === "string" && ID_MEDIO.test(a.medio) ? { medio: a.medio, contenido: "", tamano: Math.max(0, Number(a.tamano) || 0) } : {}) }));
   const lista = v => (Array.isArray(v) ? v : []).map(x => txt(x, 40).toLowerCase().trim()).filter(Boolean).slice(0, 20);
   return { ...e, titulo, archivos, lenguajes: lista(e.lenguajes), etiquetas: lista(e.etiquetas) };
 }
@@ -425,7 +427,9 @@ async function ejercicios(solicitud, entorno) {
   if (m === "GET" && !id) return listarEjercicios(solicitud, entorno, u);
   if (m === "GET") { const e = await leerEjercicio(entorno, u, id); return e ? responderJson(e) : responderJson({ error: "no_encontrado" }, 404); }
   if (m === "DELETE" && id) {
+    const anterior = await leerEjercicio(entorno, u, id);
     const r = await entorno.DB.prepare("DELETE FROM ejercicios WHERE id = ? AND usuario_id = ?").bind(id, u.id).run();
+    if (r.meta.changes && anterior) await borrarMediosSinUso(entorno, u, mediosDe(anterior));
     return r.meta.changes ? responderJson({ ok: true }) : responderJson({ error: "no_encontrado" }, 404);
   }
   if ((m === "POST" && !id) || (m === "PUT" && id)) {
@@ -433,10 +437,8 @@ async function ejercicios(solicitud, entorno) {
     const e = normalizarEjercicio(valor);
     if (!e) return responderJson({ error: "invalido" }, 400);
     delete e.id; delete e.creado_en; delete e.actualizado_en;
-    if (m === "PUT" && e.presentacion === undefined) {   // el editor no la manda: se conserva la que ya había
-      const anterior = await leerEjercicio(entorno, u, id);
-      if (anterior && anterior.presentacion) e.presentacion = anterior.presentacion;
-    }
+    const anterior = m === "PUT" ? await leerEjercicio(entorno, u, id) : null;
+    if (m === "PUT" && e.presentacion === undefined && anterior && anterior.presentacion) e.presentacion = anterior.presentacion;   // el editor no la manda: se conserva la que ya había
     const datos = JSON.stringify(e);
     if (datos.length > MAX_EJERCICIO) return responderJson({ error: "grande" }, 413);
     const columnas = [e.titulo, e.lenguajes.join(","), e.etiquetas.join(","), txt(e.pt?.resumen ?? e.resumen, 500), datos];
@@ -451,7 +453,133 @@ async function ejercicios(solicitud, entorno) {
     }
     const r = await entorno.DB.prepare("UPDATE ejercicios SET titulo = ?, lenguajes = ?, etiquetas = ?, resumen = ?, datos = ?, actualizado_en = ? WHERE id = ? AND usuario_id = ?")
       .bind(...columnas, ahora(), id, u.id).run();
+    if (r.meta.changes && anterior) {   // fotos y vídeos que salieron del proyecto (y de todos los demás) se borran
+      const siguen = new Set(mediosDe(e));
+      await borrarMediosSinUso(entorno, u, mediosDe(anterior).filter(x => !siguen.has(x)));
+    }
     return r.meta.changes ? responderJson({ id }) : responderJson({ error: "no_encontrado" }, 404);
+  }
+  return responderJson({ error: "manejador" }, 404);
+}
+
+// ---------------------------------------------------------------------------
+// Fotos y vídeos de los proyectos: se suben en pedazos de 1 MB y se guardan en D1
+// ---------------------------------------------------------------------------
+const ID_MEDIO = /^[A-Za-z0-9_-]{32}$/;
+const PARTE_MEDIO = 1_000_000;            // bytes por fila (D1 admite filas de hasta 2 MB)
+const MAX_MEDIO = 50_000_000;             // un vídeo de hasta 50 MB
+const MAX_MEDIOS_USUARIO = 300_000_000;   // todo lo que sube un usuario (D1 gratis: 5 GB para todo el sitio)
+const MIME_MEDIO = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|ogg|wav|x-wav|webm|mp4|aac))$/;
+
+const mediosDe = e => (Array.isArray(e && e.archivos) ? e.archivos : []).map(a => a && a.medio).filter(x => typeof x === "string" && ID_MEDIO.test(x));
+
+async function borrarMedio(entorno, id) {
+  await entorno.DB.batch([
+    entorno.DB.prepare("DELETE FROM medios_partes WHERE medio_id = ?").bind(id),
+    entorno.DB.prepare("DELETE FROM medios WHERE id = ?").bind(id),
+  ]);
+}
+// borra los que ya no aparecen en ningún proyecto del usuario (un archivo copiado a otro proyecto sigue vivo)
+async function borrarMediosSinUso(entorno, u, ids) {
+  for (const id of [...new Set(ids)].slice(0, 50)) {
+    const usado = await entorno.DB.prepare("SELECT 1 FROM ejercicios WHERE usuario_id = ? AND instr(datos, ?) > 0 LIMIT 1").bind(u.id, `"medio":"${id}"`).first();
+    if (!usado) await borrarMedioDe(entorno, u, id);
+  }
+}
+async function borrarMedioDe(entorno, u, id) {
+  const m = await entorno.DB.prepare("SELECT id FROM medios WHERE id = ? AND usuario_id = ?").bind(id, u.id).first();
+  if (m) await borrarMedio(entorno, id);
+}
+// subidas que quedaron a medias o que nunca se guardaron en un proyecto (más de un día)
+async function limpiarMediosViejos(entorno, u) {
+  const viejos = await entorno.DB.prepare("SELECT id, completo FROM medios WHERE usuario_id = ? AND creado_en < ? LIMIT 200").bind(u.id, ahora() - 86400).all();
+  const sueltos = [];
+  for (const m of viejos.results) {
+    if (!m.completo) { await borrarMedio(entorno, m.id); continue; }
+    sueltos.push(m.id);
+  }
+  await borrarMediosSinUso(entorno, u, sueltos.slice(0, 20));
+}
+
+async function servirMedio(solicitud, entorno, id) {
+  const m = await entorno.DB.prepare("SELECT mime, tamano, partes FROM medios WHERE id = ? AND completo = 1").bind(id).first();
+  if (!m) return new Response("No encontrado", { status: 404 });
+  const cabeceras = {
+    "content-type": m.mime, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
+    "cache-control": "private, max-age=31536000, immutable",   // el id nunca cambia de contenido
+    "cross-origin-resource-policy": "cross-origin",            // la vista previa aislada del editor también lo puede mostrar
+  };
+  // los vídeos piden trozos (Range) para empezar a reproducir y para saltar a otro minuto
+  let ini = 0, fin = m.tamano - 1, parcial = false;
+  const rango = (solicitud.headers.get("Range") || "").match(/^bytes=(\d*)-(\d*)$/);
+  if (rango && (rango[1] || rango[2])) {
+    if (rango[1] === "") ini = Math.max(0, m.tamano - Number(rango[2]));
+    else { ini = Number(rango[1]); if (rango[2]) fin = Math.min(fin, Number(rango[2])); }
+    if (ini > fin || ini >= m.tamano) return new Response(null, { status: 416, headers: { ...cabeceras, "content-range": `bytes */${m.tamano}` } });
+    parcial = true;
+  }
+  let n = Math.floor(ini / PARTE_MEDIO);
+  const ultima = Math.floor(fin / PARTE_MEDIO);
+  const cuerpo = new ReadableStream({
+    async pull(control) {
+      if (n > ultima) { control.close(); return; }
+      const fila = await entorno.DB.prepare("SELECT datos FROM medios_partes WHERE medio_id = ? AND n = ?").bind(id, n).first();
+      if (!fila) { control.error(new Error("falta un pedazo")); return; }
+      const bytes = new Uint8Array(fila.datos), base = n * PARTE_MEDIO;
+      control.enqueue(bytes.subarray(Math.max(0, ini - base), Math.min(bytes.length, fin - base + 1)));
+      n++;
+    },
+  });
+  if (parcial) cabeceras["content-range"] = `bytes ${ini}-${fin}/${m.tamano}`;
+  cabeceras["content-length"] = String(fin - ini + 1);
+  return new Response(solicitud.method === "HEAD" ? null : cuerpo, { status: parcial ? 206 : 200, headers: cabeceras });
+}
+
+async function medios(solicitud, entorno) {
+  const partes = new URL(solicitud.url).pathname.split("/").filter(Boolean);   // ["api","medios",id?,n|"listo"?]
+  const id = partes[2] || null, paso = partes[3] || null, metodo = solicitud.method;
+  if (id && !ID_MEDIO.test(id)) return responderJson({ error: "manejador" }, 404);
+  if ((metodo === "GET" || metodo === "HEAD") && id && !paso) return servirMedio(solicitud, entorno, id);   // el id largo y al azar es el enlace
+  const u = await usuarioDeLaSesion(solicitud, entorno);
+  if (!u) return responderJson({ error: "sesion" }, 401);
+
+  if (metodo === "POST" && !id) {   // empieza una subida: dice cuántos pedazos mandar
+    const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
+    const mime = txt(valor.mime, 60).toLowerCase(), tamano = Number(valor.tamano);
+    if (!MIME_MEDIO.test(mime)) return responderJson({ error: "tipo" }, 400);
+    if (!Number.isSafeInteger(tamano) || tamano <= 0) return responderJson({ error: "invalido" }, 400);
+    if (tamano > MAX_MEDIO) return responderJson({ error: "grande" }, 413);
+    await limpiarMediosViejos(entorno, u);
+    const usado = await entorno.DB.prepare("SELECT coalesce(sum(tamano), 0) AS total FROM medios WHERE usuario_id = ?").bind(u.id).first();
+    if (usado.total + tamano > MAX_MEDIOS_USUARIO) return responderJson({ error: "cuota" }, 413);
+    const nuevo = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, "-").replace(/\//g, "_");
+    const total = Math.ceil(tamano / PARTE_MEDIO);
+    await entorno.DB.prepare("INSERT INTO medios (id, usuario_id, mime, tamano, partes, completo, creado_en) VALUES (?, ?, ?, ?, ?, 0, ?)")
+      .bind(nuevo, u.id, mime, tamano, total, ahora()).run();
+    return responderJson({ id: nuevo, parte: PARTE_MEDIO, partes: total }, 201);
+  }
+  if (!id) return responderJson({ error: "manejador" }, 404);
+  const m = await entorno.DB.prepare("SELECT tamano, partes, completo FROM medios WHERE id = ? AND usuario_id = ?").bind(id, u.id).first();
+  if (!m) return responderJson({ error: "no_encontrado" }, 404);
+
+  if (metodo === "PUT" && /^\d{1,3}$/.test(paso || "")) {   // un pedazo
+    const n = Number(paso);
+    if (m.completo || n >= m.partes) return responderJson({ error: "invalido" }, 400);
+    const esperado = n < m.partes - 1 ? PARTE_MEDIO : m.tamano - PARTE_MEDIO * (m.partes - 1);
+    const bytes = await solicitud.arrayBuffer();
+    if (bytes.byteLength !== esperado) return responderJson({ error: "tamano" }, 400);
+    await entorno.DB.prepare("INSERT OR REPLACE INTO medios_partes (medio_id, n, datos) VALUES (?, ?, ?)").bind(id, n, bytes).run();
+    return responderJson({ ok: true });
+  }
+  if (metodo === "POST" && paso === "listo") {
+    const c = await entorno.DB.prepare("SELECT count(*) AS n FROM medios_partes WHERE medio_id = ?").bind(id).first();
+    if (c.n !== m.partes) return responderJson({ error: "faltan", tiene: c.n, partes: m.partes }, 409);
+    await entorno.DB.prepare("UPDATE medios SET completo = 1 WHERE id = ?").bind(id).run();
+    return responderJson({ ok: true });
+  }
+  if (metodo === "DELETE" && !paso) {   // subida cancelada en el editor
+    await borrarMedio(entorno, id);
+    return responderJson({ ok: true });
   }
   return responderJson({ error: "manejador" }, 404);
 }
@@ -663,7 +791,8 @@ export default {
   async fetch(solicitud, entorno) {
     const url = new URL(solicitud.url);
     if (url.pathname.startsWith("/api/")) {
-      const manejador = MANEJADORES[`${solicitud.method} ${url.pathname}`] || (/^\/api\/ejercicios(\/\d+)?$/.test(url.pathname) ? ejercicios : null);
+      const manejador = MANEJADORES[`${solicitud.method} ${url.pathname}`] || (/^\/api\/ejercicios(\/\d+)?$/.test(url.pathname) ? ejercicios : null)
+        || (/^\/api\/medios(\/[A-Za-z0-9_-]+(\/(\d+|listo))?)?$/.test(url.pathname) ? medios : null);
       if (!manejador) return responderJson({ error: "manejador" }, 404);
       // las solicitudes que modifican algo solo pueden venir del propio sitio
       const origen = solicitud.headers.get("Origin");
