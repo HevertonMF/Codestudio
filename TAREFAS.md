@@ -53,3 +53,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Botão + Pasta no editor (e 📁 em cada pasta para subpasta); pasta vazia guardada com .gitkeep oculto — Claude fez e testou
 - [x] Menu 💬 Assistente ▾ no editor juntando conversa, autocompletar, busca avançada e ida e volta — Claude fez e testou
 - [x] Assistente virou Codi: desenho do mascote pelo GPT (codi.svg e codi-pensando.svg), no menu, no chat (boas-vindas e ao lado das respostas, pensando enquanto responde) e no rodapé do editor (pensa durante o autocompletar) — Claude conferiu os SVG e integrou
+- [x] Aba Editor: abre pasta do computador (File System Access API) e edita direto no disco — salvar, criar, renomear e apagar arquivos e pastas, pastas recentes, recarrega o que mudou fora; no Brave precisa ligar brave://flags/#file-system-access-api (sem isso abre uma cópia) — Claude fez e testou com OPFS

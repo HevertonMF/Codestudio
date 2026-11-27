@@ -383,6 +383,16 @@
     .ide-chat .chat { flex:1; margin:0; padding:8px; max-height:none; min-height:140px; }
     .ide-chat .msg { font-size:13px; max-width:100%; padding:8px 10px; }
     .ide-chat-vacio { font-size:13px; padding:4px; }
+    .espacios { max-width:760px; }
+    .espacios-cab { display:flex; gap:14px; align-items:center; } .espacios-cab h1 { margin:0 0 4px; } .espacios-cab p { margin:0; }
+    .espacios-acciones { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0 8px; }
+    .espacios-aviso { margin:18px 0 0; padding:12px 14px; border:1px solid var(--yellow, #d9a400); border-radius:10px; background:color-mix(in srgb, var(--yellow, #d9a400) 10%, var(--surface)); } .espacios-aviso p { margin:6px 0 0; }
+    .espacios-titulo { font-size:15px; margin:26px 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    .espacios-lista { display:grid; gap:6px; }
+    .espacio-fila { display:flex; align-items:center; gap:6px; } .espacio-fila .ide-mini { flex:none; }
+    .espacio-abrir { flex:1; display:flex; gap:10px; align-items:baseline; text-align:left; padding:12px 14px; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:10px; }
+    .espacio-abrir:hover { border-color:var(--primary); } .espacio-abrir .muted { margin-left:auto; font-size:12px; }
+    .ide-barra .ide-espacio { color:var(--primary-2); font-weight:700; }
     .codi-icone { width:18px; height:18px; vertical-align:-4px; flex:none; }
     .codi-titulo { display:inline-flex; align-items:center; gap:6px; }
     .codi-bienvenida { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
@@ -923,6 +933,7 @@
         <button class="nav-btn" data-view="problemas"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1"/></svg></span><span data-i18n="Problemas">Problemas</span></button>
         <button class="nav-btn" data-view="simulacro"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 8v4m6-6 2-2"/></svg></span><span data-i18n="Simulado">Simulado</span></button>
         <button class="nav-btn" data-view="quiz"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 3-3m-5 11 2 2 3-3m4-8h9m-9 10h9"/></svg></span><span data-i18n="Quiz">Quiz</span></button>
+        <button class="nav-btn" data-view="editor"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="m7 10 3 3-3 3m5 0h5"/></svg></span><span data-i18n="Editor">Editor</span></button>
         <button class="nav-btn" data-view="ejercicios" id="navEjerc" hidden><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="m10 10-3 3 3 3m4-6 3 3-3 3"/></svg></span><span data-i18n="Projetos">Projetos</span></button>
         <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg></span><span data-i18n="Soft skills">Soft skills</span></button>
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
@@ -941,6 +952,7 @@
       <section class="view" id="simulacro"></section>
       <section class="view" id="quiz"></section>
       <section class="view" id="soft"></section>
+      <section class="view" id="editor"></section>
       <section class="view" id="ejercicios"></section>
       <section class="view" id="progreso"></section>
     </main>
@@ -2606,7 +2618,7 @@ json.dumps(_resultado)
       }
       function lugarGuardado() { try { return JSON.parse(sessionStorage.getItem(CLAVE_LUGAR) || "null") || {}; } catch (_) { return {}; } }
       function volverAlLugar(conCuenta, l = lugarGuardado()) {   // sin cuenta solo las pantallas abiertas; los ejercicios esperan a saber quién eres
-        const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "soft", "progreso"];
+        const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "editor", "soft", "progreso"];
         if (!vistas.includes(l.vista) || l.vista === "inicio") return false;
         if (l.vista === "ejercicios") {
           if (!conCuenta || !cuenta) return false;
@@ -2628,6 +2640,7 @@ json.dumps(_resultado)
         if (vista === "quiz" && !quiz) iniciarQuiz();
         if (vista === "soft") mostrarHabilidades();
         if (vista === "ejercicios") mostrarEjercicios();
+        if (vista === "editor") mostrarEditorLocal();
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
         recordarLugar();
       }
@@ -3270,6 +3283,223 @@ json.dumps(_resultado)
         return typeof r === "string" && r.length > 0 && r.length <= 300 && !/[\\:\0]/.test(r) && !r.startsWith("/") && !r.split("/").some(p => !p || p === "." || p === "..");
       }
 
+      // ---- Aba "Editor": o editor sozinho, trabalhando direto numa pasta do computador (como as áreas de trabalho do VS Code) ----
+      // Usa a File System Access API (Chrome/Edge; no Brave hay que activarla en brave://flags/#file-system-access-api).
+      const PUEDE_DISCO = "showDirectoryPicker" in window;
+      const IGNORAR_CARPETAS = /^(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)$/;
+      const MAX_ARCHIVOS_LOCAL = 300, MAX_TEXTO_LOCAL = 1_000_000, MAX_BINARIO_LOCAL = 50_000_000;
+      let espacioLocal = null;   // { e, dir, enDisco: Set, fechas: Map, omitidos }
+
+      // carpetas recientes: los "handles" se guardan en IndexedDB (localStorage no puede guardarlos)
+      function bdEspacios() {
+        return new Promise((ok, mal) => {
+          const r = indexedDB.open("codestudio", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("espacios", { keyPath: "clave" });
+          r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+        });
+      }
+      async function espaciosRecientes() {
+        try {
+          const bd = await bdEspacios();
+          const lista = await new Promise((ok, mal) => { const r = bd.transaction("espacios").objectStore("espacios").getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+          return lista.sort((a, b) => b.abierto - a.abierto);
+        } catch (_) { return []; }
+      }
+      async function guardarEspacioReciente(dir) {
+        try {
+          const bd = await bdEspacios(), viejos = await espaciosRecientes();
+          let clave = dir.name + ":" + Date.now();
+          for (const v of viejos) if (await v.dir.isSameEntry(dir).catch(() => false)) clave = v.clave;   // la misma carpeta no se repite
+          const tx = bd.transaction("espacios", "readwrite"), almacen = tx.objectStore("espacios");
+          almacen.put({ clave, nombre: dir.name, dir, abierto: Date.now() });
+          viejos.filter(v => v.clave !== clave).slice(7).forEach(v => almacen.delete(v.clave));   // como mucho 8
+        } catch (_) {}
+      }
+      async function olvidarEspacio(clave) {
+        try { const bd = await bdEspacios(); bd.transaction("espacios", "readwrite").objectStore("espacios").delete(clave); } catch (_) {}
+      }
+
+      // lee la carpeta: textos como texto, el resto en base64 (como "Abrir arquivos")
+      async function leerArchivoLocal(file, ruta) {
+        const e2 = ext(ruta), mime = MIME_POR_EXT[e2] || file.type || "application/octet-stream";
+        if (LENGUAJE_POR_EXT[e2] || (file.size < 200_000 && /^text\//.test(file.type))) return { ruta, lenguaje: LENGUAJE_POR_EXT[e2] || "texto", contenido: await file.text() };
+        const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(file); });
+        return { ruta, lenguaje: "binario", binario: true, mime, contenido: b64 };
+      }
+      async function leerCarpetaLocal(dir) {
+        const archivos = [], fechas = new Map(); let omitidos = 0;
+        const recorrer = async (carpeta, base) => {
+          let vacia = true;
+          for await (const [nombre, h] of carpeta.entries()) {
+            if (h.kind === "directory") {
+              if (IGNORAR_CARPETAS.test(nombre)) continue;
+              vacia = false; await recorrer(h, base + nombre + "/");
+              continue;
+            }
+            vacia = false;
+            if (/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(nombre)) continue;
+            const ruta = base + nombre;
+            if (!rutaValida(ruta) || archivos.length >= MAX_ARCHIVOS_LOCAL) { omitidos++; continue; }
+            try {
+              const file = await h.getFile();
+              const limite = LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL;
+              if (file.size > limite) { omitidos++; continue; }
+              archivos.push(await leerArchivoLocal(file, ruta)); fechas.set(ruta, file.lastModified);
+            } catch (_) { omitidos++; }
+          }
+          if (vacia && base) archivos.push({ ruta: base + ".gitkeep", lenguaje: "texto", contenido: "" });   // la carpeta vacía sigue en el árbol
+        };
+        await recorrer(dir, "");
+        return { archivos, fechas, omitidos };
+      }
+
+      async function permisoEscritura(dir) {
+        const op = { mode: "readwrite" };
+        if ((await dir.queryPermission(op)) === "granted") return true;
+        return (await dir.requestPermission(op)) === "granted";   // hace falta un clic del usuario (lo es: viene de un botón)
+      }
+      async function abrirEspacioLocal(dir, sinDisco, forzar) {
+        if (!forzar && espacioLocal && espacioLocal.est && espacioLocal.est.sucios.size) {
+          confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), () => abrirEspacioLocal(dir, sinDisco, true));
+          return;
+        }
+        const caja = $("#editor");
+        if (dir && !sinDisco && !(await permisoEscritura(dir).catch(() => false))) { estadoEspacios(t("Sem permissão para editar essa pasta.")); return; }
+        estadoEspacios(t("Lendo a pasta…"));
+        const { archivos, fechas, omitidos } = sinDisco || await leerCarpetaLocal(dir);
+        const nombre = dir ? dir.name : sinDisco.nombre;
+        const e = { id: "local:" + nombre, titulo: nombre, local: true, archivos,
+          archivo_principal: (archivos.find(a => /^(app|main|index)\.(py|html)$/i.test(a.ruta)) || archivos.find(a => !a.binario && !a.ruta.endsWith(".gitkeep")) || {}).ruta || "" };
+        estadosIde.delete(e.id);
+        espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos };
+        if (dir && !sinDisco) guardarEspacioReciente(dir);
+        espacioLocal.primeraVez = true;
+        mostrarEditorLocal();
+        if (caja && omitidos) estadoIde(t("{n} arquivo(s) não foram abertos (grandes demais ou acima de 300 arquivos).", { n: omitidos }));
+      }
+      function estadoEspacios(msg) { const s = $("#espaciosEstado"); if (s) s.textContent = msg || ""; }
+
+      function mostrarEditorLocal() {
+        const caja = $("#editor"); if (!caja) return;
+        if (espacioLocal) {
+          dibujarIde(caja, espacioLocal.e);
+          espacioLocal.est = ide;
+          if (espacioLocal.primeraVez) { espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ajustarAlturasIde(); }   // el editor ocupa toda la pantalla, como en el VS Code
+          return;
+        }
+        caja.innerHTML = `<div class="espacios">
+            <div class="espacios-cab"><img src="logo.svg" alt="" width="48" height="48"><div><h1>${t("Editor")}</h1><p class="muted">${t("Abra uma pasta do computador e edite os arquivos direto nela, como no VS Code.")}</p></div></div>
+            ${PUEDE_DISCO ? "" : `<div class="espacios-aviso"><strong>${t("Este navegador não deixa o site gravar no disco.")}</strong>
+              <p>${t("No Brave: abra brave://flags/#file-system-access-api, mude para Enabled e clique em Relaunch. No Chrome e no Edge já funciona.")}</p>
+              <p class="muted">${t("Enquanto isso, você pode abrir uma cópia da pasta: as mudanças não voltam para o disco, mas dá para baixar o .zip.")}</p></div>`}
+            <div class="espacios-acciones">
+              ${PUEDE_DISCO ? `<button class="btn primary" id="espacioAbrir">${t("📁 Abrir pasta do computador")}</button>` : `<button class="btn primary" id="espacioCopia">${t("📁 Abrir uma cópia da pasta")}</button><input type="file" id="espacioCopiaInput" webkitdirectory multiple hidden>`}
+              <button class="btn ghost" id="espacioProyectos">${t("Abrir um projeto da conta")}</button>
+            </div>
+            <div id="espaciosEstado" class="muted" aria-live="polite"></div>
+            <h2 class="espacios-titulo">${t("Pastas recentes")}</h2>
+            <div class="espacios-lista" id="espaciosLista"><p class="muted">${t("Carregando…")}</p></div>
+          </div>`;
+        $("#espacioProyectos").onclick = () => { ejSel = null; cambiarVista("ejercicios"); };
+        if (PUEDE_DISCO) $("#espacioAbrir").onclick = async () => {
+          let dir; try { dir = await showDirectoryPicker({ id: "codestudio", mode: "readwrite" }); } catch (_) { return; }   // cancelado
+          abrirEspacioLocal(dir);
+        };
+        else {
+          $("#espacioCopia").onclick = () => $("#espacioCopiaInput").click();
+          $("#espacioCopiaInput").onchange = async ev => {
+            const files = [...ev.target.files]; if (!files.length) return;
+            const nombre = (files[0].webkitRelativePath || "").split("/")[0] || t("pasta");
+            const archivos = [];
+            for (const f of files) {
+              const ruta = (f.webkitRelativePath || f.name).split("/").slice(1).join("/");
+              if (!rutaValida(ruta) || ruta.split("/").some(p => IGNORAR_CARPETAS.test(p)) || archivos.length >= MAX_ARCHIVOS_LOCAL) continue;
+              if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL)) continue;
+              archivos.push(await leerArchivoLocal(f, ruta));
+            }
+            abrirEspacioLocal(null, { archivos, fechas: new Map(), omitidos: files.length - archivos.length, nombre });
+          };
+        }
+        pintarEspaciosRecientes();
+      }
+      async function pintarEspaciosRecientes() {
+        const caja = $("#espaciosLista"); if (!caja) return;
+        const lista = PUEDE_DISCO ? await espaciosRecientes() : [];
+        if (!$("#espaciosLista")) return;
+        if (!lista.length) { caja.innerHTML = `<p class="muted">${t("Nenhuma pasta aberta ainda.")}</p>`; return; }
+        caja.innerHTML = lista.map((x, i) => `<div class="espacio-fila"><button class="espacio-abrir" data-espacio="${i}">📁 <strong>${escaparHtml(x.nombre)}</strong> <span class="muted">${new Date(x.abierto).toLocaleString()}</span></button><button class="ide-mini" data-espacio-quitar="${i}" title="${t("Tirar da lista")}" aria-label="${t("Tirar da lista")}">×</button></div>`).join("");
+        caja.querySelectorAll("[data-espacio]").forEach(b => b.onclick = () => abrirEspacioLocal(lista[+b.dataset.espacio].dir));
+        caja.querySelectorAll("[data-espacio-quitar]").forEach(b => b.onclick = async () => { await olvidarEspacio(lista[+b.dataset.espacioQuitar].clave); pintarEspaciosRecientes(); });
+      }
+      function cerrarEspacioLocal() {
+        const est = espacioLocal && espacioLocal.est;
+        const cerrar = () => { if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
+        if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
+        else cerrar();
+      }
+
+      // escribir y borrar en el disco
+      async function carpetaDe(dir, ruta, crear) {
+        let c = dir; const partes = ruta.split("/");
+        for (const p of partes.slice(0, -1)) c = await c.getDirectoryHandle(p, { create: crear });
+        return { carpeta: c, nombre: partes[partes.length - 1] };
+      }
+      async function escribirLocal(dir, a) {
+        const { carpeta, nombre } = await carpetaDe(dir, a.ruta, true);
+        if (nombre === ".gitkeep" && !a.contenido) return;   // solo hacía falta la carpeta
+        const h = await carpeta.getFileHandle(nombre, { create: true }), w = await h.createWritable();
+        if (a.binario) { const bin = atob(a.contenido || ""), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); await w.write(bytes); }
+        else await w.write(a.contenido);
+        await w.close();
+        return (await h.getFile()).lastModified;
+      }
+      async function borrarLocal(dir, ruta) {
+        const partes = ruta.split("/");
+        try { const { carpeta, nombre } = await carpetaDe(dir, ruta, false); await carpeta.removeEntry(nombre); } catch (_) {}
+        for (let i = partes.length - 1; i > 0; i--) {   // carpetas que quedaron vacías (removeEntry falla si tienen algo)
+          try { const { carpeta, nombre } = await carpetaDe(dir, partes.slice(0, i).join("/"), false); await carpeta.removeEntry(nombre); } catch (_) { break; }
+        }
+      }
+      async function guardarLocalIde(est) {
+        const esp = espacioLocal; if (!esp || esp.est !== est || est.guardando) return;
+        if (!esp.dir) { estadoIde(t("Esta é uma cópia: o navegador não deixa gravar na pasta. Use ⬇ Baixar projeto (.zip).")); return; }
+        if (!(await permisoEscritura(esp.dir).catch(() => false))) { estadoIde(t("Sem permissão para editar essa pasta.")); return; }
+        sincronizarDocs(est);
+        const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()])), enviados = new Set(est.sucios);
+        est.guardando = true; estadoIde(t("Salvando…"));
+        try {
+          const actuales = new Set(est.archivos.map(a => a.ruta));
+          for (const r of esp.enDisco) if (!actuales.has(r)) await borrarLocal(esp.dir, r);   // borrados y renombrados
+          for (const a of est.archivos) if (est.sucios.has(a.ruta) || !esp.enDisco.has(a.ruta)) { const f = await escribirLocal(esp.dir, a); if (f) esp.fechas.set(a.ruta, f); }
+          esp.enDisco = actuales;
+          for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
+          if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo no computador")); }
+        } catch (err) { if (ide === est) estadoIde(t("Não foi possível gravar no disco: {erro}", { erro: String(err && err.message || err) })); }
+        finally { est.guardando = false; }
+      }
+      // al volver a la ventana: los archivos cambiados fuera (por ejemplo en el VS Code) se recargan, salvo los que editaste aquí
+      async function recargarCambiosLocales() {
+        const esp = espacioLocal, est = esp && esp.est;
+        if (!est || ide !== est || !esp.dir || est.guardando) return;
+        let cambiados = 0;
+        for (const a of est.archivos) {
+          if (est.sucios.has(a.ruta) || !esp.fechas.has(a.ruta)) continue;
+          try {
+            const { carpeta, nombre } = await carpetaDe(esp.dir, a.ruta, false);
+            const file = await (await carpeta.getFileHandle(nombre)).getFile();
+            if (file.lastModified === esp.fechas.get(a.ruta)) continue;
+            const nuevo = await leerArchivoLocal(file, a.ruta); esp.fechas.set(a.ruta, file.lastModified);
+            if (nuevo.contenido === a.contenido) continue;
+            a.contenido = nuevo.contenido; cambiados++;
+            const d = est.docs.get(a.ruta);
+            if (d && !a.binario) { const g = d.changeGeneration(); d.setValue(a.contenido); d.markClean(); est.sucios.delete(a.ruta); void g; }
+          } catch (_) {}
+        }
+        if (cambiados && ide === est) { pintarPestanasIde(); pintarArbolIde(); if (a_activo_binario(est)) mostrarArchivoIde(); estadoIde(t("{n} arquivo(s) mudaram fora do editor e foram recarregados.", { n: cambiados })); }
+      }
+      const a_activo_binario = est => { const a = est.archivos.find(x => x.ruta === est.activo); return !!(a && a.binario); };
+      addEventListener("focus", () => { if (PUEDE_DISCO) recargarCambiosLocales(); });
+
       function abrirIde(e) {
         const previo = estadosIde.get(e.id);
         if (previo && (previo.sucios.size || previo.ej === e)) { ide = previo; return; }
@@ -3293,9 +3523,11 @@ json.dumps(_resultado)
       }
 
       function dibujarIde(c, e) {
+        const otro = $("#ide"); if (otro && !c.contains(otro)) { const sec = otro.closest(".view"); if (sec) sec.innerHTML = ""; }   // un solo editor en la página (pestaña Editor o Proyectos)
         abrirIde(e);
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             <div class="ide-barra">
+              ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar a pasta e voltar às pastas recentes")}">🗂 ${escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${t("▶ Executar")}</button>
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${t("💾 Salvar")}</button>
@@ -3429,6 +3661,7 @@ json.dumps(_resultado)
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
+        if ($("#ideEspacios")) $("#ideEspacios").onclick = cerrarEspacioLocal;
         conectarMenuAsistenteIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
@@ -3534,8 +3767,8 @@ json.dumps(_resultado)
           editor.hidden = true; vista.hidden = false;
           if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
           else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="${escaparHtml(srcBinario(a))}">`;
-          else if (a.medio && /^video\//.test(a.mime)) vista.innerHTML = `<video controls preload="metadata" src="${escaparHtml(urlMedio(a))}"></video><p class="muted">${escaparHtml(a.ruta)} · ${a.tamano >= 1e6 ? (a.tamano / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(a.tamano / 1e3)) + " KB"}</p>`;
-          else if (a.medio && /^audio\//.test(a.mime)) vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><audio controls preload="metadata" src="${escaparHtml(urlMedio(a))}"></audio>`;
+          else if (/^video\//.test(a.mime)) vista.innerHTML = `<video controls preload="metadata" src="${escaparHtml(srcBinario(a))}"></video><p class="muted">${escaparHtml(a.ruta)} · ${(a.tamano = a.tamano || Math.round(String(a.contenido).length * 0.75)) >= 1e6 ? (a.tamano / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(a.tamano / 1e3)) + " KB"}</p>`;
+          else if (/^audio\//.test(a.mime)) vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><audio controls preload="metadata" src="${escaparHtml(srcBinario(a))}"></audio>`;
           else if (/\.(db|sqlite3?)$/i.test(a.ruta)) pintarBdIde(a);
           else vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><p class="muted">${/\.(db|sqlite3?)$/i.test(a.ruta)
               ? t("Banco SQLite ({kb} KB). O seu código Python pode abri-lo com sqlite3.connect(\"{nome}\").", { kb: Math.round(a.contenido.length * 0.75 / 1024), nome: a.ruta.split("/").pop() })
@@ -3551,6 +3784,7 @@ json.dumps(_resultado)
 
       async function guardarIde() {
         const est = ide; if (!est || est.guardando) return;
+        if (est.ej.local) return guardarLocalIde(est);   // carpeta del computador: se graba en el disco
         sincronizarDocs(est);
         // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
@@ -3723,10 +3957,10 @@ json.dumps(_resultado)
           const { archivo: f, ruta: relativa } = x instanceof File ? { archivo: x, ruta: x.name } : x;
           if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(relativa)) continue;
           const mime = MIME_POR_EXT[ext(relativa)] || f.type || "";
-          const comoMedio = /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime));   // vídeos, audios y fotos grandes van aparte
+          const comoMedio = !est.ej.local && /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime));   // vídeos, audios y fotos grandes van aparte
           if (comoMedio && !MIME_MEDIO.test(mime)) { aviso = t("\"{nome}\": esse formato não é aceito (use mp4, webm, mp3, png, jpg, gif ou webp).", { nome: relativa }); continue; }
           if (comoMedio && f.size > MAX_MEDIO) { aviso = t("\"{nome}\" passa de 50 MB e não foi enviado.", { nome: relativa }); continue; }
-          if (!comoMedio && f.size > 400_000) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
+          if (!comoMedio && f.size > (est.ej.local ? MAX_BINARIO_LOCAL : 400_000)) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
           const base = (carpeta ? carpeta + "/" : "") + relativa;
           if (!rutaValida(base)) { aviso = t("Nome inválido ou já existe."); continue; }
           let ruta = base, n = 2;
