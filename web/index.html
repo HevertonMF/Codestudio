@@ -165,6 +165,7 @@
     .ide-estado { font-size:12px; margin-left:auto; }
     .ide-cuerpo { display:grid; grid-template-columns:minmax(170px,240px) minmax(0,1fr); min-height:460px; }
     .ide-lateral { border-right:1px solid var(--line); background:var(--bg); overflow:auto; max-height:560px; }
+    .ide-lateral-acciones { float:right; display:inline-flex; gap:2px; margin-top:-3px; text-transform:none; }
     .ide-lateral > summary { padding:8px 10px; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); cursor:pointer; }
     .ide-arbol details > summary { padding:3px 8px 3px calc(8px + var(--n,0) * 12px); font-size:13px; cursor:pointer; color:var(--muted); }
     .ide-fila { display:flex; align-items:center; padding-left:calc(var(--n,0) * 12px); }
@@ -3384,7 +3385,9 @@ json.dumps(_resultado)
         if (espacioLocal) {
           dibujarIde(caja, espacioLocal.e);
           espacioLocal.est = ide;
-          if (espacioLocal.primeraVez) { espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ajustarAlturasIde(); }   // el editor ocupa toda la pantalla, como en el VS Code
+          if (espacioLocal.primeraVez) {   // el editor ocupa toda la pantalla y las carpetas empiezan cerradas, como en el VS Code
+            espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); ajustarAlturasIde();
+          }
           return;
         }
         caja.innerHTML = `<div class="espacios">
@@ -3469,9 +3472,10 @@ json.dumps(_resultado)
         est.guardando = true; estadoIde(t("Salvando…"));
         try {
           const actuales = new Set(est.archivos.map(a => a.ruta));
-          for (const r of esp.enDisco) if (!actuales.has(r)) await borrarLocal(esp.dir, r);   // borrados y renombrados
+          // solo se borra del disco lo que borraste o renombraste aquí, nunca "lo que falta" en la lista
+          for (const r of [...(est.borradosLocal || [])]) { if (!actuales.has(r) && esp.enDisco.has(r)) { await borrarLocal(esp.dir, r); esp.enDisco.delete(r); } est.borradosLocal.delete(r); }
           for (const a of est.archivos) if (est.sucios.has(a.ruta) || !esp.enDisco.has(a.ruta)) { const f = await escribirLocal(esp.dir, a); if (f) esp.fechas.set(a.ruta, f); }
-          esp.enDisco = actuales;
+          for (const r of actuales) esp.enDisco.add(r);
           for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo no computador")); }
         } catch (err) { if (ide === est) estadoIde(t("Não foi possível gravar no disco: {erro}", { erro: String(err && err.message || err) })); }
@@ -3500,11 +3504,18 @@ json.dumps(_resultado)
       const a_activo_binario = est => { const a = est.archivos.find(x => x.ruta === est.activo); return !!(a && a.binario); };
       addEventListener("focus", () => { if (PUEDE_DISCO) recargarCambiosLocales(); });
 
+      // todas las carpetas del proyecto ("a/b/c.py" -> "a" y "a/b")
+      function carpetasIde(est) {
+        const c = new Set();
+        for (const a of est.archivos) { const p = a.ruta.split("/"); for (let i = 1; i < p.length; i++) c.add(p.slice(0, i).join("/")); }
+        return c;
+      }
       function abrirIde(e) {
         const previo = estadosIde.get(e.id);
         if (previo && (previo.sucios.size || previo.ej === e)) { ide = previo; return; }
         const archivos = JSON.parse(JSON.stringify(comoLista(e.archivos))).filter(a => rutaValida(a.ruta));
-        const primero = (archivos.find(a => a.ruta === e.archivo_principal) || archivos.find(a => !a.binario) || archivos[0] || {}).ruta;
+        const visibles = archivos.filter(a => !a.ruta.endsWith(".gitkeep"));   // el .gitkeep solo guarda carpetas vacías: no se abre
+        const primero = (visibles.find(a => a.ruta === e.archivo_principal) || visibles.find(a => !a.binario) || visibles[0] || {}).ruta;
         ide = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
         estadosIde.set(e.id, ide);
       }
@@ -3551,7 +3562,7 @@ json.dumps(_resultado)
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
             ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
-              <details class="ide-lateral" open><summary>${t("Arquivos")}</summary>
+              <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">⊟</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">⊞</button></span></summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("🔍 Buscar arquivo ou texto… (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
@@ -3661,6 +3672,8 @@ json.dumps(_resultado)
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
+        $("#ideRecolher").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); };   // dentro del <summary>: no cierra la lista
+        $("#ideExpandir").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(); pintarArbolIde(); };
         if ($("#ideEspacios")) $("#ideEspacios").onclick = cerrarEspacioLocal;
         conectarMenuAsistenteIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
@@ -3884,6 +3897,7 @@ json.dumps(_resultado)
         if (ide.ej.archivo_principal === ruta) ide.ej.archivo_principal = nueva;
         if (ide.ej.ejecutar && ide.ej.ejecutar.archivo === ruta) ide.ej.ejecutar = { ...ide.ej.ejecutar, archivo: nueva };
         ide.docs.delete(ruta); ide.sucios.delete(ruta); ide.sucios.add(nueva);
+        if (ide.ej.local) { (ide.borradosLocal = ide.borradosLocal || new Set()).add(ruta); ide.borradosLocal.delete(nueva); }   // el nombre viejo sale del disco al guardar
         if (ide.problemas) ide.problemas.delete(ruta);
         if (ide.textoAnalizado) ide.textoAnalizado.delete(ruta);
         if (ide.derecha === ruta) ide.derecha = nueva;
@@ -3929,6 +3943,7 @@ json.dumps(_resultado)
         else estadoIde(t("Movido para {destino}", { destino: carpeta || t("a raiz do projeto") }));
       }
       function quitarArchivoIde(est, ruta) {
+        if (est.ej.local) (est.borradosLocal = est.borradosLocal || new Set()).add(ruta);   // carpeta del computador: se borrará del disco al guardar
         est.archivos = est.archivos.filter(x => x.ruta !== ruta); est.docs.delete(ruta); est.sucios.delete(ruta);
         if (est.problemas) est.problemas.delete(ruta);
         if (est.textoAnalizado) est.textoAnalizado.delete(ruta);

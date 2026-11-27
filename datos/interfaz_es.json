@@ -688,5 +688,7 @@
  "Esta é uma cópia: o navegador não deixa gravar na pasta. Use ⬇ Baixar projeto (.zip).": "Esto es una copia: el navegador no deja guardar en la carpeta. Usa ⬇ Descargar proyecto (.zip).",
  "✓ Salvo no computador": "✓ Guardado en el ordenador",
  "Não foi possível gravar no disco: {erro}": "No se pudo guardar en el disco: {erro}",
- "{n} arquivo(s) mudaram fora do editor e foram recarregados.": "{n} archivo(s) cambiaron fuera del editor y se recargaron."
+ "{n} arquivo(s) mudaram fora do editor e foram recarregados.": "{n} archivo(s) cambiaron fuera del editor y se recargaron.",
+ "Recolher todas as pastas": "Contraer todas las carpetas",
+ "Expandir todas as pastas": "Expandir todas las carpetas"
 }
