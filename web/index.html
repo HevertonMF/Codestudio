@@ -3307,7 +3307,7 @@ json.dumps(_resultado)
       // Usa a File System Access API (Chrome/Edge; no Brave hay que activarla en brave://flags/#file-system-access-api).
       const PUEDE_DISCO = "showDirectoryPicker" in window;
       const IGNORAR_CARPETAS = /^(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)$/;
-      const MAX_ARCHIVOS_LOCAL = 300, MAX_TEXTO_LOCAL = 1_000_000, MAX_BINARIO_LOCAL = 50_000_000;
+      const MAX_ARCHIVOS_LOCAL = 4000, MAX_TEXTO_LOCAL = 5_000_000, MAX_BINARIO_LOCAL = 50_000_000, MAX_TOTAL_LOCAL = 250_000_000;
       let espacioLocal = null;   // { e, dir, enDisco: Set, fechas: Map, omitidos }
 
       // carpetas recientes: los "handles" se guardan en IndexedDB (localStorage no puede guardarlos)
@@ -3346,31 +3346,51 @@ json.dumps(_resultado)
         const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(file); });
         return { ruta, lenguaje: "binario", binario: true, mime, contenido: b64 };
       }
-      async function leerCarpetaLocal(dir) {
-        const archivos = [], fechas = new Map(); let omitidos = 0;
+      async function leerCarpetaLocal(dir, avance) {
+        const archivos = [], fechas = new Map();
+        const omitidos = { limite: 0, grandes: 0, error: 0, rutas: [] }, ignoradas = [];
+        let total = 0;
+        const fuera = (motivo, ruta) => { omitidos[motivo]++; if (omitidos.rutas.length < 12) omitidos.rutas.push(ruta); };
         const recorrer = async (carpeta, base) => {
           let vacia = true;
           for await (const [nombre, h] of carpeta.entries()) {
             if (h.kind === "directory") {
-              if (IGNORAR_CARPETAS.test(nombre)) continue;
+              if (IGNORAR_CARPETAS.test(nombre)) { ignoradas.push(base + nombre); continue; }
               vacia = false; await recorrer(h, base + nombre + "/");
               continue;
             }
             vacia = false;
-            if (/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(nombre)) continue;
+            if (/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(nombre) || /\.pyc$/i.test(nombre)) continue;
             const ruta = base + nombre;
-            if (!rutaValida(ruta) || archivos.length >= MAX_ARCHIVOS_LOCAL) { omitidos++; continue; }
+            if (!rutaValida(ruta)) { fuera("error", ruta); continue; }
+            if (archivos.length >= MAX_ARCHIVOS_LOCAL) { fuera("limite", ruta); continue; }
             try {
               const file = await h.getFile();
               const limite = LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL;
-              if (file.size > limite) { omitidos++; continue; }
-              archivos.push(await leerArchivoLocal(file, ruta)); fechas.set(ruta, file.lastModified);
-            } catch (_) { omitidos++; }
+              if (file.size > limite || total + file.size > MAX_TOTAL_LOCAL) { fuera("grandes", ruta); continue; }
+              archivos.push(await leerArchivoLocal(file, ruta)); fechas.set(ruta, file.lastModified); total += file.size;
+              if (avance && archivos.length % 50 === 0) avance(archivos.length);
+            } catch (_) { fuera("error", ruta); }
           }
           if (vacia && base) archivos.push({ ruta: base + ".gitkeep", lenguaje: "texto", contenido: "" });   // la carpeta vacía sigue en el árbol
         };
         await recorrer(dir, "");
-        return { archivos, fechas, omitidos };
+        omitidos.total = omitidos.limite + omitidos.grandes + omitidos.error;
+        return { archivos, fechas, omitidos, ignoradas };
+      }
+      // aviso fijo arriba del editor: qué no se abrió y por qué (el mensaje de la barra se pierde enseguida)
+      function avisarOmitidosLocal(esp) {
+        const caja = $("#ideAviso"), o = esp && esp.omitidos; if (!caja || !o) return;
+        const partes = [];
+        if (o.limite) partes.push(t("{n} acima do limite de {max} arquivos", { n: o.limite, max: MAX_ARCHIVOS_LOCAL }));
+        if (o.grandes) partes.push(t("{n} grandes demais", { n: o.grandes }));
+        if (o.error) partes.push(t("{n} que não deu para ler", { n: o.error }));
+        const ign = (esp.ignoradas || []).length;
+        if (!partes.length && !ign) return;
+        caja.hidden = false;
+        caja.innerHTML = `<span>${partes.length ? "⚠ " + escaparHtml(t("Ficaram de fora: {lista}.", { lista: partes.join(", ") })) + (o.rutas.length ? ` <span class="muted" title="${escaparHtml(o.rutas.join("\n"))}">${escaparHtml(t("Ex.: {nome}", { nome: o.rutas[0] }))}</span>` : "") + " " : ""}${ign ? `<span class="muted">${escaparHtml(t("Pastas ignoradas de propósito (node_modules, .git, venv…): {n}.", { n: ign }))}</span>` : ""}</span>
+          <button class="btn small ghost" id="ideAvisoCerrar">${t("Entendi")}</button>`;
+        $("#ideAvisoCerrar").onclick = () => { caja.hidden = true; };
       }
 
       async function permisoEscritura(dir) {
@@ -3386,16 +3406,15 @@ json.dumps(_resultado)
         const caja = $("#editor");
         if (dir && !sinDisco && !(await permisoEscritura(dir).catch(() => false))) { estadoEspacios(t("Sem permissão para editar essa pasta.")); return; }
         estadoEspacios(t("Lendo a pasta…"));
-        const { archivos, fechas, omitidos } = sinDisco || await leerCarpetaLocal(dir);
+        const { archivos, fechas, omitidos, ignoradas } = sinDisco || await leerCarpetaLocal(dir, n => estadoEspacios(t("Lendo a pasta… {n} arquivos", { n })));
         const nombre = dir ? dir.name : sinDisco.nombre;
         const e = { id: "local:" + nombre, titulo: nombre, local: true, archivos,
           archivo_principal: (archivos.find(a => /^(app|main|index)\.(py|html)$/i.test(a.ruta)) || archivos.find(a => !a.binario && !a.ruta.endsWith(".gitkeep")) || {}).ruta || "" };
         estadosIde.delete(e.id);
-        espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos };
+        espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos, ignoradas: ignoradas || [] };
         if (dir && !sinDisco) guardarEspacioReciente(dir);
         espacioLocal.primeraVez = true;
         mostrarEditorLocal();
-        if (caja && omitidos) estadoIde(t("{n} arquivo(s) não foram abertos (grandes demais ou acima de 300 arquivos).", { n: omitidos }));
       }
       function estadoEspacios(msg) { const s = $("#espaciosEstado"); if (s) s.textContent = msg || ""; }
 
@@ -3406,6 +3425,7 @@ json.dumps(_resultado)
           espacioLocal.est = ide;
           if (espacioLocal.primeraVez) {   // el editor ocupa toda la pantalla y las carpetas empiezan cerradas, como en el VS Code
             espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); ajustarAlturasIde();
+            setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
           return;
         }
@@ -3439,7 +3459,7 @@ json.dumps(_resultado)
               if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL)) continue;
               archivos.push(await leerArchivoLocal(f, ruta));
             }
-            abrirEspacioLocal(null, { archivos, fechas: new Map(), omitidos: files.length - archivos.length, nombre });
+            abrirEspacioLocal(null, { archivos, fechas: new Map(), omitidos: { limite: 0, grandes: files.length - archivos.length, error: 0, rutas: [], total: files.length - archivos.length }, ignoradas: [], nombre });
           };
         }
         pintarEspaciosRecientes();
@@ -5013,7 +5033,7 @@ json.dumps(_resultado)
       let relojBorrador = null;
       function programarBorradorIde() { const est = ide; clearTimeout(relojBorrador); relojBorrador = setTimeout(() => guardarBorradorIde(est), 1200); }
       function guardarBorradorIde(est) {
-        if (!est || !est.ej || est.ej.id == null) return;
+        if (!est || !est.ej || est.ej.id == null || est.ej.local) return;   // carpeta del computador: los cambios van al disco, sin borrador
         try {
           if (!est.sucios.size) { localStorage.removeItem(claveBorrador(est)); est.borradorTs = 0; return; }
           sincronizarDocs(est);

@@ -682,7 +682,6 @@
  "Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.": "Hay cambios sin guardar en \"{nome}\". Si continúas, se pierden.",
  "Sem permissão para editar essa pasta.": "Sin permiso para editar esa carpeta.",
  "Lendo a pasta…": "Leyendo la carpeta…",
- "{n} arquivo(s) não foram abertos (grandes demais ou acima de 300 arquivos).": "{n} archivo(s) no se abrieron (demasiado grandes o más de 300 archivos).",
  "pasta": "carpeta",
  "Fechar a pasta e voltar às pastas recentes": "Cerrar la carpeta y volver a las carpetas recientes",
  "Esta é uma cópia: o navegador não deixa gravar na pasta. Use ⬇ Baixar projeto (.zip).": "Esto es una copia: el navegador no deja guardar en la carpeta. Usa ⬇ Descargar proyecto (.zip).",
@@ -693,5 +692,13 @@
  "Expandir todas as pastas": "Expandir todas las carpetas",
  "Pergunte ao Codi… (Enter envia)": "Pregúntale a Codi… (Enter envía)",
  "Falar com o Codi": "Hablar con Codi",
- "Pergunte sobre programação, os exercícios ou a sua entrevista.": "Pregunta sobre programación, los ejercicios o tu entrevista."
+ "Pergunte sobre programação, os exercícios ou a sua entrevista.": "Pregunta sobre programación, los ejercicios o tu entrevista.",
+ "{n} acima do limite de {max} arquivos": "{n} por encima del límite de {max} archivos",
+ "{n} grandes demais": "{n} demasiado grandes",
+ "{n} que não deu para ler": "{n} que no se pudieron leer",
+ "Ficaram de fora: {lista}.": "Se quedaron fuera: {lista}.",
+ "Ex.: {nome}": "Ej.: {nome}",
+ "Pastas ignoradas de propósito (node_modules, .git, venv…): {n}.": "Carpetas ignoradas a propósito (node_modules, .git, venv…): {n}.",
+ "Entendi": "Entendido",
+ "Lendo a pasta… {n} arquivos": "Leyendo la carpeta… {n} archivos"
 }
