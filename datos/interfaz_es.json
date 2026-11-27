@@ -690,5 +690,8 @@
  "Não foi possível gravar no disco: {erro}": "No se pudo guardar en el disco: {erro}",
  "{n} arquivo(s) mudaram fora do editor e foram recarregados.": "{n} archivo(s) cambiaron fuera del editor y se recargaron.",
  "Recolher todas as pastas": "Contraer todas las carpetas",
- "Expandir todas as pastas": "Expandir todas las carpetas"
+ "Expandir todas as pastas": "Expandir todas las carpetas",
+ "Pergunte ao Codi… (Enter envia)": "Pregúntale a Codi… (Enter envía)",
+ "Falar com o Codi": "Hablar con Codi",
+ "Pergunte sobre programação, os exercícios ou a sua entrevista.": "Pregunta sobre programación, los ejercicios o tu entrevista."
 }

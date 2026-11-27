@@ -394,6 +394,25 @@
     .espacio-abrir { flex:1; display:flex; gap:10px; align-items:baseline; text-align:left; padding:12px 14px; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:10px; }
     .espacio-abrir:hover { border-color:var(--primary); } .espacio-abrir .muted { margin-left:auto; font-size:12px; }
     .ide-barra .ide-espacio { color:var(--primary-2); font-weight:700; }
+    .codi-flotante { position:fixed; right:22px; bottom:22px; z-index:900; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+    .codi-flotante[hidden] { display:none; }
+    .codi-boton { width:72px; height:72px; border-radius:50%; padding:6px; background:var(--surface); border:1px solid var(--line); box-shadow:var(--sombra-elevada, 0 10px 30px #0006); cursor:pointer; animation:codi-flota 3s ease-in-out infinite; }
+    .codi-boton:hover { border-color:var(--primary); transform:scale(1.05); }
+    .codi-boton img { width:100%; height:100%; display:block; }
+    .codi-ventana { width:min(360px, calc(100vw - 32px)); height:min(480px, 70vh); display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--sombra-elevada, 0 10px 30px #0006); overflow:hidden; }
+    .codi-ventana[hidden] { display:none; }
+    .codi-ventana-cab { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+    .codi-ventana-cab .muted { font-size:11px; } .codi-ventana-cab .ide-mini { margin-left:auto; }
+    .codi-mensajes { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+    .codi-mensajes .msg { font-size:13px; max-width:100%; padding:8px 10px; }
+    .codi-mensajes .msg.ia { position:relative; margin-left:28px; }
+    .codi-mensajes .msg.ia::before { content:""; position:absolute; left:-28px; top:2px; width:22px; height:22px; background:url(codi.svg) center/contain no-repeat; }
+    .codi-mensajes .msg.ia.pensando::before { background-image:url(codi-pensando.svg); animation:codi-flota 1s ease-in-out infinite; }
+    .codi-mensajes [data-ia-insertar] { display:none; }
+    .codi-form { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+    .codi-form textarea { flex:1; resize:none; font:inherit; font-size:13px; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+    @media (max-width:850px) { .codi-flotante { right:14px; bottom:84px; } .codi-boton { width:60px; height:60px; } }
+    @media (prefers-reduced-motion: reduce) { .codi-boton { animation:none; } }
     .codi-icone { width:18px; height:18px; vertical-align:-4px; flex:none; }
     .codi-titulo { display:inline-flex; align-items:center; gap:6px; }
     .codi-bienvenida { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
@@ -2442,7 +2461,7 @@ json.dumps(_resultado)
       }
       function cambiarIdioma(l) {
         idiomaActual = l; try { localStorage.setItem("entrenamiento-idioma", l); } catch (_) {}
-        aplicarTextosFijos(); actualizarTituloSeccion(); cambiarTema(document.documentElement.dataset.theme === "light"); actualizarCuenta();
+        aplicarTextosFijos(); actualizarTituloSeccion(); if ($("#codiFlotante")) crearCodiFlotante(); cambiarTema(document.documentElement.dataset.theme === "light"); actualizarCuenta();
         const v = ($(".view.active") || {}).id || "inicio";
         if (v === "quiz" && quiz) mostrarQuiz(); else if (v === "quiz" && puntajeFinalQuiz != null) mostrarFinQuiz(puntajeFinalQuiz); else if (v === "simulacro" && !sim && !resultadoSim) mostrarInicioSim(); else cambiarVista(v);
       }
@@ -2643,7 +2662,7 @@ json.dumps(_resultado)
         if (vista === "ejercicios") mostrarEjercicios();
         if (vista === "editor") mostrarEditorLocal();
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
-        recordarLugar();
+        recordarLugar(); mostrarCodiFlotante(vista);
       }
       $$(".nav-btn").forEach(b => { b.onclick = () => { if (b.dataset.view === "ejercicios") { ejSel = null; } cambiarVista(b.dataset.view); }; if (b.classList.contains("active")) b.setAttribute("aria-current", "page"); });
 
@@ -6662,6 +6681,72 @@ json.dumps(_resultado)
         let cuadro=0;(function dibujar(){contexto2d.clearRect(0,0,c.width,c.height);trozos.forEach(b=>{b.x+=b.velX;b.y+=b.velY;b.velY+=.09;contexto2d.fillStyle=b.color;contexto2d.fillRect(b.x,b.y,b.r,b.r)});if(cuadro++<115)requestAnimationFrame(dibujar);else contexto2d.clearRect(0,0,c.width,c.height)})();
       }
       window.addEventListener("resize",()=>{const c=$("#confetti");c.width=innerWidth;c.height=innerHeight});
+      // ---- Codi flotante en la pantalla de inicio: el mascote en la esquina abre una ventanita de conversación ----
+      const codiFlotante = { abierto: false, mensajes: [], enviando: false };
+      function crearCodiFlotante() {   // también al cambiar de idioma: se rehace con los textos nuevos
+        const viejo = $("#codiFlotante"); if (viejo) viejo.remove();
+        const d = document.createElement("div"); d.id = "codiFlotante"; d.className = "codi-flotante"; d.hidden = true;
+        d.innerHTML = `<section class="codi-ventana" id="codiVentana" role="dialog" aria-label="Codi" hidden>
+            <header class="codi-ventana-cab"><img src="codi.svg" alt="" width="22" height="22"><strong>Codi</strong><span class="muted" data-i18n="Respostas automáticas, podem errar">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="codiCerrar" aria-label="${t("Fechar")}">×</button></header>
+            <div class="codi-mensajes chat" id="codiMensajes" aria-live="polite"></div>
+            <form class="codi-form" id="codiForm"><textarea id="codiTexto" rows="2" placeholder="${t("Pergunte ao Codi… (Enter envia)")}" aria-label="${t("Pergunte ao Codi… (Enter envia)")}"></textarea><button class="btn primary small" id="codiEnviar" type="submit">${t("Enviar")}</button></form>
+          </section>
+          <button class="codi-boton" id="codiBoton" title="${t("Falar com o Codi")}" aria-label="${t("Falar com o Codi")}" aria-expanded="false"><img src="codi.svg" alt="" width="56" height="56"></button>`;
+        document.body.appendChild(d);
+        $("#codiBoton").onclick = () => alternarCodiFlotante();
+        $("#codiCerrar").onclick = () => alternarCodiFlotante(false);
+        $("#codiForm").onsubmit = ev => { ev.preventDefault(); const v = $("#codiTexto").value.trim(); if (v) { $("#codiTexto").value = ""; enviarCodiFlotante(v); } };
+        mostrarCodiFlotante(($(".view.active") || {}).id || "inicio");
+        if (codiFlotante.abierto) alternarCodiFlotante(true);
+        $("#codiTexto").onkeydown = ev => {
+          if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("#codiForm").requestSubmit(); }
+          else if (ev.key === "Escape") alternarCodiFlotante(false);
+        };
+      }
+      function alternarCodiFlotante(abrir) {
+        codiFlotante.abierto = abrir == null ? !codiFlotante.abierto : abrir;
+        $("#codiVentana").hidden = !codiFlotante.abierto;
+        $("#codiBoton").setAttribute("aria-expanded", String(codiFlotante.abierto));
+        if (codiFlotante.abierto) { pintarCodiFlotante(); $("#codiTexto").focus(); }
+      }
+      function mostrarCodiFlotante(vista) { const d = $("#codiFlotante"); if (d) d.hidden = vista !== "inicio"; if (vista !== "inicio" && codiFlotante.abierto) alternarCodiFlotante(false); }
+      function pintarCodiFlotante() {
+        const caja = $("#codiMensajes"); if (!caja) return;
+        caja.innerHTML = codiFlotante.mensajes.length ? "" : `<div class="codi-bienvenida"><img src="codi.svg" alt="" width="64" height="64"><strong>${t("Olá! Eu sou o Codi.")}</strong><p class="muted">${t("Pergunte sobre programação, os exercícios ou a sua entrevista.")}</p></div>`;
+        for (const m of codiFlotante.mensajes) agregarCodiFlotante(m.role === "user" ? "yo" : "ia", m.content);
+      }
+      function agregarCodiFlotante(quien, texto) {
+        const caja = $("#codiMensajes"); if (!caja) return null;
+        const d = document.createElement("div"); d.className = "msg " + quien;
+        if (quien === "ia") pintarMarkdownIA(d, texto); else d.textContent = texto;
+        caja.appendChild(d); caja.scrollTop = caja.scrollHeight;
+        return d;
+      }
+      async function enviarCodiFlotante(texto) {
+        if (codiFlotante.enviando) return;
+        const bienvenida = $("#codiMensajes .codi-bienvenida"); if (bienvenida) bienvenida.remove();
+        agregarCodiFlotante("yo", texto);
+        if (!cuenta) { const d = agregarCodiFlotante("ia", t("Entre na sua conta para usar o Codi.")); if (d) d.classList.add("error"); return; }
+        codiFlotante.mensajes.push({ role: "user", content: texto });
+        const espera = agregarCodiFlotante("ia", "…"); if (espera) espera.classList.add("pensando");
+        codiFlotante.enviando = true; $("#codiEnviar").disabled = true;
+        try {
+          const contexto = { archivo: "", lenguaje: "", archivos: [], codigo: "", seleccion: "", salida: "" };   // fuera del editor: sin archivo abierto
+          const d = await api("/api/asistente", { method: "POST", body: JSON.stringify({ idioma: idiomaActual, contexto, mensajes: codiFlotante.mensajes.slice(-8) }) });
+          codiFlotante.mensajes.push({ role: "assistant", content: d.respuesta || "" });
+          if (espera && espera.isConnected) pintarMarkdownIA(espera, d.respuesta || "");
+        } catch (e) {
+          codiFlotante.mensajes.pop();
+          if (espera && espera.isConnected) {
+            espera.classList.add("error"); espera.classList.remove("pensando");
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Codi.")
+              : e.error === "limite_groq" ? t("A cota gratuita acabou por agora. Tente mais tarde.")
+              : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
+              : t("Sem resposta agora. Tente de novo.");
+          }
+        } finally { codiFlotante.enviando = false; if ($("#codiEnviar")) $("#codiEnviar").disabled = false; }
+      }
+      crearCodiFlotante();
       // ---- Instalar como app (PWA): el navegador avisa cuando se puede y el botón del menú abre su ventana de instalación ----
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
       let pedidoInstalar = null;
@@ -6673,7 +6758,7 @@ json.dumps(_resultado)
         try { await pedidoInstalar.userChoice; } catch (_) {}
         pedidoInstalar = null; $("#instalarApp").hidden = true;
       };
-      if (!volverAlLugar(false)) mostrarInicio();
+      if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       iniciarCuenta();
     })();
   </script>
