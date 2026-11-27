@@ -57,3 +57,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Editor: botões recolher/expandir pastas, pastas começam fechadas ao abrir uma pasta do computador, .gitkeep nunca abre; segurança: o salvar só apaga do disco o que foi apagado/renomeado no editor — Claude fez e testou
 - [x] Codi flutuante no canto do Início: clicar no mascote abre uma janelinha de conversa com o assistente — Claude fez e testou
 - [x] Editor (pasta do PC): limite de 300 para 4000 arquivos (textos até 5 MB, 250 MB no total), progresso ao ler, aviso fixo do que ficou de fora e das pastas ignoradas, sem rascunho automático — Claude fez e testou com 2300 arquivos
+- [x] Editor: largura da lista de arquivos ajustável arrastando a borda (lembrada no navegador, duplo clique volta ao normal, setas do teclado) — Claude fez e testou

@@ -163,7 +163,10 @@
     .ide-menu-lista[hidden] { display:none; }
     .ide-menu-lista .btn.small { width:100%; justify-content:flex-start; text-align:left; white-space:nowrap; }
     .ide-estado { font-size:12px; margin-left:auto; }
-    .ide-cuerpo { display:grid; grid-template-columns:minmax(170px,240px) minmax(0,1fr); min-height:460px; }
+    .ide-cuerpo { position:relative; display:grid; grid-template-columns:var(--ancho-lateral, minmax(170px,240px)) minmax(0,1fr); min-height:460px; }
+    .ide-tirador { position:absolute; top:0; bottom:0; width:7px; margin-left:-4px; z-index:5; cursor:col-resize; touch-action:none; }
+    .ide-tirador:hover, .ide-tirador.arrastrando, .ide-tirador:focus-visible { background:color-mix(in srgb, var(--primary) 55%, transparent); outline:none; }
+    .ide-arrastrando-lateral, .ide-arrastrando-lateral * { cursor:col-resize !important; user-select:none !important; }
     .ide-lateral { border-right:1px solid var(--line); background:var(--bg); overflow:auto; max-height:560px; }
     .ide-lateral-acciones { float:right; display:inline-flex; gap:2px; margin-top:-3px; text-transform:none; }
     .ide-lateral > summary { padding:8px 10px; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); cursor:pointer; }
@@ -374,7 +377,7 @@
     .ide-terminal-entrada { font:inherit; color:var(--text); background:transparent; border:0; border-bottom:1px dashed var(--primary); width:40ch; max-width:100%; padding:0; caret-color:var(--primary); }
     .CodeMirror .ide-linea-error { background:rgba(255,85,85,.2); }
     .ide-fantasma { color:#b5bad2; font-style:italic; white-space:pre; pointer-events:none; }
-    .ide-cuerpo.con-chat { grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(260px,360px); }
+    .ide-cuerpo.con-chat { grid-template-columns:var(--ancho-lateral, minmax(150px,220px)) minmax(0,1fr) minmax(260px,360px); }
     .ide-chat { border-left:1px solid var(--line); background:var(--bg); display:flex; flex-direction:column; min-width:0; max-height:560px; }
     .ide-chat[hidden] { display:none; }
     .ide-chat-barra { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; }
@@ -434,14 +437,14 @@
     .ia-codigo { margin:6px 0; border:1px solid var(--line); border-radius:8px; overflow:hidden; white-space:normal; }
     .ia-codigo-barra { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:2px 6px; background:var(--surface); font-size:11px; color:var(--muted); }
     .ia-codigo pre { margin:0; padding:8px; overflow:auto; max-height:320px; font:12px/1.45 var(--mono); background:var(--bg); white-space:pre; border-radius:0; }
-    @media(max-width:1250px) { .ide-cuerpo.con-chat { grid-template-columns:minmax(150px,220px) minmax(0,1fr); } .ide-cuerpo.con-chat .ide-chat { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); max-height:520px; } }
+    @media(max-width:1250px) { .ide-cuerpo.con-chat { grid-template-columns:var(--ancho-lateral, minmax(150px,220px)) minmax(0,1fr); } .ide-cuerpo.con-chat .ide-chat { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); max-height:520px; } }
     @media(max-width:850px) { .ide-cuerpo.con-chat { grid-template-columns:minmax(0,1fr); } .ide-chat { border-left:0; border-top:1px solid var(--line); max-height:none; } }
     .ide-nav { display:flex; gap:6px; align-items:center; margin-top:8px; padding:6px 8px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:var(--surface-2); }
     .ide-nav[hidden] { display:none; }
     .ide-nav .btn.small { margin-top:0; }
     .ide-direccion { flex:1; min-width:0; font:12px var(--mono); background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:999px; padding:5px 12px; }
     .ide-previa.ide-previa-servidor { margin-top:0; height:540px; border-top-left-radius:0; border-top-right-radius:0; background:#fff; }
-    @media(max-width:850px) { .ide-cuerpo { grid-template-columns:minmax(0,1fr); } .ide-lateral { border-right:0; border-bottom:1px solid var(--line); max-height:260px; } .ide-editor .CodeMirror { height:360px; } .ide-estado { width:100%; margin-left:0; } }
+    @media(max-width:850px) { .ide-tirador { display:none; } .ide-cuerpo, .ide-cuerpo.con-chat { grid-template-columns:minmax(0,1fr) !important; } .ide-lateral { border-right:0; border-bottom:1px solid var(--line); max-height:260px; } .ide-editor .CodeMirror { height:360px; } .ide-estado { width:100%; margin-left:0; } }
     .btn.small { min-height:34px; padding:5px 11px; font-size:13px; margin-top:8px; }
     #confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
     @media(max-width:850px) { #app { grid-template-columns:1fr; } aside { display:flex; overflow:auto; align-items:center; padding:10px; border-right:0; border-bottom:1px solid var(--line); }.brand { padding:0 10px 0 0; white-space:nowrap; }.nav-btn { width:auto; white-space:nowrap; }.theme-btn { margin:0 0 0 auto; white-space:nowrap; } .lang-btn { margin:0 0 0 14px; } .cuenta-btn { margin:0 0 0 14px; } .cuenta-etiqueta { display:none; } .lang-full { display:none; } .lang-short { display:inline; }.stats,.mode-grid { grid-template-columns:repeat(2,1fr); }.problem-workspace { grid-template-columns:minmax(0,1fr); } main { padding-top:24px; } }
@@ -3612,6 +3615,7 @@ json.dumps(_resultado)
                   <div id="ideBiblioRes" aria-live="polite"></div>
                 </div>
               </details>
+              <div class="ide-tirador" id="ideTirador" role="separator" aria-orientation="vertical" tabindex="0" title="${t("Arraste para mudar a largura da lista de arquivos (duplo clique volta ao normal)")}" aria-label="${t("Largura da lista de arquivos")}"></div>
               <div class="ide-centro">
                 <button class="ide-mini ide-max-editor" id="ideMaxEditor" aria-label="${t("Maximizar o editor")}">⤢</button>
                 <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">⛶</button>
@@ -3714,7 +3718,7 @@ json.dumps(_resultado)
         $("#ideRecolher").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); };   // dentro del <summary>: no cierra la lista
         $("#ideExpandir").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(); pintarArbolIde(); };
         if ($("#ideEspacios")) $("#ideEspacios").onclick = cerrarEspacioLocal;
-        conectarMenuAsistenteIde();
+        conectarMenuAsistenteIde(); conectarAnchoLateralIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
         $("#ideSubirCarpeta").onclick = () => $("#ideSubirCarpetaInput").click();
@@ -3898,6 +3902,39 @@ json.dumps(_resultado)
         if (carpeta) ide.cerradas && ide.cerradas.delete(carpeta);
         ide.sucios.add(ruta); abrirArchivoIde(ruta); estadoIde();
       }
+      // ---- Ancho de la lista de archivos: se arrastra el borde, como en el VS Code (se recuerda en este navegador) ----
+      function aplicarAnchoLateralIde() {
+        const raiz = $("#ide"), tirador = $("#ideTirador"), lateral = $(".ide-lateral"); if (!raiz || !tirador || !lateral) return;
+        let ancho = 0; try { ancho = +localStorage.getItem("ideAnchoLateral") || 0; } catch (_) {}
+        if (ancho) raiz.style.setProperty("--ancho-lateral", ancho + "px"); else raiz.style.removeProperty("--ancho-lateral");
+        tirador.style.left = lateral.offsetWidth + "px";
+      }
+      function conectarAnchoLateralIde() {
+        const tirador = $("#ideTirador"), cuerpo = $(".ide-cuerpo"); if (!tirador || !cuerpo) return;
+        const fijar = px => {
+          const max = Math.max(200, cuerpo.clientWidth * 0.7), ancho = Math.round(Math.min(max, Math.max(140, px)));
+          try { localStorage.setItem("ideAnchoLateral", String(ancho)); } catch (_) {}
+          aplicarAnchoLateralIde();
+        };
+        tirador.onpointerdown = ev => {
+          ev.preventDefault(); tirador.setPointerCapture(ev.pointerId);
+          tirador.classList.add("arrastrando"); document.documentElement.classList.add("ide-arrastrando-lateral");
+          const mover = e => fijar(e.clientX - cuerpo.getBoundingClientRect().left);
+          const soltar = () => {
+            tirador.classList.remove("arrastrando"); document.documentElement.classList.remove("ide-arrastrando-lateral");
+            tirador.removeEventListener("pointermove", mover); tirador.removeEventListener("pointerup", soltar); tirador.removeEventListener("pointercancel", soltar);
+            if (ide && ide.cm) ide.cm.refresh(); if (ide && ide.cm2) ide.cm2.refresh();
+          };
+          tirador.addEventListener("pointermove", mover); tirador.addEventListener("pointerup", soltar); tirador.addEventListener("pointercancel", soltar);
+        };
+        tirador.ondblclick = () => { try { localStorage.removeItem("ideAnchoLateral"); } catch (_) {} aplicarAnchoLateralIde(); if (ide && ide.cm) ide.cm.refresh(); };
+        tirador.onkeydown = ev => {   // con el teclado: flechas izquierda/derecha
+          if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+          ev.preventDefault(); fijar($(".ide-lateral").offsetWidth + (ev.key === "ArrowRight" ? 20 : -20)); if (ide && ide.cm) ide.cm.refresh();
+        };
+        aplicarAnchoLateralIde();
+      }
+      addEventListener("resize", () => aplicarAnchoLateralIde());
       // menú "Assistente": junta el chat, el autocompletar, la búsqueda avanzada y la ida y vuelta en un solo botón
       document.addEventListener("click", ev => {   // clic fuera del menú: se cierra (un solo oyente para todo el sitio)
         const lista = $("#ideMenuAsistenteLista");
@@ -5535,6 +5572,7 @@ json.dumps(_resultado)
         $("#ideMaxEditor").title = vista === "editor" ? t("Restaurar (Esc)") : t("Maximizar o editor");
         $("#ideMaxPanel").textContent = vista === "panel" ? "⤡" : "⤢";
         $("#ideMaxPanel").title = vista === "panel" ? t("Restaurar (Esc)") : t("Maximizar terminal e prévia");
+        aplicarAnchoLateralIde();
         if (ide.cm) ide.cm.refresh();
         if (ide.cm2) ide.cm2.refresh();
       }
@@ -5891,7 +5929,7 @@ json.dumps(_resultado)
         const chat = $("#ideChat"); if (!chat || !ide) return;
         ide.chatAbierto = abrir == null ? chat.hidden : abrir;
         chat.hidden = !ide.chatAbierto;
-        $(".ide-cuerpo").classList.toggle("con-chat", ide.chatAbierto);
+        $(".ide-cuerpo").classList.toggle("con-chat", ide.chatAbierto); aplicarAnchoLateralIde();
         $("#ideAbrirChat").setAttribute("aria-pressed", String(ide.chatAbierto));
         if (ide.chatAbierto) { pintarChatIde(); $("#ideChatTexto").focus(); }
         if (ide.cm) ide.cm.refresh();

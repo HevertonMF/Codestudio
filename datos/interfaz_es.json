@@ -700,5 +700,7 @@
  "Ex.: {nome}": "Ej.: {nome}",
  "Pastas ignoradas de propósito (node_modules, .git, venv…): {n}.": "Carpetas ignoradas a propósito (node_modules, .git, venv…): {n}.",
  "Entendi": "Entendido",
- "Lendo a pasta… {n} arquivos": "Leyendo la carpeta… {n} archivos"
+ "Lendo a pasta… {n} arquivos": "Leyendo la carpeta… {n} archivos",
+ "Arraste para mudar a largura da lista de arquivos (duplo clique volta ao normal)": "Arrastra para cambiar el ancho de la lista de archivos (doble clic vuelve a lo normal)",
+ "Largura da lista de arquivos": "Ancho de la lista de archivos"
 }
