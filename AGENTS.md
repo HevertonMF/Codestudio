@@ -11,6 +11,7 @@ Este arquivo vale para Claude, GPT/Codex, Gemini e modelos locais (Ollama).
 - Fale com o usuário em **português do Brasil**.
 - **Código novo em espanhol**: nomes de variáveis/funções/tabelas, comentários e textos. Fica em inglês só o que a linguagem ou a biblioteca exige (palavras-chave, APIs, métodos existentes), para não dar erro.
 - Nunca colocar chaves, senhas ou tokens em arquivos ou no chat.
+- **Visual (front-end): sempre usar a skill `frontend-design`** (`.claude/skills/frontend-design` para o Claude, `.agents/skills/frontend-design` para Codex, Gemini e os outros) em qualquer tela, estilo ou componente novo ou refeito: plano de cores, letras e layout antes de escrever o código, e revisão contra os visuais genéricos de IA.
 - Nunca publicar (deploy) sem o usuário mandar.
 - Uma IA por arquivo de cada vez: antes de mexer, marque a tarefa em `TAREFAS.md` com o seu nome.
 - Quem gera conteúdo não é quem aprova: o que uma IA gera é revisado por outra e conferido pelo Claude antes de entrar no projeto.

@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#5a40b8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css" integrity="sha512-YwkMTlTHn8dBnwa47IF+cKsS00HPiiVhQ4DpwT1KF2gUftfFR7aefepabSPLAs6zrMyD89M3w0Ow6mQ5XJEUCw==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -942,6 +942,78 @@
     @media(prefers-reduced-motion:no-preference) {
       .inicio-apresentacao, .inicio-editor { animation:fade .24s ease-out both; }
       .inicio-editor { animation-delay:.06s; }
+    }
+
+    /* ===== Red de Metro DAM: cada módulo es una línea, cada unidad una estación (skill frontend-design) =====
+       Tinta azul marino, andén gris frío, Overpass (tipografía de señalización). El color siempre significa un módulo. */
+    :root {
+      --linea-p: #d2232a; --linea-bd: #1d63b8; --linea-lm: #1e8f4e; --linea-e: #f5b700;
+      --tinta: #18233a; --anden: #eef1f4;
+      --bg: #121a28; --panel: #182235; --surface: #1a2538; --surface-2: #22304a; --elevado: #26354f;
+      --terminal: #0f1622; --editor: #0f1622; --editor-canal: #0f1622; --editor-acento: #ffcf3f;
+      --text: #eef1f4; --muted: #a9b6c9; --line: #2c3a52; --control-line: #6d7e99;
+      --primary: #ffcf3f; --primary-2: #ffe08a; --acento-suave: #2b3550; --halo: transparent;
+      --relleno-primario: #f5b700; --relleno-secundario: #f5b700;
+      --sombra-tarjeta: none; --sombra-elevada: 0 10px 28px #050a1466; --shadow: 0 18px 48px #050a1480;
+    }
+    [data-theme="light"] {
+      --bg: #eef1f4; --panel: #ffffff; --surface: #ffffff; --surface-2: #e3e8ee; --elevado: #f6f8fa;
+      --terminal: #f6f8fa; --text: #18233a; --muted: #4d5b73; --line: #cfd7e1; --control-line: #6b7890;
+      --primary: #18233a; --primary-2: #0f1a2e; --acento-suave: #fff3c4; --halo: transparent;
+      --relleno-primario: #18233a; --relleno-secundario: #18233a;
+      --sombra-tarjeta: none; --sombra-elevada: 0 10px 28px #18233a1f; --shadow: 0 18px 48px #18233a26;
+    }
+    body { font-family: Overpass, system-ui, sans-serif; }
+    h1, h2, h3 { font-weight: 800; letter-spacing: -.01em; }
+    #entrada, .inicio-destaque, .mode:first-child { background: var(--bg); }
+    .mode:first-child { background: var(--surface); }
+    .brand-mark { background: var(--tinta); border: 2px solid #f5b700; border-radius: 50%; }
+    .btn, .card, .mode, .problem-card, .filter { border-radius: 6px; }
+    .btn.primary { background: var(--relleno-primario); color: var(--bg); border-color: transparent; }
+    [data-theme="light"] .btn.primary { color: #fff; }
+    .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+    aside { background: var(--tinta); border-right: 0; color: #eef1f4; }
+    aside .brand, aside .nav-btn.active { color: #fff; }
+    aside .nav-btn { color: #a9b6c9; border-radius: 6px; }
+    aside .nav-btn:hover { background: #22304a; color: #fff; }
+    #app aside .nav-btn.active, [data-theme="light"] #app aside .nav-btn.active { background: #22304a; color: #fff; box-shadow: inset 4px 0 0 #f5b700; }
+    #app aside .nav-btn.active .ni, #app aside .nav-btn.active svg { color: #f5b700; }
+    #app aside .nav-btn:not(.active), [data-theme="light"] #app aside .nav-btn:not(.active) { color: #a9b6c9; }
+    #app aside, [data-theme="light"] #app aside { background: var(--tinta); }
+    #app aside .brand, #app aside .cuenta-btn, #app aside .lang-btn { color: #eef1f4; }
+    aside .theme-btn, aside .lang-btn { color: #c7d1df; }
+    :focus-visible { outline: 3px solid #f5b700 !important; outline-offset: 2px; }
+    /* Inicio: la línea */
+    #inicio { padding: 28px clamp(20px, 3.2vw, 40px) 0; }
+    .metro { padding: 6px 0 26px; max-width: 980px; }
+    #inicio .inicio-destaque { grid-template-columns: minmax(0, 1fr); max-width: 760px; padding: 0; margin-top: 8px; }
+    .metro-sentido { margin: 0; color: var(--muted); font-size: 15px; }
+    .metro-titulo { margin: 4px 0 0; font-size: clamp(28px, 4.2vw, 46px); line-height: 1.05; max-width: 22ch; }
+    .metro-linea { --linea: var(--linea-p); list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 34px 0 6px; padding: 0; position: relative; }
+    .metro-linea::before { content: ""; position: absolute; left: 14px; right: 14px; top: 11px; height: 8px; border-radius: 4px; background: var(--line); }
+    .metro-linea::after { content: ""; position: absolute; left: 14px; top: 11px; height: 8px; border-radius: 4px; background: var(--linea); width: calc((100% - 28px) * var(--avance, 0)); }
+    .metro-estacion { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .metro-estacion:last-child { align-items: flex-end; text-align: right; }
+    .metro-estacion i { width: 30px; height: 30px; border-radius: 50%; background: var(--bg); border: 6px solid var(--line); box-sizing: border-box; }
+    .metro-estacion.hecha i { border-color: var(--linea); }
+    .metro-estacion.actual i { width: 38px; height: 38px; margin-top: -4px; background: var(--linea); border: 6px solid var(--bg); box-shadow: 0 0 0 3px var(--linea); }
+    .metro-estacion b { font-size: 15px; } .metro-estacion small { color: var(--muted); font-size: 13px; }
+    .metro-estacion.pendiente b { color: var(--muted); font-weight: 600; }
+    .metro-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .metro-acciones .btn.primary { background: var(--linea-actual, var(--relleno-primario)); color: #fff; }
+    .metro-acciones .btn.primary.amarilla { color: #18233a; }
+    .metro-panel { margin: 28px 0 0; border-top: 3px solid var(--text); max-width: 980px; }
+    .metro-panel h2 { font-size: 15px; margin: 12px 0 4px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+    .metro-fila { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+    .metro-fila:hover { background: var(--surface); }
+    .metro-fila .muted { font-size: 14px; } .metro-fila strong { font-size: 18px; }
+    .metro-sigla { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: #fff; background: var(--linea); }
+    .metro-sigla.amarilla { color: #18233a; }
+    @media (max-width: 640px) {
+      .metro-linea { grid-auto-flow: row; grid-auto-columns: auto; gap: 18px; margin-left: 4px; }
+      .metro-linea::before, .metro-linea::after { left: 11px; right: auto; top: 14px; bottom: 14px; width: 8px; height: auto; }
+      .metro-linea::after { height: calc((100% - 28px) * var(--avance, 0)); bottom: auto; }
+      .metro-estacion, .metro-estacion:last-child { flex-direction: row; align-items: center; text-align: left; }
     }
   </style>
 </head>
@@ -2669,6 +2741,85 @@ json.dumps(_resultado)
       }
       $$(".nav-btn").forEach(b => { b.onclick = () => { if (b.dataset.view === "ejercicios") { ejSel = null; } cambiarVista(b.dataset.view); }; if (b.classList.contains("active")) b.setAttribute("aria-current", "page"); });
 
+      // ---- Inicio "Red de Metro DAM": cada módulo es una línea y cada unidad (etiqueta programacion-3, base-de-datos-2…) una estación ----
+      const LINEAS_METRO = [
+        { id: "p", prefijo: "programacion-", nombre: "Programação", sigla: "P", color: "var(--linea-p)" },
+        { id: "bd", prefijo: "base-de-datos-", nombre: "Bases de dados", sigla: "BD", color: "var(--linea-bd)" },
+        { id: "lm", prefijo: "lenguajes-de-marcas-", nombre: "Linguagens de marcação", sigla: "LM", color: "var(--linea-lm)" },
+      ];
+      let proyectosMetro = null, lineaMetroElegida = null;
+      const estacionesVisitadas = () => { try { return JSON.parse(localStorage.getItem("codestudio-estaciones") || "{}"); } catch (_) { return {}; } };
+      function marcarEstacionesVisitadas(e) {   // al abrir un proyecto de clase, sus unidades cuentan como visitadas (en este navegador)
+        const v = estacionesVisitadas(); let cambio = false;
+        for (const tag of comoLista(e.etiquetas)) if (/^(programacion|base-de-datos|lenguajes-de-marcas)-\d+$/.test(tag)) { v[tag] = Date.now(); cambio = true; }
+        if (cambio) try { localStorage.setItem("codestudio-estaciones", JSON.stringify(v)); } catch (_) {}
+      }
+      async function cargarLineasMetro() {
+        if (!cuenta || proyectosMetro) return;
+        try { proyectosMetro = (await api("/api/ejercicios")).ejercicios || []; } catch (_) { return; }
+        const caja = $("#metroInicio"); if (caja) { caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); }
+      }
+      function lineasMetro() {
+        const visit = estacionesVisitadas(), lineas = [];
+        for (const l of proyectosMetro ? LINEAS_METRO : []) {
+          const conteo = new Map();
+          for (const x of proyectosMetro) for (const tag of comoLista(x.etiquetas)) if (tag.startsWith(l.prefijo) && /^\d+$/.test(tag.slice(l.prefijo.length))) conteo.set(tag, (conteo.get(tag) || 0) + 1);
+          const est = [...conteo].map(([tag, n]) => ({ tag, num: +tag.slice(l.prefijo.length), n, visto: visit[tag] || 0 })).sort((a, b) => a.num - b.num);
+          if (!est.length) continue;
+          est.forEach(x => { x.titulo = t("Unidade {n}", { n: x.num }); x.detalle = t("{n} projeto(s)", { n: x.n }); x.hecha = !!x.visto; });
+          const ultima = Math.max(0, ...est.map(x => x.visto));
+          lineas.push({ ...l, est, ultima, proxima: est.find(x => !x.visto) || null });
+        }
+        // la línea de la entrevista: los problemas por nivel
+        const est = ["fácil", "médio", "difícil"].map((nivel, i) => {
+          const todos = D.problemas.filter(x => x.nivel === nivel), ok = todos.filter(x => ps(x).resuelto).length;
+          return { nivel, num: i + 1, titulo: t("Problemas: {nivel}", { nivel: t(nivel) }), detalle: `${ok}/${todos.length}`, hecha: todos.length > 0 && ok === todos.length };
+        });
+        lineas.push({ id: "e", nombre: "Entrevista", sigla: "E", color: "var(--linea-e)", amarilla: true, est, ultima: 0, proxima: est.find(x => !x.hecha) || null });
+        return lineas;
+      }
+      function htmlMetroInicio() {
+        const lineas = lineasMetro();
+        const porDefecto = [...lineas].sort((a, b) => b.ultima - a.ultima)[0];
+        const linea = lineas.find(x => x.id === lineaMetroElegida) || (porDefecto && porDefecto.ultima ? porDefecto : lineas[0]);
+        const proxima = linea.proxima, iProx = proxima ? linea.est.indexOf(proxima) : linea.est.length - 1;
+        const avance = linea.est.length > 1 ? Math.round(Math.max(0, iProx) / (linea.est.length - 1) * 100) : 0;
+        const estaciones = linea.est.map((x, i) => {
+          const clase = x === proxima ? "actual" : x.hecha ? "hecha" : "pendiente";
+          return `<li class="metro-estacion ${clase}"><i aria-hidden="true"></i><b>${escaparHtml(x.titulo)}</b><small>${escaparHtml(x.detalle)}</small></li>`;
+        }).join("");
+        const otras = lineas.filter(x => x !== linea).map(x => {
+          const hechas = x.est.filter(y => y.hecha).length;
+          return `<button class="metro-fila" type="button" data-metro-linea="${x.id}" style="--linea:${x.color}"><span class="metro-sigla${x.amarilla ? " amarilla" : ""}">${x.sigla}</span>
+            <span>${escaparHtml(t("Linha {nome}", { nome: t(x.nombre) }))}<br><span class="muted">${x.proxima ? escaparHtml(t("Próxima estação: {est}", { est: x.proxima.titulo })) : escaparHtml(t("Linha completa"))}</span></span>
+            <strong>${hechas}/${x.est.length}</strong></button>`;
+        }).join("");
+        const sinCuenta = !cuenta ? `<p class="muted" style="margin:14px 0 0">${t("Entre na sua conta para ver as linhas dos seus projetos de aula.")}</p>` : !proyectosMetro ? `<p class="muted" style="margin:14px 0 0">${t("Carregando as suas linhas…")}</p>` : "";
+        return `<p class="metro-sentido">${escaparHtml(t("Linha {nome}, sentido exame", { nome: t(linea.nombre) }))}</p>
+          <h1 class="metro-titulo">${proxima ? escaparHtml(t("Próxima estação: {est}", { est: proxima.titulo })) : escaparHtml(t("Linha {nome} completa", { nome: t(linea.nombre) }))}</h1>
+          <ol class="metro-linea" style="--linea:${linea.color};--avance:${avance / 100}" aria-label="${escaparHtml(t("Estações da linha"))}">${estaciones}</ol>
+          <div class="metro-acciones" style="--linea-actual:${linea.color}">
+            <button class="btn primary${linea.amarilla ? " amarilla" : ""}" type="button" data-metro-entrar="${linea.id}">${t("Entrar na estação")}</button>
+            <button class="btn" type="button" data-metro-ver="${linea.id}">${linea.id === "e" ? t("Fazer um simulado") : t("Ver todos os projetos da linha")}</button>
+          </div>
+          ${sinCuenta}
+          ${otras ? `<div class="metro-panel"><h2>${t("Outras linhas")}</h2>${otras}</div>` : ""}`;
+      }
+      function conectarMetroInicio() {
+        const caja = $("#metroInicio"); if (!caja) return;
+        const linea = id => lineasMetro().find(x => x.id === id);
+        caja.querySelectorAll("[data-metro-linea]").forEach(b => b.onclick = () => { lineaMetroElegida = b.dataset.metroLinea; caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); caja.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
+        caja.querySelectorAll("[data-metro-entrar]").forEach(b => b.onclick = () => {
+          const l = linea(b.dataset.metroEntrar); if (!l) return;
+          if (l.id === "e") { filtroActivo = (l.proxima || {}).nivel || "todos"; problemaSeleccionado = null; cambiarVista("problemas"); return; }
+          ejSel = null; ejIa = null; ejBusqueda = (l.proxima || l.est[l.est.length - 1]).tag; ejLista = null; cambiarVista("ejercicios");
+        });
+        caja.querySelectorAll("[data-metro-ver]").forEach(b => b.onclick = () => {
+          const l = linea(b.dataset.metroVer); if (!l) return;
+          if (l.id === "e") { cambiarVista("simulacro"); return; }
+          ejSel = null; ejIa = null; ejBusqueda = l.prefijo; ejLista = null; cambiarVista("ejercicios");
+        });
+      }
       function mostrarInicio() {
         const totalResueltos = D.problemas.filter(p=>ps(p).resuelto).length;
         const hoy = new Date(), diasSemana=[], letras=t("D,S,T,Q,Q,S,S").split(",");
@@ -2678,12 +2829,8 @@ json.dumps(_resultado)
           return `<div class="progress-row"><span class="${claseNivel(n)}">${t(n)}</span><div class="bar"><i style="width:${all.length ? ok/all.length*100 : 0}%"></i></div><b>${ok}/${all.length}</b></div>`;
         }).join("");
         $("#inicio").innerHTML = `
+          <section class="metro" id="metroInicio" aria-live="polite">${htmlMetroInicio()}</section>
           <div class="inicio-destaque">
-            <div class="inicio-apresentacao">
-              <h1>${t("Treine para sua próxima")} <span>${t("entrevista.")}</span></h1>
-              <p class="muted">${t("Resolva desafios, teste seu código e pratique explicar suas decisões.")}</p>
-              <button class="btn primary" type="button" data-go="problemas">${t("Começar a treinar")} <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></button>
-            </div>
             <form class="inicio-editor" aria-label="${t("Desafio interativo de Python")}">
               <header class="barra-archivo"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6m-10 4-2 2 2 2m4-4 2 2-2 2"/></svg> ${t("solucao.py")} <span>Python</span></header>
               <div class="inicio-desafio"><h2>${t("Detectar duplicatas")}</h2><p>${t("Escolha o operador que retorna True quando a lista tem valores repetidos.")}</p></div>
@@ -2716,6 +2863,7 @@ json.dumps(_resultado)
           <div class="card"><div class="between"><h2>${t("Seu ritmo")}</h2><span class="muted">${t("últimos 7 dias")}</span></div><div class="streak">${diasSemana.map(d=>`<span class="day ${progreso.dias.includes(d)?"on":""}">${letras[new Date(d+"T12:00:00").getDay()]}</span>`).join("")}</div><div style="margin-top:18px">${porNivel}</div></div>`;
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
+        conectarMetroInicio(); cargarLineasMetro();
       }
 
       function prepararDesafioInicio(formulario) {
@@ -6357,6 +6505,7 @@ json.dumps(_resultado)
         try { e = await api("/api/ejercicios/" + id); }
         catch (err) { anfitrion.innerHTML = `<button class="btn ghost" id="ejVolver">${t("← Voltar aos projetos")}</button><p class="aviso-error">${errorApi(err)}</p>`; $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); }; return; }
         if (ejSel !== id) return;
+        marcarEstacionesVisitadas(e);
         const archs = comoLista(e.archivos), pruebas = comoLista(e.pruebas), modos = modosDisponibles(e);
         const pestanas = [["explicacion", t("Explicação")], ["archivos", t("Código") + ` (${archs.length})`], ["ejecutar", t("Rodar")], ["pruebas", t("Testes") + ` (${pruebas.length})`]];
         anfitrion.innerHTML = `<div class="between"><button class="btn ghost" id="ejVolver">${t("← Voltar aos projetos")}</button>

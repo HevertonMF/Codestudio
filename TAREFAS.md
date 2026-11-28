@@ -58,3 +58,4 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Codi flutuante no canto do Início: clicar no mascote abre uma janelinha de conversa com o assistente — Claude fez e testou
 - [x] Editor (pasta do PC): limite de 300 para 4000 arquivos (textos até 5 MB, 250 MB no total), progresso ao ler, aviso fixo do que ficou de fora e das pastas ignoradas, sem rascunho automático — Claude fez e testou com 2300 arquivos
 - [x] Editor: largura da lista de arquivos ajustável arrastando a borda (lembrada no navegador, duplo clique volta ao normal, setas do teclado) — Claude fez e testou
+- [x] Visual Rede de Metrô DAM (skill frontend-design): Overpass, tinta azul-marinho e cores por módulo; Início com a linha do módulo atual e as próximas estações a partir das etiquetas dos projetos de aula — Claude fez e conferiu claro, escuro e celular
