@@ -987,6 +987,29 @@
     #inicio { padding: 28px clamp(20px, 3.2vw, 40px) 0; }
     .metro { padding: 6px 0 26px; max-width: 980px; }
     #inicio .inicio-destaque { grid-template-columns: minmax(0, 1fr); max-width: 760px; padding: 0; margin-top: 8px; }
+    /* la línea a la izquierda y el reto de código a la derecha, alto y estrecho */
+    .inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 44px; align-items: start; }
+    .inicio-cabeza .metro { max-width: none; }
+    #inicio .inicio-cabeza .inicio-destaque { margin-top: 34px; position: sticky; top: 18px; }
+    .inicio-cabeza .inicio-desafio { padding: 18px 18px 4px; }
+    .inicio-cabeza .inicio-desafio h2 { font-size: 18px; }
+    .inicio-cabeza .inicio-desafio p { font-size: 13px; line-height: 1.5; }
+    .inicio-cabeza .inicio-editor pre { padding: 26px 18px; font-size: 14px; line-height: 2; white-space: pre; overflow-x: auto; }
+    /* lo de abajo alineado con la línea y sin rótulos en mayúsculas */
+    #inicio .inicio-modos, #inicio > .stats, #inicio > .card { padding-inline: 0; margin-inline: 0; }
+    #inicio .stat-label, #inicio .card h2, #inicio .card .muted { font-family: Overpass, system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+    #inicio .stat-label { font-size: 14px; color: var(--muted); }
+    #inicio .card h2 { font-size: 18px; color: var(--text); }
+    .inicio-cabeza .inicio-comandos { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 18px; }
+    .inicio-cabeza .inicio-comandos label { justify-content: space-between; }
+    .inicio-cabeza .inicio-comandos select { flex: 1; max-width: 170px; }
+    .inicio-cabeza .inicio-comandos .btn { margin: 0; justify-content: center; min-height: 40px; }
+    .inicio-cabeza .inicio-resultado { padding: 12px 18px 16px; font-size: 13px; line-height: 1.5; }
+    @media (max-width: 1150px) {
+      .inicio-cabeza { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      #inicio .inicio-cabeza .inicio-destaque { position: static; max-width: 420px; margin-top: 10px; }
+    }
+    @media (max-width: 640px) { .inicio-cabeza .inicio-editor pre { font-size: 12px; padding: 20px 14px; } }
     .metro-sentido { margin: 0; color: var(--muted); font-size: 15px; }
     .metro-titulo { margin: 4px 0 0; font-size: clamp(28px, 4.2vw, 46px); line-height: 1.05; max-width: 22ch; }
     .metro-linea { --linea: var(--linea-p); list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 34px 0 6px; padding: 0; position: relative; }
@@ -2829,6 +2852,7 @@ json.dumps(_resultado)
           return `<div class="progress-row"><span class="${claseNivel(n)}">${t(n)}</span><div class="bar"><i style="width:${all.length ? ok/all.length*100 : 0}%"></i></div><b>${ok}/${all.length}</b></div>`;
         }).join("");
         $("#inicio").innerHTML = `
+          <div class="inicio-cabeza">
           <section class="metro" id="metroInicio" aria-live="polite">${htmlMetroInicio()}</section>
           <div class="inicio-destaque">
             <form class="inicio-editor" aria-label="${t("Desafio interativo de Python")}">
@@ -2844,6 +2868,7 @@ json.dumps(_resultado)
               <div class="inicio-resultado" role="status">${t("Escolha o operador e rode os 3 testes.")}</div>
               <ul class="inicio-casos" hidden></ul>
             </form>
+          </div>
           </div>
           <section class="inicio-modos">
             <h2>${t("Modos de treino")}</h2>
