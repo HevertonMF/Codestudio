@@ -990,7 +990,16 @@
     /* la línea a la izquierda y el reto de código a la derecha, alto y estrecho */
     .inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 44px; align-items: start; }
     .inicio-cabeza .metro { max-width: none; }
-    #inicio .inicio-cabeza .inicio-destaque { margin-top: 34px; position: sticky; top: 18px; }
+    .inicio-principal { min-width: 0; }
+    .inicio-principal .inicio-modos { margin-top: 10px; }
+    #inicio .inicio-cabeza .inicio-destaque { margin-top: 34px; display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    #inicio .inicio-cabeza .inicio-destaque > * { width: auto; max-width: none; align-self: stretch; }
+    #inicio .inicio-ritmo { margin: 0; padding: 16px 18px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+    #inicio .inicio-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+    #inicio .inicio-numeros .card { margin: 0; padding: 12px 14px; }
+    #inicio .inicio-numeros .stat-value { font-size: 26px; }
+    #inicio .inicio-ritmo .streak { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    #inicio .inicio-ritmo .progress-row { grid-template-columns: 64px minmax(0, 1fr) auto; }
     .inicio-cabeza .inicio-desafio { padding: 18px 18px 4px; }
     .inicio-cabeza .inicio-desafio h2 { font-size: 18px; }
     .inicio-cabeza .inicio-desafio p { font-size: 13px; line-height: 1.5; }
@@ -2853,7 +2862,18 @@ json.dumps(_resultado)
         }).join("");
         $("#inicio").innerHTML = `
           <div class="inicio-cabeza">
+          <div class="inicio-principal">
           <section class="metro" id="metroInicio" aria-live="polite">${htmlMetroInicio()}</section>
+          <section class="inicio-modos">
+            <h2>${t("Modos de treino")}</h2>
+            <div class="mode-grid grid">
+              <button class="mode" type="button" data-go="problemas"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1"/></svg><strong>${t("Problemas")}</strong><span class="muted">${t("Resolva desafios de lógica com testes.")}</span></button>
+              <button class="mode" type="button" data-go="simulacro"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 8v4m6-6 2-2"/></svg><strong>${t("Simulado")}</strong><span class="muted">${t("Três desafios em 45 minutos.")}</span></button>
+              <button class="mode" type="button" data-go="quiz"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 3-3m-5 11 2 2 3-3m4-8h9m-9 10h9"/></svg><strong>${t("Quiz teórico")}</strong><span class="muted">${t("Revise conceitos em cinco perguntas.")}</span></button>
+              <button class="mode" type="button" data-go="soft"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg><strong>${t("Soft skills")}</strong><span class="muted">${t("Estruture suas respostas com o método STAR.")}</span></button>
+            </div>
+          </section>
+          </div>
           <div class="inicio-destaque">
             <form class="inicio-editor" aria-label="${t("Desafio interativo de Python")}">
               <header class="barra-archivo"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6m-10 4-2 2 2 2m4-4 2 2-2 2"/></svg> ${t("solucao.py")} <span>Python</span></header>
@@ -2868,24 +2888,15 @@ json.dumps(_resultado)
               <div class="inicio-resultado" role="status">${t("Escolha o operador e rode os 3 testes.")}</div>
               <ul class="inicio-casos" hidden></ul>
             </form>
-          </div>
-          </div>
-          <section class="inicio-modos">
-            <h2>${t("Modos de treino")}</h2>
-            <div class="mode-grid grid">
-              <button class="mode" type="button" data-go="problemas"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1"/></svg><strong>${t("Problemas")}</strong><span class="muted">${t("Resolva desafios de lógica com testes.")}</span></button>
-              <button class="mode" type="button" data-go="simulacro"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 8v4m6-6 2-2"/></svg><strong>${t("Simulado")}</strong><span class="muted">${t("Três desafios em 45 minutos.")}</span></button>
-              <button class="mode" type="button" data-go="quiz"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 3-3m-5 11 2 2 3-3m4-8h9m-9 10h9"/></svg><strong>${t("Quiz teórico")}</strong><span class="muted">${t("Revise conceitos em cinco perguntas.")}</span></button>
-              <button class="mode" type="button" data-go="soft"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg><strong>${t("Soft skills")}</strong><span class="muted">${t("Estruture suas respostas com o método STAR.")}</span></button>
-            </div>
-          </section>
-          <div class="grid stats">
+            <div class="card inicio-ritmo"><div class="between"><h2>${t("Seu ritmo")}</h2><span class="muted">${t("últimos 7 dias")}</span></div><div class="streak">${diasSemana.map(d=>`<span class="day ${progreso.dias.includes(d)?"on":""}">${letras[new Date(d+"T12:00:00").getDay()]}</span>`).join("")}</div><div style="margin-top:18px">${porNivel}</div></div>
+          <div class="grid stats inicio-numeros">
             <div class="card"><div class="stat-label">${t("Problemas resolvidos")}</div><div class="stat-value">${totalResueltos}</div></div>
             <div class="card"><div class="stat-label">${t("Tentativas totais")}</div><div class="stat-value">${Object.values(progreso.problemas).reduce((s,x)=>s+(x.intentos||0),0)}</div></div>
             <div class="card"><div class="stat-label">${t("Quiz: acertos")}</div><div class="stat-value">${progreso.quiz.aciertos}/${progreso.quiz.respondidas}</div></div>
             <div class="card"><div class="stat-label">${t("Simulados feitos")}</div><div class="stat-value">${progreso.simulacros.length}</div></div>
           </div>
-          <div class="card"><div class="between"><h2>${t("Seu ritmo")}</h2><span class="muted">${t("últimos 7 dias")}</span></div><div class="streak">${diasSemana.map(d=>`<span class="day ${progreso.dias.includes(d)?"on":""}">${letras[new Date(d+"T12:00:00").getDay()]}</span>`).join("")}</div><div style="margin-top:18px">${porNivel}</div></div>`;
+          </div>
+          </div>`;
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
         conectarMetroInicio(); cargarLineasMetro();
