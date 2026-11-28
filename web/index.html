@@ -990,7 +990,15 @@
     /* la línea a la izquierda y el reto de código a la derecha, alto y estrecho */
     .inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 44px; align-items: start; }
     .inicio-cabeza .metro { max-width: none; }
-    .inicio-principal { min-width: 0; }
+    /* la columna de la línea llega hasta abajo, igual que la de la derecha: los modos se estiran */
+    .inicio-cabeza { align-items: stretch; }
+    .inicio-principal { min-width: 0; display: flex; flex-direction: column; }
+    .inicio-principal .inicio-modos { flex: 1; display: flex; flex-direction: column; }
+    .inicio-principal .inicio-modos .mode-grid { flex: 1; align-items: stretch; }
+    .inicio-principal .inicio-modos .mode { height: 100%; display: flex; flex-direction: column; justify-content: flex-start; }
+    .inicio-principal .inicio-modos .mode > :nth-child(2) { margin-top: auto; }
+    .inicio-principal .inicio-modos .mode svg { width: 28px; height: 28px; }
+    @media (max-width: 1150px) { .inicio-principal .inicio-modos .mode { justify-content: flex-start; } }
     .inicio-principal .inicio-modos { margin-top: 10px; }
     #inicio .inicio-cabeza .inicio-destaque { margin-top: 34px; display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
     #inicio .inicio-cabeza .inicio-destaque > * { width: auto; max-width: none; align-self: stretch; }
