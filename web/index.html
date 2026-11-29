@@ -1134,9 +1134,10 @@
     .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px Overpass, system-ui, sans-serif; box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
     .codi-globo:hover { border-color: #f5b700; }
     .codi-globo[hidden] { display: none; }
-    .codi-globo { transition: opacity .22s ease-out, transform .22s ease-out; }
-    .codi-globo.cambiando { opacity: 0; transform: translateY(4px); }
-    @media (prefers-reduced-motion: reduce) { .codi-globo { transition: none; } .codi-globo.cambiando { transform: none; } }
+    .codi-globo { min-width: 64px; text-align: left; }
+    .codi-globo-cursor { color: #f5b700; font-family: var(--mono); margin-inline-start: 1px; animation: codi-cursor 1s steps(1) infinite; }
+    @keyframes codi-cursor { 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .codi-globo-cursor { animation: none; } }
     /* Proyectos: estrella de favorito sobre la tarjeta y etiqueta de ida y vuelta */
     .ej-tarjeta { position: relative; display: grid; }
     .ej-tarjeta > .problem-card { padding-inline-end: 44px; }
@@ -7728,15 +7729,28 @@ json.dumps(_resultado)
         $("#codiGlobo").onclick = () => alternarCodiFlotante(true);
         // el globo va cambiando de frase cada pocos segundos (solo si se ve y la conversación está cerrada)
         const FRASES_GLOBO = ["Olá, eu sou o Code", "O que você precisa hoje?", "Travou num erro? Me mostra", "Quer que eu explique um código?", "Bora treinar para a entrevista?", "Dúvida de SQL ou Python? Pergunta aqui"];
+        // como si el Code lo estuviera tecleando: letra a letra con un cursor "_" de terminal, pausa y borra
         let fraseGlobo = 0;
-        clearInterval(window.__temporizadorGlobo);
-        window.__temporizadorGlobo = setInterval(() => {
-          const g = $("#codiGlobo"), d = $("#codiFlotante");
-          if (!g || g.hidden || !d || d.hidden || document.hidden) return;
-          fraseGlobo = (fraseGlobo + 1) % FRASES_GLOBO.length;
-          g.classList.add("cambiando");
-          setTimeout(() => { g.textContent = t(FRASES_GLOBO[fraseGlobo]); g.classList.remove("cambiando"); }, 220);
-        }, 5000);
+        const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const globoTexto = () => $("#codiGlobo .codi-globo-texto");
+        $("#codiGlobo").innerHTML = `<span class="codi-globo-texto"></span><span class="codi-globo-cursor" aria-hidden="true">_</span>`;
+        $("#codiGlobo").setAttribute("aria-label", t("Falar com o Code"));
+        clearTimeout(window.__temporizadorGlobo);
+        const esperar = ms => new Promise(r => { window.__temporizadorGlobo = setTimeout(r, ms); });
+        const visible = () => { const g = $("#codiGlobo"), d = $("#codiFlotante"); return g && !g.hidden && d && !d.hidden && !document.hidden; };
+        const generacion = window.__globoGeneracion = (window.__globoGeneracion || 0) + 1;   // al recrear el botón, el bucle anterior se para
+        (async function teclear() {
+          while ($("#codiGlobo") && generacion === window.__globoGeneracion) {
+            const frase = t(FRASES_GLOBO[fraseGlobo]), caja = globoTexto(); if (!caja) return;
+            if (sinMovimiento) caja.textContent = frase;
+            else for (let i = 1; i <= frase.length; i++) { caja.textContent = frase.slice(0, i); await esperar(45 + Math.random() * 40); }
+            await esperar(2600);
+            while (!visible()) await esperar(1000);   // escondido o con la conversación abierta: espera
+            if (!sinMovimiento) for (let i = frase.length; i >= 0; i--) { caja.textContent = frase.slice(0, i); await esperar(18); }
+            fraseGlobo = (fraseGlobo + 1) % FRASES_GLOBO.length;
+            await esperar(250);
+          }
+        })();
         $("#codiCerrar").onclick = () => alternarCodiFlotante(false);
         $("#codiForm").onsubmit = ev => { ev.preventDefault(); const v = $("#codiTexto").value.trim(); if (v) { $("#codiTexto").value = ""; enviarCodiFlotante(v); } };
         mostrarCodiFlotante(($(".view.active") || {}).id || "inicio");
