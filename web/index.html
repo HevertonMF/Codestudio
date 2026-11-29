@@ -1409,7 +1409,11 @@
     /* La cuenta va arriba, debajo de la marca; en el móvil sigue a la derecha de la barra */
     #app aside .cuenta-btn.con-perfil { margin: 0 0 16px; }
     #app aside > .cuenta-btn:not(.con-perfil) { margin: 0 0 16px; }
-    @media (max-width: 850px) { #app aside > #cuentaBtn { order: 9; margin: 0 0 0 10px; } }
+    @media (max-width: 850px) { #app aside > #cuentaBtn { order: 9; margin: 0 0 0 auto; } }
+    /* Idioma y tema juntos, arriba a la derecha */
+    .barra-acciones { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+    .barra-acciones .lang-btn { margin: 0; }
+    .barra-seccion .barra-acciones .theme-btn { color: var(--text); }
   </style>
 </head>
 <body>
@@ -1430,13 +1434,12 @@
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
       </nav>
       <button class="theme-btn lang-btn" id="instalarApp" hidden><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg> <span class="lang-full" data-i18n="Instalar app">Instalar app</span><span class="lang-short">App</span></button>
-      <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
     </aside>
     <main>
       <header class="barra-seccion">
         <span id="tituloSeccion"></span>
         <button type="button" class="aviso-modo-prova" id="avisoModoProva" hidden title="" data-i18n-aria="Desligar o modo prova em Minha conta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span data-i18n="Modo prova · sem IA">Modo prova · sem IA</span></button>
-        <button class="theme-btn" id="themeBtn" aria-label="Alternar tema" data-i18n-aria="Alternar tema"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span class="tema-etiqueta" data-i18n="Tema claro">Tema claro</span></button>
+        <span class="barra-acciones"><button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> <span class="lang-full">Español</span><span class="lang-short">ES</span></button><button class="theme-btn" id="themeBtn" aria-label="Alternar tema" data-i18n-aria="Alternar tema"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span class="tema-etiqueta" data-i18n="Tema claro">Tema claro</span></button></span>
       </header>
       <section class="view active" id="inicio"></section>
       <section class="view" id="problemas"></section>
