@@ -3702,11 +3702,17 @@ json.dumps(_resultado)
         for (const p of partes.slice(0, -1)) c = await c.getDirectoryHandle(p, { create: crear });
         return { carpeta: c, nombre: partes[partes.length - 1] };
       }
+      function base64ABytes(texto) {
+        // base64 -> bytes; si no es base64 válido (un archivo que el programa reescribió como texto), se guarda el texto tal cual
+        const limpio = String(texto || "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+        try { const bin = atob(limpio), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes; }
+        catch (_) { return new TextEncoder().encode(String(texto || "")); }
+      }
       async function escribirLocal(dir, a) {
         const { carpeta, nombre } = await carpetaDe(dir, a.ruta, true);
         if (nombre === ".gitkeep" && !a.contenido) return;   // solo hacía falta la carpeta
         const h = await carpeta.getFileHandle(nombre, { create: true }), w = await h.createWritable();
-        if (a.binario) { const bin = atob(a.contenido || ""), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); await w.write(bytes); }
+        if (a.binario) await w.write(base64ABytes(a.contenido));
         else await w.write(a.contenido);
         await w.close();
         return (await h.getFile()).lastModified;
@@ -6370,7 +6376,14 @@ json.dumps(_resultado)
           if (viejo && (viejo.contenido === n.contenido || viejo.medio)) continue;
           const d = est.docs.get(n.ruta);
           if (d && generaciones && generaciones.has(n.ruta) && !d.isClean(generaciones.get(n.ruta))) { omitidos.push(n.ruta); continue; }
-          if (viejo) { viejo.contenido = n.contenido; if (d && !n.binario) d.setValue(n.contenido); }
+          if (viejo) {
+            viejo.contenido = n.contenido;
+            if (!!viejo.binario !== !!n.binario) {   // el programa lo reescribió como texto o como binario: se ajusta el tipo
+              if (n.binario) { viejo.binario = true; viejo.lenguaje = "binario"; viejo.mime = MIME_POR_EXT[ext(n.ruta)] || "application/octet-stream"; est.docs.delete(n.ruta); }
+              else { delete viejo.binario; delete viejo.mime; viejo.lenguaje = LENGUAJE_POR_EXT[ext(n.ruta)] || "texto"; }
+            }
+            else if (d && !n.binario) d.setValue(n.contenido);
+          }
           else est.archivos.push({ ruta: n.ruta, lenguaje: n.binario ? "binario" : (LENGUAJE_POR_EXT[ext(n.ruta)] || "texto"), contenido: n.contenido, ...(n.binario ? { binario: true, mime: MIME_POR_EXT[ext(n.ruta)] || "application/octet-stream" } : {}) });
           est.sucios.add(n.ruta); cambiados.push(n.ruta);
         }
