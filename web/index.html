@@ -1977,13 +1977,21 @@ def es_solo_lectura(sql):
 # --/IA--
 
 
-# Escucho en la raíz /  -> lista de __TABLA__
+# --IA--
+# Escucho en la raíz /  -> la página principal es el consultor con IA
 @app.route("/")
 def inicio():
+    return render_template("index.html", modelo=MODELO)   # Le paso el nombre del modelo para enseñarlo
+
+
+# --/IA--
+# Escucho en __URL_LISTADO__  -> lista de __TABLA__
+@app.route("__URL_LISTADO__")
+def __FUNCION_LISTADO__():
     conexion = conectar()                                # Me conecto a la base de datos
     datos = conexion.execute("SELECT * FROM __TABLA_SQL__").fetchall()   # Saco los registros y los meto en una variable
     conexion.close()                                     # Cierro la conexión
-    return render_template("index.html", datos=datos__MODELO_PLANTILLA__)   # Y se los paso a la plantilla
+    return render_template("__PLANTILLA_LISTADO__", datos=datos)   # Y se los paso a la plantilla
 
 
 # Muestro el formulario para insertar __TABLA__
@@ -2049,7 +2057,7 @@ def borrar(clave):
     conexion.execute("DELETE FROM __TABLA_SQL__ WHERE __CLAVE_SQL__ = ?", (clave,))   # Borro el registro por su clave
     conexion.commit()  # Sin esto el DELETE no se guarda
     conexion.close()                                     # Cierro la conexión
-    return redirect("/")                                 # Vuelvo al listado
+    return redirect("__URL_LISTADO__")                   # Vuelvo al listado
 # --/CRUD--
 # --IA--
 
@@ -2124,17 +2132,23 @@ if __name__ == "__main__":
   <body>
     <!-- Cabecera con el título y el menú -->
     <header>
+      <!--LISTA-->
       <h1>Listado __TABLA__</h1>
-      <!-- Menú: listado y formulario -->
+      <!--/LISTA-->
+      <!--IA-->
+      <h1>Consultor __TABLA__</h1>
+      <!--/IA-->
+      <!-- Menú: consultor, listado y formulario -->
       <nav>
-        <a href="/">__TABLA__</a>
+        <!--NAVIA-->
+        <a href="/">Consultor IA</a>
+        <!--/NAVIA-->
+        <a href="__URL_LISTADO__">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
-        <!--IA-->
-        <a href="#consultor">Consultor IA</a>
-        <!--/IA-->
       </nav>
     </header>
     <main>
+      <!--LISTA-->
       <!-- Listado: Flask me pasa "datos" y pinto un artículo por cada registro -->
       <section class="listado">
         {# Recorro los registros uno a uno #}
@@ -2158,6 +2172,7 @@ __PARRAFOS__
         <p class="vacio">Todavía no hay __TABLA__. <a href="/formulario">Añade el primero</a>.</p>
         {% endfor %}
       </section>
+      <!--/LISTA-->
       <!--IA-->
 
       <!-- Consultor: escribo una pregunta, la IA la pasa a SQL y veo el resultado -->
@@ -2352,7 +2367,10 @@ __CHIPS__
       <h1>__TABLA__</h1>
       <!-- Menú: listado y formulario -->
       <nav>
-        <a href="/">__TABLA__</a>
+        <!--NAVIA-->
+        <a href="/">Consultor IA</a>
+        <!--/NAVIA-->
+        <a href="__URL_LISTADO__">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
       </nav>
     </header>
@@ -2392,7 +2410,10 @@ __CAMPOS__
       <h1>__TABLA__</h1>
       <!-- Menú: listado y formulario -->
       <nav>
-        <a href="/">__TABLA__</a>
+        <!--NAVIA-->
+        <a href="/">Consultor IA</a>
+        <!--/NAVIA-->
+        <a href="__URL_LISTADO__">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
       </nav>
     </header>
@@ -2432,7 +2453,10 @@ __CAMPOS_EDITAR__
       <h1>__TABLA__</h1>
       <!-- Menú: listado y formulario -->
       <nav>
-        <a href="/">__TABLA__</a>
+        <!--NAVIA-->
+        <a href="/">Consultor IA</a>
+        <!--/NAVIA-->
+        <a href="__URL_LISTADO__">__TABLA__</a>
         <a href="/formulario">Insertar __TABLA__</a>
       </nav>
     </header>
@@ -2440,7 +2464,7 @@ __CAMPOS_EDITAR__
       <section class="tarjeta">
         <!-- Flask me pasa "nombre" para decir qué se ha guardado -->
         <h3 class="confirmacion">Guardado: {{ nombre }}</h3>
-        <p><a href="/">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
+        <p><a href="__URL_LISTADO__">Volver al listado</a> · <a href="/formulario">Añadir otro</a></p>
       </section>
     </main>
     <!-- Pie de página -->
@@ -6073,7 +6097,7 @@ json.dumps(_resultado)
         const marcas = {
           TITULO: escaparHtml(op.titulo), MODELO: JSON.stringify(op.modelo), BD: JSON.stringify(op.bd),
           ESQUEMA: esquema.replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"'),
-          IMPORTS_FLASK: imports, MODELO_PLANTILLA: op.ia ? ", modelo=MODELO" : "",
+          IMPORTS_FLASK: imports, URL_LISTADO: op.ia ? "/listado" : "/", FUNCION_LISTADO: op.ia ? "listado" : "inicio", PLANTILLA_LISTADO: op.ia ? "listado.html" : "index.html",
           TABLA: texto, TABLA_SQL: py(sqlId(tabla)),
           CLAVE_SQL: clave ? py(sqlId(clave.nombre)) : "rowid", CONV: clave && tipoSqlite(clave) === "INTEGER" ? "int:" : "",
           ART_CLAVE: clave ? jinja("articulo", clave.nombre) : "", DATO_CLAVE: clave ? jinja("dato", clave.nombre) : "",
@@ -6088,15 +6112,17 @@ json.dumps(_resultado)
           CHIPS: chips.map(x => `            <button class="chip">${escaparHtml(x)}</button>`).join("\n"),
           EJEMPLO: escaparHtml(chips[chips.length - 1]), ABRE_SCRIPT: "<script>", CIERRA_SCRIPT: "</" + "script>"
         };
-        const generar = id => {
+        const generar = (id, bloques = {}) => {   // con IA: index.html es solo el consultor y listado.html el listado
           let x = $("#" + id).textContent.replace(/\r\n/g, "\n").replace(/^\n/, "");
-          x = quitarBloques(quitarBloques(x, "IA", op.ia), "CRUD", crud);
+          const b = { IA: op.ia, CRUD: crud, NAVIA: op.ia, LISTA: true, ...bloques };
+          for (const [marca, incluir] of Object.entries(b)) x = quitarBloques(x, marca, incluir);
           return x.replace(/__([A-Z][A-Z_]*[A-Z])__/g, (m, k) => k in marcas ? marcas[k] : m).replace(/\s*$/, "\n");
         };
         return [
           ["app.py", generar("plantillaApp")],
           ["basededatos.sql", `-- Estructura de la base de datos\n${esquema}\n`],
-          ["templates/index.html", generar("plantillaIndex")],
+          ["templates/index.html", generar("plantillaIndex", { LISTA: !op.ia })],
+          ...(op.ia ? [["templates/listado.html", generar("plantillaIndex", { IA: false })]] : []),
           ["templates/formulario.html", generar("plantillaFormulario")],
           ["templates/confirmacion.html", generar("plantillaConfirmacion")],
           ...(crud ? [["templates/editar.html", generar("plantillaEditar")]] : []),
