@@ -1130,6 +1130,10 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    /* Globo "Olá, eu sou o Code" junto al botón flotante */
+    .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px Overpass, system-ui, sans-serif; box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
+    .codi-globo:hover { border-color: #f5b700; }
+    .codi-globo[hidden] { display: none; }
     /* Proyectos: estrella de favorito sobre la tarjeta y etiqueta de ida y vuelta */
     .ej-tarjeta { position: relative; display: grid; }
     .ej-tarjeta > .problem-card { padding-inline-end: 44px; }
@@ -1422,7 +1426,7 @@
     .barra-acciones { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
     .barra-acciones .lang-btn { margin: 0; }
     .barra-seccion .barra-acciones .theme-btn { color: var(--text); }
-    /* Chat del Codi: el mensaje descuenta el hueco del muñeco y nada se sale por la derecha */
+    /* Chat del Code: el mensaje descuenta el hueco del muñeco y nada se sale por la derecha */
     .ide-chat .chat { overflow-x: hidden; }
     .ide-chat .msg { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
     .ide-chat .msg.ia { max-width: calc(100% - 28px); }
@@ -3247,7 +3251,7 @@ json.dumps(_resultado)
             </form>
             <section class="cuenta-bloque">
               <h2>${t("Modo prova")}</h2>
-              <p class="muted">${t("Esconde e bloqueia tudo o que usa IA (Codi, entrevistador, buscas avançadas, autocompletar e explicações), para treinar como no exame. Fica ligado neste e nos outros dispositivos até você desligar aqui.")}</p>
+              <p class="muted">${t("Esconde e bloqueia tudo o que usa IA (Code, entrevistador, buscas avançadas, autocompletar e explicações), para treinar como no exame. Fica ligado neste e nos outros dispositivos até você desligar aqui.")}</p>
               <label class="cuenta-interruptor"><input type="checkbox" id="cuentaModoProva" role="switch"${modoProva ? " checked" : ""}><span aria-hidden="true"></span>${t("Modo prova ligado")}</label>
               <p class="cuenta-estado" role="status" id="cuentaModoProvaEstado"></p>
             </section>
@@ -4458,9 +4462,9 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${ico("carpeta")}${t("Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
               <button class="btn small ghost" id="ideZip">${ico("descargar")}${t("Baixar projeto (.zip)")}</button>
               <div class="ide-menu" id="ideMenuAsistente">
-                <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Codi ▾</button>
+                <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code ▾</button>
                 <div class="ide-menu-lista" id="ideMenuAsistenteLista" role="menu" hidden>
-                  <button class="btn small ghost" role="menuitem" id="ideAbrirChat" aria-pressed="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> ${t("Conversar com o Codi")}</button>
+                  <button class="btn small ghost" role="menuitem" id="ideAbrirChat" aria-pressed="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> ${t("Conversar com o Code")}</button>
                   <button class="btn small ghost" role="menuitem" id="ideAutoIA" title="${t("Sugestões enquanto você digita (Tab aceita, Esc descarta, Alt+\\ pede uma)")}"></button>
                   <button class="btn small ghost" role="menuitem" id="ideMenuBusca" title="Ctrl+Enter">${ico("buscar")}${t("Busca avançada no projeto")}</button>
                   <button class="btn small ghost" role="menuitem" id="ideGenerar" title="${t("Monta Flask + SQLite + templates + CSS a partir de um CREATE TABLE")}">${ico("idaVuelta")}${t("Ida e volta")}</button>
@@ -4498,7 +4502,7 @@ json.dumps(_resultado)
                   </div>
                 </div>
                 <div class="ide-rodape" id="ideRodape">
-                  <button id="ideCodi" class="ide-codi" title="${t("Codi: abrir a conversa")}" aria-label="${t("Codi: abrir a conversa")}"><img src="codi.svg" alt="" width="16" height="16"> Codi</button>
+                  <button id="ideCodi" class="ide-codi" title="${t("Code: abrir a conversa")}" aria-label="${t("Code: abrir a conversa")}"><img src="codi.svg" alt="" width="16" height="16"> Code</button>
                   <button id="ideProblemas" title="${t("Problemas no projeto: clique para ver a lista (F8: próximo neste arquivo)")}"></button>
                   <span class="ide-rodape-msg" id="ideProblemaMsg"></span>
                   <button id="ideIrLinea" title="${t("Ir para a linha")} (Ctrl+G)"></button>
@@ -6738,7 +6742,7 @@ json.dumps(_resultado)
       async function pedirFantasma(cm, manual) {
         cancelarFantasma();
         if (!ide || ide.cm !== cm || cm.somethingSelected() || $("#ideEditor").hidden || cm.state.completionActive) return;
-        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar o Codi.")); return; }
+        if (!cuenta || fantasma.sinSesion) { if (manual) estadoIde(t("Entre na sua conta para usar o Code.")); return; }
         if (Date.now() < fantasma.pausaHasta) { if (manual) estadoIde(t("Limite por minuto atingido; o autocompletar volta em 1 min.")); return; }
         const doc = cm.getDoc(), cur = cm.getCursor(), resto = cm.getLine(cur.line).slice(cur.ch);
         if (!manual && !/^[\s)\]}"':;,]*$/.test(resto)) return;   // en mitad de una línea solo si lo que sigue son cierres
@@ -6768,7 +6772,7 @@ json.dumps(_resultado)
         fantasma.marca = cm.setBookmark(cur, { widget: span, insertLeft: true });
         fantasma.texto = texto;
       }
-      // el Codi del pie del editor pone cara de "pensando" mientras busca una sugerencia
+      // el Code del pie del editor pone cara de "pensando" mientras busca una sugerencia
       function codiPensandoIde(si) {
         const img = document.querySelector("#ideCodi img"); if (!img) return;
         img.src = si ? "codi-pensando.svg" : "codi.svg";
@@ -6801,8 +6805,8 @@ json.dumps(_resultado)
         pruebas: ["Criar testes", "Escreva testes simples para este código."],
       };
       function htmlChatIde() {
-        return `<aside class="ide-chat" id="ideChat" hidden aria-label="Codi">
-            <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Codi</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
+        return `<aside class="ide-chat" id="ideChat" hidden aria-label="Code">
+            <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
             <div class="ide-chat-acciones">${Object.entries(ACCIONES_IA).map(([k, [rotulo]]) => `<button data-ia-accion="${k}">${t(rotulo)}</button>`).join("")}</div>
             <div class="chat ide-chat-mensajes" id="ideChatMensajes" aria-live="polite"></div>
             <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
@@ -6828,7 +6832,7 @@ json.dumps(_resultado)
       function pintarChatIde() {
         const caja = $("#ideChatMensajes"); if (!caja) return;
         ide.chat = ide.chat || [];
-        caja.innerHTML = ide.chat.length ? "" : `<div class="ide-chat-vacio codi-bienvenida"><img src="codi.svg" alt="" width="72" height="72"><strong>${t("Olá! Eu sou o Codi.")}</strong><p class="muted">${t("Pergunte ao Codi sobre o arquivo aberto: ele vê o código, a seleção e a última saída do programa.")}</p></div>`;
+        caja.innerHTML = ide.chat.length ? "" : `<div class="ide-chat-vacio codi-bienvenida"><img src="codi.svg" alt="" width="72" height="72"><strong>${t("Olá! Eu sou o Code.")}</strong><p class="muted">${t("Pergunte ao Code sobre o arquivo aberto: ele vê o código, a seleção e a última saída do programa.")}</p></div>`;
         for (const m of ide.chat) agregarMensajeChatIde(m.role === "user" ? "yo" : "ia", m.content);
       }
       function agregarMensajeChatIde(quien, texto) {
@@ -6868,12 +6872,12 @@ json.dumps(_resultado)
         const est = ide; if (!est || est.chatEnviando || !texto.trim()) return;
         est.chat = est.chat || [];
         if (!est.chatAbierto) alternarChatIde(true);
-        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar o Codi.")); if (d) d.classList.add("error"); return; }
+        if (!cuenta) { const d = agregarMensajeChatIde("ia", t("Entre na sua conta para usar o Code.")); if (d) d.classList.add("error"); return; }
         sincronizarDocs(est);
         const vacio = $(".ide-chat-vacio"); if (vacio) vacio.remove();
         est.chat.push({ role: "user", content: texto });
         agregarMensajeChatIde("yo", texto);
-        const espera = agregarMensajeChatIde("ia", "…"); if (espera) espera.classList.add("pensando");   // el Codi pensando mientras responde
+        const espera = agregarMensajeChatIde("ia", "…"); if (espera) espera.classList.add("pensando");   // el Code pensando mientras responde
         est.chatEnviando = true; $("#ideChatEnviar").disabled = true;
         const a = est.archivos.find(x => x.ruta === est.activo);
         const contexto = { archivo: est.activo || "", lenguaje: a ? (a.lenguaje || "") : "", archivos: est.archivos.map(x => x.ruta),
@@ -6889,7 +6893,7 @@ json.dumps(_resultado)
           est.chat.pop();
           if (ide === est && espera && espera.isConnected) {
             espera.classList.add("error"); espera.classList.remove("pensando");
-            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Codi.")
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Code.")
               : e.error === "limite_groq" ? t("A cota gratuita acabou por agora. Tente mais tarde.")
               : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
               : e.error === "sin_clave" ? t("A chave da Groq ainda não foi configurada no Cloudflare.")
@@ -7704,19 +7708,21 @@ json.dumps(_resultado)
         let cuadro=0;(function dibujar(){contexto2d.clearRect(0,0,c.width,c.height);trozos.forEach(b=>{b.x+=b.velX;b.y+=b.velY;b.velY+=.09;contexto2d.fillStyle=b.color;contexto2d.fillRect(b.x,b.y,b.r,b.r)});if(cuadro++<115)requestAnimationFrame(dibujar);else contexto2d.clearRect(0,0,c.width,c.height)})();
       }
       window.addEventListener("resize",()=>{const c=$("#confetti");c.width=innerWidth;c.height=innerHeight});
-      // ---- Codi flotante en la pantalla de inicio: el mascote en la esquina abre una ventanita de conversación ----
+      // ---- Code flotante en la pantalla de inicio: el mascote en la esquina abre una ventanita de conversación ----
       const codiFlotante = { abierto: false, mensajes: [], enviando: false };
       function crearCodiFlotante() {   // también al cambiar de idioma: se rehace con los textos nuevos
         const viejo = $("#codiFlotante"); if (viejo) viejo.remove();
         const d = document.createElement("div"); d.id = "codiFlotante"; d.className = "codi-flotante"; d.hidden = true;
-        d.innerHTML = `<section class="codi-ventana" id="codiVentana" role="dialog" aria-label="Codi" hidden>
-            <header class="codi-ventana-cab"><img src="codi.svg" alt="" width="22" height="22"><strong>Codi</strong><span class="muted" data-i18n="Respostas automáticas, podem errar">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="codiCerrar" aria-label="${t("Fechar")}">×</button></header>
+        d.innerHTML = `<section class="codi-ventana" id="codiVentana" role="dialog" aria-label="Code" hidden>
+            <header class="codi-ventana-cab"><img src="codi.svg" alt="" width="22" height="22"><strong>Code</strong><span class="muted" data-i18n="Respostas automáticas, podem errar">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="codiCerrar" aria-label="${t("Fechar")}">×</button></header>
             <div class="codi-mensajes chat" id="codiMensajes" aria-live="polite"></div>
-            <form class="codi-form" id="codiForm"><textarea id="codiTexto" rows="2" placeholder="${t("Pergunte ao Codi… (Enter envia)")}" aria-label="${t("Pergunte ao Codi… (Enter envia)")}"></textarea><button class="btn primary small" id="codiEnviar" type="submit">${t("Enviar")}</button></form>
+            <form class="codi-form" id="codiForm"><textarea id="codiTexto" rows="2" placeholder="${t("Pergunte ao Code… (Enter envia)")}" aria-label="${t("Pergunte ao Code… (Enter envia)")}"></textarea><button class="btn primary small" id="codiEnviar" type="submit">${t("Enviar")}</button></form>
           </section>
-          <button class="codi-boton" id="codiBoton" title="${t("Falar com o Codi")}" aria-label="${t("Falar com o Codi")}" aria-expanded="false"><img src="codi.svg" alt="" width="56" height="56"></button>`;
+          <button type="button" class="codi-globo" id="codiGlobo">${t("Olá, eu sou o Code")}</button>
+          <button class="codi-boton" id="codiBoton" title="${t("Falar com o Code")}" aria-label="${t("Falar com o Code")}" aria-expanded="false"><img src="codi.svg" alt="" width="56" height="56"></button>`;
         document.body.appendChild(d);
         $("#codiBoton").onclick = () => alternarCodiFlotante();
+        $("#codiGlobo").onclick = () => alternarCodiFlotante(true);
         $("#codiCerrar").onclick = () => alternarCodiFlotante(false);
         $("#codiForm").onsubmit = ev => { ev.preventDefault(); const v = $("#codiTexto").value.trim(); if (v) { $("#codiTexto").value = ""; enviarCodiFlotante(v); } };
         mostrarCodiFlotante(($(".view.active") || {}).id || "inicio");
@@ -7730,12 +7736,13 @@ json.dumps(_resultado)
         codiFlotante.abierto = abrir == null ? !codiFlotante.abierto : abrir;
         $("#codiVentana").hidden = !codiFlotante.abierto;
         $("#codiBoton").setAttribute("aria-expanded", String(codiFlotante.abierto));
+        $("#codiGlobo").hidden = codiFlotante.abierto;   // el globo solo con la conversación cerrada
         if (codiFlotante.abierto) { pintarCodiFlotante(); $("#codiTexto").focus(); }
       }
       function mostrarCodiFlotante(vista) { const d = $("#codiFlotante"); if (d) d.hidden = vista !== "inicio" || modoProva; if (vista !== "inicio" && codiFlotante.abierto) alternarCodiFlotante(false); }
       function pintarCodiFlotante() {
         const caja = $("#codiMensajes"); if (!caja) return;
-        caja.innerHTML = codiFlotante.mensajes.length ? "" : `<div class="codi-bienvenida"><img src="codi.svg" alt="" width="64" height="64"><strong>${t("Olá! Eu sou o Codi.")}</strong><p class="muted">${t("Pergunte sobre programação, os exercícios ou a sua entrevista.")}</p></div>`;
+        caja.innerHTML = codiFlotante.mensajes.length ? "" : `<div class="codi-bienvenida"><img src="codi.svg" alt="" width="64" height="64"><strong>${t("Olá! Eu sou o Code.")}</strong><p class="muted">${t("Pergunte sobre programação, os exercícios ou a sua entrevista.")}</p></div>`;
         for (const m of codiFlotante.mensajes) agregarCodiFlotante(m.role === "user" ? "yo" : "ia", m.content);
       }
       function agregarCodiFlotante(quien, texto) {
@@ -7749,7 +7756,7 @@ json.dumps(_resultado)
         if (codiFlotante.enviando) return;
         const bienvenida = $("#codiMensajes .codi-bienvenida"); if (bienvenida) bienvenida.remove();
         agregarCodiFlotante("yo", texto);
-        if (!cuenta) { const d = agregarCodiFlotante("ia", t("Entre na sua conta para usar o Codi.")); if (d) d.classList.add("error"); return; }
+        if (!cuenta) { const d = agregarCodiFlotante("ia", t("Entre na sua conta para usar o Code.")); if (d) d.classList.add("error"); return; }
         codiFlotante.mensajes.push({ role: "user", content: texto });
         const espera = agregarCodiFlotante("ia", "…"); if (espera) espera.classList.add("pensando");
         codiFlotante.enviando = true; $("#codiEnviar").disabled = true;
@@ -7762,7 +7769,7 @@ json.dumps(_resultado)
           codiFlotante.mensajes.pop();
           if (espera && espera.isConnected) {
             espera.classList.add("error"); espera.classList.remove("pensando");
-            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Codi.")
+            espera.textContent = e.status === 401 ? t("Entre na sua conta para usar o Code.")
               : e.error === "limite_groq" ? t("A cota gratuita acabou por agora. Tente mais tarde.")
               : e.error === "limite" ? t("Muitas mensagens seguidas. Espere um minuto e tente de novo.")
               : t("Sem resposta agora. Tente de novo.");
