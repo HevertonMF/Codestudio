@@ -2343,7 +2343,12 @@ __CHIPS__
       });
       // Copio el SQL al portapapeles
       $("copiar").addEventListener("click", () => {
-        navigator.clipboard.writeText($("sql").textContent);
+        // Copio con un textarea oculto y, si no se puede, con la API del portapapeles
+        const area = document.createElement("textarea");
+        area.value = $("sql").textContent; document.body.appendChild(area); area.select();
+        let copiado = false; try { copiado = document.execCommand("copy"); } catch (e) {}
+        area.remove();
+        if (!copiado && navigator.clipboard) navigator.clipboard.writeText($("sql").textContent).catch(() => {});
         $("copiar").textContent = "¡Copiado!";
         setTimeout(() => $("copiar").textContent = "Copiar", 1200);
       });
@@ -3922,8 +3927,21 @@ json.dumps(_resultado)
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo + ";charset=utf-8" }));
         a.download = nombre.split("/").pop(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       }
+      // Copia al portapapeles: primero con un textarea oculto (funciona en la app instalada y en vistas previas)
+      // y, si el navegador no lo deja, con la API moderna. Devuelve true si lo ha conseguido.
+      async function copiarTexto(texto) {
+        const area = document.createElement("textarea");
+        area.value = texto; area.setAttribute("readonly", ""); area.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+        document.body.appendChild(area); area.select(); area.setSelectionRange(0, texto.length);
+        let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+        area.remove();
+        if (!ok) { try { await navigator.clipboard.writeText(texto); ok = true; } catch (_) {} }
+        return ok;
+      }
       async function copiar(texto, boton) {
-        try { await navigator.clipboard.writeText(texto); const o = boton.textContent; boton.textContent = t("✓ Copiado"); setTimeout(() => boton.textContent = o, 1500); } catch (_) {}
+        const ok = await copiarTexto(texto), o = boton.textContent;
+        boton.textContent = ok ? t("✓ Copiado") : t("Não deu para copiar: selecione e use Ctrl+C");
+        setTimeout(() => boton.textContent = o, 1800);
       }
       const ext = c => (c.split(".").pop() || "").toLowerCase();
       // solo enlaces https://github.com/... (un .json importado podría incluir javascript: u otro esquema)
@@ -6806,7 +6824,7 @@ json.dumps(_resultado)
             caja.innerHTML = `<div class="ia-codigo-barra"><span>${escaparHtml(lenguaje || t("código"))}</span><span><button class="ide-mini" data-ia-insertar>${t("⤵ Inserir no editor")}</button><button class="ide-mini" data-ia-copiar>${t("Copiar")}</button></span></div><pre></pre>`;
             caja.querySelector("pre").textContent = codigo;
             caja.querySelector("[data-ia-insertar]").onclick = () => insertarCodigoIA(codigo);
-            caja.querySelector("[data-ia-copiar]").onclick = async ev => { try { await navigator.clipboard.writeText(codigo); ev.target.textContent = t("✓ Copiado"); } catch (_) {} };
+            caja.querySelector("[data-ia-copiar]").onclick = ev => copiar(codigo, ev.currentTarget);
             el.appendChild(caja);
           }
         }

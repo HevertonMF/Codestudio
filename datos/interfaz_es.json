@@ -813,5 +813,6 @@
  "Apagar todos os arquivos?": "¿Borrar todos los archivos?",
  "Os {n} arquivo(s) da pasta \"{nome}\" serão APAGADOS DO COMPUTADOR quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de la carpeta \"{nome}\" se BORRARÁN DEL ORDENADOR al guardar. Si no guardas, no se borra nada.",
  "Os {n} arquivo(s) deste projeto serão removidos quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de este proyecto se quitarán al guardar. Si no guardas, no se borra nada.",
- "{n} arquivo(s) marcados para apagar. Salve para confirmar ou feche sem salvar para desistir.": "{n} archivo(s) marcados para borrar. Guarda para confirmarlo o cierra sin guardar para cancelarlo."
+ "{n} arquivo(s) marcados para apagar. Salve para confirmar ou feche sem salvar para desistir.": "{n} archivo(s) marcados para borrar. Guarda para confirmarlo o cierra sin guardar para cancelarlo.",
+ "Não deu para copiar: selecione e use Ctrl+C": "No se pudo copiar: selecciona y usa Ctrl+C"
 }
