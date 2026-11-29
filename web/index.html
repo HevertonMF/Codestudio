@@ -1416,6 +1416,14 @@
     .barra-acciones { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
     .barra-acciones .lang-btn { margin: 0; }
     .barra-seccion .barra-acciones .theme-btn { color: var(--text); }
+    /* Chat del Codi: el mensaje descuenta el hueco del muñeco y nada se sale por la derecha */
+    .ide-chat .chat { overflow-x: hidden; }
+    .ide-chat .msg { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+    .ide-chat .msg.ia { max-width: calc(100% - 28px); }
+    .ide-chat .ia-codigo { max-width: 100%; }
+    .ide-chat .ia-codigo-barra { flex-wrap: wrap; }
+    .ide-chat .ia-codigo-barra > span:last-child { display: flex; flex-wrap: wrap; gap: 2px; }
+    .ide-chat .ia-texto code { overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -1850,7 +1858,7 @@ except Exception:
   <script type="text/plain" id="pyBd">
 import json, sqlite3, base64, os, shutil
 _d = json.loads(_datos_json)
-_r = {"tablas": [], "resultado": None, "error": None, "contenido": None, "en_vivo": False}
+_r = {"tablas": [], "resultado": None, "error": None, "contenido": None, "en_vivo": False, "vivo_grabado": False}
 _ruta_tmp = "/tmp/_vista_bd.db"
 # con la app Flask encendida se lee la base "en vivo" (lo que la app acaba de grabar); si no, la copia del proyecto
 _viva = os.path.join("/home/pyodide/projeto", _d["ruta"])
@@ -1878,7 +1886,13 @@ try:
             else:
                 _r["resultado"] = {"columnas": [], "lineas": [], "alteradas": _con.total_changes - _antes}
             _esquema_cambio = _con.execute("PRAGMA schema_version").fetchone()[0] != _esquema_antes
-            if (_con.total_changes != _antes or _esquema_cambio) and _d.get("guardar") and not _r["en_vivo"]:
+            if (_con.total_changes != _antes or _esquema_cambio) and _d.get("guardar") and _r["en_vivo"]:
+                # con la app encendida y "Gravar" marcado, el cambio va a la base de la app (la ve al momento);
+                # al parar el servidor vuelve al .db del proyecto, como lo que graba la propia app
+                _con.commit(); _con.close(); _con = None
+                shutil.copyfile(_ruta_tmp, _viva); _r["vivo_grabado"] = True
+                _con = sqlite3.connect(_ruta_tmp)
+            elif (_con.total_changes != _antes or _esquema_cambio) and _d.get("guardar") and not _r["en_vivo"]:
                 _con.commit(); _con.close(); _con = None
                 with open(_ruta_tmp, "rb") as _f: _r["contenido"] = base64.b64encode(_f.read()).decode("ascii")
                 _con = sqlite3.connect(_ruta_tmp)
@@ -5910,7 +5924,7 @@ json.dumps(_resultado)
         if (r.error) { res.innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
         const x = r.resultado; if (!x) { res.innerHTML = ""; return; }
         if (!x.columnas.length) {
-          res.innerHTML = `<p class="ide-bd-nota">${t("✓ {n} linha(s) alterada(s).", { n: x.alteradas || 0 })} ${r.contenido ? t("O .db do projeto foi atualizado: não esqueça de salvar.") : r.en_vivo ? t("(com o app rodando, a mudança não é gravada: pare o servidor primeiro)") : guardar ? "" : t("(só teste: marque \"Gravar alterações no .db\" para valer)")}</p>`;
+          res.innerHTML = `<p class="ide-bd-nota">${t("✓ {n} linha(s) alterada(s).", { n: x.alteradas || 0 })} ${r.contenido ? t("O .db do projeto foi atualizado: não esqueça de salvar.") : r.vivo_grabado ? t("Gravado no app que está rodando (já aparece nas páginas). Ao parar o servidor, o .db do projeto é atualizado; depois clique em Salvar.") : r.en_vivo && !guardar ? t("(só teste: marque \"Gravar alterações no .db\" para gravar no app que está rodando)") : r.en_vivo ? t("(com o app rodando, a mudança não é gravada: pare o servidor primeiro)") : guardar ? "" : t("(só teste: marque \"Gravar alterações no .db\" para valer)")}</p>`;
           return;
         }
         res.innerHTML = `<div class="ide-bd-tabla-res"><table><tr>${x.columnas.map(c => `<th>${escaparHtml(c)}</th>`).join("")}</tr>${x.lineas.map(l => `<tr>${l.map(v => `<td>${v === null ? '<span class="muted">NULL</span>' : escaparHtml(String(v))}</td>`).join("")}</tr>`).join("")}</table></div>

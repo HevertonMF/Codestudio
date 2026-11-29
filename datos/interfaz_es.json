@@ -814,5 +814,7 @@
  "Os {n} arquivo(s) da pasta \"{nome}\" serão APAGADOS DO COMPUTADOR quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de la carpeta \"{nome}\" se BORRARÁN DEL ORDENADOR al guardar. Si no guardas, no se borra nada.",
  "Os {n} arquivo(s) deste projeto serão removidos quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de este proyecto se quitarán al guardar. Si no guardas, no se borra nada.",
  "{n} arquivo(s) marcados para apagar. Salve para confirmar ou feche sem salvar para desistir.": "{n} archivo(s) marcados para borrar. Guarda para confirmarlo o cierra sin guardar para cancelarlo.",
- "Não deu para copiar: selecione e use Ctrl+C": "No se pudo copiar: selecciona y usa Ctrl+C"
+ "Não deu para copiar: selecione e use Ctrl+C": "No se pudo copiar: selecciona y usa Ctrl+C",
+ "Gravado no app que está rodando (já aparece nas páginas). Ao parar o servidor, o .db do projeto é atualizado; depois clique em Salvar.": "Guardado en la app que está en marcha (ya sale en las páginas). Al parar el servidor se actualiza el .db del proyecto; después pulsa Guardar.",
+ "(só teste: marque \"Gravar alterações no .db\" para gravar no app que está rodando)": "(solo prueba: marca \"Grabar cambios en el .db\" para guardarlo en la app en marcha)"
 }
