@@ -1164,7 +1164,7 @@
     [data-theme="light"] #app aside .nav-btn.active { color: #fff; }
     #app aside .nav-btn.active .ni, #app aside .nav-btn.active svg { color: #c4b5fd; }
     #app aside .nav-btn:hover { background: rgba(250, 250, 250, .05); }
-    .brand-mark { background: var(--degradado); color: #fff; border-radius: 9px; }
+    .brand-mark { background: var(--degradado); color: #09090b; border-radius: 9px; }
     .con-perfil .cuenta-avatar { background: #27272a; color: #c4b5fd; box-shadow: 0 0 0 3px #0c0c0f, 0 0 0 5px var(--acento); }
     #app aside .cuenta-btn.con-perfil:hover, #app aside .cuenta-btn.con-perfil.active { background: rgba(250, 250, 250, .05); }
     #app aside .cuenta-btn.con-perfil.active { box-shadow: inset 3px 0 0 var(--acento); }
@@ -1569,6 +1569,15 @@
     /* listas del Inicio: filas de la misma altura */
     .metro-parada { min-height: 40px; padding-block: 0; }
     .metro-fila { padding-block: 8px; }
+    /* tema claro: el menú lateral usa el mismo casi negro del tema nuevo (antes quedaba el azul marino antiguo) */
+    [data-theme="light"] #app aside, [data-theme="light"] #app > aside { background: #111113; box-shadow: none; }
+    @media (max-width: 850px) { [data-theme="light"] #app > aside nav { background: #111113; } }
+    /* móvil: marca violeta en la pestaña activa de la barra inferior, sin globo del Code tapando el contenido y ondas más suaves */
+    @media (max-width: 850px) {
+      #app > aside .nav-btn.active, [data-theme="light"] #app > aside .nav-btn.active { box-shadow: inset 0 2px 0 var(--acento); }
+      .codi-globo { display: none; }
+      #inicio .metro::after { opacity: .45; height: 180px; }
+    }
   </style>
 </head>
 <body>
@@ -1576,7 +1585,7 @@
   <div id="entrada" role="dialog" aria-modal="true" aria-label="Codestudio"><p class="cargando">⌘</p></div>
   <div id="app">
     <aside>
-      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 10 7 16l6 6M19 10l6 6-6 6" fill="none" stroke="#09090B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
+      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(128 128) scale(0.86) translate(-128 -128)"><g transform="translate(-12 0)" fill="currentColor"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></g></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
       <button class="theme-btn cuenta-btn" id="cuentaBtn"><span class="cuenta-avatar" id="cuentaAvatar" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
       <nav aria-label="Navegação principal" data-i18n-aria="Navegação principal">
         <button class="nav-btn active" data-view="inicio"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg></span><span data-i18n="Início">Início</span></button>
@@ -3293,7 +3302,7 @@ json.dumps(_resultado)
         const elemento = $("#entrada"); elemento.hidden = false; document.body.style.overflow = "hidden";
         elemento.innerHTML = `<div class="entrada-caixa">
           <div class="entrada-pitch">
-            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 10 7 16l6 6M19 10l6 6-6 6" fill="none" stroke="#09090B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
+            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(128 128) scale(0.86) translate(-128 -128)"><g transform="translate(-12 0)" fill="currentColor"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></g></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
             <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
             <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador e a sua biblioteca de projetos.")}</p>
             <ul>
