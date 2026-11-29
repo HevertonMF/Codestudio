@@ -181,7 +181,7 @@ async function crearSesion(entorno, usuarioId) {
 async function usuarioDeLaSesion(solicitud, entorno) {
   const token = leerCookie(solicitud, COOKIE);
   if (!token || token.length > 100) return null;
-  return entorno.DB.prepare("SELECT u.id, u.email, u.nombre, u.foto FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = ? AND s.expira_en > ?")
+  return entorno.DB.prepare("SELECT u.id, u.email, u.nombre, u.foto, u.modo_prova FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = ? AND s.expira_en > ?")
     .bind(await sha256(token), ahora()).first();
 }
 
@@ -220,13 +220,13 @@ async function entrar(solicitud, entorno) {
   const c = validarCredenciales(valor); if (c.error) return responderJson({ error: "credenciales" }, 401);
   // además del límite por IP, como máximo 5 intentos por minuto para el mismo e-mail (fuerza bruta distribuida)
   if (!(await limitar(entorno, "LIMITE_EMAIL", "email:" + (await sha256(c.email))))) return responderJson({ error: "limite" }, 429);
-  const u = await entorno.DB.prepare("SELECT id, email, nombre, foto, contrasena_hash, sal, iteraciones FROM usuarios WHERE email = ?").bind(c.email).first();
+  const u = await entorno.DB.prepare("SELECT id, email, nombre, foto, modo_prova, contrasena_hash, sal, iteraciones FROM usuarios WHERE email = ?").bind(c.email).first();
   // Incluso sin usuario calcula un hash, para que el tiempo de respuesta no revele qué e-mails existen
   const hash = await pbkdf2(c.contrasena, u ? deB64(u.sal) : SAL_FALSO, u ? u.iteraciones : ITERACIONES);
   if (!u || !iguales(hash, u.contrasena_hash)) return responderJson({ error: "credenciales" }, 401);
   const token = await crearSesion(entorno, u.id);
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
+  return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
 }
 
 async function salir(solicitud, entorno) {
@@ -239,7 +239,7 @@ async function eu(solicitud, entorno) {
   const u = await usuarioDeLaSesion(solicitud, entorno);
   if (!u) return responderJson({ email: null });
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
+  return responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
 }
 
 // Perfil: nombre para mostrar y foto. La foto llega ya recortada y comprimida por el navegador (data URL).
@@ -259,8 +259,9 @@ async function perfil(solicitud, entorno) {
     else if (typeof valor.foto === "string" && valor.foto.length <= MAX_FOTO && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(valor.foto)) foto = valor.foto;
     else return responderJson({ error: "foto_invalida" }, 400);
   }
-  await entorno.DB.prepare("UPDATE usuarios SET nombre = ?, foto = ? WHERE id = ?").bind(nombre, foto, u.id).run();
-  return responderJson({ nombre, foto });
+  const modoProva = "modoProva" in valor ? !!valor.modoProva : !!u.modo_prova;
+  await entorno.DB.prepare("UPDATE usuarios SET nombre = ?, foto = ?, modo_prova = ? WHERE id = ?").bind(nombre, foto, modoProva ? 1 : 0, u.id).run();
+  return responderJson({ nombre, foto, modoProva });
 }
 
 // Cambiar la contraseña: pide la actual, cierra las demás sesiones y deja esta abierta con un token nuevo.

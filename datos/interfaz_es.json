@@ -803,5 +803,10 @@
  "Prova": "Examen",
  "Modo prova · sem IA": "Modo examen · sin IA",
  "Modo prova: esconde tudo o que usa IA": "Modo examen: oculta todo lo que usa IA",
- "Modo prova ligado: a IA está escondida. Clique para desligar.": "Modo examen activado: la IA está oculta. Pulsa para desactivarlo."
+ "Modo prova ligado: a IA está escondida. Clique para desligar.": "Modo examen activado: la IA está oculta. Pulsa para desactivarlo.",
+ "Desligar o modo prova em Minha conta": "Desactivar el modo examen en Mi cuenta",
+ "Esconde e bloqueia tudo o que usa IA (Codi, entrevistador, buscas avançadas, autocompletar e explicações), para treinar como no exame. Fica ligado neste e nos outros dispositivos até você desligar aqui.": "Oculta y bloquea todo lo que usa IA (Codi, entrevistador, búsquedas avanzadas, autocompletar y explicaciones), para practicar como en el examen. Sigue activo en este y en los demás dispositivos hasta que lo desactives aquí.",
+ "Modo prova ligado": "Modo examen activado",
+ "Modo prova ligado. A IA está escondida até você desligar.": "Modo examen activado. La IA está oculta hasta que lo desactives.",
+ "Modo prova desligado.": "Modo examen desactivado."
 }
