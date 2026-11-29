@@ -2357,12 +2357,14 @@ __CHIPS__
       });
       // Copio el SQL al portapapeles
       $("copiar").addEventListener("click", () => {
-        // Copio con un textarea oculto y, si no se puede, con la API del portapapeles
-        const area = document.createElement("textarea");
-        area.value = $("sql").textContent; document.body.appendChild(area); area.select();
-        let copiado = false; try { copiado = document.execCommand("copy"); } catch (e) {}
-        area.remove();
-        if (!copiado && navigator.clipboard) navigator.clipboard.writeText($("sql").textContent).catch(() => {});
+        // Copio el SQL: pongo el texto en el portapapeles al copiar y, si no se puede, uso la API del portapapeles
+        const texto = $("sql").textContent;
+        let copiado = false;
+        const alCopiar = e => { e.clipboardData.setData("text/plain", texto); e.preventDefault(); copiado = true; };
+        document.addEventListener("copy", alCopiar);
+        try { document.execCommand("copy"); } catch (e) {}
+        document.removeEventListener("copy", alCopiar);
+        if (!copiado && navigator.clipboard) navigator.clipboard.writeText(texto).catch(() => {});
         $("copiar").textContent = "¡Copiado!";
         setTimeout(() => $("copiar").textContent = "Copiar", 1200);
       });
@@ -4538,7 +4540,7 @@ json.dumps(_resultado)
                 <input class="ide-direccion" id="ideDireccion" spellcheck="false" aria-label="${t("Endereço")}">
                 <button class="btn small ghost" id="ideParar">${t("■ Parar servidor")}</button>
               </div>
-              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" title="${t("Prévia")}" hidden></iframe>
+              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" allow="clipboard-write" title="${t("Prévia")}" hidden></iframe>
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
             </div>
           </div>`;
@@ -6940,6 +6942,12 @@ json.dumps(_resultado)
   });`;
       const PUENTE_IDE = `(() => {
   const clave = document.currentScript.dataset.clave; document.currentScript.remove();
+  // dentro de la vista previa el navegador no deja usar navigator.clipboard: se copia con el evento "copy"
+  if (navigator.clipboard) navigator.clipboard.writeText = texto => new Promise((ok, mal) => {
+    let hecho = false; const alCopiar = e => { e.clipboardData.setData("text/plain", String(texto)); e.preventDefault(); hecho = true; };
+    document.addEventListener("copy", alCopiar); try { document.execCommand("copy"); } catch (_) {} document.removeEventListener("copy", alCopiar);
+    hecho ? ok() : mal(new Error("No se pudo copiar"));
+  });
   const enviar = m => parent.postMessage(Object.assign({ __srv: 1, clave }, m), "*");
   const pares = fd => { const d = []; for (const [k, v] of fd) if (typeof v === "string") d.push([k, v]); return d; };
   ${ANCLAS_PREVIA}
@@ -7391,7 +7399,7 @@ json.dumps(_resultado)
               <fieldset class="card" style="padding:12px"><legend class="muted" style="font-size:13px">${t("Arquivos para montar o banco (na ordem)")}</legend>${lista.map(a => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font:13px 'JetBrains Mono',monospace"><input type="checkbox" data-base="${escaparHtml(a.ruta)}" ${basesPredeterminadas.includes(a.ruta) ? "checked" : ""}> <span class="muted" style="font-size:12px" data-basecont="${escaparHtml(a.ruta)}"></span> ${escaparHtml(a.ruta)}</label>`).join("")}</fieldset>
               <label class="campo">${t("Consulta")}<textarea id="ejecSql" class="answer" style="min-height:90px;font:13px/1.5 'JetBrains Mono',monospace" placeholder="SELECT * FROM ..."></textarea></label>
               <div class="actions"><button class="btn primary" id="ejecBtn">${ico("ejecutar")}${t("Rodar")}</button></div><div id="ejecStatus" class="muted" aria-live="polite"></div><div id="ejecSalida"></div>`;
-          if (ejModo === "html") cuerpo = `${selector}<p class="muted" style="font-size:13px">${t("Prévia isolada e sem internet: CSS e JS do próprio projeto são incluídos; imagens e chamadas a servidor não funcionam aqui.")}</p><iframe class="previa" id="ejecPrevia" sandbox="allow-scripts allow-modals" title="${t("Prévia")}"></iframe>`;
+          if (ejModo === "html") cuerpo = `${selector}<p class="muted" style="font-size:13px">${t("Prévia isolada e sem internet: CSS e JS do próprio projeto são incluídos; imagens e chamadas a servidor não funcionam aqui.")}</p><iframe class="previa" id="ejecPrevia" sandbox="allow-scripts allow-modals" allow="clipboard-write" title="${t("Prévia")}"></iframe>`;
           if (ejModo === "javascript") cuerpo = `${selector}<div class="actions"><button class="btn primary" id="ejecBtn">${ico("ejecutar")}${t("Rodar")}</button></div><p class="muted" style="font-size:13px">${t("Saída do console:")}</p><pre class="salida" id="ejecSalida"></pre><iframe id="ejecIframe" sandbox="allow-scripts" hidden title="JS"></iframe>`;
           c.innerHTML = `<div class="filters" style="margin-top:0">${modos.map(m => `<button class="filter ${m === ejModo ? "active" : ""}" data-modo="${m}">${nombres[m]}</button>`).join("")}</div>
             ${obs ? `<p class="muted">${escaparHtml(obs)}</p>` : ""}<div class="card">${cuerpo}</div>`;
