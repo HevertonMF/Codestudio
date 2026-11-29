@@ -437,7 +437,9 @@ async function listarEjercicios(solicitud, entorno, u) {
     const r = await entorno.DB.prepare("SELECT id, json_extract(datos, '$.slug') AS slug FROM ejercicios WHERE usuario_id = ?").bind(u.id).all();
     return responderJson({ ejercicios: r.results });
   }
-  const campos = completo ? "id, datos, creado_en, actualizado_en" : "id, titulo, lenguajes, etiquetas, resumen, creado_en, actualizado_en";
+  // ida_vuelta: el proyecto tiene el camino de ida y vuelta (formulario -> Flask -> SQLite), sea generado o hecho a mano
+  const campos = completo ? "id, datos, favorito, creado_en, actualizado_en"
+    : "id, titulo, lenguajes, etiquetas, resumen, favorito, (datos LIKE '%/recibedatos%' OR datos LIKE '%ida y vuelta%') AS ida_vuelta, creado_en, actualizado_en";
   let r;
   if (q) {
     const patron = "%" + q.replace(/[\\%_]/g, c => "\\" + c) + "%";
@@ -446,8 +448,8 @@ async function listarEjercicios(solicitud, entorno, u) {
   } else {
     r = await entorno.DB.prepare(`SELECT ${campos} FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC`).bind(u.id).all();
   }
-  const elementos = r.results.map(x => completo ? { id: x.id, ...JSON.parse(x.datos), creado_en: x.creado_en, actualizado_en: x.actualizado_en }
-    : { ...x, lenguajes: x.lenguajes ? x.lenguajes.split(",") : [], etiquetas: x.etiquetas ? x.etiquetas.split(",") : [] });
+  const elementos = r.results.map(x => completo ? { id: x.id, ...JSON.parse(x.datos), favorito: !!x.favorito, creado_en: x.creado_en, actualizado_en: x.actualizado_en }
+    : { ...x, favorito: !!x.favorito, idaVuelta: !!x.ida_vuelta, ida_vuelta: undefined, lenguajes: x.lenguajes ? x.lenguajes.split(",") : [], etiquetas: x.etiquetas ? x.etiquetas.split(",") : [] });
   return responderJson({ ejercicios: elementos });
 }
 
@@ -466,6 +468,11 @@ async function ejercicios(solicitud, entorno) {
 
   if (m === "GET" && !id) return listarEjercicios(solicitud, entorno, u);
   if (m === "GET") { const e = await leerEjercicio(entorno, u, id); return e ? responderJson(e) : responderJson({ error: "no_encontrado" }, 404); }
+  if (m === "PATCH" && id) {   // solo la estrella de favorito: no cambia la fecha ni el contenido
+    const { valor, error } = await leerJson(solicitud, 200); if (error) return error;
+    const r = await entorno.DB.prepare("UPDATE ejercicios SET favorito = ? WHERE id = ? AND usuario_id = ?").bind(valor.favorito ? 1 : 0, id, u.id).run();
+    return r.meta.changes ? responderJson({ id, favorito: !!valor.favorito }) : responderJson({ error: "no_encontrado" }, 404);
+  }
   if (m === "DELETE" && id) {
     const anterior = await leerEjercicio(entorno, u, id);
     const r = await entorno.DB.prepare("DELETE FROM ejercicios WHERE id = ? AND usuario_id = ?").bind(id, u.id).run();

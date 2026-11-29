@@ -1130,6 +1130,13 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    /* Proyectos: estrella de favorito sobre la tarjeta y etiqueta de ida y vuelta */
+    .ej-tarjeta { position: relative; display: grid; }
+    .ej-tarjeta > .problem-card { padding-inline-end: 44px; }
+    .ej-estrella { position: absolute; top: 10px; right: 10px; z-index: 1; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; transition: color .15s ease-out, background-color .15s ease-out; }
+    .ej-estrella:hover { background: var(--surface-2); color: var(--text); }
+    .ej-estrella.activa { color: #f5b700; }
+    .pill-ida-vuelta { background: #1e8f4e; color: #fff; border-color: #1e8f4e; }
     .ide-mini-peligro:hover { color: var(--red); }
     .ide-mini-peligro svg { vertical-align: -2px; }
     /* Modo prova: nada de IA a la vista */
@@ -7234,18 +7241,28 @@ json.dumps(_resultado)
       function dibujarLista() {
         const cuadricula = $("#ejCuadricula"); if (!cuadricula) return;
         const conteo = {}; ejLista.forEach(x => comoLista(x.lenguajes).forEach(l => conteo[l] = (conteo[l] || 0) + 1));
-        if (ejLeng !== "todas" && !conteo[ejLeng]) ejLeng = "todas";
-        $("#ejFiltros").innerHTML = [["todas", t("Todas") + ` (${ejLista.length})`], ...Object.keys(conteo).sort().map(l => [l, `${l} (${conteo[l]})`])]
+        if (ejLeng !== "todas" && ejLeng !== "favoritos" && ejLeng !== "idavuelta" && !conteo[ejLeng]) ejLeng = "todas";
+        const favoritos = ejLista.filter(x => x.favorito).length, idaVuelta = ejLista.filter(x => x.idaVuelta).length;
+        if ((ejLeng === "favoritos" && !favoritos) || (ejLeng === "idavuelta" && !idaVuelta)) ejLeng = "todas";
+        $("#ejFiltros").innerHTML = [["todas", t("Todas") + ` (${ejLista.length})`], ...Object.keys(conteo).sort().map(l => [l, `${l} (${conteo[l]})`]),
+          ...(favoritos ? [["favoritos", "★ " + t("Favoritos") + ` (${favoritos})`]] : []), ...(idaVuelta ? [["idavuelta", t("Ida e volta") + ` (${idaVuelta})`]] : [])]
           .map(([k, l]) => `<button class="filter ${ejLeng === k ? "active" : ""}" data-ejidioma="${escaparHtml(k)}">${escaparHtml(l)}</button>`).join("");
         $$("[data-ejidioma]").forEach(b => b.onclick = () => { ejLeng = b.dataset.ejidioma; dibujarLista(); });
-        let lista = ejLista.filter(x => ejLeng === "todas" || comoLista(x.lenguajes).includes(ejLeng));
+        let lista = ejLista.filter(x => ejLeng === "todas" || (ejLeng === "favoritos" ? x.favorito : ejLeng === "idavuelta" ? x.idaVuelta : comoLista(x.lenguajes).includes(ejLeng)));
         if (ejIa) lista = [...ejIa.motivos.keys()].map(id => lista.find(x => x.id === id)).filter(Boolean);   // en el orden de la IA
-        cuadricula.innerHTML = lista.map(x => `<button class="problem-card" data-ej="${x.id}"><div>${comoLista(x.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}</div>
+        cuadricula.innerHTML = lista.map(x => `<div class="ej-tarjeta"><button class="ej-estrella${x.favorito ? " activa" : ""}" data-ejfav="${x.id}" aria-pressed="${!!x.favorito}" title="${x.favorito ? t("Tirar dos favoritos") : t("Marcar como favorito")}" aria-label="${x.favorito ? t("Tirar dos favoritos") : t("Marcar como favorito")}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="${x.favorito ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button><button class="problem-card" data-ej="${x.id}"><div>${comoLista(x.lenguajes).map(l => `<span class="lang-pill">${escaparHtml(l)}</span>`).join("")}${x.idaVuelta ? `<span class="lang-pill pill-ida-vuelta">${t("ida e volta")}</span>` : ""}</div>
             <h2 style="font-size:18px;margin:10px 0 6px">${escaparHtml(x.titulo)}</h2><p class="muted" style="font-size:14px;line-height:1.5;margin:0 0 8px">${escaparHtml(x.resumen || "")}</p>
             ${ejIa && ejIa.motivos.get(x.id) ? `<ul class="ej-ia-motivos">${ejIa.motivos.get(x.id).map(m => `<li>${escaparHtml(m)}</li>`).join("")}</ul>` : ""}
-            <div>${comoLista(x.etiquetas).slice(0, 6).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}</div></button>`).join("")
+            <div>${comoLista(x.etiquetas).slice(0, 6).map(g => `<span class="tag">#${escaparHtml(g)}</span>`).join("")}</div></button></div>`).join("")
           || `<div class="card" style="grid-column:1/-1"><h2>${ejBusqueda ? t("Nada encontrado para essa busca.") : t("Sua biblioteca está vazia.")}</h2><p class="muted">${ejBusqueda ? t("Tente outro termo: nome do projeto, uma tag ou um trecho de código.") : t("Importe sua biblioteca (.json) ou crie um projeto com \"+ Novo projeto\".")}</p></div>`;
         $$("[data-ej]").forEach(b => b.onclick = () => { ejSel = +b.dataset.ej; ejPestana = "explicacion"; ejArch = null; ejModo = null; mostrarEjercicios(); scrollTo(0, 0); });
+        $$("[data-ejfav]").forEach(b => b.onclick = () => alternarFavorito(+b.dataset.ejfav));
+      }
+      async function alternarFavorito(id) {   // la estrella cambia al momento y se guarda en la cuenta
+        const x = (ejLista || []).find(y => y.id === id); if (!x) return;
+        x.favorito = !x.favorito; dibujarLista();
+        try { await api("/api/ejercicios/" + id, { method: "PATCH", body: JSON.stringify({ favorito: x.favorito }) }); }
+        catch (e) { x.favorito = !x.favorito; dibujarLista(); const st = $("#ejEstado"); if (st) st.textContent = t("Não foi possível salvar o favorito agora."); }
       }
 
       async function mostrarEjDetalle(id) {
