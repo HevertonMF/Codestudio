@@ -822,5 +822,10 @@ window.INTERFAZ_ES = {
  "Tirar dos favoritos": "Quitar de favoritos",
  "Marcar como favorito": "Marcar como favorito",
  "Não foi possível salvar o favorito agora.": "No se pudo guardar el favorito ahora.",
- "Olá, eu sou o Code": "Hola, soy Code"
+ "Olá, eu sou o Code": "Hola, soy Code",
+ "O que você precisa hoje?": "¿Qué necesitas hoy?",
+ "Travou num erro? Me mostra": "¿Atascado en un error? Enséñamelo",
+ "Quer que eu explique um código?": "¿Te explico un código?",
+ "Bora treinar para a entrevista?": "¿Practicamos para la entrevista?",
+ "Dúvida de SQL ou Python? Pergunta aqui": "¿Dudas de SQL o Python? Pregunta aquí"
 };

@@ -1134,6 +1134,9 @@
     .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px Overpass, system-ui, sans-serif; box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
     .codi-globo:hover { border-color: #f5b700; }
     .codi-globo[hidden] { display: none; }
+    .codi-globo { transition: opacity .22s ease-out, transform .22s ease-out; }
+    .codi-globo.cambiando { opacity: 0; transform: translateY(4px); }
+    @media (prefers-reduced-motion: reduce) { .codi-globo { transition: none; } .codi-globo.cambiando { transform: none; } }
     /* Proyectos: estrella de favorito sobre la tarjeta y etiqueta de ida y vuelta */
     .ej-tarjeta { position: relative; display: grid; }
     .ej-tarjeta > .problem-card { padding-inline-end: 44px; }
@@ -7723,6 +7726,17 @@ json.dumps(_resultado)
         document.body.appendChild(d);
         $("#codiBoton").onclick = () => alternarCodiFlotante();
         $("#codiGlobo").onclick = () => alternarCodiFlotante(true);
+        // el globo va cambiando de frase cada pocos segundos (solo si se ve y la conversación está cerrada)
+        const FRASES_GLOBO = ["Olá, eu sou o Code", "O que você precisa hoje?", "Travou num erro? Me mostra", "Quer que eu explique um código?", "Bora treinar para a entrevista?", "Dúvida de SQL ou Python? Pergunta aqui"];
+        let fraseGlobo = 0;
+        clearInterval(window.__temporizadorGlobo);
+        window.__temporizadorGlobo = setInterval(() => {
+          const g = $("#codiGlobo"), d = $("#codiFlotante");
+          if (!g || g.hidden || !d || d.hidden || document.hidden) return;
+          fraseGlobo = (fraseGlobo + 1) % FRASES_GLOBO.length;
+          g.classList.add("cambiando");
+          setTimeout(() => { g.textContent = t(FRASES_GLOBO[fraseGlobo]); g.classList.remove("cambiando"); }, 220);
+        }, 5000);
         $("#codiCerrar").onclick = () => alternarCodiFlotante(false);
         $("#codiForm").onsubmit = ev => { ev.preventDefault(); const v = $("#codiTexto").value.trim(); if (v) { $("#codiTexto").value = ""; enviarCodiFlotante(v); } };
         mostrarCodiFlotante(($(".view.active") || {}).id || "inicio");
