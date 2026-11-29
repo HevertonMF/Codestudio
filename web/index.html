@@ -1058,6 +1058,78 @@
       .metro-linea::after { height: calc((100% - 28px) * var(--avance, 0)); bottom: auto; }
       .metro-estacion, .metro-estacion:last-child { flex-direction: row; align-items: center; text-align: left; }
     }
+    /* Cuenta en el menú: foto (o iniciales) con anillo de estación y el nombre debajo */
+    .cuenta-avatar { display: inline-grid; place-items: center; flex: none; }
+    #app aside .cuenta-btn.con-perfil { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 10px 10px; border: 0; border-radius: 6px; background: transparent; white-space: normal; text-align: left; }
+    #app aside .cuenta-btn.con-perfil:hover, #app aside .cuenta-btn.con-perfil.active { background: #22304a; }
+    #app aside .cuenta-btn.con-perfil.active { box-shadow: inset 4px 0 0 #f5b700; }
+    .con-perfil .cuenta-avatar { width: 44px; height: 44px; margin: 4px; border-radius: 50%; overflow: hidden; background: #22304a; color: #f5b700; box-shadow: 0 0 0 3px var(--tinta), 0 0 0 5px #f5b700; }
+    .cuenta-avatar img, .cuenta-foto-grande img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cuenta-iniciales { font-weight: 600; font-size: 16px; letter-spacing: .02em; }
+    #app aside .con-perfil .cuenta-etiqueta { display: block; max-width: 100%; font-size: 14px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 850px) {
+      #app aside .cuenta-btn.con-perfil { width: auto; margin: 0 0 0 10px; padding: 4px; flex-direction: row; }
+      .con-perfil .cuenta-avatar { width: 30px; height: 30px; margin: 3px; }
+      .con-perfil .cuenta-iniciales { font-size: 12px; }
+      #app aside .con-perfil .cuenta-etiqueta { display: none; }
+      #app aside .cuenta-btn.con-perfil.active, #app aside .cuenta-btn.con-perfil:hover { background: transparent; box-shadow: none; }
+    }
+    /* Pantalla "Minha conta": un pase de metro a la izquierda y los ajustes a la derecha */
+    #cuenta { padding: 32px clamp(20px, 3.2vw, 40px) 40px; }
+    .cuenta-pagina { display: grid; grid-template-columns: 320px minmax(0, 560px); gap: 48px; align-items: start; }
+    .cuenta-pase { position: sticky; top: 24px; display: flex; flex-direction: column; align-items: flex-start; padding: 28px 24px 24px 32px; border-radius: 8px; background: var(--tinta); color: #eef1f4; overflow: hidden; }
+    .cuenta-pase::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: #f5b700; }
+    .cuenta-foto-grande { width: 112px; height: 112px; margin: 6px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #22304a; color: #f5b700; box-shadow: 0 0 0 5px var(--tinta), 0 0 0 9px #f5b700; }
+    .cuenta-foto-grande .cuenta-iniciales { font-size: 38px; }
+    .cuenta-pase h1 { margin: 22px 0 2px; font-size: 26px; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
+    .cuenta-email { margin: 0; color: #a9b6c9; font-size: 14px; overflow-wrap: anywhere; }
+    .cuenta-foto-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .cuenta-pase .btn { min-height: 38px; padding: 8px 14px; font-weight: 600; background: #22304a; color: #fff; border-color: #34466a; }
+    .cuenta-pase .btn:hover { border-color: #f5b700; }
+    .cuenta-foto-btn { position: relative; cursor: pointer; display: inline-flex; align-items: center; }
+    .cuenta-foto-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+    .cuenta-foto-btn:focus-within { outline: 3px solid #f5b700; outline-offset: 2px; }
+    .cuenta-pase .cuenta-estado { color: #c7d1df; }
+    .cuenta-estado { min-height: 1.4em; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+    .cuenta-estado.error { color: var(--red); }
+    .cuenta-pase .cuenta-estado.error { color: #ff9a9a; }
+    .cuenta-bloque { padding: 0 0 28px; margin: 0 0 28px; border-bottom: 1px solid var(--line); }
+    .cuenta-bloque:last-child { border-bottom: 0; margin-bottom: 0; }
+    .cuenta-bloque h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+    .cuenta-bloque > .muted { margin: 0 0 4px; font-size: 14px; }
+    .cuenta-bloque .campo { margin: 12px 0; }
+    .cuenta-bloque .campo input { width: 100%; box-sizing: border-box; }
+    .cuenta-fila { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+    .cuenta-fila .cuenta-estado { margin: 0; }
+    .cuenta-bloque .btn.primary { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+    [data-theme="dark"] .cuenta-bloque .btn.primary, :root:not([data-theme="light"]) .cuenta-bloque .btn.primary { background: #f5b700; color: #18233a; border-color: #f5b700; }
+    @media (max-width: 900px) {
+      .cuenta-pagina { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+      .cuenta-pase { position: relative; top: 0; }
+    }
+    /* Inicio en una sola pantalla: menos aire vertical y modos en una fila */
+    @media (min-width: 1151px) {
+      #inicio { padding-top: 20px; }
+      .metro { padding-bottom: 12px; }
+      .metro-linea { margin-top: 24px; }
+      .metro-acciones { margin-top: 16px; }
+      .metro-proxima { margin-top: 18px; }
+      .metro-parada { min-height: 40px; padding: 6px 4px; }
+      .metro-panel { margin-top: 18px; }
+      .metro-fila { padding: 7px 4px; }
+      #inicio .inicio-cabeza .inicio-destaque { margin-top: 20px; gap: 12px; }
+      .inicio-cabeza .inicio-editor pre { padding: 16px 18px; line-height: 1.8; }
+      #inicio .inicio-ritmo { padding: 14px 18px; }
+      #inicio .inicio-ritmo > div[style] { margin-top: 12px !important; }
+    }
+    .inicio-principal .inicio-modos { padding-top: 12px; padding-bottom: 16px; }
+    .inicio-modos h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    #inicio .inicio-modos .mode { min-height: 0; flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; }
+    #inicio .inicio-modos .mode:first-child { padding-inline-start: 14px; }
+    #inicio .inicio-modos .mode strong { margin: 0; }
+    #inicio .inicio-modos .mode .muted { display: none; }
+    .metro-parada[hidden] { display: none; }
+    #inicio .inicio-numeros[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -1078,7 +1150,7 @@
       </nav>
       <button class="theme-btn lang-btn" id="instalarApp" hidden><span aria-hidden="true">⬇</span> <span class="lang-full" data-i18n="Instalar app">Instalar app</span><span class="lang-short">App</span></button>
       <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
-      <button class="theme-btn cuenta-btn" id="cuentaBtn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
+      <button class="theme-btn cuenta-btn" id="cuentaBtn"><span class="cuenta-avatar" id="cuentaAvatar" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
     </aside>
     <main>
       <header class="barra-seccion">
@@ -1093,6 +1165,7 @@
       <section class="view" id="editor"></section>
       <section class="view" id="ejercicios"></section>
       <section class="view" id="progreso"></section>
+      <section class="view" id="cuenta"></section>
     </main>
   </div>
   <dialog id="confirmDialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
@@ -2596,6 +2669,8 @@ json.dumps(_resultado)
       function guardar() { guardarLocal(); if (cuenta) programarSync(); }
 
       // ---- Cuenta (e-mail y contraseña) y sincronización del progreso con la base de datos (D1) ----
+      let perfilCuenta = { nombre: null, foto: null };
+      const ICONO_PERSONA = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`;
       let cuenta = null, temporizadorSync = null, syncEstado = "", cuentaPestana = "entrar", enviando = false, enviarDeNuevo = false;
       function unir(a, b) {  // combina el progreso de este navegador (a) con el de la cuenta (b) sin perder nada
         if (!b) return a;
@@ -2642,14 +2717,16 @@ json.dumps(_resultado)
         const lugar = lugarGuardado();   // antes de redibujar, que lo pisaría con la pantalla de inicio
         try {
           const d = await (await fetch("/api/yo", { cache:"no-store" })).json();
-          if (d.email) { cuenta = d.email; progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar(); }
+          if (d.email) { cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar(); }
         } catch (_) {}
         actualizarCuenta(); decidirEntrada(); volverAlLugar(true, lugar);
       }
       function redibujar() { const v = ($(".view.active") || {}).id || "inicio"; if (v !== "quiz" && v !== "simulacro") cambiarVista(v); }
       function actualizarCuenta() {
         const etq = $("#cuentaEtiqueta"); if (!etq) return;
-        etq.textContent = cuenta || t("Entrar");
+        etq.textContent = cuenta ? nombreVisible() : t("Entrar");
+        $("#cuentaAvatar").innerHTML = cuenta ? htmlAvatar() : ICONO_PERSONA;
+        $("#cuentaBtn").classList.toggle("con-perfil", !!cuenta);
         $("#navEjerc").hidden = !cuenta;
         $("#cuentaBtn").setAttribute("aria-label", cuenta ? t("Minha conta: {email}", { email:cuenta }) : t("Entrar ou criar conta"));
         $("#cuentaBtn").title = cuenta ? cuenta + (syncEstado === "guardando" ? " · " + t("salvando…") : syncEstado === "error" ? " · " + t("não sincronizado") : "") : t("Entrar ou criar conta");
@@ -2661,6 +2738,7 @@ json.dumps(_resultado)
         c.innerHTML = `<h2 id="cuentaTitulo">${nueva ? t("Criar conta") : t("Entrar")}</h2>
           <div class="tabs" role="tablist"><button type="button" role="tab" data-pestana="entrar" class="${nueva?"":"active"}" aria-selected="${!nueva}">${t("Entrar")}</button><button type="button" role="tab" data-pestana="crear" class="${nueva?"active":""}" aria-selected="${nueva}">${t("Criar conta")}</button></div>
           <form novalidate data-formulario-cuenta>
+            ${nueva ? `<label class="campo">${t("Nome")}<input type="text" name="nombre" autocomplete="name" maxlength="60"></label>` : ""}
             <label class="campo">${t("E-mail")}<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
             <label class="campo">${t("Senha")}<input type="password" name="contrasena" autocomplete="${nueva?"new-password":"current-password"}" required minlength="8" maxlength="200"></label>
             <p class="muted" style="font-size:13px;margin:0">${nueva ? t("Mínimo de 8 caracteres. Seu progresso deste navegador vai junto para a conta.") : t("Seu progresso deste navegador será juntado ao da conta.")}</p>
@@ -2675,10 +2753,10 @@ json.dumps(_resultado)
           const f = e.target, boton = c.querySelector("[data-enviar]"), err = c.querySelector("[data-error]");
           boton.disabled = true; err.textContent = "";
           let r = null, datos = {};
-          try { r = await fetch(nueva ? "/api/registro" : "/api/entrar", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ email:f.email.value, contrasena:f.contrasena.value }) }); datos = await r.json(); } catch (_) {}
+          try { r = await fetch(nueva ? "/api/registro" : "/api/entrar", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ email:f.email.value, contrasena:f.contrasena.value, ...(nueva && f.nombre ? { nombre:f.nombre.value } : {}) }) }); datos = await r.json(); } catch (_) {}
           boton.disabled = false;
           if (r && r.ok && datos.email) {
-            cuenta = datos.email; cuentaPestana = "entrar"; progreso = unir(progreso, convertirProgresoAntiguo(datos.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); f.contrasena.value = "";
+            cuenta = datos.email; aplicarPerfil(datos); cuentaPestana = "entrar"; progreso = unir(progreso, convertirProgresoAntiguo(datos.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); f.contrasena.value = "";
             await enviarProgreso(); actualizarCuenta(); aoEntrar(); redibujar(); return;
           }
           err.textContent = !r || r.status === 404 || r.status === 405 || r.status === 501
@@ -2713,19 +2791,126 @@ json.dumps(_resultado)
         if (cuenta || invitado) ocultarEntrada(); else mostrarEntrada();
       }
 
+      async function salirDeLaCuenta() {
+        if (temporizadorSync) await enviarProgreso();
+        let ok = false; try { ok = (await fetch("/api/salir", { method:"POST" })).ok; } catch (_) {}
+        if (!ok) { const st = $("#syncEstado"); if (st) st.textContent = t("⚠ Não foi possível sair agora (sem conexão?). Tente de novo antes de deixar este computador."); return; }
+        cuenta = null; perfilCuenta = { nombre: null, foto: null }; syncEstado = ""; cuentaPestana = "entrar"; progreso = progresoVacio(); guardarLocal();  // no deja el progreso de la cuenta en este navegador
+        const d = $("#cuentaDialog"); if (d.open) d.close();
+        actualizarCuenta(); problemaSeleccionado = null; espacio = {}; ejSel = null; ejLista = null; try { sessionStorage.removeItem("entrenamiento-invitado"); } catch (_) {}
+        if ($("#ejercicios").classList.contains("active") || $("#cuenta").classList.contains("active")) cambiarVista("inicio"); else redibujar();
+        mostrarEntrada();
+      }
+
+      // ---- Perfil: nombre y foto (en el menú y en la pantalla "Minha conta") ----
+      function aplicarPerfil(d) { perfilCuenta = { nombre: (d && d.nombre) || null, foto: (d && d.foto) || null }; }
+      function nombreVisible() { return perfilCuenta.nombre || String(cuenta || "").split("@")[0]; }
+      function iniciales() {
+        const partes = (perfilCuenta.nombre || String(cuenta || "").split("@")[0]).split(/[\s._-]+/).filter(Boolean);
+        return ((partes[0] || "?")[0] + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
+      }
+      function htmlAvatar() {
+        return perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : `<span class="cuenta-iniciales">${escaparHtml(iniciales())}</span>`;
+      }
+      async function prepararFoto(archivo) {   // recorta al centro en un cuadrado de 256 px y comprime
+        if (!/^image\//.test(archivo.type)) throw new Error(t("Escolha uma imagem (jpg, png ou webp)."));
+        let img;
+        try { img = await createImageBitmap(archivo); } catch (_) { throw new Error(t("Não consegui abrir essa imagem. Tente um jpg ou png.")); }
+        const lado = Math.min(img.width, img.height), lienzo = document.createElement("canvas");
+        lienzo.width = lienzo.height = 256;
+        lienzo.getContext("2d").drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 256, 256);
+        let url = lienzo.toDataURL("image/webp", .85);
+        if (!url.startsWith("data:image/webp")) url = lienzo.toDataURL("image/jpeg", .85);
+        if (url.length > 190000) url = lienzo.toDataURL("image/jpeg", .7);
+        return url;
+      }
+      async function guardarPerfil(cambios) {
+        let r = null, datos = {};
+        try { r = await fetch("/api/perfil", { method:"PUT", headers:{ "content-type":"application/json" }, body:JSON.stringify(cambios) }); datos = await r.json(); } catch (_) {}
+        if (!r || !r.ok) throw new Error(r && r.status === 401 ? t("Sua sessão expirou. Entre de novo.") : datos.error === "foto_invalida" ? t("Essa foto não pôde ser salva. Tente outra imagem.") : t("Não foi possível salvar agora. Verifique a conexão e tente de novo."));
+        aplicarPerfil(datos); actualizarCuenta();
+      }
+      function mostrarCuenta() {
+        const caja = $("#cuenta");
+        if (!cuenta) { cambiarVista("inicio"); abrirCuenta(); return; }
+        caja.innerHTML = `<div class="cuenta-pagina">
+          <section class="cuenta-pase" aria-labelledby="cuentaNombreVista">
+            <div class="cuenta-foto-grande">${htmlAvatar()}</div>
+            <h1 id="cuentaNombreVista">${escaparHtml(nombreVisible())}</h1>
+            <p class="cuenta-email">${escaparHtml(cuenta)}</p>
+            <div class="cuenta-foto-acciones">
+              <label class="btn cuenta-foto-btn"><input type="file" accept="image/jpeg,image/png,image/webp,image/*" id="cuentaFotoArchivo">${perfilCuenta.foto ? t("Trocar foto") : t("Escolher foto")}</label>
+              ${perfilCuenta.foto ? `<button class="btn" type="button" id="cuentaFotoQuitar">${t("Remover foto")}</button>` : ""}
+            </div>
+            <p class="cuenta-estado" role="status" id="cuentaFotoEstado"></p>
+          </section>
+          <div class="cuenta-ajustes">
+            <form class="cuenta-bloque" id="cuentaNombreForm" novalidate>
+              <h2>${t("Nome")}</h2>
+              <p class="muted">${t("Aparece no menu, no lugar do e-mail.")}</p>
+              <label class="campo">${t("Seu nome")}<input type="text" name="nombre" autocomplete="name" maxlength="60" value="${escaparHtml(perfilCuenta.nombre || "")}"></label>
+              <div class="cuenta-fila"><button class="btn primary">${t("Salvar nome")}</button><span class="cuenta-estado" role="status" data-estado></span></div>
+            </form>
+            <form class="cuenta-bloque" id="cuentaSenhaForm" novalidate>
+              <h2>${t("Senha")}</h2>
+              <input type="email" name="usuario" autocomplete="username" value="${escaparHtml(cuenta)}" hidden>
+              <label class="campo">${t("Senha atual")}<input type="password" name="actual" autocomplete="current-password" required maxlength="200"></label>
+              <label class="campo">${t("Nova senha")}<input type="password" name="nueva" autocomplete="new-password" required minlength="8" maxlength="200"></label>
+              <label class="campo">${t("Repita a nova senha")}<input type="password" name="repetida" autocomplete="new-password" required minlength="8" maxlength="200"></label>
+              <p class="muted">${t("Mínimo de 8 caracteres. Ao trocar, as outras sessões abertas são encerradas.")}</p>
+              <div class="cuenta-fila"><button class="btn primary">${t("Trocar senha")}</button><span class="cuenta-estado" role="status" data-estado></span></div>
+            </form>
+            <section class="cuenta-bloque">
+              <h2>${t("Sessão")}</h2>
+              <p class="sync" id="syncEstado"></p>
+              <button class="btn danger" type="button" id="cuentaSalir">${t("Sair")}</button>
+            </section>
+          </div>
+        </div>`;
+        actualizarCuenta();
+        const estadoFoto = $("#cuentaFotoEstado");
+        $("#cuentaFotoArchivo").onchange = async e => {
+          const archivo = e.target.files[0]; e.target.value = ""; if (!archivo) return;
+          estadoFoto.className = "cuenta-estado"; estadoFoto.textContent = t("Salvando foto…");
+          try { await guardarPerfil({ foto: await prepararFoto(archivo) }); mostrarCuenta(); $("#cuentaFotoEstado").textContent = t("Foto salva."); }
+          catch (err) { estadoFoto.className = "cuenta-estado error"; estadoFoto.textContent = err.message; }
+        };
+        const quitar = $("#cuentaFotoQuitar");
+        if (quitar) quitar.onclick = async () => {
+          try { await guardarPerfil({ foto: null }); mostrarCuenta(); $("#cuentaFotoEstado").textContent = t("Foto removida."); }
+          catch (err) { estadoFoto.className = "cuenta-estado error"; estadoFoto.textContent = err.message; }
+        };
+        $("#cuentaNombreForm").onsubmit = async e => {
+          e.preventDefault();
+          const f = e.target, st = f.querySelector("[data-estado]"), boton = f.querySelector("button"); boton.disabled = true; st.className = "cuenta-estado";
+          try { await guardarPerfil({ nombre: f.nombre.value }); $("#cuentaNombreVista").textContent = nombreVisible(); f.nombre.value = perfilCuenta.nombre || ""; st.textContent = t("Nome salvo."); }
+          catch (err) { st.className = "cuenta-estado error"; st.textContent = err.message; }
+          boton.disabled = false;
+        };
+        $("#cuentaSenhaForm").onsubmit = async e => {
+          e.preventDefault();
+          const f = e.target, st = f.querySelector("[data-estado]"), boton = f.querySelector("button"); st.className = "cuenta-estado error";
+          if (f.nueva.value.length < 8) { st.textContent = t("A senha precisa ter pelo menos 8 caracteres."); f.nueva.focus(); return; }
+          if (f.nueva.value !== f.repetida.value) { st.textContent = t("As duas senhas novas não são iguais."); f.repetida.focus(); return; }
+          boton.disabled = true; st.className = "cuenta-estado"; st.textContent = t("Trocando…");
+          let r = null, datos = {};
+          try { r = await fetch("/api/contrasena", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ actual:f.actual.value, nueva:f.nueva.value }) }); datos = await r.json(); } catch (_) {}
+          boton.disabled = false;
+          if (r && r.ok) { f.reset(); st.textContent = t("Senha trocada. As outras sessões foram encerradas."); return; }
+          st.className = "cuenta-estado error";
+          st.textContent = datos.error === "contrasena_actual" ? t("A senha atual está incorreta.") : datos.error === "limite" ? t("Muitas tentativas. Espere um minuto e tente de novo.")
+            : datos.error === "contrasena_corta" ? t("A senha precisa ter pelo menos 8 caracteres.") : datos.error === "sesion" ? t("Sua sessão expirou. Entre de novo.") : t("Não foi possível trocar a senha agora. Tente de novo.");
+        };
+        $("#cuentaSalir").onclick = () => salirDeLaCuenta();
+      }
+
       function abrirCuenta() {
         const d = $("#cuentaDialog"), c = $("#cuentaCuerpo");
         if (cuenta) {
           c.innerHTML = `<h2 id="cuentaTitulo">${t("Minha conta")}</h2><p>${escaparHtml(cuenta)}</p><p class="sync" id="syncEstado"></p>
             <div class="dialog-actions"><button class="btn" data-cerrar>${t("Fechar")}</button><button class="btn danger" id="salirBtn">${t("Sair")}</button></div>`;
           actualizarCuenta();
-          $("#salirBtn").onclick = async () => {
-            if (temporizadorSync) await enviarProgreso();
-            let ok = false; try { ok = (await fetch("/api/salir", { method:"POST" })).ok; } catch (_) {}
-            if (!ok) { $("#syncEstado").textContent = t("⚠ Não foi possível sair agora (sem conexão?). Tente de novo antes de deixar este computador."); return; }
-            cuenta = null; syncEstado = ""; cuentaPestana = "entrar"; progreso = progresoVacio(); guardarLocal();  // no deja el progreso de la cuenta en este navegador
-            d.close(); actualizarCuenta(); problemaSeleccionado = null; espacio = {}; ejSel = null; ejLista = null; try { sessionStorage.removeItem("entrenamiento-invitado"); } catch (_) {} if ($("#ejercicios").classList.contains("active")) cambiarVista("inicio"); else redibujar(); mostrarEntrada();
-          };
+          $("#salirBtn").onclick = () => salirDeLaCuenta();
         } else {
           formCuenta(c, () => { d.close(); });
         }
@@ -2743,7 +2928,7 @@ json.dumps(_resultado)
 
       function actualizarTituloSeccion() {
         const activo = $(".nav-btn.active [data-i18n]");
-        $("#tituloSeccion").textContent = activo ? activo.textContent : "";
+        $("#tituloSeccion").textContent = activo ? activo.textContent : $("#cuenta").classList.contains("active") ? t("Minha conta") : "";
       }
 
       // ---- Recordar dónde estabas: al actualizar la página vuelves a la misma pantalla (solo en esta pestaña) ----
@@ -2756,12 +2941,12 @@ json.dumps(_resultado)
       }
       function lugarGuardado() { try { return JSON.parse(sessionStorage.getItem(CLAVE_LUGAR) || "null") || {}; } catch (_) { return {}; } }
       function volverAlLugar(conCuenta, l = lugarGuardado()) {   // sin cuenta solo las pantallas abiertas; los ejercicios esperan a saber quién eres
-        const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "editor", "soft", "progreso"];
+        const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "editor", "soft", "progreso", "cuenta"];
         if (!vistas.includes(l.vista) || l.vista === "inicio") return false;
-        if (l.vista === "ejercicios") {
+        if (l.vista === "ejercicios" || l.vista === "cuenta") {   // necesitan la cuenta
           if (!conCuenta || !cuenta) return false;
-          ejSel = typeof l.ejercicio === "number" ? l.ejercicio : null;
-          if (["explicacion", "archivos", "ejecutar", "pruebas"].includes(l.pestana)) ejPestana = l.pestana;
+          if (l.vista === "ejercicios") ejSel = typeof l.ejercicio === "number" ? l.ejercicio : null;
+          if (l.vista === "ejercicios" && ["explicacion", "archivos", "ejecutar", "pruebas"].includes(l.pestana)) ejPestana = l.pestana;
         } else if (conCuenta) return false;   // esa ya se abrió al cargar
         if (l.vista === "problemas" && l.problema) problemaSeleccionado = D.problemas.find(p => p.nombre_funcion === l.problema) || null;
         cambiarVista(l.vista);
@@ -2779,6 +2964,8 @@ json.dumps(_resultado)
         if (vista === "soft") mostrarHabilidades();
         if (vista === "ejercicios") mostrarEjercicios();
         if (vista === "editor") mostrarEditorLocal();
+        if (vista === "cuenta") mostrarCuenta();
+        $("#cuentaBtn").classList.toggle("active", vista === "cuenta");
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
         recordarLugar(); mostrarCodiFlotante(vista);
       }
@@ -2800,7 +2987,7 @@ json.dumps(_resultado)
       async function cargarLineasMetro() {
         if (!cuenta || proyectosMetro) return;
         try { proyectosMetro = (await api("/api/ejercicios")).ejercicios || []; } catch (_) { return; }
-        const caja = $("#metroInicio"); if (caja) { caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); }
+        const caja = $("#metroInicio"); if (caja) { caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); }
       }
       function lineasMetro() {
         const visit = estacionesVisitadas(), lineas = [];
@@ -2867,7 +3054,7 @@ json.dumps(_resultado)
       function conectarMetroInicio() {
         const caja = $("#metroInicio"); if (!caja) return;
         const linea = id => lineasMetro().find(x => x.id === id);
-        caja.querySelectorAll("[data-metro-linea]").forEach(b => b.onclick = () => { lineaMetroElegida = b.dataset.metroLinea; caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); caja.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
+        caja.querySelectorAll("[data-metro-linea]").forEach(b => b.onclick = () => { lineaMetroElegida = b.dataset.metroLinea; caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); caja.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
         caja.querySelectorAll("[data-metro-entrar]").forEach(b => b.onclick = () => {
           const l = linea(b.dataset.metroEntrar); if (!l) return;
           if (l.id === "e") { filtroActivo = (l.proxima || {}).nivel || "todos"; problemaSeleccionado = null; cambiarVista("problemas"); return; }
@@ -2928,8 +3115,22 @@ json.dumps(_resultado)
           </div>`;
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
-        conectarMetroInicio(); cargarLineasMetro();
+        conectarMetroInicio(); cargarLineasMetro(); encajarInicio();
       }
+      // en pantallas anchas el Inicio cabe sin desplazarse: si sobra altura, se ocultan los últimos proyectos de la lista
+      function encajarInicio() {
+        const filas = [...document.querySelectorAll("#inicio .metro-parada")];
+        filas.forEach(f => f.hidden = false);
+        if (!$("#inicio").classList.contains("active") || innerWidth < 1151) return;
+        const sobra = () => document.scrollingElement.scrollHeight > innerHeight + 1;
+        for (let i = filas.length - 1; i >= 2 && sobra(); i--) filas[i].hidden = true;
+        const numeros = $("#inicio .inicio-numeros"), desafio = $("#inicio .inicio-desafio p");
+        if (numeros) numeros.hidden = false; if (desafio) desafio.hidden = false;
+        if (sobra() && desafio) desafio.hidden = true;   // pantallas bajas: primero la explicación del reto,
+        if (sobra() && numeros) numeros.hidden = true;   // después los números (también están en Progresso)
+      }
+      let temporizadorEncajar = null;
+      addEventListener("resize", () => { clearTimeout(temporizadorEncajar); temporizadorEncajar = setTimeout(encajarInicio, 150); });
 
       function prepararDesafioInicio(formulario) {
         const operador = formulario.elements.operador;
@@ -6961,7 +7162,7 @@ json.dumps(_resultado)
       }
       $("#themeBtn").onclick=()=>cambiarTema(document.documentElement.dataset.theme!=="light");
       $("#langBtn").onclick=()=>cambiarIdioma(idiomaActual==="es"?"pt":"es");
-      $("#cuentaBtn").onclick=abrirCuenta;
+      $("#cuentaBtn").onclick=()=>{ if (cuenta) cambiarVista("cuenta"); else abrirCuenta(); };
       aplicarTextosFijos();
       actualizarTituloSeccion();
       let temaClaro=false; try{ temaClaro=(localStorage.getItem("entrenamiento-tema")||localStorage.getItem("treino-tema"))==="light"; }catch(_){}

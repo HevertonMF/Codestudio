@@ -181,7 +181,7 @@ async function crearSesion(entorno, usuarioId) {
 async function usuarioDeLaSesion(solicitud, entorno) {
   const token = leerCookie(solicitud, COOKIE);
   if (!token || token.length > 100) return null;
-  return entorno.DB.prepare("SELECT u.id, u.email FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = ? AND s.expira_en > ?")
+  return entorno.DB.prepare("SELECT u.id, u.email, u.nombre, u.foto FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = ? AND s.expira_en > ?")
     .bind(await sha256(token), ahora()).first();
 }
 
@@ -198,17 +198,18 @@ async function registro(solicitud, entorno) {
   if (!(await limitar(entorno, "LIMITE_LOGIN", "ip:" + ip))) return responderJson({ error: "limite" }, 429);
   const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
   const c = validarCredenciales(valor); if (c.error) return responderJson({ error: c.error }, 400);
+  const nombre = limpiarNombre(valor.nombre);
   const existe = await entorno.DB.prepare("SELECT 1 FROM usuarios WHERE email = ?").bind(c.email).first();
   if (existe) return responderJson({ error: "email_en_uso" }, 409);
   const sal = crypto.getRandomValues(new Uint8Array(16));
   const hash = await pbkdf2(c.contrasena, sal, ITERACIONES);
   let r;
   try {
-    r = await entorno.DB.prepare("INSERT INTO usuarios (email, contrasena_hash, sal, iteraciones, creado_en) VALUES (?, ?, ?, ?, ?)")
-      .bind(c.email, hash, b64(sal), ITERACIONES, ahora()).run();
+    r = await entorno.DB.prepare("INSERT INTO usuarios (email, contrasena_hash, sal, iteraciones, creado_en, nombre) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(c.email, hash, b64(sal), ITERACIONES, ahora(), nombre).run();
   } catch { return responderJson({ error: "email_en_uso" }, 409); }   // condición de carrera entre dos registros iguales
   const token = await crearSesion(entorno, r.meta.last_row_id);
-  return conCookie(responderJson({ email: c.email, progreso: null }), cookieSesion(token, SESION_SEG));
+  return conCookie(responderJson({ email: c.email, nombre, foto: null, progreso: null }), cookieSesion(token, SESION_SEG));
 }
 
 const SAL_FALSO = new Uint8Array(16);
@@ -219,13 +220,13 @@ async function entrar(solicitud, entorno) {
   const c = validarCredenciales(valor); if (c.error) return responderJson({ error: "credenciales" }, 401);
   // además del límite por IP, como máximo 5 intentos por minuto para el mismo e-mail (fuerza bruta distribuida)
   if (!(await limitar(entorno, "LIMITE_EMAIL", "email:" + (await sha256(c.email))))) return responderJson({ error: "limite" }, 429);
-  const u = await entorno.DB.prepare("SELECT id, email, contrasena_hash, sal, iteraciones FROM usuarios WHERE email = ?").bind(c.email).first();
+  const u = await entorno.DB.prepare("SELECT id, email, nombre, foto, contrasena_hash, sal, iteraciones FROM usuarios WHERE email = ?").bind(c.email).first();
   // Incluso sin usuario calcula un hash, para que el tiempo de respuesta no revele qué e-mails existen
   const hash = await pbkdf2(c.contrasena, u ? deB64(u.sal) : SAL_FALSO, u ? u.iteraciones : ITERACIONES);
   if (!u || !iguales(hash, u.contrasena_hash)) return responderJson({ error: "credenciales" }, 401);
   const token = await crearSesion(entorno, u.id);
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return conCookie(responderJson({ email: u.email, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
+  return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
 }
 
 async function salir(solicitud, entorno) {
@@ -238,7 +239,45 @@ async function eu(solicitud, entorno) {
   const u = await usuarioDeLaSesion(solicitud, entorno);
   if (!u) return responderJson({ email: null });
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return responderJson({ email: u.email, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
+  return responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
+}
+
+// Perfil: nombre para mostrar y foto. La foto llega ya recortada y comprimida por el navegador (data URL).
+const MAX_FOTO = 200000;
+function limpiarNombre(v) {
+  const n = String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  return n || null;
+}
+async function perfil(solicitud, entorno) {
+  const u = await usuarioDeLaSesion(solicitud, entorno);
+  if (!u) return responderJson({ error: "sesion" }, 401);
+  const { valor, error } = await leerJson(solicitud, MAX_FOTO + 2000); if (error) return error;
+  const nombre = "nombre" in valor ? limpiarNombre(valor.nombre) : u.nombre;
+  let foto = u.foto;
+  if ("foto" in valor) {
+    if (valor.foto === null || valor.foto === "") foto = null;
+    else if (typeof valor.foto === "string" && valor.foto.length <= MAX_FOTO && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(valor.foto)) foto = valor.foto;
+    else return responderJson({ error: "foto_invalida" }, 400);
+  }
+  await entorno.DB.prepare("UPDATE usuarios SET nombre = ?, foto = ? WHERE id = ?").bind(nombre, foto, u.id).run();
+  return responderJson({ nombre, foto });
+}
+
+// Cambiar la contraseña: pide la actual, cierra las demás sesiones y deja esta abierta con un token nuevo.
+async function cambiarContrasena(solicitud, entorno) {
+  const u = await usuarioDeLaSesion(solicitud, entorno);
+  if (!u) return responderJson({ error: "sesion" }, 401);
+  if (!(await limitar(entorno, "LIMITE_LOGIN", "contrasena:" + u.id))) return responderJson({ error: "limite" }, 429);
+  const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
+  const actual = String(valor.actual ?? ""), nueva = String(valor.nueva ?? "");
+  if (nueva.length < 8 || nueva.length > 200) return responderJson({ error: "contrasena_corta" }, 400);
+  const fila = await entorno.DB.prepare("SELECT contrasena_hash, sal, iteraciones FROM usuarios WHERE id = ?").bind(u.id).first();
+  if (!fila || !iguales(await pbkdf2(actual, deB64(fila.sal), fila.iteraciones), fila.contrasena_hash)) return responderJson({ error: "contrasena_actual" }, 401);
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  await entorno.DB.prepare("UPDATE usuarios SET contrasena_hash = ?, sal = ?, iteraciones = ? WHERE id = ?").bind(await pbkdf2(nueva, sal, ITERACIONES), b64(sal), ITERACIONES, u.id).run();
+  await entorno.DB.prepare("DELETE FROM sesiones WHERE usuario_id = ?").bind(u.id).run();
+  const token = await crearSesion(entorno, u.id);
+  return conCookie(responderJson({ ok: true }), cookieSesion(token, SESION_SEG));
 }
 
 // Combina el progreso recibido (a) con el guardado (b) sin perder nada; misma regla del navegador.
@@ -882,6 +921,8 @@ const MANEJADORES = {
   "POST /api/entrar": entrar,
   "POST /api/salir": salir,
   "GET /api/yo": eu,
+  "PUT /api/perfil": perfil,
+  "POST /api/contrasena": cambiarContrasena,
   "PUT /api/progreso": guardarProgreso,
   "POST /api/explicar": explicar,
   "POST /api/presentacion": presentar,
