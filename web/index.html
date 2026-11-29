@@ -1332,7 +1332,12 @@ if any(re.search(r"^\s*(from|import)\s+flask\b", _a["contenido"], re.M) for _a i
     except ImportError:
         pass
 _objetivo = os.path.join(_raiz, _d["archivo"])
-_salida = io.StringIO()
+class _SalidaTexto(io.StringIO):
+    """La salida del programa; acepta sys.stdout.reconfigure(encoding="utf-8") como la consola de verdad."""
+    encoding = "utf-8"; errors = "strict"
+    def reconfigure(self, *args, **kwargs): pass
+    def isatty(self): return False
+_salida = _SalidaTexto()
 _viejos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd())
 sys.stdout = sys.stderr = _salida
 sys.stdin = io.StringIO(_d.get("entrada") or "")
@@ -1349,7 +1354,10 @@ if _d.get("interactivo"):
         """Manda lo que el programa escribe al terminal del editor, línea por línea."""
         def __init__(self):
             super().__init__(); self._partes = []; self._enviado = 0
+        encoding = "utf-8"; errors = "strict"
         def writable(self): return True
+        def reconfigure(self, *args, **kwargs): pass   # sys.stdout.reconfigure(encoding="utf-8") no hace falta aquí
+        def isatty(self): return False
         def write(self, s):
             s = str(s); _salida.write(s)
             if self._enviado < 300000:
@@ -1372,6 +1380,8 @@ if _d.get("interactivo"):
             _salida.write(linea + "\n")
             return linea + "\n"
         def read(self, *args): return self.readline()
+        encoding = "utf-8"; errors = "strict"
+        def reconfigure(self, *args, **kwargs): pass
     _vivo = _SalidaEnVivo()
     sys.stdout = sys.stderr = _vivo
     sys.stdin = _EntradaEnVivo()
@@ -1421,6 +1431,7 @@ if _d.get("servidor") and not _error:
         _srv = {"app": _app, "cliente": _app.test_client(), "dir": os.path.dirname(_objetivo)}
         _info_servidor = {"puerto": int(getattr(_app, "_puerto_virtual", 5000) or 5000)}
 # archivos del proyecto después de ejecutar (el editor muestra los creados o cambiados)
+_eran_binarios = {_a["ruta"] for _a in _d["archivos"] if _a.get("binario")}   # siguen binarios aunque sus bytes parezcan texto
 def _listar_archivos():
     lista = []
     for r, ds, fs in os.walk(_raiz):
@@ -1429,7 +1440,9 @@ def _listar_archivos():
             c = os.path.join(r, n); rel = os.path.relpath(c, _raiz).replace(os.sep, "/")
             if os.path.getsize(c) > 400000: continue
             with open(c, "rb") as f: b = f.read()
-            try: lista.append({"ruta": rel, "contenido": b.decode("utf-8")})
+            try:
+                if rel in _eran_binarios: raise UnicodeDecodeError("utf-8", b"", 0, 1, "binario")
+                lista.append({"ruta": rel, "contenido": b.decode("utf-8")})
             except UnicodeDecodeError: lista.append({"ruta": rel, "contenido": base64.b64encode(b).decode("ascii"), "binario": True})
     return lista
 json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _listar_archivos(), "servidor": _info_servidor})
@@ -4215,7 +4228,8 @@ json.dumps(_resultado)
         el.querySelectorAll("[data-carp-sub]").forEach(boton(b => nuevaCarpetaIde(b.dataset.carpSub)));
         el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
         el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
-        el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando) return; d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); });
+        el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando || !d.isConnected) return;   // el aviso de un árbol ya redibujado no cuenta
+          d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); });
         // arrastrar dentro del árbol: archivos y carpetas a otra carpeta (o a la raíz)
         el.querySelectorAll("[data-ide-mover]").forEach(f => f.ondragstart = ev => { ev.dataTransfer.setData("application/x-ide-ruta", f.dataset.ideMover); ev.dataTransfer.effectAllowed = "move"; });
         el.querySelectorAll("details[data-carpeta] > summary").forEach(s => s.ondragstart = ev => { ev.stopPropagation(); ev.dataTransfer.setData("application/x-ide-ruta", s.parentElement.dataset.carpeta + "/"); ev.dataTransfer.effectAllowed = "move"; });
