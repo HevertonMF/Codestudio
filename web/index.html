@@ -3943,17 +3943,25 @@ json.dumps(_resultado)
       }
       // Copia al portapapeles: primero con un textarea oculto (funciona en la app instalada y en vistas previas)
       // y, si el navegador no lo deja, con la API moderna. Devuelve true si lo ha conseguido.
-      async function copiarTexto(texto) {
+      async function copiarTexto(texto, cerca) {
+        let ok = false;
+        // 1) evento "copy": se pone el texto directamente en el portapapeles, sin depender de la selección
+        const alCopiar = e => { if (e.clipboardData) { e.clipboardData.setData("text/plain", texto); e.preventDefault(); ok = true; } };
+        document.addEventListener("copy", alCopiar, true);
+        // el textarea va junto al botón (dentro de la misma ventana o diálogo) para que se pueda seleccionar
         const area = document.createElement("textarea");
-        area.value = texto; area.setAttribute("readonly", ""); area.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
-        document.body.appendChild(area); area.select(); area.setSelectionRange(0, texto.length);
-        let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
-        area.remove();
+        area.value = texto; area.setAttribute("readonly", ""); area.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
+        const activo = document.activeElement;
+        ((cerca && cerca.parentElement) || document.body).appendChild(area);
+        try { area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, texto.length); document.execCommand("copy"); } catch (_) {}
+        document.removeEventListener("copy", alCopiar, true);
+        area.remove(); if (activo && activo.focus) try { activo.focus({ preventScroll: true }); } catch (_) {}
+        // 2) si el navegador no lo deja, la API moderna
         if (!ok) { try { await navigator.clipboard.writeText(texto); ok = true; } catch (_) {} }
         return ok;
       }
       async function copiar(texto, boton) {
-        const ok = await copiarTexto(texto), o = boton.textContent;
+        const ok = await copiarTexto(texto, boton), o = boton.textContent;
         boton.textContent = ok ? t("✓ Copiado") : t("Não deu para copiar: selecione e use Ctrl+C");
         setTimeout(() => boton.textContent = o, 1800);
       }
