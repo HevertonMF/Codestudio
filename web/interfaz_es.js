@@ -385,7 +385,6 @@ window.INTERFAZ_ES = {
  "Maximizar terminal e prévia": "Maximizar terminal y vista previa",
  "🔍 Buscar arquivo ou texto… (Ctrl+P)": "🔍 Buscar archivo o texto… (Ctrl+P)",
  "Buscar arquivo ou texto": "Buscar archivo o texto",
- "Arraste para mudar a altura (ou use ↑/↓)": "Arrastra para cambiar la altura (o usa ↑/↓)",
  "Nenhum arquivo com esse nome.": "Ningún archivo con ese nombre.",
  "No conteúdo: {n} resultado(s)": "En el contenido: {n} resultado(s)",
  "'break' fora de um laço": "'break' fuera de un bucle",
@@ -721,5 +720,6 @@ window.INTERFAZ_ES = {
  "Entrar na estação": "Entrar en la estación",
  "Fazer um simulado": "Hacer un simulacro",
  "Ver todos os projetos da linha": "Ver todos los proyectos de la línea",
- "Outras linhas": "Otras líneas"
+ "Outras linhas": "Otras líneas",
+ "Arraste para mudar a altura (↑/↓; duplo clique volta ao normal)": "Arrastra para cambiar la altura (↑/↓; doble clic vuelve a lo normal)"
 };

@@ -3856,7 +3856,7 @@ json.dumps(_resultado)
               </div>
               ${htmlChatIde()}
             </div>
-            <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" title="${t("Arraste para mudar a altura (ou use ↑/↓)")}" aria-label="${t("Arraste para mudar a altura (ou use ↑/↓)")}"></div>
+            <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" title="${t("Arraste para mudar a altura (↑/↓; duplo clique volta ao normal)")}" aria-label="${t("Arraste para mudar a altura (↑/↓; duplo clique volta ao normal)")}"></div>
             <div class="ide-panel">
               ${TERMINAL_EN_VIVO
                 ? `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}<span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span><button class="ide-mini ide-tela-panel" id="ideTelaPanel" aria-pressed="false" title="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}" aria-label="${t("Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)")}">⛶</button><button class="ide-mini ide-max-panel" id="ideMaxPanel" aria-label="${t("Maximizar terminal e prévia")}">⤢</button></div>`
@@ -5725,6 +5725,9 @@ json.dumps(_resultado)
 
       // ---- Vistas del editor: pantalla completa, maximizar editor o terminal y barra para cambiar la altura ----
       const altoEditorPorDefecto = () => (matchMedia("(max-width:850px)").matches ? 360 : 440);
+      // pantalla completa: el editor ocupa ~3/4 y el terminal el resto; si arrastras la barra, se recuerda en este navegador
+      const FRACCION_EDITOR_DEFECTO = 0.76;
+      const fraccionEditorGuardada = () => { try { const f = Number(localStorage.getItem("ideFraccionEditor")); return f >= 0.15 && f <= 0.9 ? f : FRACCION_EDITOR_DEFECTO; } catch (_) { return FRACCION_EDITOR_DEFECTO; } };
       function espacioLibreIde() {   // alto disponible para editor + panel en pantalla completa
         const barra = $(".ide-barra"), pest = $("#idePestanas"), cab = $(".ide-panel-barra");
         const rodape = $("#ideRodape");
@@ -5744,7 +5747,7 @@ json.dumps(_resultado)
           const libre = espacioLibreIde();
           if (vista === "editor") editor = libre;
           else if (vista === "panel") { editor = 0; panel = libre + ($("#idePestanas") ? $("#idePestanas").offsetHeight : 36); }
-          else { editor = Math.round(libre * (ide.fraccionEditor || 0.6)); panel = libre - editor; }
+          else { editor = Math.round(libre * (ide.fraccionEditor || fraccionEditorGuardada())); panel = libre - editor; }
         } else {
           editor = ide.altoEditor || altoEditorPorDefecto();
           if (vista === "editor") editor = Math.max(editor, innerHeight - 240);
@@ -5787,7 +5790,7 @@ json.dumps(_resultado)
       }
       function cambiarAltoEditorIde(px) {
         if (!ide) return;
-        if (ide.pantallaCompleta) ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde())));
+        if (ide.pantallaCompleta) { ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde()))); try { localStorage.setItem("ideFraccionEditor", String(ide.fraccionEditor)); } catch (_) {} }
         else { ide.altoEditor = Math.min(1600, Math.max(150, Math.round(px))); try { localStorage.setItem("ideAltoEditor", String(ide.altoEditor)); } catch (_) {} }
         ajustarAlturasIde();
       }
@@ -5807,6 +5810,10 @@ json.dumps(_resultado)
         };
         divisor.onkeydown = ev => {
           if (ev.key === "ArrowUp" || ev.key === "ArrowDown") { ev.preventDefault(); cambiarAltoEditorIde(altoActual() + (ev.key === "ArrowUp" ? -40 : 40)); }
+        };
+        divisor.ondblclick = () => {   // doble clic: vuelve al tamaño normal
+          try { localStorage.removeItem("ideFraccionEditor"); localStorage.removeItem("ideAltoEditor"); } catch (_) {}
+          ide.fraccionEditor = 0; ide.altoEditor = 0; ajustarAlturasIde();
         };
         ajustarAlturasIde();
       }
