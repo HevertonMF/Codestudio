@@ -1130,6 +1130,37 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    /* Progreso: el mapa de la red (el elemento con color) y debajo las líneas y los números en texto */
+    #progreso .topline { margin-bottom: 8px; }
+    .mapa-red { margin: 20px 0 0; padding: 20px 24px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+    .mapa-red h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--muted); }
+    .mapa-lienzo { overflow-x: auto; }
+    .mapa-svg { display: block; width: 100%; min-width: 720px; height: auto; margin-top: 4px; font-family: Overpass, system-ui, sans-serif; }
+    .mapa-via { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    .mapa-sigla text { fill: #fff; font-size: 13px; font-weight: 600; text-anchor: middle; }
+    .mapa-sigla.amarilla text { fill: #18233a; }
+    .mapa-estacion circle { stroke: var(--linea); stroke-width: 3; fill: var(--surface); }
+    .mapa-estacion.hecha circle { fill: var(--linea); stroke: var(--text); stroke-width: 3; }
+    .mapa-estacion.proxima circle { fill: var(--linea); stroke: var(--surface); stroke-width: 4; }
+    .mapa-estacion.proxima .anillo { fill: none; stroke: #f5b700; stroke-width: 3; }
+    .mapa-estacion text { fill: var(--text); font-size: 13px; font-weight: 500; text-anchor: middle; }
+    .mapa-estacion.pendiente text { fill: var(--muted); }
+    .mapa-estacion.proxima text { font-weight: 600; }
+    .mapa-exame rect { fill: var(--surface); stroke: var(--text); stroke-width: 4; }
+    .mapa-exame text { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; }
+    .mapa-aviso { margin: 4px 0 6px; font-size: 14px; }
+    .progreso-bajo { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; margin-top: 24px; align-items: start; }
+    .progreso-lineas .metro-fila { grid-template-columns: 30px minmax(0, 1fr) 120px 48px; }
+    .progreso-lineas .metro-fila strong { text-align: right; font-variant-numeric: tabular-nums; }
+    .progreso-linea-barra { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+    .progreso-linea-barra i { display: block; height: 100%; background: var(--linea); }
+    .progreso-numeros { margin: 0; border-top: 3px solid var(--text); }
+    .progreso-numeros div { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+    .progreso-numeros dt { color: var(--muted); font-size: 14px; }
+    .progreso-numeros dd { margin: 0; font: 600 22px/1 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    .progreso-numeros dd span { color: var(--muted); font-size: 15px; font-weight: 500; }
+    #progreso > .card { margin-top: 28px; }
+    @media (max-width: 900px) { .progreso-bajo { grid-template-columns: minmax(0, 1fr); gap: 24px; } .progreso-lineas .metro-fila { grid-template-columns: 30px minmax(0, 1fr) 48px; } .progreso-linea-barra { display: none; } }
     /* Pulido unslop: rótulos en frase normal, pesos 400-600, iconos de línea en un solo tamaño */
     .stat-label, .card > .between > h2, .question-count, .ide-busqueda-titulo, .ide-lateral > summary, .espacios-titulo, .star b { text-transform: none; letter-spacing: 0; font-family: Overpass, system-ui, sans-serif; }
     .stat-label, .question-count, .star b { font-size: 13px; font-weight: 500; }
@@ -3051,6 +3082,7 @@ json.dumps(_resultado)
         if (!cuenta || proyectosMetro) return;
         try { proyectosMetro = (await api("/api/ejercicios")).ejercicios || []; } catch (_) { return; }
         const caja = $("#metroInicio"); if (caja) { caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); }
+        if ($("#progreso").classList.contains("active")) mostrarProgreso();
       }
       function lineasMetro() {
         const visit = estacionesVisitadas(), lineas = [];
@@ -7205,11 +7237,58 @@ json.dumps(_resultado)
         } catch (e) { st.textContent = errorApi(e); }
       }
 
+      // ---- Mapa de la red: todas las líneas corren hacia la estación de correspondencia "Exame" ----
+      function htmlMapaRed() {
+        const lineas = lineasMetro();
+        const fila = 92, arriba = 46, ancho = 1000, hubX = 930, n = lineas.length;
+        const alto = arriba + fila * (n - 1) + 70, yc = arriba + fila * (n - 1) / 2;
+        const sep = 14;   // las vías entran paralelas en la estación Exame
+        let vias = "", paradas = "", nombres = "";
+        lineas.forEach((l, i) => {
+          const y = arriba + fila * i, yFin = yc + (i - (n - 1) / 2) * sep, dy = Math.abs(y - yFin);
+          const codo = hubX - 56 - dy, x0 = 92, x1 = codo - 36;
+          vias += `<path d="M64 ${y}H${codo}L${codo + dy} ${yFin}H${hubX}" style="stroke:${l.color}" class="mapa-via"/>`;
+          nombres += `<g class="mapa-sigla${l.amarilla ? " amarilla" : ""}"><circle cx="34" cy="${y}" r="17" style="fill:${l.color}"/><text x="34" y="${y + 4.5}">${escaparHtml(l.sigla)}</text></g>`;
+          const k = l.est.length;
+          l.est.forEach((e, j) => {
+            const x = k === 1 ? x0 : x0 + (x1 - x0) * j / (k - 1);
+            const clase = e === l.proxima ? "proxima" : e.hecha ? "hecha" : "pendiente";
+            const etiqueta = escaparHtml(e.titulo.replace(/^Unidade |^Unidad /, "U").replace(/^Problemas: /, ""));
+            paradas += `<g class="mapa-estacion ${clase}" style="--linea:${l.color}"><title>${escaparHtml(e.titulo + " · " + e.detalle)}</title>
+              <circle cx="${x}" cy="${y}" r="${clase === "proxima" ? 12 : clase === "hecha" ? 9 : 7}"/>${clase === "proxima" ? `<circle class="anillo" cx="${x}" cy="${y}" r="17"/>` : ""}
+              <text x="${x}" y="${y + 34}">${etiqueta}</text></g>`;
+          });
+        });
+        const hubAlto = Math.max(48, sep * (n - 1) + 40);
+        const hub = `<g class="mapa-exame"><rect x="${hubX - 4}" y="${yc - hubAlto / 2}" width="34" height="${hubAlto}" rx="17"/><text x="${hubX + 13}" y="${yc + hubAlto / 2 + 24}">${escaparHtml(t("Exame"))}</text></g>`;
+        const aviso = !cuenta ? t("Entre na sua conta para ver as linhas dos seus projetos de aula.") : !proyectosMetro ? t("Carregando as suas linhas…") : "";
+        return `<svg class="mapa-svg" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="${escaparHtml(t("Mapa da rede: suas linhas e estações até o exame"))}">${vias}${hub}${paradas}${nombres}</svg>${aviso ? `<p class="muted mapa-aviso">${aviso}</p>` : ""}`;
+      }
+      function htmlLineasProgreso() {
+        return lineasMetro().map(l => {
+          const hechas = l.est.filter(x => x.hecha).length, total = l.est.length;
+          return `<button type="button" class="metro-fila" data-mapa-linea="${l.id}" style="--linea:${l.color}"><span class="metro-sigla${l.amarilla ? " amarilla" : ""}">${escaparHtml(l.sigla)}</span>
+            <span>${escaparHtml(t("Linha {nome}", { nome: t(l.nombre) }))}<br><span class="muted">${l.proxima ? escaparHtml(t("Próxima estação: {est}", { est: l.proxima.titulo })) : escaparHtml(t("Linha completa"))}</span></span>
+            <span class="progreso-linea-barra" aria-hidden="true"><i style="width:${total ? hechas / total * 100 : 0}%"></i></span>
+            <strong>${hechas}/${total}</strong></button>`;
+        }).join("");
+      }
       function mostrarProgreso() {
         const totalResueltos=D.problemas.filter(p=>ps(p).resuelto).length, intentosTotales=Object.values(progreso.problemas).reduce((a,s)=>a+(s.intentos||0),0);
         $("#progreso").innerHTML=`<div class="topline"><div><h1>${t("Seu progresso")}</h1><p class="muted">${t("Acompanhe sua evolução ao longo do tempo.")}</p></div><button class="btn danger" id="resetProgress">${t("Zerar progresso")}</button></div>
-          <div class="grid stats"><div class="card"><div class="stat-label">${t("Resolvidos")}</div><div class="stat-value">${totalResueltos}/${D.problemas.length}</div></div><div class="card"><div class="stat-label">${t("Tentativas")}</div><div class="stat-value">${intentosTotales}</div></div><div class="card"><div class="stat-label">${t("Quiz")}</div><div class="stat-value">${progreso.quiz.aciertos}/${progreso.quiz.respondidas}</div></div><div class="card"><div class="stat-label">${t("Simulados")}</div><div class="stat-value">${progreso.simulacros.length}</div></div></div>
+          <section class="mapa-red" aria-labelledby="mapaTitulo"><h2 id="mapaTitulo">${t("Mapa da rede")}</h2><div class="mapa-lienzo">${htmlMapaRed()}</div></section>
+          <div class="progreso-bajo">
+            <section class="progreso-lineas" aria-label="${t("Linhas")}">${htmlLineasProgreso()}</section>
+            <dl class="progreso-numeros">
+              <div><dt>${t("Problemas resolvidos")}</dt><dd>${totalResueltos}<span>/${D.problemas.length}</span></dd></div>
+              <div><dt>${t("Tentativas")}</dt><dd>${intentosTotales}</dd></div>
+              <div><dt>${t("Quiz: acertos")}</dt><dd>${progreso.quiz.aciertos}<span>/${progreso.quiz.respondidas}</span></dd></div>
+              <div><dt>${t("Simulados feitos")}</dt><dd>${progreso.simulacros.length}</dd></div>
+            </dl>
+          </div>
           <div class="card"><h2>${t("Histórico de simulados")}</h2>${progreso.simulacros.length?`<table><thead><tr><th>${t("Data")}</th><th>${t("Resultado")}</th><th>${t("Tempo usado")}</th></tr></thead><tbody>${progreso.simulacros.map(x=>`<tr><td>${escaparHtml(fechaLocal(x.data))}</td><td>${x.aciertos}/${x.total}</td><td>${x.tiempo} min</td></tr>`).join("")}</tbody></table>`:`<p class='muted'>${t("Ainda não há simulados. Quando fizer um, ele aparecerá aqui.")}</p>`}</div>`;
+        $$("#progreso [data-mapa-linea]").forEach(b => b.onclick = () => { lineaMetroElegida = b.dataset.mapaLinea; cambiarVista("inicio"); });
+        cargarLineasMetro();
         $("#resetProgress").onclick=()=>confirm(t("Zerar todo o progresso?"), t(cuenta?"Esta ação remove problemas, quiz e histórico deste navegador e da sua conta.":"Esta ação remove problemas, quiz e histórico salvos neste navegador."),()=>{progreso=progresoVacio();guardarLocal();if(cuenta)enviarProgreso(false,true);mostrarProgreso()});
       }
 

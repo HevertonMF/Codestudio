@@ -794,5 +794,9 @@
  "✓ Rascunho recuperado. Confira e clique em Salvar.": "✓ Borrador recuperado. Revísalo y pulsa Guardar.",
  "✓ {n} arquivo(s) gerado(s) e o banco {bd} pronto com as tabelas. Rode o app.py (F5) e depois Salvar.": "✓ {n} archivo(s) generado(s) y la base {bd} lista con las tablas. Ejecuta app.py (F5) y después Guardar.",
  "Executar testes": "Ejecutar pruebas",
- "Rodar teste": "Ejecutar prueba"
+ "Rodar teste": "Ejecutar prueba",
+ "Mapa da rede": "Mapa de la red",
+ "Linhas": "Líneas",
+ "Exame": "Examen",
+ "Mapa da rede: suas linhas e estações até o exame": "Mapa de la red: tus líneas y estaciones hasta el examen"
 }
