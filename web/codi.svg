@@ -1,17 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Codi sorrindo">
-  <defs>
-    <linearGradient id="cabeca" x2="85%" y2="100%">
-      <stop stop-color="#5a40b8"/>
-      <stop offset="1" stop-color="#444faa"/>
-    </linearGradient>
-  </defs>
-  <path d="M32 15V6m-5 0h10m-10 9h10" fill="none" stroke="#c3b4ff" stroke-width="4" stroke-linecap="round"/>
-  <rect x="3" y="30" width="10" height="16" rx="5" fill="#c3b4ff"/>
-  <rect x="51" y="30" width="10" height="16" rx="5" fill="#c3b4ff"/>
-  <rect x="7" y="14" width="50" height="45" rx="17" fill="url(#cabeca)"/>
-  <ellipse cx="22" cy="33" rx="7" ry="8" fill="#fff"/>
-  <ellipse cx="42" cy="33" rx="7" ry="8" fill="#fff"/>
-  <circle cx="23" cy="33" r="3" fill="#39317d"/>
-  <circle cx="41" cy="33" r="3" fill="#39317d"/>
-  <path d="M25 46q7 10 14 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Codi">
+  <title>Codi</title>
+  <!-- Codi: uma janela de terminal com cara. Um olho é o prompt ">" e o outro o cursor "_" -->
+  <rect x="36" y="48" width="184" height="160" rx="30" fill="#18233A" stroke="#F7F8FA" stroke-width="8"/>
+  <path d="M40 92h176" stroke="#F7F8FA" stroke-width="6"/>
+  <circle cx="64" cy="70" r="7" fill="#F5B700"/>
+  <circle cx="86" cy="70" r="7" fill="#F7F8FA"/>
+  <path d="M80 118l26 20-26 20" fill="none" stroke="#F5B700" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M140 158h36" stroke="#F5B700" stroke-width="14" stroke-linecap="round"/>
+  <path d="M112 182q16 10 32 0" fill="none" stroke="#F7F8FA" stroke-width="8" stroke-linecap="round"/>
 </svg>
