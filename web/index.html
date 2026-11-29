@@ -1578,6 +1578,19 @@
       .codi-globo { display: none; }
       #inicio .metro::after { opacity: .45; height: 180px; }
     }
+    /* Cajas de texto uniformes: una línea = 40 px, texto centrado en vertical y el mismo margen izquierdo (12 px) en todas */
+    :is(input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input:not([type]), select):not(.ide-filtro):not(.CodeMirror input):not(#ideBiblioTexto) {
+      height: var(--alto-control); min-height: var(--alto-control); padding: 0 12px; font-size: 14px; line-height: normal; border-radius: var(--radio-control); box-sizing: border-box; vertical-align: middle;
+    }
+    select:not(.ide-filtro) { padding-inline-end: 32px; }
+    #inicio .inicio-comandos select { font-size: 14px; padding-inline-start: 12px; }
+    textarea.answer, .codi-form textarea, .ide-chat-form textarea, .chat-form textarea, #formulario textarea { padding: 10px 12px; font-size: 14px; line-height: 1.5; border-radius: var(--radio-control); box-sizing: border-box; }
+    /* en los formularios de chat, la caja y el botón comparten altura mínima y se alinean abajo */
+    .codi-form, .ide-chat-form, .chat-form { align-items: flex-end; gap: 8px; }
+    .codi-form textarea, .ide-chat-form textarea { min-height: 44px; }
+    .codi-form .btn, .ide-chat-form .btn { height: 44px; }
+    /* buscadores compactos del Editor: 32 px y el mismo margen */
+    .ide-filtro, #ideBiblioTexto { height: 32px; padding: 0 10px; line-height: normal; font-size: 12px; border-radius: 8px; box-sizing: border-box; }
   </style>
 </head>
 <body>
