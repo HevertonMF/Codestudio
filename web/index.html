@@ -7244,7 +7244,7 @@ json.dumps(_resultado)
         const favoritos = ejLista.filter(x => x.favorito).length, idaVuelta = ejLista.filter(x => x.idaVuelta).length;
         if ((ejLeng === "favoritos" && !favoritos) || (ejLeng === "idavuelta" && !idaVuelta)) ejLeng = "todas";
         $("#ejFiltros").innerHTML = [["todas", t("Todas") + ` (${ejLista.length})`], ...Object.keys(conteo).sort().map(l => [l, `${l} (${conteo[l]})`]),
-          ...(favoritos ? [["favoritos", "★ " + t("Favoritos") + ` (${favoritos})`]] : []), ...(idaVuelta ? [["idavuelta", t("Ida e volta") + ` (${idaVuelta})`]] : [])]
+          ...(idaVuelta ? [["idavuelta", t("Ida e volta") + ` (${idaVuelta})`]] : []), ...(favoritos ? [["favoritos", "★ " + t("Favoritos") + ` (${favoritos})`]] : [])]
           .map(([k, l]) => `<button class="filter ${ejLeng === k ? "active" : ""}" data-ejidioma="${escaparHtml(k)}">${escaparHtml(l)}</button>`).join("");
         $$("[data-ejidioma]").forEach(b => b.onclick = () => { ejLeng = b.dataset.ejidioma; dibujarLista(); });
         let lista = ejLista.filter(x => ejLeng === "todas" || (ejLeng === "favoritos" ? x.favorito : ejLeng === "idavuelta" ? x.idaVuelta : comoLista(x.lenguajes).includes(ejLeng)));
