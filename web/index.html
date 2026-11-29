@@ -8,10 +8,10 @@
   <!-- se puede instalar como app (PWA): ventana propia e icono en el menú del sistema -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#18233a">
+  <meta name="theme-color" content="#09090b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
-  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Overpass:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css" integrity="sha512-YwkMTlTHn8dBnwa47IF+cKsS00HPiiVhQ4DpwT1KF2gUftfFR7aefepabSPLAs6zrMyD89M3w0Ow6mQ5XJEUCw==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -1130,6 +1130,101 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    /* borde con degradado violeta-cian que gira al pasar el ratón, como en el sitio de la agencia */
+    @property --angulo { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+    .luz-cursor::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .3s ease-out;
+      background: conic-gradient(from var(--angulo, 0deg), transparent 0 40%, #8b5cf6 55%, #22d3ee 70%, transparent 85%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+    .luz-cursor:hover::after { opacity: 1; animation: girarBorde 4s linear infinite; }
+    @keyframes girarBorde { to { --angulo: 360deg; } }
+    @media (prefers-reduced-motion: reduce) { .luz-cursor:hover::after { animation: none; } }
+    .brand-mark svg { width: 22px; height: 22px; }
+    /* ===== Dark premium + bento (paleta pedida: fondo #09090B, tarjetas #18181B, violeta #8B5CF6, cian #22D3EE, Inter) =====
+       Las líneas del metro conservan sus colores: cada color indica un módulo. */
+    :root {
+      --acento: #8b5cf6; --acento-2: #22d3ee; --acento-texto: #a78bfa;
+      --degradado: linear-gradient(135deg, #8b5cf6, #22d3ee);
+      --fuente: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    :root:not([data-theme="light"]) {
+      --bg: #09090b; --panel: #111113; --surface: #18181b; --surface-2: #27272a; --elevado: #1f1f23;
+      --terminal: #0c0c0e; --editor: #0c0c0e; --editor-canal: #0c0c0e;
+      --text: #fafafa; --muted: #a1a1aa; --line: rgba(250, 250, 250, .08); --control-line: #52525b;
+      --primary: #a78bfa; --primary-2: #c4b5fd; --acento-suave: rgba(139, 92, 246, .14);
+      --relleno-primario: #8b5cf6; --relleno-secundario: #22d3ee; --tinta: #111113;
+      --sombra-elevada: 0 12px 32px rgba(0, 0, 0, .5);
+    }
+    [data-theme="light"] { --primary: #6d28d9; --relleno-primario: #7c3aed; --relleno-secundario: #0891b2; --acento-suave: #ede9fe; }
+    body, button, input, select, textarea { font-family: var(--fuente); }
+    h1, h2, h3 { letter-spacing: -.025em; }
+    #inicio .stat-label, #inicio .card h2, #inicio .card .muted, .stat-label, .question-count, .star b { font-family: var(--fuente); }
+    /* menú lateral */
+    :root:not([data-theme="light"]) #app aside, :root:not([data-theme="light"]) #app aside { background: #0c0c0f; box-shadow: inset -1px 0 0 rgba(250, 250, 250, .06); }
+    #app aside .nav-btn.active, [data-theme="light"] #app aside .nav-btn.active { background: rgba(139, 92, 246, .14); color: #fff; box-shadow: inset 3px 0 0 var(--acento); }
+    [data-theme="light"] #app aside .nav-btn.active { color: #fff; }
+    #app aside .nav-btn.active .ni, #app aside .nav-btn.active svg { color: #c4b5fd; }
+    #app aside .nav-btn:hover { background: rgba(250, 250, 250, .05); }
+    .brand-mark { background: var(--degradado); color: #fff; border-radius: 9px; }
+    .con-perfil .cuenta-avatar { background: #27272a; color: #c4b5fd; box-shadow: 0 0 0 3px #0c0c0f, 0 0 0 5px var(--acento); }
+    #app aside .cuenta-btn.con-perfil:hover, #app aside .cuenta-btn.con-perfil.active { background: rgba(250, 250, 250, .05); }
+    #app aside .cuenta-btn.con-perfil.active { box-shadow: inset 3px 0 0 var(--acento); }
+    :focus-visible { outline: 2px solid var(--acento-2) !important; outline-offset: 2px; }
+    .inicio-editor :focus-visible { outline-color: var(--acento-2); }
+    /* barra superior flotante de vidrio */
+    .barra-seccion { position: sticky; top: 10px; z-index: 50; margin: 10px var(--margen-seccion, 24px) 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
+      background: rgba(17, 17, 19, .62); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+    [data-theme="light"] .barra-seccion { background: rgba(255, 255, 255, .7); }
+    .barra-seccion .theme-btn { background: rgba(250, 250, 250, .04); border-color: var(--line); border-radius: 10px; }
+    /* botones */
+    .btn, .filter { border-radius: 10px; }
+    .btn.primary, :root:not([data-theme="light"]) .cuenta-bloque .btn.primary { background: var(--degradado); color: #fff; border-color: transparent; box-shadow: 0 6px 20px rgba(139, 92, 246, .28); }
+    .btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .metro-acciones .btn.primary { background: var(--degradado); color: #fff; }
+    .metro-acciones .btn.primary.amarilla { color: #fff; }
+    .filter.active, .filter[aria-pressed="true"] { border-color: rgba(139, 92, 246, .6); background: rgba(139, 92, 246, .14); color: #e9e3ff; }
+    .lang-pill, .tag { border-radius: 6px; }
+    :root:not([data-theme="light"]) .lang-pill { background: rgba(139, 92, 246, .14); color: #c4b5fd; border-color: rgba(139, 92, 246, .25); }
+    /* tarjetas bento: borde fino, esquinas amplias y luz violeta que sigue el cursor */
+    .card, .problem-card, .mode, .inicio-editor, .mapa-red, #inicio .inicio-ritmo, #inicio .inicio-numeros .card { border-radius: 16px; }
+    :root:not([data-theme="light"]) :is(.card, .problem-card, .mode, .inicio-editor, .mapa-red, #inicio .inicio-ritmo) { background-color: #18181b; border-color: rgba(250, 250, 250, .08); box-shadow: inset 0 1px 0 rgba(250, 250, 250, .04); }
+    .problem-card:hover, .mode:hover { border-color: rgba(139, 92, 246, .45); }
+    .luz-cursor { position: relative; isolation: isolate; }
+    .luz-cursor::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s ease-out;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(139, 92, 246, .14), rgba(34, 211, 238, .05) 40%, transparent 70%); }
+    .luz-cursor:hover::before { opacity: 1; }
+    /* Inicio: la cabecera de la línea es el "hero", con ondas de luz violeta y cian que se mueven despacio */
+    #inicio .metro { position: relative; isolation: isolate; padding: 22px 24px 16px; border: 1px solid var(--line); border-radius: 20px; background: #0f0f12; overflow: hidden; }
+    [data-theme="light"] #inicio .metro { background: #fff; }
+    #inicio .metro::before, #inicio .metro::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+    /* rejilla discreta que se desvanece hacia los bordes */
+    #inicio .metro::before { inset: 0; background-image: linear-gradient(rgba(250,250,250,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(250,250,250,.05) 1px, transparent 1px); background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 30%, #000 30%, transparent 80%); mask-image: radial-gradient(ellipse 75% 70% at 50% 30%, #000 30%, transparent 80%); }
+    /* ondas de luz violeta y cian que se mueven despacio de lado a lado */
+    #inicio .metro::after { left: -8%; right: -8%; top: 8px; height: 230px; background: url(ondas.svg) center / 100% 100% no-repeat; opacity: .85; animation: ondas 18s ease-in-out infinite alternate; }
+    [data-theme="light"] #inicio .metro::after { opacity: .45; } [data-theme="light"] #inicio .metro::before { opacity: .6; }
+    @keyframes ondas { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
+    @keyframes ondaA { from { transform: translateX(-12%) scaleY(1); } to { transform: translateX(12%) scaleY(1.25); } }
+    @keyframes ondaB { from { transform: translateX(14%) scaleY(1.1); } to { transform: translateX(-10%) scaleY(.85); } }
+    .metro-titulo { background: linear-gradient(180deg, #fafafa 30%, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    [data-theme="light"] .metro-titulo { background: none; color: var(--text); }
+    /* aparecer al hacer scroll (solo navegadores que lo soportan, sin JavaScript) */
+    @supports (animation-timeline: view()) {
+      .problem-card, #ejCuadricula .ej-tarjeta, .metro-fila, .mode { animation: revelar linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+      @keyframes revelar { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #inicio .metro::after { animation: none; }
+      .problem-card, #ejCuadricula .ej-tarjeta, .metro-fila, .mode { animation: none !important; }
+      .luz-cursor::before { transition: none; }
+    }
+    /* detalles que antes eran amarillos de la interfaz (no de las líneas) */
+    .codi-globo:hover { border-color: var(--acento); }
+    .codi-globo-cursor { color: var(--acento-2); }
+    .ej-estrella.activa { color: #facc15; }
+    .cuenta-interruptor input:checked + span { background: var(--acento); }
+    .cuenta-pase::before { background: var(--degradado); }
+    .cuenta-foto-grande { box-shadow: 0 0 0 5px var(--tinta), 0 0 0 9px var(--acento); color: #c4b5fd; }
+    .mapa-estacion.proxima .anillo { stroke: var(--acento-2); }
     /* Globo "Olá, eu sou o Code" junto al botón flotante */
     .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px Overpass, system-ui, sans-serif; box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
     .codi-globo:hover { border-color: #f5b700; }
@@ -1438,6 +1533,42 @@
     .ide-chat .ia-codigo-barra { flex-wrap: wrap; }
     .ide-chat .ia-codigo-barra > span:last-child { display: flex; flex-wrap: wrap; gap: 2px; }
     .ide-chat .ia-texto code { overflow-wrap: anywhere; }
+    /* ===== Pulido de alineación (unslop, pasos 1 y 7): un solo borde de página, rejilla de 4 px, alturas y radios uniformes ===== */
+    :root { --borde-pagina: 40px; --alto-control: 40px; --radio-control: 10px; --radio-tarjeta: 16px; --radio-panel: 20px; }
+    @media (max-width: 850px) { :root { --borde-pagina: 16px; } }
+    /* la barra de vidrio y el contenido empiezan y terminan en la misma línea */
+    .barra-seccion { margin-inline: var(--borde-pagina); padding: 8px 12px; }
+    #inicio, #app #inicio.active, #app .view:not(#inicio) { padding-inline: var(--borde-pagina); }
+    .btn:not(.small) { height: var(--alto-control); padding-block: 0; display: inline-flex; align-items: center; justify-content: center; }
+    /* esquinas: lo que flota o contiene texto se redondea; los paneles del editor siguen pegados entre sí */
+    dialog, .ide-generador { border-radius: var(--radio-panel); }
+    textarea.answer, .chat-form textarea, .codi-form textarea, .ide-chat-form textarea { border-radius: var(--radio-control); }
+    .hint, .feedback, .test, .ia-box > *, .model, .star > div { border-radius: 12px; }
+    .saida:not(.ide-salida), pre.salida, #ejecSalida, .ej-presentacion pre { border-radius: 12px; }
+    .timer, .pill, .tag, .lang-pill { border-radius: 8px; }
+    .tabs button, .ej-abas button { border-radius: var(--radio-control); }
+    #inicio :is(.inicio-principal, .inicio-cabeza .inicio-destaque) { padding: 0; }
+    /* controles: una altura y un radio */
+    .barra-seccion .theme-btn, .btn:not(.small), .inicio-cabeza .inicio-comandos .btn, .inicio-cabeza .inicio-comandos select, .filter, .campo input, #ejBusqueda { min-height: var(--alto-control); border-radius: var(--radio-control); box-sizing: border-box; }
+    .barra-seccion .theme-btn { height: var(--alto-control); padding-block: 0; }
+    .inicio-cabeza .inicio-comandos select { height: var(--alto-control); }
+    .btn.small, .ide-barra .btn.small { border-radius: 8px; }
+    /* menú lateral: filas de 40 px con 4 px entre ellas */
+    #app aside .nav-btn { min-height: var(--alto-control); padding-block: 0; margin-block: 2px; display: flex; align-items: center; border-radius: var(--radio-control); }
+    /* tarjetas: radio 16, el panel del hero 20; relleno en pasos de 4 */
+    .card, .problem-card, .mode, .inicio-editor, .mapa-red, #inicio .inicio-ritmo, #inicio .inicio-numeros .card, .ej-tarjeta > .problem-card { border-radius: var(--radio-tarjeta); }
+    #inicio .metro { border-radius: var(--radio-panel); padding: 20px 24px 16px; }
+    #inicio .inicio-ritmo { padding: 12px 16px; }
+    #inicio .inicio-numeros .card { padding: 12px 16px; }
+    #inicio .inicio-numeros { gap: 8px; }
+    #inicio .inicio-cabeza .inicio-destaque { gap: 12px; }
+    .inicio-cabeza .inicio-desafio { padding: 12px 16px 4px; }
+    .inicio-cabeza .inicio-comandos { padding: 8px 16px; gap: 8px; }
+    .inicio-cabeza .inicio-resultado { padding: 8px 16px 12px; }
+    .inicio-cabeza .inicio-editor pre { padding: 12px 16px; }
+    /* listas del Inicio: filas de la misma altura */
+    .metro-parada { min-height: 40px; padding-block: 0; }
+    .metro-fila { padding-block: 8px; }
   </style>
 </head>
 <body>
@@ -1445,7 +1576,7 @@
   <div id="entrada" role="dialog" aria-modal="true" aria-label="Codestudio"><p class="cargando">⌘</p></div>
   <div id="app">
     <aside>
-      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g transform="translate(-12 0)"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
+      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 10 7 16l6 6M19 10l6 6-6 6" fill="none" stroke="#09090B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
       <button class="theme-btn cuenta-btn" id="cuentaBtn"><span class="cuenta-avatar" id="cuentaAvatar" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
       <nav aria-label="Navegação principal" data-i18n-aria="Navegação principal">
         <button class="nav-btn active" data-view="inicio"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg></span><span data-i18n="Início">Início</span></button>
@@ -3162,7 +3293,7 @@ json.dumps(_resultado)
         const elemento = $("#entrada"); elemento.hidden = false; document.body.style.overflow = "hidden";
         elemento.innerHTML = `<div class="entrada-caixa">
           <div class="entrada-pitch">
-            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g transform="translate(-12 0)"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
+            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 10 7 16l6 6M19 10l6 6-6 6" fill="none" stroke="#09090B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
             <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
             <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador e a sua biblioteca de projetos.")}</p>
             <ul>
@@ -3351,6 +3482,14 @@ json.dumps(_resultado)
         reloj: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
       };
       const ico = (nombre, clase = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea ${clase}">${TRAZOS[nombre] || TRAZOS.archivo}</svg>`;
+      // Luz que sigue el cursor: marca las tarjetas y actualiza la posición al mover el ratón (un solo oyente para toda la página)
+      const SELECTOR_LUZ = ".card, .problem-card, .mode, .inicio-editor, .mapa-red, .metro-fila, .metro-parada";
+      document.addEventListener("pointermove", ev => {
+        const el = ev.target.closest && ev.target.closest(SELECTOR_LUZ); if (!el) return;
+        if (!el.classList.contains("luz-cursor")) el.classList.add("luz-cursor");
+        const r = el.getBoundingClientRect();
+        el.style.setProperty("--mx", (ev.clientX - r.left) + "px"); el.style.setProperty("--my", (ev.clientY - r.top) + "px");
+      }, { passive: true });
       function escaparHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
       function formatear(v) { return typeof v === "string" ? '"' + v + '"' : JSON.stringify(v); }
       function claseNivel(n) { return n === "fácil" ? "easy" : n === "médio" ? "medium" : "hard"; }
