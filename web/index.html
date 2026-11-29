@@ -8,7 +8,7 @@
   <!-- se puede instalar como app (PWA): ventana propia e icono en el menú del sistema -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#5a40b8">
+  <meta name="theme-color" content="#18233a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
   <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -967,7 +967,8 @@
     h1, h2, h3 { font-weight: 600; letter-spacing: -.01em; }
     #entrada, .inicio-destaque, .mode:first-child { background: var(--bg); }
     .mode:first-child { background: var(--surface); }
-    .brand-mark { background: var(--tinta); border: 2px solid #f5b700; border-radius: 50%; }
+    .brand-mark { background: var(--tinta); color: #f5b700; border: 0; border-radius: 8px; box-shadow: none; }
+    .brand-mark svg { width: 28px; height: 28px; }
     .btn, .card, .mode, .problem-card, .filter { border-radius: 6px; }
     .btn.primary { background: var(--relleno-primario); color: var(--bg); border-color: transparent; }
     [data-theme="light"] .btn.primary { color: #fff; }
@@ -1064,7 +1065,7 @@
   <div id="entrada" role="dialog" aria-modal="true" aria-label="Codestudio"><p class="cargando">⌘</p></div>
   <div id="app">
     <aside>
-      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 21 12 31l10 10m20-20 10 10-10 10M28 43h8"/></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
+      <div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g transform="translate(-12 0)"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></svg></span> <span data-i18n="Codestudio">Codestudio</span></div>
       <nav aria-label="Navegação principal" data-i18n-aria="Navegação principal">
         <button class="nav-btn active" data-view="inicio"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg></span><span data-i18n="Início">Início</span></button>
         <button class="nav-btn" data-view="problemas"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1"/></svg></span><span data-i18n="Problemas">Problemas</span></button>
@@ -2690,7 +2691,7 @@ json.dumps(_resultado)
         const elemento = $("#entrada"); elemento.hidden = false; document.body.style.overflow = "hidden";
         elemento.innerHTML = `<div class="entrada-caixa">
           <div class="entrada-pitch">
-            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 21 12 31l10 10m20-20 10 10-10 10M28 43h8"/></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
+            <div class="entrada-topo"><div class="brand" style="padding:0"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g transform="translate(-12 0)"><path d="M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"/><rect x="150" y="114" width="82" height="28" rx="14"/></g></svg></span> ${t("Codestudio")}</div><button class="theme-btn" id="entradaLang" style="margin:0">🌐 ${idiomaActual === "es" ? "Português" : "Español"}</button></div>
             <h1>${t("Prepare-se para a entrevista de programação.")}</h1>
             <p class="muted" style="font-size:17px;line-height:1.6">${t("Problemas com testes, simulado cronometrado, entrevistador e a sua biblioteca de projetos.")}</p>
             <ul>
