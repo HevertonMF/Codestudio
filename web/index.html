@@ -399,7 +399,7 @@
     .ide-barra .ide-espacio { color:var(--primary-2); font-weight:700; }
     .codi-flotante { position:fixed; right:22px; bottom:22px; z-index:900; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
     .codi-flotante[hidden] { display:none; }
-    .codi-boton { width:72px; height:72px; border-radius:50%; padding:6px; background:var(--surface); border:1px solid var(--line); box-shadow:var(--sombra-elevada, 0 10px 30px #0006); cursor:pointer; animation:codi-flota 3s ease-in-out infinite; }
+    .codi-boton { width:72px; height:72px; border-radius:50%; padding:6px; background:var(--surface); border:1px solid var(--line); box-shadow:var(--sombra-elevada, 0 10px 30px #0006); cursor:pointer; }
     .codi-boton:hover { border-color:var(--primary); transform:scale(1.05); }
     .codi-boton img { width:100%; height:100%; display:block; }
     .codi-ventana { width:min(360px, calc(100vw - 32px)); height:min(480px, 70vh); display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--sombra-elevada, 0 10px 30px #0006); overflow:hidden; }
@@ -419,7 +419,7 @@
     .codi-icone { width:18px; height:18px; vertical-align:-4px; flex:none; }
     .codi-titulo { display:inline-flex; align-items:center; gap:6px; }
     .codi-bienvenida { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
-    .codi-bienvenida img { animation:codi-flota 3s ease-in-out infinite; }
+    .codi-bienvenida img { animation:none; }
     .codi-bienvenida p { margin:0; }
     .ide-chat .msg.ia { position:relative; margin-left:28px; }
     .ide-chat .msg.ia::before { content:""; position:absolute; left:-28px; top:2px; width:22px; height:22px; background:url(codi.svg) center/contain no-repeat; }
@@ -861,10 +861,10 @@
       font:12px/1.75 var(--mono); overflow-wrap:anywhere;
     }
     .inicio-editor pre code { font:inherit; color:inherit; background:none; padding:0; }
-    .inicio-editor pre b { color:#d6b6ff; }
+    .inicio-editor pre b { color:#ffcf3f; }
     .inicio-editor pre em { color:#8be0bc; font-style:normal; }
-    .inicio-editor mark { background:#3c2d61; color:#eedaff; border-radius:3px; padding:0 2px; }
-    .inicio-editor :focus-visible { outline:2px solid #c3b4ff; outline-offset:2px; }
+    .inicio-editor mark { background:#2b3a57; color:#eef1f4; border-radius:3px; padding:0 2px; }
+    .inicio-editor :focus-visible { outline:2px solid #f5b700; outline-offset:2px; }
     .inicio-comandos { padding-block:8px; font:inherit; font-size:12px; }
     .inicio-comandos label { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
     .inicio-comandos select, .inicio-comandos .btn { min-height:34px; border:1px solid #8885a8; border-radius:7px; padding:5px 9px; }
@@ -964,7 +964,7 @@
       --sombra-tarjeta: none; --sombra-elevada: 0 10px 28px #18233a1f; --shadow: 0 18px 48px #18233a26;
     }
     body { font-family: Overpass, system-ui, sans-serif; }
-    h1, h2, h3 { font-weight: 800; letter-spacing: -.01em; }
+    h1, h2, h3 { font-weight: 600; letter-spacing: -.01em; }
     #entrada, .inicio-destaque, .mode:first-child { background: var(--bg); }
     .mode:first-child { background: var(--surface); }
     .brand-mark { background: var(--tinta); border: 2px solid #f5b700; border-radius: 50%; }
@@ -990,15 +990,16 @@
     /* la línea a la izquierda y el reto de código a la derecha, alto y estrecho */
     .inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 44px; align-items: start; }
     .inicio-cabeza .metro { max-width: none; }
-    /* la columna de la línea llega hasta abajo, igual que la de la derecha: los modos se estiran */
+    .inicio-cabeza .metro-panel { max-width: none; }
+    /* columna izquierda: línea, proyectos de la próxima estación y modos, sin tarjetas estiradas */
     .inicio-cabeza { align-items: stretch; }
-    .inicio-principal { min-width: 0; display: flex; flex-direction: column; }
-    .inicio-principal .inicio-modos { flex: 1; display: flex; flex-direction: column; }
-    .inicio-principal .inicio-modos .mode-grid { flex: 1; align-items: stretch; }
-    .inicio-principal .inicio-modos .mode { height: 100%; display: flex; flex-direction: column; justify-content: flex-start; }
-    .inicio-principal .inicio-modos .mode > :nth-child(2) { margin-top: auto; }
-    .inicio-principal .inicio-modos .mode svg { width: 28px; height: 28px; }
-    @media (max-width: 1150px) { .inicio-principal .inicio-modos .mode { justify-content: flex-start; } }
+    .inicio-principal { min-width: 0; }
+    .metro-proxima { margin: 24px 0 0; }
+    .metro-proxima h2 { font-size: 15px; margin: 0 0 4px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+    .metro-parada { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 48px; text-align: left; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; transition: background-color .15s ease-out; }
+    .metro-parada:hover { background: var(--surface); }
+    .metro-parada i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--linea); background: var(--bg); box-sizing: border-box; }
+    .metro-parada .muted { font-size: 13px; }
     .inicio-principal .inicio-modos { margin-top: 10px; }
     #inicio .inicio-cabeza .inicio-destaque { margin-top: 34px; display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
     #inicio .inicio-cabeza .inicio-destaque > * { width: auto; max-width: none; align-self: stretch; }
@@ -1037,17 +1038,18 @@
     .metro-estacion i { width: 30px; height: 30px; border-radius: 50%; background: var(--bg); border: 6px solid var(--line); box-sizing: border-box; }
     .metro-estacion.hecha i { border-color: var(--linea); }
     .metro-estacion.actual i { width: 38px; height: 38px; margin-top: -4px; background: var(--linea); border: 6px solid var(--bg); box-shadow: 0 0 0 3px var(--linea); }
-    .metro-estacion b { font-size: 15px; } .metro-estacion small { color: var(--muted); font-size: 13px; }
+    .metro-estacion b { font-size: 15px; font-weight: 500; } .metro-estacion small { color: var(--muted); font-size: 13px; }
     .metro-estacion.pendiente b { color: var(--muted); font-weight: 600; }
     .metro-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
     .metro-acciones .btn.primary { background: var(--linea-actual, var(--relleno-primario)); color: #fff; }
     .metro-acciones .btn.primary.amarilla { color: #18233a; }
+    .icono-linea { width: 16px; height: 16px; vertical-align: -3px; flex: none; }
     .metro-panel { margin: 28px 0 0; border-top: 3px solid var(--text); max-width: 980px; }
     .metro-panel h2 { font-size: 15px; margin: 12px 0 4px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
     .metro-fila { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
     .metro-fila:hover { background: var(--surface); }
     .metro-fila .muted { font-size: 14px; } .metro-fila strong { font-size: 18px; }
-    .metro-sigla { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: #fff; background: var(--linea); }
+    .metro-sigla { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; color: #fff; background: var(--linea); }
     .metro-sigla.amarilla { color: #18233a; }
     @media (max-width: 640px) {
       .metro-linea { grid-auto-flow: row; grid-auto-columns: auto; gap: 18px; margin-left: 4px; }
@@ -1074,8 +1076,8 @@
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
       </nav>
       <button class="theme-btn lang-btn" id="instalarApp" hidden><span aria-hidden="true">⬇</span> <span class="lang-full" data-i18n="Instalar app">Instalar app</span><span class="lang-short">App</span></button>
-      <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><span aria-hidden="true">🌐</span> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
-      <button class="theme-btn cuenta-btn" id="cuentaBtn"><span aria-hidden="true">👤</span> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
+      <button class="theme-btn lang-btn" id="langBtn" aria-label="Cambiar a español"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> <span class="lang-full">Español</span><span class="lang-short">ES</span></button>
+      <button class="theme-btn cuenta-btn" id="cuentaBtn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> <span class="cuenta-etiqueta" id="cuentaEtiqueta">Entrar</span></button>
     </aside>
     <main>
       <header class="barra-seccion">
@@ -2806,7 +2808,7 @@ json.dumps(_resultado)
           for (const x of proyectosMetro) for (const tag of comoLista(x.etiquetas)) if (tag.startsWith(l.prefijo) && /^\d+$/.test(tag.slice(l.prefijo.length))) conteo.set(tag, (conteo.get(tag) || 0) + 1);
           const est = [...conteo].map(([tag, n]) => ({ tag, num: +tag.slice(l.prefijo.length), n, visto: visit[tag] || 0 })).sort((a, b) => a.num - b.num);
           if (!est.length) continue;
-          est.forEach(x => { x.titulo = t("Unidade {n}", { n: x.num }); x.detalle = t("{n} projeto(s)", { n: x.n }); x.hecha = !!x.visto; });
+          est.forEach(x => { x.titulo = t("Unidade {n}", { n: x.num }); x.detalle = x.n === 1 ? t("1 projeto") : t("{n} projetos", { n: x.n }); x.hecha = !!x.visto; });
           const ultima = Math.max(0, ...est.map(x => x.visto));
           lineas.push({ ...l, est, ultima, proxima: est.find(x => !x.visto) || null });
         }
@@ -2843,7 +2845,23 @@ json.dumps(_resultado)
             <button class="btn" type="button" data-metro-ver="${linea.id}">${linea.id === "e" ? t("Fazer um simulado") : t("Ver todos os projetos da linha")}</button>
           </div>
           ${sinCuenta}
+          ${htmlParadasMetro(linea)}
           ${otras ? `<div class="metro-panel"><h2>${t("Outras linhas")}</h2>${otras}</div>` : ""}`;
+      }
+      // lo que hay en la próxima estación: proyectos reales de esa unidad (o los problemas pendientes del nivel)
+      function htmlParadasMetro(linea) {
+        const prox = linea.proxima; if (!prox) return "";
+        let filas = [];
+        if (linea.id === "e") {
+          filas = D.problemas.filter(x => x.nivel === prox.nivel && !ps(x).resuelto).slice(0, 6)
+            .map(x => ({ accion: `data-metro-problema="${escaparHtml(x.nombre_funcion)}"`, titulo: tx(x, "titulo") || x.nombre_funcion, extra: t(x.nivel) }));
+        } else if (proyectosMetro) {
+          filas = proyectosMetro.filter(x => comoLista(x.etiquetas).includes(prox.tag)).slice(0, 6)
+            .map(x => ({ accion: `data-metro-proyecto="${x.id}"`, titulo: x.titulo, extra: comoLista(x.lenguajes).join(", ") }));
+        }
+        if (!filas.length) return "";
+        return `<div class="metro-proxima" style="--linea:${linea.color}"><h2>${linea.id === "e" ? t("Problemas da próxima estação") : t("Projetos da próxima estação")}</h2>
+          ${filas.map(f => `<button class="metro-parada" type="button" ${f.accion}><i aria-hidden="true"></i><span>${escaparHtml(f.titulo)}</span><span class="muted">${escaparHtml(f.extra)}</span></button>`).join("")}</div>`;
       }
       function conectarMetroInicio() {
         const caja = $("#metroInicio"); if (!caja) return;
@@ -2854,6 +2872,8 @@ json.dumps(_resultado)
           if (l.id === "e") { filtroActivo = (l.proxima || {}).nivel || "todos"; problemaSeleccionado = null; cambiarVista("problemas"); return; }
           ejSel = null; ejIa = null; ejBusqueda = (l.proxima || l.est[l.est.length - 1]).tag; ejLista = null; cambiarVista("ejercicios");
         });
+        caja.querySelectorAll("[data-metro-proyecto]").forEach(b => b.onclick = () => { ejSel = +b.dataset.metroProyecto; ejPestana = "explicacion"; ejArch = null; ejModo = null; cambiarVista("ejercicios"); });
+        caja.querySelectorAll("[data-metro-problema]").forEach(b => b.onclick = () => { problemaSeleccionado = D.problemas.find(x => x.nombre_funcion === b.dataset.metroProblema) || null; cambiarVista("problemas"); });
         caja.querySelectorAll("[data-metro-ver]").forEach(b => b.onclick = () => {
           const l = linea(b.dataset.metroVer); if (!l) return;
           if (l.id === "e") { cambiarVista("simulacro"); return; }

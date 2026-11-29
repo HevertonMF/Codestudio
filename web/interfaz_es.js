@@ -721,5 +721,9 @@ window.INTERFAZ_ES = {
  "Fazer um simulado": "Hacer un simulacro",
  "Ver todos os projetos da linha": "Ver todos los proyectos de la línea",
  "Outras linhas": "Otras líneas",
- "Arraste para mudar a altura (↑/↓; duplo clique volta ao normal)": "Arrastra para cambiar la altura (↑/↓; doble clic vuelve a lo normal)"
+ "Arraste para mudar a altura (↑/↓; duplo clique volta ao normal)": "Arrastra para cambiar la altura (↑/↓; doble clic vuelve a lo normal)",
+ "1 projeto": "1 proyecto",
+ "{n} projetos": "{n} proyectos",
+ "Problemas da próxima estação": "Problemas de la próxima estación",
+ "Projetos da próxima estação": "Proyectos de la próxima estación"
 };
