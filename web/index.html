@@ -1591,6 +1591,18 @@
     .codi-form .btn, .ide-chat-form .btn { height: 44px; }
     /* buscadores compactos del Editor: 32 px y el mismo margen */
     .ide-filtro, #ideBiblioTexto { height: 32px; padding: 0 10px; line-height: normal; font-size: 12px; border-radius: 8px; box-sizing: border-box; }
+    /* Tarjetas de las pantallas (Quiz, Soft skills, Simulado, Progreso...): vuelven a ser tarjetas con fondo, borde, esquinas y margen interior
+       (una regla antigua del diseño de metro las dejaba planas y con el texto pegado al borde) */
+    #app .view .card:not(.stats > .card) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radio-tarjeta); padding: 24px; box-shadow: inset 0 1px 0 rgba(250, 250, 250, .04); }
+    [data-theme="light"] #app .view .card:not(.stats > .card) { background: #fff; box-shadow: none; }
+    #app #quiz .quiz-box { padding: 28px 32px 32px; }
+    #quiz .question-count { font: 600 13px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--acento-texto); }
+    #app .view .card .card { padding: 20px; }
+    /* contador "praticadas": etiqueta discreta, no el estilo del cronómetro */
+    #soft .topline .timer { font: 500 13px var(--fuente); color: var(--muted); background: rgba(250, 250, 250, .05); border: 1px solid var(--line); padding: 6px 12px; border-radius: 8px; }
+    [data-theme="light"] #soft .topline .timer { background: #f4f4f5; }
+    #app .view .stats > .card, #app .view .card .stats > .card { padding: 12px 16px; }
+    .stat-value { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -3977,7 +3989,7 @@ json.dumps(_resultado)
       function mostrarQuiz() {
         const q=quiz.preguntas[quiz.indice];
         if(!q){progreso.quiz.respondidas+=5;progreso.quiz.aciertos+=quiz.puntaje;guardar();const puntos=quiz.puntaje;quiz=null;puntajeFinalQuiz=puntos;mostrarFinQuiz(puntos);return;}
-        $("#quiz").innerHTML=`<div class="topline"><div><h1>${t("Quiz teórico")}</h1><p class="muted">${t("Revise conceitos em cinco perguntas.")}</p></div></div><div class="card quiz-box"><div class="question-count">${t("PERGUNTA {n} DE 5",{n:quiz.indice+1})}</div><h2 class="pregunta-quiz">${escaparHtml(tx(q,"pregunta"))}</h2><div class="options">${tx(q,"opciones").map((o,i)=>`<button class="option" data-option="${i}"><b>${"ABCD"[i]}.</b> ${escaparHtml(o)}</button>`).join("")}</div><div id="quizFeedback"></div><button class="btn primary hidden" id="nextQuestion">${quiz.indice===4?t("Ver resultado"):t("Próxima pergunta →")}</button></div>`;
+        $("#quiz").innerHTML=`<div class="topline"><div><h1>${t("Quiz teórico")}</h1><p class="muted">${t("Revise conceitos em cinco perguntas.")}</p></div></div><div class="card quiz-box"><div class="question-count">${t("Pergunta {n} de 5",{n:quiz.indice+1})}</div><h2 class="pregunta-quiz">${escaparHtml(tx(q,"pregunta"))}</h2><div class="options">${tx(q,"opciones").map((o,i)=>`<button class="option" data-option="${i}"><b>${"ABCD"[i]}.</b> ${escaparHtml(o)}</button>`).join("")}</div><div id="quizFeedback"></div><button class="btn primary hidden" id="nextQuestion">${quiz.indice===4?t("Ver resultado"):t("Próxima pergunta →")}</button></div>`;
         $$("[data-option]").forEach(b=>b.onclick=()=>responderQuiz(+b.dataset.option));
         if(quiz.respondida) pintarRespuesta();
       }
