@@ -1332,6 +1332,17 @@ if any(re.search(r"^\s*(from|import)\s+flask\b", _a["contenido"], re.M) for _a i
     except ImportError:
         pass
 _objetivo = os.path.join(_raiz, _d["archivo"])
+# El navegador no tiene hilos: Thread.start() ejecuta el trabajo en ese momento y el programa sigue cuando termina
+# (así "while hilo.is_alive()" o hilo.join() funcionan igual). Los hilos daemon (animaciones, ayudantes de fondo) se omiten.
+import threading as _threading
+def _start_sin_hilos(self):
+    if self._started.is_set(): raise RuntimeError("threads can only be started once")
+    self._started.set()
+    try:
+        if not self.daemon: self.run()
+    finally:
+        self._is_stopped = True
+_threading.Thread.start = _start_sin_hilos
 class _SalidaTexto(io.StringIO):
     """La salida del programa; acepta sys.stdout.reconfigure(encoding="utf-8") como la consola de verdad."""
     encoding = "utf-8"; errors = "strict"
