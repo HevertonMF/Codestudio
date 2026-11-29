@@ -798,5 +798,10 @@ window.INTERFAZ_ES = {
  "Mapa da rede": "Mapa de la red",
  "Linhas": "Líneas",
  "Exame": "Examen",
- "Mapa da rede: suas linhas e estações até o exame": "Mapa de la red: tus líneas y estaciones hasta el examen"
+ "Mapa da rede: suas linhas e estações até o exame": "Mapa de la red: tus líneas y estaciones hasta el examen",
+ "Modo prova": "Modo examen",
+ "Prova": "Examen",
+ "Modo prova · sem IA": "Modo examen · sin IA",
+ "Modo prova: esconde tudo o que usa IA": "Modo examen: oculta todo lo que usa IA",
+ "Modo prova ligado: a IA está escondida. Clique para desligar.": "Modo examen activado: la IA está oculta. Pulsa para desactivarlo."
 };
