@@ -808,5 +808,10 @@
  "Esconde e bloqueia tudo o que usa IA (Codi, entrevistador, buscas avançadas, autocompletar e explicações), para treinar como no exame. Fica ligado neste e nos outros dispositivos até você desligar aqui.": "Oculta y bloquea todo lo que usa IA (Codi, entrevistador, búsquedas avanzadas, autocompletar y explicaciones), para practicar como en el examen. Sigue activo en este y en los demás dispositivos hasta que lo desactives aquí.",
  "Modo prova ligado": "Modo examen activado",
  "Modo prova ligado. A IA está escondida até você desligar.": "Modo examen activado. La IA está oculta hasta que lo desactives.",
- "Modo prova desligado.": "Modo examen desactivado."
+ "Modo prova desligado.": "Modo examen desactivado.",
+ "Apagar todos os arquivos": "Borrar todos los archivos",
+ "Apagar todos os arquivos?": "¿Borrar todos los archivos?",
+ "Os {n} arquivo(s) da pasta \"{nome}\" serão APAGADOS DO COMPUTADOR quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de la carpeta \"{nome}\" se BORRARÁN DEL ORDENADOR al guardar. Si no guardas, no se borra nada.",
+ "Os {n} arquivo(s) deste projeto serão removidos quando você salvar. Se não salvar, nada é apagado.": "Los {n} archivo(s) de este proyecto se quitarán al guardar. Si no guardas, no se borra nada.",
+ "{n} arquivo(s) marcados para apagar. Salve para confirmar ou feche sem salvar para desistir.": "{n} archivo(s) marcados para borrar. Guarda para confirmarlo o cierra sin guardar para cancelarlo."
 }

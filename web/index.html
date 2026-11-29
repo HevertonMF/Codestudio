@@ -1130,6 +1130,8 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    .ide-mini-peligro:hover { color: var(--red); }
+    .ide-mini-peligro svg { vertical-align: -2px; }
     /* Modo prova: nada de IA a la vista */
     html.modo-prova :is(#codiFlotante, .codi-boton, .codi-ventana, #ideCodi, .ide-codi, #ideAbrirChat, #ideAutoIA, #ideMenuBusca, #ideBiblioIa, #ideBuscarIa, .ide-ia-busqueda, #ejBuscarIa, #formularioIA, #formularioIAStatus, #iaBtn, #softIa, #softIaBox, .ia-box, .ide-chat, #presRegenerar, .ej-ia-motivos) { display: none !important; }
     html.modo-prova #ideMenuAsistenteBtn .codi-icone { display: none; }
@@ -4422,7 +4424,7 @@ json.dumps(_resultado)
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
             ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
-              <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">⊟</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">⊞</button></span></summary>
+              <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">⊟</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">⊞</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6"/></svg></button></span></summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
@@ -4535,6 +4537,7 @@ json.dumps(_resultado)
         $("#ideCodi").onclick = () => alternarChatIde();
         $("#ideRecolher").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); };   // dentro del <summary>: no cierra la lista
         $("#ideExpandir").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(); pintarArbolIde(); };
+        $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); borrarTodoIde(); };   // dentro del <summary>: no cierra la lista
         if ($("#ideEspacios")) $("#ideEspacios").onclick = cerrarEspacioLocal;
         conectarMenuAsistenteIde(); conectarAnchoLateralIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
@@ -4851,6 +4854,18 @@ json.dumps(_resultado)
         confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste projeto quando você salvar.", { nome: ruta }), () => {
           quitarArchivoIde(est, ruta);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
+        });
+      }
+      // Apagar todos los archivos: pide confirmación y, como al borrar uno, solo se aplica al guardar
+      function borrarTodoIde() {
+        const est = ide; if (!est) return;
+        const rutas = est.archivos.map(a => a.ruta); if (!rutas.length) { estadoIde(t("Nenhum arquivo.")); return; }
+        const texto = est.ej.local
+          ? t("Os {n} arquivo(s) da pasta \"{nome}\" serão APAGADOS DO COMPUTADOR quando você salvar. Se não salvar, nada é apagado.", { n: rutas.length, nome: est.ej.titulo })
+          : t("Os {n} arquivo(s) deste projeto serão removidos quando você salvar. Se não salvar, nada é apagado.", { n: rutas.length });
+        confirm(t("Apagar todos os arquivos?"), texto, () => {
+          for (const r of rutas) quitarArchivoIde(est, r);
+          if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(t("{n} arquivo(s) marcados para apagar. Salve para confirmar ou feche sem salvar para desistir.", { n: rutas.length })); }
         });
       }
       function borrarCarpetaIde(carpeta) {
