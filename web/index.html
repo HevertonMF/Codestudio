@@ -259,7 +259,7 @@
     .ide-franja-editor .ide-modos button { background:transparent; color:inherit; padding:0 8px; font:inherit; margin:0; border:0; }
     .ide-franja-editor .ide-modos button:hover { background:var(--bg); color:var(--text); }
     .ide.solo-editor .ide-panel-barra { cursor:pointer; }
-    @media (max-width:850px) { .ide-rodape .ide-modos { order:-1; margin:0 4px 0 0; } }   /* en el móvil el selector va primero, siempre a la vista */
+    .ide-rodape .ide-modos { order:-1; margin:0 4px 0 0; }   /* el selector va primero: la barra corta lo que no cabe por la derecha */
     /* transición al cambiar de modo (solo mientras dura, para no frenar el arrastre del divisor) */
     .ide.animando .ide-editor .CodeMirror, .ide.animando .ide-vista { transition:height .2s ease-out, max-height .2s ease-out; }
     .ide.animando .ide-salida, .ide.animando .ide-problemas { transition:min-height .2s ease-out, max-height .2s ease-out; }
