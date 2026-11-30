@@ -346,6 +346,12 @@
     .ide-bd-tabla-res th, .ide-bd-tabla-res td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; max-width:320px; overflow:hidden; text-overflow:ellipsis; }
     .ide-bd-tabla-res th { position:sticky; top:0; background:var(--surface-2); }
     .ide-bd-nota { font-size:12px; margin:0; }
+    .ide-bd-seleccion { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .ide-bd-seleccion .btn.small { margin-top:0; }
+    .ide-bd-tabla-res .ide-bd-marca { width:28px; padding-right:0; }
+    .ide-bd-tabla-res tr[data-fila] { cursor:pointer; }
+    .ide-bd-tabla-res tr[data-fila]:hover td { background:color-mix(in srgb, var(--text) 4%, transparent); }
+    .ide-bd-tabla-res tr.elegida td { background:color-mix(in srgb, var(--acento, var(--primary)) 14%, transparent); }
     .ide-aviso { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; background:color-mix(in srgb,var(--yellow) 10%,var(--surface)); border-bottom:1px solid var(--line); font-size:13px; }
     .ide-aviso[hidden] { display:none; }
     .ide-aviso .btn.small { margin-top:0; }
@@ -2066,6 +2072,16 @@ else:
 _con = sqlite3.connect(_ruta_tmp)
 try:
     _q = (_d.get("sql") or "").strip()
+    _tabla = _d.get("tabla")
+    if _tabla and _q:
+        # vista de una tabla: también devuelvo el rowid de cada fila, para seleccionar y borrar
+        try:
+            _cur = _con.execute('SELECT rowid, * FROM "%s" LIMIT 200' % str(_tabla).replace('"', '""'))
+            _todas = [[v if (v is None or isinstance(v, (int, float, str))) else ("<blob %d bytes>" % len(v) if isinstance(v, bytes) else str(v)) for v in f] for f in _cur.fetchall()]
+            _r["resultado"] = {"columnas": [c[0] for c in _cur.description][1:], "lineas": [f[1:] for f in _todas], "ids": [f[0] for f in _todas]}
+            _q = ""
+        except Exception:
+            pass   # tabla sin rowid (WITHOUT ROWID): se muestra normal, sin selección
     if _q:
         try:
             _cmds, _buf = [], ""
@@ -6115,15 +6131,18 @@ json.dumps(_resultado)
         $("#ideBdEjecutar").onclick = () => consultarBdIde(a, campo.value);
         consultarBdIde(a, "");
       }
-      async function consultarBdIde(a, sql) {
+      // la consulta que hace el botón de una tabla; si el SQL es exactamente ese, las filas se pueden seleccionar
+      const sqlTablaBd = nombre => `SELECT * FROM "${nombre.replace(/"/g, '""')}" LIMIT 200;`;
+      function tablaDeSqlBd(sql) { const m = /^SELECT \* FROM "((?:[^"]|"")+)" LIMIT 200;$/.exec(sql.trim()); return m ? m[1].replace(/""/g, '"') : null; }
+      async function consultarBdIde(a, sql, opciones = {}) {
         const est = ide, ruta = a.ruta; if (!est || est.bdOcupado || !$("#ideBdRes")) return;
-        const guardar = !!($("#ideBdGuardar") && $("#ideBdGuardar").checked);
+        const guardar = opciones.guardar || !!($("#ideBdGuardar") && $("#ideBdGuardar").checked), tabla = tablaDeSqlBd(sql);
         if (sql.trim()) $("#ideBdEstado").textContent = t("Executando…");
         est.bdOcupado = true;
         $("#ideBdEjecutar").disabled = true;
         let r;
         try {
-          r = await ejecutarEnPython("bd", { ruta, contenido: a.contenido, sql, guardar, en_vivo: !!(servidorIde && servidorIde.est === est) }, "pyBd", null);
+          r = await ejecutarEnPython("bd", { ruta, contenido: a.contenido, sql, guardar, tabla, en_vivo: !!(servidorIde && servidorIde.est === est) }, "pyBd", null);
         } catch (err) {
           r = { error: String(err?.message || err) };
         } finally {
@@ -6143,7 +6162,7 @@ json.dumps(_resultado)
           ? r.tablas.map(x => `<button class="ide-bd-tabla" data-tabla="${escaparHtml(x.nombre)}">${escaparHtml(x.nombre)} <span class="ide-prob-num">${x.filas ?? "?"}</span></button>`).join("")
           : `<span class="muted">${t("Nenhuma tabela neste banco.")}</span>`;
         $("#ideBdTablas").querySelectorAll("[data-tabla]").forEach(b => b.onclick = () => {
-          const q = `SELECT * FROM "${b.dataset.tabla.replace(/"/g, '""')}" LIMIT 200;`;
+          const q = sqlTablaBd(b.dataset.tabla);
           $("#ideBdSql").value = q; est.bdSql[ruta] = q; consultarBdIde(a, q);
         });
         if (r.contenido && !r.error) {   // INSERT/UPDATE/DELETE con "gravar" marcado: el .db del proyecto cambia
@@ -6152,12 +6171,58 @@ json.dumps(_resultado)
         const res = $("#ideBdRes");
         if (r.error) { res.innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
         const x = r.resultado; if (!x) { res.innerHTML = ""; return; }
+        if (opciones.despues) { opciones.despues(r); return; }
         if (!x.columnas.length) {
           res.innerHTML = `<p class="ide-bd-nota">${t("✓ {n} linha(s) alterada(s).", { n: x.alteradas || 0 })} ${r.contenido ? t("O .db do projeto foi atualizado: não esqueça de salvar.") : r.vivo_grabado ? t("Gravado no app que está rodando (já aparece nas páginas). Ao parar o servidor, o .db do projeto é atualizado; depois clique em Salvar.") : r.en_vivo && !guardar ? t("(só teste: marque \"Gravar alterações no .db\" para gravar no app que está rodando)") : r.en_vivo ? t("(com o app rodando, a mudança não é gravada: pare o servidor primeiro)") : guardar ? "" : t("(só teste: marque \"Gravar alterações no .db\" para valer)")}</p>`;
           return;
         }
-        res.innerHTML = `<div class="ide-bd-tabla-res"><table><tr>${x.columnas.map(c => `<th>${escaparHtml(c)}</th>`).join("")}</tr>${x.lineas.map(l => `<tr>${l.map(v => `<td>${v === null ? '<span class="muted">NULL</span>' : escaparHtml(String(v))}</td>`).join("")}</tr>`).join("")}</table></div>
-          <p class="ide-bd-nota muted">${t("{n} linha(s)", { n: x.lineas.length })}${x.lineas.length >= 500 ? " " + t("(mostrando as primeiras 500)") : ""}</p>`;
+        const ids = tabla && Array.isArray(x.ids) ? x.ids : null;   // solo la vista de una tabla tiene filas seleccionables
+        const celdas = l => l.map(v => `<td>${v === null ? '<span class="muted">NULL</span>' : escaparHtml(String(v))}</td>`).join("");
+        res.innerHTML = (ids ? `<div class="ide-bd-seleccion"><span class="muted" id="ideBdContador">${t("Clique nas linhas para selecionar")}</span>
+            <button class="btn small danger" id="ideBdBorrar" disabled>${t("Excluir selecionadas")}</button></div>` : "")
+          + `<div class="ide-bd-tabla-res"><table><tr>${ids ? `<th class="ide-bd-marca"><input type="checkbox" id="ideBdTodas" aria-label="${escaparHtml(t("Selecionar todas"))}"></th>` : ""}${x.columnas.map(c => `<th>${escaparHtml(c)}</th>`).join("")}</tr>${x.lineas.map((l, i) => ids
+            ? `<tr data-fila="${i}"><td class="ide-bd-marca"><input type="checkbox" data-id="${Number(ids[i])}" aria-label="${escaparHtml(t("Selecionar linha {n}", { n: i + 1 }))}"></td>${celdas(l)}</tr>`
+            : `<tr>${celdas(l)}</tr>`).join("")}</table></div>
+          <p class="ide-bd-nota muted">${t("{n} linha(s)", { n: x.lineas.length })}${x.lineas.length >= (ids ? 200 : 500) ? " " + t("(mostrando as primeiras {n})", { n: ids ? 200 : 500 }) : ""}</p>`;
+        if (ids) conectarSeleccionBd(a, tabla);
+      }
+      // selección de filas en la vista de una tabla y "Excluir selecionadas" (DELETE por rowid, grabado en el .db)
+      function conectarSeleccionBd(a, tabla) {
+        const res = $("#ideBdRes"), marcas = [...res.querySelectorAll("input[data-id]")], todas = $("#ideBdTodas"), boton = $("#ideBdBorrar");
+        const elegidas = () => marcas.filter(m => m.checked);
+        const actualizar = () => {
+          const n = elegidas().length;
+          marcas.forEach(m => m.closest("tr").classList.toggle("elegida", m.checked));
+          $("#ideBdContador").textContent = n ? (n === 1 ? t("1 linha selecionada") : t("{n} linhas selecionadas", { n })) : t("Clique nas linhas para selecionar");
+          boton.disabled = !n;
+          todas.checked = n > 0 && n === marcas.length; todas.indeterminate = n > 0 && n < marcas.length;
+        };
+        marcas.forEach(m => m.onchange = actualizar);
+        todas.onchange = () => { marcas.forEach(m => { m.checked = todas.checked; }); actualizar(); };
+        // clicar em qualquer parte da linha também marca (sem atrapalhar quem está selecionando texto)
+        res.querySelectorAll("tr[data-fila]").forEach(tr => tr.onclick = ev => {
+          if (ev.target.closest("input") || (getSelection() && !getSelection().isCollapsed)) return;
+          const m = tr.querySelector("input[data-id]"); m.checked = !m.checked; actualizar();
+        });
+        boton.onclick = () => {
+          const lista = elegidas().map(m => Number(m.dataset.id)).filter(Number.isSafeInteger); if (!lista.length) return;
+          const n = lista.length;
+          confirm(n === 1 ? t("Excluir 1 linha?") : t("Excluir {n} linhas?", { n }),
+            t("As linhas selecionadas da tabela \"{tabla}\" serão apagadas do .db. Depois, clique em Salvar para guardar o arquivo.", { tabla }),
+            () => {
+              const sqlVista = sqlTablaBd(tabla);
+              consultarBdIde(a, `DELETE FROM "${tabla.replace(/"/g, '""')}" WHERE rowid IN (${lista.join(",")});`, { guardar: true, despues: r => {
+                if (r.error) { $("#ideBdRes").innerHTML = `<pre class="ide-error">${escaparHtml(r.error)}</pre>`; return; }
+                const borradas = (r.resultado || {}).alteradas || 0;
+                ide.bdSql[a.ruta] = sqlVista; $("#ideBdSql").value = sqlVista;
+                consultarBdIde(a, sqlVista).then(() => {
+                  const estado = $("#ideBdEstado");
+                  if (estado) estado.textContent = (borradas === 1 ? t("1 linha excluída.") : t("{n} linhas excluídas.", { n: borradas }))
+                    + " " + (r.vivo_grabado ? t("Gravado no app que está rodando.") : r.en_vivo ? t("(com o app rodando, a mudança não é gravada: pare o servidor primeiro)") : t("Não esqueça de salvar."));
+                });
+              } });
+            });
+        };
       }
 
       // ---- Borrador automático: lo que no guardaste queda en este navegador y se puede recuperar ----

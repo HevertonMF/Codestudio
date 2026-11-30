@@ -835,5 +835,18 @@ window.INTERFAZ_ES = {
  "Abrir os {n} projetos da {est}": "Abrir los {n} proyectos de la {est}",
  "Ver os {n} projetos da linha": "Ver los {n} proyectos de la línea",
  "Resolver problemas ({nivel})": "Resolver problemas ({nivel})",
- "Fazer um simulado de 45 min": "Hacer un simulacro de 45 min"
+ "Fazer um simulado de 45 min": "Hacer un simulacro de 45 min",
+ "Clique nas linhas para selecionar": "Haz clic en las filas para seleccionarlas",
+ "Excluir selecionadas": "Eliminar seleccionadas",
+ "Selecionar todas": "Seleccionar todas",
+ "Selecionar linha {n}": "Seleccionar fila {n}",
+ "(mostrando as primeiras {n})": "(mostrando las primeras {n})",
+ "1 linha selecionada": "1 fila seleccionada",
+ "{n} linhas selecionadas": "{n} filas seleccionadas",
+ "Excluir 1 linha?": "¿Eliminar 1 fila?",
+ "Excluir {n} linhas?": "¿Eliminar {n} filas?",
+ "As linhas selecionadas da tabela \"{tabla}\" serão apagadas do .db. Depois, clique em Salvar para guardar o arquivo.": "Las filas seleccionadas de la tabla \"{tabla}\" se borrarán del .db. Después, haz clic en Guardar para guardar el archivo.",
+ "1 linha excluída.": "1 fila eliminada.",
+ "{n} linhas excluídas.": "{n} filas eliminadas.",
+ "Gravado no app que está rodando.": "Guardado en la app que se está ejecutando."
 };
