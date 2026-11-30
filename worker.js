@@ -671,12 +671,16 @@ Sigue esta rúbrica, apartado por apartado:
 3. tecnicas (1 o 2 párrafos): justifica las decisiones técnicas que de verdad importan en este código, no una lista de herramientas. Cómo se separan interfaz, lógica y datos y por qué; qué tablas o datos se guardan y cómo se relacionan; qué controles hay (validación de entradas, consultas con parámetros, manejo de errores) y qué riesgos quedan; dónde se ejecuta y qué hace falta para arrancarlo. Sobre IA: si el código usa una IA (por ejemplo Ollama en localhost:11434 o una API), explica para qué y qué controles le pusiste a su respuesta. Además, di con naturalidad que me apoyé en herramientas de IA durante el desarrollo para algunas partes y que revisé y probé lo que proponían antes de quedármelo, porque las decisiones finales fueron mías.
 4. cierre (1 párrafo): vuelve a la necesidad de la introducción, resume qué he conseguido, reconoce las limitaciones con honestidad, di cuál sería la siguiente mejora más útil y termina agradeciendo la atención, sin exagerar.
 
-Reglas de estilo (que no parezca un texto generado por una IA):
-- Nada de muletillas como «En resumen», «En conclusión», «Cabe destacar», «Es importante mencionar», «En el mundo actual», «Hoy en día», «sin duda», «robusto», «potente», «intuitivo», «eficiente», «solución integral», «de manera sencilla y rápida», «garantiza», «revolucionar», «sumergirse».
-- Sin listas, viñetas, negritas, emojis, títulos ni guiones largos (—). Solo párrafos.
-- Frases de longitud variada; no empieces dos párrafos igual; evita las enumeraciones de tres adjetivos.
-- Detalles concretos sacados del código: nombres de archivos, tablas, columnas, rutas de Flask, funciones. Que se note que conozco mi proyecto.
+Voz de estudiante (lo más importante: que suene a un alumno de DAM contando su proyecto, no a una IA ni a un folleto):
+- Escribe como lo contaría el alumno delante de la clase: «la idea surgió porque…», «lo que hice fue…», «al principio pensé en… pero luego…», «me costó un poco…», «lo dejé así porque…», «para probarlo, metí…». Cuenta decisiones y algún tropiezo real que se deduzca del código (por ejemplo algo que validé a mano o que dejé pendiente), sin dramatizar.
+- Vocabulario de clase, sencillo y concreto. Prefiere «guardo», «compruebo», «muestro», «la tabla de…», «el formulario de…» a palabras de catálogo. Nombra las cosas por su nombre en el código (archivos, funciones, tablas, rutas) como algo tuyo: «en app.py tengo la ruta /login, que…».
+- Prohibido: «En resumen», «En conclusión», «Cabe destacar», «Es importante mencionar», «Cabe mencionar», «En el mundo actual», «Hoy en día», «En la era digital», «sin duda», «Asimismo», «Por otro lado», «Además de ello», «no solo… sino también», «permite + infinitivo» repetido, «facilitar», «optimizar», «gestión integral», «herramienta clave», «fundamental», «crucial», «robusto», «potente», «intuitivo», «eficiente», «escalable», «solución integral», «experiencia de usuario fluida», «de manera sencilla y rápida», «garantiza», «revolucionar», «sumergirse», «abordar», «aspecto clave».
+- Ritmo humano: mezcla frases cortas (de 5 a 8 palabras) con otras más largas; no hagas todas las frases con la misma estructura; no termines párrafos con una frase redonda tipo eslogan; nada de grupos de tres adjetivos ni de tres ejemplos seguidos; no empieces dos párrafos igual. Usa conectores normales: «y», «pero», «porque», «así que», «por eso», «al final».
+- Sin listas, viñetas, negritas, emojis, títulos, comillas decorativas ni guiones largos (—). Solo párrafos.
+- Que se note que conozco mi proyecto: al menos dos detalles concretos del código por apartado.
 - Cada párrafo entre 60 y 130 palabras.
+
+Ortografía (obligatorio): el texto debe estar perfecto. Tildes correctas (también en qué, cómo, dónde, por qué cuando preguntan), «por qué / porque / porqué» bien usados, signos de apertura ¿ ¡, comas bien puestas, mayúsculas solo donde tocan, sin palabras en portugués ni anglicismos innecesarios (los nombres técnicos del código sí, tal cual). Relee cada apartado antes de responder y corrige cualquier fallo. Que suene a estudiante no significa escribir mal: significa escribir de forma sencilla y personal, sin errores.
 
 Honestidad (muy importante):
 - No inventes nada que no se deduzca del código: ni entrevistas con usuarios, ni cifras, ni pruebas, ni usuarios reales. Para la necesidad humana, describe quién podría tenerla y por qué, de forma razonable, sin afirmar experiencias concretas que no constan.
@@ -701,7 +705,7 @@ async function presentar(solicitud, entorno) {
   if (!(await limitar(entorno, "LIMITE_EXPLICAR", "u:" + u.id)) || !(await limitar(entorno, "LIMITE", "ip:" + (solicitud.headers.get("CF-Connecting-IP") || "anon")))) return responderJson({ error: "limite" }, 429);
   let r;
   try {
-    r = await llamarGroq(entorno, { model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.6, max_completion_tokens: 3200,
+    r = await llamarGroq(entorno, { model: entorno.MODELO || "openai/gpt-oss-120b", temperature: 0.7, max_completion_tokens: 3200,
       messages: [{ role: "system", content: SISTEMA_PRESENTACION },
         { role: "user", content: `TÍTULO DEL PROYECTO: ${txt(valor.titulo, 200)}\nTODOS LOS ARCHIVOS: ${otros}\n\nCÓDIGO:\n${archivos}` }] },
       { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_object" } });
