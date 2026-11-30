@@ -848,5 +848,10 @@
  "As linhas selecionadas da tabela \"{tabla}\" serão apagadas do .db. Depois, clique em Salvar para guardar o arquivo.": "Las filas seleccionadas de la tabla \"{tabla}\" se borrarán del .db. Después, haz clic en Guardar para guardar el archivo.",
  "1 linha excluída.": "1 fila eliminada.",
  "{n} linhas excluídas.": "{n} filas eliminadas.",
- "Gravado no app que está rodando.": "Guardado en la app que se está ejecutando."
+ "Gravado no app que está rodando.": "Guardado en la app que se está ejecutando.",
+ "Procurando arquivos…": "Buscando archivos…",
+ "Procurando arquivos… {n}": "Buscando archivos… {n}",
+ "{n} de {total} arquivos": "{n} de {total} archivos",
+ "Abertura cancelada.": "Apertura cancelada.",
+ "Não deu para ler a pasta: {erro}": "No se pudo leer la carpeta: {erro}"
 }
