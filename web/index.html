@@ -1618,6 +1618,8 @@
     /* celular: con letra menor de 16 px el navegador hace zoom al tocar una caja de texto; con 16 px ya no */
     @media (pointer: coarse) {
       input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, .CodeMirror textarea { font-size: 16px !important; }
+      /* en el móvil CodeMirror escribe en un bloque editable (no en el textarea): también 16 px para que no haga zoom */
+      .CodeMirror, .CodeMirror-code, .CodeMirror pre.CodeMirror-line { font-size: 16px !important; }
     }
   </style>
 </head>
