@@ -4321,6 +4321,9 @@ json.dumps(_resultado)
         const puente = puenteArchivosPrevia(e, ruta), cabeza = html.match(/<head\b[^>]*>/i);
         const doctype = !cabeza && html.match(/^\s*<!doctype[^>]*>/i);
         html = cabeza ? html.replace(cabeza[0], cabeza[0] + puente) : doctype ? doctype[0] + puente + html.slice(doctype[0].length) : puente + html;
+        // en el móvil, las cajas del proyecto con letra menor de 16 px hacen que el navegador haga zoom al tocarlas;
+        // solo en la vista previa (los archivos del proyecto no cambian)
+        html += "<style>@media (pointer: coarse) { input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable] { font-size: 16px !important; } }</style>";
         return conImagenes(html);
       }
       function ejecutarJsAislado(iframe, codigo, salidaEl) {
