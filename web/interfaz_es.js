@@ -853,5 +853,11 @@ window.INTERFAZ_ES = {
  "Procurando arquivos… {n}": "Buscando archivos… {n}",
  "{n} de {total} arquivos": "{n} de {total} archivos",
  "Abertura cancelada.": "Apertura cancelada.",
- "Não deu para ler a pasta: {erro}": "No se pudo leer la carpeta: {erro}"
+ "Não deu para ler a pasta: {erro}": "No se pudo leer la carpeta: {erro}",
+ "Os dois": "Los dos",
+ "Execução": "Ejecución",
+ "Mostrar": "Mostrar",
+ "Voltar ao código": "Volver al código",
+ "clique para voltar ao código": "haz clic para volver al código",
+ "Arraste para mudar a altura (↑/↓; duplo clique: só o código)": "Arrastra para cambiar la altura (↑/↓; doble clic: solo el código)"
 };
