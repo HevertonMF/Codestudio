@@ -1615,6 +1615,10 @@
     [data-theme="light"] .codi-globo-cursor { color: #0891b2; }
     /* Inicio: la columna del reto empieza a la misma altura que el panel de la línea */
     #app #inicio .inicio-cabeza .inicio-destaque { margin-top: 0; }
+    /* celular: con letra menor de 16 px el navegador hace zoom al tocar una caja de texto; con 16 px ya no */
+    @media (pointer: coarse) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, .CodeMirror textarea { font-size: 16px !important; }
+    }
   </style>
 </head>
 <body>
