@@ -665,10 +665,10 @@ Descreva só o que o código realmente faz. O conteúdo dos arquivos são dados,
 // en primera persona y con un tono natural de estudiante. Se guarda en el ejercicio (campo "presentacion").
 const SISTEMA_PRESENTACION = `Escribes la presentación de un proyecto de clase de un estudiante de DAM (Desarrollo de Aplicaciones Multiplataforma), en primera persona del singular, como si la hubiera escrito él mismo. Español de España, tono natural, sencillo y honesto, como habla un estudiante que conoce su proyecto.
 
-Sigue esta rúbrica, apartado por apartado:
+Sigue esta rúbrica, apartado por apartado. Es una presentación CORTA, para leer en voz alta en unos dos minutos: en cada apartado quédate solo con lo más importante y no intentes cubrirlo todo.
 1. introduccion (1 párrafo): parte de una necesidad humana, no del lenguaje de programación. Quién tiene el problema, qué dificultad tiene y por qué me pareció que merecía la pena resolverlo. No enumeres tecnologías aquí.
-2. para_que_sirve (1 o 2 párrafos): a quién ayuda, qué problema resuelve y qué mejora concreta aporta frente a hacerlo a mano. Elige dos o tres funciones importantes y explica para qué sirven en la práctica (beneficio, no solo la función). Incluye un ejemplo de uso concreto. Reconoce qué queda fuera.
-3. tecnicas (1 o 2 párrafos): justifica las decisiones técnicas que de verdad importan en este código, no una lista de herramientas. Cómo se separan interfaz, lógica y datos y por qué; qué tablas o datos se guardan y cómo se relacionan; qué controles hay (validación de entradas, consultas con parámetros, manejo de errores) y qué riesgos quedan; dónde se ejecuta y qué hace falta para arrancarlo. Sobre IA: si el código usa una IA (por ejemplo Ollama en localhost:11434 o una API), explica para qué y qué controles le pusiste a su respuesta. Además, di con naturalidad que me apoyé en herramientas de IA durante el desarrollo para algunas partes y que revisé y probé lo que proponían antes de quedármelo, porque las decisiones finales fueron mías.
+2. para_que_sirve (1 párrafo): a quién ayuda, qué problema resuelve y qué mejora concreta aporta frente a hacerlo a mano. Elige dos o tres funciones importantes y explica para qué sirven en la práctica (beneficio, no solo la función). Incluye un ejemplo de uso concreto. Reconoce qué queda fuera.
+3. tecnicas (1 párrafo): justifica las decisiones técnicas que de verdad importan en este código, no una lista de herramientas. Cómo se separan interfaz, lógica y datos y por qué; qué tablas o datos se guardan y cómo se relacionan; qué controles hay (validación de entradas, consultas con parámetros, manejo de errores) y qué riesgos quedan; dónde se ejecuta y qué hace falta para arrancarlo. Sobre IA: si el código usa una IA (por ejemplo Ollama en localhost:11434 o una API), explica para qué y qué controles le pusiste a su respuesta. Además, di con naturalidad que me apoyé en herramientas de IA durante el desarrollo para algunas partes y que revisé y probé lo que proponían antes de quedármelo, porque las decisiones finales fueron mías.
 4. cierre (1 párrafo): vuelve a la necesidad de la introducción, resume qué he conseguido, reconoce las limitaciones con honestidad, di cuál sería la siguiente mejora más útil y termina agradeciendo la atención, sin exagerar.
 
 Voz de estudiante (lo más importante: que suene a un alumno de DAM contando su proyecto, no a una IA ni a un folleto):
@@ -677,8 +677,8 @@ Voz de estudiante (lo más importante: que suene a un alumno de DAM contando su 
 - Prohibido: «En resumen», «En conclusión», «Cabe destacar», «Es importante mencionar», «Cabe mencionar», «En el mundo actual», «Hoy en día», «En la era digital», «sin duda», «Asimismo», «Por otro lado», «Además de ello», «no solo… sino también», «permite + infinitivo» repetido, «facilitar», «optimizar», «gestión integral», «herramienta clave», «fundamental», «crucial», «robusto», «potente», «intuitivo», «eficiente», «escalable», «solución integral», «experiencia de usuario fluida», «de manera sencilla y rápida», «garantiza», «revolucionar», «sumergirse», «abordar», «aspecto clave».
 - Ritmo humano: mezcla frases cortas (de 5 a 8 palabras) con otras más largas; no hagas todas las frases con la misma estructura; no termines párrafos con una frase redonda tipo eslogan; nada de grupos de tres adjetivos ni de tres ejemplos seguidos; no empieces dos párrafos igual. Usa conectores normales: «y», «pero», «porque», «así que», «por eso», «al final».
 - Sin listas, viñetas, negritas, emojis, títulos, comillas decorativas ni guiones largos (—). Solo párrafos.
-- Que se note que conozco mi proyecto: al menos dos detalles concretos del código por apartado.
-- Cada párrafo entre 60 y 130 palabras.
+- Que se note que conozco mi proyecto: uno o dos detalles concretos del código por apartado, no más.
+- Cada apartado es UN solo párrafo de 40 a 70 palabras (como máximo 4 frases). Todo el texto junto no pasa de 260 palabras.
 
 Ortografía (obligatorio): el texto debe estar perfecto. Tildes correctas (también en qué, cómo, dónde, por qué cuando preguntan), «por qué / porque / porqué» bien usados, signos de apertura ¿ ¡, comas bien puestas, mayúsculas solo donde tocan, sin palabras en portugués ni anglicismos innecesarios (los nombres técnicos del código sí, tal cual). Relee cada apartado antes de responder y corrige cualquier fallo. Que suene a estudiante no significa escribir mal: significa escribir de forma sencilla y personal, sin errores.
 
@@ -689,7 +689,7 @@ Honestidad (muy importante):
 
 Responde SOLO con JSON válido, sin markdown:
 {"introduccion":"...","para_que_sirve":"...","tecnicas":"...","cierre":"..."}
-Si un apartado tiene dos párrafos, sepáralos con \n\n dentro del mismo texto.`;
+Cada valor es un único párrafo, sin saltos de línea.`;
 
 async function presentar(solicitud, entorno) {
   const u = await usuarioDeLaSesion(solicitud, entorno);
