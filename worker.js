@@ -424,7 +424,9 @@ function normalizarEjercicio(e) {
       // archivos binarios (bases .db, imágenes) van en base64
       ...(a.binario === true ? { binario: true, mime: txt(a.mime, 60) } : {}),
       // fotos y vídeos grandes: el contenido está en la tabla medios y aquí solo va su id
-      ...(a.binario === true && typeof a.medio === "string" && ID_MEDIO.test(a.medio) ? { medio: a.medio, contenido: "", tamano: Math.max(0, Number(a.tamano) || 0) } : {}) }));
+      ...(a.binario === true && typeof a.medio === "string" && ID_MEDIO.test(a.medio) ? { medio: a.medio, contenido: "", tamano: Math.max(0, Number(a.tamano) || 0) } : {}),
+      // archivos grandes (código, bases, lo que sea): el contenido va en pedazos en la tabla medios y el editor lo baja al abrir
+      ...(typeof a.aparte === "string" && ID_MEDIO.test(a.aparte) ? { aparte: a.aparte, contenido: "", tamano: Math.max(0, Number(a.tamano) || 0) } : {}) }));
   const lista = v => (Array.isArray(v) ? v : []).map(x => txt(x, 40).toLowerCase().trim()).filter(Boolean).slice(0, 20);
   return { ...e, titulo, archivos, lenguajes: lista(e.lenguajes), etiquetas: lista(e.etiquetas) };
 }
@@ -514,11 +516,11 @@ async function ejercicios(solicitud, entorno) {
 // ---------------------------------------------------------------------------
 const ID_MEDIO = /^[A-Za-z0-9_-]{32}$/;
 const PARTE_MEDIO = 1_000_000;            // bytes por fila (D1 admite filas de hasta 2 MB)
-const MAX_MEDIO = 50_000_000;             // un vídeo de hasta 50 MB
+const MAX_MEDIO = 150_000_000;            // un archivo de hasta 150 MB (vídeos y archivos grandes de los proyectos)
 const MAX_MEDIOS_USUARIO = 300_000_000;   // todo lo que sube un usuario (D1 gratis: 5 GB para todo el sitio)
-const MIME_MEDIO = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|ogg|wav|x-wav|webm|mp4|aac))$/;
+const MIME_MEDIO = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|ogg|wav|x-wav|webm|mp4|aac)|application\/octet-stream)$/;   // octet-stream: archivos grandes de los proyectos (se sirven como descarga, sin interpretar)
 
-const mediosDe = e => (Array.isArray(e && e.archivos) ? e.archivos : []).map(a => a && a.medio).filter(x => typeof x === "string" && ID_MEDIO.test(x));
+const mediosDe = e => (Array.isArray(e && e.archivos) ? e.archivos : []).flatMap(a => a ? [a.medio, a.aparte] : []).filter(x => typeof x === "string" && ID_MEDIO.test(x));
 
 async function borrarMedio(entorno, id) {
   await entorno.DB.batch([
@@ -529,7 +531,7 @@ async function borrarMedio(entorno, id) {
 // borra los que ya no aparecen en ningún proyecto del usuario (un archivo copiado a otro proyecto sigue vivo)
 async function borrarMediosSinUso(entorno, u, ids) {
   for (const id of [...new Set(ids)].slice(0, 50)) {
-    const usado = await entorno.DB.prepare("SELECT 1 FROM ejercicios WHERE usuario_id = ? AND instr(datos, ?) > 0 LIMIT 1").bind(u.id, `"medio":"${id}"`).first();
+    const usado = await entorno.DB.prepare("SELECT 1 FROM ejercicios WHERE usuario_id = ? AND (instr(datos, ?) > 0 OR instr(datos, ?) > 0) LIMIT 1").bind(u.id, `"medio":"${id}"`, `"aparte":"${id}"`).first();
     if (!usado) await borrarMedioDe(entorno, u, id);
   }
 }

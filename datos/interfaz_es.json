@@ -862,5 +862,12 @@
  "Arraste para mudar a altura (↑/↓; duplo clique: só o código)": "Arrastra para cambiar la altura (↑/↓; doble clic: solo el código)",
  "Só o app na tela inteira (Esc sai)": "Solo la app a pantalla completa (Esc sale)",
  "Voltar ao editor (Esc)": "Volver al editor (Esc)",
- "Terminal na tela inteira (Esc sai)": "Terminal a pantalla completa (Esc sale)"
+ "Terminal na tela inteira (Esc sai)": "Terminal a pantalla completa (Esc sale)",
+ "Baixando arquivos grandes… {n} de {total}": "Descargando archivos grandes… {n} de {total}",
+ "você chegou ao limite de 300 MB de vídeos, fotos e arquivos grandes.": "llegaste al límite de 300 MB de vídeos, fotos y archivos grandes.",
+ "passa de 150 MB.": "supera los 150 MB.",
+ "Grande demais para salvar (máx. 150 MB por projeto).": "Demasiado grande para guardar (máx. 150 MB por proyecto).",
+ "Não deu para baixar os arquivos grandes do projeto. Tente de novo.": "No se pudieron descargar los archivos grandes del proyecto. Inténtalo de nuevo.",
+ "Não foi possível salvar: {erro}": "No se pudo guardar: {erro}",
+ "\"{nome}\" passa de 150 MB e não foi enviado.": "\"{nome}\" supera los 150 MB y no se envió."
 }

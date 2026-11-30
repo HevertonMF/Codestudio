@@ -4200,7 +4200,8 @@ json.dumps(_resultado)
       function errorApi(e) {
         if (e.status === 401) return t("Sua sessão expirou. Entre de novo.");
         if ((e.status === 404 || e.status === 405 || e.status === 501) && !e.error) return t("Os projetos só funcionam na versão publicada (Cloudflare).");
-        if (e.error === "grande") return t("Grande demais para salvar (máx. 1,8 MB).");
+        if (e.error === "grande" || e.error === "grande_proyecto") return t("Grande demais para salvar (máx. 150 MB por projeto).");
+        if (e.error === "aparte") return t("Não deu para baixar os arquivos grandes do projeto. Tente de novo.");
         if (e.error === "cuota") return t("Sua biblioteca chegou ao limite de 25 MB.");
         if (e.error === "muchos") return t("Limite de 500 projetos atingido.");
         if (e.error === "limite" || e.error === "limite_groq") return t("Muitas mensagens seguidas. Espere um minuto e tente de novo.");
@@ -4421,7 +4422,7 @@ json.dumps(_resultado)
       const esImagen = a => a.binario && MIME_IMAGEN.has(a.mime);
       // fotos grandes, vídeos y audios: el servidor los guarda aparte (en pedazos) y el proyecto solo tiene su id
       const MIME_MEDIO = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|ogg|wav|x-wav|webm|mp4|aac))$/;
-      const MAX_MEDIO = 50_000_000;
+      const MAX_MEDIO = 150_000_000;
       const urlMedio = a => location.origin + "/api/medios/" + a.medio;
       const srcBinario = a => a.medio ? urlMedio(a) : `data:${a.mime};base64,${a.contenido}`;
       function medioDeRutaIde(est, ruta) {   // "/static/video.mp4" del servidor Flask -> el archivo del proyecto
@@ -4441,7 +4442,7 @@ json.dumps(_resultado)
       // Usa a File System Access API (Chrome/Edge; no Brave hay que activarla en brave://flags/#file-system-access-api).
       const PUEDE_DISCO = "showDirectoryPicker" in window;
       const IGNORAR_CARPETAS = /^(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)$/;
-      const MAX_ARCHIVOS_LOCAL = 4000, MAX_TEXTO_LOCAL = 5_000_000, MAX_BINARIO_LOCAL = 50_000_000, MAX_TOTAL_LOCAL = 250_000_000;
+      const MAX_ARCHIVOS_LOCAL = 4000, MAX_TEXTO_LOCAL = 5_000_000, MAX_BINARIO_LOCAL = 150_000_000, MAX_TOTAL_LOCAL = 400_000_000;
       let espacioLocal = null;   // { e, dir, enDisco: Set, fechas: Map, omitidos }
 
       // carpetas recientes: los "handles" se guardan en IndexedDB (localStorage no puede guardarlos)
@@ -5033,17 +5034,18 @@ json.dumps(_resultado)
         // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
         const enviados = new Set(est.sucios);
-        const archivos = JSON.parse(JSON.stringify(est.archivos));
-        const nuevo = { ...est.ej, archivos };
-        if (JSON.stringify(nuevo).length > 1_800_000) { estadoIde(t("Grande demais para salvar (máx. 1,8 MB).")); return; }
         est.guardando = true; estadoIde(t("Salvando…"));
         try {
+          const archivos = await apartarGrandes(est.archivos, est.archivos, est);   // los grandes van aparte, en pedazos
+          const nuevo = { ...est.ej, archivos };
+          if (JSON.stringify(nuevo).length > 1_800_000) throw Object.assign(new Error("grande"), { error: "grande" });
+          if (ide === est) estadoIde(t("Salvando…"));
           await api("/api/ejercicios/" + est.ej.id, { method: "PUT", body: JSON.stringify(nuevo) });
-          est.ej.archivos = archivos; est.ej.archivo_principal = nuevo.archivo_principal; ejLista = null;
+          est.ej.archivos = est.archivos.map(a => ({ ...a })); est.ej.archivo_principal = nuevo.archivo_principal; ejLista = null;
           programarPresentacion(est.ej.id);
           for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo")); }
-        } catch (err) { if (ide === est) estadoIde(errorApi(err)); }
+        } catch (err) { if (ide === est) estadoIde(err.error === "cuota" || err.error === "tipo" ? t("Não foi possível salvar: {erro}", { erro: errorApiMedio(err) }) : errorApi(err)); }
         finally { est.guardando = false; }
       }
       // pide un texto con una ventana de la propia página: el prompt() del navegador saca de la pantalla completa
@@ -5250,8 +5252,8 @@ json.dumps(_resultado)
           const mime = MIME_POR_EXT[ext(relativa)] || f.type || "";
           const comoMedio = !est.ej.local && /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime));   // vídeos, audios y fotos grandes van aparte
           if (comoMedio && !MIME_MEDIO.test(mime)) { aviso = t("\"{nome}\": esse formato não é aceito (use mp4, webm, mp3, png, jpg, gif ou webp).", { nome: relativa }); continue; }
-          if (comoMedio && f.size > MAX_MEDIO) { aviso = t("\"{nome}\" passa de 50 MB e não foi enviado.", { nome: relativa }); continue; }
-          if (!comoMedio && f.size > (est.ej.local ? MAX_BINARIO_LOCAL : 400_000)) { aviso = t("\"{nome}\" passa de 400 KB e não foi enviado.", { nome: relativa }); continue; }
+          if (comoMedio && f.size > MAX_MEDIO) { aviso = t("\"{nome}\" passa de 150 MB e não foi enviado.", { nome: relativa }); continue; }
+          if (!comoMedio && f.size > (est.ej.local ? MAX_BINARIO_LOCAL : MAX_PROYECTO)) { aviso = t("\"{nome}\" passa de 150 MB e não foi enviado.", { nome: relativa }); continue; }
           const base = (carpeta ? carpeta + "/" : "") + relativa;
           if (!rutaValida(base)) { aviso = t("Nome inválido ou já existe."); continue; }
           let ruta = base, n = 2;
@@ -5303,9 +5305,62 @@ json.dumps(_resultado)
           return ini.id;
         } catch (err) { fetch(`/api/medios/${ini.id}`, { method: "DELETE" }).catch(() => {}); throw err; }
       }
+      // ---- Archivos grandes de los proyectos (hasta 150 MB por proyecto) ----
+      // Un proyecto se guarda en una sola fila de la base (máx. 2 MB). Al guardar, los archivos más grandes van aparte,
+      // en pedazos (como los vídeos), y en el proyecto queda solo su id ("aparte"); al abrir, el editor los baja solo.
+      const MAX_PROYECTO = 150_000_000, TOPE_EN_LINEA = 1_400_000;
+      function base64ABlob(b64) {   // por trozos: un archivo de 150 MB no cabe en un solo atob
+        const partes = [], paso = 4 * 1024 * 1024;
+        for (let i = 0; i < b64.length; i += paso) {
+          const bin = atob(b64.slice(i, i + paso)), bytes = new Uint8Array(bin.length);
+          for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+          partes.push(bytes);
+        }
+        return new Blob(partes, { type: "application/octet-stream" });
+      }
+      const blobABase64 = blob => new Promise((ok, falla) => { const r = new FileReader(); r.onload = () => ok(String(r.result).slice(String(r.result).indexOf(",") + 1)); r.onerror = () => falla(r.error); r.readAsDataURL(blob); });
+      // archivos: lo que se va a enviar; previos: los mismos archivos ya abiertos (recuerdan qué se subió, para no repetir)
+      async function apartarGrandes(archivos, previos, est) {
+        const porRuta = new Map(comoLista(previos).map(o => [o.ruta, o]));
+        const copia = comoLista(archivos).map(({ aparteContenido, aparteTamano, ...resto }) => ({ ...resto, contenido: String(resto.contenido ?? "") }));
+        const total = copia.reduce((suma, a) => suma + (a.medio ? 0 : a.binario ? a.contenido.length * 3 / 4 : a.contenido.length), 0);
+        if (total > MAX_PROYECTO) throw Object.assign(new Error("grande"), { error: "grande_proyecto" });
+        const fuente = (a, i) => porRuta.get(a.ruta) || comoLista(archivos)[i];
+        copia.forEach((a, i) => {   // lo que ya estaba aparte y no cambió: solo la referencia, sin volver a subirlo
+          const o = fuente(a, i);
+          if (!a.medio && o && o.aparte && a.contenido && a.contenido === o.aparteContenido) { a.aparte = o.aparte; a.tamano = o.aparteTamano; a.contenido = ""; }
+          else if (a.contenido) delete a.aparte;
+        });
+        let enLinea = copia.reduce((suma, a) => suma + a.contenido.length + a.ruta.length + 150, 0);
+        while (enLinea > TOPE_EN_LINEA) {   // del más grande al más chico, hasta que el resto quepa en la fila
+          let i = -1;
+          copia.forEach((a, j) => { if (!a.medio && !a.aparte && a.contenido.length > 20_000 && (i < 0 || a.contenido.length > copia[i].contenido.length)) i = j; });
+          if (i < 0) break;
+          const a = copia[i], o = fuente(a, i), contenido = a.contenido;
+          const blob = a.binario ? base64ABlob(contenido) : new Blob([contenido], { type: "application/octet-stream" });
+          const id = await subirMedioIde(blob, "application/octet-stream", a.ruta, est);
+          if (o) { o.aparte = id; o.aparteContenido = contenido; o.aparteTamano = blob.size; }
+          enLinea -= contenido.length;
+          a.aparte = id; a.tamano = blob.size; a.contenido = "";
+        }
+        return copia;
+      }
+      // baja el contenido de los archivos que están aparte (al abrir un proyecto); avisar(texto) muestra el avance
+      async function completarAparte(e, avisar) {
+        const faltan = comoLista(e && e.archivos).filter(a => a && a.aparte && !a.contenido);
+        let n = 0;
+        for (const a of faltan) {
+          if (avisar) avisar(t("Baixando arquivos grandes… {n} de {total}", { n: ++n, total: faltan.length }));
+          const r = await fetch("/api/medios/" + a.aparte);
+          if (!r.ok) throw Object.assign(new Error("aparte"), { status: r.status, error: "aparte" });
+          a.contenido = a.binario ? await blobABase64(await r.blob()) : await r.text();
+          a.aparteContenido = a.contenido; a.aparteTamano = a.tamano;
+        }
+        return e;
+      }
       function errorApiMedio(e) {
-        if (e.error === "cuota") return t("você chegou ao limite de 300 MB de vídeos e fotos.");
-        if (e.error === "grande") return t("passa de 50 MB.");
+        if (e.error === "cuota") return t("você chegou ao limite de 300 MB de vídeos, fotos e arquivos grandes.");
+        if (e.error === "grande") return t("passa de 150 MB.");
         if (e.error === "tipo") return t("esse formato não é aceito.");
         if (e.status === 401) return t("entre na sua conta para enviar vídeos e fotos grandes.");
         return errorApi(e);
@@ -6081,7 +6136,7 @@ json.dumps(_resultado)
       async function ejercicioCompletoIde(x) {
         const c = ejerciciosCache.get(x.id);
         if (c && c.actualizado === x.actualizado_en) return c.ej;
-        const e = await api("/api/ejercicios/" + x.id);
+        const e = await completarAparte(await api("/api/ejercicios/" + x.id));
         ejerciciosCache.set(x.id, { actualizado: x.actualizado_en, ej: e });
         if (ejerciciosCache.size > 40) ejerciciosCache.delete(ejerciciosCache.keys().next().value);
         return e;
@@ -7680,7 +7735,7 @@ json.dumps(_resultado)
         const anfitrion = $("#ejercicios");
         anfitrion.innerHTML = `<p class="muted">${t("Carregando…")}</p>`;
         let e;
-        try { e = await api("/api/ejercicios/" + id); }
+        try { e = await completarAparte(await api("/api/ejercicios/" + id), texto => { if (ejSel === id) anfitrion.innerHTML = `<p class="muted">${escaparHtml(texto)}</p>`; }); }
         catch (err) { anfitrion.innerHTML = `<button class="btn ghost" id="ejVolver">${t("← Voltar aos projetos")}</button><p class="aviso-error">${errorApi(err)}</p>`; $("#ejVolver").onclick = () => { ejSel = null; mostrarEjercicios(); }; return; }
         if (ejSel !== id) return;
         marcarEstacionesVisitadas(e);
@@ -7760,7 +7815,7 @@ json.dumps(_resultado)
         relojesPresentacion.set(id, setTimeout(async () => {
           relojesPresentacion.delete(id);
           if (!cuenta) return;
-          let e; try { e = await api("/api/ejercicios/" + id); } catch (_) { return; }
+          let e; try { e = await completarAparte(await api("/api/ejercicios/" + id)); } catch (_) { return; }
           if (!presentacionAlDia(e)) generarPresentacion(e);
         }, espera));
       }
@@ -7984,6 +8039,7 @@ json.dumps(_resultado)
           d.archivo_principal = d.ejecutar.archivo || d.archivo_principal;
           boton.disabled = true;
           try {
+            d.archivos = await apartarGrandes(d.archivos, e ? e.archivos : [], null);
             const r = e ? await api("/api/ejercicios/" + e.id, { method: "PUT", body: JSON.stringify(d) }) : await api("/api/ejercicios", { method: "POST", body: JSON.stringify(d) });
             ejLista = null; ejSel = r.id; ejPestana = "explicacion"; mostrarEjercicios(); scrollTo(0, 0);
           } catch (x) { err.textContent = errorApi(x); boton.disabled = false; }
@@ -8014,6 +8070,7 @@ json.dumps(_resultado)
           const { id, creado_en, actualizado_en, ...datos } = elementos[i] || {};
           const idExistente = datos.slug && existentes.get(datos.slug);
           try {
+            datos.archivos = await apartarGrandes(datos.archivos, [], null);
             if (idExistente) { await api("/api/ejercicios/" + idExistente, { method: "PUT", body: JSON.stringify(datos) }); actualizados++; }
             else await api("/api/ejercicios", { method: "POST", body: JSON.stringify(datos) });
             ok++;
@@ -8027,6 +8084,7 @@ json.dumps(_resultado)
         const st = $("#ejStatus"); st.textContent = t("Carregando…");
         try {
           const r = await api("/api/ejercicios?completo=1");
+          for (const e of comoLista(r.ejercicios)) await completarAparte(e, texto => { st.textContent = texto; });
           descargar("meus-projetos.json", JSON.stringify({ version: 1, exportado_en: new Date().toISOString(), ejercicios: r.ejercicios }, null, 1), "application/json");
           st.textContent = t("{n} projetos exportados.", { n: r.ejercicios.length });
         } catch (e) { st.textContent = errorApi(e); }
