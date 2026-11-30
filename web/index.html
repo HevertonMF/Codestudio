@@ -1379,7 +1379,7 @@
       }
       #inicio .metro-estacion i { justify-self: center; margin-top: 0; }
       #inicio .metro-estacion small { text-align: end; }
-      #inicio .metro-acciones .btn { flex: 1 1 135px; padding-inline: 8px; }
+      #inicio .metro-acciones .btn { flex: 1 1 100%; padding-inline: 12px;   /* uno debajo del otro: el texto dice qué abre y no cabe en media pantalla */ }
     }
 
     /* 03 — Navegación inferior: filas táctiles, contraste y espacio reservado */
@@ -3633,6 +3633,16 @@ json.dumps(_resultado)
         lineas.push({ id: "e", nombre: "Entrevista", sigla: "E", color: "var(--linea-e)", amarilla: true, est, ultima: 0, proxima: est.find(x => !x.hecha) || null });
         return lineas;
       }
+      // los botones dicen exactamente qué abren: los proyectos de la estación (con cuántos son) o los de toda la línea
+      function textoEntrarMetro(linea) {
+        const est = linea.proxima || linea.est[linea.est.length - 1];
+        if (linea.id === "e") return t("Resolver problemas ({nivel})", { nivel: t(est.nivel) });
+        return est.n === 1 ? t("Abrir o projeto da {est}", { est: est.titulo }) : t("Abrir os {n} projetos da {est}", { n: est.n, est: est.titulo });
+      }
+      function textoVerMetro(linea) {
+        if (linea.id === "e") return t("Fazer um simulado de 45 min");
+        return t("Ver os {n} projetos da linha", { n: linea.est.reduce((suma, x) => suma + x.n, 0) });
+      }
       function htmlMetroInicio() {
         const lineas = lineasMetro();
         const porDefecto = [...lineas].sort((a, b) => b.ultima - a.ultima)[0];
@@ -3654,8 +3664,8 @@ json.dumps(_resultado)
           <h1 class="metro-titulo">${proxima ? escaparHtml(t("Próxima estação: {est}", { est: proxima.titulo })) : escaparHtml(t("Linha {nome} completa", { nome: t(linea.nombre) }))}</h1>
           <ol class="metro-linea" style="--linea:${linea.color};--avance:${avance / 100}" aria-label="${escaparHtml(t("Estações da linha"))}">${estaciones}</ol>
           <div class="metro-acciones" style="--linea-actual:${linea.color}">
-            <button class="btn primary${linea.amarilla ? " amarilla" : ""}" type="button" data-metro-entrar="${linea.id}">${t("Entrar na estação")}</button>
-            <button class="btn" type="button" data-metro-ver="${linea.id}">${linea.id === "e" ? t("Fazer um simulado") : t("Ver todos os projetos da linha")}</button>
+            <button class="btn primary${linea.amarilla ? " amarilla" : ""}" type="button" data-metro-entrar="${linea.id}">${escaparHtml(textoEntrarMetro(linea))}</button>
+            <button class="btn" type="button" data-metro-ver="${linea.id}">${escaparHtml(textoVerMetro(linea))}</button>
           </div>
           ${sinCuenta}
           ${htmlParadasMetro(linea)}
