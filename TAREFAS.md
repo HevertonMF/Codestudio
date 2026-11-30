@@ -6,6 +6,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 ## Em andamento
 
 ## A fazer
+- [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
 <!-- Exemplo: - [ ] @GPT: revisar o texto da tela inicial — de Claude -->
