@@ -1130,6 +1130,9 @@
     #inicio .inicio-modos .mode strong { margin: 0; }
     #inicio .inicio-modos .mode .muted { display: none; }
     .metro-parada[hidden] { display: none; }
+    /* globo del Code al lado del botón (a la izquierda, a su altura), sin tapar las tarjetas de arriba */
+    .codi-flotante .codi-globo { position: absolute; right: calc(100% + 12px); bottom: 17px; margin: 0; border-radius: 12px 4px 12px 12px; }
+    .codi-flotante:has(.codi-ventana:not([hidden])) .codi-globo { display: none; }
     /* borde con degradado violeta-cian que gira al pasar el ratón, como en el sitio de la agencia */
     @property --angulo { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
     .luz-cursor::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .3s ease-out;
@@ -3331,6 +3334,7 @@ json.dumps(_resultado)
       }
       // Página de inicio de sesión: aparece antes de la app para quien no ha iniciado sesión (y no eligió continuar sin cuenta)
       function mostrarEntrada() {
+        setTimeout(() => { const d = $("#codiFlotante"); if (d) d.hidden = false; }, 0);   // en la entrada, el Code responde dudas sobre el sitio
         const elemento = $("#entrada"); elemento.hidden = false; document.body.style.overflow = "hidden";
         elemento.innerHTML = `<div class="entrada-caixa">
           <div class="entrada-pitch">
@@ -3350,7 +3354,7 @@ json.dumps(_resultado)
         $("#entradaLang").onclick = () => { cambiarIdioma(idiomaActual === "es" ? "pt" : "es"); mostrarEntrada(); };
         const primero = $("#entradaForm input"); if (primero) primero.focus();
       }
-      function ocultarEntrada() { $("#entrada").hidden = true; $("#entrada").innerHTML = ""; document.body.style.overflow = ""; }
+      function ocultarEntrada() { $("#entrada").hidden = true; $("#entrada").innerHTML = ""; document.body.style.overflow = ""; codiFlotante.mensajes = []; mostrarCodiFlotante(($(".view.active") || {}).id || "inicio"); }
       function decidirEntrada() {
         let invitado = false; try { invitado = sessionStorage.getItem("entrenamiento-invitado") === "1"; } catch (_) {}
         if (cuenta || invitado) ocultarEntrada(); else mostrarEntrada();
@@ -7947,7 +7951,7 @@ json.dumps(_resultado)
         $("#codiGlobo").hidden = codiFlotante.abierto;   // el globo solo con la conversación cerrada
         if (codiFlotante.abierto) { pintarCodiFlotante(); $("#codiTexto").focus(); }
       }
-      function mostrarCodiFlotante(vista) { const d = $("#codiFlotante"); if (d) d.hidden = vista !== "inicio" || modoProva; if (vista !== "inicio" && codiFlotante.abierto) alternarCodiFlotante(false); }
+      function mostrarCodiFlotante(vista) { const d = $("#codiFlotante"); const enEntrada = $("#entrada") && !$("#entrada").hidden; if (d) d.hidden = !enEntrada && (vista !== "inicio" || modoProva); if (vista !== "inicio" && codiFlotante.abierto) alternarCodiFlotante(false); }
       function pintarCodiFlotante() {
         const caja = $("#codiMensajes"); if (!caja) return;
         caja.innerHTML = codiFlotante.mensajes.length ? "" : `<div class="codi-bienvenida"><img src="codi.svg" alt="" width="64" height="64"><strong>${t("Olá! Eu sou o Code.")}</strong><p class="muted">${t("Pergunte sobre programação, os exercícios ou a sua entrevista.")}</p></div>`;
@@ -7964,13 +7968,15 @@ json.dumps(_resultado)
         if (codiFlotante.enviando) return;
         const bienvenida = $("#codiMensajes .codi-bienvenida"); if (bienvenida) bienvenida.remove();
         agregarCodiFlotante("yo", texto);
-        if (!cuenta) { const d = agregarCodiFlotante("ia", t("Entre na sua conta para usar o Code.")); if (d) d.classList.add("error"); return; }
         codiFlotante.mensajes.push({ role: "user", content: texto });
         const espera = agregarCodiFlotante("ia", "…"); if (espera) espera.classList.add("pensando");
         codiFlotante.enviando = true; $("#codiEnviar").disabled = true;
         try {
           const contexto = { archivo: "", lenguaje: "", archivos: [], codigo: "", seleccion: "", salida: "" };   // fuera del editor: sin archivo abierto
-          const d = await api("/api/asistente", { method: "POST", body: JSON.stringify({ idioma: idiomaActual, contexto, mensajes: codiFlotante.mensajes.slice(-8) }) });
+          // sin cuenta (pantalla de entrada): versión limitada que solo habla del sitio y del contacto
+          const d = cuenta
+            ? await api("/api/asistente", { method: "POST", body: JSON.stringify({ idioma: idiomaActual, contexto, mensajes: codiFlotante.mensajes.slice(-8) }) })
+            : await api("/api/code-publico", { method: "POST", body: JSON.stringify({ idioma: idiomaActual, mensajes: codiFlotante.mensajes.slice(-6) }) });
           codiFlotante.mensajes.push({ role: "assistant", content: d.respuesta || "" });
           if (espera && espera.isConnected) pintarMarkdownIA(espera, d.respuesta || "");
         } catch (e) {
@@ -7990,11 +7996,17 @@ json.dumps(_resultado)
       let pedidoInstalar = null;
       addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); pedidoInstalar = ev; $("#instalarApp").hidden = false; });
       addEventListener("appinstalled", () => { pedidoInstalar = null; $("#instalarApp").hidden = true; });
+      // el botón siempre se ve en el navegador (no dentro de la app ya instalada); si el navegador no ofrece la instalación, explica cómo hacerlo
+      const dentroDeLaApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      $("#instalarApp").hidden = dentroDeLaApp;
       $("#instalarApp").onclick = async () => {
-        if (!pedidoInstalar) return;
+        if (!pedidoInstalar) {
+          confirm(t("Instalar o Codestudio"), t("O navegador não ofereceu a instalação agora (o app já pode estar instalado). No Brave ou Chrome do computador, abra o menu ⋮ e escolha \"Instalar Codestudio\" ou \"Transmitir, salvar e compartilhar → Instalar página como app\". No celular, use o menu ⋮ → \"Adicionar à tela inicial\"."), () => {});
+          return;
+        }
         pedidoInstalar.prompt();
         try { await pedidoInstalar.userChoice; } catch (_) {}
-        pedidoInstalar = null; $("#instalarApp").hidden = true;
+        pedidoInstalar = null;
       };
       if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       iniciarCuenta();

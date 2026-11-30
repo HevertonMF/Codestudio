@@ -828,5 +828,7 @@
  "Quer que eu explique um código?": "¿Te explico un código?",
  "Bora treinar para a entrevista?": "¿Practicamos para la entrevista?",
  "Dúvida de SQL ou Python? Pergunta aqui": "¿Dudas de SQL o Python? Pregunta aquí",
- "Pergunta {n} de 5": "Pregunta {n} de 5"
+ "Pergunta {n} de 5": "Pregunta {n} de 5",
+ "Instalar o Codestudio": "Instalar Codestudio",
+ "O navegador não ofereceu a instalação agora (o app já pode estar instalado). No Brave ou Chrome do computador, abra o menu ⋮ e escolha \"Instalar Codestudio\" ou \"Transmitir, salvar e compartilhar → Instalar página como app\". No celular, use o menu ⋮ → \"Adicionar à tela inicial\".": "El navegador no ha ofrecido la instalación ahora (puede que la app ya esté instalada). En Brave o Chrome del ordenador, abre el menú ⋮ y elige \"Instalar Codestudio\" o \"Enviar, guardar y compartir → Instalar página como app\". En el móvil, usa el menú ⋮ → \"Añadir a pantalla de inicio\"."
 }
