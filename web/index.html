@@ -246,9 +246,12 @@
     .ide-rodape button:hover, .ide-rodape button[aria-pressed="true"], .ide-rodape button[aria-expanded="true"] { background:var(--bg); color:var(--text); }
     .ide-rodape button[hidden] { display:none; }
     /* selector Código | Os dois | Execução */
-    .ide-modos { display:inline-flex; gap:2px; padding:1px; border:1px solid var(--line); border-radius:6px; margin-left:4px; flex:none; }
-    .ide-modos button { padding:0 8px; border-radius:4px; line-height:18px; }
-    .ide-rodape .ide-modos button[aria-pressed="true"], .ide-franja-editor .ide-modos button[aria-pressed="true"] { background:color-mix(in srgb, var(--acento, var(--primary)) 22%, transparent); color:var(--text); }
+    .ide-barra .ide-modos { display:inline-flex; gap:2px; padding:3px; margin-left:auto; border:1px solid var(--line); border-radius:10px; background:var(--bg); flex:none; }
+    .ide-barra .ide-modos button { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px; margin:0; border:0; border-radius:7px; background:transparent; color:var(--muted); font-size:13px; font-weight:600; cursor:pointer; }
+    .ide-barra .ide-modos button:hover { color:var(--text); background:color-mix(in srgb, var(--text) 6%, transparent); }
+    .ide-barra .ide-modos button[aria-pressed="true"] { background:color-mix(in srgb, var(--acento, var(--primary)) 24%, transparent); color:var(--text); }
+    .ide-barra .ide-modos ~ .ide-estado { margin-left:8px; }
+    @media (max-width:850px) { .ide-barra .ide-modos { margin-left:0; width:100%; } .ide-barra .ide-modos button { flex:1; justify-content:center; } }
     /* modo Execução: el editor queda como una franja con el archivo abierto */
     .ide-franja-editor { display:none; align-items:center; gap:8px; padding:2px 6px 2px 2px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); font:11px/1.7 var(--mono); color:var(--muted); }
     .ide.solo-panel .ide-franja-editor { display:flex; }
@@ -256,10 +259,10 @@
     .ide-franja-volver:hover { background:var(--bg); }
     .ide-franja-volver svg { width:14px; height:14px; flex:none; color:var(--muted); }
     .ide-franja-volver span:first-of-type { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .ide-franja-editor .ide-modos button { background:transparent; color:inherit; padding:0 8px; font:inherit; margin:0; border:0; }
-    .ide-franja-editor .ide-modos button:hover { background:var(--bg); color:var(--text); }
     .ide.solo-editor .ide-panel-barra { cursor:pointer; }
-    .ide-rodape .ide-modos { order:-1; margin:0 4px 0 0; }   /* el selector va primero: la barra corta lo que no cabe por la derecha */
+    .ide-nav .ide-tela-app { margin-top:0; min-height:34px; display:inline-flex; align-items:center; gap:6px; flex:none; }
+    .ide-nav .ide-tela-app svg { width:16px; height:16px; }
+    .ide-nav .ide-tela-app[aria-pressed="true"] { background:var(--acento, var(--primary)); border-color:transparent; color:#fff; }
     /* transición al cambiar de modo (solo mientras dura, para no frenar el arrastre del divisor) */
     .ide.animando .ide-editor .CodeMirror, .ide.animando .ide-vista { transition:height .2s ease-out, max-height .2s ease-out; }
     .ide.animando .ide-salida, .ide.animando .ide-problemas { transition:min-height .2s ease-out, max-height .2s ease-out; }
@@ -4772,6 +4775,7 @@ json.dumps(_resultado)
                 </div>
               </div>
               <button class="btn small ghost" id="idePantalla" aria-pressed="false" title="Esc">${ico("pantalla")}${t("Tela cheia")}</button>
+              ${htmlModosIde()}
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
             </div>
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
@@ -4811,7 +4815,6 @@ json.dumps(_resultado)
                   <button id="ideAjuste" aria-pressed="false" title="${t("Quebra de linha")} (Alt+Z)">↩</button>
                   <button id="ideFormatear" title="Shift+Alt+F">${t("Formatar")}</button>
                   <button id="ideAtajos" aria-expanded="false" title="${t("Atalhos do editor")}">⌨</button>
-                  ${htmlModosIde()}
                 </div>
                 <div class="ide-buscar" id="ideBuscar" role="search" hidden>
                   <button class="ide-mini" id="ideBuscarExpandir" aria-expanded="false" aria-label="${t("Mostrar substituir")}" title="${t("Mostrar substituir")} (Ctrl+H)">›</button>
@@ -4839,7 +4842,6 @@ json.dumps(_resultado)
             </div>
             <div class="ide-franja-editor" id="ideFranjaEditor">
               <button class="ide-franja-volver" id="ideFranjaVolver" title="${t("Voltar ao código")} (Ctrl+J)">${ico("codigo")}<span id="ideFranjaArchivo"></span><span class="muted">${t("clique para voltar ao código")}</span></button>
-              ${htmlModosIde()}
             </div>
             <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" title="${t("Arraste para mudar a altura (↑/↓; duplo clique: só o código)")}" aria-label="${t("Arraste para mudar a altura (↑/↓; duplo clique: só o código)")}"></div>
             <div class="ide-panel">
@@ -4854,6 +4856,7 @@ json.dumps(_resultado)
                 <button class="ide-mini" id="ideRecargar" title="${t("Recarregar")}" aria-label="${t("Recarregar")}">⟳</button>
                 <input class="ide-direccion" id="ideDireccion" spellcheck="false" aria-label="${t("Endereço")}">
                 <button class="btn small ghost" id="ideParar">${t("■ Parar servidor")}</button>
+                <button class="btn small ide-tela-app" id="ideTelaApp" aria-pressed="false" title="${t("Só o app na tela inteira (Esc sai)")}">${ico("pantalla")}<span>${t("Tela cheia")}</span></button>
               </div>
               <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" allow="clipboard-write" title="${t("Prévia")}" hidden></iframe>
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
@@ -4914,6 +4917,7 @@ json.dumps(_resultado)
         $("#ideRecargar").onclick = () => { if (servidorIde) navegarIde("GET", servidorIde.ruta || "/", null, { historial: false }); };
         $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
         $("#ideParar").onclick = () => detenerServidorIde();
+        $("#ideTelaApp").onclick = () => alternarTelaAppIde();
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
@@ -6761,6 +6765,25 @@ json.dumps(_resultado)
         el.requestFullscreen().then(() => { hecho = true; }, sustituto);
         setTimeout(sustituto, 1500);
       }
+      // botón "Tela cheia" de la app: entra o sale (también del modo sustituto, cuando el navegador no deja la pantalla entera)
+      function alternarTelaAppIde() {
+        if (!ide) return;
+        if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+        if (ide.soloApp) {   // vuelve a como estaba antes (pantalla completa del editor y modo)
+          const antes = ide.antesTelaApp || { pantallaCompleta: false, vista: "normal" };
+          ide.soloApp = false; ide.pantallaCompleta = antes.pantallaCompleta; ide.vista = antes.vista === "panel" ? "panel" : "normal"; ponerModoIde(antes.vista, false); ajustarAlturasIde(); pintarBotonTelaAppIde(); return;
+        }
+        ide.antesTelaApp = { pantallaCompleta: !!ide.pantallaCompleta, vista: ide.vista || "normal" };
+        alternarTelaInteiraIde("panel");
+        setTimeout(pintarBotonTelaAppIde, 1600);
+      }
+      function pintarBotonTelaAppIde() {
+        const b = $("#ideTelaApp"); if (!b || !ide) return;
+        const activo = (!!document.fullscreenElement && document.fullscreenElement === $(".ide-panel")) || !!ide.soloApp;
+        b.setAttribute("aria-pressed", String(activo));
+        b.innerHTML = ico("pantalla") + `<span>${activo ? t("Sair da tela cheia") : t("Tela cheia")}</span>`;
+        b.title = activo ? t("Voltar ao editor (Esc)") : t("Só o app na tela inteira (Esc sai)");
+      }
       document.addEventListener("fullscreenchange", () => {
         if (!ide || !$("#ide")) return;
         const el = document.fullscreenElement;
@@ -6769,9 +6792,10 @@ json.dumps(_resultado)
         for (const [id, sel, texto] of [["#ideTelaEditor", "#ide", "Janela inteira do editor na tela cheia (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Só o app que está rodando (ou o terminal), na tela inteira (Esc sai)"]]) {
           const b = $(id); if (!b) continue;
           const activo = !!el && el === $(sel);
-          b.textContent = activo ? "✕" : "⛶"; b.setAttribute("aria-pressed", String(activo));
+          b.textContent = activo ? t("Sair") : "⛶"; b.setAttribute("aria-pressed", String(activo));
           b.title = activo ? t("Sair da tela inteira (Esc)") : t(texto);
         }
+        pintarBotonTelaAppIde();
         setTimeout(() => { if (ide && ide.cm) ide.cm.refresh(); if (ide && ide.cm2) ide.cm2.refresh(); }, 60);
       });
 
@@ -6830,10 +6854,13 @@ json.dumps(_resultado)
       }
       function cambiarVistaIde(vista) { if (!ide) return; ponerModoIde(ide.vista === vista ? "normal" : vista); }
       // Selector "Código | Os dois | Execução": editor = solo el código, normal = los dos, panel = solo la ejecución
-      const MODOS_IDE = [["editor", "Código"], ["normal", "Os dois"], ["panel", "Execução"]];
+      // dibujo de cada modo: qué parte de la ventana queda a la vista (arriba el código, abajo la ejecución)
+      const MODOS_IDE = [["editor", "Código", '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M3 20h18"/>'],
+        ["normal", "Os dois", '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/>'],
+        ["panel", "Execução", '<path d="M3 4h18"/><rect x="3" y="7" width="18" height="14" rx="2"/>']];
       function htmlModosIde() {
-        return `<span class="ide-modos" role="group" aria-label="${escaparHtml(t("Mostrar"))}">${MODOS_IDE.map(([m, nombre]) =>
-          `<button type="button" data-modo-ide="${m}" aria-pressed="false" title="${escaparHtml(t(nombre))}${m === "editor" ? " (Ctrl+J)" : m === "panel" ? " (Ctrl+Shift+J)" : ""}">${escaparHtml(t(nombre))}</button>`).join("")}</span>`;
+        return `<span class="ide-modos" role="group" aria-label="${escaparHtml(t("Mostrar"))}">${MODOS_IDE.map(([m, nombre, dibujo]) =>
+          `<button type="button" data-modo-ide="${m}" aria-pressed="false" title="${escaparHtml(t(nombre))}${m === "editor" ? " (Ctrl+J)" : m === "panel" ? " (Ctrl+Shift+J)" : ""}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${dibujo}</svg><span>${escaparHtml(t(nombre))}</span></button>`).join("")}</span>`;
       }
       const claveModoIde = est => "ideModo:" + ((est && est.ej && est.ej.id) || "");
       function ponerModoIde(modo, recordar = true) {
