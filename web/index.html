@@ -4500,6 +4500,11 @@ json.dumps(_resultado)
       }
       // Para el vídeo automático de la pestaña Admin: la app pide la lista de cosas que se pueden tocar y las toca (solo responde a la app que la abrió)
       const DEMO_PREVIA = "<script>(()=>{let els=[];addEventListener('message',ev=>{const d=ev.data;if(ev.source!==parent||!d||!d.__demo)return;const r=x=>parent.postMessage(Object.assign({__demo:d.__demo},x),'*');" +
+        "const visible=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>40&&b.height>40&&c.visibility!=='hidden'&&c.display!=='none'};const lienzo=()=>[...document.querySelectorAll('canvas')].find(visible);" +
+        "if(d.accion==='juego')return r({juego:!!lienzo()});" +
+        "if(d.accion==='teclas'){const c=lienzo();if(!c)return r({juego:false});const z=ms=>new Promise(f=>setTimeout(f,ms));" +
+        "const tecla=(t,k)=>c.dispatchEvent(new KeyboardEvent(t,{key:k,code:k===' '?'Space':k,bubbles:true,cancelable:true}));" +
+        "(async()=>{for(const[k,ms]of[['ArrowRight',900],['ArrowDown',700],[' ',120],['ArrowLeft',900],['ArrowUp',700],[' ',120],['ArrowRight',600]]){tecla('keydown',k);await z(ms);tecla('keyup',k);await z(180)}r({juego:true})})();return}" +
         "if(d.accion==='lista'){const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>8&&b.height>8&&c.visibility!=='hidden'&&c.display!=='none'};" +
         "const pri=e=>e.matches('input,select,textarea')?1:e.matches('a[href]')?2:0;" +
         "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href^=\\'#\\'],[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
@@ -8932,7 +8937,15 @@ json.dumps(_resultado)
           const boton = $('[data-modo-ide="panel"]');
           pantalla();
           if (boton) { leyendaDemo(tv("O resultado")); await clicDemo(boton, 1200); }
-          if (previa && !previa.hidden) await tocarPreviaDemo(previa, 3);
+          if (previa && !previa.hidden) {
+            await tocarPreviaDemo(previa, 3);
+            const juego = await pedirPrevia(previa, { accion: "juego" });
+            if (juego && juego.juego && vivo()) {   // un juego en <canvas>: se mueve con las flechas y ataca, como lo haría una persona
+              leyendaDemo(tv("Jogando com o teclado"));
+              const r = previa.getBoundingClientRect(); await moverDemo(r.left + r.width - 60, r.top + r.height - 60);
+              await pedirPrevia(previa, { accion: "teclas" }, 9000);
+            }
+          }
           await pausa(1200); if (!vivo()) throw 0;
           // 4. código y resultado juntos
           if ($('[data-modo-ide="editor"]')) { leyendaDemo(tv("Código, resultado ou os dois, com um clique")); await clicDemo($('[data-modo-ide="editor"]'), 1300); }
