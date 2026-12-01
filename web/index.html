@@ -4531,6 +4531,7 @@ json.dumps(_resultado)
       const DEMO_PREVIA = "<script>(()=>{let els=[];addEventListener('message',ev=>{const d=ev.data;if(ev.source!==parent||!d||!d.__demo)return;const r=x=>parent.postMessage(Object.assign({__demo:d.__demo},x),'*');" +
         "const visible=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>40&&b.height>40&&c.visibility!=='hidden'&&c.display!=='none'};const lienzo=()=>[...document.querySelectorAll('canvas')].find(visible);" +
         "if(d.accion==='juego')return r({juego:!!lienzo()});" +
+        "if(d.accion==='rolar'){const h=document.documentElement.scrollHeight-innerHeight;if(h<60)return r({ok:0});scrollTo({top:h,behavior:'smooth'});setTimeout(()=>{scrollTo({top:0,behavior:'smooth'});setTimeout(()=>r({ok:1}),1300)},2000);return}" +
         "if(d.accion==='teclas'){const c=lienzo();if(!c)return r({juego:false});const z=ms=>new Promise(f=>setTimeout(f,ms));" +
         "const tecla=(t,k)=>c.dispatchEvent(new KeyboardEvent(t,{key:k,code:k===' '?'Space':k,bubbles:true,cancelable:true}));" +
         "(async()=>{for(const[k,ms]of[['ArrowRight',900],['ArrowDown',700],[' ',120],['ArrowLeft',900],['ArrowUp',700],[' ',120],['ArrowRight',600]]){tecla('keydown',k);await z(ms);tecla('keyup',k);await z(180)}r({juego:true})})();return}" +
@@ -9053,16 +9054,17 @@ json.dumps(_resultado)
           iframe.contentWindow.postMessage({ __demo: id, ...datos }, "*");
         });
       }
-      async function tocarPreviaDemo(iframe, veces = 3) {
+      async function tocarPreviaDemo(iframe, veces = 3, desde = 0) {
         const r = await pedirPrevia(iframe, { accion: "lista" });
-        if (!r || !r.lista || !r.lista.length) return;
-        const marco = iframe.getBoundingClientRect();
-        for (const el of r.lista.slice(0, veces)) {
+        if (!r || !r.lista || !r.lista.length) return 0;
+        const marco = iframe.getBoundingClientRect(); let hechos = 0;
+        for (const el of r.lista.slice(desde, desde + veces)) {
           const p = await pedirPrevia(iframe, { accion: "mostrar", i: el.i });
           if (!p || !p.rect) continue;
           await moverDemo(marco.left + p.rect.x + p.rect.w / 2, marco.top + p.rect.y + p.rect.h / 2, true);
-          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1100);
+          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1300); hechos++;
         }
+        return hechos;
       }
       async function responderPythonDemo() {   // si el programa pide input(), escribe respuestas sencillas, como lo haría una persona
         // mira la pregunta del programa: sí/no → «n» (para terminar), nombre → «Ana», lo demás → números pequeños
@@ -9111,7 +9113,8 @@ json.dumps(_resultado)
         const vivo = () => !cortado && DEMO.activo;
         let previoLocal;
         try {
-          await pausa(2600); if (!vivo()) throw 0;
+          const DURACION = 64000, transcurrido = () => performance.now() - DEMO.t0;   // el vídeo dura alrededor de un minuto
+          await pausa(3200); if (!vivo()) throw 0;
           // 1. página del proyecto y su código
           if (x.tipo === "local") {   // una copia de la carpeta en el Editor (no escribe en el disco); al terminar vuelve lo que estaba abierto
             if (!(espacioLocal && espacioLocal.e.titulo === x.titulo)) {   // si esa carpeta ya está abierta, se usa tal cual (sin perder cambios)
@@ -9123,14 +9126,22 @@ json.dumps(_resultado)
           } else { ejSel = x.id; ejPestana = "archivos"; cambiarVista("ejercicios"); }
           for (let k = 0; k < 40 && !$("#ide"); k++) await pausa(250);
           await pausa(500); tarjetaDemo(null); window.scrollTo({ top: 0 });
-          leyendaDemo(titulo); await pausa(1600);
+          leyendaDemo(titulo); await pausa(2400);
           await pausa(x.tipo === "local" ? 1200 : 0);   // la carpeta termina de pintarse antes de seguir
           if ($("#idePantalla")) await clicDemo($("#idePantalla"), 600);
           const pantalla = () => { if (ide && !ide.pantallaCompleta && $("#idePantalla")) alternarPantallaIde(true); };   // si el editor se redibuja, vuelve a la pantalla completa
           await pausa(600); pantalla(); leyendaDemo(tv("O código"));
           if (ide && ide.cm) { const r = ide.cm.getWrapperElement().getBoundingClientRect(); focoDemo(r.left + Math.min(r.width, 900) / 2, r.top + r.height / 2); }
-          if (ide && ide.cm) { const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, 900) && vivo(); y += 30) { cm.scrollTo(null, y); await pausa(40); } await pausa(500); cm.scrollTo(null, 0); }
-          await pausa(900); if (!vivo()) throw 0;
+          const bajarCodigo = async (hasta, paso = 24) => { if (!ide || !ide.cm) return; const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, hasta) && vivo(); y += paso) { cm.scrollTo(null, y); await pausa(45); } await pausa(600); cm.scrollTo(null, 0); };
+          await bajarCodigo(2400); await pausa(700); if (!vivo()) throw 0;
+          // los otros archivos de código del proyecto (hasta 2), y vuelta al principal para ejecutarlo
+          const principal = ide && ide.activo;
+          const otros = [...document.querySelectorAll("#ide [data-ide-arch]")].filter(b => b.dataset.ideArch !== principal && /\.(py|js|css|html?|java|sql)$/i.test(b.dataset.ideArch)).slice(0, 2);
+          if (otros.length) leyendaDemo(tv("Os outros arquivos do projeto"));
+          for (const b of otros) { if (!vivo()) break; pantalla(); await clicDemo(b, 900); pantalla(); await bajarCodigo(900, 30); await pausa(500); }
+          const volver = principal && [...document.querySelectorAll("#ide [data-ide-arch]")].find(b => b.dataset.ideArch === principal);
+          if (otros.length && volver) { pantalla(); await clicDemo(volver, 800); pantalla(); }
+          await pausa(600); if (!vivo()) throw 0;
           // 2. ejecutarlo
           leyendaDemo(tv("Rodando no navegador"));
           pantalla(); await clicDemo($("#ideEjecutar"), 600); pantalla();
@@ -9144,23 +9155,36 @@ json.dumps(_resultado)
           pantalla();
           if (boton) { leyendaDemo(tv("O resultado")); await clicDemo(boton, 1200); }
           if (previa && !previa.hidden) {
-            await tocarPreviaDemo(previa, 3);
+            var tocados = await tocarPreviaDemo(previa, 5);
             const juego = await pedirPrevia(previa, { accion: "juego" });
             if (juego && juego.juego && vivo()) {   // un juego en <canvas>: se mueve con las flechas y ataca, como lo haría una persona
               leyendaDemo(tv("Jogando com o teclado"));
               const r = previa.getBoundingClientRect(); await moverDemo(r.left + r.width - 60, r.top + r.height - 60); focoDemo(r.left + r.width / 2, r.top + r.height / 2);
-              await pedirPrevia(previa, { accion: "teclas" }, 9000);
+              for (let v = 0; v < 2 && vivo(); v++) await pedirPrevia(previa, { accion: "teclas" }, 9000);
+            } else if (vivo()) {   // una página: se recorre hacia abajo y vuelve
+              const r = previa.getBoundingClientRect(); focoDemo(r.left + r.width / 2, r.top + r.height / 2);
+              await pedirPrevia(previa, { accion: "rolar" }, 6000);
             }
           }
           await pausa(1200); if (!vivo()) throw 0;
           // 4. código y resultado juntos
           if ($('[data-modo-ide="editor"]')) { leyendaDemo(tv("Código, resultado ou os dois, com um clique")); await clicDemo($('[data-modo-ide="editor"]'), 1300); }
-          if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 1600);
+          if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 2000);
           if (!vivo()) throw 0;
+          // si sobra tiempo para llegar al minuto: más uso del resultado (otros botones y la página entera)
+          if (previa && !previa.hidden && DURACION - 4500 - transcurrido() > 6000 && $('[data-modo-ide="panel"]')) {
+            leyendaDemo(tv("O resultado")); pantalla(); await clicDemo($('[data-modo-ide="panel"]'), 1200);
+            while (vivo() && DURACION - 4500 - transcurrido() > 5000) {
+              const n = await tocarPreviaDemo(previa, 2, tocados || 0); tocados = (tocados || 0) + n;
+              if (DURACION - 4500 - transcurrido() > 5000) await pedirPrevia(previa, { accion: "rolar" }, 6000);
+              if (!n) { await pausa(Math.max(0, Math.min(4000, DURACION - 4500 - transcurrido() - 1000))); break; }
+            }
+            if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 1200);
+          }
           // 5. cierre
           leyendaDemo(null);
           tarjetaDemo([["demo-titulo", titulo], ["demo-sub", (($("#admEnlace") || {}).value || adm.enlace || "").replace(/^https?:\/\//, "")]]);
-          await pausa(3200);
+          await pausa(4000);
         } catch (_) {}
         if (rec.state !== "inactive") rec.stop();
         await fin; flujo.getTracks().forEach(p => p.stop());
