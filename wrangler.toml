@@ -12,6 +12,8 @@ binding = "ASSETS"
 MODELO = "openai/gpt-oss-120b"
 # Modelo rápido para el autocompletar del editor
 MODELO_RAPIDO = "openai/gpt-oss-20b"
+# Usuario de la pestaña de administración (la contraseña va cifrada en el secreto ADMIN_CLAVE)
+ADMIN_USUARIO = "heverton"
 
 # Como máximo 12 mensajes por minuto por IP en el entrevistador (protege la cuota de la clave)
 [[ratelimits]]

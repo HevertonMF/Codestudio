@@ -1679,6 +1679,60 @@
       /* en el móvil CodeMirror escribe en un bloque editable (no en el textarea): también 16 px para que no haga zoom */
       .CodeMirror, .CodeMirror-code, .CodeMirror pre.CodeMirror-line { font-size: 16px !important; }
     }
+
+    /* ---- Administración: publicar en LinkedIn (pasos como estaciones de una línea, prévia del post a la derecha) ---- */
+    .adm-entrar { max-width: 420px; margin: 24px 0; }
+    .adm-entrar h1, .adm-cabeza h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: -.02em; }
+    .adm-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; }
+    .adm-estado { margin: 10px 0 0; min-height: 1.2em; font-size: 14px; color: var(--muted); }
+    .adm-alerta { margin: 14px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid #6b5a2a; background: #2b2615; color: var(--yellow); font-size: 14px; }
+    [data-theme="light"] .adm-alerta { background: #fff6dc; border-color: #e7cf86; color: #6a4f00; }
+    .adm-cargando { margin: 32px 0; }
+    .adm { max-width: 1240px; }
+    .adm-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 20px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+    .adm-cabeza p { margin: 0; max-width: 62ch; }
+    .adm-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px; align-items: start; }
+    .adm-pasos { list-style: none; margin: 0; padding: 0; counter-reset: paso; }
+    .adm-paso { position: relative; counter-increment: paso; padding: 0 0 34px 52px; }
+    .adm-paso::before { content: counter(paso); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--primary);
+      background: var(--bg); color: var(--text); display: grid; place-items: center; font: 600 14px/1 var(--mono); }
+    .adm-paso::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--line); }
+    .adm-paso:last-child::after { display: none; }
+    .adm-paso h2 { margin: 2px 0 4px; font-size: 20px; font-weight: 600; }
+    .adm-paso > .muted { margin: 0 0 4px; max-width: 60ch; }
+    .adm select, .adm textarea, .adm input[type=url] { min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+    .adm textarea { min-height: 260px; resize: vertical; line-height: 1.5; }
+    .adm select:focus-visible, .adm textarea:focus-visible, .adm input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .adm-idioma { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+    .adm-idioma select { min-height: 40px; padding: 6px 10px; }
+    .adm-etiqueta { display: flex; justify-content: space-between; gap: 8px; }
+    .adm-contador { font: 13px var(--mono); color: var(--muted); }
+    .adm-contador.lleno { color: var(--yellow); }
+    .adm-archivo { position: relative; overflow: hidden; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .adm-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .adm .btn .icono-linea { margin-right: 6px; vertical-align: -3px; }
+    .adm-video-info { margin: 10px 0 0; font-size: 14px; }
+    .adm-grabando { display: inline-flex; align-items: center; gap: 10px; margin: 8px 12px 0 0; font-weight: 600; }
+    .adm-grabando b { font: 600 15px var(--mono); }
+    .adm-punto { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; animation: admLatido 1.2s ease-in-out infinite; }
+    @keyframes admLatido { 50% { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) { .adm-punto { animation: none; } }
+    .adm-previa { position: sticky; top: 20px; }
+    .adm-previa-titulo { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+    .adm-post { background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 16px 0 0; box-shadow: var(--shadow); font: 14px/1.5 Inter, system-ui, sans-serif; overflow: hidden; }
+    .adm-post-autor { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
+    .adm-post-autor b { display: block; font-size: 15px; }
+    .adm-post-autor small { color: #6b6b75; font-size: 12px; }
+    .adm-post-avatar { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; background: #ece9ff; color: #3b2f8f; font-weight: 700; }
+    .adm-post-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .adm-post-texto { padding: 0 16px 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 52vh; overflow: auto; }
+    .adm-post-enlace { color: #1f5fbf; font-weight: 600; }
+    .adm-post-mas { border: 0; background: none; padding: 0; color: #6b6b75; font: inherit; cursor: pointer; }
+    .adm-post-vacio { color: #8a8a94; }
+    .adm-post-midia { aspect-ratio: 16 / 9; background: #ececf1; display: grid; place-items: center; color: #8a8a94; font-size: 13px; }
+    .adm-post-midia video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    @media (max-width: 1000px) { .adm-cuerpo { grid-template-columns: 1fr; gap: 24px; } .adm-previa { position: static; max-width: 480px; } }
+    @media (max-width: 560px) { .adm-cabeza { flex-direction: column; } .adm-paso { padding-left: 44px; } .adm-entrar h1, .adm-cabeza h1 { font-size: 28px; } }
   </style>
 </head>
 <body>
@@ -1697,6 +1751,7 @@
         <button class="nav-btn" data-view="ejercicios" id="navEjerc" hidden><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="m10 10-3 3 3 3m4-6 3 3-3 3"/></svg></span><span data-i18n="Projetos">Projetos</span></button>
         <button class="nav-btn" data-view="soft"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H4a2 2 0 0 0-2 2v11l4-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 16v1a2 2 0 0 0 2 2h9l4 3V9a2 2 0 0 0-2-2"/></svg></span><span data-i18n="Soft skills">Soft skills</span></button>
         <button class="nav-btn" data-view="progreso"><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20v-4m4 4v-8m4 8V8m4 12V4"/></svg></span><span data-i18n="Progresso">Progresso</span></button>
+        <button class="nav-btn" data-view="admin" id="navAdmin" hidden><span class="ni" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span data-i18n="Admin">Admin</span></button>
       </nav>
       <button class="theme-btn lang-btn" id="instalarApp" hidden><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg> <span class="lang-full" data-i18n="Instalar app">Instalar app</span><span class="lang-short">App</span></button>
     </aside>
@@ -1715,6 +1770,7 @@
       <section class="view" id="ejercicios"></section>
       <section class="view" id="progreso"></section>
       <section class="view" id="cuenta"></section>
+      <section class="view" id="admin"></section>
     </main>
   </div>
   <dialog id="confirmDialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
@@ -3579,6 +3635,9 @@ json.dumps(_resultado)
       function ps(p) { return progreso.problemas[p.nombre_funcion] ||= { resuelto:false,intentos:0,pistas:0,rendido:false,mejor_tiempo_seg:null,codigo:"" }; }
       // Iconos de línea (un solo juego, 16 px, trazo 1.5): sustituyen a los emoji de los botones
       const TRAZOS = {
+        grabar: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+        compartir: '<path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 7l-4-4-4 4M12 3v13"/>',
+        escribir: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
         ejecutar: '<path d="m7 4 12 8-12 8z"/>',
         guardar: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
         carpeta: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -3657,6 +3716,7 @@ json.dumps(_resultado)
         if (vista === "ejercicios") mostrarEjercicios();
         if (vista === "editor") mostrarEditorLocal();
         if (vista === "cuenta") mostrarCuenta();
+        if (vista === "admin") mostrarAdmin();
         $("#cuentaBtn").classList.toggle("active", vista === "cuenta");
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
         recordarLugar(); mostrarCodiFlotante(vista);
@@ -8299,7 +8359,237 @@ json.dumps(_resultado)
         pedidoInstalar = null;
       };
       if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
+      // ---- Administración: solo el dueño del sitio (usuario y contraseña propios, comprobados en el servidor) ----
+      // Prepara la publicación de LinkedIn de un proyecto: texto (con IA o a mano), vídeo de la pantalla y enlace; luego abre LinkedIn.
+      const adm = { estado: null, configurado: true, proyectos: null, sel: null, ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
+      const LIMITE_POST = 3000;
+      async function consultarAdmin() {
+        try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
+        catch (_) { adm.estado = false; }
+        $("#navAdmin").hidden = !adm.estado && location.hash !== "#admin";
+        return adm.estado;
+      }
+      function borradorAdmin(id) { try { return localStorage.getItem("adminPost:" + id) || ""; } catch (_) { return ""; } }
+      function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); } catch (_) {} }
+      function textoAdmin() { const c = $("#admTexto"); return c ? c.value : (adm.sel ? borradorAdmin(adm.sel) : ""); }
+
+      async function mostrarAdmin() {
+        const caja = $("#admin");
+        if (adm.estado === null) { caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando…")}</p>`; await consultarAdmin(); }
+        if (!adm.estado) { caja.innerHTML = htmlEntrarAdmin(); conectarEntrarAdmin(); return; }
+        if (cuenta && !adm.proyectos) {
+          caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando seus projetos…")}</p>`;
+          try { adm.proyectos = comoLista((await api("/api/ejercicios")).ejercicios); } catch (e) { adm.proyectos = []; adm.aviso = errorApi(e); }
+        }
+        caja.innerHTML = htmlAdmin(); conectarAdmin(); pintarPreviaAdmin();
+      }
+
+      function htmlEntrarAdmin() {
+        return `<div class="adm-entrar">
+          <h1>${t("Administração")}</h1>
+          <p class="muted">${t("Área só do dono do site. A senha é conferida no servidor e nunca fica salva em texto.")}</p>
+          ${adm.configurado ? "" : `<p class="adm-alerta">${t("O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py | wrangler secret put ADMIN_CLAVE")}</p>`}
+          <form id="admEntrarForm" novalidate>
+            <label class="campo">${t("Usuário")}<input name="usuario" autocomplete="username" required maxlength="60" autocapitalize="none" spellcheck="false"></label>
+            <label class="campo">${t("Senha")}<input name="contrasena" type="password" autocomplete="current-password" required maxlength="200"></label>
+            <div class="adm-fila"><button class="btn primary">${t("Entrar como admin")}</button><span class="adm-estado" role="status" data-estado></span></div>
+          </form>
+        </div>`;
+      }
+      function conectarEntrarAdmin() {
+        const f = $("#admEntrarForm"); if (!f) return;
+        f.onsubmit = async ev => {
+          ev.preventDefault();
+          const estado = f.querySelector("[data-estado]"), boton = f.querySelector("button");
+          boton.disabled = true; estado.textContent = t("Conferindo…");
+          try {
+            await api("/api/admin/entrar", { method: "POST", body: JSON.stringify({ usuario: f.usuario.value, contrasena: f.contrasena.value }) });
+            adm.estado = true; $("#navAdmin").hidden = false; mostrarAdmin();
+          } catch (e) {
+            boton.disabled = false; f.contrasena.value = "";
+            estado.textContent = e.status === 401 ? t("Usuário ou senha incorretos.") : e.error === "limite" ? t("Muitas tentativas. Espere um minuto e tente de novo.")
+              : e.error === "sin_admin" ? t("O admin ainda não foi configurado no servidor.") : errorApi(e);
+            f.contrasena.focus();
+          }
+        };
+      }
+
+      function htmlAdmin() {
+        const lista = adm.proyectos || [];
+        const opciones = lista.map(p => `<option value="${p.id}"${p.id === adm.sel ? " selected" : ""}>${escaparHtml(p.titulo)}</option>`).join("");
+        const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
+        const v = adm.video, g = adm.grabacion;
+        const video = g ? `<div class="adm-grabando" role="status"><span class="adm-punto" aria-hidden="true"></span>${t("Gravando")} <b id="admReloj">0:00</b></div>
+              <button class="btn danger" type="button" id="admParar">${t("Parar gravação")}</button>`
+          : `<div class="adm-fila">
+              <button class="btn" type="button" id="admGrabar">${ico("grabar")}${v ? t("Gravar de novo") : t("Gravar a tela")}</button>
+              <label class="btn ghost adm-archivo"><input type="file" accept="video/*" id="admVideoArchivo">${ico("archivo")}${t("Escolher um vídeo")}</label>
+            </div>
+            ${v ? `<p class="muted adm-video-info">${escaparHtml(v.nombre)} · ${(v.blob.size / 1e6).toFixed(1).replace(".", ",")} MB${v.grabado ? ` · <a href="#" id="admBajar">${t("Baixar vídeo")}</a>` : ""}</p>` : ""}`;
+        return `<div class="adm">
+          <header class="adm-cabeza">
+            <div><h1>${t("Publicar no LinkedIn")}</h1>
+            <p class="muted">${t("Escolha um projeto, prepare o texto e o vídeo, e o app abre o LinkedIn com tudo pronto. Você só confere e publica.")}</p></div>
+            <button class="btn ghost" type="button" id="admSalir">${t("Sair do admin")}</button>
+          </header>
+          ${sinCuenta}${adm.aviso ? `<p class="adm-alerta">${escaparHtml(adm.aviso)}</p>` : ""}
+          <div class="adm-cuerpo">
+            <ol class="adm-pasos">
+              <li class="adm-paso">
+                <h2>${t("Projeto")}</h2>
+                <label class="campo">${t("Qual projeto você vai mostrar")}
+                  <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
+              </li>
+              <li class="adm-paso">
+                <h2>${t("Texto")}</h2>
+                <div class="adm-fila">
+                  <button class="btn" type="button" id="admEscribir"${adm.sel && !adm.generando ? "" : " disabled"}>${ico("escribir")}${adm.generando ? t("Escrevendo…") : t("Escrever com IA")}</button>
+                  <label class="adm-idioma">${t("Idioma")} <select id="admIdioma"><option value="es"${adm.idioma === "es" ? " selected" : ""}>Español</option><option value="pt"${adm.idioma === "pt" ? " selected" : ""}>Português</option></select></label>
+                </div>
+                <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Texto do post")}<span class="adm-contador" id="admContador"></span></span>
+                  <textarea id="admTexto" rows="12" maxlength="${LIMITE_POST}" placeholder="${escaparHtml(t("Escreva aqui ou peça para a IA escrever a partir do código do projeto."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorAdmin(adm.sel) : "")}</textarea></label>
+                <p class="adm-estado" role="status" id="admTextoEstado"></p>
+              </li>
+              <li class="adm-paso">
+                <h2>${t("Vídeo")}</h2>
+                <p class="muted">${t("Grave a janela do app mostrando o projeto. Sai em alta qualidade (até 4K e 60 quadros por segundo, se o navegador deixar).")}</p>
+                ${video}
+              </li>
+              <li class="adm-paso">
+                <h2>${t("Link e publicação")}</h2>
+                <label class="campo">${t("Link para as pessoas testarem")}<input id="admEnlace" type="url" value="${escaparHtml(adm.enlace)}" spellcheck="false"></label>
+                <div class="adm-fila"><button class="btn primary" type="button" id="admPublicar"${adm.sel ? "" : " disabled"}>${ico("compartir")}${t("Copiar texto e abrir o LinkedIn")}</button></div>
+                <p class="adm-estado" role="status" id="admPublicarEstado"></p>
+              </li>
+            </ol>
+            <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
+              <p class="adm-previa-titulo">${t("Prévia do post")}</p>
+              <article class="adm-post">
+                <div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
+                <div class="adm-post-texto" id="admPostTexto"></div>
+                <div class="adm-post-midia" id="admPostMidia"></div>
+              </article>
+            </section>
+          </div>
+        </div>`;
+      }
+
+      function pintarPreviaAdmin() {
+        const caja = $("#admPostTexto"); if (!caja) return;
+        let texto = textoAdmin().trim();
+        const enlace = ($("#admEnlace") || {}).value || adm.enlace;
+        if (texto && enlace && !texto.includes(enlace)) texto += "\n\n" + enlace;
+        // como en el feed: se ven unas 3 líneas y el resto queda detrás de «ver más»
+        let recorte = texto.split("\n").slice(0, 3).join("\n"); if (recorte.length > 210) recorte = recorte.slice(0, 210).replace(/\s+\S*$/, "");
+        const corto = recorte.length < texto.length && !caja.dataset.abierto;
+        const html = escaparHtml(corto ? recorte.trimEnd() : texto)
+          .replace(/(https:\/\/[^\s<]+)/g, '<span class="adm-post-enlace">$1</span>').replace(/(^|\s)(#[\p{L}\d_]+)/gu, '$1<span class="adm-post-enlace">$2</span>');
+        caja.innerHTML = texto ? html + (corto ? `… <button type="button" class="adm-post-mas" id="admMas">${t("ver mais")}</button>` : "") : `<span class="adm-post-vacio">${t("O texto do post aparece aqui.")}</span>`;
+        const mas = $("#admMas"); if (mas) mas.onclick = () => { caja.dataset.abierto = "1"; pintarPreviaAdmin(); };
+        const contador = $("#admContador"); if (contador) { const n = textoAdmin().length; contador.textContent = `${n}/${LIMITE_POST}`; contador.classList.toggle("lleno", n > LIMITE_POST - 200); }
+        const midia = $("#admPostMidia");
+        if (midia && midia.dataset.url !== (adm.video ? adm.video.url : "")) {
+          midia.dataset.url = adm.video ? adm.video.url : "";
+          midia.innerHTML = adm.video ? `<video src="${adm.video.url}" controls muted playsinline preload="metadata"></video>` : `<span>${t("O vídeo aparece aqui.")}</span>`;
+        }
+      }
+
+      async function proyectoAdmin(id) {
+        const x = (adm.proyectos || []).find(p => p.id === id); if (!x) return null;
+        return ejercicioCompletoIde(x);
+      }
+      function escribirConIaAdmin() {
+        if (!adm.sel || adm.generando) return;
+        if (textoAdmin().trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarTextoAdmin);
+        else generarTextoAdmin();
+      }
+      async function generarTextoAdmin() {
+        adm.generando = true; await mostrarAdmin();
+        let error = "";
+        try {
+          const e = await proyectoAdmin(adm.sel);
+          const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
+          const p = e.presentacion || {};
+          const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
+            resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos: archivos.slice(0, 20) }) });
+          guardarBorradorAdmin(adm.sel, d.texto);
+        } catch (e) {
+          if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
+          else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e);
+        }
+        adm.generando = false; await mostrarAdmin();
+        const estado = $("#admTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
+      }
+
+      // Grabación de la pantalla con la mejor calidad que deje el navegador (MP4 H.264 si se puede; si no, WebM)
+      function tipoVideoAdmin() {
+        const tipos = ["video/mp4;codecs=avc1.640033", "video/mp4;codecs=avc1.4d0033", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+        return tipos.find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || "";
+      }
+      async function grabarAdmin() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { $("#admPublicarEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
+        let flujo;
+        try { flujo = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false, selfBrowserSurface: "include" }); }
+        catch (_) { return; }   // la persona canceló la elección de la pantalla
+        const tipo = tipoVideoAdmin(), partes = [];
+        const rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 25_000_000 });
+        rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
+        rec.onstop = () => {
+          flujo.getTracks().forEach(p => p.stop()); clearInterval(adm.grabacion && adm.grabacion.reloj);
+          const mime = (rec.mimeType || tipo || "video/webm").split(";")[0], ext = mime.includes("mp4") ? "mp4" : "webm";
+          const blob = new Blob(partes, { type: mime });
+          const titulo = ((adm.proyectos || []).find(p => p.id === adm.sel) || {}).titulo || "codestudio";
+          const nombre = "linkedin-" + titulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + "." + ext;
+          ponerVideoAdmin({ blob, nombre, grabado: true });
+          adm.grabacion = null; mostrarAdmin();
+          descargarBlob(nombre, blob);   // se baja solo, para subirlo a LinkedIn
+        };
+        flujo.getVideoTracks()[0].addEventListener("ended", () => { if (rec.state !== "inactive") rec.stop(); });
+        rec.start(1000);
+        const inicio = Date.now();
+        adm.grabacion = { rec, reloj: setInterval(() => { const s = Math.floor((Date.now() - inicio) / 1000), r = $("#admReloj"); if (r) r.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500) };
+        mostrarAdmin();
+      }
+      function ponerVideoAdmin(v) {
+        if (adm.video) URL.revokeObjectURL(adm.video.url);
+        adm.video = { ...v, url: URL.createObjectURL(v.blob) };
+      }
+      function descargarBlob(nombre, blob) {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+
+      async function publicarAdmin() {
+        const estado = $("#admPublicarEstado");
+        let texto = textoAdmin().trim(); const enlace = ($("#admEnlace").value || "").trim();
+        if (!texto) { estado.textContent = t("Escreva o texto do post primeiro."); $("#admTexto").focus(); return; }
+        if (enlace && !texto.includes(enlace)) texto += "\n\n" + enlace;
+        try { await navigator.clipboard.writeText(texto); } catch (_) {}
+        window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(texto), "_blank", "noopener");
+        estado.textContent = adm.video
+          ? t("Texto copiado e LinkedIn aberto. Lá, clique em Vídeo, escolha {nombre} e publique.", { nombre: adm.video.nombre })
+          : t("Texto copiado e LinkedIn aberto. Se o texto não aparecer lá, cole com Ctrl+V.");
+      }
+
+      function conectarAdmin() {
+        $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
+        $("#admProyecto").onchange = ev => { adm.sel = Number(ev.target.value) || null; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
+        $("#admEscribir").onclick = escribirConIaAdmin;
+        const area = $("#admTexto");
+        area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); };
+        $("#admEnlace").oninput = ev => { adm.enlace = ev.target.value.trim(); pintarPreviaAdmin(); };
+        $("#admPublicar").onclick = publicarAdmin;
+        if ($("#admGrabar")) $("#admGrabar").onclick = grabarAdmin;
+        if ($("#admParar")) $("#admParar").onclick = () => { const g = adm.grabacion; if (g && g.rec.state !== "inactive") g.rec.stop(); };
+        const archivo = $("#admVideoArchivo");
+        if (archivo) archivo.onchange = () => { const f = archivo.files[0]; if (!f) return; ponerVideoAdmin({ blob: f, nombre: f.name, grabado: false }); mostrarAdmin(); };
+        const bajar = $("#admBajar"); if (bajar) bajar.onclick = ev => { ev.preventDefault(); descargarBlob(adm.video.nombre, adm.video.blob); };
+      }
+      function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
+      addEventListener("hashchange", abrirAdminSiHash);
       iniciarCuenta();
+      consultarAdmin().then(abrirAdminSiHash);
     })();
   </script>
 </body>
