@@ -8748,10 +8748,21 @@ json.dumps(_resultado)
       }
       async function pedirTextoAdmin(id) {   // devuelve el texto escrito por la IA a partir del código del proyecto
         const e = await proyectoAdmin(id);
-        const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido && rutaPermitidaAdmin(a.ruta)).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
+        // la IA solo lee una muestra (unos 9.000 caracteres): primero el README y el archivo principal, después el código; nada de dependencias ni datos
+        const peso = a => /(^|\/)readme(\.[a-z]+)?$/i.test(a.ruta) ? 0 : /(^|\/)(index\.html?|app\.py|main\.py|manifest\.json)$/i.test(a.ruta) ? 1
+          : /\.(py|js|ts|html?|java|sql|css)$/i.test(a.ruta) ? 2 + a.ruta.split("/").length : 50;
+        const candidatos = comoLista(e.archivos).filter(a => !a.binario && a.contenido && rutaPermitidaAdmin(a.ruta) && !/(package-lock|yarn\.lock|\.min\.(js|css))$/i.test(a.ruta) && peso(a) < 50)
+          .sort((a, b) => peso(a) - peso(b));
+        const archivos = []; let resto = 9000;
+        for (const a of candidatos) {
+          if (resto < 400 || archivos.length >= 12) break;
+          const parte = String(a.contenido).slice(0, Math.min(resto, archivos.length < 2 ? 3500 : 1800));
+          archivos.push({ ruta: a.ruta, contenido: parte }); resto -= parte.length;
+        }
+        if (!archivos.length) throw Object.assign(new Error("invalido"), { error: "invalido" });
         const p = e.presentacion || {};
         const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
-          resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos: archivos.slice(0, 20) }) });
+          resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos }) });
         return d.texto;
       }
       async function generarTextoAdmin() {
@@ -8760,7 +8771,7 @@ json.dumps(_resultado)
         try { guardarBorradorAdmin(adm.sel, await pedirTextoAdmin(adm.sel)); }
         catch (e) {
           if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
-          else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e);
+          else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : e.error === "grande" ? t("O projeto é grande demais para a IA ler de uma vez. Tente de novo; se continuar, me avise.") : errorApi(e);
         }
         adm.generando = false; await mostrarAdmin();
         const estado = $("#admTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
@@ -9043,7 +9054,7 @@ json.dumps(_resultado)
         const avisos = [];
         if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
-        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : errorApi(resultadoTexto));
+        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(resultadoTexto));
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeo baixado e texto escrito. Confira a prévia, ajuste o que quiser e publique.");
       }

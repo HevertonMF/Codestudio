@@ -952,5 +952,6 @@ window.INTERFAZ_ES = {
  "Tirar a escolha": "Quitar la elección",
  "Um projeto (uma pasta)…": "Un proyecto (una carpeta)…",
  "Para a pasta Claude, use «Pasta com vários projetos»: cada projeto dela aparece separado na lista.": "Para la carpeta Claude, usa «Carpeta con varios proyectos»: cada proyecto aparece por separado en la lista.",
- "Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».": "Ningún proyecto en esta carpeta. Si es un solo proyecto, usa «Un proyecto (una carpeta)»."
+ "Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».": "Ningún proyecto en esta carpeta. Si es un solo proyecto, usa «Un proyecto (una carpeta)».",
+ "O projeto é grande demais para a IA ler de uma vez. Tente de novo; se continuar, me avise.": "El proyecto es demasiado grande para que la IA lo lea de una vez. Vuelve a intentarlo; si sigue, avísame."
 };
