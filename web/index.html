@@ -1737,7 +1737,7 @@
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
-    .adm-vertical { display: block; width: 180px; aspect-ratio: 9 / 16; margin: 12px 0 0; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+    .adm-vertical { display: block; width: 240px; aspect-ratio: 9 / 16; margin: 12px 0 0; border-radius: 12px; border: 1px solid var(--line); background: #000; }
     .adm-elegido { margin: 14px 0 8px; font-size: 14px; color: var(--muted); }
     .adm-elegido b { color: var(--text); font-weight: 600; }
     .adm-quitar { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 6px; vertical-align: middle; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
@@ -8859,9 +8859,25 @@ json.dumps(_resultado)
           await new Promise((ok, mal) => { v.onloadedmetadata = ok; v.onerror = () => mal(new Error("video")); });
           const W = 1080, H = 1920, lienzo = document.createElement("canvas"); lienzo.width = W; lienzo.height = H;
           const g = lienzo.getContext("2d");
-          const ancho = W - 80, alto = Math.min(Math.round(ancho * v.videoHeight / v.videoWidth), 1100), x0 = 40, y0 = Math.round((H - alto) / 2) + 40;
+          // zona del vídeo: grande y casi cuadrada; la «cámara» recorta el vídeo original alrededor de la acción
+          const ancho = W - 80, alto = 1180, x0 = 40, y0 = 500, aspecto = ancho / alto;
+          const vw = v.videoWidth, vh = v.videoHeight, focos = origen.focos, esc = focos && focos.w ? vw / focos.w : 1;
+          const objetivo = ms => {
+            let p = null; if (focos) for (const q of focos.puntos) { if (q.t <= ms) p = q; else break; }
+            if (!p || p.todo) { const w = vw, h = vw / aspecto; return { x: 0, y: (vh - h) / 2, w, h }; }   // capa o sin datos: el cuadro entero
+            const h = vh * 0.9, w = h * aspecto;   // acercado: casi todo el alto, la mitad del ancho
+            const x = Math.min(Math.max(p.x * esc - w / 2, 0), vw - w), y = Math.min(Math.max(p.y * esc - h / 2, 0), vh - h);
+            return { x, y, w, h };
+          };
+          // la cámara se mueve según el tiempo del vídeo (no según los fotogramas: en una pantalla quieta casi no llegan fotogramas nuevos)
+          let camara = null, antes = 0;
+          const mover = ms => { const o = objetivo(ms), a = 1 - Math.exp(-Math.max(0, ms - antes) / 320); antes = ms; if (!camara) camara = { ...o }; else for (const k of ["x", "y", "w", "h"]) camara[k] += (o[k] - camara[k]) * a; return camara; };
+          const dibujarVideo = r => {   // dibuja la parte r del vídeo (puede salirse de los bordes: lo que sobra queda con el fondo)
+            const sx = Math.max(0, r.x), sy = Math.max(0, r.y), ex = Math.min(vw, r.x + r.w), ey = Math.min(vh, r.y + r.h); if (ex <= sx || ey <= sy) return;
+            const k = ancho / r.w; g.drawImage(v, sx, sy, ex - sx, ey - sy, x0 + (sx - r.x) * k, y0 + (sy - r.y) * k, (ex - sx) * k, (ey - sy) * k);
+          };
           const lineasTitulo = (() => {   // parte el título en hasta 3 líneas que quepan
-            g.font = "800 84px Overpass, Inter, sans-serif"; const palabras = String(titulo).replace(/[-_]+/g, " ").split(/\s+/), lineas = [];
+            g.font = "800 72px Overpass, Inter, sans-serif"; const palabras = String(titulo).replace(/[-_]+/g, " ").split(/\s+/), lineas = [];
             let actual = ""; for (const p of palabras) { const prueba = actual ? actual + " " + p : p; if (g.measureText(prueba).width > W - 140 && actual) { lineas.push(actual); actual = p; } else actual = prueba; }
             if (actual) lineas.push(actual); return lineas.slice(0, 3);
           })();
@@ -8869,26 +8885,27 @@ json.dumps(_resultado)
           const fondo = () => {
             g.fillStyle = "#0d0e17"; g.fillRect(0, 0, W, H);
             const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, "#7c5cff"); grad.addColorStop(1, "#22d3ee");
-            g.fillStyle = grad; g.beginPath(); g.roundRect(W / 2 - 170, 150, 64, 64, 16); g.fill();
-            g.save(); g.translate(W / 2 - 170, 150); g.scale(64 / 256, 64 / 256); g.translate(128, 128); g.scale(0.86, 0.86); g.translate(-140, -128); g.fillStyle = "#0d0e17";   // el símbolo del logo (el mismo trazado del menú)
+            g.fillStyle = grad; g.beginPath(); g.roundRect(W / 2 - 170, 110, 64, 64, 16); g.fill();
+            g.save(); g.translate(W / 2 - 170, 110); g.scale(64 / 256, 64 / 256); g.translate(128, 128); g.scale(0.86, 0.86); g.translate(-140, -128); g.fillStyle = "#0d0e17";   // el símbolo del logo (el mismo trazado del menú)
             g.fill(new Path2D("M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"), "evenodd"); g.beginPath(); g.roundRect(150, 114, 82, 28, 14); g.fill(); g.restore();
-            g.fillStyle = "#c9c9d6"; g.font = "500 44px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("Codestudio", W / 2 - 86, 183);
-            g.fillStyle = "#f4f4f6"; g.font = "800 84px Overpass, Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-            const base = y0 - 70 - (lineasTitulo.length - 1) * 92; lineasTitulo.forEach((l, i) => g.fillText(l, W / 2, base + i * 92));
-            g.fillStyle = "#a3a6c2"; g.font = "500 40px Inter, sans-serif"; g.fillText(autor, W / 2, y0 + alto + 110);
-            g.fillStyle = "#f4f4f6"; g.font = "600 52px Inter, sans-serif"; g.fillText(pie, W / 2, y0 + alto + 200);
+            g.fillStyle = "#c9c9d6"; g.font = "500 44px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("Codestudio", W / 2 - 86, 143);
+            g.fillStyle = "#f4f4f6"; g.font = "800 72px Overpass, Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+            const base = y0 - 56 - (lineasTitulo.length - 1) * 80; lineasTitulo.forEach((l, i) => g.fillText(l, W / 2, base + i * 80));
+            g.fillStyle = "#151726"; g.beginPath(); g.roundRect(x0, y0, ancho, alto, 28); g.fill();
+            g.fillStyle = "#a3a6c2"; g.font = "500 38px Inter, sans-serif"; g.fillText(autor, W / 2, y0 + alto + 80);
+            g.fillStyle = "#f4f4f6"; g.font = "600 50px Inter, sans-serif"; g.fillText(pie, W / 2, y0 + alto + 160);
           };
           const flujo = lienzo.captureStream(30), tipo = tipoVideoAdmin(), partes = [];
           const rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 12_000_000 });
           rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
           const fin = new Promise(r => { rec.onstop = r; });
-          const pintar = () => { fondo(); g.save(); g.beginPath(); g.roundRect(x0, y0, ancho, alto, 28); g.clip(); g.drawImage(v, x0, y0, ancho, alto); g.restore(); };
+          const pintar = () => { fondo(); g.save(); g.beginPath(); g.roundRect(x0, y0, ancho, alto, 28); g.clip(); dibujarVideo(mover(v.currentTime * 1000)); g.restore(); };
           pintar(); rec.start(1000); await v.play();
           await new Promise(ok => {
             const paso = () => {
               pintar(); const e = estado(); if (e && v.duration) e.textContent = t("Gerando o vídeo vertical… {p}%", { p: Math.min(99, Math.round(v.currentTime / v.duration * 100)) });
               if (v.ended) return ok();
-              if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(paso); else requestAnimationFrame(paso);
+              requestAnimationFrame(paso);   // se pinta a ritmo constante: el acercamiento queda suave aunque el vídeo tenga pocos fotogramas
             };
             v.onended = () => ok(); paso();
           });
@@ -8988,14 +9005,17 @@ json.dumps(_resultado)
         l.classList.remove("ver");
         if (texto) setTimeout(() => { l.textContent = texto; l.classList.add("ver"); }, l.textContent ? 300 : 0);
       }
+      // dónde está la acción en cada momento de la grabación: el vídeo vertical acerca la cámara a esos puntos
+      function focoDemo(x, y, todo) { if (DEMO.activo && DEMO.t0) DEMO.focos.push({ t: performance.now() - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo }); }
       function tarjetaDemo(lineas) {
         const tj = $("#demoTarjeta"); if (!tj) return;
+        if (lineas) focoDemo(innerWidth / 2, innerHeight / 2, true);
         if (lineas) tj.innerHTML = `<div class="demo-marca"><span class="brand-mark">${($(".brand-mark") || {}).innerHTML || ""}</span>Codestudio</div>` + lineas.map(([c, x]) => `<p class="${c}">${escaparHtml(x)}</p>`).join("");
         tj.classList.toggle("ver", !!lineas);
       }
       async function moverDemo(x, y, clic) {
         const k = $("#demoCursor"); if (!k) return;
-        k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
+        focoDemo(x, y); k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
         if (clic) { k.classList.remove("clic"); void k.offsetWidth; k.classList.add("clic"); }
       }
       async function clicDemo(el, espera = 700) {
@@ -9067,7 +9087,7 @@ json.dumps(_resultado)
         Element.prototype.requestFullscreen = function () { return Promise.reject(new Error("demo")); };   // la pantalla completa de verdad cambiaría el tamaño del vídeo
         DEMO.activo = true; document.body.classList.add("demo-grabando");
         capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: nombreVisible() })]]);
-        await pausa(400); rec.start(1000);
+        await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }];
         const vivo = () => !cortado && DEMO.activo;
         let previoLocal;
         try {
@@ -9088,6 +9108,7 @@ json.dumps(_resultado)
           if ($("#idePantalla")) await clicDemo($("#idePantalla"), 600);
           const pantalla = () => { if (ide && !ide.pantallaCompleta && $("#idePantalla")) alternarPantallaIde(true); };   // si el editor se redibuja, vuelve a la pantalla completa
           await pausa(600); pantalla(); leyendaDemo(tv("O código"));
+          if (ide && ide.cm) { const r = ide.cm.getWrapperElement().getBoundingClientRect(); focoDemo(r.left + Math.min(r.width, 900) / 2, r.top + r.height / 2); }
           if (ide && ide.cm) { const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, 900) && vivo(); y += 30) { cm.scrollTo(null, y); await pausa(40); } await pausa(500); cm.scrollTo(null, 0); }
           await pausa(900); if (!vivo()) throw 0;
           // 2. ejecutarlo
@@ -9107,7 +9128,7 @@ json.dumps(_resultado)
             const juego = await pedirPrevia(previa, { accion: "juego" });
             if (juego && juego.juego && vivo()) {   // un juego en <canvas>: se mueve con las flechas y ataca, como lo haría una persona
               leyendaDemo(tv("Jogando com o teclado"));
-              const r = previa.getBoundingClientRect(); await moverDemo(r.left + r.width - 60, r.top + r.height - 60);
+              const r = previa.getBoundingClientRect(); await moverDemo(r.left + r.width - 60, r.top + r.height - 60); focoDemo(r.left + r.width / 2, r.top + r.height / 2);
               await pedirPrevia(previa, { accion: "teclas" }, 9000);
             }
           }
@@ -9130,7 +9151,8 @@ json.dumps(_resultado)
         if (ide && ide.ejecutando) detenerEjecucionIde();
         if (x.tipo === "local" && previoLocal !== undefined) { if (espacioLocal) estadosIde.delete(espacioLocal.e.id); espacioLocal = previoLocal; }
         const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
-        return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado } : null;
+        const focos = { w: innerWidth, h: innerHeight, puntos: DEMO.focos || [] }; DEMO.t0 = 0;
+        return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado, focos } : null;
       }
       function nombreVideoAdmin(titulo, ext) {
         return "linkedin-" + String(titulo || "codestudio").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + "." + ext;
@@ -9157,7 +9179,7 @@ json.dumps(_resultado)
         if (typeof resultadoIg === "string") guardarBorradorIgAdmin(sel, resultadoIg);
         if (video) {
           const nombre = nombreVideoAdmin(x.titulo, video.ext);
-          ponerVideoAdmin({ blob: video.blob, nombre, grabado: true });
+          ponerVideoAdmin({ blob: video.blob, nombre, grabado: true, focos: video.focos });
           descargarBlob(nombre, video.blob);
         }
         adm.automatico = false; await mostrarAdmin();
