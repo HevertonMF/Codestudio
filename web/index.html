@@ -1736,6 +1736,18 @@
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
+    .adm-elegido { margin: 14px 0 8px; font-size: 14px; color: var(--muted); }
+    .adm-elegido b { color: var(--text); font-weight: 600; }
+    .adm-lista { position: relative; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 6px; overscroll-behavior: contain; }
+    .adm-grupo + .adm-grupo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .adm-grupo-titulo { margin: 4px 8px 6px; font-size: 13px; color: var(--muted); }
+    .adm-grupo-titulo:empty { display: none; }
+    .adm-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+    .adm-item small { font-size: 12px; color: var(--muted); }
+    .adm-item:hover { background: var(--surface-2); }
+    .adm-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .adm-item.sel { background: var(--acento-suave); box-shadow: inset 3px 0 0 var(--primary); }
+    .adm-lista-vacia { margin: 10px; }
     .adm-busca { position: relative; display: block; }
     .adm-busca input { width: 100%; padding-right: 44px; }
     .adm-busca-limpar { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
@@ -3752,6 +3764,10 @@ json.dumps(_resultado)
         if (vista === "editor") mostrarEditorLocal();
         if (vista === "cuenta") mostrarCuenta();
         if (vista === "admin") mostrarAdmin();
+        // la pestaña Admin vive en la dirección (#admin): al recargar la página se vuelve a ella
+        const conHash = location.hash === "#admin";
+        if (vista === "admin" && !conHash) history.replaceState(null, "", location.pathname + location.search + "#admin");
+        else if (vista !== "admin" && conHash) history.replaceState(null, "", location.pathname + location.search);
         $("#cuentaBtn").classList.toggle("active", vista === "cuenta");
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
         recordarLugar(); mostrarCodiFlotante(vista);
@@ -8413,7 +8429,7 @@ json.dumps(_resultado)
       if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       // ---- Administración: solo el dueño del sitio (usuario y contraseña propios, comprobados en el servidor) ----
       // Prepara la publicación de LinkedIn de un proyecto: texto (con IA o a mano), vídeo de la pantalla y enlace; luego abre LinkedIn.
-      const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: null, ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
+      const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: (() => { try { return JSON.parse(sessionStorage.getItem("adminSel") || "null"); } catch (_) { return null; } })(), ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
       const LIMITE_POST = 3000;
       async function consultarAdmin() {
         try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
@@ -8474,13 +8490,16 @@ json.dumps(_resultado)
       function htmlAdmin() {
         const sinAcento = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const pasa = titulo => !adm.filtro || sinAcento(titulo).includes(sinAcento(adm.filtro));
-        const opcion = (valor, titulo) => `<option value="${escaparHtml(String(valor))}"${valor === adm.sel ? " selected" : ""}>${escaparHtml(titulo)}</option>`;
         const locales = adm.locales.filter(x => pasa(x.nombre) || "l:" + x.clave === adm.sel), cuentaLista = (adm.proyectos || []).filter(p => pasa(p.titulo) || p.id === adm.sel);
         const deRaiz = adm.raiz ? adm.raiz.proyectos.filter(p => pasa(p.ruta) || "r:" + p.ruta === adm.sel) : [];
         const lista = [...deRaiz, ...locales, ...cuentaLista];
-        const opciones = (deRaiz.length ? `<optgroup label="${escaparHtml(t("Pasta {nombre}", { nombre: adm.raiz.nombre }))}">${deRaiz.map(p => opcion("r:" + p.ruta, p.ruta.split("/").slice(1).join(" / "))).join("")}</optgroup>` : "")
-          + (locales.length ? `<optgroup label="${escaparHtml(t("Pastas do computador (Editor)"))}">${locales.map(x => opcion("l:" + x.clave, x.nombre)).join("")}</optgroup>` : "")
-          + (cuentaLista.length ? `<optgroup label="${escaparHtml(t("Projetos da conta"))}">${cuentaLista.map(p => opcion(p.id, p.titulo)).join("")}</optgroup>` : "");
+        // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
+        const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
+        const grupo = (nombre, html) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}</p>${html}</div>` : "";
+        const opciones = grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join(""))
+          + grupo(t("Pastas do computador (Editor)"), locales.map(x => item("l:" + x.clave, x.nombre)).join(""))
+          + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
+        const elegido = itemAdmin();
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
         const v = adm.video, g = adm.grabacion;
         const video = g ? `<div class="adm-grabando" role="status"><span class="adm-punto" aria-hidden="true"></span>${t("Gravando")} <b id="admReloj">0:00</b></div>
@@ -8505,8 +8524,8 @@ json.dumps(_resultado)
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Escolher pasta do computador…")}</button>
                   <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${adm.raiz ? t("Atualizar {nombre}", { nombre: adm.raiz.nombre }) : t("Pasta com vários projetos…")}</button>
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
-                <label class="campo">${t("Qual projeto você vai mostrar")}
-                  <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
+                <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b>` : t("Escolha um projeto na lista.")}</p>
+                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
                 <div class="adm-auto">
                   <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
                   <p class="muted">${t("O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).")}</p>
@@ -8794,14 +8813,20 @@ json.dumps(_resultado)
       function conectarAdmin() {
         $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
-        $("#admProyecto").onchange = ev => { const v = ev.target.value; adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; adm.filtro = ""; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        const listaEl = $("#admLista");
+        if (adm.listaScroll) listaEl.scrollTop = adm.listaScroll;   // la lista se redibuja sin perder por dónde ibas
+        else { const elegidoEl = listaEl.querySelector(".adm-item.sel"); if (elegidoEl) listaEl.scrollTop = Math.max(0, elegidoEl.offsetTop - 60); }   // al volver, se ve el proyecto elegido
+        listaEl.onscroll = () => { adm.listaScroll = listaEl.scrollTop; };
+        listaEl.onclick = ev => { const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor); };
+        const elegirProyectoAdmin = v => { adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; if (adm.filtro) { adm.filtro = ""; adm.listaScroll = 0; }
+          try { sessionStorage.setItem("adminSel", JSON.stringify(typeof adm.sel === "number" ? adm.sel : null)); } catch (_) {} const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
         if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
         $("#admElegirRaiz").onclick = async () => elegirRaizAdmin(PUEDE_DISCO ? await raizGuardadaAdmin() : null);
         if ($("#admRaizInput")) $("#admRaizInput").onchange = ev => { $("#admAutoEstado").textContent = t("Procurando projetos…"); setTimeout(() => raizDesdeArchivosAdmin([...ev.target.files]), 30); };
         if ($("#admFiltroLimpar")) $("#admFiltroLimpar").onclick = () => { adm.filtro = ""; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) f.focus(); }); };
         const filtro = $("#admFiltro");
-        filtro.oninput = () => { adm.filtro = filtro.value; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
+        filtro.oninput = () => { adm.filtro = filtro.value; adm.listaScroll = 0; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
         $("#admAuto").onclick = prepararTodoAdmin;

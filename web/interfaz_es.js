@@ -946,5 +946,7 @@ window.INTERFAZ_ES = {
  "Atualizar {nombre}": "Actualizar {nombre}",
  "Pasta com vários projetos…": "Carpeta con varios proyectos…",
  "Jogando com o teclado": "Jugando con el teclado",
- "Limpar a busca": "Borrar la búsqueda"
+ "Limpar a busca": "Borrar la búsqueda",
+ "Projeto escolhido:": "Proyecto elegido:",
+ "Escolha um projeto na lista.": "Elige un proyecto de la lista."
 };
