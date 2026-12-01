@@ -6,6 +6,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 ## Em andamento
 
 ## A fazer
+- [ ] Publicar no LinkedIn pela API oficial (vídeo + texto automáticos): app do usuário no LinkedIn com "Share on LinkedIn", OAuth (token ~60 dias, chaves como segredos na Cloudflare), envio do vídeo em partes e criação do post; o usuário revisa e clica em Publicar — Claude — pedido em 01/12/2026, fazer quando o usuário pedir
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda

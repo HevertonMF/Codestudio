@@ -1736,6 +1736,7 @@
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
+    .adm-vertical { display: block; width: 180px; aspect-ratio: 9 / 16; margin: 12px 0 0; border-radius: 12px; border: 1px solid var(--line); background: #000; }
     .adm-elegido { margin: 14px 0 8px; font-size: 14px; color: var(--muted); }
     .adm-elegido b { color: var(--text); font-weight: 600; }
     .adm-quitar { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 6px; vertical-align: middle; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
@@ -8444,6 +8445,8 @@ json.dumps(_resultado)
       }
       function borradorAdmin(id) { try { return localStorage.getItem("adminPost:" + id) || ""; } catch (_) { return ""; } }
       function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); } catch (_) {} }
+      function borradorIgAdmin(id) { try { return localStorage.getItem("adminPostIg:" + id) || ""; } catch (_) { return ""; } }
+      function guardarBorradorIgAdmin(id, texto) { try { localStorage.setItem("adminPostIg:" + id, texto); } catch (_) {} }
       function textoAdmin() { const c = $("#admTexto"); return c ? c.value : (adm.sel ? borradorAdmin(adm.sel) : ""); }
 
       async function mostrarAdmin() {
@@ -8558,6 +8561,24 @@ json.dumps(_resultado)
                 <label class="campo">${t("Link para as pessoas testarem")}<input id="admEnlace" type="url" value="${escaparHtml(adm.enlace)}" spellcheck="false"></label>
                 <div class="adm-fila"><button class="btn primary" type="button" id="admPublicar"${adm.sel ? "" : " disabled"}>${ico("compartir")}${t("Copiar texto e abrir o LinkedIn")}</button></div>
                 <p class="adm-estado" role="status" id="admPublicarEstado"></p>
+              </li>
+              <li class="adm-paso">
+                <h2>${t("Instagram")}</h2>
+                <p class="muted">${t("Legenda curta e vídeo vertical (9:16) para Reels, feito a partir do vídeo acima.")}</p>
+                <div class="adm-fila">
+                  <button class="btn" type="button" id="admEscribirIg"${adm.sel && !adm.generandoIg ? "" : " disabled"}>${ico("escribir")}${adm.generandoIg ? t("Escrevendo…") : t("Escrever legenda com IA")}</button>
+                </div>
+                <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Legenda do Instagram")}<span class="adm-contador" id="admContadorIg"></span></span>
+                  <textarea id="admTextoIg" rows="7" maxlength="2200" placeholder="${escaparHtml(t("Legenda curta, com «Link na bio» e hashtags."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorIgAdmin(adm.sel) : "")}</textarea></label>
+                <p class="adm-estado" role="status" id="admIgTextoEstado"></p>
+                <div class="adm-fila">
+                  <button class="btn" type="button" id="admVertical"${adm.video && !adm.convirtiendo ? "" : " disabled"}>${ico("pantalla")}${adm.convirtiendo ? t("Gerando…") : adm.videoIg ? t("Gerar de novo") : t("Gerar vídeo vertical")}</button>
+                  ${adm.videoIg ? `<a href="#" id="admBajarIg">${t("Baixar vídeo vertical")}</a>` : ""}
+                </div>
+                <p class="adm-estado" role="status" id="admVerticalEstado">${adm.video ? "" : escaparHtml(t("Primeiro grave ou escolha o vídeo no passo 3."))}</p>
+                ${adm.videoIg ? `<video class="adm-vertical" src="${adm.videoIg.url}" controls muted playsinline preload="metadata"></video>` : ""}
+                <div class="adm-fila"><button class="btn primary" type="button" id="admPublicarIg"${adm.sel ? "" : " disabled"}>${ico("compartir")}${t("Copiar legenda e abrir o Instagram")}</button></div>
+                <p class="adm-estado" role="status" id="admPublicarIgEstado"></p>
               </li>
             </ol>
             <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
@@ -8746,7 +8767,7 @@ json.dumps(_resultado)
         if (textoAdmin().trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarTextoAdmin);
         else generarTextoAdmin();
       }
-      async function pedirTextoAdmin(id) {   // devuelve el texto escrito por la IA a partir del código del proyecto
+      async function pedirTextoAdmin(id, red = "linkedin") {   // devuelve el texto escrito por la IA a partir del código del proyecto
         const e = await proyectoAdmin(id);
         // la IA solo lee una muestra (unos 9.000 caracteres): primero el README y el archivo principal, después el código; nada de dependencias ni datos
         const peso = a => /(^|\/)readme(\.[a-z]+)?$/i.test(a.ruta) ? 0 : /(^|\/)(index\.html?|app\.py|main\.py|manifest\.json)$/i.test(a.ruta) ? 1
@@ -8761,7 +8782,7 @@ json.dumps(_resultado)
         }
         if (!archivos.length) throw Object.assign(new Error("invalido"), { error: "invalido" });
         const p = e.presentacion || {};
-        const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
+        const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ red, titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
           resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos }) });
         return d.texto;
       }
@@ -8815,6 +8836,85 @@ json.dumps(_resultado)
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       }
 
+      // ---- Instagram: pie de foto corto y vídeo vertical 9:16 (el vídeo se adjunta a mano en Instagram) ----
+      async function generarLeyendaIg() {
+        if (!adm.sel || adm.generandoIg) return;
+        adm.generandoIg = true; await mostrarAdmin();
+        let error = "";
+        try { guardarBorradorIgAdmin(adm.sel, await pedirTextoAdmin(adm.sel, "instagram")); }
+        catch (e) { if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); } else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e); }
+        adm.generandoIg = false; await mostrarAdmin();
+        const estado = $("#admIgTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
+      }
+      // pone el vídeo grabado (horizontal) en un lienzo vertical de 1080×1920 con el nombre del proyecto arriba y «Enlace en la bio» abajo, y lo graba en tiempo real
+      async function convertirVerticalAdmin(descargar) {
+        const origen = adm.video; if (!origen || adm.convirtiendo) return null;
+        const titulo = (itemAdmin() || {}).titulo || "Codestudio";
+        adm.convirtiendo = true; await mostrarAdmin();
+        const estado = () => $("#admVerticalEstado");
+        try {
+          await document.fonts.ready;
+          const v = document.createElement("video"); v.src = origen.url; v.muted = true; v.playsInline = true;
+          await new Promise((ok, mal) => { v.onloadedmetadata = ok; v.onerror = () => mal(new Error("video")); });
+          const W = 1080, H = 1920, lienzo = document.createElement("canvas"); lienzo.width = W; lienzo.height = H;
+          const g = lienzo.getContext("2d");
+          const ancho = W - 80, alto = Math.min(Math.round(ancho * v.videoHeight / v.videoWidth), 1100), x0 = 40, y0 = Math.round((H - alto) / 2) + 40;
+          const lineasTitulo = (() => {   // parte el título en hasta 3 líneas que quepan
+            g.font = "800 84px Overpass, Inter, sans-serif"; const palabras = String(titulo).replace(/[-_]+/g, " ").split(/\s+/), lineas = [];
+            let actual = ""; for (const p of palabras) { const prueba = actual ? actual + " " + p : p; if (g.measureText(prueba).width > W - 140 && actual) { lineas.push(actual); actual = p; } else actual = prueba; }
+            if (actual) lineas.push(actual); return lineas.slice(0, 3);
+          })();
+          const pie = adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio", autor = tv("Um projeto feito por {nombre}", { nombre: nombreVisible() });
+          const fondo = () => {
+            g.fillStyle = "#0d0e17"; g.fillRect(0, 0, W, H);
+            const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, "#7c5cff"); grad.addColorStop(1, "#22d3ee");
+            g.fillStyle = grad; g.beginPath(); g.roundRect(W / 2 - 170, 150, 64, 64, 16); g.fill();
+            g.save(); g.translate(W / 2 - 170, 150); g.scale(64 / 256, 64 / 256); g.translate(128, 128); g.scale(0.86, 0.86); g.translate(-140, -128); g.fillStyle = "#0d0e17";   // el símbolo del logo (el mismo trazado del menú)
+            g.fill(new Path2D("M186.2 79.1A76 76 0 1 0 186.2 176.9L163.2 157.6A46 46 0 1 1 163.2 98.4ZM102 128a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z"), "evenodd"); g.beginPath(); g.roundRect(150, 114, 82, 28, 14); g.fill(); g.restore();
+            g.fillStyle = "#c9c9d6"; g.font = "500 44px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("Codestudio", W / 2 - 86, 183);
+            g.fillStyle = "#f4f4f6"; g.font = "800 84px Overpass, Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+            const base = y0 - 70 - (lineasTitulo.length - 1) * 92; lineasTitulo.forEach((l, i) => g.fillText(l, W / 2, base + i * 92));
+            g.fillStyle = "#a3a6c2"; g.font = "500 40px Inter, sans-serif"; g.fillText(autor, W / 2, y0 + alto + 110);
+            g.fillStyle = "#f4f4f6"; g.font = "600 52px Inter, sans-serif"; g.fillText(pie, W / 2, y0 + alto + 200);
+          };
+          const flujo = lienzo.captureStream(30), tipo = tipoVideoAdmin(), partes = [];
+          const rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 12_000_000 });
+          rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
+          const fin = new Promise(r => { rec.onstop = r; });
+          const pintar = () => { fondo(); g.save(); g.beginPath(); g.roundRect(x0, y0, ancho, alto, 28); g.clip(); g.drawImage(v, x0, y0, ancho, alto); g.restore(); };
+          pintar(); rec.start(1000); await v.play();
+          await new Promise(ok => {
+            const paso = () => {
+              pintar(); const e = estado(); if (e && v.duration) e.textContent = t("Gerando o vídeo vertical… {p}%", { p: Math.min(99, Math.round(v.currentTime / v.duration * 100)) });
+              if (v.ended) return ok();
+              if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(paso); else requestAnimationFrame(paso);
+            };
+            v.onended = () => ok(); paso();
+          });
+          pintar(); await pausa(300); rec.stop(); await fin; flujo.getTracks().forEach(p => p.stop());
+          const mime = (rec.mimeType || tipo || "video/webm").split(";")[0], ext = mime.includes("mp4") ? "mp4" : "webm";
+          const blob = new Blob(partes, { type: mime }), nombre = nombreVideoAdmin(titulo, ext).replace(/^linkedin-/, "instagram-");
+          if (adm.videoIg) URL.revokeObjectURL(adm.videoIg.url);
+          adm.videoIg = { blob, nombre, url: URL.createObjectURL(blob) };
+          if (descargar) descargarBlob(nombre, blob);
+          adm.convirtiendo = false; await mostrarAdmin();
+          const e = estado(); if (e) e.textContent = t("Vídeo vertical pronto ({nombre}).", { nombre });
+          return adm.videoIg;
+        } catch (_) {
+          adm.convirtiendo = false; await mostrarAdmin();
+          const e = estado(); if (e) e.textContent = t("Não deu para gerar o vídeo vertical. Mantenha esta aba aberta e na frente enquanto ele é gerado.");
+          return null;
+        }
+      }
+      async function publicarInstagramAdmin() {
+        const estado = $("#admPublicarIgEstado"), texto = ($("#admTextoIg").value || "").trim();
+        if (!texto) { estado.textContent = t("Escreva a legenda primeiro."); $("#admTextoIg").focus(); return; }
+        try { await navigator.clipboard.writeText(texto); } catch (_) {}
+        window.open("https://www.instagram.com/", "_blank", "noopener");
+        estado.textContent = adm.videoIg
+          ? t("Legenda copiada e Instagram aberto. Lá, clique em Criar, escolha {nombre}, e cole a legenda com Ctrl+V.", { nombre: adm.videoIg.nombre })
+          : t("Legenda copiada e Instagram aberto. Gere o vídeo vertical acima para anexar lá; cole a legenda com Ctrl+V.");
+      }
       async function publicarAdmin() {
         const estado = $("#admPublicarEstado");
         let texto = textoAdmin().trim(); const enlace = ($("#admEnlace").value || "").trim();
@@ -8860,6 +8960,12 @@ json.dumps(_resultado)
         area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); };
         $("#admEnlace").oninput = ev => { adm.enlace = ev.target.value.trim(); pintarPreviaAdmin(); };
         $("#admPublicar").onclick = publicarAdmin;
+        const areaIg = $("#admTextoIg"), contarIg = () => { const c = $("#admContadorIg"); if (c) { c.textContent = `${areaIg.value.length}/2200`; c.classList.toggle("lleno", areaIg.value.length > 2000); } };
+        contarIg(); areaIg.oninput = () => { if (adm.sel) guardarBorradorIgAdmin(adm.sel, areaIg.value); contarIg(); };
+        $("#admEscribirIg").onclick = () => { if (areaIg.value.trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarLeyendaIg); else generarLeyendaIg(); };
+        $("#admVertical").onclick = () => convertirVerticalAdmin(true);
+        if ($("#admBajarIg")) $("#admBajarIg").onclick = ev => { ev.preventDefault(); descargarBlob(adm.videoIg.nombre, adm.videoIg.blob); };
+        $("#admPublicarIg").onclick = publicarInstagramAdmin;
         if ($("#admGrabar")) $("#admGrabar").onclick = grabarAdmin;
         if ($("#admParar")) $("#admParar").onclick = () => { const g = adm.grabacion; if (g && g.rec.state !== "inactive") g.rec.stop(); };
         const archivo = $("#admVideoArchivo");
@@ -9041,22 +9147,27 @@ json.dumps(_resultado)
         }
         const sel = adm.sel;
         const texto = textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(sel).catch(e => e);   // si ya hay texto tuyo, no se toca
+        const textoIg = borradorIgAdmin(sel).trim() ? Promise.resolve(null) : texto.then(() => pedirTextoAdmin(sel, "instagram")).catch(e => e);   // después del de LinkedIn (límite por minuto)
         const video = await grabarRecorridoDemo(x);
         cambiarVista("admin");
         const resultadoTexto = await texto;
         if (typeof resultadoTexto === "string") guardarBorradorAdmin(sel, resultadoTexto);
+        const resultadoIg = await textoIg;
+        if (typeof resultadoIg === "string") guardarBorradorIgAdmin(sel, resultadoIg);
         if (video) {
           const nombre = nombreVideoAdmin(x.titulo, video.ext);
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true });
           descargarBlob(nombre, video.blob);
         }
         adm.automatico = false; await mostrarAdmin();
+        if (video) { const e = $("#admAutoEstado"); if (e) e.textContent = t("Gerando também o vídeo vertical do Instagram…"); await convertirVerticalAdmin(true); }
         const avisos = [];
         if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
+        if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
         if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(resultadoTexto));
         const estado = $("#admAutoEstado");
-        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeo baixado e texto escrito. Confira a prévia, ajuste o que quiser e publique.");
+        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
