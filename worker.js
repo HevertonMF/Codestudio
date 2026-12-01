@@ -226,7 +226,7 @@ async function entrar(solicitud, entorno) {
   if (!u || !iguales(hash, u.contrasena_hash)) return responderJson({ error: "credenciales" }, 401);
   const token = await crearSesion(entorno, u.id);
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
+  return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, podeAdmin: esCuentaAdmin(u, entorno), progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
 }
 
 async function salir(solicitud, entorno) {
@@ -239,7 +239,7 @@ async function eu(solicitud, entorno) {
   const u = await usuarioDeLaSesion(solicitud, entorno);
   if (!u) return responderJson({ email: null });
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
-  return responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
+  return responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, podeAdmin: esCuentaAdmin(u, entorno), progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null });
 }
 
 // Perfil: nombre para mostrar y foto. La foto llega ya recortada y comprimida por el navegador (data URL).
@@ -755,6 +755,11 @@ async function esAdmin(solicitud, entorno) {
 }
 const cookieAdmin = (valor, seg) => `${COOKIE_ADMIN}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${seg}`;
 
+// Cuenta del dueño (secreto ADMIN_EMAIL): solo sirve para mostrarle el atajo «Entrar como admin»; la entrada sigue pidiendo la contraseña de admin
+function esCuentaAdmin(u, entorno) {
+  const e = String(entorno.ADMIN_EMAIL || "").trim().toLowerCase();
+  return !!e && !!u && String(u.email).toLowerCase() === e;
+}
 async function adminEstado(solicitud, entorno) {
   return responderJson({ admin: await esAdmin(solicitud, entorno), configurado: !!leerClaveAdmin(entorno) });
 }

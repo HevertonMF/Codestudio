@@ -3504,7 +3504,8 @@ json.dumps(_resultado)
       }
 
       // ---- Perfil: nombre y foto (en el menú y en la pantalla "Minha conta") ----
-      function aplicarPerfil(d) { perfilCuenta = { nombre: (d && d.nombre) || null, foto: (d && d.foto) || null }; if (d && "modoProva" in d) fijarModoProva(d.modoProva); }
+      function aplicarPerfil(d) { perfilCuenta = { nombre: (d && d.nombre) || null, foto: (d && d.foto) || null }; if (d && "modoProva" in d) fijarModoProva(d.modoProva); if (!d || "podeAdmin" in d) cuentaAdmin = !!(d && d.podeAdmin); }
+      let cuentaAdmin = false;   // la cuenta abierta es la del dueño: ve el atajo para entrar como admin
       function nombreVisible() { return perfilCuenta.nombre || String(cuenta || "").split("@")[0]; }
       function iniciales() {
         const partes = (perfilCuenta.nombre || String(cuenta || "").split("@")[0]).split(/[\s._-]+/).filter(Boolean);
@@ -3567,6 +3568,11 @@ json.dumps(_resultado)
               <label class="cuenta-interruptor"><input type="checkbox" id="cuentaModoProva" role="switch"${modoProva ? " checked" : ""}><span aria-hidden="true"></span>${t("Modo prova ligado")}</label>
               <p class="cuenta-estado" role="status" id="cuentaModoProvaEstado"></p>
             </section>
+            ${cuentaAdmin ? `<section class="cuenta-bloque">
+              <h2>${t("Administração")}</h2>
+              <p class="muted">${t("Publicar os seus projetos no LinkedIn. Pede a senha de admin.")}</p>
+              <button class="btn" type="button" id="cuentaAdmin">${t("Entrar como admin")}</button>
+            </section>` : ""}
             <section class="cuenta-bloque">
               <h2>${t("Sessão")}</h2>
               <p class="sync" id="syncEstado"></p>
@@ -3609,6 +3615,7 @@ json.dumps(_resultado)
             : datos.error === "contrasena_corta" ? t("A senha precisa ter pelo menos 8 caracteres.") : datos.error === "sesion" ? t("Sua sessão expirou. Entre de novo.") : t("Não foi possível trocar a senha agora. Tente de novo.");
         };
         $("#cuentaSalir").onclick = () => salirDeLaCuenta();
+        if ($("#cuentaAdmin")) $("#cuentaAdmin").onclick = () => { $("#navAdmin").hidden = false; cambiarVista("admin"); };
         $("#cuentaModoProva").onchange = async e => {
           const caja = e.target, st = $("#cuentaModoProvaEstado"), valor = caja.checked;
           caja.disabled = true; st.className = "cuenta-estado"; st.textContent = t("Salvando…");
