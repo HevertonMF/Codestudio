@@ -4487,7 +4487,9 @@ json.dumps(_resultado)
           return c != null ? "<script" + a + b + ">" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>" : tag;
         });
         // el puente de archivos va antes de cualquier script de la página
-        const puente = puenteArchivosPrevia(e, ruta), cabeza = html.match(/<head\b[^>]*>/i);
+        // solo vale un <head> que esté antes del primer <script>: dentro del código puede haber textos como "<head>" (p. ej. preguntas de HTML)
+        const puente = puenteArchivosPrevia(e, ruta), primerScript = html.search(/<script\b/i), cabezaHallada = html.match(/<head\b[^>]*>/i);
+        const cabeza = cabezaHallada && (primerScript < 0 || cabezaHallada.index < primerScript) ? cabezaHallada : null;
         const doctype = !cabeza && html.match(/^\s*<!doctype[^>]*>/i);
         html = cabeza ? html.replace(cabeza[0], cabeza[0] + puente) : doctype ? doctype[0] + puente + html.slice(doctype[0].length) : puente + html;
         // en el móvil, las cajas del proyecto con letra menor de 16 px hacen que el navegador haga zoom al tocarlas;
@@ -8464,8 +8466,10 @@ json.dumps(_resultado)
         const pasa = titulo => !adm.filtro || sinAcento(titulo).includes(sinAcento(adm.filtro));
         const opcion = (valor, titulo) => `<option value="${escaparHtml(String(valor))}"${valor === adm.sel ? " selected" : ""}>${escaparHtml(titulo)}</option>`;
         const locales = adm.locales.filter(x => pasa(x.nombre) || "l:" + x.clave === adm.sel), cuentaLista = (adm.proyectos || []).filter(p => pasa(p.titulo) || p.id === adm.sel);
-        const lista = [...locales, ...cuentaLista];
-        const opciones = (locales.length ? `<optgroup label="${escaparHtml(t("Pastas do computador (Editor)"))}">${locales.map(x => opcion("l:" + x.clave, x.nombre)).join("")}</optgroup>` : "")
+        const deRaiz = adm.raiz ? adm.raiz.proyectos.filter(p => pasa(p.ruta) || "r:" + p.ruta === adm.sel) : [];
+        const lista = [...deRaiz, ...locales, ...cuentaLista];
+        const opciones = (deRaiz.length ? `<optgroup label="${escaparHtml(t("Pasta {nombre}", { nombre: adm.raiz.nombre }))}">${deRaiz.map(p => opcion("r:" + p.ruta, p.ruta.split("/").slice(1).join(" / "))).join("")}</optgroup>` : "")
+          + (locales.length ? `<optgroup label="${escaparHtml(t("Pastas do computador (Editor)"))}">${locales.map(x => opcion("l:" + x.clave, x.nombre)).join("")}</optgroup>` : "")
           + (cuentaLista.length ? `<optgroup label="${escaparHtml(t("Projetos da conta"))}">${cuentaLista.map(p => opcion(p.id, p.titulo)).join("")}</optgroup>` : "");
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
         const v = adm.video, g = adm.grabacion;
@@ -8489,7 +8493,8 @@ json.dumps(_resultado)
                 <h2>${t("Projeto")}</h2>
                 <label class="campo">${t("Buscar projeto")}<input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"></label>
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Escolher pasta do computador…")}</button>
-                  ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden>`}</div>
+                  <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${adm.raiz ? t("Atualizar {nombre}", { nombre: adm.raiz.nombre }) : t("Pasta com vários projetos…")}</button>
+                  ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
                 <label class="campo">${t("Qual projeto você vai mostrar")}
                   <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
                 <div class="adm-auto">
@@ -8555,18 +8560,119 @@ json.dumps(_resultado)
       // un proyecto de la cuenta (id numérico) o una carpeta del ordenador abierta en el Editor ("l:clave")
       function itemAdmin(sel = adm.sel) {
         if (typeof sel === "number") { const x = (adm.proyectos || []).find(p => p.id === sel); return x ? { ...x, tipo: "cuenta" } : null; }
+        if (typeof sel === "string" && sel.startsWith("r:") && adm.raiz) {
+          const r = adm.raiz.proyectos.find(p => "r:" + p.ruta === sel);
+          return r ? { tipo: "local", clave: "raiz:" + r.ruta, titulo: r.ruta.split("/").pop(), dir: r.dir, files: r.files, prefijo: r.ruta + "/", lectura: adm.lecturas.get("raiz:" + r.ruta) } : null;
+        }
         const x = typeof sel === "string" && adm.locales.find(l => "l:" + l.clave === sel);
         return x ? { tipo: "local", clave: x.clave, titulo: x.nombre, dir: x.dir, lectura: x.lectura } : null;
       }
       async function leerLocalAdmin(x) {   // lee la carpeta del ordenador una vez (pide permiso de lectura si hace falta)
         if (x.lectura) return x.lectura;
         if (adm.lecturas.has(x.clave)) return adm.lecturas.get(x.clave);
+        if (x.files) { const l = await leerArchivosAdmin(x.files, x.prefijo); adm.lecturas.set(x.clave, l); return l; }
         let permiso = await x.dir.queryPermission({ mode: "read" }).catch(() => "denied");
         if (permiso !== "granted") permiso = await x.dir.requestPermission({ mode: "read" }).catch(() => "denied");
         if (permiso !== "granted") throw Object.assign(new Error("permiso"), { error: "permiso" });
-        const lectura = await leerCarpetaLocal(x.dir, () => {});
+        const lectura = await leerCarpetaAdmin(x.dir);
         adm.lecturas.set(x.clave, lectura);
         return lectura;
+      }
+      // ---- Carpetas con varios proyectos (por ejemplo «Claude»): cada proyecto de dentro sale por separado en la lista ----
+      // Nunca se leen ni se graban carpetas de compilación, dependencias o claves (la IA y el vídeo no deben verlas)
+      const OMITIR_ADMIN = /^(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache|android|ios|build|dist|keys|secrets?|\.agents|\.claude|\.github|\.wrangler|play-store)$/i;
+      const SECRETO_ADMIN = /(^|\/)(\.env[^/]*|[^/]*\.(jks|keystore|pem|p12|pfx|key)|keystore\.properties|id_rsa[^/]*|credentials?\.json|\.dev\.vars)$/i;
+      const MAX_ARCHIVOS_ADMIN = 1500, MAX_BINARIO_ADMIN = 25_000_000;
+      const rutaPermitidaAdmin = ruta => !ruta.split("/").slice(0, -1).some(p => OMITIR_ADMIN.test(p)) && !SECRETO_ADMIN.test(ruta);
+      function lecturaAdmin(archivos, omitidos = 0) {   // el archivo que se ejecuta (index.html, app.py, main.py, el menos profundo) va primero
+        const principal = archivos.filter(a => !a.binario && /(^|\/)(index\.html?|app\.py|main\.py)$/i.test(a.ruta)).sort((a, b) => a.ruta.split("/").length - b.ruta.split("/").length)[0];
+        const ordenados = principal ? [principal, ...archivos.filter(a => a !== principal)] : archivos;
+        return { archivos: ordenados, fechas: new Map(), omitidos: { limite: 0, grandes: omitidos, error: 0, rutas: [], total: omitidos }, ignoradas: [] };
+      }
+      async function leerCarpetaAdmin(dir) {
+        const archivos = []; let omitidos = 0;
+        const recorrer = async (carpeta, base) => {
+          for await (const [nombre, h] of carpeta.entries()) {
+            const ruta = base + nombre;
+            if (h.kind === "directory") { if (!OMITIR_ADMIN.test(nombre) && !IGNORAR_CARPETAS.test(nombre)) await recorrer(h, ruta + "/"); continue; }
+            if (archivos.length >= MAX_ARCHIVOS_ADMIN || !rutaValida(ruta) || SECRETO_ADMIN.test(ruta)) { omitidos++; continue; }
+            const f = await h.getFile();
+            if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_ADMIN)) { omitidos++; continue; }
+            archivos.push(await leerArchivoLocal(f, ruta));
+          }
+        };
+        await recorrer(dir, "");
+        return lecturaAdmin(archivos, omitidos);
+      }
+      async function leerArchivosAdmin(files, prefijo) {   // sin acceso al disco: los archivos elegidos con «webkitdirectory» que están bajo «prefijo»
+        const archivos = []; let omitidos = 0;
+        for (const f of files) {
+          const ruta = f.webkitRelativePath.slice(prefijo.length);
+          if (!rutaPermitidaAdmin(ruta) || ruta.split("/").some(p => IGNORAR_CARPETAS.test(p)) || !rutaValida(ruta)) continue;
+          if (archivos.length >= MAX_ARCHIVOS_ADMIN || f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_ADMIN)) { omitidos++; continue; }
+          archivos.push(await leerArchivoLocal(f, ruta));
+        }
+        return lecturaAdmin(archivos, omitidos);
+      }
+      // ¿es esta carpeta un proyecto? (tiene algo que se pueda abrir o ejecutar)
+      const esProyectoAdmin = nombres => nombres.some(n => /^(index\.html?|app\.py|main\.py|manifest\.json|package\.json|pom\.xml|build\.gradle)$/i.test(n) || /\.(py|java)$/i.test(n));
+      function proyectosDeRutas(rutas) {   // rutas de archivos -> carpetas-proyecto (las menos profundas; hasta 3 niveles por debajo de la raíz)
+        const porCarpeta = new Map();
+        for (const r of rutas) {
+          const partes = r.split("/"); if (partes.slice(0, -1).some(p => OMITIR_ADMIN.test(p) || IGNORAR_CARPETAS.test(p))) continue;
+          const carpeta = partes.slice(0, -1).join("/");
+          if (!porCarpeta.has(carpeta)) porCarpeta.set(carpeta, []);
+          porCarpeta.get(carpeta).push(partes[partes.length - 1]);
+          if (partes.length >= 3 && partes[partes.length - 2] === "www") { const padre = partes.slice(0, -2).join("/"); if (!porCarpeta.has(padre)) porCarpeta.set(padre, []); porCarpeta.get(padre).push("index.html"); }
+        }
+        const elegidas = [];
+        for (const c of [...porCarpeta.keys()].filter(c => c.split("/").length <= 4).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))) {
+          if (c.split("/").length < 2) continue;   // la raíz misma no
+          if (elegidas.some(e => c.startsWith(e + "/"))) continue;
+          if (esProyectoAdmin(porCarpeta.get(c))) elegidas.push(c);
+        }
+        return elegidas;
+      }
+      async function escanearRaizDir(raiz) {   // con acceso al disco: recorre solo los nombres (sin leer archivos)
+        const rutas = [], dirs = new Map();
+        const recorrer = async (carpeta, base, nivel) => {
+          if (nivel > 4) return;
+          for await (const [nombre, h] of carpeta.entries()) {
+            if (h.kind === "directory") { if (!OMITIR_ADMIN.test(nombre) && !IGNORAR_CARPETAS.test(nombre) && !nombre.startsWith(".")) { dirs.set(base + nombre, h); await recorrer(h, base + nombre + "/", nivel + 1); } }
+            else rutas.push(base + nombre);
+          }
+        };
+        await recorrer(raiz, raiz.name + "/", 1);
+        dirs.set(raiz.name, raiz);
+        return proyectosDeRutas(rutas).map(c => ({ ruta: c, dir: dirs.get(c) })).filter(x => x.dir);
+      }
+      function ponerRaizAdmin(nombre, proyectos) {
+        adm.raiz = { nombre, proyectos };
+        adm.estadoAuto = proyectos.length ? t("{n} projetos encontrados em {nombre}.", { n: proyectos.length, nombre }) : t("Nenhum projeto encontrado nessa pasta.");
+        mostrarAdmin();
+      }
+      function bdRaizAdmin() {
+        return new Promise((ok, mal) => { const r = indexedDB.open("codestudio-admin", 1); r.onupgradeneeded = () => r.result.createObjectStore("raiz"); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+      }
+      async function guardarRaizAdmin(dir) { try { (await bdRaizAdmin()).transaction("raiz", "readwrite").objectStore("raiz").put(dir, "raiz"); } catch (_) {} }
+      async function raizGuardadaAdmin() {
+        try { const bd = await bdRaizAdmin(); return await new Promise(ok => { const r = bd.transaction("raiz").objectStore("raiz").get("raiz"); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); }
+        catch (_) { return null; }
+      }
+      async function elegirRaizAdmin(dirGuardado) {
+        if (!PUEDE_DISCO) { $("#admRaizInput").click(); return; }
+        let dir = dirGuardado;
+        if (dir) { let p = await dir.queryPermission({ mode: "read" }).catch(() => "denied"); if (p !== "granted") p = await dir.requestPermission({ mode: "read" }).catch(() => "denied"); if (p !== "granted") dir = null; }
+        if (!dir) { try { dir = await showDirectoryPicker({ id: "codestudio-raiz", mode: "read" }); } catch (_) { return; } }
+        $("#admAutoEstado").textContent = t("Procurando projetos em {nombre}…", { nombre: dir.name });
+        try { ponerRaizAdmin(dir.name, await escanearRaizDir(dir)); guardarRaizAdmin(dir); }
+        catch (_) { $("#admAutoEstado").textContent = t("Não deu para ler a pasta."); }
+      }
+      function raizDesdeArchivosAdmin(files) {
+        if (!files.length) return;
+        const nombre = (files[0].webkitRelativePath || "").split("/")[0] || t("pasta");
+        const proyectos = proyectosDeRutas(files.map(f => f.webkitRelativePath)).map(c => ({ ruta: c, files: files.filter(f => f.webkitRelativePath.startsWith(c + "/")) }));
+        ponerRaizAdmin(nombre, proyectos);
       }
       function anadirElegidaAdmin(nombre, lectura) {
         const clave = "elegida:" + nombre;
@@ -8577,7 +8683,7 @@ json.dumps(_resultado)
         if (!PUEDE_DISCO) { $("#admCarpetaInput").click(); return; }
         let dir; try { dir = await showDirectoryPicker({ id: "codestudio", mode: "read" }); } catch (_) { return; }
         $("#admAutoEstado").textContent = t("Lendo a pasta…");
-        try { const lectura = await leerCarpetaLocal(dir, () => {}); guardarEspacioReciente(dir); anadirElegidaAdmin(dir.name, lectura); }
+        try { const lectura = await leerCarpetaAdmin(dir); guardarEspacioReciente(dir); anadirElegidaAdmin(dir.name, lectura); }
         catch (_) { $("#admAutoEstado").textContent = t("Não deu para ler a pasta."); }
       }
       async function leerEntradaCarpetaAdmin(files) {   // sin acceso al disco (Brave sin la opción): una copia de la carpeta, como en el Editor
@@ -8587,12 +8693,12 @@ json.dumps(_resultado)
         const archivos = [];
         for (const f of files) {
           const partes = (f.webkitRelativePath || "").split("/"), ruta = partes.length > 1 ? partes.slice(1).join("/") : f.name;
-          if (!rutaValida(ruta) || ruta.split("/").some(p => IGNORAR_CARPETAS.test(p)) || archivos.length >= MAX_ARCHIVOS_LOCAL) continue;
-          if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL)) continue;
+          if (!rutaValida(ruta) || !rutaPermitidaAdmin(ruta) || ruta.split("/").some(p => IGNORAR_CARPETAS.test(p)) || archivos.length >= MAX_ARCHIVOS_ADMIN) continue;
+          if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_ADMIN)) continue;
           archivos.push(await leerArchivoLocal(f, ruta));
         }
         if (!archivos.length) { $("#admAutoEstado").textContent = t("Não deu para ler a pasta."); return; }
-        anadirElegidaAdmin(nombre, { archivos, fechas: new Map(), omitidos: { limite: 0, grandes: files.length - archivos.length, error: 0, rutas: [], total: files.length - archivos.length }, ignoradas: [] });
+        anadirElegidaAdmin(nombre, lecturaAdmin(archivos, files.length - archivos.length));
       }
       async function proyectoAdmin(sel) {
         const x = itemAdmin(sel); if (!x) return null;
@@ -8607,7 +8713,7 @@ json.dumps(_resultado)
       }
       async function pedirTextoAdmin(id) {   // devuelve el texto escrito por la IA a partir del código del proyecto
         const e = await proyectoAdmin(id);
-        const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
+        const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido && rutaPermitidaAdmin(a.ruta)).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
         const p = e.presentacion || {};
         const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
           resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos: archivos.slice(0, 20) }) });
@@ -8680,6 +8786,8 @@ json.dumps(_resultado)
         $("#admProyecto").onchange = ev => { const v = ev.target.value; adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
         if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
+        $("#admElegirRaiz").onclick = async () => elegirRaizAdmin(PUEDE_DISCO ? await raizGuardadaAdmin() : null);
+        if ($("#admRaizInput")) $("#admRaizInput").onchange = ev => { $("#admAutoEstado").textContent = t("Procurando projetos…"); setTimeout(() => raizDesdeArchivosAdmin([...ev.target.files]), 30); };
         const filtro = $("#admFiltro");
         filtro.oninput = () => { adm.filtro = filtro.value; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
