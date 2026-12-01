@@ -1736,6 +1736,11 @@
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
+    .adm-busca { position: relative; display: block; }
+    .adm-busca input { width: 100%; padding-right: 44px; }
+    .adm-busca-limpar { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+    .adm-busca-limpar:hover { color: var(--text); background: var(--surface-2); }
+    .adm-busca input::-webkit-search-cancel-button { display: none; }
     .adm-auto { margin: 14px 0 0; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
     .adm-auto p.muted { margin: 10px 0 0; font-size: 14px; max-width: 62ch; }
     #demoCapa { position: fixed; inset: 0; z-index: 2147483640; pointer-events: none; }
@@ -8496,7 +8501,7 @@ json.dumps(_resultado)
             <ol class="adm-pasos">
               <li class="adm-paso">
                 <h2>${t("Projeto")}</h2>
-                <label class="campo">${t("Buscar projeto")}<input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"></label>
+                <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off">${adm.filtro ? `<button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}">×</button>` : ""}</span></label>
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Escolher pasta do computador…")}</button>
                   <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${adm.raiz ? t("Atualizar {nombre}", { nombre: adm.raiz.nombre }) : t("Pasta com vários projetos…")}</button>
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
@@ -8788,11 +8793,13 @@ json.dumps(_resultado)
 
       function conectarAdmin() {
         $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
-        $("#admProyecto").onchange = ev => { const v = ev.target.value; adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
+        $("#admProyecto").onchange = ev => { const v = ev.target.value; adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; adm.filtro = ""; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
         if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
         $("#admElegirRaiz").onclick = async () => elegirRaizAdmin(PUEDE_DISCO ? await raizGuardadaAdmin() : null);
         if ($("#admRaizInput")) $("#admRaizInput").onchange = ev => { $("#admAutoEstado").textContent = t("Procurando projetos…"); setTimeout(() => raizDesdeArchivosAdmin([...ev.target.files]), 30); };
+        if ($("#admFiltroLimpar")) $("#admFiltroLimpar").onclick = () => { adm.filtro = ""; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) f.focus(); }); };
         const filtro = $("#admFiltro");
         filtro.oninput = () => { adm.filtro = filtro.value; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
