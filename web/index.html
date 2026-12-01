@@ -8388,7 +8388,7 @@ json.dumps(_resultado)
         return `<div class="adm-entrar">
           <h1>${t("Administração")}</h1>
           <p class="muted">${t("Área só do dono do site. A senha é conferida no servidor e nunca fica salva em texto.")}</p>
-          ${adm.configurado ? "" : `<p class="adm-alerta">${t("O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py | wrangler secret put ADMIN_CLAVE")}</p>`}
+          ${adm.configurado ? "" : `<p class="adm-alerta">${t("O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py")}</p>`}
           <form id="admEntrarForm" novalidate>
             <label class="campo">${t("Usuário")}<input name="usuario" autocomplete="username" required maxlength="60" autocapitalize="none" spellcheck="false"></label>
             <label class="campo">${t("Senha")}<input name="contrasena" type="password" autocomplete="current-password" required maxlength="200"></label>

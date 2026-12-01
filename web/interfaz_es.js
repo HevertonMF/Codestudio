@@ -897,7 +897,7 @@ window.INTERFAZ_ES = {
  "Link para as pessoas testarem": "Enlace para que la gente lo pruebe",
  "Nenhum projeto salvo": "Ningún proyecto guardado",
  "O admin ainda não foi configurado no servidor.": "El admin todavía no está configurado en el servidor.",
- "O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py | wrangler secret put ADMIN_CLAVE": "El admin todavía no está configurado. Ejecuta en el terminal: python3 scripts/clave_admin.py | wrangler secret put ADMIN_CLAVE",
+ "O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py": "El admin todavía no está configurado. Ejecuta en el terminal: python3 scripts/clave_admin.py",
  "O texto do post aparece aqui.": "El texto de la publicación aparece aquí.",
  "O texto que você escreveu vai ser substituído.": "El texto que escribiste se va a sustituir.",
  "O vídeo aparece aqui.": "El vídeo aparece aquí.",
