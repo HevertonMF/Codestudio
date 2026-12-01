@@ -1737,6 +1737,7 @@
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
+    .adm-ayudante { margin: 0 0 8px; font-size: 14px; color: var(--green); }
     .adm-vertical { display: block; width: 240px; aspect-ratio: 9 / 16; margin: 12px 0 0; border-radius: 12px; border: 1px solid var(--line); background: #000; }
     .adm-elegido { margin: 14px 0 8px; font-size: 14px; color: var(--muted); }
     .adm-elegido b { color: var(--text); font-weight: 600; }
@@ -8460,6 +8461,7 @@ json.dumps(_resultado)
         }
         // carpetas del ordenador: las recientes del Editor, la que está abierta ahora y las que elegiste aquí
         const recientes = PUEDE_DISCO ? await espaciosRecientes() : [];
+        if (adm.ayudante === undefined) { adm.ayudante = null; ayudanteListo().then(ok => { if (ok && $("#admin").classList.contains("active")) mostrarAdmin(); }); }
         adm.locales = [...adm.elegidas, ...recientes.filter(r => !adm.elegidas.some(x => x.nombre === r.nombre))];
         if (espacioLocal && !adm.locales.some(x => x.nombre === espacioLocal.e.titulo))
           adm.locales.unshift({ clave: "abierta", nombre: espacioLocal.e.titulo, lectura: { archivos: espacioLocal.e.archivos, fechas: new Map(), omitidos: espacioLocal.omitidos || {}, ignoradas: [] } });
@@ -8517,7 +8519,7 @@ json.dumps(_resultado)
               <button class="btn" type="button" id="admGrabar">${ico("grabar")}${v ? t("Gravar de novo") : t("Gravar a tela")}</button>
               <label class="btn ghost adm-archivo"><input type="file" accept="video/*" id="admVideoArchivo">${ico("archivo")}${t("Escolher um vídeo")}</label>
             </div>
-            ${v ? `<p class="muted adm-video-info">${escaparHtml(v.nombre)} · ${(v.blob.size / 1e6).toFixed(1).replace(".", ",")} MB${v.grabado ? ` · <a href="#" id="admBajar">${t("Baixar vídeo")}</a>` : ""}</p>` : ""}`;
+            ${v ? `<p class="muted adm-video-info">${v.pulido ? "OpenScreen · " : ""}${escaparHtml(v.nombre)} · ${(v.blob.size / 1e6).toFixed(1).replace(".", ",")} MB${v.grabado ? ` · <a href="#" id="admBajar">${t("Baixar vídeo")}</a>` : ""}</p>` : ""}`;
         return `<div class="adm">
           <header class="adm-cabeza">
             <div><h1>${t("Publicar no LinkedIn")}</h1>
@@ -8554,6 +8556,7 @@ json.dumps(_resultado)
               </li>
               <li class="adm-paso">
                 <h2>${t("Vídeo")}</h2>
+                ${adm.ayudante ? `<p class="adm-ayudante">${t("Acabamento com o OpenScreen ligado: o vídeo automático sai com fundo, moldura e zoom nos cliques.")}</p>` : ""}
                 <p class="muted">${t("Grave a janela do app mostrando o projeto. Sai em alta qualidade (até 4K e 60 quadros por segundo, se o navegador deixar).")}</p>
                 ${video}
               </li>
@@ -8830,7 +8833,24 @@ json.dumps(_resultado)
       }
       function ponerVideoAdmin(v) {
         if (adm.video) URL.revokeObjectURL(adm.video.url);
+        if (!v.pulido && adm.videoCrudo) { URL.revokeObjectURL(adm.videoCrudo.url); adm.videoCrudo = null; }   // otro vídeo: el original ya no vale
         adm.video = { ...v, url: URL.createObjectURL(v.blob) };
+      }
+      // ---- Acabado con OpenScreen: un ayudante en este ordenador (scripts/ayudante_openscreen.mjs) pule el vídeo grabado ----
+      const AYUDANTE = "http://127.0.0.1:8790";
+      async function ayudanteListo() {
+        try {
+          const c = new AbortController(); setTimeout(() => c.abort(), 1500);
+          const d = await (await fetch(AYUDANTE + "/estado", { signal: c.signal })).json();
+          adm.ayudante = !!(d.ok && d.openscreen);
+        } catch (_) { adm.ayudante = false; }
+        return adm.ayudante;
+      }
+      async function pulirConAyudante(video, titulo) {   // envía «<largo>\n», los datos (título y puntos de la acción) y el vídeo; vuelve el MP4 pulido
+        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null }));
+        const r = await fetch(AYUDANTE + "/pulir", { method: "POST", headers: { "content-type": video.blob.type || "video/webm" }, body: new Blob([`${datos.length}\n`, datos, video.blob]) });
+        if (!r.ok) { let e = {}; try { e = await r.json(); } catch (_) {} throw Object.assign(new Error(e.error || "ayudante"), e); }
+        return r.blob();
       }
       function descargarBlob(nombre, blob) {
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre;
@@ -8849,7 +8869,7 @@ json.dumps(_resultado)
       }
       // pone el vídeo grabado (horizontal) en un lienzo vertical de 1080×1920 con el nombre del proyecto arriba y «Enlace en la bio» abajo, y lo graba en tiempo real
       async function convertirVerticalAdmin(descargar) {
-        const origen = adm.video; if (!origen || adm.convirtiendo) return null;
+        const origen = adm.video && adm.video.pulido && adm.videoCrudo ? adm.videoCrudo : adm.video; if (!origen || adm.convirtiendo) return null;   // el vertical sale del original (sus puntos de acción valen para él)
         const titulo = (itemAdmin() || {}).titulo || "Codestudio";
         adm.convirtiendo = true; await mostrarAdmin();
         const estado = () => $("#admVerticalEstado");
@@ -9006,7 +9026,7 @@ json.dumps(_resultado)
         if (texto) setTimeout(() => { l.textContent = texto; l.classList.add("ver"); }, l.textContent ? 300 : 0);
       }
       // dónde está la acción en cada momento de la grabación: el vídeo vertical acerca la cámara a esos puntos
-      function focoDemo(x, y, todo) { if (DEMO.activo && DEMO.t0) DEMO.focos.push({ t: performance.now() - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo }); }
+      function focoDemo(x, y, todo, clic) { if (DEMO.activo && DEMO.t0) DEMO.focos.push({ t: performance.now() - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo, ...(clic ? { clic: true } : {}) }); }
       function tarjetaDemo(lineas) {
         const tj = $("#demoTarjeta"); if (!tj) return;
         if (lineas) focoDemo(innerWidth / 2, innerHeight / 2, true);
@@ -9015,7 +9035,7 @@ json.dumps(_resultado)
       }
       async function moverDemo(x, y, clic) {
         const k = $("#demoCursor"); if (!k) return;
-        focoDemo(x, y); k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
+        focoDemo(x, y, false, clic); k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
         if (clic) { k.classList.remove("clic"); void k.offsetWidth; k.classList.add("clic"); }
       }
       async function clicDemo(el, espera = 700) {
@@ -9178,15 +9198,25 @@ json.dumps(_resultado)
         const resultadoIg = await textoIg;
         if (typeof resultadoIg === "string") guardarBorradorIgAdmin(sel, resultadoIg);
         if (video) {
-          const nombre = nombreVideoAdmin(x.titulo, video.ext);
+          let nombre = nombreVideoAdmin(x.titulo, video.ext);
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true, focos: video.focos });
-          descargarBlob(nombre, video.blob);
+          if (await ayudanteListo()) {   // con OpenScreen en este ordenador: fondo, marco y zoom suave en los clics, 1080p a 60 fps
+            const e = $("#admAutoEstado"); if (e) e.textContent = t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
+            try {
+              const pulido = await pulirConAyudante(video, x.titulo);
+              adm.videoCrudo = { blob: video.blob, focos: video.focos, url: URL.createObjectURL(video.blob) };
+              nombre = nombreVideoAdmin(x.titulo, "mp4");
+              ponerVideoAdmin({ blob: pulido, nombre, grabado: true, pulido: true });
+            } catch (err) { adm.avisoPulido = t("O acabamento com o OpenScreen falhou; ficou o vídeo normal."); }
+          }
+          descargarBlob(nombre, adm.video.blob);
         }
         adm.automatico = false; await mostrarAdmin();
         if (video) { const e = $("#admAutoEstado"); if (e) e.textContent = t("Gerando também o vídeo vertical do Instagram…"); await convertirVerticalAdmin(true); }
         const avisos = [];
         if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
+        if (adm.avisoPulido) { avisos.push(adm.avisoPulido); adm.avisoPulido = ""; }
         if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
         if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(resultadoTexto));
         const estado = $("#admAutoEstado");

@@ -973,5 +973,8 @@ window.INTERFAZ_ES = {
  "Legenda copiada e Instagram aberto. Gere o vídeo vertical acima para anexar lá; cole a legenda com Ctrl+V.": "Pie de foto copiado e Instagram abierto. Genera arriba el vídeo vertical para adjuntarlo; pega el texto con Ctrl+V.",
  "Gerando também o vídeo vertical do Instagram…": "Generando también el vídeo vertical de Instagram…",
  "A legenda do Instagram não foi escrita; use «Escrever legenda com IA».": "El pie de foto de Instagram no se escribió; usa «Escribir pie de foto con IA».",
- "Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.": "Listo: vídeos de LinkedIn e Instagram descargados y textos escritos. Revisa, ajusta lo que quieras y publica."
+ "Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.": "Listo: vídeos de LinkedIn e Instagram descargados y textos escritos. Revisa, ajusta lo que quieras y publica.",
+ "Dando o acabamento com o OpenScreen… (um ou dois minutos)": "Dando el acabado con OpenScreen… (uno o dos minutos)",
+ "O acabamento com o OpenScreen falhou; ficou o vídeo normal.": "El acabado con OpenScreen falló; queda el vídeo normal.",
+ "Acabamento com o OpenScreen ligado: o vídeo automático sai com fundo, moldura e zoom nos cliques.": "Acabado con OpenScreen activo: el vídeo automático sale con fondo, marco y zoom en los clics."
 };
