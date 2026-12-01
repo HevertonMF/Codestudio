@@ -45,17 +45,31 @@ function eventosDe(focos) {
   return (focos?.puntos || []).filter(p => !p.todo).map(p => ({ at: Math.max(0, Math.round(p.t)), x: Math.min(1, Math.max(0, p.x / w)), y: Math.min(1, Math.max(0, p.y / h)), ...(p.clic ? { click: true } : {}) }));
 }
 
-async function pulir(rutaCrudo, datos) {
-  const salida = rutaCrudo.replace(/-crudo\.\w+$/, "-linkedin.mp4");
+// Un formato = un proyecto de OpenScreen sobre el mismo vídeo; los dos se exportan a la vez
+async function exportarFormato(rutaCrudo, datos, formato, salida) {
   await conOpenScreen(async h => {
-    const { projectId } = await h("createProject", { title: `Codestudio · ${datos.titulo || "demo"}`, videoPath: rutaCrudo });
+    const { projectId, durationSec } = await h("createProject", { title: `Codestudio · ${datos.titulo || "demo"} · ${formato}`, videoPath: rutaCrudo });
     const eventos = eventosDe(datos.focos);
-    if (eventos.length) await h("setPointerTrack", { projectId, events: eventos, recordingStartedAt: 0 });   // OpenScreen dibuja el cursor y planea zooms en los clics
-    await h("setAspectRatio", { projectId, aspectRatio: "16:9" });
-    await h("setEditorSettings", { projectId, cursor: { show: false } });   // el vídeo ya trae el cursor de la app; OpenScreen solo usa los clics para los zooms
-    await h("exportVideo", { projectId, path: salida, quality: "good", fps: 60 });
+    if (eventos.length) await h("setPointerTrack", { projectId, events: eventos, recordingStartedAt: 0 });   // OpenScreen planea zooms en los clics
+    await h("setAspectRatio", { projectId, aspectRatio: formato });
+    // el vídeo ya trae el cursor de la app; en vertical el encuadre sigue al puntero
+    await h("setEditorSettings", { projectId, cursor: { show: false }, ...(formato === "9:16" ? { formatFollowCursor: true } : {}) });
+    if (formato === "9:16" && durationSec) {   // Reels: el nombre arriba y «Enlace en la bio» abajo, todo el vídeo
+      const texto = (t, y, tam) => h("addAnnotation", { projectId, startSec: 0, endSec: durationSec, type: "text", text: t, x: 50, y, fontSize: tam, color: "#ffffff", background: "#5b3fd9", bold: true, animation: "none" });
+      await texto(String(datos.titulo || "Codestudio").slice(0, 60), 7, 56);
+      await texto(datos.pie || "Enlace en la bio", 93, 44);
+    }
+    await h("exportVideo", { projectId, path: salida, quality: "good", fps: formato === "9:16" ? 30 : 60 });
   });
   return salida;
+}
+async function pulir(rutaCrudo, datos) {
+  const base = rutaCrudo.replace(/-crudo\.\w+$/, "");
+  const [linkedin, instagram] = await Promise.all([
+    exportarFormato(rutaCrudo, datos, "16:9", base + "-linkedin.mp4"),
+    datos.vertical === false ? null : exportarFormato(rutaCrudo, datos, "9:16", base + "-instagram.mp4").catch(e => { console.error("vertical:", e.message); return null; }),
+  ]);
+  return { linkedin, instagram };
 }
 
 function cabeceras(req) {
@@ -70,7 +84,13 @@ http.createServer(async (req, res) => {
   const responder = (codigo, cuerpo, tipo = "application/json") => { res.writeHead(codigo, { ...h, "Content-Type": tipo }); res.end(tipo === "application/json" ? JSON.stringify(cuerpo) : cuerpo); };
   if (req.method === "OPTIONS") return responder(origenOk ? 204 : 403, origenOk ? "" : { error: "origen" }, origenOk ? "text/plain" : "application/json");
   if (!origenOk || !req.headers.origin) return responder(403, { error: "origen" });   // solo el propio Codestudio, desde el navegador
-  if (req.method === "GET" && req.url === "/estado") return responder(200, { ok: true, openscreen: !!version, ocupado });
+  if (req.method === "GET" && req.url === "/estado") return responder(200, { ok: true, openscreen: !!version, ocupado, formatos: ["16:9", "9:16"] });
+  if (req.method === "GET" && req.url.startsWith("/archivo?n=")) {   // solo un .mp4 de la carpeta de vídeos del ayudante
+    const n = path.basename(decodeURIComponent(req.url.slice(11))), ruta = path.join(CARPETA, n);
+    if (!/^[a-z0-9-]+-(linkedin|instagram)\.mp4$/.test(n) || !fs.existsSync(ruta)) return responder(404, { error: "archivo" });
+    res.writeHead(200, { ...h, "Content-Type": "video/mp4", "Content-Length": fs.statSync(ruta).size });
+    return fs.createReadStream(ruta).pipe(res);
+  }
   if (req.method === "POST" && req.url === "/pulir") {
     if (!version) return responder(503, { error: "sin_openscreen" });
     if (ocupado) return responder(409, { error: "ocupado" });
@@ -94,9 +114,8 @@ http.createServer(async (req, res) => {
       if (!datos) throw Object.assign(new Error("datos"), { codigo: 400 });
       const nombre = String(datos.titulo || "demo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "demo";
       const crudo = path.join(CARPETA, `${nombre}-${Date.now()}-crudo.${ext}`); fs.renameSync(temporal, crudo);
-      const salida = await pulir(crudo, datos);
-      res.writeHead(200, { ...h, "Content-Type": "video/mp4", "Content-Length": fs.statSync(salida).size, "X-Archivo": encodeURIComponent(path.basename(salida)) });
-      fs.createReadStream(salida).pipe(res);
+      const r = await pulir(crudo, datos);
+      responder(200, { linkedin: path.basename(r.linkedin), instagram: r.instagram ? path.basename(r.instagram) : null });
     } catch (e) {
       console.error(new Date().toISOString(), "pulir:", e.message);
       try { fs.rmSync(temporal, { force: true }); } catch {}

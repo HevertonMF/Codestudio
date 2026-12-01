@@ -8847,11 +8847,17 @@ json.dumps(_resultado)
         } catch (_) { adm.ayudante = false; }
         return adm.ayudante;
       }
-      async function pulirConAyudante(video, titulo) {   // envía «<largo>\n», los datos (título y puntos de la acción) y el vídeo; vuelve el MP4 pulido
-        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null }));
+      // envía «<largo>\n», los datos (título, puntos de la acción, pie del vertical) y el vídeo; el ayudante hace a la vez
+      // el vídeo de LinkedIn (16:9) y el vertical de Instagram (9:16) y los dos se bajan de él
+      async function pulirConAyudante(video, titulo) {
+        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null, pie: adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio" }));
         const r = await fetch(AYUDANTE + "/pulir", { method: "POST", headers: { "content-type": video.blob.type || "video/webm" }, body: new Blob([`${datos.length}\n`, datos, video.blob]) });
         if (!r.ok) { let e = {}; try { e = await r.json(); } catch (_) {} throw Object.assign(new Error(e.error || "ayudante"), e); }
-        return r.blob();
+        const d = await r.json();
+        const bajar = async n => { if (!n) return null; const a = await fetch(AYUDANTE + "/archivo?n=" + encodeURIComponent(n)); return a.ok ? a.blob() : null; };
+        const [linkedin, instagram] = await Promise.all([bajar(d.linkedin), bajar(d.instagram)]);
+        if (!linkedin) throw new Error("ayudante");
+        return { linkedin, instagram };
       }
       function descargarBlob(nombre, blob) {
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre;
@@ -9203,6 +9209,7 @@ json.dumps(_resultado)
       }
 
       async function prepararTodoAdmin() {
+        let verticalListo = false;   // el ayudante con OpenScreen ya devolvió el vídeo vertical
         const x = itemAdmin(); if (!x || adm.automatico) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { $("#admAutoEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
         adm.automatico = true;
@@ -9223,6 +9230,7 @@ json.dumps(_resultado)
         if (typeof resultadoIg === "string") guardarBorradorIgAdmin(sel, resultadoIg);
         if (video) {
           let nombre = nombreVideoAdmin(x.titulo, video.ext);
+          verticalListo = false;
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true, focos: video.focos });
           if (await ayudanteListo()) {   // con OpenScreen en este ordenador: fondo, marco y zoom suave en los clics, 1080p a 60 fps
             const e = $("#admAutoEstado"); if (e) e.textContent = t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
@@ -9230,13 +9238,19 @@ json.dumps(_resultado)
               const pulido = await pulirConAyudante(video, x.titulo);
               adm.videoCrudo = { blob: video.blob, focos: video.focos, url: URL.createObjectURL(video.blob) };
               nombre = nombreVideoAdmin(x.titulo, "mp4");
-              ponerVideoAdmin({ blob: pulido, nombre, grabado: true, pulido: true });
+              ponerVideoAdmin({ blob: pulido.linkedin, nombre, grabado: true, pulido: true });
+              if (pulido.instagram) {   // el vertical ya viene hecho: no hace falta generarlo en el navegador
+                if (adm.videoIg) URL.revokeObjectURL(adm.videoIg.url);
+                adm.videoIg = { blob: pulido.instagram, nombre: nombre.replace(/^linkedin-/, "instagram-"), url: URL.createObjectURL(pulido.instagram) };
+                verticalListo = true;
+              }
             } catch (err) { adm.avisoPulido = t("O acabamento com o OpenScreen falhou; ficou o vídeo normal."); }
           }
           descargarBlob(nombre, adm.video.blob);
         }
         adm.automatico = false; await mostrarAdmin();
-        if (video) { const e = $("#admAutoEstado"); if (e) e.textContent = t("Gerando também o vídeo vertical do Instagram…"); await convertirVerticalAdmin(true); }
+        if (video && verticalListo) descargarBlob(adm.videoIg.nombre, adm.videoIg.blob);
+        else if (video) { const e = $("#admAutoEstado"); if (e) e.textContent = t("Gerando também o vídeo vertical do Instagram…"); await convertirVerticalAdmin(true); }
         const avisos = [];
         if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
