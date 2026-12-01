@@ -977,5 +977,14 @@ window.INTERFAZ_ES = {
  "Dando o acabamento com o OpenScreen… (um ou dois minutos)": "Dando el acabado con OpenScreen… (uno o dos minutos)",
  "O acabamento com o OpenScreen falhou; ficou o vídeo normal.": "El acabado con OpenScreen falló; queda el vídeo normal.",
  "Acabamento com o OpenScreen ligado: o vídeo automático sai com fundo, moldura e zoom nos cliques.": "Acabado con OpenScreen activo: el vídeo automático sale con fondo, marco y zoom en los clics.",
- "Os outros arquivos do projeto": "Los demás archivos del proyecto"
+ "Os outros arquivos do projeto": "Los demás archivos del proyecto",
+ "Selecionar texto": "Seleccionar texto",
+ "Copiar todo o texto": "Copiar todo el texto",
+ "Arraste sobre o texto para selecionar e copie com Ctrl+C.": "Arrastra sobre el texto para seleccionarlo y cópialo con Ctrl+C.",
+ "Texto copiado.": "Texto copiado.",
+ "Preparando a leitura de texto (só na primeira vez demora mais)…": "Preparando la lectura de texto (solo la primera vez tarda más)…",
+ "Lendo o texto da imagem… {p}%": "Leyendo el texto de la imagen… {p}%",
+ "Não achei texto nesta imagem.": "No encontré texto en esta imagen.",
+ "Não deu para ler o texto. Confira a internet (a leitura baixa os dados de idioma na primeira vez) e tente de novo.": "No se pudo leer el texto. Revisa la conexión (la lectura descarga los datos de idioma la primera vez) y vuelve a intentarlo.",
+ "Lendo também o texto claro sobre fundo escuro…": "Leyendo también el texto claro sobre fondo oscuro…"
 };

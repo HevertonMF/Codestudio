@@ -194,6 +194,16 @@
     .ide-pestana.active { background:var(--editor); box-shadow:inset 0 2px var(--editor-acento); }
     .ide-pestana-nombre { background:transparent; color:var(--text); padding:8px 6px 8px 10px; font:12px var(--mono); white-space:nowrap; }
     .ide-editor { flex:1; min-height:0; } .ide-editor .CodeMirror { height:440px; }
+    /* texto seleccionable encima de las imágenes */
+    .ocr-barra { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; }
+    .ocr-barra .icono-linea { margin-right:6px; vertical-align:-3px; }
+    .ocr-estado { font-size:13px; color:var(--muted); }
+    .ocr-marco { position:relative; display:inline-block; max-width:100%; line-height:0; }
+    .ocr-marco img { display:block; }
+    .ocr-capa { position:absolute; inset:0; line-height:1; }
+    .ocr-capa br { display:none; }
+    .ocr-palabra { position:absolute; white-space:pre; color:transparent; transform-origin:0 0; cursor:text; user-select:text; -webkit-user-select:text; font-family:Arial, sans-serif; line-height:1; }
+    .ocr-palabra::selection { background:rgba(37,99,235,.38); color:transparent; }
     .ide-vista { padding:16px; overflow:auto; max-height:440px; } .ide-vista img { max-width:100%; border-radius:8px; background:#fff; } .ide-vista video { display:block; max-width:100%; max-height:70vh; border-radius:8px; background:#000; } .ide-vista audio { width:100%; max-width:520px; }
     .ide-panel { border-top:1px solid var(--line); padding:8px; background:var(--bg); }
     .ide-panel-barra { margin-bottom:6px; font-size:13px; }
@@ -5153,6 +5163,77 @@ json.dumps(_resultado)
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
         ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
       }
+      // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
+      const TESSERACT = ["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"];
+      const textosOcr = new Map();   // ruta+tamaño -> { lineas, texto, ancho, alto }
+      let lectorOcr = null;
+      const claveOcr = a => a.ruta + ":" + String(a.contenido || a.medio || "").length;
+      function htmlImagenOcr(a) {
+        const hecho = textosOcr.get(claveOcr(a));
+        return `<div class="ocr-barra">
+            <button class="btn small" type="button" id="ocrLeer"${hecho ? " hidden" : ""}>${ico("escribir")}${t("Selecionar texto")}</button>
+            <button class="btn small" type="button" id="ocrCopiar"${hecho ? "" : " hidden"}>${ico("copiar")}${t("Copiar todo o texto")}</button>
+            <span class="ocr-estado" id="ocrEstado" role="status">${hecho ? escaparHtml(t("Arraste sobre o texto para selecionar e copie com Ctrl+C.")) : ""}</span>
+          </div>
+          <div class="ocr-marco" id="ocrMarco"><img alt="${escaparHtml(a.ruta)}" src="${escaparHtml(srcBinario(a))}" id="ocrImagen"><div class="ocr-capa" id="ocrCapa"></div></div>`;
+      }
+      async function lectorTexto(avance) {
+        if (lectorOcr) return lectorOcr;
+        await cargarScript(TESSERACT);
+        lectorOcr = Tesseract.createWorker(["por", "spa", "eng"], 1, { logger: m => avance && avance(m) });
+        try { return await lectorOcr; } catch (e) { lectorOcr = null; throw e; }
+      }
+      function pintarCapaOcr(r) {   // una palabra = un trozo de texto transparente en su sitio; entre palabras un espacio y entre líneas un salto
+        const capa = $("#ocrCapa"), img = $("#ocrImagen"); if (!capa || !img || !r) return;
+        const escala = img.clientWidth / r.ancho;
+        // el espacio (o el salto de línea) va dentro de cada palabra, para que al copiar salga el texto bien separado
+        capa.innerHTML = r.lineas.map(l => l.palabras.map((w, i) => {
+          const alto = (w.y1 - w.y0) * escala, fin = i === l.palabras.length - 1 ? "\n" : " ";
+          return `<span class="ocr-palabra" style="left:${w.x0 * escala}px;top:${w.y0 * escala}px;height:${alto}px;font-size:${alto * 0.92}px" data-ancho="${(w.x1 - w.x0) * escala}"><span class="ocr-t">${escaparHtml(w.texto)}</span>${fin}</span>`;
+        }).join("")).join("");
+        capa.querySelectorAll(".ocr-palabra").forEach(s => { const w = s.firstChild.getBoundingClientRect().width; if (w > 0) s.style.transform = `scaleX(${Number(s.dataset.ancho) / w})`; });
+      }
+      function conectarImagenOcr(a) {
+        const img = $("#ocrImagen"), clave = claveOcr(a);
+        const redibujar = () => pintarCapaOcr(textosOcr.get(clave));
+        img.onload = redibujar; if (img.complete) redibujar();
+        if (window.ResizeObserver) new ResizeObserver(redibujar).observe(img);
+        const copiar = $("#ocrCopiar");
+        copiar.onclick = async () => { const r = textosOcr.get(clave); if (!r) return; try { await navigator.clipboard.writeText(r.texto); $("#ocrEstado").textContent = t("Texto copiado."); } catch (_) {} };
+        $("#ocrLeer").onclick = async () => {
+          const estado = $("#ocrEstado"), boton = $("#ocrLeer"); boton.disabled = true;
+          try {
+            estado.textContent = t("Preparando a leitura de texto (só na primeira vez demora mais)…");
+            const lector = await lectorTexto(m => { const e = $("#ocrEstado"); if (e && m.status === "recognizing text") e.textContent = t("Lendo o texto da imagem… {p}%", { p: Math.round(m.progress * 100) }); });
+            const palabrasDe = data => { const lista = []; for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const w of l.words || [])
+              if (w.text.trim() && w.confidence > 20) lista.push({ texto: w.text.trim(), x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }); return lista; };
+            const palabras = palabrasDe((await lector.recognize(img.src, {}, { blocks: true })).data);
+            // segunda lectura con los colores invertidos: así sale también el texto claro sobre fondo oscuro (títulos, cabeceras)
+            estado.textContent = t("Lendo também o texto claro sobre fundo escuro…");
+            const lienzo = document.createElement("canvas"); lienzo.width = img.naturalWidth; lienzo.height = img.naturalHeight;
+            const g = lienzo.getContext("2d"); g.filter = "invert(1) grayscale(1)"; g.drawImage(img, 0, 0);
+            const se = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+            for (const w of palabrasDe((await lector.recognize(lienzo, {}, { blocks: true })).data)) if (!palabras.some(o => se(o, w))) palabras.push(w);
+            // en orden de lectura: filas por altura (las palabras que se solapan en vertical van juntas) y de izquierda a derecha
+            palabras.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+            const lineas = [];
+            for (const w of palabras) {
+              const c = (w.y0 + w.y1) / 2, fila = lineas.find(l => Math.abs(l.centro - c) < Math.max(6, (w.y1 - w.y0) * 0.55));
+              if (fila) { fila.palabras.push(w); fila.centro = (fila.centro * (fila.palabras.length - 1) + c) / fila.palabras.length; } else lineas.push({ centro: c, palabras: [w] });
+            }
+            lineas.sort((a, b) => a.centro - b.centro); lineas.forEach(l => l.palabras.sort((a, b) => a.x0 - b.x0));
+            const r = { lineas, texto: lineas.map(l => l.palabras.map(w => w.texto).join(" ")).join("\n"), ancho: img.naturalWidth, alto: img.naturalHeight };
+            textosOcr.set(clave, r);
+            if (ide && ide.activo === a.ruta && $("#ocrCapa")) {
+              pintarCapaOcr(r); boton.hidden = true; $("#ocrCopiar").hidden = false;
+              estado.textContent = lineas.length ? t("Arraste sobre o texto para selecionar e copie com Ctrl+C.") : t("Não achei texto nesta imagem.");
+            }
+          } catch (e) {
+            console.error(e); boton.disabled = false;
+            estado.textContent = t("Não deu para ler o texto. Confira a internet (a leitura baixa os dados de idioma na primeira vez) e tente de novo.");
+          }
+        };
+      }
       function mostrarArchivoIde() {
         cancelarFantasma();
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
@@ -5160,7 +5241,7 @@ json.dumps(_resultado)
         if (!a || a.binario) {
           editor.hidden = true; vista.hidden = false;
           if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
-          else if (esImagen(a)) vista.innerHTML = `<img alt="${escaparHtml(a.ruta)}" src="${escaparHtml(srcBinario(a))}">`;
+          else if (esImagen(a)) { vista.innerHTML = htmlImagenOcr(a); conectarImagenOcr(a); }
           else if (/^video\//.test(a.mime)) vista.innerHTML = `<video controls preload="metadata" src="${escaparHtml(srcBinario(a))}"></video><p class="muted">${escaparHtml(a.ruta)} · ${(a.tamano = a.tamano || Math.round(String(a.contenido).length * 0.75)) >= 1e6 ? (a.tamano / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(a.tamano / 1e3)) + " KB"}</p>`;
           else if (/^audio\//.test(a.mime)) vista.innerHTML = `<p>${iconoArchivo(a.ruta)} <strong>${escaparHtml(a.ruta)}</strong></p><audio controls preload="metadata" src="${escaparHtml(srcBinario(a))}"></audio>`;
           else if (/\.(db|sqlite3?)$/i.test(a.ruta)) pintarBdIde(a);
