@@ -1738,6 +1738,11 @@
     .adm-elegir { margin: 0; }
     .adm-elegido { margin: 14px 0 8px; font-size: 14px; color: var(--muted); }
     .adm-elegido b { color: var(--text); font-weight: 600; }
+    .adm-quitar { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 6px; vertical-align: middle; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+    .adm-quitar:hover { color: var(--text); border-color: var(--primary); }
+    .adm-grupo-titulo { display: flex; align-items: center; justify-content: space-between; }
+    .adm-pista { margin: 8px 0 0; font-size: 13px; }
+    .adm .btn, .adm-item, .adm-quitar { -webkit-user-select: none; user-select: none; }
     .adm-lista { position: relative; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 6px; overscroll-behavior: contain; }
     .adm-grupo + .adm-grupo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
     .adm-grupo-titulo { margin: 4px 8px 6px; font-size: 13px; color: var(--muted); }
@@ -8495,9 +8500,9 @@ json.dumps(_resultado)
         const lista = [...deRaiz, ...locales, ...cuentaLista];
         // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
         const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
-        const grupo = (nombre, html) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}</p>${html}</div>` : "";
-        const opciones = grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join(""))
-          + grupo(t("Pastas do computador (Editor)"), locales.map(x => item("l:" + x.clave, x.nombre)).join(""))
+        const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">×</button>` : ""}</p>${html}</div>` : "";
+        const opciones = grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.length ? deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join("") : adm.raiz ? `<p class="muted adm-lista-vacia">${t("Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».")}</p>` : "", "raiz")
+          + grupo(t("Pastas do computador (Editor)"), locales.map(x => item("l:" + x.clave, x.nombre)).join(""), adm.elegidas.length ? "elegidas" : "")
           + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
         const elegido = itemAdmin();
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
@@ -8521,11 +8526,12 @@ json.dumps(_resultado)
               <li class="adm-paso">
                 <h2>${t("Projeto")}</h2>
                 <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off">${adm.filtro ? `<button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}">×</button>` : ""}</span></label>
-                <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Escolher pasta do computador…")}</button>
-                  <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${adm.raiz ? t("Atualizar {nombre}", { nombre: adm.raiz.nombre }) : t("Pasta com vários projetos…")}</button>
+                <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Um projeto (uma pasta)…")}</button>
+                  <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${t("Pasta com vários projetos…")}</button>
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
-                <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b>` : t("Escolha um projeto na lista.")}</p>
-                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
+                <p class="muted adm-pista">${t("Para a pasta Claude, use «Pasta com vários projetos»: cada projeto dela aparece separado na lista.")}</p>
+                <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">×</button>` : t("Escolha um projeto na lista.")}</p>
+                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length || adm.raiz ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
                 <div class="adm-auto">
                   <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
                   <p class="muted">${t("O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).")}</p>
@@ -8817,7 +8823,16 @@ json.dumps(_resultado)
         if (adm.listaScroll) listaEl.scrollTop = adm.listaScroll;   // la lista se redibuja sin perder por dónde ibas
         else { const elegidoEl = listaEl.querySelector(".adm-item.sel"); if (elegidoEl) listaEl.scrollTop = Math.max(0, elegidoEl.offsetTop - 60); }   // al volver, se ve el proyecto elegido
         listaEl.onscroll = () => { adm.listaScroll = listaEl.scrollTop; };
-        listaEl.onclick = ev => { const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor); };
+        listaEl.onclick = ev => {
+          const q = ev.target.closest("[data-quitar]");
+          if (q) {   // quita de la lista la carpeta con varios proyectos o las carpetas elegidas (no borra nada del disco)
+            if (q.dataset.quitar === "raiz") { if (typeof adm.sel === "string" && adm.sel.startsWith("r:")) adm.sel = null; adm.raiz = null; }
+            else { if (typeof adm.sel === "string" && adm.elegidas.some(x => "l:" + x.clave === adm.sel)) adm.sel = null; adm.elegidas = []; }
+            adm.estadoAuto = ""; adm.listaScroll = 0; mostrarAdmin(); return;
+          }
+          const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor);
+        };
+        if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { adm.sel = null; try { sessionStorage.removeItem("adminSel"); } catch (_) {} mostrarAdmin(); };
         const elegirProyectoAdmin = v => { adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; if (adm.filtro) { adm.filtro = ""; adm.listaScroll = 0; }
           try { sessionStorage.setItem("adminSel", JSON.stringify(typeof adm.sel === "number" ? adm.sel : null)); } catch (_) {} const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
