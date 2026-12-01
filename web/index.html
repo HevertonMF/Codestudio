@@ -1735,6 +1735,7 @@
     @media (max-width: 560px) { .adm-cabeza { flex-direction: column; } .adm-paso { padding-left: 44px; } .adm-entrar h1, .adm-cabeza h1 { font-size: 28px; } }
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
+    .adm-elegir { margin: 0; }
     .adm-auto { margin: 14px 0 0; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
     .adm-auto p.muted { margin: 10px 0 0; font-size: 14px; max-width: 62ch; }
     #demoCapa { position: fixed; inset: 0; z-index: 2147483640; pointer-events: none; }
@@ -8400,7 +8401,7 @@ json.dumps(_resultado)
       if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       // ---- Administración: solo el dueño del sitio (usuario y contraseña propios, comprobados en el servidor) ----
       // Prepara la publicación de LinkedIn de un proyecto: texto (con IA o a mano), vídeo de la pantalla y enlace; luego abre LinkedIn.
-      const adm = { estado: null, configurado: true, proyectos: null, sel: null, ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
+      const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: null, ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
       const LIMITE_POST = 3000;
       async function consultarAdmin() {
         try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
@@ -8420,6 +8421,11 @@ json.dumps(_resultado)
           caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando seus projetos…")}</p>`;
           try { adm.proyectos = comoLista((await api("/api/ejercicios")).ejercicios); } catch (e) { adm.proyectos = []; adm.aviso = errorApi(e); }
         }
+        // carpetas del ordenador: las recientes del Editor, la que está abierta ahora y las que elegiste aquí
+        const recientes = PUEDE_DISCO ? await espaciosRecientes() : [];
+        adm.locales = [...adm.elegidas, ...recientes.filter(r => !adm.elegidas.some(x => x.nombre === r.nombre))];
+        if (espacioLocal && !adm.locales.some(x => x.nombre === espacioLocal.e.titulo))
+          adm.locales.unshift({ clave: "abierta", nombre: espacioLocal.e.titulo, lectura: { archivos: espacioLocal.e.archivos, fechas: new Map(), omitidos: espacioLocal.omitidos || {}, ignoradas: [] } });
         caja.innerHTML = htmlAdmin(); conectarAdmin(); pintarPreviaAdmin();
       }
 
@@ -8454,8 +8460,13 @@ json.dumps(_resultado)
       }
 
       function htmlAdmin() {
-        const lista = adm.proyectos || [];
-        const opciones = lista.map(p => `<option value="${p.id}"${p.id === adm.sel ? " selected" : ""}>${escaparHtml(p.titulo)}</option>`).join("");
+        const sinAcento = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const pasa = titulo => !adm.filtro || sinAcento(titulo).includes(sinAcento(adm.filtro));
+        const opcion = (valor, titulo) => `<option value="${escaparHtml(String(valor))}"${valor === adm.sel ? " selected" : ""}>${escaparHtml(titulo)}</option>`;
+        const locales = adm.locales.filter(x => pasa(x.nombre) || "l:" + x.clave === adm.sel), cuentaLista = (adm.proyectos || []).filter(p => pasa(p.titulo) || p.id === adm.sel);
+        const lista = [...locales, ...cuentaLista];
+        const opciones = (locales.length ? `<optgroup label="${escaparHtml(t("Pastas do computador (Editor)"))}">${locales.map(x => opcion("l:" + x.clave, x.nombre)).join("")}</optgroup>` : "")
+          + (cuentaLista.length ? `<optgroup label="${escaparHtml(t("Projetos da conta"))}">${cuentaLista.map(p => opcion(p.id, p.titulo)).join("")}</optgroup>` : "");
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
         const v = adm.video, g = adm.grabacion;
         const video = g ? `<div class="adm-grabando" role="status"><span class="adm-punto" aria-hidden="true"></span>${t("Gravando")} <b id="admReloj">0:00</b></div>
@@ -8476,12 +8487,15 @@ json.dumps(_resultado)
             <ol class="adm-pasos">
               <li class="adm-paso">
                 <h2>${t("Projeto")}</h2>
+                <label class="campo">${t("Buscar projeto")}<input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"></label>
+                <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Escolher pasta do computador…")}</button>
+                  ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden>`}</div>
                 <label class="campo">${t("Qual projeto você vai mostrar")}
-                  <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
+                  <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
                 <div class="adm-auto">
                   <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
                   <p class="muted">${t("O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).")}</p>
-                  <p class="adm-estado" role="status" id="admAutoEstado"></p>
+                  <p class="adm-estado" role="status" id="admAutoEstado">${adm.estadoAuto ? escaparHtml(adm.estadoAuto) : ""}</p>
                 </div>
               </li>
               <li class="adm-paso">
@@ -8538,9 +8552,53 @@ json.dumps(_resultado)
         }
       }
 
-      async function proyectoAdmin(id) {
-        const x = (adm.proyectos || []).find(p => p.id === id); if (!x) return null;
-        return ejercicioCompletoIde(x);
+      // un proyecto de la cuenta (id numérico) o una carpeta del ordenador abierta en el Editor ("l:clave")
+      function itemAdmin(sel = adm.sel) {
+        if (typeof sel === "number") { const x = (adm.proyectos || []).find(p => p.id === sel); return x ? { ...x, tipo: "cuenta" } : null; }
+        const x = typeof sel === "string" && adm.locales.find(l => "l:" + l.clave === sel);
+        return x ? { tipo: "local", clave: x.clave, titulo: x.nombre, dir: x.dir, lectura: x.lectura } : null;
+      }
+      async function leerLocalAdmin(x) {   // lee la carpeta del ordenador una vez (pide permiso de lectura si hace falta)
+        if (x.lectura) return x.lectura;
+        if (adm.lecturas.has(x.clave)) return adm.lecturas.get(x.clave);
+        let permiso = await x.dir.queryPermission({ mode: "read" }).catch(() => "denied");
+        if (permiso !== "granted") permiso = await x.dir.requestPermission({ mode: "read" }).catch(() => "denied");
+        if (permiso !== "granted") throw Object.assign(new Error("permiso"), { error: "permiso" });
+        const lectura = await leerCarpetaLocal(x.dir, () => {});
+        adm.lecturas.set(x.clave, lectura);
+        return lectura;
+      }
+      function anadirElegidaAdmin(nombre, lectura) {
+        const clave = "elegida:" + nombre;
+        adm.elegidas = [{ clave, nombre, lectura }, ...adm.elegidas.filter(x => x.nombre !== nombre)];
+        adm.sel = "l:" + clave; adm.filtro = ""; adm.estadoAuto = ""; mostrarAdmin();
+      }
+      async function elegirCarpetaAdmin() {
+        if (!PUEDE_DISCO) { $("#admCarpetaInput").click(); return; }
+        let dir; try { dir = await showDirectoryPicker({ id: "codestudio", mode: "read" }); } catch (_) { return; }
+        $("#admAutoEstado").textContent = t("Lendo a pasta…");
+        try { const lectura = await leerCarpetaLocal(dir, () => {}); guardarEspacioReciente(dir); anadirElegidaAdmin(dir.name, lectura); }
+        catch (_) { $("#admAutoEstado").textContent = t("Não deu para ler a pasta."); }
+      }
+      async function leerEntradaCarpetaAdmin(files) {   // sin acceso al disco (Brave sin la opción): una copia de la carpeta, como en el Editor
+        if (!files.length) return;
+        $("#admAutoEstado").textContent = t("Lendo a pasta…");
+        const nombre = (files[0].webkitRelativePath || "").split("/")[0] || t("pasta");
+        const archivos = [];
+        for (const f of files) {
+          const partes = (f.webkitRelativePath || "").split("/"), ruta = partes.length > 1 ? partes.slice(1).join("/") : f.name;
+          if (!rutaValida(ruta) || ruta.split("/").some(p => IGNORAR_CARPETAS.test(p)) || archivos.length >= MAX_ARCHIVOS_LOCAL) continue;
+          if (f.size > (LENGUAJE_POR_EXT[ext(ruta)] ? MAX_TEXTO_LOCAL : MAX_BINARIO_LOCAL)) continue;
+          archivos.push(await leerArchivoLocal(f, ruta));
+        }
+        if (!archivos.length) { $("#admAutoEstado").textContent = t("Não deu para ler a pasta."); return; }
+        anadirElegidaAdmin(nombre, { archivos, fechas: new Map(), omitidos: { limite: 0, grandes: files.length - archivos.length, error: 0, rutas: [], total: files.length - archivos.length }, ignoradas: [] });
+      }
+      async function proyectoAdmin(sel) {
+        const x = itemAdmin(sel); if (!x) return null;
+        if (x.tipo === "cuenta") return ejercicioCompletoIde(x);
+        const lectura = await leerLocalAdmin(x);
+        return { titulo: x.titulo, archivos: lectura.archivos, local: true };
       }
       function escribirConIaAdmin() {
         if (!adm.sel || adm.generando) return;
@@ -8584,7 +8642,7 @@ json.dumps(_resultado)
           flujo.getTracks().forEach(p => p.stop()); clearInterval(adm.grabacion && adm.grabacion.reloj);
           const mime = (rec.mimeType || tipo || "video/webm").split(";")[0], ext = mime.includes("mp4") ? "mp4" : "webm";
           const blob = new Blob(partes, { type: mime });
-          const titulo = ((adm.proyectos || []).find(p => p.id === adm.sel) || {}).titulo || "codestudio";
+          const titulo = (itemAdmin() || {}).titulo || "codestudio";
           const nombre = "linkedin-" + titulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + "." + ext;
           ponerVideoAdmin({ blob, nombre, grabado: true });
           adm.grabacion = null; mostrarAdmin();
@@ -8619,7 +8677,11 @@ json.dumps(_resultado)
 
       function conectarAdmin() {
         $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
-        $("#admProyecto").onchange = ev => { adm.sel = Number(ev.target.value) || null; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        $("#admProyecto").onchange = ev => { const v = ev.target.value; adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
+        if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
+        const filtro = $("#admFiltro");
+        filtro.oninput = () => { adm.filtro = filtro.value; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
         $("#admAuto").onclick = prepararTodoAdmin;
@@ -8729,20 +8791,30 @@ json.dumps(_resultado)
         capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: nombreVisible() })]]);
         await pausa(400); rec.start(1000);
         const vivo = () => !cortado && DEMO.activo;
+        let previoLocal;
         try {
           await pausa(2600); if (!vivo()) throw 0;
           // 1. página del proyecto y su código
-          ejSel = x.id; ejPestana = "archivos"; cambiarVista("ejercicios");
+          if (x.tipo === "local") {   // una copia de la carpeta en el Editor (no escribe en el disco); al terminar vuelve lo que estaba abierto
+            if (!(espacioLocal && espacioLocal.e.titulo === x.titulo)) {   // si esa carpeta ya está abierta, se usa tal cual (sin perder cambios)
+              previoLocal = espacioLocal;
+              const l = x.lectura;
+              await abrirEspacioLocal(null, { nombre: x.titulo, archivos: JSON.parse(JSON.stringify(l.archivos)), fechas: l.fechas, omitidos: l.omitidos, ignoradas: l.ignoradas }, true);
+            }
+            cambiarVista("editor");
+          } else { ejSel = x.id; ejPestana = "archivos"; cambiarVista("ejercicios"); }
           for (let k = 0; k < 40 && !$("#ide"); k++) await pausa(250);
           await pausa(500); tarjetaDemo(null); window.scrollTo({ top: 0 });
           leyendaDemo(titulo); await pausa(1600);
+          await pausa(x.tipo === "local" ? 1200 : 0);   // la carpeta termina de pintarse antes de seguir
           if ($("#idePantalla")) await clicDemo($("#idePantalla"), 600);
-          leyendaDemo(tv("O código"));
+          const pantalla = () => { if (ide && !ide.pantallaCompleta && $("#idePantalla")) alternarPantallaIde(true); };   // si el editor se redibuja, vuelve a la pantalla completa
+          await pausa(600); pantalla(); leyendaDemo(tv("O código"));
           if (ide && ide.cm) { const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, 900) && vivo(); y += 30) { cm.scrollTo(null, y); await pausa(40); } await pausa(500); cm.scrollTo(null, 0); }
           await pausa(900); if (!vivo()) throw 0;
           // 2. ejecutarlo
           leyendaDemo(tv("Rodando no navegador"));
-          await clicDemo($("#ideEjecutar"), 600);
+          pantalla(); await clicDemo($("#ideEjecutar"), 600); pantalla();
           const previa = $("#idePrevia");
           const esPython = ide && /\.py$/i.test(ide.activo || "");
           if (esPython) { const l = $("#demoLeyenda"); if (l) l.classList.add("arriba"); await responderPythonDemo(); if (l) l.classList.remove("arriba"); }
@@ -8750,6 +8822,7 @@ json.dumps(_resultado)
           await pausa(1400); if (!vivo()) throw 0;
           // 3. el resultado en grande y tocar la página
           const boton = $('[data-modo-ide="panel"]');
+          pantalla();
           if (boton) { leyendaDemo(tv("O resultado")); await clicDemo(boton, 1200); }
           if (previa && !previa.hidden) await tocarPreviaDemo(previa, 3);
           await pausa(1200); if (!vivo()) throw 0;
@@ -8769,6 +8842,7 @@ json.dumps(_resultado)
         const capa = $("#demoCapa"); if (capa) capa.remove();
         if (ide && ide.pantallaCompleta) alternarPantallaIde(false);
         if (ide && ide.ejecutando) detenerEjecucionIde();
+        if (x.tipo === "local" && previoLocal !== undefined) { if (espacioLocal) estadosIde.delete(espacioLocal.e.id); espacioLocal = previoLocal; }
         const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
         return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado } : null;
       }
@@ -8777,14 +8851,21 @@ json.dumps(_resultado)
       }
 
       async function prepararTodoAdmin() {
-        const x = (adm.proyectos || []).find(p => p.id === adm.sel); if (!x || adm.automatico) return;
+        const x = itemAdmin(); if (!x || adm.automatico) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { $("#admAutoEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
         adm.automatico = true;
-        const texto = textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(x.id).catch(e => e);   // si ya hay texto tuyo, no se toca
+        if (x.tipo === "local") {   // la carpeta se lee antes de grabar (el navegador puede pedir permiso para leerla)
+          $("#admAutoEstado").textContent = t("Lendo a pasta…");
+          try { x.lectura = await leerLocalAdmin(x); }
+          catch (e) { adm.automatico = false; $("#admAutoEstado").textContent = e.error === "permiso" ? t("Sem permissão para ler essa pasta. Abra-a uma vez no Editor e tente de novo.") : t("Não deu para ler a pasta."); return; }
+          $("#admAutoEstado").textContent = "";
+        }
+        const sel = adm.sel;
+        const texto = textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(sel).catch(e => e);   // si ya hay texto tuyo, no se toca
         const video = await grabarRecorridoDemo(x);
         cambiarVista("admin");
         const resultadoTexto = await texto;
-        if (typeof resultadoTexto === "string") guardarBorradorAdmin(x.id, resultadoTexto);
+        if (typeof resultadoTexto === "string") guardarBorradorAdmin(sel, resultadoTexto);
         if (video) {
           const nombre = nombreVideoAdmin(x.titulo, video.ext);
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true });

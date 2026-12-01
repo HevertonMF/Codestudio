@@ -929,5 +929,13 @@ window.INTERFAZ_ES = {
  "Preparar tudo automaticamente": "Preparar todo automáticamente",
  "Pronto: vídeo baixado e texto escrito. Confira a prévia, ajuste o que quiser e publique.": "Listo: vídeo descargado y texto escrito. Revisa la vista previa, ajusta lo que quieras y publica.",
  "Rodando no navegador": "Ejecutándose en el navegador",
- "Um projeto feito por {nombre}": "Un proyecto hecho por {nombre}"
+ "Um projeto feito por {nombre}": "Un proyecto hecho por {nombre}",
+ "Pastas do computador (Editor)": "Carpetas del ordenador (Editor)",
+ "Projetos da conta": "Proyectos de la cuenta",
+ "Buscar projeto": "Buscar proyecto",
+ "Nome do projeto ou da pasta": "Nombre del proyecto o de la carpeta",
+ "Nenhum projeto com esse nome": "Ningún proyecto con ese nombre",
+ "Sem permissão para ler essa pasta. Abra-a uma vez no Editor e tente de novo.": "Sin permiso para leer esa carpeta. Ábrela una vez en el Editor y vuelve a intentarlo.",
+ "Não deu para ler a pasta.": "No se pudo leer la carpeta.",
+ "Escolher pasta do computador…": "Elegir carpeta del ordenador…"
 };
