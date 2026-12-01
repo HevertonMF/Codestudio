@@ -986,5 +986,8 @@
  "Lendo o texto da imagem… {p}%": "Leyendo el texto de la imagen… {p}%",
  "Não achei texto nesta imagem.": "No encontré texto en esta imagen.",
  "Não deu para ler o texto. Confira a internet (a leitura baixa os dados de idioma na primeira vez) e tente de novo.": "No se pudo leer el texto. Revisa la conexión (la lectura descarga los datos de idioma la primera vez) y vuelve a intentarlo.",
- "Lendo também o texto claro sobre fundo escuro…": "Leyendo también el texto claro sobre fondo oscuro…"
+ "Lendo também o texto claro sobre fundo escuro…": "Leyendo también el texto claro sobre fondo oscuro…",
+ "pasta do projeto": "carpeta del proyecto",
+ "arquivo do projeto": "archivo del proyecto",
+ "dado do projeto (tabela, coluna, chave)": "dato del proyecto (tabla, columna, clave)"
 }

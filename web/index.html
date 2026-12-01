@@ -317,7 +317,7 @@
     li.CodeMirror-hint-active { background:var(--relleno-primario); color:#fff; }
     .ide-hint-tipo { display:inline-block; min-width:2.2em; margin-right:6px; text-align:center; font-size:11px; }
     .ide-hint-m .ide-hint-tipo { color:var(--primary-2); } .ide-hint-k .ide-hint-tipo { color:var(--red); } .ide-hint-f .ide-hint-tipo { color:var(--green); }
-    .ide-hint-o .ide-hint-tipo { color:var(--blue); } .ide-hint-p .ide-hint-tipo { color:var(--muted); }
+    .ide-hint-o .ide-hint-tipo { color:var(--blue); } .ide-hint-p .ide-hint-tipo { color:var(--muted); } .ide-hint-a .ide-hint-tipo { color:var(--yellow); } .ide-hint-d .ide-hint-tipo { color:var(--blue); }
     li.CodeMirror-hint-active .ide-hint-tipo { color:#fff; }
     .ide-pestanas { padding-right:94px; }
     .ide-dividir { position:absolute; top:5px; right:6px; z-index:2; }
@@ -6131,6 +6131,33 @@ json.dumps(_resultado)
       };
       const familiaIde = e => e === "py" ? "py" : e === "sql" ? "sql" : ["js", "html", "htm", "css"].includes(e) ? "web" : e;
       const palabrasCache = new Map();   // ruta -> { texto, palabras }
+      // los DATOS de los archivos (tablas y columnas de los .sql, claves de los .json, cabeceras de los .csv): se ofrecen en cualquier lenguaje,
+      // así al escribir Python o JS salen los nombres de la base de datos
+      const datosCache = new Map();
+      const NO_COLUMNA = /^(primary|foreign|constraint|key|unique|index|check|references|create|table|insert|into|values|select|from|where|and|or|not|null|default|engine|on|set|if|exists)$/i;
+      function datosProyectoIde(est) {
+        const todos = new Set();
+        for (const a of est.archivos) {
+          const e = ext(a.ruta); if (a.binario || !["sql", "json", "csv"].includes(e)) continue;
+          const d = est.docs.get(a.ruta), texto = String(d ? d.getValue() : a.contenido || "").slice(0, 300000);
+          let c = datosCache.get(a.ruta);
+          if (!c || c.texto !== texto) {
+            const n = new Set(), ident = v => { v = String(v || "").replace(/[`"'\[\]]/g, "").trim(); if (/^[A-Za-zÀ-ÿ_][\wÀ-ÿ]*$/.test(v) && v.length > 1 && !NO_COLUMNA.test(v)) n.add(v); };
+            if (e === "sql") {
+              for (const m of texto.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([`"\w.]+)\s*\(([\s\S]*?)\)\s*(?:engine[^;]*)?;/gi)) {
+                ident(m[1].split(".").pop());
+                for (const l of m[2].split(/,(?![^()]*\))/)) ident((/^\s*([`"]?[A-Za-zÀ-ÿ_][\wÀ-ÿ]*[`"]?)\s+\w/.exec(l) || [])[1]);
+              }
+              for (const m of texto.matchAll(/insert\s+into\s+([`"\w.]+)\s*\(([^)]*)\)/gi)) { ident(m[1].split(".").pop()); m[2].split(",").forEach(ident); }
+              for (const m of texto.matchAll(/(?:from|join|update|into)\s+([`"\w.]+)/gi)) ident(m[1].split(".").pop());
+            } else if (e === "json") for (const m of texto.matchAll(/"([A-Za-zÀ-ÿ_][\wÀ-ÿ ]{0,40})"\s*:/g)) ident(m[1].replace(/\s+/g, "_") === m[1] ? m[1] : "");
+            else (texto.split(/\r?\n/)[0] || "").split(/[,;\t]/).forEach(ident);
+            c = { texto, nombres: [...n].slice(0, 800) }; datosCache.set(a.ruta, c);
+          }
+          c.nombres.forEach(x => todos.add(x));
+        }
+        return todos;
+      }
       function palabrasProyectoIde(est, familia) {
         const todas = new Set(), existentes = new Set(est.archivos.map(a => a.ruta));
         for (const r of palabrasCache.keys()) if (!existentes.has(r)) palabrasCache.delete(r);
@@ -6146,9 +6173,52 @@ json.dumps(_resultado)
         }
         return todas;
       }
+      // nombres de los archivos y carpetas del proyecto, con la ruta desde el archivo que estás editando (open("..."), src="...", SOURCE ...)
+      const sinAcentoIde = v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      function rutaRelativaIde(desde, destino) {
+        const a = desde.split("/").slice(0, -1), b = destino.split("/"); let i = 0;
+        while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+        return [...a.slice(i).map(() => ".."), ...b.slice(i)].join("/");
+      }
+      function archivosProyectoIde(ruta) {
+        // Python y SQL abren las rutas desde la carpeta principal del proyecto (como en VS Code); HTML, CSS y JS, desde el propio archivo
+        const desdeRaiz = /\.(py|sql)$/i.test(ruta), rel = destino => desdeRaiz ? destino : rutaRelativaIde(ruta, destino);
+        const vistos = new Map();
+        for (const x of ide.archivos) {
+          if (x.ruta === ruta || x.ruta.endsWith(".gitkeep")) continue;
+          vistos.set(rel(x.ruta), "a");
+          const partes = x.ruta.split("/");   // también las carpetas
+          for (let k = 1; k < partes.length; k++) { const c = rel(partes.slice(0, k).join("/") + "/x").replace(/\/x$/, "/"); if (!c.startsWith("../") || c.length > 3) vistos.set(c, vistos.get(c) || "d"); }
+        }
+        return vistos;
+      }
+      function sugerenciasArchivosIde(cm, ruta, desdeCh) {   // dentro de unas comillas: el texto desde la comilla es lo que se busca
+        const cur = cm.getCursor(), escrito = cm.getLine(cur.line).slice(desdeCh, cur.ch), buscado = sinAcentoIde(escrito);
+        const lista = [...archivosProyectoIde(ruta)].filter(([r]) => !buscado || sinAcentoIde(r).includes(buscado))
+          .sort((x, y) => (sinAcentoIde(x[0]).startsWith(buscado) ? 0 : 1) - (sinAcentoIde(y[0]).startsWith(buscado) ? 0 : 1) || x[0].split("/").length - y[0].split("/").length || x[0].localeCompare(y[0]))
+          .slice(0, 60).map(([r, tipo]) => ({ text: r, className: "ide-hint-a", render: el => {
+            const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = tipo === "d" ? "▱" : "▤"; i.title = t(tipo === "d" ? "pasta do projeto" : "arquivo do projeto");
+            el.append(i, document.createTextNode(r)); } }));
+        return lista.length ? { list: lista, from: CodeMirror.Pos(cur.line, desdeCh), to: cur } : null;
+      }
+      function comillaAbiertaIde(antes) {   // posición justo después de la comilla que sigue abierta antes del cursor, o -1
+        let abierta = -1, q = "";
+        for (let i = 0; i < antes.length; i++) { const c = antes[i]; if (c === "\\") { i++; continue; } if (!q && /["'`]/.test(c)) { q = c; abierta = i + 1; } else if (c === q) { q = ""; abierta = -1; } }
+        return abierta;
+      }
       function sugerenciasIde(cm, opciones) {
         const ruta = rutaDelEditorIde(cm); if (!ruta) return null;
         const cur = cm.getCursor(), token = cm.getTokenAt(cur), e = ext(ruta);
+        if (/string/.test(token.type || "")) {   // dentro de un texto entre comillas: los archivos del proyecto
+          const antesQ = cm.getLine(cur.line).slice(0, cur.ch), q = comillaAbiertaIde(antesQ);
+          if (q >= 0 && /\s/.test(antesQ.slice(q))) {   // una frase o una consulta SQL dentro de las comillas: nombres de tablas y columnas
+            const pal = /([\wÀ-ÿ]*)$/.exec(antesQ)[1]; if (!pal && !opciones.manual) return null;
+            const cand = new Map(); for (const x of datosProyectoIde(ide)) if (x !== pal) cand.set(x, "d");
+            for (const x of CLAVES_IDE.sql || []) if (!cand.has(x)) cand.set(x, "k");
+            return terminarSugerenciasIde(cand, pal, CodeMirror.Pos(cur.line, cur.ch - pal.length), cur);
+          }
+          if (q >= 0) return sugerenciasArchivosIde(cm, ruta, q);
+        }
         let modo = cm.getModeAt(cur).name;   // en un .html: xml, css o javascript según dónde estás
         if (modo === "xml" && /^html?$/.test(e)) {   // fuera de una etiqueta, los trechos de HTML; dentro, las etiquetas
           const antesH = cm.getLine(cur.line).slice(0, cur.ch), pal = /([\w]*)$/.exec(antesH)[1], tr = trechosParaIde("html", pal);
@@ -6176,20 +6246,24 @@ json.dumps(_resultado)
           poner(FUNCIONES_IDE[lang] || [], "f");
           if (lang === "py") poner(Object.keys(MIEMBROS_IDE.py).filter(Boolean), "o");
         }
+        for (const d of datosProyectoIde(ide)) if (d !== palabra) poner([d], "d");   // tablas y columnas de la base de datos, claves de los JSON…
         for (const p of palabrasProyectoIde(ide, familiaIde(e))) if (p !== palabra) poner([p], "p");
+        if (!punto && palabra.length >= 2) for (const x of ide.archivos) {   // los nombres de los archivos del proyecto (sin la carpeta)
+          const nombre = x.ruta.split("/").pop(); if (x.ruta !== ruta && !nombre.endsWith(".gitkeep") && sinAcentoIde(nombre).includes(sinAcentoIde(palabra))) poner([nombre], "a");
+        }
         return terminarSugerenciasIde(candidatos, palabra, desde, hasta);
       }
       function terminarSugerenciasIde(candidatos, palabra, desde, hasta) {
         const min = palabra.toLowerCase();
         const lista = [...candidatos].filter(([x, v]) => (x !== palabra || v === "s" || v.tipo === "s") && (!min || x.toLowerCase().includes(min)))
           .map(([x, v]) => ({ x, v, tipo: typeof v === "string" ? v : v.tipo, orden: x.startsWith(palabra) ? 0 : x.toLowerCase().startsWith(min) ? 1 : 2 }))
-          .sort((a, b) => a.orden - b.orden || "smkfop".indexOf(a.tipo) - "smkfop".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
+          .sort((a, b) => a.orden - b.orden || "smkfodap".indexOf(a.tipo) - "smkfodap".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
           .slice(0, 60)
           .map(({ x, v, tipo }) => ({ text: x, className: "ide-hint-" + tipo,
             ...(tipo === "s" ? { hint: (cm, datos) => insertarTrechoIde(cm, v.cuerpo, datos.from, datos.to) } : {}),
             render: (el, _s, d) => {
-              const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = { s: "✂", m: "⬡", k: "⌗", f: "ƒ", o: "▣", p: "abc" }[tipo];
-              i.title = t({ s: "trecho pronto", m: "método", k: "palavra-chave", f: "função", o: "módulo", p: "nome do projeto" }[tipo]);
+              const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = { s: "✂", m: "⬡", k: "⌗", f: "ƒ", o: "▣", d: "⊞", a: "▤", p: "abc" }[tipo];
+              i.title = t({ s: "trecho pronto", m: "método", k: "palavra-chave", f: "função", o: "módulo", d: "dado do projeto (tabela, coluna, chave)", a: "arquivo do projeto", p: "nome do projeto" }[tipo]);
               el.append(i, document.createTextNode(d.text));
               if (tipo === "s") { const dsc = document.createElement("span"); dsc.className = "ide-hint-desc"; dsc.textContent = " " + t(v.desc); el.append(dsc); }
             } }));
@@ -6205,7 +6279,8 @@ json.dumps(_resultado)
         cm.on("inputRead", (cm, cambio) => {
           if (cm.state.completionActive || cambio.origin !== "+input") return;
           const ch = cambio.text.join(""), cur = cm.getCursor(), antes = cm.getLine(cur.line).slice(0, cur.ch);
-          if (ch === "." || ch === "<" || (/^[\w$À-ÿ]$/.test(ch) && /[\w$À-ÿ]{2}$/.test(antes))) abrirSugerenciasIde(cm, false);
+          const enTexto = /string/.test(cm.getTokenAt(cur).type || "") && comillaAbiertaIde(antes) >= 0;   // escribiendo una ruta entre comillas
+          if (ch === "." || ch === "<" || (/^[\w$À-ÿ]$/.test(ch) && /[\w$À-ÿ]{2}$/.test(antes)) || (enTexto && /^[\w$À-ÿ/.\-]$/.test(ch))) abrirSugerenciasIde(cm, false);
         });
         cm.on("startCompletion", () => cancelarFantasma());   // la lista y el texto fantasma de la IA no se pisan
       }
