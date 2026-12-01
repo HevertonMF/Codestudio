@@ -918,5 +918,16 @@ window.INTERFAZ_ES = {
  "Vídeo": "Vídeo",
  "ver mais": "ver más",
  "Área só do dono do site. A senha é conferida no servidor e nunca fica salva em texto.": "Zona solo para el dueño del sitio. La contraseña se comprueba en el servidor y nunca se guarda en texto.",
- "Publicar os seus projetos no LinkedIn. Pede a senha de admin.": "Publicar tus proyectos en LinkedIn. Pide la contraseña de admin."
+ "Publicar os seus projetos no LinkedIn. Pede a senha de admin.": "Publicar tus proyectos en LinkedIn. Pide la contraseña de admin.",
+ "A gravação foi interrompida antes do fim; o vídeo ficou mais curto.": "La grabación se cortó antes del final; el vídeo quedó más corto.",
+ "Código, resultado ou os dois, com um clique": "Código, resultado o los dos, con un clic",
+ "O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).": "La app graba sola un vídeo mostrando el proyecto y la IA escribe el texto. El navegador pide una vez permiso para grabar esta pestaña: elige esta pestaña y pulsa Compartir. No toques el ratón hasta que termine (unos 30 segundos).",
+ "O código": "El código",
+ "O resultado": "El resultado",
+ "O vídeo não foi gravado (a permissão foi negada ou cancelada).": "El vídeo no se grabó (el permiso se denegó o se canceló).",
+ "Preparando…": "Preparando…",
+ "Preparar tudo automaticamente": "Preparar todo automáticamente",
+ "Pronto: vídeo baixado e texto escrito. Confira a prévia, ajuste o que quiser e publique.": "Listo: vídeo descargado y texto escrito. Revisa la vista previa, ajusta lo que quieras y publica.",
+ "Rodando no navegador": "Ejecutándose en el navegador",
+ "Um projeto feito por {nombre}": "Un proyecto hecho por {nombre}"
 };

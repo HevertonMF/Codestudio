@@ -1733,6 +1733,28 @@
     .adm-post-midia video { width: 100%; height: 100%; object-fit: contain; background: #000; }
     @media (max-width: 1000px) { .adm-cuerpo { grid-template-columns: 1fr; gap: 24px; } .adm-previa { position: static; max-width: 480px; } }
     @media (max-width: 560px) { .adm-cabeza { flex-direction: column; } .adm-paso { padding-left: 44px; } .adm-entrar h1, .adm-cabeza h1 { font-size: 28px; } }
+
+    /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
+    .adm-auto { margin: 14px 0 0; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+    .adm-auto p.muted { margin: 10px 0 0; font-size: 14px; max-width: 62ch; }
+    #demoCapa { position: fixed; inset: 0; z-index: 2147483640; pointer-events: none; }
+    .demo-cursor { position: fixed; left: 0; top: 0; width: 26px; height: 26px; transform: translate(50vw, 60vh); transition: transform .55s cubic-bezier(.4,0,.2,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+    .demo-cursor.clic::after { content: ""; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; animation: demoOnda .45s ease-out forwards; }
+    @keyframes demoOnda { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.6); } }
+    .demo-leyenda { position: fixed; left: 50%; bottom: 40px; transform: translate(-50%, 12px); opacity: 0; max-width: 80vw; padding: 14px 26px; border-radius: 12px;
+      background: rgba(12,12,18,.92); color: #f4f4f6; border: 1px solid rgba(255,255,255,.14); font: 500 clamp(18px, 1.8vw, 28px)/1.25 Inter, system-ui, sans-serif;
+      box-shadow: 0 8px 30px rgba(0,0,0,.45); transition: opacity .35s, transform .35s; text-align: center; }
+    .demo-leyenda.ver { opacity: 1; transform: translate(-50%, 0); }
+    .demo-leyenda.arriba { bottom: auto; top: 84px; }
+    .demo-tarjeta { position: fixed; inset: 0; background: #0d0e17; color: #f4f4f6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      opacity: 0; transition: opacity .5s; padding: 24px; text-align: center; font-family: Inter, system-ui, sans-serif; }
+    .demo-tarjeta.ver { opacity: 1; }
+    .demo-marca { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; color: #c9c9d6; }
+    .demo-marca .brand-mark { width: 40px; height: 40px; }
+    .demo-tarjeta .demo-titulo { margin: 0; font: 800 clamp(34px, 5vw, 72px)/1.05 Overpass, Inter, sans-serif; letter-spacing: -.02em; max-width: 18ch; }
+    .demo-tarjeta .demo-sub { margin: 0; font-size: clamp(16px, 1.6vw, 24px); color: #a3a6c2; }
+    body.demo-grabando { cursor: none; }
+    @media (prefers-reduced-motion: reduce) { .demo-cursor { transition-duration: .2s; } }
   </style>
 </head>
 <body>
@@ -4470,8 +4492,18 @@ json.dumps(_resultado)
         // en el móvil, las cajas del proyecto con letra menor de 16 px hacen que el navegador haga zoom al tocarlas;
         // solo en la vista previa (los archivos del proyecto no cambian)
         html += "<style>@media (pointer: coarse) { input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable] { font-size: 16px !important; } }</style>";
+        html += DEMO_PREVIA;
         return conImagenes(html);
       }
+      // Para el vídeo automático de la pestaña Admin: la app pide la lista de cosas que se pueden tocar y las toca (solo responde a la app que la abrió)
+      const DEMO_PREVIA = "<script>(()=>{let els=[];addEventListener('message',ev=>{const d=ev.data;if(ev.source!==parent||!d||!d.__demo)return;const r=x=>parent.postMessage(Object.assign({__demo:d.__demo},x),'*');" +
+        "if(d.accion==='lista'){const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>8&&b.height>8&&c.visibility!=='hidden'&&c.display!=='none'};" +
+        "const pri=e=>e.matches('input,select,textarea')?1:e.matches('a[href]')?2:0;" +
+        "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href^=\\'#\\'],[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
+        "r({lista:els.slice(0,8).map((e,i)=>({i}))})}" +
+        "if(d.accion==='mostrar'){const e=els[d.i];if(!e)return r({});e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{const b=e.getBoundingClientRect();r({rect:{x:b.left,y:b.top,w:b.width,h:b.height}})},450)}" +
+        "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]),input[type=text],input[type=email],input[type=search],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
+        "else if(e.tagName==='SELECT'){if(e.options.length>1){e.selectedIndex=1;e.dispatchEvent(new Event('change',{bubbles:true}))}}else e.click()}r({ok:1})}})})()<\/script>";
       function ejecutarJsAislado(iframe, codigo, salidaEl) {
         salidaEl.textContent = "";
         const escuchar = evento => {
@@ -8446,6 +8478,11 @@ json.dumps(_resultado)
                 <h2>${t("Projeto")}</h2>
                 <label class="campo">${t("Qual projeto você vai mostrar")}
                   <select id="admProyecto"${lista.length ? "" : " disabled"}><option value="">${lista.length ? t("Escolher…") : t("Nenhum projeto salvo")}</option>${opciones}</select></label>
+                <div class="adm-auto">
+                  <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
+                  <p class="muted">${t("O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).")}</p>
+                  <p class="adm-estado" role="status" id="admAutoEstado"></p>
+                </div>
               </li>
               <li class="adm-paso">
                 <h2>${t("Texto")}</h2>
@@ -8510,17 +8547,19 @@ json.dumps(_resultado)
         if (textoAdmin().trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarTextoAdmin);
         else generarTextoAdmin();
       }
+      async function pedirTextoAdmin(id) {   // devuelve el texto escrito por la IA a partir del código del proyecto
+        const e = await proyectoAdmin(id);
+        const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
+        const p = e.presentacion || {};
+        const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
+          resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos: archivos.slice(0, 20) }) });
+        return d.texto;
+      }
       async function generarTextoAdmin() {
         adm.generando = true; await mostrarAdmin();
         let error = "";
-        try {
-          const e = await proyectoAdmin(adm.sel);
-          const archivos = comoLista(e.archivos).filter(a => !a.binario && a.contenido).map(a => ({ ruta: a.ruta, contenido: String(a.contenido).slice(0, 6000) }));
-          const p = e.presentacion || {};
-          const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
-            resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos: archivos.slice(0, 20) }) });
-          guardarBorradorAdmin(adm.sel, d.texto);
-        } catch (e) {
+        try { guardarBorradorAdmin(adm.sel, await pedirTextoAdmin(adm.sel)); }
+        catch (e) {
           if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
           else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e);
         }
@@ -8583,6 +8622,7 @@ json.dumps(_resultado)
         $("#admProyecto").onchange = ev => { adm.sel = Number(ev.target.value) || null; const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
+        $("#admAuto").onclick = prepararTodoAdmin;
         const area = $("#admTexto");
         area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); };
         $("#admEnlace").oninput = ev => { adm.enlace = ev.target.value.trim(); pintarPreviaAdmin(); };
@@ -8592,6 +8632,171 @@ json.dumps(_resultado)
         const archivo = $("#admVideoArchivo");
         if (archivo) archivo.onchange = () => { const f = archivo.files[0]; if (!f) return; ponerVideoAdmin({ blob: f, nombre: f.name, grabado: false }); mostrarAdmin(); };
         const bajar = $("#admBajar"); if (bajar) bajar.onclick = ev => { ev.preventDefault(); descargarBlob(adm.video.nombre, adm.video.blob); };
+      }
+      // ---- Vídeo automático: la app recorre el proyecto sola (abre el código, lo ejecuta, toca la página) mientras graba esta pestaña ----
+      const DEMO = { activo: false };
+      const pausa = ms => new Promise(r => setTimeout(r, ms));
+      function capaDemo() {
+        let c = $("#demoCapa"); if (c) return c;
+        c = document.createElement("div"); c.id = "demoCapa"; c.setAttribute("aria-hidden", "true");
+        c.innerHTML = `<div class="demo-cursor" id="demoCursor"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 2l16 9.5-7 1.6-3.6 6.4z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+          <div class="demo-leyenda" id="demoLeyenda"></div><div class="demo-tarjeta" id="demoTarjeta"></div>`;
+        document.body.append(c); return c;
+      }
+      function leyendaDemo(texto) {
+        const l = $("#demoLeyenda"); if (!l) return;
+        l.classList.remove("ver");
+        if (texto) setTimeout(() => { l.textContent = texto; l.classList.add("ver"); }, l.textContent ? 300 : 0);
+      }
+      function tarjetaDemo(lineas) {
+        const tj = $("#demoTarjeta"); if (!tj) return;
+        if (lineas) tj.innerHTML = `<div class="demo-marca"><span class="brand-mark">${($(".brand-mark") || {}).innerHTML || ""}</span>Codestudio</div>` + lineas.map(([c, x]) => `<p class="${c}">${escaparHtml(x)}</p>`).join("");
+        tj.classList.toggle("ver", !!lineas);
+      }
+      async function moverDemo(x, y, clic) {
+        const k = $("#demoCursor"); if (!k) return;
+        k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
+        if (clic) { k.classList.remove("clic"); void k.offsetWidth; k.classList.add("clic"); }
+      }
+      async function clicDemo(el, espera = 700) {
+        if (!el) return false;
+        el.scrollIntoView({ block: "nearest", behavior: "smooth" }); await pausa(350);
+        const r = el.getBoundingClientRect(); await moverDemo(r.left + r.width / 2, r.top + r.height / 2, true);
+        el.click(); await pausa(espera); return true;
+      }
+      // habla con el script de demostración que armarHtml mete en la vista previa (está aislada: solo mensajes)
+      function pedirPrevia(iframe, datos, ms = 1500) {
+        return new Promise(resolver => {
+          const id = Math.random().toString(36).slice(2);
+          const oir = ev => { if (ev.source === iframe.contentWindow && ev.data && ev.data.__demo === id) { removeEventListener("message", oir); resolver(ev.data); } };
+          addEventListener("message", oir); setTimeout(() => { removeEventListener("message", oir); resolver(null); }, ms);
+          iframe.contentWindow.postMessage({ __demo: id, ...datos }, "*");
+        });
+      }
+      async function tocarPreviaDemo(iframe, veces = 3) {
+        const r = await pedirPrevia(iframe, { accion: "lista" });
+        if (!r || !r.lista || !r.lista.length) return;
+        const marco = iframe.getBoundingClientRect();
+        for (const el of r.lista.slice(0, veces)) {
+          const p = await pedirPrevia(iframe, { accion: "mostrar", i: el.i });
+          if (!p || !p.rect) continue;
+          await moverDemo(marco.left + p.rect.x + p.rect.w / 2, marco.top + p.rect.y + p.rect.h / 2, true);
+          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1100);
+        }
+      }
+      async function responderPythonDemo() {   // si el programa pide input(), escribe respuestas sencillas, como lo haría una persona
+        // mira la pregunta del programa: sí/no → «n» (para terminar), nombre → «Ana», lo demás → números pequeños
+        const numeros = ["5", "2", "3", "1", "4"];
+        const respuestaPara = (pregunta, n) => {
+          const q = pregunta.toLowerCase();
+          if (/\(s\/n\)|\(y\/n\)|s\/n|sí\/no|si\/no|otra vez|de nuevo|continuar|seguir|repetir/.test(q)) return "n";
+          if (/nombre|nome|name|apellido|ciudad|cidade|correo|email|e-mail|texto|palabra|frase/.test(q)) return /correo|email|e-mail/.test(q) ? "ana@ejemplo.com" : "Ana";
+          if (/opci[oó]n|op[cç][aã]o|men[uú]|elige|escoge|escolha/.test(q)) return n < 2 ? "1" : "0";
+          return numeros[n % numeros.length];
+        };
+        for (let n = 0; n < 6; n++) {
+          let campo = null;
+          for (let k = 0; k < 20 && !(campo = $(".ide-terminal-entrada")); k++) { if (!ide || !ide.ejecutando) return; await pausa(250); }
+          if (!campo) return;
+          const r = campo.getBoundingClientRect(); await moverDemo(r.left + 20, r.top + r.height / 2, true);
+          const lineas = (($("#ideSalida") || {}).innerText || "").trim().split("\n");
+          for (const ch of respuestaPara(lineas[lineas.length - 1] || "", n)) { campo.value += ch; await pausa(120); }
+          await pausa(300); responderTerminal(ide, campo.value); await pausa(1200);
+        }
+        if (ide && ide.ejecutando) detenerEjecucionIde();
+      }
+      function tipoVideoDemo() { return tipoVideoAdmin(); }
+
+      // las leyendas del vídeo van en el idioma elegido para la publicación, no en el de la interfaz
+      const tv = (texto, v) => { let r = adm.idioma === "es" ? (INTERFAZ_ES[texto] ?? texto) : texto; if (v) r = r.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)); return r; };
+      async function grabarRecorridoDemo(x) {
+        const titulo = x.titulo;
+        let flujo;
+        try {
+          flujo = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: { ideal: 60, max: 60 }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+            audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" });
+        } catch (_) { return null; }
+        const pista = flujo.getVideoTracks()[0];
+        if (pista.getSettings && pista.getSettings().displaySurface && pista.getSettings().displaySurface !== "browser") { /* grabó otra cosa: sigue igual, la persona lo eligió */ }
+        const tipo = tipoVideoDemo(), partes = [];
+        const rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 25_000_000 });
+        rec.ondataavailable = ev => { if (ev.data && ev.data.size) partes.push(ev.data); };
+        const fin = new Promise(r => { rec.onstop = r; });
+        let cortado = false; pista.addEventListener("ended", () => { cortado = true; if (rec.state !== "inactive") rec.stop(); });
+        const fullscreenOriginal = Element.prototype.requestFullscreen;
+        Element.prototype.requestFullscreen = function () { return Promise.reject(new Error("demo")); };   // la pantalla completa de verdad cambiaría el tamaño del vídeo
+        DEMO.activo = true; document.body.classList.add("demo-grabando");
+        capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: nombreVisible() })]]);
+        await pausa(400); rec.start(1000);
+        const vivo = () => !cortado && DEMO.activo;
+        try {
+          await pausa(2600); if (!vivo()) throw 0;
+          // 1. página del proyecto y su código
+          ejSel = x.id; ejPestana = "archivos"; cambiarVista("ejercicios");
+          for (let k = 0; k < 40 && !$("#ide"); k++) await pausa(250);
+          await pausa(500); tarjetaDemo(null); window.scrollTo({ top: 0 });
+          leyendaDemo(titulo); await pausa(1600);
+          if ($("#idePantalla")) await clicDemo($("#idePantalla"), 600);
+          leyendaDemo(tv("O código"));
+          if (ide && ide.cm) { const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, 900) && vivo(); y += 30) { cm.scrollTo(null, y); await pausa(40); } await pausa(500); cm.scrollTo(null, 0); }
+          await pausa(900); if (!vivo()) throw 0;
+          // 2. ejecutarlo
+          leyendaDemo(tv("Rodando no navegador"));
+          await clicDemo($("#ideEjecutar"), 600);
+          const previa = $("#idePrevia");
+          const esPython = ide && /\.py$/i.test(ide.activo || "");
+          if (esPython) { const l = $("#demoLeyenda"); if (l) l.classList.add("arriba"); await responderPythonDemo(); if (l) l.classList.remove("arriba"); }
+          for (let k = 0; k < 24 && ide && ide.ejecutando && !(previa && !previa.hidden); k++) await pausa(250);
+          await pausa(1400); if (!vivo()) throw 0;
+          // 3. el resultado en grande y tocar la página
+          const boton = $('[data-modo-ide="panel"]');
+          if (boton) { leyendaDemo(tv("O resultado")); await clicDemo(boton, 1200); }
+          if (previa && !previa.hidden) await tocarPreviaDemo(previa, 3);
+          await pausa(1200); if (!vivo()) throw 0;
+          // 4. código y resultado juntos
+          if ($('[data-modo-ide="editor"]')) { leyendaDemo(tv("Código, resultado ou os dois, com um clique")); await clicDemo($('[data-modo-ide="editor"]'), 1300); }
+          if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 1600);
+          if (!vivo()) throw 0;
+          // 5. cierre
+          leyendaDemo(null);
+          tarjetaDemo([["demo-titulo", titulo], ["demo-sub", (($("#admEnlace") || {}).value || adm.enlace || "").replace(/^https?:\/\//, "")]]);
+          await pausa(3200);
+        } catch (_) {}
+        if (rec.state !== "inactive") rec.stop();
+        await fin; flujo.getTracks().forEach(p => p.stop());
+        Element.prototype.requestFullscreen = fullscreenOriginal;
+        DEMO.activo = false; document.body.classList.remove("demo-grabando");
+        const capa = $("#demoCapa"); if (capa) capa.remove();
+        if (ide && ide.pantallaCompleta) alternarPantallaIde(false);
+        if (ide && ide.ejecutando) detenerEjecucionIde();
+        const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
+        return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado } : null;
+      }
+      function nombreVideoAdmin(titulo, ext) {
+        return "linkedin-" + String(titulo || "codestudio").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + "." + ext;
+      }
+
+      async function prepararTodoAdmin() {
+        const x = (adm.proyectos || []).find(p => p.id === adm.sel); if (!x || adm.automatico) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { $("#admAutoEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
+        adm.automatico = true;
+        const texto = textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(x.id).catch(e => e);   // si ya hay texto tuyo, no se toca
+        const video = await grabarRecorridoDemo(x);
+        cambiarVista("admin");
+        const resultadoTexto = await texto;
+        if (typeof resultadoTexto === "string") guardarBorradorAdmin(x.id, resultadoTexto);
+        if (video) {
+          const nombre = nombreVideoAdmin(x.titulo, video.ext);
+          ponerVideoAdmin({ blob: video.blob, nombre, grabado: true });
+          descargarBlob(nombre, video.blob);
+        }
+        adm.automatico = false; await mostrarAdmin();
+        const avisos = [];
+        if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
+        else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
+        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : errorApi(resultadoTexto));
+        const estado = $("#admAutoEstado");
+        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeo baixado e texto escrito. Confira a prévia, ajuste o que quiser e publique.");
       }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
