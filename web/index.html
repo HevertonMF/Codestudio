@@ -185,6 +185,8 @@
     .ide-arbol details > summary { padding:3px 8px 3px calc(8px + var(--n,0) * 12px); font-size:13px; cursor:pointer; color:var(--muted); }
     .ide-fila { display:flex; align-items:center; padding-left:calc(var(--n,0) * 12px); }
     .ide-fila.active { background:var(--acento-suave); box-shadow:inset 2px 0 var(--primary); }
+    .ide-fila.lado { box-shadow:inset -2px 0 var(--blue); }
+    .ide-fila.lado .ide-arch::after { content:"◧"; margin-left:6px; color:var(--blue); font-size:11px; }
     .ide-arch { flex:1; min-width:0; text-align:left; padding:5px 8px; background:transparent; color:var(--text); font:13px/1.3 var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .ide-acciones { display:none; } .ide-fila:hover .ide-acciones, .ide-fila.active .ide-acciones { display:inline-flex; }
     .ide-mini { background:transparent; color:var(--muted); padding:2px 6px; font-size:13px; border-radius:6px; } .ide-mini:hover { background:var(--surface-2); color:var(--text); }
@@ -5071,6 +5073,7 @@ json.dumps(_resultado)
         $("#ideZip").onclick = descargarZipIde;
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
+        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; });
         conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
         $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
@@ -5129,11 +5132,16 @@ json.dumps(_resultado)
               <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-sub="${c}" title="${t("Nova pasta dentro desta")}" aria-label="${t("Nova pasta dentro desta")}">📁</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">✎</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">🗑</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
           }
           const r = nodo[k];
-          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
+          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}${r === ide.derecha ? " lado" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
             <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
         }).join("");
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
-        el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideArch));
+        el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = ev => {
+          const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
+          // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
+          if (texto && (ev.ctrlKey || ev.metaKey || (ide.derecha && ide.ladoActivo === "derecha"))) { alternarDivisionIde(r); pintarArbolIde(); return; }
+          abrirArchivoIde(r);
+        });
         el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => renombrarArchivoIde(b.dataset.ideRen));
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
         const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
@@ -6307,6 +6315,7 @@ json.dumps(_resultado)
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         conectarSugerenciasIde(ide.cm2);
+        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; });
       }
       function pintarDivisionIde() {
         const caja = $("#ideEditor2"); if (!caja || !ide) return;
@@ -6352,11 +6361,11 @@ json.dumps(_resultado)
       }
       function alternarDivisionIde(ruta) {
         if (!ide) return;
-        if ((ide.derecha || ide.externo) && ruta == null) { ide.derecha = null; ide.externo = null; pintarDivisionIde(); if (ide.cm) { ide.cm.refresh(); ide.cm.focus(); } return; }
+        if ((ide.derecha || ide.externo) && ruta == null) { ide.derecha = null; ide.externo = null; ide.ladoActivo = "izquierda"; pintarDivisionIde(); pintarArbolIde(); if (ide.cm) { ide.cm.refresh(); ide.cm.focus(); } return; }
         const otro = ruta || [...ide.abiertos].reverse().find(r => r !== ide.activo && ide.archivos.some(a => a.ruta === r && !a.binario))
           || (ide.archivos.find(a => a.ruta === ide.activo && !a.binario) || ide.archivos.find(a => !a.binario) || {}).ruta;
         if (!otro) return;
-        ide.externo = null; ide.derecha = otro; pintarDivisionIde();
+        ide.externo = null; ide.derecha = otro; ide.ladoActivo = "derecha"; pintarDivisionIde(); pintarArbolIde();
         if (ide.cm) ide.cm.refresh();
         if (ide.cm2) ide.cm2.focus();
       }
