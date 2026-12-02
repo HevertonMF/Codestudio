@@ -1818,6 +1818,52 @@
       .adm-previa .adm-post { position: static; }
     }
 
+    /* ---- Admin, pulido (unslop): superficies sólidas sin cristal ni manchas de color, radios en escala (12 tarjetas, 8 controles),
+       espacios de 4 en 4, un solo acento y las etapas como estaciones de una línea de metro (la misma idea que el Inicio) ---- */
+    #admin { --adm-cristal: var(--surface); --adm-borde: color-mix(in srgb, var(--text) 10%, transparent); --adm-fondo: var(--bg); }
+    .adm, .adm-cargando { background: none; border: 0; box-shadow: none; border-radius: 0; }
+    .adm { padding: 8px 0 32px; }
+    .adm-entrar { padding: 28px; border: 1px solid var(--adm-borde); border-radius: 16px; background: var(--surface); box-shadow: none; }
+    .adm-entrar h1, .adm-cabeza h1 { font-size: 36px; font-weight: 600; letter-spacing: -.02em; }
+    .adm-cabeza { align-items: center; margin-bottom: 24px; }
+    .adm-barra { align-items: center; gap: 12px; margin-bottom: 20px; }
+    .adm-paso, .adm-previa, .adm-proyecto { padding: 20px; border: 1px solid var(--adm-borde); border-radius: 12px; background: var(--surface); backdrop-filter: none; }
+    .adm-paso h2, .adm-previa-titulo { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+    .adm-resumen { gap: 12px; margin-bottom: 16px; }
+    .adm-indicador, .adm-indicador:nth-child(2) { gap: 4px; padding: 12px 16px; border-radius: 12px; background: var(--surface); transition: border-color .15s ease-out; }
+    .adm-indicador:hover { border-color: color-mix(in srgb, var(--text) 24%, transparent); }
+    .adm-indicador strong { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .adm-indicador span { font-size: 14px; }
+    .adm .btn.primary, .adm .btn.primary:hover:not(:disabled) { background: var(--text); color: var(--bg); border-color: transparent; box-shadow: none; transform: none; }
+    .adm .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+    .adm .btn.primary:active:not(:disabled) { transform: scale(.98); }
+    /* las etapas: estaciones sobre una línea; la elegida, rellena */
+    .adm-navegacion { position: relative; flex-wrap: nowrap; gap: 0; width: auto; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+    .adm-navegacion::-webkit-scrollbar { display: none; }
+    /* cada estación dibuja su tramo de línea; la primera empieza en su punto y la última termina en el suyo */
+    .adm-navegacion .btn::after { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 14px; height: 4px; background: var(--line); }
+    .adm-navegacion .btn:first-child::after { left: 50%; }
+    .adm-navegacion .btn:last-child::after { right: 50%; }
+    .adm-navegacion .btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; padding: 8px 12px 4px; border: 0; border-radius: 8px;
+      background: none; color: var(--muted); font-weight: 500; white-space: nowrap; box-shadow: none; transform: none; transition: color .15s ease-out; }
+    .adm-navegacion .btn::before { content: ""; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 4px solid var(--control-line); background: var(--bg); position: relative; z-index: 1; }
+    .adm-navegacion .btn:hover:not(:disabled) { color: var(--text); background: none; box-shadow: none; transform: none; }
+    .adm-navegacion .btn[aria-current="location"] { color: var(--text); background: none; border: 0; }
+    .adm-navegacion .btn[aria-current="location"]::before { border-color: var(--primary); background: var(--primary); }
+    .adm-navegacion .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .adm-calendario .programado { font-weight: 600; }
+    .adm-auto { margin-top: 16px; padding-top: 16px; }
+    @media (max-width: 560px) {
+      .adm-entrar h1, .adm-cabeza h1 { font-size: 28px; }
+      .adm-entrar { padding: 20px; }
+      .adm-paso, .adm-previa, .adm-proyecto { padding: 16px; }
+      .adm-resumen { gap: 8px; }
+      .adm-indicador, .adm-indicador:nth-child(2) { padding: 12px; }
+      .adm-indicador strong { font-size: 24px; }
+      .adm-indicador span { font-size: 12px; }
+      .adm-barra { flex-direction: column; align-items: stretch; }
+    }
+
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
     .adm-elegir { margin: 0; }
     .adm-ayudante { margin: 0 0 8px; font-size: 14px; color: var(--green); }
