@@ -989,5 +989,20 @@
  "pasta do projeto": "carpeta del proyecto",
  "arquivo do projeto": "archivo del proyecto",
  "dado do projeto (tabela, coluna, chave)": "dato del proyecto (tabla, columna, clave)",
- "O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.": "La app graba sola un vídeo de 1 minuto mostrando el proyecto y la IA escribe el texto. El navegador pide una vez permiso para grabar esta pestaña: elige esta pestaña y pulsa Compartir. No toques el ratón durante la grabación; todo queda listo en un minuto y medio, más o menos."
+ "O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.": "La app graba sola un vídeo de 1 minuto mostrando el proyecto y la IA escribe el texto. El navegador pide una vez permiso para grabar esta pestaña: elige esta pestaña y pulsa Compartir. No toques el ratón durante la grabación; todo queda listo en un minuto y medio, más o menos.",
+ "Visão geral": "Vista general",
+ "Tarefas pendentes": "Tareas pendientes",
+ "Publicações planejadas": "Publicaciones previstas",
+ "Tarefas": "Tareas",
+ "Calendário": "Calendario",
+ "Nova tarefa": "Nueva tarea",
+ "Adicionar tarefa": "Añadir tarea",
+ "Nenhuma tarefa adicionada.": "Aún no hay tareas.",
+ "Remover tarefa {nome}": "Eliminar tarea {nome}",
+ "Mês": "Mes",
+ "Remover data de {nome}": "Quitar fecha de {nome}",
+ "Nenhuma publicação planejada neste mês.": "No hay publicaciones previstas para este mes.",
+ "Data da publicação": "Fecha de publicación",
+ "Planejar publicação": "Planificar publicación",
+ "O navegador não conseguiu salvar o planejamento.": "El navegador no pudo guardar la planificación."
 }

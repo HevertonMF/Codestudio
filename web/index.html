@@ -1695,11 +1695,12 @@
 
     /* ---- Administración: panel de publicación con superficies translúcidas ---- */
     #admin {
-      --adm-cristal: color-mix(in srgb, var(--panel) 76%, transparent);
+      --adm-cristal: color-mix(in srgb, var(--panel) 59%, transparent);
       --adm-borde: color-mix(in srgb, var(--control-line) 55%, var(--line));
       --adm-brillo: color-mix(in srgb, var(--primary) 12%, transparent);
       --adm-fondo: radial-gradient(ellipse at 92% 0%, var(--adm-brillo), transparent 55%),
-        radial-gradient(ellipse at 0% 40%, var(--surface-2), transparent 70%), var(--bg);
+        radial-gradient(ellipse at 15% 50%, var(--surface-2), transparent 70%),
+        linear-gradient(155deg, var(--bg) 28%, var(--elevado));
     }
     [data-theme="light"] #admin { --adm-brillo: color-mix(in srgb, var(--linea-e) 22%, transparent); }
     .adm, .adm-entrar, .adm-cargando {
@@ -1717,20 +1718,20 @@
     .adm-cargando { max-width: 480px; margin: 24px auto; padding: 24px; border-radius: 20px; }
     .adm-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
     .adm-cabeza p { margin: 0; max-width: 62ch; }
-    .adm-cabeza .btn { flex: none; }
+    .adm-cabeza .btn { flex: 0 1 auto; max-width: 100%; }
     .adm-navegacion {
       display: flex; flex-wrap: wrap; gap: 5px; width: fit-content; max-width: 100%; margin-bottom: 20px;
       padding: 5px; border: 1px solid var(--adm-borde); border-radius: 24px; background: var(--adm-cristal);
     }
     .adm-navegacion .btn { border-radius: 20px; padding-inline: 14px; }
     .adm-navegacion .btn[aria-current="location"] { color: var(--text); background: var(--acento-suave); border-color: var(--control-line); }
-    .adm-cuerpo { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .adm-pasos { display: grid; gap: 14px; list-style: none; margin: 0; padding: 0; }
+    .adm-cuerpo { display: grid; gap: 16px; }
     .adm-paso, .adm-previa {
       min-width: 0; padding: clamp(14px, 2vw, 22px); border: 1px solid var(--adm-borde); border-radius: 19px;
       background: var(--adm-cristal); backdrop-filter: blur(14px);
     }
-    .adm-paso:first-child { background: linear-gradient(155deg, var(--adm-brillo), transparent 62%), var(--adm-cristal); }
+    .adm-proyecto { background: linear-gradient(155deg, var(--adm-brillo), transparent 62%), var(--adm-cristal); }
+    #admFiltro { scroll-margin-top: 85px; }
     .adm-paso h2 { margin: 0 0 8px; font-size: 21px; font-weight: 650; scroll-margin-top: 85px; }
     .adm-paso > .muted { margin: 0 0 4px; max-width: 60ch; }
     .adm-paso, .adm-cabeza, .adm-lista { overflow-wrap: anywhere; }
@@ -1753,7 +1754,6 @@
     .adm-punto { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; animation: admLatido 1.2s ease-in-out infinite; }
     @keyframes admLatido { 50% { opacity: .35; } }
     @media (prefers-reduced-motion: reduce) { .adm-punto { animation: none; } }
-    .adm-previa { position: sticky; top: 76px; }
     .adm-previa-titulo { margin: 0 0 12px; font-size: 19px; }
     .adm-post { background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 16px 0 0; font: 14px/1.5 Inter, system-ui, sans-serif; overflow: hidden; }
     .adm-post-autor { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
@@ -1767,14 +1767,55 @@
     .adm-post-vacio { color: #8a8a94; }
     .adm-post-midia { aspect-ratio: 16 / 9; background: #ececf1; display: grid; place-items: center; color: #8a8a94; font-size: 13px; }
     .adm-post-midia video { width: 100%; height: 100%; object-fit: contain; background: #000; }
-    @media (max-width: 880px) {
-      .adm-cuerpo { grid-template-columns: minmax(0, 1fr); }
-      .adm-previa { position: static; }
-    }
     @media (max-width: 560px) {
       .adm { border-radius: 22px; }
       .adm-cabeza { flex-direction: column; }
       .adm-navegacion .btn { padding-inline: 10px; }
+    }
+
+    .adm-barra { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+    .adm-barra .adm-navegacion { margin-bottom: 0; }
+    .adm-barra > .adm-fila { margin: 0; }
+    .adm-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 16px; }
+    .adm-indicador {
+      display: grid; gap: 3px; justify-items: start; padding: 10px clamp(8px, 2vw, 18px); border: 1px solid var(--adm-borde);
+      border-radius: 16px; background: var(--adm-cristal); color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+    }
+    .adm-indicador:nth-child(2) { background: var(--acento-suave); }
+    .adm-indicador:hover { border-color: var(--primary); }
+    .adm-indicador strong { font-size: clamp(24px, 3vw, 36px); font-weight: 600; line-height: 1; }
+    .adm-indicador span { color: var(--muted); font-size: .86rem; }
+    .adm-cuerpo { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; grid-template-areas:
+      "proyecto previa" "texto previa" "video publicar" "tareas calendario" "instagram calendario"; }
+    .adm-proyecto { grid-area: proyecto; }
+    .adm-texto { grid-area: texto; }
+    .adm-previa { grid-area: previa; }
+    .adm-video { grid-area: video; }
+    .adm-publicar { grid-area: publicar; }
+    .adm-tareas { grid-area: tareas; }
+    .adm-agenda { grid-area: calendario; }
+    .adm-instagram { grid-area: instagram; }
+    .adm-previa .adm-post { position: sticky; top: 76px; }
+    .adm-forma-rapida { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+    .adm-forma-rapida .campo { flex: 1 1 155px; min-width: 0; margin: 0; }
+    .adm-registros { padding: 0; margin: 12px 0; list-style: none; }
+    .adm-registros li {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--adm-borde);
+    }
+    .adm-registros label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+    .adm-registros small { display: block; color: var(--muted); }
+    .adm-registros input:checked + span { text-decoration: line-through; color: var(--muted); }
+    .adm-vacio { margin: 8px 0 12px; }
+    .adm-calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+    .adm-calendario > * { min-width: 0; padding: 6px 0; }
+    .adm-dia-semana { color: var(--muted); font-size: .73rem; }
+    .adm-calendario time { border: 1px solid transparent; border-radius: 8px; }
+    .adm-calendario .programado { background: var(--acento-suave); border-color: var(--control-line); font-weight: 800; }
+    .adm-calendario [aria-current="date"] { border-color: var(--primary); }
+    @media (max-width: 920px) {
+      .adm-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-areas:
+        "proyecto" "texto" "previa" "video" "publicar" "tareas" "calendario" "instagram"; }
+      .adm-previa .adm-post { position: static; }
     }
 
     /* ---- Vídeo automático: cursor, leyendas y tarjetas que se ven en la grabación ---- */
@@ -8694,6 +8735,122 @@ json.dumps(_resultado)
         };
       }
 
+      function leerPlanAdmin() {
+        try {
+          const datos = JSON.parse(localStorage.getItem("adminPlanEditorial") || "{}");
+          return { tareas: Array.isArray(datos.tareas) ? datos.tareas : [], agenda: Array.isArray(datos.agenda) ? datos.agenda : [] };
+        } catch (_) { return { tareas: [], agenda: [] }; }
+      }
+
+      function fechaLocalAdmin(fecha = new Date()) {
+        return [fecha.getFullYear(), String(fecha.getMonth() + 1).padStart(2, "0"), String(fecha.getDate()).padStart(2, "0")].join("-");
+      }
+
+      const planAdmin = leerPlanAdmin();
+      let mesAdmin = fechaLocalAdmin().slice(0, 7);
+
+      function resumenPlanAdmin() {
+        const proyectos = (adm.proyectos || []).length + adm.locales.length + (adm.raiz?.proyectos.length || 0);
+        const pendientes = planAdmin.tareas.filter(tarea => !tarea.hecha).length;
+        const programadas = planAdmin.agenda.filter(entrada => entrada.fecha >= fechaLocalAdmin()).length;
+        return [["0", proyectos, "Projetos"], ["tareas", pendientes, "Tarefas pendentes"], ["calendario", programadas, "Publicações planejadas"]]
+          .map(([paso, total, etiqueta]) => `<button class="adm-indicador" data-paso="${paso}" type="button"><strong>${total}</strong><span>${t(etiqueta)}</span></button>`).join("");
+      }
+
+      function htmlTareasAdmin() {
+        const tareas = planAdmin.tareas.map(tarea => `<li>
+          <label><input type="checkbox" data-tarea="${escaparHtml(tarea.id)}"${tarea.hecha ? " checked" : ""}> <span>${escaparHtml(tarea.texto)}${tarea.proyecto ? `<small>${escaparHtml(tarea.proyecto)}</small>` : ""}</span></label>
+          <button type="button" class="btn ghost small" data-quitar-tarea="${escaparHtml(tarea.id)}" aria-label="${escaparHtml(t("Remover tarefa {nome}", { nome: tarea.texto }))}">×</button></li>`).join("");
+        return `<form id="admTareaForm" class="adm-forma-rapida">
+          <label class="campo">${t("Nova tarefa")}<input name="tarea" required maxlength="160" autocomplete="off"></label>
+          <button type="submit" class="btn">${t("Adicionar tarefa")}</button>
+        </form>${tareas ? `<ul class="adm-registros">${tareas}</ul>` : `<p class="muted adm-vacio">${t("Nenhuma tarefa adicionada.")}</p>`}`;
+      }
+
+      function htmlCalendarioAdmin() {
+        const idioma = idiomaActual === "es" ? "es" : "pt-BR";
+        const [ano, mes] = mesAdmin.split("-").map(Number);
+        const primero = new Date(ano, mes - 1, 1), dias = new Date(ano, mes, 0).getDate();
+        const entradas = planAdmin.agenda.filter(entrada => entrada.fecha.startsWith(mesAdmin + "-"))
+          .sort((a, b) => a.fecha.localeCompare(b.fecha));
+        const semana = new Intl.DateTimeFormat(idioma, { weekday: "short" });
+        const columnas = Array.from({ length: 7 }, (_, dia) => `<span class="adm-dia-semana">${semana.format(new Date(2024, 0, dia + 1))}</span>`).join("");
+        const hoy = fechaLocalAdmin(), elegido = itemAdmin();
+        const fechaElegida = planAdmin.agenda.find(entrada => entrada.clave === String(adm.sel))?.fecha || "";
+        const cuadricula = Array.from({ length: dias }, (_, indice) => {
+          const dia = indice + 1, fecha = mesAdmin + "-" + String(dia).padStart(2, "0");
+          const hayEntrada = entradas.some(entrada => entrada.fecha === fecha);
+          return `<time datetime="${fecha}" class="${hayEntrada ? "programado" : ""}"${fecha === hoy ? ' aria-current="date"' : ""}>${dia}</time>`;
+        }).join("");
+        const formato = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" });
+        const lista = entradas.map(entrada => `<li><span><time datetime="${escaparHtml(entrada.fecha)}">${formato.format(new Date(entrada.fecha + "T12:00:00"))}</time> · ${escaparHtml(entrada.proyecto)}</span>
+          <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(entrada.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: entrada.proyecto }))}">×</button></li>`).join("");
+        return `<label class="campo">${t("Mês")}<input id="admMes" type="month" value="${mesAdmin}" min="2000-01" max="2099-12"></label>
+          <div class="adm-calendario">${columnas}${"<span></span>".repeat((primero.getDay() + 6) % 7)}${cuadricula}</div>
+          ${lista ? `<ul class="adm-registros">${lista}</ul>` : `<p class="muted adm-vacio">${t("Nenhuma publicação planejada neste mês.")}</p>`}
+          <form id="admFechaForm" class="adm-forma-rapida">
+            <label class="campo">${t("Data da publicação")}<input type="date" name="fecha" value="${escaparHtml(fechaElegida)}" required min="2000-01-01" max="2099-12-31"${elegido ? "" : " disabled"}></label>
+            <button type="submit" class="btn"${elegido ? "" : " disabled"}>${t("Planejar publicação")}</button>
+          </form>${elegido ? `<p class="muted adm-vacio">${escaparHtml(elegido.titulo)}</p>` : `<p class="muted adm-vacio">${t("Escolha um projeto na lista.")}</p>`}`;
+      }
+
+      function conectarPlanAdmin(panel) {
+        const estado = $("#admPlanEstado");
+        const dibujar = (selector, html, enfocar) => {
+          $(selector).innerHTML = html();
+          $(enfocar)?.focus();
+        };
+        const cambiar = (nuevos, actualizar) => {
+          try {
+            const datos = { ...planAdmin, ...nuevos };
+            localStorage.setItem("adminPlanEditorial", JSON.stringify(datos));
+            Object.assign(planAdmin, nuevos);
+          } catch (_) {
+            estado.textContent = t("O navegador não conseguiu salvar o planejamento.");
+            return;
+          }
+          estado.textContent = "";
+          $("#admResumen").innerHTML = resumenPlanAdmin();
+          actualizar();
+        };
+        const dibujarTareas = () => dibujar("#admTareas", htmlTareasAdmin, "#admTareaForm input");
+        const dibujarCalendario = () => dibujar("#admCalendario", htmlCalendarioAdmin, "#admMes");
+        panel.addEventListener("submit", ev => {
+          const formulario = ev.target;
+          if (formulario.id === "admTareaForm") {
+            ev.preventDefault();
+            const texto = formulario.elements.tarea.value.trim();
+            if (!texto) return;
+            const tarea = { id: crypto.randomUUID(), texto, hecha: false, proyecto: itemAdmin()?.titulo || "" };
+            cambiar({ tareas: [...planAdmin.tareas, tarea] }, dibujarTareas);
+          } else if (formulario.id === "admFechaForm") {
+            ev.preventDefault();
+            const fecha = formulario.elements.fecha.value, elegido = itemAdmin();
+            if (!elegido || !/^20\d\d-\d\d-\d\d$/.test(fecha)) return;
+            const entrada = { id: crypto.randomUUID(), clave: String(adm.sel), proyecto: elegido.titulo, fecha };
+            cambiar({ agenda: [...planAdmin.agenda.filter(anterior => anterior.clave !== entrada.clave), entrada] }, () => {
+              mesAdmin = fecha.slice(0, 7);
+              dibujarCalendario();
+            });
+          }
+        });
+        panel.addEventListener("change", ev => {
+          const campo = ev.target;
+          if (campo.id === "admMes" && /^20\d\d-(0[1-9]|1[0-2])$/.test(campo.value)) {
+            mesAdmin = campo.value;
+            dibujarCalendario();
+          } else if (campo.dataset.tarea) {
+            cambiar({ tareas: planAdmin.tareas.map(tarea => tarea.id === campo.dataset.tarea ? { ...tarea, hecha: campo.checked } : tarea) }, () => {});
+            campo.checked = planAdmin.tareas.find(tarea => tarea.id === campo.dataset.tarea)?.hecha ?? false;
+          }
+        });
+        panel.addEventListener("click", ev => {
+          const boton = ev.target.closest("button");
+          if (boton?.dataset.quitarTarea) cambiar({ tareas: planAdmin.tareas.filter(tarea => tarea.id !== boton.dataset.quitarTarea) }, dibujarTareas);
+          if (boton?.dataset.quitarFecha) cambiar({ agenda: planAdmin.agenda.filter(entrada => entrada.id !== boton.dataset.quitarFecha) }, dibujarCalendario);
+        });
+      }
+
       function htmlAdmin() {
         const sinAcento = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const pasa = titulo => !adm.filtro || sinAcento(titulo).includes(sinAcento(adm.filtro));
@@ -8717,18 +8874,23 @@ json.dumps(_resultado)
             </div>
             ${v ? `<p class="muted adm-video-info">${v.pulido ? "OpenScreen · " : ""}${escaparHtml(v.nombre)} · ${(v.blob.size / 1e6).toFixed(1).replace(".", ",")} MB${v.grabado ? ` · <a href="#" id="admBajar">${t("Baixar vídeo")}</a>` : ""}</p>` : ""}`;
         const pasos = ["Projeto", "Texto", "Vídeo", "Link e publicação", "Instagram"];
-        const navegar = pasos.map((paso, indice) => `<button class="btn small ghost" type="button" aria-controls="admPaso${indice}" data-paso="${indice}"${indice === 0 ? ' aria-current="location"' : ""}>${t(paso)}</button>`).join("");
+        const destinos = [...pasos.map((paso, indice) => [indice, paso]), ["tareas", "Tarefas"], ["calendario", "Calendário"]];
+        const navegar = destinos.map(([indice, paso]) => `<button class="btn small ghost" type="button" aria-controls="admPaso${indice}" data-paso="${indice}"${indice === 0 ? ' aria-current="location"' : ""}>${t(paso)}</button>`).join("");
         return `<div class="adm">
+          <div class="adm-barra">
+            <nav class="adm-navegacion" aria-label="${t("Administração")}">${navegar}</nav>
+            <div class="adm-fila"><button class="btn small" type="button" data-paso="buscar" aria-keyshortcuts="Control+k Meta+k">${t("Buscar projeto")}</button>
+              <button class="btn ghost small" type="button" id="admSalir">${t("Sair do admin")}</button></div>
+          </div>
           <header class="adm-cabeza">
             <div><h1>${t("Publicar no LinkedIn")}</h1>
             <p class="muted">${t("Escolha um projeto, prepare o texto e o vídeo, e o app abre o LinkedIn com tudo pronto. Você só confere e publica.")}</p></div>
-            <button class="btn ghost" type="button" id="admSalir">${t("Sair do admin")}</button>
+<button class="btn primary" type="button" aria-describedby="admAutoAyuda" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
           </header>
           ${sinCuenta}${adm.aviso ? `<p class="adm-alerta">${escaparHtml(adm.aviso)}</p>` : ""}
-          <nav class="adm-navegacion" aria-label="${t("Administração")}">${navegar}</nav>
+          <div id="admResumen" class="adm-resumen" aria-label="${t("Visão geral")}">${resumenPlanAdmin()}</div>
           <div class="adm-cuerpo">
-            <ol class="adm-pasos">
-              <li class="adm-paso">
+              <section class="adm-paso adm-proyecto">
                 <h2 id="admPaso0" tabindex="-1">${t(pasos[0])}</h2>
                 <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off">${adm.filtro ? `<button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}">×</button>` : ""}</span></label>
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Um projeto (uma pasta)…")}</button>
@@ -8738,12 +8900,11 @@ json.dumps(_resultado)
                 <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">×</button>` : t("Escolha um projeto na lista.")}</p>
                 <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length || adm.raiz ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
                 <div class="adm-auto">
-                  <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
-                  <p class="muted">${t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
+                  <p id="admAutoAyuda" class="muted">${t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
                   <p class="adm-estado" role="status" id="admAutoEstado">${adm.estadoAuto ? escaparHtml(adm.estadoAuto) : ""}</p>
                 </div>
-              </li>
-              <li class="adm-paso">
+              </section>
+              <section class="adm-paso adm-texto">
                 <h2 id="admPaso1" tabindex="-1">${t(pasos[1])}</h2>
                 <div class="adm-fila">
                   <button class="btn" type="button" id="admEscribir"${adm.sel && !adm.generando ? "" : " disabled"}>${ico("escribir")}${adm.generando ? t("Escrevendo…") : t("Escrever com IA")}</button>
@@ -8752,20 +8913,37 @@ json.dumps(_resultado)
                 <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Texto do post")}<span class="adm-contador" id="admContador"></span></span>
                   <textarea id="admTexto" rows="12" maxlength="${LIMITE_POST}" placeholder="${escaparHtml(t("Escreva aqui ou peça para a IA escrever a partir do código do projeto."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorAdmin(adm.sel) : "")}</textarea></label>
                 <p class="adm-estado" role="status" id="admTextoEstado"></p>
-              </li>
-              <li class="adm-paso">
+              </section>
+            <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
+              <h2 class="adm-previa-titulo">${t("Prévia do post")}</h2>
+              <article class="adm-post">
+                <div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
+                <div class="adm-post-texto" id="admPostTexto"></div>
+                <div class="adm-post-midia" id="admPostMidia"></div>
+              </article>
+            </section>
+              <section class="adm-paso adm-video">
                 <h2 id="admPaso2" tabindex="-1">${t(pasos[2])}</h2>
                 ${adm.ayudante ? `<p class="adm-ayudante">${t("Acabamento com o OpenScreen ligado: o vídeo automático sai com fundo, moldura e zoom nos cliques.")}</p>` : ""}
                 <p class="muted">${t("Grave a janela do app mostrando o projeto. Sai em alta qualidade (até 4K e 60 quadros por segundo, se o navegador deixar).")}</p>
                 ${video}
-              </li>
-              <li class="adm-paso">
+              </section>
+              <section class="adm-paso adm-publicar">
                 <h2 id="admPaso3" tabindex="-1">${t(pasos[3])}</h2>
                 <label class="campo">${t("Link para as pessoas testarem")}<input id="admEnlace" type="url" value="${escaparHtml(adm.enlace)}" spellcheck="false"></label>
                 <div class="adm-fila"><button class="btn primary" type="button" id="admPublicar"${adm.sel ? "" : " disabled"}>${ico("compartir")}${t("Copiar texto e abrir o LinkedIn")}</button></div>
                 <p class="adm-estado" role="status" id="admPublicarEstado"></p>
-              </li>
-              <li class="adm-paso">
+              </section>
+              <section class="adm-paso adm-tareas">
+                <h2 id="admPasotareas" tabindex="-1">${t("Tarefas")}</h2>
+                <div id="admTareas">${htmlTareasAdmin()}</div>
+              </section>
+              <section class="adm-paso adm-agenda">
+                <h2 id="admPasocalendario" tabindex="-1">${t("Calendário")}</h2>
+                <div id="admCalendario">${htmlCalendarioAdmin()}</div>
+                <p id="admPlanEstado" class="adm-estado" role="status"></p>
+              </section>
+              <section class="adm-paso adm-instagram">
                 <h2 id="admPaso4" tabindex="-1">${t(pasos[4])}</h2>
                 <p class="muted">${t("Legenda curta e vídeo vertical (9:16) para Reels, feito a partir do vídeo acima.")}</p>
                 <div class="adm-fila">
@@ -8782,16 +8960,7 @@ json.dumps(_resultado)
                 ${adm.videoIg ? `<video class="adm-vertical" src="${adm.videoIg.url}" controls muted playsinline preload="metadata"></video>` : ""}
                 <div class="adm-fila"><button class="btn primary" type="button" id="admPublicarIg"${adm.sel ? "" : " disabled"}>${ico("compartir")}${t("Copiar legenda e abrir o Instagram")}</button></div>
                 <p class="adm-estado" role="status" id="admPublicarIgEstado"></p>
-              </li>
-            </ol>
-            <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
-              <h2 class="adm-previa-titulo">${t("Prévia do post")}</h2>
-              <article class="adm-post">
-                <div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
-                <div class="adm-post-texto" id="admPostTexto"></div>
-                <div class="adm-post-midia" id="admPostMidia"></div>
-              </article>
-            </section>
+              </section>
           </div>
         </div>`;
       }
@@ -9171,16 +9340,24 @@ json.dumps(_resultado)
       }
 
       function conectarAdmin() {
-        const navegacion = $("#admin .adm-navegacion");
-        navegacion.onclick = ev => {
+        const panel = $("#admin .adm");
+        const navegacion = panel.querySelector(".adm-navegacion");
+        panel.addEventListener("click", ev => {
           const boton = ev.target.closest("button[data-paso]");
           if (!boton) return;
-          const titulo = $("#admPaso" + boton.dataset.paso);
+          const paso = boton.dataset.paso;
+          const destino = paso === "buscar" ? $("#admFiltro") : $("#admPaso" + paso);
           navegacion.querySelector("[aria-current]")?.removeAttribute("aria-current");
-          boton.setAttribute("aria-current", "location");
-          titulo.focus({ preventScroll: true });
-          titulo.scrollIntoView({ block: "start" });
-        };
+          navegacion.querySelector(`[data-paso="${paso === "buscar" ? "0" : paso}"]`)?.setAttribute("aria-current", "location");
+          destino.focus({ preventScroll: true });
+          destino.scrollIntoView({ block: "start" });
+        });
+        panel.addEventListener("keydown", ev => {
+          if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || ev.key.toLowerCase() !== "k") return;
+          ev.preventDefault();
+          panel.querySelector('[data-paso="buscar"]').click();
+        });
+        conectarPlanAdmin(panel);
         $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
         const listaEl = $("#admLista");
