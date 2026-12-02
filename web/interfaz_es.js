@@ -1004,5 +1004,7 @@ window.INTERFAZ_ES = {
  "Nenhuma publicação planejada neste mês.": "No hay publicaciones previstas para este mes.",
  "Data da publicação": "Fecha de publicación",
  "Planejar publicação": "Planificar publicación",
- "O navegador não conseguiu salvar o planejamento.": "El navegador no pudo guardar la planificación."
+ "O navegador não conseguiu salvar o planejamento.": "El navegador no pudo guardar la planificación.",
+ "Tirar {nome} da lista": "Quitar {nome} de la lista",
+ "Mostrar as pastas tiradas ({n})": "Mostrar las carpetas quitadas ({n})"
 };

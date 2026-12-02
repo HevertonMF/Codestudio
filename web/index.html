@@ -1886,6 +1886,12 @@
     .adm-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
     .adm-item.sel { background: var(--acento-suave); box-shadow: inset 3px 0 0 var(--primary); }
     .adm-lista-vacia { margin: 10px; }
+    .adm-item-fila { display: flex; align-items: center; gap: 4px; }
+    .adm-item-fila .adm-item { flex: 1; min-width: 0; }
+    .adm-item-fila .adm-quitar { flex: none; margin: 0 4px 0 0; opacity: 0; }
+    .adm-item-fila:hover .adm-quitar, .adm-item-fila .adm-quitar:focus-visible { opacity: 1; }
+    @media (hover: none) { .adm-item-fila .adm-quitar { opacity: 1; } }
+    .adm-ocultas { margin: 8px; }
     .adm-busca { position: relative; display: block; }
     .adm-busca input { width: 100%; padding-right: 44px; }
     .adm-busca-limpar { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
@@ -8733,6 +8739,9 @@ json.dumps(_resultado)
       function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); } catch (_) {} }
       function borradorIgAdmin(id) { try { return localStorage.getItem("adminPostIg:" + id) || ""; } catch (_) { return ""; } }
       function guardarBorradorIgAdmin(id, texto) { try { localStorage.setItem("adminPostIg:" + id, texto); } catch (_) {} }
+      // carpetas del ordenador que el admin quitó de su lista: solo se esconden aquí, no se borra nada
+      function carpetasOcultasAdmin() { try { const v = JSON.parse(localStorage.getItem("adminCarpetasOcultas") || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; } catch (_) { return []; } }
+      function guardarCarpetasOcultasAdmin(lista) { try { localStorage.setItem("adminCarpetasOcultas", JSON.stringify([...new Set(lista)].slice(0, 200))); } catch (_) {} }
       function textoAdmin() { const c = $("#admTexto"); return c ? c.value : (adm.sel ? borradorAdmin(adm.sel) : ""); }
 
       async function mostrarAdmin() {
@@ -8749,6 +8758,8 @@ json.dumps(_resultado)
         adm.locales = [...adm.elegidas, ...recientes.filter(r => !adm.elegidas.some(x => x.nombre === r.nombre))];
         if (espacioLocal && !adm.locales.some(x => x.nombre === espacioLocal.e.titulo))
           adm.locales.unshift({ clave: "abierta", nombre: espacioLocal.e.titulo, lectura: { archivos: espacioLocal.e.archivos, fechas: new Map(), omitidos: espacioLocal.omitidos || {}, ignoradas: [] } });
+        const ocultas = carpetasOcultasAdmin();   // las que quitaste de esta lista (siguen en el disco y en el Editor)
+        adm.locales = adm.locales.filter(x => !ocultas.includes(x.nombre));
         caja.innerHTML = htmlAdmin(); conectarAdmin(); pintarPreviaAdmin();
       }
 
@@ -8908,7 +8919,8 @@ json.dumps(_resultado)
         const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
         const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">×</button>` : ""}</p>${html}</div>` : "";
         const opciones = grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.length ? deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join("") : adm.raiz ? `<p class="muted adm-lista-vacia">${t("Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».")}</p>` : "", "raiz")
-          + grupo(t("Pastas do computador (Editor)"), locales.map(x => item("l:" + x.clave, x.nombre)).join(""), adm.elegidas.length ? "elegidas" : "")
+          + grupo(t("Pastas do computador (Editor)"), locales.map(x => `<div class="adm-item-fila">${item("l:" + x.clave, x.nombre)}<button type="button" class="adm-quitar" data-ocultar="${escaparHtml(x.nombre)}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar {nome} da lista", { nome: x.nombre }))}">×</button></div>`).join(""), locales.length ? "locales" : "")
+          + (carpetasOcultasAdmin().length ? `<p class="adm-ocultas"><button type="button" class="btn ghost small" data-mostrar-ocultas>${t("Mostrar as pastas tiradas ({n})", { n: carpetasOcultasAdmin().length })}</button></p>` : "")
           + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
         const elegido = itemAdmin();
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
@@ -9151,6 +9163,7 @@ json.dumps(_resultado)
       }
       function anadirElegidaAdmin(nombre, lectura) {
         const clave = "elegida:" + nombre;
+        guardarCarpetasOcultasAdmin(carpetasOcultasAdmin().filter(x => x !== nombre));
         adm.elegidas = [{ clave, nombre, lectura }, ...adm.elegidas.filter(x => x.nombre !== nombre)];
         adm.sel = "l:" + clave; adm.filtro = ""; adm.estadoAuto = ""; mostrarAdmin();
       }
@@ -9415,9 +9428,20 @@ json.dumps(_resultado)
           const q = ev.target.closest("[data-quitar]");
           if (q) {   // quita de la lista la carpeta con varios proyectos o las carpetas elegidas (no borra nada del disco)
             if (q.dataset.quitar === "raiz") { if (typeof adm.sel === "string" && adm.sel.startsWith("r:")) adm.sel = null; adm.raiz = null; }
-            else { if (typeof adm.sel === "string" && adm.elegidas.some(x => "l:" + x.clave === adm.sel)) adm.sel = null; adm.elegidas = []; }
+            else {   // «locales»: quita todas las carpetas del Editor que se ven ahora
+              if (typeof adm.sel === "string" && adm.sel.startsWith("l:")) adm.sel = null;
+              guardarCarpetasOcultasAdmin([...carpetasOcultasAdmin(), ...adm.locales.map(x => x.nombre)]); adm.elegidas = [];
+            }
             adm.estadoAuto = ""; adm.listaScroll = 0; mostrarAdmin(); return;
           }
+          const o = ev.target.closest("[data-ocultar]");
+          if (o) {   // quita solo esa carpeta
+            const nombre = o.dataset.ocultar, fuera = adm.locales.find(x => x.nombre === nombre);
+            if (fuera && adm.sel === "l:" + fuera.clave) adm.sel = null;
+            adm.elegidas = adm.elegidas.filter(x => x.nombre !== nombre);
+            guardarCarpetasOcultasAdmin([...carpetasOcultasAdmin(), nombre]); adm.estadoAuto = ""; mostrarAdmin(); return;
+          }
+          if (ev.target.closest("[data-mostrar-ocultas]")) { guardarCarpetasOcultasAdmin([]); mostrarAdmin(); return; }
           const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor);
         };
         if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { adm.sel = null; try { sessionStorage.removeItem("adminSel"); } catch (_) {} mostrarAdmin(); };
