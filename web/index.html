@@ -9232,7 +9232,8 @@ json.dumps(_resultado)
 
       // Grabación de la pantalla con la mejor calidad que deje el navegador (MP4 H.264 si se puede; si no, WebM)
       function tipoVideoAdmin() {
-        const tipos = ["video/mp4;codecs=avc1.640033", "video/mp4;codecs=avc1.4d0033", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+        // primero VP9: el MP4 (H.264) del navegador ignora la calidad pedida y grababa a ~0,5 Mbps, con borrones en cada cambio de pantalla
+        const tipos = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4;codecs=avc1.640033", "video/mp4;codecs=avc1.4d0033", "video/mp4;codecs=avc1", "video/mp4"];
         return tipos.find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || "";
       }
       async function grabarAdmin() {
@@ -9487,6 +9488,7 @@ json.dumps(_resultado)
         const l = $("#demoLeyenda"); if (!l) return;
         l.classList.remove("ver");
         if (texto) setTimeout(() => { l.textContent = texto; l.classList.add("ver"); }, l.textContent ? 300 : 0);
+        if (DEMO.activo && DEMO.t0) (DEMO.leyendas ||= []).push({ t: Math.round(performance.now() - DEMO.t0), texto: texto || "" });   // el vídeo vertical las escribe abajo, grandes
       }
       // dónde está la acción en cada momento de la grabación: el vídeo vertical acerca la cámara a esos puntos
       function focoDemo(x, y, todo, clic) { if (DEMO.activo && DEMO.t0) DEMO.focos.push({ t: performance.now() - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo, ...(clic ? { clic: true } : {}) }); }
@@ -9571,7 +9573,7 @@ json.dumps(_resultado)
         Element.prototype.requestFullscreen = function () { return Promise.reject(new Error("demo")); };   // la pantalla completa de verdad cambiaría el tamaño del vídeo
         DEMO.activo = true; document.body.classList.add("demo-grabando");
         capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: nombreVisible() })]]);
-        await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }];
+        await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }]; DEMO.leyendas = [];
         const vivo = () => !cortado && DEMO.activo;
         let previoLocal;
         try {
@@ -9657,7 +9659,7 @@ json.dumps(_resultado)
         if (ide && ide.ejecutando) detenerEjecucionIde();
         if (x.tipo === "local" && previoLocal !== undefined) { if (espacioLocal) estadosIde.delete(espacioLocal.e.id); espacioLocal = previoLocal; }
         const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
-        const focos = { w: innerWidth, h: innerHeight, puntos: DEMO.focos || [] }; DEMO.t0 = 0;
+        const focos = { w: innerWidth, h: innerHeight, puntos: DEMO.focos || [], leyendas: DEMO.leyendas || [] }; DEMO.t0 = 0;
         return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado, focos } : null;
       }
       function nombreVideoAdmin(titulo, ext) {

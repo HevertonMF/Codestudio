@@ -63,11 +63,81 @@ async function exportarFormato(rutaCrudo, datos, formato, salida) {
   });
   return salida;
 }
+// ---- Vertical para Instagram (1080×1920), montado aquí con ffmpeg y no con el 9:16 de OpenScreen ----
+// El 9:16 de OpenScreen era una tira estrecha de la pantalla ancha que seguía al ratón: caía en zonas vacías, cortaba las
+// leyendas y el texto quedaba diminuto. Aquí: fondo azul marino, título arriba, en el medio un recorte grande de la pantalla
+// que sigue la acción (los focos de la app) y, abajo, la leyenda de cada escena y el pie, en letra grande.
+const FUENTE = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", FUENTE_N = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf";
+const ANCHO = 1080, ALTO = 1920, ARRIBA = 330, MEDIO = 1200, FPS = 30;   // el recorte del medio: 1080×1200 (9:10)
+const ejecutar = (exe, args) => new Promise((ok, mal) => { const p = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"] }); let err = "", out = "";
+  p.stdout.on("data", d => out += d); p.stderr.on("data", d => err = (err + d).slice(-3000)); p.on("close", c => c === 0 ? ok(out) : mal(new Error(`${path.basename(exe)}: ${err.slice(-600)}`))); });
+
+// parte un texto en líneas de como mucho «max» letras
+function lineas(texto, max) {
+  const out = []; let l = "";
+  for (const p of String(texto).split(/\s+/).filter(Boolean)) { if ((l + " " + p).trim().length > max && l) { out.push(l); l = p; } else l = (l + " " + p).trim(); }
+  if (l) out.push(l); return out;
+}
+
+async function verticalPropio(rutaCrudo, datos, salida) {
+  const info = JSON.parse(await ejecutar("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", rutaCrudo]));
+  const vw = info.streams[0].width, vh = info.streams[0].height;
+  let dur = Number(info.format.duration);
+  if (!Number.isFinite(dur) || dur <= 0) {   // los .webm de MediaRecorder no traen duración: se cuenta leyendo el archivo
+    const r = await ejecutar("ffprobe", ["-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", rutaCrudo]);
+    dur = Math.max(...r.split("\n").map(Number).filter(Number.isFinite));
+  }
+  const focos = datos.focos || {}, esc = focos.w ? vw / focos.w : 1, puntos = (focos.puntos || []).slice().sort((a, b) => a.t - b.t);
+  // tamaño del recorte: 80 % del alto del vídeo, en 9:10 (más cerca = texto más grande)
+  let ch = Math.round(vh * 0.8), cw = Math.round(ch * ANCHO / MEDIO); if (cw > vw) { cw = vw; ch = Math.round(cw * MEDIO / ANCHO); }
+  cw -= cw % 2; ch -= ch % 2;
+  // cámara: 30 veces por segundo va hacia el foco de 0,3 s después (se anticipa un poco) con un movimiento suave
+  const pasos = Math.ceil(dur * FPS), comandos = [];
+  let cx = vw / 2, cy = vh / 2, i = 0, actual = puntos[0] || { x: vw / 2 / esc, y: vh / 2 / esc, todo: true };
+  for (let k = 0; k <= pasos; k++) {
+    const t = k / FPS, ms = t * 1000 + 300;
+    while (i < puntos.length && puntos[i].t <= ms) actual = puntos[i++];
+    // tarjetas del principio y del final (están en el centro de la pantalla): la cámara salta al centro y se ven grandes
+    const entero = !!actual.todo, tx = entero ? vw / 2 : actual.x * esc, ty = entero ? vh / 2 : actual.y * esc, f = entero ? 1 : 1 - Math.exp(-1 / FPS / 0.35);
+    cx += (tx - cx) * f; cy += (ty - cy) * f;
+    const x = Math.round(Math.min(vw - cw, Math.max(0, cx - cw / 2))), y = Math.round(Math.min(vh - ch, Math.max(0, cy - ch / 2)));
+    comandos.push(`${t.toFixed(3)} crop@cam x ${x}, crop@cam y ${y};`);
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vertical-")), escribir = (n, txt) => { const r = path.join(tmp, n); fs.writeFileSync(r, txt); return r; };
+  const cmd = escribir("camara.txt", comandos.join("\n"));
+  const ruta = r => r.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  // textos: título arriba; leyenda de cada escena y pie abajo
+  const textos = []; let nTexto = 0;
+  // cada línea es su propio drawtext, centrada (el salto de línea dentro de un drawtext salía como un cuadradito)
+  const bloque = (ls, fuente, tam, color, y, extra = "") => ls.forEach((l, k) =>
+    textos.push(`drawtext=fontfile=${fuente}:textfile='${ruta(escribir(`t${nTexto++}.txt`, l))}':fontsize=${tam}:fontcolor=${color}:x=(w-text_w)/2:y=${Math.round(y + k * tam * 1.25)}${extra}`));
+  const tit = lineas(datos.titulo || "Codestudio", 22).slice(0, 2);
+  bloque(["Codestudio"], FUENTE_N, 34, "0xA9B4C8", tit.length > 1 ? 70 : 100);
+  bloque(tit, FUENTE, 64, "white", tit.length > 1 ? 130 : 160);
+  const leyendas = (focos.leyendas || []).filter(l => typeof l.t === "number").sort((a, b) => a.t - b.t);
+  leyendas.forEach((l, n) => {
+    const desde = l.t / 1000 + 0.3, hasta = n + 1 < leyendas.length ? leyendas[n + 1].t / 1000 + 0.3 : dur + 1;
+    if (!l.texto || hasta <= desde) return;
+    const ls = lineas(l.texto, 28).slice(0, 2);
+    bloque(ls, FUENTE, 52, "white", ARRIBA + MEDIO + (ls.length > 1 ? 50 : 80), `:enable='between(t,${desde.toFixed(2)},${hasta.toFixed(2)})'`);
+  });
+  bloque([datos.pie || "Enlace en la bio"], FUENTE_N, 38, "0xF5B700", ALTO - 130);
+  const filtro = [
+    `[0:v]fps=${FPS},sendcmd=f='${ruta(cmd)}',crop@cam=${cw}:${ch}:${Math.round((vw - cw) / 2)}:${Math.round((vh - ch) / 2)},scale=${ANCHO}:${MEDIO}:flags=lanczos,setsar=1[medio]`,
+    `color=c=0x18233A:s=${ANCHO}x${ALTO}:r=${FPS}:d=${(dur + 0.5).toFixed(2)}[fondo]`,
+    `[fondo][medio]overlay=0:${ARRIBA}:shortest=1,${textos.join(",")},format=yuv420p[sal]`,
+  ].join(";");
+  try {
+    await ejecutar("ffmpeg", ["-v", "error", "-y", "-i", rutaCrudo, "-filter_complex", filtro, "-map", "[sal]", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-tune", "animation", "-r", String(FPS), "-movflags", "+faststart", salida]);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  return salida;
+}
+
 async function pulir(rutaCrudo, datos) {
   const base = rutaCrudo.replace(/-crudo\.\w+$/, "");
   const [linkedin, instagram] = await Promise.all([
     exportarFormato(rutaCrudo, datos, "16:9", base + "-linkedin.mp4"),
-    datos.vertical === false ? null : exportarFormato(rutaCrudo, datos, "9:16", base + "-instagram.mp4").catch(e => { console.error("vertical:", e.message); return null; }),
+    datos.vertical === false ? null : verticalPropio(rutaCrudo, datos, base + "-instagram.mp4").catch(e => { console.error("vertical:", e.message); return null; }),
   ]);
   return { linkedin, instagram };
 }
