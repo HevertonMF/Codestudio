@@ -1786,7 +1786,7 @@
     .adm-indicador strong { font-size: clamp(24px, 3vw, 36px); font-weight: 600; line-height: 1; }
     .adm-indicador span { color: var(--muted); font-size: .86rem; }
     .adm-cuerpo { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; grid-template-areas:
-      "proyecto previa" "texto previa" "video publicar" "tareas calendario" "instagram calendario"; }
+      "proyecto calendario" "texto previa" "video previa" "publicar previa" "tareas previa" "instagram previa"; }
     .adm-proyecto { grid-area: proyecto; }
     .adm-texto { grid-area: texto; }
     .adm-previa { grid-area: previa; }
@@ -1796,6 +1796,7 @@
     .adm-agenda { grid-area: calendario; }
     .adm-instagram { grid-area: instagram; }
     .adm-previa .adm-post { position: sticky; top: 76px; }
+    .adm-agenda { align-self: start; }   /* el calendario queda arriba a la derecha; la previa lo sigue y acompaña el desplazamiento */
     .adm-forma-rapida { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
     .adm-forma-rapida .campo { flex: 1 1 155px; min-width: 0; margin: 0; }
     .adm-registros { padding: 0; margin: 12px 0; list-style: none; }
