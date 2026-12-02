@@ -4675,11 +4675,11 @@ json.dumps(_resultado)
         "const tecla=(t,k)=>c.dispatchEvent(new KeyboardEvent(t,{key:k,code:k===' '?'Space':k,bubbles:true,cancelable:true}));" +
         "(async()=>{for(const[k,ms]of[['ArrowRight',900],['ArrowDown',700],[' ',120],['ArrowLeft',900],['ArrowUp',700],[' ',120],['ArrowRight',600]]){tecla('keydown',k);await z(ms);tecla('keyup',k);await z(180)}r({juego:true})})();return}" +
         "if(d.accion==='lista'){const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>8&&b.height>8&&c.visibility!=='hidden'&&c.display!=='none'};" +
-        "const pri=e=>e.matches('input,select,textarea')?1:e.matches('a[href]')?2:0;" +
-        "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href^=\\'#\\'],[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
-        "r({lista:els.slice(0,8).map((e,i)=>({i}))})}" +
+        "const pri=e=>e.matches('input,select,textarea')?0:e.matches('button,[role=button],[onclick]')?1:e.matches('a[href]')?2:3;" +
+        "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href]:not([href^=http]):not([href^=mailto]):not([href^=tel]),[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&!e.matches('input[type=search],input[placeholder*=usca],input[placeholder*=earch]')&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
+        "r({lista:els.slice(0,14).map((e,i)=>({i,k:e.matches('a[href]')?'A|'+e.getAttribute('href'):e.tagName+'|'+(e.name||'')+'|'+((e.textContent||'').trim()||e.placeholder||'').slice(0,40)}))})}" +
         "if(d.accion==='mostrar'){const e=els[d.i];if(!e)return r({});e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{const b=e.getBoundingClientRect();r({rect:{x:b.left,y:b.top,w:b.width,h:b.height}})},450)}" +
-        "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]),input[type=text],input[type=email],input[type=search],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
+        "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]):not([placeholder*=usca]):not([placeholder*=earch]),input[type=text]:not([placeholder*=usca]):not([placeholder*=earch]),input[type=email],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
         "else if(e.tagName==='SELECT'){if(e.options.length>1){e.selectedIndex=1;e.dispatchEvent(new Event('change',{bubbles:true}))}}else e.click()}r({ok:1})}})})()<\/script>";
       function ejecutarJsAislado(iframe, codigo, salidaEl) {
         salidaEl.textContent = "";
@@ -8078,7 +8078,7 @@ json.dumps(_resultado)
         const meta = doc.createElement("meta"); meta.httpEquiv = "Content-Security-Policy"; meta.content = CSP_SERVIDOR;
         const puente = doc.createElement("script"); puente.textContent = PUENTE_IDE; puente.dataset.clave = s.clave;
         doc.head.prepend(meta, puente);
-        return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+        return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML + DEMO_PREVIA;   // el vídeo automático también usa las páginas de un app Flask
       }
       // mensajes de la página que corre en el iframe: navegar (enlaces, formularios) y fetch()
       window.addEventListener("message", async ev => {
@@ -9537,17 +9537,30 @@ json.dumps(_resultado)
           iframe.contentWindow.postMessage({ __demo: id, ...datos }, "*");
         });
       }
-      async function tocarPreviaDemo(iframe, veces = 3, desde = 0) {
-        const r = await pedirPrevia(iframe, { accion: "lista" });
-        if (!r || !r.lista || !r.lista.length) return 0;
-        const marco = iframe.getBoundingClientRect(); let hechos = 0;
-        for (const el of r.lista.slice(desde, desde + veces)) {
+      // usa la página como una persona: rellena campos, pulsa botones y abre las otras páginas del menú, sin repetir
+      async function tocarPreviaDemo(iframe, veces = 3) {
+        const marco = iframe.getBoundingClientRect(); let hechos = 0; DEMO.tocados ||= new Set();
+        for (let n = 0; n < veces; n++) {
+          const r = await pedirPrevia(iframe, { accion: "lista" });   // otra vez: un botón o un enlace pueden haber cambiado de página
+          const el = r && r.lista && r.lista.find(x => !DEMO.tocados.has(x.k)); if (!el) break;
+          DEMO.tocados.add(el.k);
           const p = await pedirPrevia(iframe, { accion: "mostrar", i: el.i });
           if (!p || !p.rect) continue;
           await moverDemo(marco.left + p.rect.x + p.rect.w / 2, marco.top + p.rect.y + p.rect.h / 2, true);
-          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1300); hechos++;
+          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1700); hechos++;
         }
         return hechos;
+      }
+      // el archivo final: el último .py de la raíz (en orden de nombre: 001, 002… 011); si no hay, el index.html o el último .html
+      function archivoFinalDemo() {
+        const botones = [...document.querySelectorAll("#ide [data-ide-arch]")], ruta = b => b.dataset.ideArch || "";
+        const raiz = b => !ruta(b).includes("/");   // las rutas son relativas al proyecto: sin «/» = en la raíz
+        const orden = (a, b) => ruta(a).localeCompare(ruta(b), "es", { numeric: true, sensitivity: "base" });
+        const nombre = b => ruta(b).split("/").pop();
+        const py = botones.filter(b => /\.py$/i.test(ruta(b)) && raiz(b)).sort(orden);
+        if (py.length) return py[py.length - 1];
+        const html = botones.filter(b => /\.html?$/i.test(ruta(b))).sort(orden);
+        return html.find(b => /^index\.html?$/i.test(nombre(b))) || html[html.length - 1] || null;
       }
       async function responderPythonDemo() {   // si el programa pide input(), escribe respuestas sencillas, como lo haría una persona
         // mira la pregunta del programa: sí/no → «n» (para terminar), nombre → «Ana», lo demás → números pequeños
@@ -9556,10 +9569,11 @@ json.dumps(_resultado)
           const q = pregunta.toLowerCase();
           if (/\(s\/n\)|\(y\/n\)|s\/n|sí\/no|si\/no|otra vez|de nuevo|continuar|seguir|repetir/.test(q)) return "n";
           if (/nombre|nome|name|apellido|ciudad|cidade|correo|email|e-mail|texto|palabra|frase/.test(q)) return /correo|email|e-mail/.test(q) ? "ana@ejemplo.com" : "Ana";
-          if (/opci[oó]n|op[cç][aã]o|men[uú]|elige|escoge|escolha/.test(q)) return n < 2 ? "1" : "0";
+          if (/opci[oó]n|op[cç][aã]o|men[uú]|elige|escoge|escolha/.test(q)) return String(["1", "2", "3", "0"][Math.min(menus++, 3)]);   // enseña varias funciones y sale
           return numeros[n % numeros.length];
         };
-        for (let n = 0; n < 6; n++) {
+        let menus = 0;
+        for (let n = 0; n < 12; n++) {
           let campo = null;
           for (let k = 0; k < 20 && !(campo = $(".ide-terminal-entrada")); k++) { if (!ide || !ide.ejecutando) return; await pausa(250); }
           if (!campo) return;
@@ -9592,7 +9606,7 @@ json.dumps(_resultado)
         Element.prototype.requestFullscreen = function () { return Promise.reject(new Error("demo")); };   // la pantalla completa de verdad cambiaría el tamaño del vídeo
         DEMO.activo = true; document.body.classList.add("demo-grabando");
         capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]]);
-        await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }]; DEMO.leyendas = [];
+        await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }]; DEMO.leyendas = []; DEMO.tocados = new Set(["A|/", "A|#", "A|"]);   // el inicio ya se ve: sus enlaces no cuentan
         const vivo = () => !cortado && DEMO.activo;
         let previoLocal;
         try {
@@ -9613,12 +9627,15 @@ json.dumps(_resultado)
           await pausa(x.tipo === "local" ? 1200 : 0);   // la carpeta termina de pintarse antes de seguir
           if ($("#idePantalla")) await clicDemo($("#idePantalla"), 600);
           const pantalla = () => { if (ide && !ide.pantallaCompleta && $("#idePantalla")) alternarPantallaIde(true); };   // si el editor se redibuja, vuelve a la pantalla completa
+          // el archivo final del proyecto es el completo: se abre, se enseña y es el que se ejecuta (no el que estaba abierto)
+          const final = archivoFinalDemo();
+          if (final && ide && ide.activo !== final.dataset.ideArch) { pantalla(); await clicDemo(final, 700); pantalla(); }
           await pausa(600); pantalla(); leyendaDemo(tv("O código"));
           if (ide && ide.cm) { const r = ide.cm.getWrapperElement().getBoundingClientRect(); focoDemo(r.left + Math.min(r.width, 900) / 2, r.top + r.height / 2); }
           const bajarCodigo = async (hasta, paso = 24) => { if (!ide || !ide.cm) return; const cm = ide.cm, alto = cm.getScrollInfo().height; for (let y = 0; y < Math.min(alto, hasta) && vivo(); y += paso) { cm.scrollTo(null, y); await pausa(45); } await pausa(600); cm.scrollTo(null, 0); };
           await bajarCodigo(2400); await pausa(700); if (!vivo()) throw 0;
           // los otros archivos de código del proyecto (hasta 2), y vuelta al principal para ejecutarlo
-          const principal = ide && ide.activo;
+          const principal = (final && final.dataset.ideArch) || (ide && ide.activo);
           const otros = [...document.querySelectorAll("#ide [data-ide-arch]")].filter(b => b.dataset.ideArch !== principal && /\.(py|js|css|html?|java|sql)$/i.test(b.dataset.ideArch)).slice(0, 2);
           if (otros.length) leyendaDemo(tv("Os outros arquivos do projeto"));
           for (const b of otros) { if (!vivo()) break; pantalla(); await clicDemo(b, 900); pantalla(); await bajarCodigo(900, 30); await pausa(500); }
@@ -9630,15 +9647,26 @@ json.dumps(_resultado)
           pantalla(); await clicDemo($("#ideEjecutar"), 600); pantalla();
           const previa = $("#idePrevia");
           const esPython = ide && /\.py$/i.test(ide.activo || "");
-          if (esPython) { const l = $("#demoLeyenda"); if (l) l.classList.add("arriba"); await responderPythonDemo(); if (l) l.classList.remove("arriba"); }
+          if (esPython) {   // lo que imprime: la cámara va al terminal, responde los input() y deja tiempo para leer
+            const l = $("#demoLeyenda"); if (l) l.classList.add("arriba");
+            const sal = $("#ideSalida"); if (sal) { const r = sal.getBoundingClientRect(); focoDemo(r.left + Math.min(r.width, 900) / 2, r.top + Math.min(r.height, 500) / 2); }
+            leyendaDemo(tv("O que o programa mostra")); await pausa(1500);
+            const conPagina = () => { const pv = $("#idePrevia"); return !!pv && !pv.hidden; };   // Flask tarda unos segundos en arrancar
+            for (let k = 0; k < 48 && ide && ide.ejecutando && !conPagina() && !$(".ide-terminal-entrada"); k++) await pausa(250);
+            if (!conPagina()) { await responderPythonDemo(); await pausa(2500); }   // un app Flask abre su página: se enseña la página, no el terminal
+            if (l) l.classList.remove("arriba");
+          }
           for (let k = 0; k < 24 && ide && ide.ejecutando && !(previa && !previa.hidden); k++) await pausa(250);
           await pausa(1400); if (!vivo()) throw 0;
           // 3. el resultado en grande y tocar la página
           const boton = $('[data-modo-ide="panel"]');
           pantalla();
           if (boton) { leyendaDemo(tv("O resultado")); await clicDemo(boton, 1200); }
+          // un sitio o un app: el resultado en pantalla completa (sin el terminal del servidor encima); el terminal solo queda en los programas de consola
+          const telaApp = async encender => { const b = $("#ideTelaApp"), pv = $("#idePrevia"); if (b && pv && !pv.hidden && ide && !!ide.soloApp !== encender) { await clicDemo(b, 900); await pausa(500); } };
+          await telaApp(true);
           if (previa && !previa.hidden) {
-            var tocados = await tocarPreviaDemo(previa, 5);
+            var tocados = await tocarPreviaDemo(previa, 6);
             const juego = await pedirPrevia(previa, { accion: "juego" });
             if (juego && juego.juego && vivo()) {   // un juego en <canvas>: se mueve con las flechas y ataca, como lo haría una persona
               leyendaDemo(tv("Jogando com o teclado"));
@@ -9651,17 +9679,19 @@ json.dumps(_resultado)
           }
           await pausa(1200); if (!vivo()) throw 0;
           // 4. código y resultado juntos
+          await telaApp(false);
           if ($('[data-modo-ide="editor"]')) { leyendaDemo(tv("Código, resultado ou os dois, com um clique")); await clicDemo($('[data-modo-ide="editor"]'), 1300); }
           if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 2000);
           if (!vivo()) throw 0;
           // si sobra tiempo para llegar al minuto: más uso del resultado (otros botones y la página entera)
           if (previa && !previa.hidden && DURACION - 4500 - transcurrido() > 6000 && $('[data-modo-ide="panel"]')) {
-            leyendaDemo(tv("O resultado")); pantalla(); await clicDemo($('[data-modo-ide="panel"]'), 1200);
+            leyendaDemo(tv("O resultado")); pantalla(); await clicDemo($('[data-modo-ide="panel"]'), 1200); await telaApp(true);
             while (vivo() && DURACION - 4500 - transcurrido() > 5000) {
               const n = await tocarPreviaDemo(previa, 2, tocados || 0); tocados = (tocados || 0) + n;
               if (DURACION - 4500 - transcurrido() > 5000) await pedirPrevia(previa, { accion: "rolar" }, 6000);
               if (!n) { await pausa(Math.max(0, Math.min(4000, DURACION - 4500 - transcurrido() - 1000))); break; }
             }
+            await telaApp(false);
             if ($('[data-modo-ide="normal"]')) await clicDemo($('[data-modo-ide="normal"]'), 1200);
           }
           // 5. cierre

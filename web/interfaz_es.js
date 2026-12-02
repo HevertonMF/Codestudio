@@ -1010,5 +1010,6 @@ window.INTERFAZ_ES = {
  "Textos do vídeo": "Textos del vídeo",
  "Seu nome (embaixo do título)": "Tu nombre (debajo del título)",
  "Rodapé do vídeo do Instagram": "Pie del vídeo de Instagram",
- "Deixe em branco para usar o texto de sempre. Vale para os próximos vídeos.": "Déjalo en blanco para usar el texto de siempre. Vale para los próximos vídeos."
+ "Deixe em branco para usar o texto de sempre. Vale para os próximos vídeos.": "Déjalo en blanco para usar el texto de siempre. Vale para los próximos vídeos.",
+ "O que o programa mostra": "Lo que muestra el programa"
 };
