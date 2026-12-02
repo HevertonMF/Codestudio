@@ -921,7 +921,6 @@ window.INTERFAZ_ES = {
  "Publicar os seus projetos no LinkedIn. Pede a senha de admin.": "Publicar tus proyectos en LinkedIn. Pide la contraseña de admin.",
  "A gravação foi interrompida antes do fim; o vídeo ficou mais curto.": "La grabación se cortó antes del final; el vídeo quedó más corto.",
  "Código, resultado ou os dois, com um clique": "Código, resultado o los dos, con un clic",
- "O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).": "La app graba sola un vídeo mostrando el proyecto y la IA escribe el texto. El navegador pide una vez permiso para grabar esta pestaña: elige esta pestaña y pulsa Compartir. No toques el ratón hasta que termine (unos 30 segundos).",
  "O código": "El código",
  "O resultado": "El resultado",
  "O vídeo não foi gravado (a permissão foi negada ou cancelada).": "El vídeo no se grabó (el permiso se denegó o se canceló).",
@@ -989,5 +988,6 @@ window.INTERFAZ_ES = {
  "Lendo também o texto claro sobre fundo escuro…": "Leyendo también el texto claro sobre fondo oscuro…",
  "pasta do projeto": "carpeta del proyecto",
  "arquivo do projeto": "archivo del proyecto",
- "dado do projeto (tabela, coluna, chave)": "dato del proyecto (tabla, columna, clave)"
+ "dado do projeto (tabela, coluna, chave)": "dato del proyecto (tabla, columna, clave)",
+ "O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.": "La app graba sola un vídeo de 1 minuto mostrando el proyecto y la IA escribe el texto. El navegador pide una vez permiso para grabar esta pestaña: elige esta pestaña y pulsa Compartir. No toques el ratón durante la grabación; todo queda listo en un minuto y medio, más o menos."
 };

@@ -8739,7 +8739,7 @@ json.dumps(_resultado)
                 <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length || adm.raiz ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
                 <div class="adm-auto">
                   <button class="btn primary" type="button" id="admAuto"${adm.sel && !adm.automatico ? "" : " disabled"}>${ico("grabar")}${adm.automatico ? t("Preparando…") : t("Preparar tudo automaticamente")}</button>
-                  <p class="muted">${t("O app grava sozinho um vídeo mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse até acabar (uns 30 segundos).")}</p>
+                  <p class="muted">${t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
                   <p class="adm-estado" role="status" id="admAutoEstado">${adm.estadoAuto ? escaparHtml(adm.estadoAuto) : ""}</p>
                 </div>
               </li>
