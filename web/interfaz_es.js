@@ -1006,5 +1006,9 @@ window.INTERFAZ_ES = {
  "Planejar publicação": "Planificar publicación",
  "O navegador não conseguiu salvar o planejamento.": "El navegador no pudo guardar la planificación.",
  "Tirar {nome} da lista": "Quitar {nome} de la lista",
- "Mostrar as pastas tiradas ({n})": "Mostrar las carpetas quitadas ({n})"
+ "Mostrar as pastas tiradas ({n})": "Mostrar las carpetas quitadas ({n})",
+ "Textos do vídeo": "Textos del vídeo",
+ "Seu nome (embaixo do título)": "Tu nombre (debajo del título)",
+ "Rodapé do vídeo do Instagram": "Pie del vídeo de Instagram",
+ "Deixe em branco para usar o texto de sempre. Vale para os próximos vídeos.": "Déjalo en blanco para usar el texto de siempre. Vale para los próximos vídeos."
 };

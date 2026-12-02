@@ -1875,6 +1875,9 @@
     .adm-quitar:hover { color: var(--text); border-color: var(--primary); }
     .adm-grupo-titulo { display: flex; align-items: center; justify-content: space-between; }
     .adm-pista { margin: 8px 0 0; font-size: 13px; }
+    .adm-textos-video { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .adm-textos-video summary { cursor: pointer; font-weight: 500; }
+    .adm-textos-video .campo { margin-top: 12px; }
     .adm .btn, .adm-item, .adm-quitar { -webkit-user-select: none; user-select: none; }
     .adm-lista { position: relative; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 6px; overscroll-behavior: contain; }
     .adm-grupo + .adm-grupo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -8742,6 +8745,12 @@ json.dumps(_resultado)
       // carpetas del ordenador que el admin quitó de su lista: solo se esconden aquí, no se borra nada
       function carpetasOcultasAdmin() { try { const v = JSON.parse(localStorage.getItem("adminCarpetasOcultas") || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; } catch (_) { return []; } }
       function guardarCarpetasOcultasAdmin(lista) { try { localStorage.setItem("adminCarpetasOcultas", JSON.stringify([...new Set(lista)].slice(0, 200))); } catch (_) {} }
+      // textos que salen en el vídeo y que el admin puede escribir (vacío = el de siempre)
+      const leerTextoVideo = k => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } };
+      const guardarTextoVideo = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) {} };
+      function tituloVideoAdmin(x) { return (x && leerTextoVideo("adminVideoTitulo:" + adm.sel).trim()) || (x ? x.titulo : ""); }
+      function autorVideoAdmin() { return leerTextoVideo("adminVideoAutor").trim() || nombreVisible(); }
+      function pieVideoAdmin() { return leerTextoVideo("adminVideoPie").trim() || (adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio"); }
       function textoAdmin() { const c = $("#admTexto"); return c ? c.value : (adm.sel ? borradorAdmin(adm.sel) : ""); }
 
       async function mostrarAdmin() {
@@ -8986,6 +8995,13 @@ json.dumps(_resultado)
                 ${adm.ayudante ? `<p class="adm-ayudante">${t("Acabamento com o OpenScreen ligado: o vídeo automático sai com fundo, moldura e zoom nos cliques.")}</p>` : ""}
                 <p class="muted">${t("Grave a janela do app mostrando o projeto. Sai em alta qualidade (até 4K e 60 quadros por segundo, se o navegador deixar).")}</p>
                 ${video}
+                <details class="adm-textos-video"${leerTextoVideo("adminVideoAutor") || leerTextoVideo("adminVideoPie") || leerTextoVideo("adminVideoTitulo:" + adm.sel) ? " open" : ""}>
+                  <summary>${t("Textos do vídeo")}</summary>
+                  <label class="campo">${t("Título")}<input id="admVidTitulo" maxlength="60" value="${escaparHtml(leerTextoVideo("adminVideoTitulo:" + adm.sel))}" placeholder="${escaparHtml(elegido ? elegido.titulo : "")}"${elegido ? "" : " disabled"}></label>
+                  <label class="campo">${t("Seu nome (embaixo do título)")}<input id="admVidAutor" maxlength="60" value="${escaparHtml(leerTextoVideo("adminVideoAutor"))}" placeholder="${escaparHtml(nombreVisible())}"></label>
+                  <label class="campo">${t("Rodapé do vídeo do Instagram")}<input id="admVidPie" maxlength="60" value="${escaparHtml(leerTextoVideo("adminVideoPie"))}" placeholder="${escaparHtml(adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio")}"></label>
+                  <p class="muted adm-pista">${t("Deixe em branco para usar o texto de sempre. Vale para os próximos vídeos.")}</p>
+                </details>
               </section>
               <section class="adm-paso adm-publicar">
                 <h2 id="admPaso3" tabindex="-1">${t(pasos[3])}</h2>
@@ -9278,7 +9294,7 @@ json.dumps(_resultado)
       // envía «<largo>\n», los datos (título, puntos de la acción, pie del vertical) y el vídeo; el ayudante hace a la vez
       // el vídeo de LinkedIn (16:9) y el vertical de Instagram (9:16) y los dos se bajan de él
       async function pulirConAyudante(video, titulo) {
-        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null, pie: adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio" }));
+        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null, pie: pieVideoAdmin() }));
         const r = await fetch(AYUDANTE + "/pulir", { method: "POST", headers: { "content-type": video.blob.type || "video/webm" }, body: new Blob([`${datos.length}\n`, datos, video.blob]) });
         if (!r.ok) { let e = {}; try { e = await r.json(); } catch (_) {} throw Object.assign(new Error(e.error || "ayudante"), e); }
         const d = await r.json();
@@ -9305,7 +9321,7 @@ json.dumps(_resultado)
       // pone el vídeo grabado (horizontal) en un lienzo vertical de 1080×1920 con el nombre del proyecto arriba y «Enlace en la bio» abajo, y lo graba en tiempo real
       async function convertirVerticalAdmin(descargar) {
         const origen = adm.video && adm.video.pulido && adm.videoCrudo ? adm.videoCrudo : adm.video; if (!origen || adm.convirtiendo) return null;   // el vertical sale del original (sus puntos de acción valen para él)
-        const titulo = (itemAdmin() || {}).titulo || "Codestudio";
+        const titulo = tituloVideoAdmin(itemAdmin()) || "Codestudio";
         adm.convirtiendo = true; await mostrarAdmin();
         const estado = () => $("#admVerticalEstado");
         try {
@@ -9336,7 +9352,7 @@ json.dumps(_resultado)
             let actual = ""; for (const p of palabras) { const prueba = actual ? actual + " " + p : p; if (g.measureText(prueba).width > W - 140 && actual) { lineas.push(actual); actual = p; } else actual = prueba; }
             if (actual) lineas.push(actual); return lineas.slice(0, 3);
           })();
-          const pie = adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio", autor = tv("Um projeto feito por {nombre}", { nombre: nombreVisible() });
+          const pie = pieVideoAdmin(), autor = tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() });
           const fondo = () => {
             g.fillStyle = "#0d0e17"; g.fillRect(0, 0, W, H);
             const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, "#7c5cff"); grad.addColorStop(1, "#22d3ee");
@@ -9419,6 +9435,9 @@ json.dumps(_resultado)
           panel.querySelector('[data-paso="buscar"]').click();
         });
         conectarPlanAdmin(panel);
+        for (const [id, clave] of [["admVidTitulo", "adminVideoTitulo:" + adm.sel], ["admVidAutor", "adminVideoAutor"], ["admVidPie", "adminVideoPie"]]) {
+          const c = $("#" + id); if (c) c.oninput = () => guardarTextoVideo(clave, c.value.trim());
+        }
         $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
         const listaEl = $("#admLista");
@@ -9556,7 +9575,7 @@ json.dumps(_resultado)
       // las leyendas del vídeo van en el idioma elegido para la publicación, no en el de la interfaz
       const tv = (texto, v) => { let r = adm.idioma === "es" ? (INTERFAZ_ES[texto] ?? texto) : texto; if (v) r = r.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)); return r; };
       async function grabarRecorridoDemo(x) {
-        const titulo = x.titulo;
+        const titulo = tituloVideoAdmin(x);
         let flujo;
         try {
           flujo = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: { ideal: 60, max: 60 }, width: { ideal: 3840 }, height: { ideal: 2160 } },
@@ -9572,7 +9591,7 @@ json.dumps(_resultado)
         const fullscreenOriginal = Element.prototype.requestFullscreen;
         Element.prototype.requestFullscreen = function () { return Promise.reject(new Error("demo")); };   // la pantalla completa de verdad cambiaría el tamaño del vídeo
         DEMO.activo = true; document.body.classList.add("demo-grabando");
-        capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: nombreVisible() })]]);
+        capaDemo(); tarjetaDemo([["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]]);
         await pausa(400); rec.start(1000); DEMO.t0 = performance.now(); DEMO.focos = [{ t: 0, x: innerWidth / 2, y: innerHeight / 2, todo: true }]; DEMO.leyendas = [];
         const vivo = () => !cortado && DEMO.activo;
         let previoLocal;
@@ -9693,7 +9712,7 @@ json.dumps(_resultado)
           if (await ayudanteListo()) {   // con OpenScreen en este ordenador: fondo, marco y zoom suave en los clics, 1080p a 60 fps
             const e = $("#admAutoEstado"); if (e) e.textContent = t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
             try {
-              const pulido = await pulirConAyudante(video, x.titulo);
+              const pulido = await pulirConAyudante(video, tituloVideoAdmin(x));
               adm.videoCrudo = { blob: video.blob, focos: video.focos, url: URL.createObjectURL(video.blob) };
               nombre = nombreVideoAdmin(x.titulo, "mp4");
               ponerVideoAdmin({ blob: pulido.linkedin, nombre, grabado: true, pulido: true });
