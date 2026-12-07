@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Editor, fase 1 da IDE de trabalho — GPT implementou paleta, snippets, histórico local com diff, prévia responsiva e perfis. Sintaxe e testes isolados de diff, snippets e Python passaram. Revisão e teste no navegador com Claude pendentes.
 
 ## A fazer
 - [ ] Publicar no LinkedIn pela API oficial (vídeo + texto automáticos): app do usuário no LinkedIn com "Share on LinkedIn", OAuth (token ~60 dias, chaves como segredos na Cloudflare), envio do vídeo em partes e criação do post; o usuário revisa e clica em Publicar — Claude — pedido em 01/12/2026, fazer quando o usuário pedir

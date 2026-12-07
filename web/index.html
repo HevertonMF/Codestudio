@@ -211,6 +211,55 @@
     .ide-panel-barra { margin-bottom:6px; font-size:13px; }
     .ide-entrada { width:100%; min-height:44px; max-height:120px; resize:vertical; font:12px/1.4 var(--mono); background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-salida { margin:8px 0 0; min-height:90px; max-height:300px; }
+    .ide-fase-dialogo {
+      width:min(600px, calc(100% - 32px)); max-width:none; max-height:80dvh; margin:clamp(16px, 10vh, 96px) auto auto;
+      padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text);
+      box-shadow:none;
+    }
+    .ide-fase-dialogo::backdrop { background:rgb(0 0 0 / 38%); }
+    .ide-fase-dialogo.ide-historial { margin:16px 16px 16px auto; max-height:calc(100dvh - 32px); height:100%; }
+    .ide-fase-cabecera, .ide-fase-acciones { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .ide-fase-cabecera { margin-bottom:12px; }
+    .ide-fase-cabecera h3 { margin:0; font-size:16px; font-weight:600; }
+    .ide-fase-dialogo :is(input, select, textarea), #idePerfil {
+      min-width:0; padding:8px; border:1px solid var(--line); border-radius:8px;
+      background:var(--surface-2); color:var(--text); font:inherit;
+    }
+    #idePerfil { max-width:144px; font-size:12px; }
+    .ide-fase-dialogo :focus-visible, #idePerfil:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    .ide-fase-dialogo input, .ide-fase-dialogo textarea { width:100%; }
+    .ide-fase-dialogo textarea, .ide-fase-lista kbd, .ide-diff { font-family:var(--mono); }
+    .ide-fase-lista { max-height:50dvh; overflow:auto; margin:8px 0; }
+    .ide-fase-lista > :is(button, [role="option"]) {
+      display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:8px;
+      text-align:left; overflow-wrap:anywhere; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer;
+    }
+    .ide-fase-lista > :hover, .ide-fase-lista > [aria-selected="true"], .ide-fase-lista > [aria-pressed="true"] { background:var(--surface-2); }
+    .ide-fase-lista kbd { color:var(--muted); font-size:11px; flex:none; }
+    .ide-fase-formulario { display:grid; gap:8px; }
+    .ide-fase-formulario label { display:grid; gap:4px; }
+    .ide-diff { margin:8px 0; padding:8px; overflow:auto; max-height:40dvh; border:1px solid var(--line); border-radius:8px; }
+    .ide-diff span { display:block; min-height:1em; }
+    .ide-diff .suma { color:var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
+    .ide-diff .resta { color:var(--red); background:color-mix(in srgb, var(--red) 8%, transparent); }
+    .ide-dispositivos { display:inline-flex; gap:4px; }
+    .ide-dispositivos [aria-pressed="true"] { color:var(--primary); background:var(--surface-2); outline:1px solid var(--primary); }
+    .ide-nav { flex-wrap:wrap; gap:4px; }
+    .ide-nav > [hidden] { display:none !important; }
+    .ide-nav .ide-direccion { min-width:min(100%, 112px); }
+    .ide-marco-previa { display:flex; justify-content:center; min-height:0; }
+    .ide-marco-previa[hidden] { display:none !important; }
+    .ide-panel:fullscreen .ide-marco-previa:not([hidden]) { flex:1 1 0; }
+    .ide-marco-previa.dispositivo {
+      height:var(--alto-previa, 420px); position:relative; overflow:auto; background:var(--surface-2); border-radius:12px;
+    }
+    .ide-marco-previa.dispositivo:has(.ide-previa-servidor) { height:var(--alto-previa, 540px); }
+    .ide.solo-app .ide-marco-previa.dispositivo { height:calc(100vh - 150px); }
+    .ide .ide-panel .ide-marco-previa.dispositivo .ide-previa {
+      position:absolute; top:8px; left:50%; margin:0; width:var(--ancho-dispositivo); height:var(--alto-dispositivo) !important;
+      max-width:none; transform-origin:top center; transform:translateX(-50%) scale(var(--escala-dispositivo, 1));   /* arriba y con desplazamiento si no cabe de alto */
+      border-radius:12px; border:0; outline:1px solid var(--line);
+    }
     .ide-previa { height:420px; margin-top:8px; }
     /* alturas variables: pantalla completa, maximizar y barra arrastrable */
     .ide .ide-editor .CodeMirror { height:var(--alto-editor, 440px); }
@@ -2140,9 +2189,12 @@ class _SalidaTexto(io.StringIO):
     def reconfigure(self, *args, **kwargs): pass
     def isatty(self): return False
 _salida = _SalidaTexto()
-_viejos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd())
+_viejos = (sys.stdout, sys.stderr, sys.stdin, builtins.input, os.getcwd(), sys.argv)
 sys.stdout = sys.stderr = _salida
-sys.stdin = io.StringIO(_d.get("entrada") or "")
+_respuestas = io.StringIO(_d.get("entrada") or "")
+sys.stdin = _respuestas
+if "argumentos" in _d:
+    sys.argv = [_objetivo, *_d["argumentos"]]
 def _leer_entrada(prompt=""):
     print(prompt, end="")
     linea = sys.stdin.readline()
@@ -2177,6 +2229,11 @@ if _d.get("interactivo"):
         def readable(self): return True
         def readline(self, *args):
             _vivo.flush()
+            preparada = _respuestas.readline()
+            if preparada:
+                preparada = preparada.rstrip("\n")
+                _vivo.write(preparada + "\n")
+                return preparada + "\n"
             linea = js.leerLineaEnVivo()
             if linea is None: return ""
             _salida.write(linea + "\n")
@@ -2223,7 +2280,7 @@ except BaseException:
     _error = "\n".join([l for l in traceback.format_exc().splitlines() if '"<frozen ' not in l and '"<exec>"' not in l][-6:]).replace(_raiz + "/", "")
 finally:
     if _d.get("interactivo"): _vivo.flush()
-    sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.path.pop(0)
+    sys.stdout, sys.stderr, sys.stdin, builtins.input = _viejos[:4]; os.chdir(_viejos[4]); sys.argv = _viejos[5]; sys.path.pop(0)
     builtins.open = _io.open = _abrir_original
 _info_servidor = None
 if _d.get("servidor") and not _error:
@@ -4980,6 +5037,7 @@ json.dumps(_resultado)
         if (!(await permisoEscritura(esp.dir).catch(() => false))) { estadoIde(t("Sem permissão para editar essa pasta.")); return; }
         sincronizarDocs(est);
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()])), enviados = new Set(est.sucios);
+        const fotos = fotoHistorialIde(est, new Set([...enviados, est.activo]));
         est.guardando = true; estadoIde(t("Salvando…"));
         try {
           const actuales = new Set(est.archivos.map(a => a.ruta));
@@ -4987,6 +5045,7 @@ json.dumps(_resultado)
           for (const r of [...(est.borradosLocal || [])]) { if (!actuales.has(r) && esp.enDisco.has(r)) { await borrarLocal(esp.dir, r); esp.enDisco.delete(r); } est.borradosLocal.delete(r); }
           for (const a of est.archivos) if (est.sucios.has(a.ruta) || !esp.enDisco.has(a.ruta)) { const f = await escribirLocal(esp.dir, a); if (f) esp.fechas.set(a.ruta, f); }
           for (const r of actuales) esp.enDisco.add(r);
+          guardarHistorialIde(est, fotos);
           for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo no computador")); }
         } catch (err) { if (ide === est) estadoIde(t("Não foi possível gravar no disco: {erro}", { erro: String(err && err.message || err) })); }
@@ -5051,6 +5110,8 @@ json.dumps(_resultado)
             <div class="ide-barra">
               ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar a pasta e voltar às pastas recentes")}">${ico("carpeta")}${escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${ico("ejecutar")}${t("Executar")}</button>
+              <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
+              <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${ico("guardar")}${t("Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
@@ -5148,10 +5209,11 @@ json.dumps(_resultado)
                 <button class="ide-mini" id="ideAtras" title="${t("Voltar")}" aria-label="${t("Voltar")}">←</button>
                 <button class="ide-mini" id="ideRecargar" title="${t("Recarregar")}" aria-label="${t("Recarregar")}">⟳</button>
                 <input class="ide-direccion" id="ideDireccion" spellcheck="false" aria-label="${t("Endereço")}">
+                ${htmlDispositivosIde()}
                 <button class="btn small ghost" id="ideParar">${t("■ Parar servidor")}</button>
                 <button class="btn small ide-tela-app" id="ideTelaApp" aria-pressed="false" title="${t("Só o app na tela inteira (Esc sai)")}">${ico("pantalla")}<span>${t("Tela cheia")}</span></button>
               </div>
-              <iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" allow="clipboard-write" title="${t("Prévia")}" hidden></iframe>
+              <div class="ide-marco-previa" id="ideMarcoPrevia" hidden><iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" allow="clipboard-write" title="${t("Prévia")}" hidden></iframe></div>
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
             </div>
           </div>`;
@@ -5165,9 +5227,10 @@ json.dumps(_resultado)
           // como en VS Code: Alt+clic añade un cursor y Shift+Alt+arrastrar selecciona en columna
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
-          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": cm => fantasma.texto ? aceptarFantasma(cm) : cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"),
+          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde,
             "Esc": cm => {
               if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma();
+              else if (cm.fragmentoIde) limpiarFragmentoIde(cm);
               else if (cm.listSelections().length > 1) return CodeMirror.Pass;   // vuelve a un solo cursor
               else if (!$("#ideAtajosPanel").hidden) $("#ideAtajosCerrar").click();
               else if (busqueda.abierta) cerrarBusquedaIde();
@@ -5212,6 +5275,14 @@ json.dumps(_resultado)
         $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
         $("#ideParar").onclick = () => detenerServidorIde();
         $("#ideTelaApp").onclick = () => alternarTelaAppIde();
+        conectarFaseIde();
+        $("#ide").addEventListener("keydown", evento => {
+          if (evento.target.closest("dialog")) return;
+          if (evento.key === "F1" || ((evento.ctrlKey || evento.metaKey) && evento.shiftKey && evento.key.toLowerCase() === "p")) {
+            evento.preventDefault(); evento.stopPropagation();
+            if (!evento.repeat) abrirPaletaIde();
+          }
+        }, true);
         $("#ide").onkeydown = ev => {
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
@@ -5399,6 +5470,7 @@ json.dumps(_resultado)
         // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
         const enviados = new Set(est.sucios);
+        const fotos = fotoHistorialIde(est, new Set([...enviados, est.activo]));
         est.guardando = true; estadoIde(t("Salvando…"));
         try {
           const archivos = await apartarGrandes(est.archivos, est.archivos, est);   // los grandes van aparte, en pedazos
@@ -5408,6 +5480,7 @@ json.dumps(_resultado)
           await api("/api/ejercicios/" + est.ej.id, { method: "PUT", body: JSON.stringify(nuevo) });
           est.ej.archivos = est.archivos.map(a => ({ ...a })); est.ej.archivo_principal = nuevo.archivo_principal; ejLista = null;
           programarPresentacion(est.ej.id);
+          guardarHistorialIde(est, fotos);
           for (const r of enviados) { const d = est.docs.get(r); if (!d || d.isClean(generaciones.get(r))) est.sucios.delete(r); }
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo")); }
         } catch (err) { if (ide === est) estadoIde(err.error === "cuota" || err.error === "tipo" ? t("Não foi possível salvar: {erro}", { erro: errorApiMedio(err) }) : errorApi(err)); }
@@ -5527,6 +5600,9 @@ json.dumps(_resultado)
         if (!a.binario) a.lenguaje = LENGUAJE_POR_EXT[ext(nueva)] || "texto";
         if (ide.ej.archivo_principal === ruta) ide.ej.archivo_principal = nueva;
         if (ide.ej.ejecutar && ide.ej.ejecutar.archivo === ruta) ide.ej.ejecutar = { ...ide.ej.ejecutar, archivo: nueva };
+        const perfiles = perfilesIde(ide);
+        if (perfiles.some(perfil => perfil.ruta === ruta)) guardarAjusteIde(clavePerfilesIde(ide),
+          perfiles.map(perfil => perfil.ruta === ruta ? { ...perfil, ruta: nueva } : perfil));
         ide.docs.delete(ruta); ide.sucios.delete(ruta); ide.sucios.add(nueva);
         if (ide.ej.local) { (ide.borradosLocal = ide.borradosLocal || new Set()).add(ruta); ide.borradosLocal.delete(nueva); }   // el nombre viejo sale del disco al guardar
         if (ide.problemas) ide.problemas.delete(ruta);
@@ -5754,16 +5830,20 @@ json.dumps(_resultado)
       async function ejecutarIde(rutaPedida) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
         if (ide && ide.panel === "problemas") mostrarPanelIde("terminal");
         if (ide && ide.vista === "editor") ponerModoIde("normal");   // para ver el resultado
-        const est = ide, rutaEjecutar = typeof rutaPedida === "string" ? rutaPedida : est && est.activo;
+        const est = ide, perfil = perfilActivoIde(est);
+        const rutaEjecutar = perfil?.ruta || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
         sincronizarDocs(est);
         const a = est.archivos.find(x => x.ruta === rutaEjecutar), salida = $("#ideSalida"), previa = $("#idePrevia");
-        if (!a) return;
+        if (!a || a.binario) {
+          if (perfil) estadoIde(t("O arquivo de entrada do perfil não está disponível."));
+          return;
+        }
         est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
-          previa.hidden = true; salida.hidden = false; ajustarAlturasIde();
+          mostrarNavegadorIde(false); salida.hidden = false; ajustarAlturasIde();
           if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (e2 === "py") {
             const conServidor = est.archivos.some(x => !x.binario && /\.py$/.test(x.ruta) && usaFlask(x.contenido));
@@ -5774,7 +5854,8 @@ json.dumps(_resultado)
             est.terminal = ""; est.esperandoEntrada = false; est.historialEntradas = est.historialEntradas || [];
             if (ide === est) salida.textContent = "";
             if (enVivo) terminalEscribir(est, "$ python " + a.ruta + "\n", "ide-comando");
-            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: ($("#ideEntrada") || {}).value || "", servidor: conServidor, sql_extra: sqlExtra, interactivo: enVivo }, "pyExec", $("#ideEstado"),
+            const r = await ejecutarEnPython("exec", { archivos: est.archivos, archivo: a.ruta, entrada: perfil ? perfil.entrada : ($("#ideEntrada") || {}).value || "",
+              argumentos: perfil ? (perfil.argumentos ? perfil.argumentos.split("\n") : []) : undefined, servidor: conServidor, sql_extra: sqlExtra, interactivo: enVivo }, "pyExec", $("#ideEstado"),
               enVivo ? { alSalida: texto => terminalEscribir(est, limpiarSalidaPy(texto)), alPedirEntrada: () => terminalPedirEntrada(est) } : null);
             est.esperandoEntrada = false;
             if (ide === est && $("#ideSalida")) { const c = $("#ideSalida").querySelector(".ide-terminal-linea"); if (c) c.remove(); }
@@ -5807,7 +5888,7 @@ json.dumps(_resultado)
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
             consolaPrevia = { est, lineas: 0 };
-            previa.hidden = false; previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
+            mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
           } else if (e2 === "js") {
             ejecutarJsAislado($("#ideJs"), a.contenido, salida);
           } else {
@@ -6357,7 +6438,7 @@ json.dumps(_resultado)
         let modo = cm.getModeAt(cur).name;   // en un .html: xml, css o javascript según dónde estás
         if (modo === "xml" && /^html?$/.test(e)) {   // fuera de una etiqueta, los trechos de HTML; dentro, las etiquetas
           const antesH = cm.getLine(cur.line).slice(0, cur.ch), pal = /([\w]*)$/.exec(antesH)[1], tr = trechosParaIde("html", pal);
-          if (tr.length && !/<\/?[\w]*$/.test(antesH)) return terminarSugerenciasIde(new Map(tr.map(([k, [desc, cuerpo]]) => [k, { tipo: "s", desc, cuerpo }])), pal, CodeMirror.Pos(cur.line, cur.ch - pal.length), cur);
+          if (tr.length && !/<\/?[\w]*$/.test(antesH)) return terminarSugerenciasIde(new Map(tr.map(([k, [desc, cuerpo, propio]]) => [k, { tipo: "s", desc, cuerpo, propio }])), pal, CodeMirror.Pos(cur.line, cur.ch - pal.length), cur);
           return CodeMirror.hint.html(cm, { completeSingle: false });
         }
         if (modo === "css") return CodeMirror.hint.css ? CodeMirror.hint.css(cm, { completeSingle: false }) : null;
@@ -6376,7 +6457,7 @@ json.dumps(_resultado)
           poner(separar(Object.hasOwn(tabla, "") ? tabla[""] : ""), "m");
         } else {
           if (!palabra && !opciones.manual) return null;
-          for (const [k, [desc, cuerpo]] of trechosParaIde(e === "html" || e === "htm" ? "html" : lang, palabra)) candidatos.set(k, { tipo: "s", desc, cuerpo });
+          for (const [k, [desc, cuerpo, propio]] of trechosParaIde(e === "html" || e === "htm" ? "html" : lang, palabra)) candidatos.set(k, { tipo: "s", desc, cuerpo, propio });
           poner(CLAVES_IDE[lang] || [], "k");
           poner(FUNCIONES_IDE[lang] || [], "f");
           if (lang === "py") poner(Object.keys(MIEMBROS_IDE.py).filter(Boolean), "o");
@@ -6395,12 +6476,12 @@ json.dumps(_resultado)
           .sort((a, b) => a.orden - b.orden || "smkfodap".indexOf(a.tipo) - "smkfodap".indexOf(b.tipo) || a.x.length - b.x.length || a.x.localeCompare(b.x))
           .slice(0, 60)
           .map(({ x, v, tipo }) => ({ text: x, className: "ide-hint-" + tipo,
-            ...(tipo === "s" ? { hint: (cm, datos) => insertarTrechoIde(cm, v.cuerpo, datos.from, datos.to) } : {}),
+            ...(tipo === "s" ? { hint: (cm, datos) => insertarFragmentoIde(cm, v.cuerpo, datos.from, datos.to) } : {}),
             render: (el, _s, d) => {
               const i = document.createElement("span"); i.className = "ide-hint-tipo"; i.textContent = { s: "✂", m: "⬡", k: "⌗", f: "ƒ", o: "▣", d: "⊞", a: "▤", p: "abc" }[tipo];
               i.title = t({ s: "trecho pronto", m: "método", k: "palavra-chave", f: "função", o: "módulo", d: "dado do projeto (tabela, coluna, chave)", a: "arquivo do projeto", p: "nome do projeto" }[tipo]);
               el.append(i, document.createTextNode(d.text));
-              if (tipo === "s") { const dsc = document.createElement("span"); dsc.className = "ide-hint-desc"; dsc.textContent = " " + t(v.desc); el.append(dsc); }
+              if (tipo === "s") { const dsc = document.createElement("span"); dsc.className = "ide-hint-desc"; dsc.textContent = " " + (v.propio ? v.desc : t(v.desc)); el.append(dsc); }
             } }));
         return lista.length ? { list: lista, from: desde, to: hasta } : null;
       }
@@ -6408,6 +6489,12 @@ json.dumps(_resultado)
         if (!rutaDelEditorIde(cm)) return;
         if (manual) cancelarFantasma();
         cm.showHint({ hint: sugerenciasIde, completeSingle: false, manual, closeCharacters: /[\s()\[\]{};:>,=+\-*\/]/,
+          extraKeys: { Tab: (editor, sugerencias) => {
+            if ((editor === ide.cm && fantasma.texto) || editor.fragmentoIde) {
+              editor.closeHint(); tabFragmentoIde(editor);
+            } else if (expandirPrefijoIde(editor)) editor.closeHint();
+            else sugerencias.pick();
+          } },
           container: document.fullscreenElement || undefined });   // en pantalla entera, lo que está fuera no se ve
       }
       function conectarSugerenciasIde(cm) {
@@ -6437,7 +6524,7 @@ json.dumps(_resultado)
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
-          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": cm => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"), "Shift-Tab": cm => cm.indentSelection("subtract"),
+          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
@@ -7230,15 +7317,509 @@ json.dumps(_resultado)
         }
       };
       function trechosParaIde(lang, palabra) {
-        const tabla = TRECHOS_IDE[lang] || {}, p = palabra.toLowerCase();
-        return p.length < 2 ? [] : Object.entries(tabla).filter(([k]) => k.startsWith(p));
+        const prefijo = palabra.toLowerCase();
+        return prefijo.length < 2 ? [] : [...tablaFragmentosIde(lang)].filter(([clave]) => clave.toLowerCase().startsWith(prefijo));
       }
-      function insertarTrechoIde(cm, cuerpo, desde, hasta) {
+      // --- Paleta, fragmentos, historial y perfiles del editor ---
+      function leerAjusteIde(clave, defecto) {
+        try { return JSON.parse(localStorage.getItem(clave)) ?? defecto; } catch (_) { return defecto; }
+      }
+      function guardarAjusteIde(clave, valor) {
+        try { localStorage.setItem(clave, JSON.stringify(valor)); return true; }
+        catch (_) { estadoIde(t("Não foi possível gravar no navegador.")); return false; }
+      }
+      function botonFaseIde(texto, accion) {
+        const boton = document.createElement("button");
+        boton.type = "button"; boton.className = "btn small ghost"; boton.textContent = texto; boton.onclick = accion;
+        return boton;
+      }
+      function dialogoFaseIde(titulo, clase = "") {
+        $("#ideDialogoFase")?.remove();
+        const dialogo = document.createElement("dialog");
+        dialogo.id = "ideDialogoFase"; dialogo.className = "ide-fase-dialogo " + clase;
+        dialogo.setAttribute("role", "dialog"); dialogo.setAttribute("aria-label", titulo);
+        const cabecera = document.createElement("div"), encabezado = document.createElement("h3");
+        cabecera.className = "ide-fase-cabecera"; encabezado.textContent = titulo;
+        const cerrar = botonFaseIde("×", () => dialogo.close());
+        cerrar.setAttribute("aria-label", t("Fechar"));
+        cabecera.append(encabezado, cerrar); dialogo.append(cabecera);
+        dialogo.onkeydown = evento => evento.stopPropagation();
+        dialogo.addEventListener("close", () => dialogo.remove());
+        (document.fullscreenElement || $("#ide")).append(dialogo);
+        return dialogo;
+      }
+      function abrirPaletaIde() {
+        const dialogo = dialogoFaseIde(t("Paleta de comandos"));
+        const campo = document.createElement("input"), lista = document.createElement("div");
+        campo.type = "search"; campo.autocomplete = "off"; campo.spellcheck = false;
+        campo.placeholder = t("Buscar comando ou arquivo");
+        campo.setAttribute("aria-label", campo.placeholder);
+        campo.setAttribute("role", "combobox"); campo.setAttribute("aria-expanded", "true");
+        campo.setAttribute("aria-controls", "ideComandos"); campo.setAttribute("aria-autocomplete", "list");
+        lista.id = "ideComandos"; lista.className = "ide-fase-lista";
+        lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", t("Paleta de comandos"));
+        const pulsar = id => () => $(id)?.click();
+        const comandos = [
+          [t("Executar"), "F5 / Ctrl+Enter", () => ejecutarIde()],
+          [t("Salvar"), "Ctrl+S", guardarIde],
+          [t("Formatar"), "Shift+Alt+F", formatearIde],
+          ...MODOS_IDE.map(([modo, nombre]) => [t(nombre), { editor: "Ctrl+J", panel: "Ctrl+Shift+J" }[modo], () => ponerModoIde(modo)]),
+          [t("Tela cheia"), ide.pantallaCompleta ? "Esc" : "", () => alternarPantallaIde()],
+          [t("Dividir o editor"), "Ctrl+\\", () => alternarDivisionIde()],
+          [t("Novo arquivo"), "", pulsar("#ideNuevo")],
+          [t("Nova pasta"), "", pulsar("#ideNuevaCarpeta")],
+          [t("Abrir arquivos"), "", pulsar("#ideSubir")],
+          [t("Abrir pasta"), "", pulsar("#ideSubirCarpeta")],
+          [t("Baixar projeto (.zip)"), "", pulsar("#ideZip")],
+          [t("Problemas"), "Ctrl+Shift+M", () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
+          [t("■ Parar"), "Shift+F5", detenerEjecucionIde],
+          [t("Buscar no projeto"), "Ctrl+Shift+F", enfocarFiltroIde],
+          [t("Histórico do arquivo"), "", abrirHistorialIde],
+          [t("Snippets"), "", gestionarFragmentosIde],
+          ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
+          [t("Perfis de execução"), "", gestionarPerfilesIde],
+          ...ide.archivos.filter(a => a.ruta.split("/").pop() !== ".gitkeep")
+            .map(a => [t("Abrir arquivo: {caminho}", { caminho: a.ruta }), "", () => abrirArchivoIde(a.ruta)])
+        ];
+        let filtrados = [], indice = 0;
+        function marcar(desplazar) {
+          for (const [i, opcion] of Array.from(lista.children).entries()) opcion.setAttribute("aria-selected", String(i === indice));
+          const opcion = lista.children[indice];
+          if (filtrados.length && opcion) {
+            campo.setAttribute("aria-activedescendant", opcion.id);
+            if (desplazar) opcion.scrollIntoView({ block: "nearest" });
+          } else campo.removeAttribute("aria-activedescendant");
+        }
+        function ejecutar(i) {
+          const comando = filtrados[i];
+          if (!comando) return;
+          dialogo.close(); dialogo.remove(); comando[2]();
+        }
+        campo.oninput = () => {
+          const palabras = normalizarBusqueda(campo.value).split(/\s+/).filter(Boolean);
+          filtrados = comandos.filter(([nombre]) => palabras.every(p => normalizarBusqueda(nombre).includes(p)));
+          indice = 0; lista.replaceChildren();
+          for (const [i, [nombre, tecla]] of filtrados.entries()) {
+            const opcion = document.createElement("div");
+            opcion.id = "ideComando-" + i; opcion.setAttribute("role", "option"); opcion.textContent = nombre;
+            if (tecla) { const atajo = document.createElement("kbd"); atajo.textContent = tecla; opcion.append(atajo); }
+            opcion.onmousedown = evento => evento.preventDefault();
+            opcion.onclick = () => ejecutar(i); lista.append(opcion);
+          }
+          if (!filtrados.length) {
+            const aviso = document.createElement("div"); aviso.setAttribute("role", "status");
+            aviso.textContent = t("Nenhum comando encontrado."); lista.append(aviso);
+          }
+          lista.scrollTop = 0; marcar(false);
+        };
+        campo.onkeydown = evento => {
+          if (["ArrowDown", "ArrowUp"].includes(evento.key)) {
+            evento.preventDefault();
+            if (filtrados.length) { indice = (indice + (evento.key === "ArrowDown" ? 1 : -1) + filtrados.length) % filtrados.length; marcar(true); }
+          } else if (evento.key === "Enter" && !evento.isComposing) { evento.preventDefault(); ejecutar(indice); }
+        };
+        dialogo.append(campo, lista); campo.oninput(); dialogo.showModal(); campo.focus();
+      }
+
+      const LENGUAJES_FRAGMENTOS_IDE = [["py", "Python"], ["html", "HTML"], ["js", "JavaScript"], ["sql", "SQL"]];
+      const FRAGMENTOS_FASE_IDE = {
+        py: {
+          main: ["Ponto de entrada Python", 'def main():\n    ${1:pass}\n\n\nif __name__ == "__main__":\n    main()\n$0'],
+          def: ["Função", 'def ${1:nombre}(${2:parametros}):\n    $0'],
+          class: ["Classe", 'class ${1:Nombre}:\n    def __init__(self):\n        $0'],
+          for: ["Laço for", 'for ${1:elemento} in ${2:elementos}:\n    $0'],
+          try: ["Tratamento de exceção", 'try:\n    ${1:pass}\nexcept ${2:Exception} as error:\n    $0'],
+          flask: ["Aplicativo Flask mínimo", 'from flask import Flask\n\napp = Flask(__name__)\n\n@app.route("/")\ndef inicio():\n    return "${1:Hola}"\n\nif __name__ == "__main__":\n    app.run()\n$0'],
+          rota: ["Rota Flask", '@app.route("/${1:ruta}")\ndef ${2:nombre}():\n    return "${3:Hola}"\n$0'],
+          sqlite: ["Conexão SQLite", 'import sqlite3\n\nconexion = sqlite3.connect("${1:datos.db}")\ncursor = conexion.cursor()\n$0']
+        },
+        html: {
+          html5: ["Documento HTML5", '<!doctype html>\n<html lang="es">\n<head>\n    <meta charset="utf-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1">\n    <title>${1:Título}</title>\n</head>\n<body>\n    $0\n</body>\n</html>'],
+          form: ["Formulário", '<form method="post" action="${1:/ruta}">\n    ${2:<input name="dato">}\n    <button type="submit">Enviar</button>\n</form>\n$0'],
+          tabla: ["Tabela HTML", '<table>\n    <thead><tr><th>${1:Columna}</th></tr></thead>\n    <tbody><tr><td>${2:Valor}</td></tr></tbody>\n</table>\n$0']
+        },
+        js: {
+          fn: ["Função", 'function ${1:nombre}(${2:parametros}) {\n    $0\n}'],
+          fetch: ["Requisição com fetch", 'fetch("${1:/ruta}")\n    .then(respuesta => respuesta.json())\n    .then(datos => {\n        $0\n    });'],
+          evento: ["Ouvinte de evento", 'document.querySelector("${1:#elemento}").addEventListener("${2:click}", evento => {\n    $0\n});']
+        },
+        sql: {
+          create: ["Criar tabela SQL", 'CREATE TABLE ${1:tabla} (\n    id INTEGER PRIMARY KEY,\n    ${2:nombre} TEXT\n);\n$0'],
+          insert: ["Inserir dados", "INSERT INTO ${1:tabla} (${2:columna}) VALUES ('${3:valor}');\n$0"],
+          select: ["Consultar dados", 'SELECT ${1:*} FROM ${2:tabla};\n$0'],
+          join: ["Juntar tabelas", 'SELECT ${1:*}\nFROM ${2:tabla} AS a\nJOIN ${3:otra_tabla} AS b ON ${4:a.id = b.tabla_id};\n$0']
+        }
+      };
+      function fragmentosPropiosIde() { return comoLista(leerAjusteIde("codestudioSnippets", [])); }
+      function tablaFragmentosIde(lenguaje) {
+        const tabla = new Map(Object.entries({ ...TRECHOS_IDE[lenguaje], ...FRAGMENTOS_FASE_IDE[lenguaje] }));
+        for (const propio of fragmentosPropiosIde()) {
+          if (propio.lenguaje === lenguaje) tabla.set(propio.prefijo, [propio.descripcion, propio.cuerpo, true]);
+        }
+        return tabla;
+      }
+      function expandirPrefijoIde(cm) {
+        if (cm.getOption("readOnly") || cm.somethingSelected() || cm.listSelections().length !== 1) return false;
+        const cursor = cm.getCursor(), linea = cm.getLine(cursor.line), extension = ext(rutaDelEditorIde(cm) || "");
+        const lenguaje = ({ htm: "html", mjs: "js", cjs: "js" })[extension] || extension;
+        const prefijo = /(?:^|[^\p{L}\p{N}_.-])([\p{L}\p{N}_-]+)$/u.exec(linea.slice(0, cursor.ch))?.[1];
+        const fragmento = prefijo && !/^[\p{L}\p{N}_-]/u.test(linea.slice(cursor.ch)) && tablaFragmentosIde(lenguaje).get(prefijo);
+        if (!fragmento) return false;
+        insertarFragmentoIde(cm, fragmento[1], CodeMirror.Pos(cursor.line, cursor.ch - prefijo.length), cursor);
+        return true;
+      }
+      function tabFragmentoIde(cm) {
+        if (cm.getOption("readOnly")) return;
+        if (cm === ide.cm && fantasma.texto) return aceptarFantasma(cm);
+        if (avanzarFragmentoIde(cm) || expandirPrefijoIde(cm)) return;
+        if (cm.somethingSelected()) cm.indentSelection("add");
+        else cm.replaceSelection("    ", "end");
+      }
+      function limpiarFragmentoIde(cm) {
+        const sesion = cm.fragmentoIde;
+        if (!sesion) return;
+        delete cm.fragmentoIde;
+        for (const marca of [...sesion.campos, sesion.final]) marca.clear();
+        cm.off("cursorActivity", sesion.comprobar);
+        cm.off("swapDoc", sesion.cancelar);
+      }
+      function avanzarFragmentoIde(cm) {
+        const sesion = cm.fragmentoIde;
+        if (!sesion) return false;
+        const siguiente = sesion.campos[++sesion.indice]?.find();
+        if (siguiente) cm.setSelection(siguiente.from, siguiente.to);
+        else {
+          const destino = sesion.final.find();
+          limpiarFragmentoIde(cm);
+          if (destino) cm.setCursor(destino);
+        }
+        return true;
+      }
+      function insertarFragmentoIde(cm, cuerpo, desde, hasta) {
+        limpiarFragmentoIde(cm);
         const sangria = /^\s*/.exec(cm.getLine(desde.line))[0];
-        const texto = cuerpo.split("\n").map((l, i) => i && l ? sangria + l : l).join("\n");
-        const pos = texto.indexOf("$0"), limpio = texto.replace("$0", "");
-        cm.replaceRange(limpio, desde, hasta, "+trecho");
-        if (pos >= 0) cm.setCursor(cm.posFromIndex(cm.indexFromPos(desde) + pos));
+        const plantilla = cuerpo.replace(/\r\n?/g, "\n").replace(/\n(?=\S|[^\S\n])/g, "\n" + sangria);
+        const campos = [];
+        let texto = "", anterior = 0, final;
+        for (const marca of plantilla.matchAll(/\$0|\$\{([1-9]\d*):([^}]*)\}/g)) {
+          texto += plantilla.slice(anterior, marca.index);
+          if (!marca[1]) final ??= texto.length;
+          else {
+            const inicio = texto.length; texto += marca[2];
+            campos.push({ numero: Number(marca[1]), inicio, fin: texto.length });
+          }
+          anterior = marca.index + marca[0].length;
+        }
+        texto += plantilla.slice(anterior);
+        const base = cm.indexFromPos(desde), posicion = desplazamiento => cm.posFromIndex(base + desplazamiento);
+        cm.operation(() => {
+          cm.replaceRange(texto, desde, hasta, "+fragmento");
+          if (!campos.length) { cm.setCursor(posicion(final ?? texto.length)); return; }
+          const sesion = {
+            indice: -1,
+            campos: campos.sort((a, b) => a.numero - b.numero).map(campo => cm.markText(posicion(campo.inicio), posicion(campo.fin),
+              { inclusiveLeft: true, inclusiveRight: true, clearWhenEmpty: false })),
+            final: cm.setBookmark(posicion(final ?? texto.length)),
+            cancelar: () => limpiarFragmentoIde(cm),
+            comprobar: () => {
+              const actual = sesion.campos[sesion.indice]?.find();
+              if (!actual || cm.listSelections().length !== 1 || CodeMirror.cmpPos(cm.getCursor("from"), actual.from) < 0 ||
+                CodeMirror.cmpPos(cm.getCursor("to"), actual.to) > 0) limpiarFragmentoIde(cm);
+            }
+          };
+          cm.fragmentoIde = sesion;
+          cm.on("cursorActivity", sesion.comprobar); cm.on("swapDoc", sesion.cancelar);
+          avanzarFragmentoIde(cm);
+        });
+      }
+
+      function campoFaseIde(formulario, nombre, tipo, valor, opciones) {
+        const etiqueta = document.createElement("label"), campo = document.createElement(tipo);
+        etiqueta.textContent = nombre;
+        if (opciones) for (const [clave, texto] of opciones) campo.add(new Option(texto, clave));
+        campo.value = valor ?? ""; etiqueta.append(campo); formulario.append(etiqueta);
+        if (tipo === "textarea") { campo.rows = 4; campo.spellcheck = false; }
+        return campo;
+      }
+      function gestionarListaFaseIde({ titulo, clave, lista, nombre, plantilla, campos, validar, alGuardar }) {
+        const dialogo = dialogoFaseIde(titulo);
+        const opciones = document.createElement("div"), formulario = document.createElement("form");
+        opciones.className = "ide-fase-lista"; formulario.className = "ide-fase-formulario";
+        let indice = -1;
+        function editar(nuevoIndice) {
+          indice = nuevoIndice; opciones.replaceChildren(); formulario.replaceChildren();
+          opciones.append(botonFaseIde(t("Novo"), () => editar(-1)));
+          lista.forEach((elemento, i) => {
+            const boton = botonFaseIde(nombre(elemento), () => editar(i));
+            boton.setAttribute("aria-pressed", String(i === indice)); opciones.append(boton);
+          });
+          const elemento = lista[indice] || plantilla;
+          const entradas = campos.map(([propiedad, rotulo, tipo, valores, obligatorio]) => {
+            const campo = campoFaseIde(formulario, rotulo, tipo, elemento[propiedad], valores);
+            campo.required = !!obligatorio;
+            return [propiedad, campo];
+          });
+          const acciones = document.createElement("div"), guardar = botonFaseIde(t("Salvar"), null);
+          acciones.className = "ide-fase-acciones"; guardar.type = "submit";
+          if (indice >= 0) acciones.append(botonFaseIde(t("Apagar"), () => {
+            if (!confirm(t("Apagar este item?"))) return;
+            const siguiente = lista.filter((_, i) => i !== indice);
+            if (guardarAjusteIde(clave, siguiente)) {
+              alGuardar?.(lista[indice]); lista = siguiente; editar(-1);
+            }
+          }));
+          acciones.append(guardar); formulario.append(acciones);
+          const aviso = document.createElement("div"); aviso.setAttribute("role", "status"); formulario.append(aviso);
+          formulario.onsubmit = evento => {
+            evento.preventDefault();
+            const registro = { ...elemento };
+            for (const [propiedad, campo] of entradas) registro[propiedad] = campo.tagName === "TEXTAREA" ? campo.value : campo.value.trim();
+            const error = validar(registro, lista.filter((_, i) => i !== indice));
+            if (error) { aviso.textContent = error; return; }
+            const siguiente = lista.slice(), posicion = indice < 0 ? siguiente.length : indice;
+            siguiente[posicion] = registro;
+            if (guardarAjusteIde(clave, siguiente)) {
+              alGuardar?.(lista[indice], registro); lista = siguiente; editar(posicion);
+            }
+            else aviso.textContent = t("Não foi possível gravar no navegador.");
+          };
+        }
+        dialogo.append(opciones, formulario); editar(-1); dialogo.showModal(); formulario.querySelector("input")?.focus();
+      }
+      function gestionarFragmentosIde() {
+        gestionarListaFaseIde({
+          titulo: t("Snippets"), clave: "codestudioSnippets", lista: fragmentosPropiosIde(),
+          nombre: fragmento => fragmento.prefijo + " · " + (new Map(LENGUAJES_FRAGMENTOS_IDE).get(fragmento.lenguaje) || fragmento.lenguaje) + (fragmento.descripcion ? " · " + fragmento.descripcion : ""),
+          plantilla: { lenguaje: "py" },
+          campos: [["prefijo", t("Prefixo"), "input", null, true], ["lenguaje", t("Linguagem"), "select", LENGUAJES_FRAGMENTOS_IDE, true],
+            ["descripcion", t("Descrição"), "input"], ["cuerpo", t("Corpo do snippet (${1:nome}, $0)"), "textarea", null, true]],
+          validar: (fragmento, otros) => !/^[\p{L}\p{N}_-]+$/u.test(fragmento.prefijo) ? t("Use letras, números, hífen ou sublinhado no prefixo.") :
+            otros.some(otro => otro.prefijo === fragmento.prefijo && otro.lenguaje === fragmento.lenguaje) ? t("Já existe um snippet com esse prefixo nessa linguagem.") : ""
+        });
+      }
+
+      const clavePerfilesIde = est => "codestudioPerfiles:" + est.ej.id;
+      const perfilesIde = est => comoLista(leerAjusteIde(clavePerfilesIde(est), []));
+      const perfilActivoIde = est => est && perfilesIde(est).find(perfil => perfil.nombre === leerAjusteIde(clavePerfilesIde(est) + ":activo", ""));
+      function pintarPerfilesIde() {
+        const selector = $("#idePerfil"); if (!selector) return;
+        selector.replaceChildren(new Option(t("Arquivo aberto"), ""));
+        for (const perfil of perfilesIde(ide)) selector.add(new Option(perfil.nombre, perfil.nombre));
+        selector.value = perfilActivoIde(ide)?.nombre || "";
+      }
+      function gestionarPerfilesIde() {
+        const clave = clavePerfilesIde(ide);
+        const archivos = ide.archivos.filter(archivo => !archivo.binario && /^(py|sql|html?|js)$/.test(ext(archivo.ruta)));
+        gestionarListaFaseIde({
+          titulo: t("Perfis de execução"), clave, lista: perfilesIde(ide),
+          nombre: perfil => perfil.nombre + " · " + perfil.ruta,
+          plantilla: { ruta: archivos.some(a => a.ruta === ide.activo) ? ide.activo : archivos[0]?.ruta },
+          campos: [["nombre", t("Nome"), "input", null, true], ["ruta", t("Arquivo de entrada"), "select",
+            [["", t("Selecione um arquivo")], ...archivos.map(archivo => [archivo.ruta, archivo.ruta])], true],
+            ["argumentos", t("Argumentos (um por linha)"), "textarea"], ["entrada", t("Respostas para input() (uma por linha)"), "textarea"]],
+          alGuardar: (anterior, actual) => {
+            const activa = clave + ":activo";
+            if (anterior && leerAjusteIde(activa, "") === anterior.nombre) guardarAjusteIde(activa, actual?.nombre || "");
+            pintarPerfilesIde();
+          },
+          validar: (perfil, otros) => !perfil.nombre ? t("Informe um nome.") :
+            otros.some(otro => otro.nombre === perfil.nombre) ? t("Já existe um perfil com esse nome.") : ""
+        });
+      }
+
+      const DISPOSITIVOS_IDE = [
+        ["celular", "Prévia celular", '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', 390, 844],
+        ["tableta", "Prévia tablet", '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/>', 820, 1180],
+        ["computadora", "Prévia computador", '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>']
+      ];
+      function htmlDispositivosIde() {
+        return '<div class="ide-dispositivos" role="group" aria-label="' + t("Tamanho da prévia") + '">' +
+          DISPOSITIVOS_IDE.map(([modo, nombre, dibujo]) => `<button class="ide-mini" data-dispositivo-ide="${modo}" aria-pressed="false"
+            title="${t(nombre)}" aria-label="${t(nombre)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" aria-hidden="true">${dibujo}</svg></button>`).join("") + '</div>';
+      }
+      const claveDispositivoIde = est => "codestudioDispositivo:" + est.ej.id;
+      function elegirDispositivoIde(modo) {
+        if (guardarAjusteIde(claveDispositivoIde(ide), modo)) ajustarPreviaFaseIde();
+      }
+      function ajustarPreviaFaseIde() {
+        const marco = $("#ideMarcoPrevia"), previa = $("#idePrevia");
+        if (!marco || !previa || !ide) return;
+        const modo = leerAjusteIde(claveDispositivoIde(ide), "computadora");
+        const dispositivo = DISPOSITIVOS_IDE.find(([clave]) => clave === modo) || DISPOSITIVOS_IDE[2];
+        const [clave, , , ancho, alto] = dispositivo;
+        marco.hidden = previa.hidden;
+        marco.classList.toggle("dispositivo", !!ancho);
+        document.querySelectorAll("[data-dispositivo-ide]").forEach(boton => boton.setAttribute("aria-pressed", String(boton.dataset.dispositivoIde === clave)));
+        if (ancho && !marco.hidden) {
+          marco.style.setProperty("--ancho-dispositivo", ancho + "px");
+          marco.style.setProperty("--alto-dispositivo", alto + "px");
+          marco.style.setProperty("--escala-dispositivo", Math.min(1, Math.max(0, marco.clientWidth - 16) / ancho, Math.max(0.5, Math.max(0, marco.clientHeight - 16) / alto)));   // nunca menos de la mitad: si no cabe de alto, se desplaza
+        }
+      }
+      function conectarFaseIde() {
+        $("#idePaleta").onclick = abrirPaletaIde;
+        $("#idePerfil").onchange = evento => {
+          if (!guardarAjusteIde(clavePerfilesIde(ide) + ":activo", evento.target.value)) pintarPerfilesIde();
+        };
+        pintarPerfilesIde();
+        document.querySelectorAll("[data-dispositivo-ide]").forEach(boton => boton.onclick = () => elegirDispositivoIde(boton.dataset.dispositivoIde));
+        conectarFaseIde.observador?.disconnect();
+        conectarFaseIde.observador = new ResizeObserver(ajustarPreviaFaseIde);
+        conectarFaseIde.observador.observe($("#ideMarcoPrevia"));
+      }
+
+      // Recorta líneas iguales y limita el trabajo de Myers para archivos completamente distintos.
+      function diffLineasIde(anterior, actual) {
+        const a = anterior === "" ? [] : anterior.split("\n"), b = actual === "" ? [] : actual.split("\n");
+        let inicio = 0, finA = a.length, finB = b.length;
+        while (inicio < finA && inicio < finB && a[inicio] === b[inicio]) inicio++;
+        while (finA > inicio && finB > inicio && a[finA - 1] === b[finB - 1]) { finA--; finB--; }
+        const n = finA - inicio, m = finB - inicio, pasos = [];
+        let encontrada = false;
+        const frente = new Map([[1, 0]]);
+        if (n && m) {
+          for (let d = 0; d <= Math.min(n + m, 384) && !encontrada; d++) {
+            pasos.push(new Map(frente));
+            for (let k = -d; k <= d; k += 2) {
+              let x = k === -d || (k !== d && frente.get(k - 1) < frente.get(k + 1)) ? frente.get(k + 1) : frente.get(k - 1) + 1;
+              let y = x - k;
+              while (x < n && y < m && a[inicio + x] === b[inicio + y]) { x++; y++; }
+              frente.set(k, x);
+              if (x >= n && y >= m) { encontrada = true; break; }
+            }
+          }
+        }
+        const cambios = [];
+        if (encontrada) {
+          let x = n, y = m;
+          for (let d = pasos.length - 1; d >= 0; d--) {
+            const previo = pasos[d], k = x - y;
+            const diagonal = k === -d || (k !== d && previo.get(k - 1) < previo.get(k + 1)) ? k + 1 : k - 1;
+            const px = previo.get(diagonal), py = px - diagonal;
+            while (x > px && y > py) { cambios.push([" ", a[inicio + --x]]); y--; }
+            if (d) cambios.push(x === px ? ["+", b[inicio + --y]] : ["-", a[inicio + --x]]);
+          }
+          cambios.reverse();
+        } else {
+          for (let i = inicio; i < finA; i++) cambios.push(["-", a[i]]);
+          for (let i = inicio; i < finB; i++) cambios.push(["+", b[i]]);
+        }
+        let sumas = 0, restas = 0;
+        for (const [signo] of cambios) { if (signo === "+") sumas++; if (signo === "-") restas++; }
+        return { inicio, finA, a, cambios, sumas, restas };
+      }
+      function abrirBancoHistorialIde() {
+        if (!abrirBancoHistorialIde.promesa) {
+          abrirBancoHistorialIde.promesa = new Promise((resolver, rechazar) => {
+            const solicitud = indexedDB.open("codestudio-historial", 1);
+            solicitud.onupgradeneeded = () => solicitud.result.createObjectStore("versiones");
+            solicitud.onsuccess = () => {
+              const banco = solicitud.result;
+              banco.onversionchange = () => { banco.close(); abrirBancoHistorialIde.promesa = null; };
+              resolver(banco);
+            };
+            solicitud.onerror = () => rechazar(solicitud.error);
+          }).catch(error => { abrirBancoHistorialIde.promesa = null; throw error; });
+        }
+        return abrirBancoHistorialIde.promesa;
+      }
+      function fotoHistorialIde(est, rutas) {
+        const archivo = new Map(est.archivos.map(a => [a.ruta, a]));
+        const fotos = [];
+        for (const ruta of rutas) {
+          const a = archivo.get(ruta);
+          if (!a || a.binario || a.medio || ruta.split("/").pop() === ".gitkeep") continue;
+          const texto = est.docs.get(ruta)?.getValue() ?? a.contenido;
+          if (typeof texto === "string" && texto.length <= 1_000_000 && new Blob([texto]).size <= 1_000_000) {
+            fotos.push({ clave: [est.ej.id, ruta], texto, fecha: Date.now() });
+          }
+        }
+        return fotos;
+      }
+      async function guardarHistorialIde(est, fotos) {
+        if (!fotos.length) return;
+        try {
+          const banco = await abrirBancoHistorialIde();
+          const transaccion = banco.transaction("versiones", "readwrite"), almacen = transaccion.objectStore("versiones");
+          for (const { clave, texto, fecha } of fotos) {
+            const solicitud = almacen.get(clave);
+            solicitud.onsuccess = () => {
+              const versiones = solicitud.result || [], ultima = versiones[0];
+              if (ultima && (ultima.texto === texto || ultima.fecha > fecha)) return;
+              almacen.put([{ fecha, texto }, ...versiones.slice(0, 29)], clave);
+            };
+          }
+          const error = () => { if (ide === est && $("#ideEstado")) estadoIde(t("Não foi possível gravar o histórico local.")); };
+          transaccion.onabort = error;
+        } catch (_) {
+          if (ide === est && $("#ideEstado")) estadoIde(t("Não foi possível gravar o histórico local."));
+        }
+      }
+      setInterval(() => {
+        for (const est of estadosIde.values()) {
+          if (est.sucios.size) guardarHistorialIde(est, fotoHistorialIde(est, est.sucios));
+        }
+      }, 120_000);
+      function fechaHistorialIde(fecha) {
+        const segundos = (fecha - Date.now()) / 1000;
+        const [unidad, divisor] = Math.abs(segundos) < 60 ? ["second", 1] : Math.abs(segundos) < 3600 ? ["minute", 60] :
+          Math.abs(segundos) < 86400 ? ["hour", 3600] : ["day", 86400];
+        return new Intl.RelativeTimeFormat(document.documentElement.lang || "pt-BR", { numeric: "auto" }).format(Math.round(segundos / divisor), unidad);
+      }
+      async function abrirHistorialIde() {
+        const est = ide, ruta = est.activo, dialogo = dialogoFaseIde(t("Histórico do arquivo"), "ide-historial");
+        const nombre = document.createElement("div"), lista = document.createElement("div"), detalle = document.createElement("div");
+        nombre.className = "muted"; nombre.textContent = ruta || "";
+        lista.className = "ide-fase-lista"; lista.setAttribute("aria-label", t("Versões do arquivo"));
+        lista.textContent = t("Carregando…"); dialogo.append(nombre, lista, detalle); dialogo.showModal();
+        if (!fotoHistorialIde(est, [ruta]).length) { lista.textContent = t("Abra um arquivo de texto de até 1 MB."); return; }
+        try {
+          const banco = await abrirBancoHistorialIde();
+          const versiones = await new Promise((resolver, rechazar) => {
+            const consulta = banco.transaction("versiones").objectStore("versiones").get([est.ej.id, ruta]);
+            consulta.onsuccess = () => resolver(consulta.result || []); consulta.onerror = () => rechazar(consulta.error);
+          });
+          if (!dialogo.open || ide !== est) return;
+          const doc = docDe(ruta), texto = doc.getValue();
+          lista.replaceChildren();
+          if (!versiones.length) lista.textContent = t("Salve ou edite o arquivo para criar uma versão.");
+          for (const version of versiones) {
+            const { sumas, restas } = diffLineasIde(version.texto, texto);
+            const boton = botonFaseIde(fechaHistorialIde(version.fecha) + "   +" + sumas + " / −" + restas, () => {
+              for (const opcion of lista.children) opcion.setAttribute("aria-pressed", String(opcion === boton));
+              const { inicio, finA, a, cambios } = diffLineasIde(version.texto, doc.getValue());
+              const pre = document.createElement("pre"); pre.className = "ide-diff";
+              pre.setAttribute("aria-label", t("Diferenças no arquivo"));
+              let signoAnterior, grupo = [];
+              function escribirGrupo() {
+                if (!grupo.length) return;
+                const lineas = document.createElement("span");
+                lineas.className = signoAnterior === "+" ? "suma" : signoAnterior === "-" ? "resta" : "";
+                lineas.textContent = grupo.join("\n"); pre.append(lineas); grupo = [];
+              }
+              function agregar(signo, linea) {
+                if (signo !== signoAnterior) { escribirGrupo(); signoAnterior = signo; }
+                grupo.push(signo + " " + linea);
+              }
+              for (let i = 0; i < inicio; i++) agregar(" ", a[i]);
+              for (const [signo, linea] of cambios) agregar(signo, linea);
+              for (let i = finA; i < a.length; i++) agregar(" ", a[i]);
+              escribirGrupo();
+              const restaurar = botonFaseIde(t("Restaurar esta versão"), () => {
+                if (!confirm(t("Restaurar esta versão no editor?"))) return;
+                guardarHistorialIde(est, fotoHistorialIde(est, [ruta]));
+                const ultimo = doc.lastLine();
+                doc.replaceRange(version.texto, CodeMirror.Pos(doc.firstLine(), 0), CodeMirror.Pos(ultimo, doc.getLine(ultimo).length), "restaurarHistorial");
+                dialogo.close(); (doc.getEditor() || est.cm)?.focus();
+              });
+              restaurar.disabled = version.texto === doc.getValue();
+              detalle.replaceChildren(pre, restaurar);
+            });
+            boton.title = new Date(version.fecha).toLocaleString(document.documentElement.lang);
+            boton.setAttribute("aria-pressed", "false"); lista.append(boton);
+          }
+        } catch (_) { lista.textContent = t("Não foi possível abrir o histórico local."); }
       }
 
       // ---- Pantalla entera de verdad (como F11): solo el editor, o solo la app que se está ejecutando (o el terminal) ----
@@ -7344,6 +7925,7 @@ json.dumps(_resultado)
         document.querySelectorAll("#ide [data-modo-ide]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modoIde === vista)));
         if ($("#ideFranjaArchivo")) $("#ideFranjaArchivo").textContent = ide.activo || "";
         aplicarAnchoLateralIde();
+        ajustarPreviaFaseIde();
         if (ide.cm) ide.cm.refresh();
         if (ide.cm2) ide.cm2.refresh();
       }
@@ -7974,9 +8556,12 @@ json.dumps(_resultado)
         s.textContent = (s.textContent + (s.textContent ? "\n" : "") + texto).slice(-30000);
         s.scrollTop = s.scrollHeight;
       }
-      function mostrarNavegadorIde(visible) {
+      function mostrarNavegadorIde(visible, servidor = true) {
         const nav = $("#ideNav"), previa = $("#idePrevia"); if (!nav) return;
-        nav.hidden = !visible; previa.hidden = !visible; previa.classList.toggle("ide-previa-servidor", visible); ajustarAlturasIde();
+        nav.hidden = !visible; previa.hidden = !visible;
+        previa.classList.toggle("ide-previa-servidor", visible && servidor);
+        for (const id of ["#ideAtras", "#ideRecargar", "#ideDireccion", "#ideParar"]) $(id).hidden = !servidor;
+        ajustarAlturasIde();
         if (!visible) previa.removeAttribute("srcdoc");
       }
       function iniciarServidorIde(est, puerto) {
