@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Modo professor no editor Linux — GPT — painel, destaque no código, perguntas e histórico por projeto implementados. Exportação, sintaxe e fluxo simulado verificados. Validação visual e teste com a ponte real pendentes.
 
 
 ## A fazer
@@ -18,6 +19,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] No programa: modo professor (Claude explica o código passo a passo destacando as linhas, faz perguntas de defesa/entrevista, corrige com nota, resposta modelo, resultado e evolução) — tela pelo GPT, ponte /pc/claude/profesor pelo Claude — testado no programa e publicado em 08/12/2026 (versão 181ff3ce).
 - [x] No programa, 8 melhorias: Claude vê a tela (Anexar a tela), revisar com o Claude antes do commit, Pedir ao Claude para corrigir após erro, memória do projeto (CLAUDE.md), post da semana a partir dos commits, aviso do dia planejado, atualizar sozinho (ajudante reinicia ao mudar scripts; programa troca para a compilação nova ao abrir) e `codestudio .` no terminal — telas pelo GPT, ponte e programa pelo Claude — testado no programa (menos o aviso do dia) e publicado em 08/12/2026 (versão e21de569).
 - [x] Sete melhorias exclusivas do Codestudio para Linux — GPT — captura, correção, revisão Git, memória, post semanal, lembrete e abertura pelo terminal implementados. Exportação, sintaxe e fluxos simulados conferidos. Teste integrado e revisão do Claude pendentes.
 - [x] No programa: ao abrir, sempre começa no Início (só o F5 mantém a tela atual; a pasta do PC continua guardada para o Editor) — Claude — testado no programa e publicado em 07/12/2026 (versão 571de8a8).

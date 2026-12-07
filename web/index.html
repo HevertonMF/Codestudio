@@ -688,6 +688,43 @@
     .ide-chat-barra .ide-mini { margin-left:auto; }
     .ide-chat-acciones { display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); }
     .ide-chat-acciones button { font-size:12px; padding:3px 9px; border-radius:999px; background:var(--surface-2); color:var(--text); }
+    .ide-cuerpo.con-profesor { grid-template-columns:min(var(--ancho-lateral, clamp(120px, 16%, 220px)), 25%) minmax(0,1fr) clamp(285px, 36%, 470px); }
+    .ide-profesor .ide-chat-barra { padding:9px 16px; }
+    .ide-profesor-contenido { overflow:auto; min-height:0; padding:16px clamp(14px, 2vw, 26px) 24px; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+    .ide-profesor-contenido > :first-child { margin-top:0; }
+    .ide-profesor-contenido h3 { margin:16px 0 6px; font-size:15px; }
+    .ide-profesor-contenido p { margin:0 0 12px; }
+    .ide-profesor-lectura, .ide-profesor-contenido h3.ide-profesor-lectura { font:400 17px/1.55 "Noto Serif", Georgia, serif; white-space:pre-wrap; }
+    .ide-profesor-contenido h3.ide-profesor-lectura { font-size:21px; line-height:1.28; margin:4px 0 10px; }
+    .ide-profesor-meta { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+    .ide-profesor-contenido .ide-profesor-meta { margin:0 0 5px; }
+    .ide-profesor-opciones { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0 0 14px; }
+    .ide-profesor-opciones label { display:grid; gap:4px; font-size:13px; }
+    .ide-profesor-opciones label:first-child { grid-column:1 / -1; }
+    .ide-profesor-opciones select, .ide-profesor-respuesta { width:100%; min-width:0; border:1px solid var(--control-line); border-radius:var(--radio-control); background:var(--surface); color:var(--text); padding:7px 9px; font:inherit; }
+    .ide-profesor-respuesta { display:block; min-height:8em; resize:vertical; margin:4px 0 10px; }
+    .ide-profesor-acciones, .ide-profesor-etiquetas { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; }
+    .ide-profesor-etiquetas { list-style:none; padding:0; }
+    .ide-profesor-etiqueta { border-radius:4px; background:var(--surface-2); padding:2px 7px; font-size:12px; }
+    .ide-profesor-etiqueta.prioridad { box-shadow:inset 0 -2px var(--primary); }
+    .ide-profesor-seccion { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+    .ide-profesor-contenido summary { cursor:pointer; }
+    .ide-profesor-lista { padding-inline-start:20px; margin:6px 0; }
+    .ide-profesor-lista li { padding-block:4px; }
+    .ide-profesor-nota { font-weight:700; font-variant-numeric:tabular-nums; color:var(--nota-profesor); }
+    .ide-profesor-nota.alta { --nota-profesor:#81d6a5; }
+    .ide-profesor-nota.media { --nota-profesor:#f0c66e; }
+    .ide-profesor-nota.baja { --nota-profesor:#ff9a9a; }
+    [data-theme="light"] .ide-profesor-nota.alta { --nota-profesor:#17643e; }
+    [data-theme="light"] .ide-profesor-nota.media { --nota-profesor:#805000; }
+    [data-theme="light"] .ide-profesor-nota.baja { --nota-profesor:#a62c34; }
+    .CodeMirror .ide-profesor-linea { background:rgba(95, 162, 193, .19); box-shadow:inset 2px 0 #5fa2c1; }
+    #ideAbrirProfesor[hidden], html.modo-prova #ideAbrirProfesor { display:none !important; }
+    @media (max-width:1020px) and (min-width:851px) {
+      .ide-cuerpo.con-profesor { grid-template-columns:minmax(0,1fr) minmax(285px,36%); }
+      .ide-cuerpo.con-profesor .ide-lateral { grid-column:1 / -1; max-height:130px; }
+      .ide-cuerpo.con-profesor .ide-tirador { display:none; }
+    }
     #ideClaudeBarra[hidden] { display:none; }
     #ideClaudeModo { max-width:100%; min-width:0; font:inherit; font-size:12px; color:var(--text); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radio-control); padding:3px 6px; }
     .ide-chat-claude-acciones { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
@@ -4445,6 +4482,7 @@ json.dumps(_resultado)
         return fetchOriginal(recurso, opciones);
       };
       function aplicarModoProva() {
+        if (modoProva && $("#ideProfesor:not([hidden])")) cerrarProfesorIde();
         document.documentElement.classList.toggle("modo-prova", modoProva);
         const caja = $("#cuentaModoProva"); if (caja) caja.checked = modoProva;
         const aviso = $("#avisoModoProva"); if (aviso) aviso.hidden = !modoProva;
@@ -4857,6 +4895,7 @@ json.dumps(_resultado)
       function cambiarVista(vista) {
         if (vista !== "editor") cancelarReaperturaPcIde();
         if (ide && $("#ide") && !$("#" + vista)?.contains($("#ide"))) {
+          if (profesorIde) cerrarProfesorIde();
           guardarSesionIde();
           programarAutoguardadoIde(ide, true);
         }
@@ -5702,6 +5741,7 @@ json.dumps(_resultado)
       // ---- Editor estilo VS Code (pestaña "Código"): árbol, pestañas, editar, guardar, ejecutar ----
       // Cada ejercicio conserva su propio estado: cambiar de ejercicio o de vista no pierde lo que no se guardó.
       const estadosIde = new Map();   // id del ejercicio -> { ej, archivos, abiertos, activo, sucios:Set, docs:Map, ejecutando }
+      let profesorIde = null;
       let ide = null;                 // estado del ejercicio abierto ahora
       const ICONO_FAMILIA = { py: "codigo", js: "codigo", html: "codigo", htm: "codigo", css: "codigo", java: "codigo", php: "codigo", sh: "codigo", xml: "codigo",
         sql: "bd", db: "bd", sqlite: "bd", sqlite3: "bd", json: "datos", csv: "datos",
@@ -5967,7 +6007,7 @@ json.dumps(_resultado)
       }
       function cerrarEspacioLocal() {
         const est = espacioLocal && espacioLocal.est;
-        const cerrar = () => { guardarSesionIde(est); liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
+        const cerrar = () => { if (profesorIde) cerrarProfesorIde(); guardarSesionIde(est); liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
         if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
         else cerrar();
       }
@@ -6089,6 +6129,7 @@ json.dumps(_resultado)
       }
 
       function dibujarIde(c, e) {
+        if (profesorIde) cerrarProfesorIde();
         if (ide && ide.ej.id !== e.id) guardarSesionIde();
         const otro = $("#ide"); if (otro && !c.contains(otro)) { const sec = otro.closest(".view"); if (sec) sec.innerHTML = ""; }   // un solo editor en la página (pestaña Editor o Proyectos)
         abrirIde(e);
@@ -6103,6 +6144,7 @@ json.dumps(_resultado)
               <button class="btn small" id="ideDepurar" title="Ctrl+F5">${ico("depurar")}${t("Depurar")}</button>
               <button class="btn small ghost" id="ideAutoriaGit" aria-pressed="false"${e.pc ? "" : " hidden"}>${t("Autoria Git")}</button>
               <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
+              ${window.codestudioNativo ? `<button class="btn small ghost" type="button" id="ideAbrirProfesor" aria-controls="ideProfesor" aria-expanded="false"${tokenPuenteIde() ? "" : " hidden"}>${t("Professor")}</button>` : ""}
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
               <button class="btn small ghost" id="ideAbrirMysql"${puenteDisponibleIde() ? "" : " hidden"}>${t("Banco de dados")}</button>
               <button class="btn small ghost" id="idePuente"${puenteDisponibleIde() ? "" : " hidden"} title="${t("Conectar ao PC")}">${ico("computadora")} PC</button>
@@ -6205,6 +6247,7 @@ json.dumps(_resultado)
                 ${htmlAtajosIde()}
               </div>
               ${htmlChatIde()}
+              ${window.codestudioNativo ? htmlProfesorIde() : ""}
             </div>
             <div class="ide-franja-editor" id="ideFranjaEditor">
               <button class="ide-franja-volver" id="ideFranjaVolver" title="${t("Voltar ao código")} (Ctrl+J)">${ico("codigo")}<span id="ideFranjaArchivo"></span><span class="muted">${t("clique para voltar ao código")}</span></button>
@@ -6308,6 +6351,11 @@ json.dumps(_resultado)
         mostrarPanelIde(ide.panel || "terminal"); ponerModoIde(modoSesion); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
         conectarChatIde();
+        const profesor = $("#ideAbrirProfesor");
+        if (profesor) {
+          profesor.onclick = abrirProfesorIde;
+          $("#ideCerrarProfesor").onclick = () => cerrarProfesorIde(true);
+        }
         $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
         $("#ideRecargar").onclick = () => { if (servidorIde) navegarIde("GET", servidorIde.ruta || "/", null, { historial: false }); };
         $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
@@ -6318,6 +6366,12 @@ json.dumps(_resultado)
         $("#ideTelaApp").onclick = () => alternarTelaAppIde();
         conectarFaseIde();
         $("#ide").addEventListener("keydown", evento => {
+          if (evento.target.closest("#ideProfesor")) {
+            if (evento.key === "Escape" && !evento.isComposing) {
+              evento.preventDefault(); evento.stopPropagation(); cerrarProfesorIde(true);
+            }
+            return;
+          }
           if (evento.target.closest("dialog, #ideConsolasPc")) return;
           if (atenderAtajoIde(evento)) return;
           if (evento.key === "Escape" && ide.markdown && !$("#ideMarkdown").hidden && evento.target.closest("#ideMarkdown, #ideAbrirMarkdown")) {
@@ -6333,6 +6387,7 @@ json.dumps(_resultado)
           }
         }, true);
         $("#ide").onkeydown = ev => {
+          if (ev.target.closest("#ideProfesor")) return;
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
           else if (ev.defaultPrevented) return;   // ya lo atendió el editor o la barra de búsqueda
@@ -6427,10 +6482,11 @@ json.dumps(_resultado)
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
       }
-      function abrirArchivoIde(ruta) {
+      function abrirArchivoIde(ruta, enfocar = true) {
+        if (profesorIde?.est === ide && ruta !== ide.activo) limpiarMarcaProfesorIde(profesorIde);
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
-        ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
+        ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(enfocar);
       }
       // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
       const TESSERACT = ["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"];
@@ -9963,6 +10019,7 @@ json.dumps(_resultado)
           ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
             .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
           [t("Depuração"), "", () => mostrarPanelIde("depuracion")],
+          ...(disponibleProfesorIde() ? [[t("Modo professor: explicar e me perguntar"), "", abrirProfesorIde]] : []),
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
             .map(([orden, texto, tecla]) => [texto, tecla, () => mandarOrdenDepuracionIde(sesionDepuracionIde, orden)]) : []),
           [t("Tela cheia"), ide.pantallaCompleta ? "Esc" : "", () => alternarPantallaIde()],
@@ -10677,6 +10734,8 @@ json.dumps(_resultado)
       const accesoNativoIde = window.codestudioNativo?.obtenerToken?.().then(token => {
           if (!token) return;
           try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
+          const profesor = $("#ideAbrirProfesor");
+          if (profesor) profesor.hidden = !tokenPuenteIde();
           reabrirUltimoPcIde();
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
           if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
@@ -11692,6 +11751,8 @@ json.dumps(_resultado)
           const codigo = resultado.error || (publico ? "conexion" : "operacion");
           if (codigo === "token" && tokenPuenteIde() === token) {
             localStorage.removeItem(CLAVE_TOKEN_PUENTE);
+            const profesor = $("#ideAbrirProfesor");
+            if (profesor) profesor.hidden = true;
             const pc = espacioLocal?.est?.pc;
             if (pc) { pc.flujo?.close(); pc.flujo = null; }
             pintarTerminalPuenteIde();
@@ -11760,6 +11821,8 @@ json.dumps(_resultado)
                 const { token } = await solicitarPuenteIde("/emparejar", { publico: true, datos: {}, espera: 65000 });
                 if (!token) throw new Error("operacion");
                 localStorage.setItem(CLAVE_TOKEN_PUENTE, token);
+                const profesor = $("#ideAbrirProfesor");
+                if (profesor) profesor.hidden = false;
                 ajustarDocumentosLspIde();
                 await cargar();
               } catch (error) { fallo(error); }
@@ -13674,6 +13737,7 @@ json.dumps(_resultado)
       function ponerModoIde(modo) {
         if (!ide || !$("#ide")) return;
         const antes = ide.vista || "normal"; if (antes === modo) return;
+        if (modo === "panel" && profesorIde) cerrarProfesorIde();
         ide.vista = modo;
         programarSesionIde();
         // transición corta: la parte que aparece entra con un desliz; las alturas cambian suave (sin animar al arrastrar el divisor)
@@ -14639,6 +14703,405 @@ json.dumps(_resultado)
         }
       }
 
+      // ---- Profesor: el estado de cada estudio pertenece al editor que abrió el panel ----
+      function disponibleProfesorIde() {
+        return !!window.codestudioNativo && puenteDisponibleIde() && !!tokenPuenteIde() && !modoProva;
+      }
+
+      function htmlProfesorIde() {
+        return `<aside class="ide-chat ide-profesor" id="ideProfesor" aria-labelledby="ideProfesorTitulo" hidden>
+          <div class="ide-chat-barra"><strong id="ideProfesorTitulo">${t("Modo professor")}</strong>
+            <button type="button" class="ide-mini" id="ideCerrarProfesor" aria-label="${t("Fechar")}">×</button></div>
+          <div class="ide-profesor-contenido" id="ideProfesorContenido"></div>
+        </aside>`;
+      }
+
+      function abrirProfesorIde() {
+        if (!ide || !disponibleProfesorIde()) return;
+        if (profesorIde && !profesorVigenteIde(profesorIde)) cerrarProfesorIde();
+        if (ide.vista === "panel") ponerModoIde("normal");
+        if (profesorIde) { profesorIde.panel.querySelector("button").focus(); return; }
+        const panel = $("#ideProfesor");
+        if (!panel) return;
+        if (ide.chatAbierto) alternarChatIde(false);
+        const sesion = profesorIde = {
+          est: ide, panel, etapa: "opciones", indice: 0, notas: [], respuesta: "",
+          opciones: { alcance: "archivo", nivel: "basico", preguntas: 5, idioma: idiomaActual },
+          clave: "codestudioProfesor:" + ide.ej.id
+        };
+        panel.hidden = false;
+        panel.parentElement.classList.add("con-profesor");
+        $("#ideAbrirProfesor").setAttribute("aria-expanded", "true");
+        refrescarProfesorIde();
+        pintarProfesorIde(sesion, true);
+      }
+
+      function refrescarProfesorIde() {
+        aplicarAnchoLateralIde();
+        ide?.cm?.refresh();
+        ide?.cm2?.refresh();
+      }
+
+      function cerrarProfesorIde(devolverFoco = false) {
+        const sesion = profesorIde;
+        profesorIde = null;
+        if (!sesion) return;
+        limpiarMarcaProfesorIde(sesion);
+        sesion.panel.hidden = true;
+        sesion.panel.querySelector(".ide-profesor-contenido").replaceChildren();
+        sesion.panel.parentElement?.classList.remove("con-profesor");
+        const boton = $("#ideAbrirProfesor");
+        boton?.setAttribute("aria-expanded", "false");
+        if (ide === sesion.est && sesion.panel.isConnected) refrescarProfesorIde();
+        if (devolverFoco) boton?.focus();
+      }
+
+      function profesorVigenteIde(sesion) {
+        return profesorIde === sesion && ide === sesion.est && sesion.panel.isConnected && !modoProva;
+      }
+
+      function limpiarMarcaProfesorIde(sesion) {
+        sesion.quitarMarca?.();
+        sesion.quitarMarca = null;
+      }
+
+      function referenciaProfesorIde(sesion, referencia, soloConLineas = false) {
+        if (!referencia?.archivo || !sesion.archivos?.some(a => a.ruta === referencia.archivo)) return null;
+        if (soloConLineas && !Number.isInteger(referencia.desde) && !Number.isInteger(referencia.hasta)) return null;
+        return sesion.est.archivos.find(a => a.ruta === referencia.archivo && !a.binario && !a.pendientePc);
+      }
+
+      function mostrarCodigoProfesorIde(sesion, referencia) {
+        limpiarMarcaProfesorIde(sesion);
+        const archivo = referenciaProfesorIde(sesion, referencia);
+        if (!archivo) return;
+        if (sesion.est.markdown) cerrarMarkdownIde();
+        abrirArchivoIde(archivo.ruta, false);
+        const cm = sesion.est.cm, doc = cm?.getDoc();
+        if (!doc || !referenciaProfesorIde(sesion, referencia, true)) return;
+        const desde = Math.max(0, (referencia.desde ?? referencia.hasta) - 1);
+        const hasta = Math.min(doc.lastLine(), Math.max(desde, (referencia.hasta ?? referencia.desde) - 1));
+        if (desde > hasta) return;
+        const marcas = [];
+        const quitar = () => {
+          doc.off("change", quitar);
+          cm.operation(() => marcas.forEach(linea => doc.removeLineClass(linea, "background", "ide-profesor-linea")));
+        };
+        sesion.quitarMarca = quitar;
+        cm.operation(() => {
+          for (let linea = desde; linea <= hasta; linea++) marcas.push(doc.addLineClass(linea, "background", "ide-profesor-linea"));
+        });
+        doc.on("change", quitar);
+        setTimeout(() => {
+          if (profesorVigenteIde(sesion) && sesion.quitarMarca === quitar && cm.getDoc() === doc) {
+            const fin = hasta - desde <= 8 ? hasta : desde;
+            cm.scrollIntoView({ from: { line: desde, ch: 0 }, to: { line: fin, ch: 0 } }, 48);
+          }
+        });
+      }
+
+      async function archivosProfesorIde(sesion, repetir) {
+        const { est, opciones } = sesion;
+        sincronizarDocs(est);
+        if (est.pc) await cargarTextosPcIde(est);
+        if (!profesorVigenteIde(sesion)) return null;
+        sincronizarDocs(est);
+        const activo = repetir ? sesion.abierto : rutaDelEditorIde(est.ladoActivo === "derecha" ? est.cm2 : est.cm) || est.activo;
+        const textos = est.archivos.filter(a => !a.binario && !a.pendientePc &&
+          typeof a.contenido === "string" && a.ruta.split("/").pop() !== ".gitkeep" &&
+          (opciones.alcance === "proyecto" || a.ruta === activo));
+        textos.sort((a, b) => Number(b.ruta === activo) - Number(a.ruta === activo));
+        let restante = 90000;
+        const archivos = [];
+        for (const { ruta, contenido } of textos.slice(0, 30)) {
+          if (restante <= 0) break;
+          const texto = contenido.slice(0, restante);
+          archivos.push({ ruta, contenido: texto });
+          restante -= texto.length;
+        }
+        if (!archivos.length) {
+          const fallido = est.archivos.find(a => !a.binario && a.pendientePc && a.errorPc &&
+            (opciones.alcance === "proyecto" || a.ruta === activo));
+          throw new Error("datos", { cause: fallido?.errorPc });
+        }
+        return { archivos, abierto: archivos.some(a => a.ruta === activo) ? activo : "" };
+      }
+
+      function errorProfesorIde(error) {
+        if (error.message === "datos") return error.cause || t("Abra um arquivo de texto ou escolha estudar o projeto inteiro.");
+        if (error.message === "claude") return t("O Claude não conseguiu preparar a resposta. Tente novamente.");
+        if (error.message === "ocupado") return t("O Claude está ocupado no PC. Tente novamente em instantes.");
+        return mensajeClaudeIde(error);
+      }
+
+      async function explicarProfesorIde(sesion, repetir = false) {
+        if (!profesorVigenteIde(sesion) || sesion.espera) return;
+        sesion.espera = t("O professor está lendo o seu código…");
+        sesion.error = "";
+        pintarProfesorIde(sesion, true);
+        try {
+          const contexto = await archivosProfesorIde(sesion, repetir);
+          if (!profesorVigenteIde(sesion)) return;
+          const { nivel, preguntas, idioma } = sesion.opciones;
+          const leccion = await solicitarPuenteIde("/claude/profesor", {
+            datos: { accion: "explicar", idioma, nivel, preguntas, ...contexto }, espera: 120000
+          });
+          if (!profesorVigenteIde(sesion)) return;
+          if (!Array.isArray(leccion.preguntas) || !leccion.preguntas.length || !Array.isArray(leccion.pasos)) throw new Error("claude");
+          Object.assign(sesion, contexto, { leccion, etapa: "explicacion", indice: 0, notas: [], respuesta: "" });
+          mostrarCodigoProfesorIde(sesion, leccion.pasos[0]);
+        } catch (error) {
+          if (profesorVigenteIde(sesion)) sesion.error = errorProfesorIde(error);
+        } finally {
+          if (profesorVigenteIde(sesion)) {
+            sesion.espera = "";
+            pintarProfesorIde(sesion, true);
+          }
+        }
+      }
+
+      async function corregirProfesorIde(sesion, omitir = false) {
+        if (!profesorVigenteIde(sesion) || sesion.espera || sesion.notas[sesion.indice]) return;
+        const respuesta = sesion.respuesta.trim();
+        if (!omitir && !respuesta) return;
+        const { pregunta } = sesion.leccion.preguntas[sesion.indice];
+        sesion.error = "";
+        if (omitir) {
+          sesion.notas.push({ nota: 0, omitida: true });
+          pintarProfesorIde(sesion, true);
+          return;
+        }
+        sesion.espera = t("Corrigindo…");
+        pintarProfesorIde(sesion, true);
+        try {
+          const correccion = await solicitarPuenteIde("/claude/profesor", { datos: {
+            accion: "corregir", idioma: sesion.opciones.idioma, pregunta, respuesta,
+            abierto: sesion.abierto, archivos: sesion.archivos
+          }, espera: 120000 });
+          if (!profesorVigenteIde(sesion)) return;
+          if (!Number.isInteger(correccion.nota) || correccion.nota < 0 || correccion.nota > 10) throw new Error("claude");
+          sesion.notas.push(correccion);
+        } catch (error) {
+          if (profesorVigenteIde(sesion)) sesion.error = errorProfesorIde(error);
+        } finally {
+          if (profesorVigenteIde(sesion)) {
+            sesion.espera = "";
+            pintarProfesorIde(sesion, true);
+          }
+        }
+      }
+
+      function avanzarProfesorIde(sesion) {
+        limpiarMarcaProfesorIde(sesion);
+        sesion.indice++;
+        sesion.respuesta = "";
+        sesion.error = "";
+        if (sesion.indice === sesion.leccion.preguntas.length) {
+          sesion.etapa = "resultado";
+          const n = sesion.notas.length;
+          sesion.media = sesion.notas.reduce((suma, { nota }) => suma + nota, 0) / n;
+          guardarAjusteIde(sesion.clave, [
+            { fecha: Date.now(), nivel: sesion.opciones.nivel, media: sesion.media, n },
+            ...comoLista(leerAjusteIde(sesion.clave, []))
+          ].slice(0, 20));
+        }
+        pintarProfesorIde(sesion, true);
+      }
+
+      const nivelProfesorIde = nivel => nivel === "entrevista" ? t("Entrevista") : t("Básico");
+      const decimalProfesorIde = valor => new Intl.NumberFormat(idiomaActual === "es" ? "es-ES" : "pt-BR", {
+        minimumFractionDigits: 1, maximumFractionDigits: 1
+      }).format(valor);
+      function notaProfesorIde(nota, decimal = false) {
+        const clase = nota >= 7 ? "alta" : nota >= 4 ? "media" : "baja";
+        return textoFaseIde("strong", t("{nota}/10", { nota: decimal ? decimalProfesorIde(nota) : nota }), "ide-profesor-nota " + clase);
+      }
+
+      function etiquetasProfesorIde(sesion, prioritarios = []) {
+        const lista = textoFaseIde("ul", "", "ide-profesor-etiquetas");
+        for (const concepto of comoLista(sesion.leccion.conceptos)) {
+          const prioridad = prioritarios.includes(concepto);
+          lista.append(textoFaseIde("li", prioridad ? t("{conceito} (prioridade)", { conceito: concepto }) : concepto,
+            "ide-profesor-etiqueta" + (prioridad ? " prioridad" : "")));
+        }
+        return lista;
+      }
+
+      function opcionesProfesorIde(sesion, caja) {
+        const opciones = textoFaseIde("div", "", "ide-profesor-opciones");
+        const campos = [
+          ["alcance", t("O que estudar"), [["archivo", t("O arquivo aberto")], ["proyecto", t("O projeto inteiro")]]],
+          ["nivel", t("Nível"), [["basico", nivelProfesorIde("basico")], ["entrevista", nivelProfesorIde("entrevista")]]],
+          ["preguntas", t("Número de perguntas"), [[3, "3"], [5, "5"], [8, "8"]]],
+          ["idioma", t("Idioma"), [["pt", t("português")], ["es", t("español")]]]
+        ];
+        for (const [clave, rotulo, valores] of campos) {
+          const etiqueta = textoFaseIde("label", rotulo), selector = document.createElement("select");
+          for (const [valor, texto] of valores) {
+            const opcion = textoFaseIde("option", texto);
+            opcion.value = valor;
+            selector.append(opcion);
+          }
+          selector.value = sesion.opciones[clave];
+          selector.onchange = () => { sesion.opciones[clave] = clave === "preguntas" ? Number(selector.value) : selector.value; };
+          etiqueta.append(selector);
+          opciones.append(etiqueta);
+        }
+        const comenzar = botonFaseIde(t("Começar"), () => explicarProfesorIde(sesion));
+        comenzar.className = "btn small primary";
+        const evolucion = textoFaseIde("div", "", "ide-profesor-seccion");
+        evolucion.append(textoFaseIde("h3", t("Sua evolução")));
+        const historial = comoLista(leerAjusteIde(sesion.clave, []));
+        if (historial.length) {
+          const lista = textoFaseIde("ol", "", "ide-profesor-lista");
+          for (const { fecha, nivel, media, n } of historial) {
+            const nota = decimalProfesorIde(media);
+            const data = new Date(fecha).toLocaleDateString(idiomaActual === "es" ? "es-ES" : "pt-BR");
+            lista.append(textoFaseIde("li", t("{data} · {nivel} · {nota}/10 ({n} perguntas)", { data, nivel: nivelProfesorIde(nivel), nota, n })));
+          }
+          evolucion.append(lista);
+        } else evolucion.append(textoFaseIde("p", t("Nenhum estudo concluído neste projeto."), "muted"));
+        caja.append(opciones, comenzar, evolucion);
+      }
+
+      function explicacionProfesorIde(sesion, caja) {
+        const { resumen, pasos } = sesion.leccion;
+        caja.append(textoFaseIde("p", resumen, "ide-profesor-lectura"), etiquetasProfesorIde(sesion));
+        const paso = pasos[sesion.indice];
+        if (paso) {
+          const seccion = textoFaseIde("section", "", "ide-profesor-seccion");
+          seccion.append(textoFaseIde("p", t("Passo {n} de {total}", { n: sesion.indice + 1, total: pasos.length }), "ide-profesor-meta"),
+            textoFaseIde("h3", paso.titulo, "ide-profesor-lectura"),
+            textoFaseIde("p", paso.explicacion, "ide-profesor-lectura"));
+          if (paso.archivo) seccion.append(textoFaseIde("p", paso.archivo, "ide-profesor-meta"));
+          const navegacion = textoFaseIde("div", "", "ide-profesor-acciones");
+          for (const [delta, texto] of [[-1, t("Anterior")], [1, t("Próximo")]]) {
+            const indice = sesion.indice + delta;
+            const boton = botonFaseIde(texto, () => {
+              sesion.indice = indice;
+              mostrarCodigoProfesorIde(sesion, pasos[indice]);
+              pintarProfesorIde(sesion, true);
+            });
+            boton.disabled = indice < 0 || indice >= pasos.length;
+            navegacion.append(boton);
+          }
+          seccion.append(navegacion);
+          caja.append(seccion);
+        }
+        caja.append(botonFaseIde(t("Ir para as perguntas"), () => {
+          limpiarMarcaProfesorIde(sesion);
+          sesion.indice = 0;
+          sesion.etapa = "preguntas";
+          pintarProfesorIde(sesion, true);
+        }));
+      }
+
+      function detalleProfesorIde(rotulo, texto) {
+        const detalle = document.createElement("details");
+        detalle.append(textoFaseIde("summary", rotulo), textoFaseIde("p", texto, "ide-profesor-lectura"));
+        return detalle;
+      }
+
+      function preguntaProfesorIde(sesion, caja) {
+        const { preguntas } = sesion.leccion, pregunta = preguntas[sesion.indice], nota = sesion.notas[sesion.indice];
+        const tipos = new Map([
+          ["conceito", t("Conceito")], ["decisao", t("Decisão")], ["e_se", t("E se?")],
+          ["melhoria", t("Melhoria")], ["depuracao", t("Depuração")]
+        ]);
+        caja.append(textoFaseIde("p", t("Pergunta {n} de {total}", { n: sesion.indice + 1, total: preguntas.length }), "ide-profesor-meta"),
+          textoFaseIde("h3", pregunta.pregunta, "ide-profesor-lectura"));
+        const acciones = textoFaseIde("div", "", "ide-profesor-acciones");
+        if (tipos.has(pregunta.tipo)) acciones.append(textoFaseIde("span", tipos.get(pregunta.tipo), "ide-profesor-etiqueta"));
+        if (referenciaProfesorIde(sesion, pregunta, true)) {
+          acciones.append(botonFaseIde(t("Ver no código"), () => mostrarCodigoProfesorIde(sesion, pregunta)));
+        }
+        caja.append(acciones);
+        if (!nota) {
+          if (pregunta.pista) caja.append(detalleProfesorIde(t("Mostrar dica"), pregunta.pista));
+          const etiqueta = textoFaseIde("label", t("Sua resposta"));
+          const campo = document.createElement("textarea");
+          campo.className = "ide-profesor-respuesta";
+          campo.maxLength = 4000;
+          campo.value = sesion.respuesta;
+          etiqueta.append(campo);
+          const botones = textoFaseIde("div", "", "ide-profesor-acciones");
+          const enviar = botonFaseIde(t("Responder"), () => corregirProfesorIde(sesion));
+          enviar.className = "btn small primary";
+          enviar.disabled = !campo.value.trim();
+          campo.oninput = () => { sesion.respuesta = campo.value; enviar.disabled = !campo.value.trim(); };
+          campo.onkeydown = evento => {
+            if (evento.ctrlKey && evento.key === "Enter" && !evento.isComposing) {
+              evento.preventDefault();
+              evento.stopPropagation();
+              enviar.click();
+            }
+          };
+          botones.append(enviar, botonFaseIde(t("Pular"), () => corregirProfesorIde(sesion, true)));
+          caja.append(etiqueta, botones);
+          return;
+        }
+        const correccion = textoFaseIde("section", "", "ide-profesor-seccion");
+        correccion.append(notaProfesorIde(nota.nota));
+        if (nota.omitida) correccion.append(textoFaseIde("p", t("Pergunta pulada."), "muted"));
+        else {
+          for (const [titulo, texto] of [[t("O que você acertou"), nota.bien], [t("O que faltou"), nota.falta]]) {
+            correccion.append(textoFaseIde("h3", titulo), textoFaseIde("p", texto || "—", "ide-profesor-lectura"));
+          }
+          if (nota.respuesta_modelo) correccion.append(detalleProfesorIde(t("Ver resposta modelo"), nota.respuesta_modelo));
+        }
+        const pie = textoFaseIde("div", "", "ide-profesor-acciones");
+        pie.append(botonFaseIde(sesion.indice + 1 < preguntas.length ? t("Próxima pergunta") : t("Ver resultado"), () => avanzarProfesorIde(sesion)));
+        correccion.append(pie);
+        caja.append(correccion);
+      }
+
+      function resultadoProfesorIde(sesion, caja) {
+        const media = textoFaseIde("h3", t("Média"));
+        media.append(" ", notaProfesorIde(sesion.media, true));
+        const lista = textoFaseIde("ol", "", "ide-profesor-lista");
+        for (const [indice, pregunta] of sesion.leccion.preguntas.entries()) {
+          const fila = textoFaseIde("li", pregunta.pregunta + " ");
+          fila.append(notaProfesorIde(sesion.notas[indice].nota));
+          lista.append(fila);
+        }
+        // La respuesta del puente no enlaza conceptos con preguntas: usamos coincidencias de texto.
+        const normalizar = texto => String(texto ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+        const pendientes = sesion.notas.flatMap((nota, indice) => nota.nota < 7
+          ? [normalizar([sesion.leccion.preguntas[indice].pregunta, nota.falta, nota.respuesta_modelo].join(" "))] : []);
+        const prioritarios = comoLista(sesion.leccion.conceptos).filter(concepto =>
+          pendientes.some(texto => texto.includes(normalizar(concepto))));
+        const acciones = textoFaseIde("div", "", "ide-profesor-acciones");
+        acciones.append(botonFaseIde(t("Refazer com novas perguntas"), () => explicarProfesorIde(sesion, true)),
+          botonFaseIde(t("Fechar"), () => cerrarProfesorIde(true)));
+        caja.append(media, lista, textoFaseIde("h3", t("Para estudar"), "ide-profesor-seccion"),
+          etiquetasProfesorIde(sesion, prioritarios), acciones);
+      }
+
+      function pintarProfesorIde(sesion, enfocar = false) {
+        const caja = sesion.panel.querySelector(".ide-profesor-contenido");
+        caja.replaceChildren();
+        if (sesion.espera) {
+          const aviso = textoFaseIde("p", sesion.espera);
+          aviso.setAttribute("role", "status");
+          caja.append(aviso);
+        } else {
+          if (sesion.error) {
+            const aviso = textoFaseIde("p", sesion.error);
+            aviso.setAttribute("role", "alert");
+            caja.append(aviso);
+          }
+          if (sesion.etapa === "opciones") opcionesProfesorIde(sesion, caja);
+          else if (sesion.etapa === "explicacion") explicacionProfesorIde(sesion, caja);
+          else if (sesion.etapa === "preguntas") preguntaProfesorIde(sesion, caja);
+          else resultadoProfesorIde(sesion, caja);
+        }
+        caja.scrollTop = 0;
+        if (enfocar && caja.firstElementChild) {
+          caja.firstElementChild.tabIndex = -1;
+          caja.firstElementChild.focus({ preventScroll: true });
+        }
+      }
+
       function htmlChatIde() {
         return `<aside class="ide-chat" id="ideChat" hidden aria-label="Code">
             <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
@@ -14688,6 +15151,7 @@ json.dumps(_resultado)
       function alternarChatIde(abrir) {
         const chat = $("#ideChat"); if (!chat || !ide) return;
         ide.chatAbierto = abrir == null ? chat.hidden : abrir;
+        if (ide.chatAbierto && profesorIde) cerrarProfesorIde();
         chat.hidden = !ide.chatAbierto;
         $(".ide-cuerpo").classList.toggle("con-chat", ide.chatAbierto); aplicarAnchoLateralIde();
         $("#ideAbrirChat").setAttribute("aria-pressed", String(ide.chatAbierto));
@@ -15182,9 +15646,9 @@ json.dumps(_resultado)
           <div class="ej-abas" role="tablist">${pestanas.map(([k, l]) => `<button role="tab" data-ejaba="${k}" class="${ejPestana === k ? "active" : ""}" aria-selected="${ejPestana === k}">${l}</button>`).join("")}</div>
           <div id="ejCuerpo"></div>`;
         const conCambios = () => { const est = estadosIde.get(e.id); return !!(est && est.sucios.size); };
-        $("#ejVolver").onclick = () => { ide = null; ejSel = null; mostrarEjercicios(); };   // lo no guardado queda en estadosIde
+        $("#ejVolver").onclick = () => { if (profesorIde) cerrarProfesorIde(); ide = null; ejSel = null; mostrarEjercicios(); };   // lo no guardado queda en estadosIde
         $("#ejEditar").onclick = () => {
-          const ir = () => { estadosIde.delete(e.id); ide = null; ejSel = { form: true, datos: e }; mostrarEjercicios(); scrollTo(0, 0); };
+          const ir = () => { if (profesorIde) cerrarProfesorIde(); estadosIde.delete(e.id); ide = null; ejSel = { form: true, datos: e }; mostrarEjercicios(); scrollTo(0, 0); };
           conCambios() ? confirm(t("Descartar alterações?"), t("Há arquivos com alterações não salvas no editor."), ir) : ir();
         };
         $("#ejDescargar").onclick = () => descargar((e.slug || e.titulo).replace(/[^\w.-]+/g, "-") + ".json", JSON.stringify({ version: 1, ejercicios: [e] }, null, 1), "application/json");
