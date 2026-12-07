@@ -744,6 +744,8 @@ async function firmaAdmin(entorno, texto) {
   return b64(await crypto.subtle.sign("HMAC", clave, codificador.encode(texto))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function esAdmin(solicitud, entorno) {
+  // En el programa de Linux (cabecera X-Codestudio-Programa) basta con estar en la cuenta del dueño: no pide la contraseña de admin
+  if (solicitud.headers.get("X-Codestudio-Programa") === "1" && esCuentaAdmin(await usuarioDeLaSesion(solicitud, entorno), entorno)) return true;
   if (!leerClaveAdmin(entorno)) return false;
   const v = leerCookie(solicitud, COOKIE_ADMIN);
   const m = v && v.match(/^(\d{1,12})\.([A-Za-z0-9_-]{20,100})$/);

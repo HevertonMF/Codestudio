@@ -4678,9 +4678,9 @@ json.dumps(_resultado)
               <p class="cuenta-estado" role="status" id="cuentaModoProvaEstado"></p>
             </section>
             ${cuentaAdmin ? `<section class="cuenta-bloque">
-              <h2>${t("Administração")}</h2>
-              <p class="muted">${t("Publicar os seus projetos no LinkedIn. Pede a senha de admin.")}</p>
-              <button class="btn" type="button" id="cuentaAdmin">${t("Entrar como admin")}</button>
+              <h2>${t(window.codestudioNativo ? "Publicações" : "Administração")}</h2>
+              <p class="muted">${t(window.codestudioNativo ? "Publicar os seus projetos no LinkedIn." : "Publicar os seus projetos no LinkedIn. Pede a senha de admin.")}</p>
+              <button class="btn" type="button" id="cuentaAdmin">${t(window.codestudioNativo ? "Abrir publicações" : "Entrar como admin")}</button>
             </section>` : ""}
             <section class="cuenta-bloque">
               <h2>${t("Sessão")}</h2>
@@ -5401,7 +5401,8 @@ json.dumps(_resultado)
       const ejTitulo = o => (idiomaActual === "es" && o.titulo_es) || o.titulo;
       const comoLista = v => Array.isArray(v) ? v : [];
       async function api(ruta, op = {}) {
-        const r = await fetch(ruta, { headers: { "content-type": "application/json" }, ...op });
+        // en el programa de Linux, la cuenta del dueño entra en Publicaciones sin la contraseña de admin (ver esAdmin en worker.js)
+        const r = await fetch(ruta, { headers: { "content-type": "application/json", ...(window.codestudioNativo ? { "X-Codestudio-Programa": "1" } : {}) }, ...op });
         let d = {}; try { d = await r.json(); } catch (_) {}
         if (!r.ok) throw Object.assign(new Error(d.error || String(r.status)), { status: r.status, error: d.error });
         return d;
@@ -15325,7 +15326,7 @@ json.dumps(_resultado)
 
       function htmlEntrarAdmin() {
         return `<div class="adm-entrar">
-          <h1>${t("Administração")}</h1>
+          <h1>${t(window.codestudioNativo ? "Publicações" : "Administração")}</h1>
           <p class="muted">${t("Área só do dono do site. A senha é conferida no servidor e nunca fica salva em texto.")}</p>
           ${adm.configurado ? "" : `<p class="adm-alerta">${t("O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py")}</p>`}
           <form id="admEntrarForm" novalidate>
@@ -15497,9 +15498,9 @@ json.dumps(_resultado)
         const navegar = destinos.map(([indice, paso]) => `<button class="btn small ghost" type="button" aria-controls="admPaso${indice}" data-paso="${indice}"${indice === 0 ? ' aria-current="location"' : ""}>${t(paso)}</button>`).join("");
         return `<div class="adm">
           <div class="adm-barra">
-            <nav class="adm-navegacion" aria-label="${t("Administração")}">${navegar}</nav>
+            <nav class="adm-navegacion" aria-label="${t(window.codestudioNativo ? "Publicações" : "Administração")}">${navegar}</nav>
             <div class="adm-fila"><button class="btn small" type="button" data-paso="buscar" aria-keyshortcuts="Control+k Meta+k">${t("Buscar projeto")}</button>
-              <button class="btn ghost small" type="button" id="admSalir">${t("Sair do admin")}</button></div>
+              ${window.codestudioNativo ? "" : `<button class="btn ghost small" type="button" id="admSalir">${t("Sair do admin")}</button>`}</div>
           </div>
           <header class="adm-cabeza">
             <div><h1>${t("Publicar no LinkedIn")}</h1>
@@ -15989,7 +15990,7 @@ json.dumps(_resultado)
         for (const [id, clave] of [["admVidTitulo", "adminVideoTitulo:" + adm.sel], ["admVidAutor", "adminVideoAutor"], ["admVidPie", "adminVideoPie"]]) {
           const c = $("#" + id); if (c) c.oninput = () => guardarTextoVideo(clave, c.value.trim());
         }
-        $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = !window.codestudioNativo && location.hash !== "#admin"; mostrarAdmin(); };
+        if ($("#admSalir")) $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = !window.codestudioNativo && location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
         const listaEl = $("#admLista");
         if (adm.listaScroll) listaEl.scrollTop = adm.listaScroll;   // la lista se redibuja sin perder por dónde ibas
@@ -16318,6 +16319,8 @@ json.dumps(_resultado)
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
+      // en el programa de Linux la pestaña Admin se llama «Publicações»
+      if (window.codestudioNativo) { const r = $("#navAdmin [data-i18n]"); if (r) { r.dataset.i18n = "Publicações"; r.textContent = t("Publicações"); } }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
       iniciarCuenta();
