@@ -4818,7 +4818,10 @@ json.dumps(_resultado)
         try { sessionStorage.setItem(CLAVE_LUGAR, JSON.stringify(lugar)); } catch (_) {}
       }
       function lugarGuardado() { try { return JSON.parse(sessionStorage.getItem(CLAVE_LUGAR) || "null") || {}; } catch (_) { return {}; } }
+      // En el programa de Linux, al abrirlo se empieza siempre en Inicio; solo al recargar (F5) se vuelve a la última pantalla
+      const programaRecienAbierto = !!window.codestudioNativo && performance.getEntriesByType("navigation")[0]?.type !== "reload";
       function volverAlLugar(conCuenta, l = lugarGuardado()) {   // sin cuenta solo las pantallas abiertas; los ejercicios esperan a saber quién eres
+        if (programaRecienAbierto) return false;
         const vistas = ["inicio", "problemas", "simulacro", "quiz", "ejercicios", "editor", "soft", "progreso", "cuenta"];
         if (!vistas.includes(l.vista) || l.vista === "inicio") return false;
         if (l.vista === "ejercicios" || l.vista === "cuenta") {   // necesitan la cuenta
@@ -15349,7 +15352,7 @@ json.dumps(_resultado)
         pedidoInstalar = null;
       };
       if (!volverAlLugar(false)) {
-        if (window.codestudioNativo && !lugarGuardado().vista && location.hash !== "#admin" && leerAjusteIde(CLAVE_ESPACIO_PC, null)?.id) cambiarVista("editor");
+        if (window.codestudioNativo && !programaRecienAbierto && !lugarGuardado().vista && location.hash !== "#admin" && leerAjusteIde(CLAVE_ESPACIO_PC, null)?.id) cambiarVista("editor");
         else { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       }
       // ---- Administración: solo el dueño del sitio (usuario y contraseña propios, comprobados en el servidor) ----

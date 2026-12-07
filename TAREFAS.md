@@ -18,6 +18,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] No programa: ao abrir, sempre começa no Início (só o F5 mantém a tela atual; a pasta do PC continua guardada para o Editor) — Claude — testado no programa e publicado em 07/12/2026 (versão 571de8a8).
 - [x] No programa: o agente Claude roda comandos no terminal da pasta do projeto, pedindo licença em cada um (gancho PreToolUse → /pc/claude/permiso-interno; Permitir / Negar / Permitir tudo neste pedido; saída de cada comando no painel) — Claude — testado no programa e publicado em 07/12/2026 (versão febe9acc).
 - [x] No programa: narração com a voz do usuário no vídeo automático de Publicações (scripts/voz_local.mjs + narrar_voz.py com Chatterbox no PC; as legendas viram fala no seu segundo; gravação da amostra de 25 s pelo próprio programa) — Claude — publicado em 07/12/2026; falta o usuário gravar a amostra e testar com a voz dele.
 - [x] No programa: a aba Admin virou "Publicações" e abre sem a senha de admin quando a conta do dono está logada (cabeçalho X-Codestudio-Programa + ADMIN_EMAIL no Worker); a web continua pedindo a senha — Claude — testado no programa e publicado em 07/12/2026 (versão fb67ef11).
