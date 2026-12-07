@@ -245,10 +245,14 @@
     .ide-puente-fila { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     .ide-puente-ruta { flex:1 1 180px; overflow-wrap:anywhere; }
     .ide-puente-terminal:not([hidden]) { display:flex; flex-direction:column; gap:6px; min-height:0; flex:1; }
-    .ide-puente-terminal form:not([hidden]) { display:flex; gap:6px; }
-    .ide-puente-terminal input { flex:1; min-width:0; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); font:12px var(--mono); }
-    .ide-puente-terminal input:focus-visible { outline:2px solid var(--primary); }
-    .ide-puente-terminal pre { margin:0; min-height:72px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .ide-terminal-pc-barra { flex-wrap:wrap; border-bottom:1px solid var(--line); }
+    #idePestanasTerminalPc { display:flex; min-width:0; overflow-x:auto; }
+    #idePestanasTerminalPc .ide-pestana { flex:none; }
+    #ideConsolasPc { position:relative; height:max(100px, calc(var(--alto-salida, 240px) - 48px)); background:var(--terminal); }
+    .ide-consola-pc { position:absolute; inset:0; padding:4px 8px; overflow:hidden; }
+    .ide-consola-pc .xterm { height:100%; }
+    .ide-terminal-pc-barra .ide-puente-ruta { flex:1 1 80px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+    .ide-conflicto-pc { color:var(--yellow); white-space:nowrap; }
     #ide.ver-puente .ide-panel > :is(#ideSalida, #ideEntrada, #ideNav, #ideMarcoPrevia),
     #ide.ver-puente .ide-panel-barra > .muted { display:none !important; }
     #ide.ver-puente .ide-panel-barra { flex-wrap:wrap; }
@@ -5660,6 +5664,7 @@ json.dumps(_resultado)
         const nombre = dir ? dir.name : sinDisco.nombre;
         const e = { id: "local:" + nombre, titulo: nombre, local: true, archivos,
           archivo_principal: (archivos.find(a => /^(app|main|index)\.(py|html)$/i.test(a.ruta)) || archivos.find(a => !a.binario && !a.ruta.endsWith(".gitkeep")) || {}).ruta || "" };
+        if (espacioLocal?.e.pc) liberarEspacioPcIde(espacioLocal.est);
         estadosIde.delete(e.id);
         espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos, ignoradas: ignoradas || [] };
         if (dir && !sinDisco) guardarEspacioReciente(dir);
@@ -5673,9 +5678,10 @@ json.dumps(_resultado)
         if (espacioLocal) {
           dibujarIde(caja, espacioLocal.e);
           espacioLocal.est = ide;
+          if (ide.pc) vigilarEspacioPcIde(ide);
           if (espacioLocal.primeraVez) {   // el editor ocupa toda la pantalla y las carpetas empiezan cerradas, como en el VS Code
             espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); ajustarAlturasIde();
-            setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
+            if (!ide.pc) setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
           return;
         }
@@ -5685,6 +5691,7 @@ json.dumps(_resultado)
               <p>${t("No Brave: abra brave://flags/#file-system-access-api, mude para Enabled e clique em Relaunch. No Chrome e no Edge já funciona.")}</p>
               <p class="muted">${t("Enquanto isso, você pode abrir uma cópia da pasta: as mudanças não voltam para o disco, mas dá para baixar o .zip.")}</p></div>`}
             <div class="espacios-acciones">
+              ${puenteDisponibleIde() ? `<button class="btn primary" id="espacioAbrirPc">${ico("carpeta")}${t("Abrir pasta do PC…")}</button>` : ""}
               ${PUEDE_DISCO ? `<button class="btn primary" id="espacioAbrir">${ico("carpeta")}${t("Abrir pasta do computador")}</button>` : `<button class="btn primary" id="espacioCopia">${ico("carpeta")}${t("Abrir uma cópia da pasta")}</button><input type="file" id="espacioCopiaInput" webkitdirectory multiple hidden>`}
               <button class="btn ghost" id="espacioProyectos">${t("Abrir um projeto da conta")}</button>
             </div>
@@ -5712,20 +5719,34 @@ json.dumps(_resultado)
             abrirEspacioLocal(null, { archivos, fechas: new Map(), omitidos: { limite: 0, grandes: files.length - archivos.length, error: 0, rutas: [], total: files.length - archivos.length }, ignoradas: [], nombre });
           };
         }
+        const abrirPc = $("#espacioAbrirPc");
+        if (abrirPc) abrirPc.onclick = abrirCarpetasPcIde;
         pintarEspaciosRecientes();
       }
       async function pintarEspaciosRecientes() {
         const caja = $("#espaciosLista"); if (!caja) return;
         const lista = PUEDE_DISCO ? await espaciosRecientes() : [];
         if (!$("#espaciosLista")) return;
-        if (!lista.length) { caja.innerHTML = `<p class="muted">${t("Nenhuma pasta aberta ainda.")}</p>`; return; }
+        const recientePc = puenteDisponibleIde() && leerAjusteIde(CLAVE_ESPACIO_PC, null);
+        const reabrir = () => {
+          if (!recientePc?.id) return;
+          const boton = botonFaseIde(t("Reabrir pasta do PC: {nome}", { nome: recientePc.nombre }), () => abrirEspacioPcIde(recientePc));
+          boton.title = recientePc.ruta; caja.prepend(boton);
+        };
+        if (!lista.length) {
+          caja.replaceChildren();
+          reabrir();
+          if (!caja.childElementCount) caja.append(textoFaseIde("p", t("Nenhuma pasta aberta ainda."), "muted"));
+          return;
+        }
         caja.innerHTML = lista.map((x, i) => `<div class="espacio-fila"><button class="espacio-abrir" data-espacio="${i}">${ico("carpeta")} <strong>${escaparHtml(x.nombre)}</strong> <span class="muted">${new Date(x.abierto).toLocaleString()}</span></button><button class="ide-mini" data-espacio-quitar="${i}" title="${t("Tirar da lista")}" aria-label="${t("Tirar da lista")}">×</button></div>`).join("");
         caja.querySelectorAll("[data-espacio]").forEach(b => b.onclick = () => abrirEspacioLocal(lista[+b.dataset.espacio].dir));
+        reabrir();
         caja.querySelectorAll("[data-espacio-quitar]").forEach(b => b.onclick = async () => { await olvidarEspacio(lista[+b.dataset.espacioQuitar].clave); pintarEspaciosRecientes(); });
       }
       function cerrarEspacioLocal() {
         const est = espacioLocal && espacioLocal.est;
-        const cerrar = () => { if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
+        const cerrar = () => { liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
         if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
         else cerrar();
       }
@@ -5803,7 +5824,7 @@ json.dumps(_resultado)
 
       // todas las carpetas del proyecto ("a/b/c.py" -> "a" y "a/b")
       function carpetasIde(est) {
-        const c = new Set();
+        const c = new Set(est.pc?.carpetas);
         for (const a of est.archivos) { const p = a.ruta.split("/"); for (let i = 1; i < p.length; i++) c.add(p.slice(0, i).join("/")); }
         return c;
       }
@@ -5814,6 +5835,7 @@ json.dumps(_resultado)
         const visibles = archivos.filter(a => !a.ruta.endsWith(".gitkeep"));   // el .gitkeep solo guarda carpetas vacías: no se abre
         const primero = (visibles.find(a => a.ruta === e.archivo_principal) || visibles.find(a => !a.binario) || visibles[0] || {}).ruta;
         ide = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
+        if (e.pc) ide.pc = { carpetas: new Set(), conflictos: new Set() };
         estadosIde.set(e.id, ide);
       }
       function docDe(ruta) {
@@ -5821,7 +5843,7 @@ json.dumps(_resultado)
         if (!est.docs.has(ruta)) {
           const a = est.archivos.find(x => x.ruta === ruta);
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
-          d.on("change", () => { if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
+          d.on("change", () => { if (est.pc?.recargando) return; if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
           est.docs.set(ruta, d);
           if (a && PYTHON_IDE(a)) cargarPuntosIde(est, ruta, d);
         }
@@ -5836,8 +5858,12 @@ json.dumps(_resultado)
         abrirIde(e);
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             <div class="ide-barra">
-              ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar a pasta e voltar às pastas recentes")}">${ico("carpeta")}${escaparHtml(e.titulo)}</button>` : ""}
+              ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar a pasta e voltar às pastas recentes")}">${ico("carpeta")}${e.pc ? "" : escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${ico("ejecutar")}${t("Executar")}</button>
+              <details class="ide-menu" id="ideEjecutarPcMenu"${puenteDisponibleIde() ? "" : " hidden"}>
+                <summary class="btn small ghost" aria-label="${t("Opções de execução")}">▾</summary>
+                <div class="ide-menu-lista"><button class="btn small ghost" id="ideEjecutarPc">${t("Executar no PC")}</button></div>
+              </details>
               <button class="btn small" id="ideDepurar" title="Ctrl+F5">${ico("depurar")}${t("Depurar")}</button>
               <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
@@ -5847,7 +5873,13 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
               <button class="btn small ghost" id="ideNuevaCarpeta">${t("+ Pasta")}</button>
               <button class="btn small ghost" id="ideSubir" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${ico("archivo")}${t("Abrir arquivos")}</button><input type="file" id="ideSubirInput" multiple hidden>
-              <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${ico("carpeta")}${t("Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
+              <details class="ide-menu">
+                <summary class="btn small ghost">${ico("carpeta")}${t("Abrir pasta")} ▾</summary>
+                <div class="ide-menu-lista">
+                  <button class="btn small ghost" id="ideAbrirCarpetaPc"${puenteDisponibleIde() ? "" : " hidden"}>${t("Abrir pasta do PC…")}</button>
+                  <button class="btn small ghost" id="ideSubirCarpeta" title="${t("Também dá para arrastar arquivos e pastas para cá")}">${ico("carpeta")}${t("Abrir pasta")}</button><input type="file" id="ideSubirCarpetaInput" webkitdirectory multiple hidden>
+                </div>
+              </details>
               <button class="btn small ghost" id="ideZip">${ico("descargar")}${t("Baixar projeto (.zip)")}</button>
               <div class="ide-menu" id="ideMenuAsistente">
                 <button class="btn small ghost" id="ideMenuAsistenteBtn" aria-haspopup="menu" aria-expanded="false"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code ▾</button>
@@ -5937,20 +5969,13 @@ json.dumps(_resultado)
               <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>`}
               <pre class="saida ide-salida" id="ideSalida">${t("Pressione Executar (F5) para rodar o arquivo aberto.")}</pre>
               <div class="ide-puente-terminal" id="ideTerminalPc" role="tabpanel" aria-labelledby="idePestanaPc" hidden>
-                <div class="ide-puente-fila">
+                <div class="ide-puente-fila ide-terminal-pc-barra">
+                  <div id="idePestanasTerminalPc" role="group" aria-label="${t("Terminais do PC")}"></div>
+                  <button class="ide-mini" id="ideNuevoTerminalPc" title="${t("Novo terminal")}" aria-label="${t("Novo terminal")}">+</button>
                   <span class="muted ide-puente-ruta" id="ideRutaPc"></span>
                   <button class="btn small ghost" id="ideCarpetaPc">${t("Conectar ao PC")}</button>
                 </div>
-                <pre class="saida ide-salida" id="ideSalidaPc" role="log" tabindex="0"></pre>
-                <form id="ideComandoPc">
-                  <input aria-label="${t("Comando no PC")}" placeholder="${t("Comando no PC")}" autocomplete="off" spellcheck="false">
-                  <button class="btn small" type="submit">${t("Executar")}</button>
-                  <button class="btn small ghost" type="button" id="idePararPc" hidden>${t("Parar")}</button>
-                </form>
-                <form id="ideEntradaPc" hidden>
-                  <input aria-label="${t("Entrada do processo")}" placeholder="${t("Entrada do processo")}" autocomplete="off" spellcheck="false">
-                  <button class="btn small" type="submit">${t("Enviar")}</button>
-                </form>
+                <div id="ideConsolasPc"></div>
               </div>
               <div class="ide-fase-panel" id="ideDepuracion" role="tabpanel" aria-labelledby="idePestanaDepuracion" hidden></div>
               <div class="ide-fase-panel" id="idePruebas" role="tabpanel" aria-labelledby="idePestanaPruebas" hidden></div>
@@ -6006,11 +6031,15 @@ json.dumps(_resultado)
         $("#ideRecolher").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); };   // dentro del <summary>: no cierra la lista
         $("#ideExpandir").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(); pintarArbolIde(); };
         $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); borrarTodoIde(); };   // dentro del <summary>: no cierra la lista
-        if ($("#ideEspacios")) $("#ideEspacios").onclick = cerrarEspacioLocal;
+        if ($("#ideEspacios")) {
+          $("#ideEspacios").onclick = cerrarEspacioLocal;
+          if (e.pc) $("#ideEspacios").append(document.createTextNode(e.titulo));
+        }
+        $("#ideBorrarTodo").hidden = !!e.pc;
         conectarMenuAsistenteIde(); conectarAnchoLateralIde();
         $("#ideSubir").onclick = () => $("#ideSubirInput").click();
         $("#ideSubirInput").onchange = ev => subirArchivosIde(ev.target.files);
-        $("#ideSubirCarpeta").onclick = () => $("#ideSubirCarpetaInput").click();
+        $("#ideSubirCarpeta").onclick = evento => { evento.currentTarget.closest("details").open = false; $("#ideSubirCarpetaInput").click(); };
         $("#ideSubirCarpetaInput").onchange = ev => subirCarpetaIde(ev.target);
         $("#ideZip").onclick = descargarZipIde;
         conectarSimbolosIde(ide.cm);
@@ -6034,7 +6063,7 @@ json.dumps(_resultado)
         $("#ideTelaApp").onclick = () => alternarTelaAppIde();
         conectarFaseIde();
         $("#ide").addEventListener("keydown", evento => {
-          if (evento.target.closest("dialog")) return;
+          if (evento.target.closest("dialog, #ideConsolasPc")) return;
           if (atajoDepuracionIde(evento)) {
             evento.preventDefault(); evento.stopPropagation();
             return;
@@ -6081,10 +6110,12 @@ json.dumps(_resultado)
         const el = $("#ideArbol"); if (!el) return;
         ide.cerradas = ide.cerradas || new Set();
         const filtrando = !!(ide.filtro && ide.filtro.trim());
-        const arbol = {};
+        if (ide.pc) pintarArbolPcIde(el, filtrando);
+        else {
+        const arbol = Object.create(null);
         for (const a of archivosFiltradosIde()) {
           const partes = a.ruta.split("/"); let nodo = arbol;
-          partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || {}; nodo = nodo[p + "/"]; });
+          partes.slice(0, -1).forEach(p => { nodo[p + "/"] = nodo[p + "/"] || Object.create(null); nodo = nodo[p + "/"]; });
           if (partes[partes.length - 1] === ".gitkeep") continue;   // solo mantiene la carpeta vacía: no se muestra
           nodo[partes[partes.length - 1]] = a.ruta;
         }
@@ -6099,6 +6130,7 @@ json.dumps(_resultado)
             <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
         }).join("");
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
+        }
         el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = ev => {
           const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
           // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
@@ -6120,7 +6152,8 @@ json.dumps(_resultado)
       }
       function pintarPestanasIde() {
         const el = $("#idePestanas"); if (!el) return;
-        el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
+        if (ide.pc) pintarPestanasPcIde(el);
+        else el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
             <button class="ide-pestana-nombre" data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(r.split("/").pop())}${ide.sucios.has(r) ? " ●" : ""}</button>
             <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">×</button></div>`).join("");
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
@@ -6205,10 +6238,24 @@ json.dumps(_resultado)
           }
         };
       }
-      function mostrarArchivoIde() {
+      function mostrarArchivoIde(enfocar = true) {
         cancelarFantasma();
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
+        if (ide.pc && a?.pendientePc && !ide.sucios.has(a.ruta)) {
+          if (enfocar) a.enfocarPc = true;
+          editor.hidden = true; vista.hidden = false;
+          const grande = !a.binario && a.tamano > LIMITE_TEXTO_PC;
+          const aviso = textoFaseIde("p", grande ? t("Este arquivo de texto passa de 2 MB.") : a.errorPc || t("Carregando…"), "muted");
+          vista.replaceChildren(aviso);
+          if (!grande && !a.errorPc) leerArchivoPcIde(ide, a);
+          if (a.errorPc) vista.append(botonFaseIde(t("Tentar novamente"), () => { a.errorPc = ""; mostrarArchivoIde(false); }));
+          pintarDivisionIde(); return;
+        }
+        if (ide.pc && a?.binario) {
+          editor.hidden = true; vista.hidden = false;
+          mostrarBinarioPcIde(vista, a); pintarRodapeIde(); pintarDivisionIde(); return;
+        }
         if (!a || a.binario) {
           editor.hidden = true; vista.hidden = false;
           if (!a) vista.innerHTML = `<p class="muted">${t("Abra um arquivo na lista à esquerda.")}</p>`;
@@ -6226,11 +6273,12 @@ json.dumps(_resultado)
         editor.hidden = false; vista.hidden = true;
         ide.cm.swapDoc(docDe(a.ruta)); alCambiarDocIde(); pintarDivisionIde();
         pintarPuntosIde(ide.cm, ide.cm.getDoc());
-        setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); ide.cm.focus(); } }, 0);
+        setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); if (enfocar) ide.cm.focus(); } }, 0);
       }
 
       async function guardarIde() {
         const est = ide; if (!est || est.guardando) return;
+        if (est.pc) return guardarEspacioPcIde(est);
         if (est.ej.local) return guardarLocalIde(est);   // carpeta del computador: se graba en el disco
         sincronizarDocs(est);
         // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
@@ -6288,9 +6336,14 @@ json.dumps(_resultado)
         });
       }
       async function nuevoArchivoIde(carpeta = "") {
+        const est = ide;
         if (typeof carpeta !== "string") carpeta = "";   // el botón "+ Arquivo" pasa el evento del clic
         const ruta = ((await pedirTextoIde(t("Nome do novo arquivo (pode usar pasta/arquivo.py):"), (carpeta ? carpeta + "/" : "") + "nuevo.py")) || "").trim();
-        if (!ruta) return;
+        if (!ruta || ide !== est) return;
+        if (est.pc) {
+          if (rutaValida(ruta)) return cambiarDiscoPcIde(est, "crear", { ruta });
+          estadoIde(t("Nome inválido ou já existe.")); return;
+        }
         if (!rutaValida(ruta) || ide.archivos.some(a => a.ruta === ruta)) { estadoIde(t("Nome inválido ou já existe.")); return; }
         ide.archivos.push({ ruta, lenguaje: LENGUAJE_POR_EXT[ext(ruta)] || "texto", contenido: "" });
         if (carpeta) ide.cerradas && ide.cerradas.delete(carpeta);
@@ -6352,6 +6405,7 @@ json.dumps(_resultado)
         const nombre = ((await pedirTextoIde(t("Nome da nova pasta (pode usar pasta/subpasta):"), (dentro ? dentro + "/" : "") + "nueva-carpeta")) || "").trim().replace(/\/+$/, "");
         if (!nombre || ide !== est) return;
         if (!rutaValida(nombre + "/.gitkeep") || est.archivos.some(a => a.ruta === nombre || a.ruta.startsWith(nombre + "/"))) { estadoIde(t("Nome inválido ou já existe.")); return; }
+        if (est.pc) return cambiarDiscoPcIde(est, "crear", { ruta: nombre, carpeta: true });
         est.archivos.push({ ruta: nombre + "/.gitkeep", lenguaje: "texto", contenido: "" });
         est.sucios.add(nombre + "/.gitkeep");
         if (est.cerradas) nombre.split("/").forEach((_, i, ps) => est.cerradas.delete(ps.slice(0, i + 1).join("/")));   // abre el camino hasta ella
@@ -6380,8 +6434,13 @@ json.dumps(_resultado)
       }
       async function renombrarArchivoIde(ruta) {
         if (!ruta) return;
+        const est = ide;
         const nueva = ((await pedirTextoIde(t("Novo nome:"), ruta)) || "").trim();
-        if (!nueva || nueva === ruta) return;
+        if (!nueva || nueva === ruta || ide !== est) return;
+        if (est.pc) {
+          if (rutaValida(nueva)) return cambiarDiscoPcIde(est, "renombrar", { de: ruta, a: nueva });
+          estadoIde(t("Nome inválido ou já existe.")); return;
+        }
         if (!cambiarRutaIde(ruta, nueva)) estadoIde(t("Nome inválido ou já existe."));
       }
       // mueve todos los archivos de "vieja/" a "nueva/"; nada cambia si alguno choca con un archivo que ya existe
@@ -6399,11 +6458,21 @@ json.dumps(_resultado)
         return true;
       }
       async function renombrarCarpetaIde(carpeta) {
+        const est = ide;
         const nueva = ((await pedirTextoIde(t("Novo nome da pasta:"), carpeta)) || "").trim().replace(/\/+$/, "");
-        if (!nueva || nueva === carpeta) return;
+        if (!nueva || nueva === carpeta || ide !== est) return;
+        if (est.pc) {
+          if (rutaValida(nueva) && !bajoRutaPc(nueva, carpeta)) return cambiarDiscoPcIde(est, "renombrar", { de: carpeta, a: nueva });
+          estadoIde(t("Nome inválido ou já existe.")); return;
+        }
         if (nueva.startsWith(carpeta + "/") || !cambiarCarpetaIde(carpeta, nueva)) estadoIde(t("Nome inválido ou já existe."));
       }
-      function moverAIde(origen, carpeta) {   // origen: "ruta/archivo.py" o "carpeta/" (termina en /)
+      function moverAIde(origen, carpeta) {
+        if (ide.pc) {
+          const de = origen.replace(/\/$/, ""), a = (carpeta ? carpeta + "/" : "") + de.split("/").at(-1);
+          if (rutaValida(a) && !bajoRutaPc(a, de)) cambiarDiscoPcIde(ide, "renombrar", { de, a });
+          return;
+        }   // origen: "ruta/archivo.py" o "carpeta/" (termina en /)
         if (origen.endsWith("/")) {
           const vieja = origen.slice(0, -1), nueva = (carpeta ? carpeta + "/" : "") + vieja.split("/").pop();
           if (nueva === vieja || carpeta === vieja || carpeta.startsWith(vieja + "/")) return;
@@ -6426,6 +6495,7 @@ json.dumps(_resultado)
       }
       function borrarArchivoIde(ruta) {
         const est = ide;
+        if (est.pc) return borrarRutaPcIde(est, ruta, false);
         confirm(t("Apagar arquivo?"), t("\"{nome}\" será removido deste projeto quando você salvar.", { nome: ruta }), () => {
           quitarArchivoIde(est, ruta);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
@@ -6444,7 +6514,9 @@ json.dumps(_resultado)
         });
       }
       function borrarCarpetaIde(carpeta) {
-        const est = ide, rutas = est.archivos.filter(a => a.ruta.startsWith(carpeta + "/")).map(a => a.ruta);
+        const est = ide;
+        if (est.pc) return borrarRutaPcIde(est, carpeta, true);
+        const rutas = est.archivos.filter(a => a.ruta.startsWith(carpeta + "/")).map(a => a.ruta);
         confirm(t("Apagar pasta?"), t("A pasta \"{nome}\" e os seus {n} arquivo(s) serão removidos deste projeto quando você salvar.", { nome: carpeta, n: rutas.length }), () => {
           for (const r of rutas) quitarArchivoIde(est, r);
           if (ide === est) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
@@ -6452,14 +6524,16 @@ json.dumps(_resultado)
       }
       // lista: File del botón "Enviar arquivo" o { archivo, ruta } al arrastrar carpetas; carpeta: destino dentro del proyecto
       async function subirArchivosIde(lista, carpeta = "") {
-        const est = ide; let agregados = 0, primero = null, aviso = "";
+        const est = ide;
+        let agregados = 0, primero = null, aviso = "";
         for (const x of [...lista]) {
           const { archivo: f, ruta: relativa } = x instanceof File ? { archivo: x, ruta: x.name } : x;
           if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(relativa)) continue;
           const mime = MIME_POR_EXT[ext(relativa)] || f.type || "";
-          const comoMedio = !est.ej.local && /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime));   // vídeos, audios y fotos grandes van aparte
+          const comoMedio = !est.pc && (!est.ej.local && /^(video|audio)\//.test(mime) || (f.size > 400_000 && /^image\//.test(mime)));   // vídeos, audios y fotos grandes van aparte
           if (comoMedio && !MIME_MEDIO.test(mime)) { aviso = t("\"{nome}\": esse formato não é aceito (use mp4, webm, mp3, png, jpg, gif ou webp).", { nome: relativa }); continue; }
           if (comoMedio && f.size > MAX_MEDIO) { aviso = t("\"{nome}\" passa de 150 MB e não foi enviado.", { nome: relativa }); continue; }
+          if (est.pc && f.size > LIMITE_TEXTO_PC) { aviso = t("O arquivo passa de 2 MB."); continue; }
           if (!comoMedio && f.size > (est.ej.local ? MAX_BINARIO_LOCAL : MAX_PROYECTO)) { aviso = t("\"{nome}\" passa de 150 MB e não foi enviado.", { nome: relativa }); continue; }
           const base = (carpeta ? carpeta + "/" : "") + relativa;
           if (!rutaValida(base)) { aviso = t("Nome inválido ou já existe."); continue; }
@@ -6573,6 +6647,9 @@ json.dumps(_resultado)
         return errorApi(e);
       }
       async function descargarZipIde() {
+        const est = ide;
+        if (est.pc) await cargarTextosPcIde(est);
+        if (ide !== est) return;
         sincronizarDocs();
         try {
           if (!window.JSZip) await new Promise((ok, falla) => {
@@ -6581,14 +6658,20 @@ json.dumps(_resultado)
             s.crossOrigin = "anonymous"; s.referrerPolicy = "no-referrer"; s.onload = ok; s.onerror = falla; document.head.appendChild(s);
           });
           const zip = new JSZip();
-          for (const a of ide.archivos) {
+          for (const a of est.archivos) {
             if (!rutaValida(a.ruta)) continue;   // nada de "../" al extraer
+            if (est.pc && a.pendientePc) {
+              const lectura = await discoPcIde(est, "leer", { ruta: a.ruta });
+              const binario = typeof lectura.b64 === "string";
+              zip.file(a.ruta, binario ? lectura.b64 : lectura.texto, binario ? { base64: true } : {});
+              continue;
+            }
             if (a.medio) { const r = await fetch(urlMedio(a)); if (!r.ok) throw new Error("medio"); zip.file(a.ruta, await r.blob()); continue; }
             zip.file(a.ruta, a.contenido, a.binario ? { base64: true } : {});
           }
           const blob = await zip.generateAsync({ type: "blob" });
           const enlace = document.createElement("a"); enlace.href = URL.createObjectURL(blob);
-          enlace.download = (ide.ej.slug || ide.ej.titulo || "proyecto").replace(/[^\w.-]+/g, "-") + ".zip";
+          enlace.download = (est.ej.slug || est.ej.titulo || "proyecto").replace(/[^\w.-]+/g, "-") + ".zip";
           document.body.appendChild(enlace); enlace.click(); enlace.remove(); setTimeout(() => URL.revokeObjectURL(enlace.href), 3000);
         } catch (_) { estadoIde(t("Não foi possível gerar o .zip (sem conexão?).")); }
       }
@@ -6600,6 +6683,13 @@ json.dumps(_resultado)
         const est = ide, perfil = perfilActivoIde(est);
         const rutaEjecutar = perfil?.ruta || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
+        if (est.pc) {
+          await cargarTextosPcIde(est);
+          if (!espacioPcVisible(est) || est.ejecutando) return;
+          if (est.archivos.find(a => a.ruta === rutaEjecutar)?.pendientePc) {
+            estadoIde(t("Não foi possível carregar o arquivo para executar no navegador.")); return;
+          }
+        }
         sincronizarDocs(est);
         const a = est.archivos.find(x => x.ruta === rutaEjecutar), salida = $("#ideSalida"), previa = $("#idePrevia");
         if (!a || a.binario) {
@@ -6609,7 +6699,7 @@ json.dumps(_resultado)
         est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
         try {
-          const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.archivos };
+          const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.pc ? est.archivos.filter(a => !a.pendientePc) : est.archivos };
           mostrarNavegadorIde(false); salida.hidden = false; ajustarAlturasIde();
           if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (depuracion?.detenida) return;
@@ -7337,7 +7427,8 @@ json.dumps(_resultado)
           }, 0);
           return;
         }
-        ide.cm2.setOption("readOnly", false);
+        ide.cm2.setOption("readOnly", !!a.pendientePc);
+        if (a.pendientePc && !a.errorPc && a.tamano <= LIMITE_TEXTO_PC) leerArchivoPcIde(ide, a);
         const origen = docDe(ide.derecha);
         if (ide.origen2 !== origen) {   // otro archivo, o el original se volvió a crear (renombrar/mover)
           soltarDerechaIde();
@@ -7347,7 +7438,13 @@ json.dumps(_resultado)
           if (ide.cm2.state.lint) ide.cm2.performLint();
         }
         const sel = $("#ideArchivo2");
-        sel.innerHTML = ide.archivos.filter(x => !x.binario).map(x => `<option value="${escaparHtml(x.ruta)}"${x.ruta === ide.derecha ? " selected" : ""}>${escaparHtml(x.ruta)}</option>`).join("");
+        if (ide.pc) {
+          const opciones = document.createDocumentFragment();
+          for (const archivo of ide.archivos) {
+            if (!archivo.binario) opciones.append(new Option(archivo.ruta, archivo.ruta, false, archivo.ruta === ide.derecha));
+          }
+          sel.replaceChildren(opciones);
+        } else sel.innerHTML = ide.archivos.filter(x => !x.binario).map(x => `<option value="${escaparHtml(x.ruta)}"${x.ruta === ide.derecha ? " selected" : ""}>${escaparHtml(x.ruta)}</option>`).join("");
         setTimeout(() => { if (ide && ide.cm2) ide.cm2.refresh(); }, 0);
       }
       function alternarDivisionIde(ruta) {
@@ -7385,7 +7482,7 @@ json.dumps(_resultado)
           do {
             est.reanalizar = false;
             for (const a of [...est.archivos]) {
-              if (a.binario || !ANALIZABLES_IDE.has(ext(a.ruta))) continue;
+              if (a.binario || a.pendientePc || !ANALIZABLES_IDE.has(ext(a.ruta))) continue;
               if (ide === est && (a.ruta === est.activo || a.ruta === est.derecha)) continue;   // los abiertos ya los revisa el editor mientras escribes
               const texto = textoDe(a);
               if (texto.length > 300000) { est.problemas.delete(a.ruta); est.textoAnalizado.delete(a.ruta); continue; }
@@ -7413,8 +7510,12 @@ json.dumps(_resultado)
         cuenta.className = "ide-problemas-cuenta" + (errores ? " con-errores" : avisos ? " con-avisos" : "");
         if (!$("#ide").classList.contains("ver-problemas")) return;
         const grupos = [...(ide.problemas || new Map())].filter(([r, l]) => l.length && ide.archivos.some(a => a.ruta === r)).sort((a, b) => a[0].localeCompare(b[0]));
-        if (!grupos.length) { caja.innerHTML = `<p class="muted ide-problemas-vacio">${ide.analizando ? t("Analisando o projeto…") : t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)")}</p>`; return; }
+        if (!grupos.length) {
+          caja.replaceChildren(textoFaseIde("p", ide.analizando ? t("Analisando o projeto…") : t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)"), "muted ide-problemas-vacio"));
+          return;
+        }
         ide.gruposCerrados = ide.gruposCerrados || new Set();
+        if (ide.pc) { pintarProblemasPcIde(caja, grupos); return; }
         const lista = [];
         caja.innerHTML = grupos.map(([ruta, l]) => {
           const ordenados = l.slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from));
@@ -7450,7 +7551,7 @@ json.dumps(_resultado)
         ajustarAlturasIde();
       }
 
-      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button>${puenteDisponibleIde() ? `<button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false">${t("Terminal do PC")}</button>` : ""}<button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
+      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
 
       // ---- Buscar en mis ejercicios: encuentra código en todos tus ejercicios guardados, lo abre a la derecha (solo lectura) y lo copia al proyecto ----
       const ejerciciosCache = new Map();   // id -> { actualizado, ej }
@@ -8138,7 +8239,7 @@ json.dumps(_resultado)
         cabecera.append(encabezado, cerrar); dialogo.append(cabecera);
         dialogo.onkeydown = evento => evento.stopPropagation();
         dialogo.addEventListener("close", () => dialogo.remove());
-        (document.fullscreenElement || $("#ide")).append(dialogo);
+        (document.fullscreenElement || $("#ide") || document.body).append(dialogo);
         return dialogo;
       }
       // --- Puntos de parada y sesión de depuración Python ---
@@ -8465,7 +8566,7 @@ json.dumps(_resultado)
           [t("Snippets"), "", gestionarFragmentosIde],
           ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
           [t("Conectar ao PC"), "", abrirPuenteIde],
-          ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")]] : []),
+          ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")], [t("Abrir pasta do PC…"), "", abrirCarpetasPcIde], [t("Executar no PC"), "", ejecutarArchivoPcIde]] : []),
           [t("Testes: rodar todos"), "", () => probarProyectoIde()],
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
           [t("Ir para definição"), "F12", () => buscarSimboloIde("definicion")],
@@ -8801,8 +8902,9 @@ json.dumps(_resultado)
         pintarPruebasIde();
         try {
           if (servidorIde) await detenerServidorIde();
+          if (est.pc) await cargarTextosPcIde(est);
           sincronizarDocs(est);
-          const archivos = est.archivos.filter(a => rutaValida(a.ruta)).map(a => ({ ...a }));
+          const archivos = est.archivos.filter(a => rutaValida(a.ruta) && !a.pendientePc).map(a => ({ ...a }));
           Object.assign(pruebas, await ejecutarEnPython("pruebas", { archivos, archivo: soloArchivo ? ruta : null }, "pyPruebasIde", null));
         } catch (error) {
           pruebas.error = error.message;
@@ -8851,7 +8953,7 @@ json.dumps(_resultado)
       }
 
       function archivosSimbolosIde(est) {
-        return est.archivos.filter(PYTHON_IDE).map(a => ({
+        return est.archivos.filter(a => !a.pendientePc && PYTHON_IDE(a)).map(a => ({
           ruta: a.ruta, contenido: (est.docs.get(a.ruta)?.getValue() ?? a.contenido).replace(/\r\n?/g, "\n")
         }));
       }
@@ -9128,15 +9230,19 @@ json.dumps(_resultado)
           if (!token) return;
           try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
+          if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
         }).catch(() => {});
       }
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
-      const vinculoPuenteIde = est => est.vinculoPuente || leerAjusteIde(claveVinculoPuenteIde(est), null);
-      let procesoPuenteIde = null;
+      const vinculoPuenteIde = est => est?.ej.pc || est?.vinculoPuente || (est && leerAjusteIde(claveVinculoPuenteIde(est), null));
 
       function mensajePuenteIde(error) {
         switch (error.message) {
           case "token": return t("Conecte-se ao PC novamente.");
+          case "papelera": return t("O disco não tem uma lixeira disponível.");
+          case "existe": case "ruta": return t("Nome inválido ou já existe.");
+          case "no_existe": return t("O arquivo não existe mais no disco.");
+          case "grande": return t("O arquivo excede o limite da ponte.");
           case "proyecto": return t("Vincule uma pasta do PC para continuar.");
           case "ocupado": return t("Já há uma operação em andamento no PC.");
           case "timeout": return t("O PC demorou demais para responder.");
@@ -9165,6 +9271,8 @@ json.dumps(_resultado)
           const codigo = resultado.error || (publico ? "conexion" : "operacion");
           if (codigo === "token" && tokenPuenteIde() === token) {
             localStorage.removeItem(CLAVE_TOKEN_PUENTE);
+            const pc = espacioLocal?.est?.pc;
+            if (pc) { pc.flujo?.close(); pc.flujo = null; }
             pintarTerminalPuenteIde();
           }
           throw new Error(codigo);
@@ -9193,6 +9301,12 @@ json.dumps(_resultado)
             if (tokenPuenteIde()) {
               await solicitarPuenteIde("/estado");
               pintarTerminalPuenteIde();
+              if (!est || est.pc) {
+                aviso.textContent = t("Conectado ao PC");
+                contenido.append(botonFaseIde(t("Abrir pasta do PC…"), () => { dialogo.close(); abrirCarpetasPcIde(); }));
+                if (est?.pc) vigilarEspacioPcIde(est);
+                return;
+              }
               const vinculo = vinculoPuenteIde(est);
               aviso.textContent = t("Conectado ao PC");
               const ruta = document.createElement("span");
@@ -9204,6 +9318,8 @@ json.dumps(_resultado)
                 try {
                   const nuevo = await solicitarPuenteIde("/vincular", { datos: { nombre: est.ej.titulo || String(est.ej.id) }, espera: 125000 });
                   if (!nuevo.id) throw new Error("operacion");
+                  cerrarTerminalesPcIde(est);
+                  if (est.terminalesPc) est.terminalesPc.serie = 0;
                   est.vinculoPuente = nuevo;
                   const guardado = guardarAjusteIde(claveVinculoPuenteIde(est), nuevo);
                   pintarTerminalPuenteIde();
@@ -9239,123 +9355,787 @@ json.dumps(_resultado)
         cargar();
       }
 
-      function pintarTerminalPuenteIde() {
-        if (!ide || !$("#ideTerminalPc")) return;
-        const proceso = procesoPuenteIde, propio = proceso?.est === ide, vinculo = vinculoPuenteIde(ide);
-        const conectado = !!tokenPuenteIde(), comando = $("#ideComandoPc"), salida = $("#ideSalidaPc");
-        $("#idePuente").title = conectado ? t("Conectado ao PC") : t("Conectar ao PC");
-        $("#ideRutaPc").textContent = conectado ? vinculo?.ruta || t("Nenhuma pasta vinculada") : t("PC desconectado");
-        $("#ideCarpetaPc").textContent = !conectado ? t("Conectar ao PC") : vinculo ? t("Trocar pasta") : t("Vincular pasta");
-        comando.querySelector("input").disabled = !conectado || !vinculo;
-        comando.querySelector('[type="submit"]').disabled = !!proceso || comando.querySelector("input").disabled;
-        $("#idePararPc").hidden = !propio || !proceso.id;
-        $("#ideEntradaPc").hidden = !propio || !proceso.id;
-        const texto = ide.salidaPuente || "";
-        if (salida.textContent !== texto) {
-          salida.textContent = texto;
-          salida.scrollTop = salida.scrollHeight;
+      // --- Espacio de trabajo en la carpeta vinculada ---
+      function pintarArbolPcIde(el, filtrando) {
+        const raiz = new Map(), terminos = terminosIde();
+        const carpetaPara = partes => {
+          let nivel = raiz;
+          for (const parte of partes) {
+            const clave = parte + "/";
+            if (!nivel.has(clave)) nivel.set(clave, new Map());
+            nivel = nivel.get(clave);
+          }
+          return nivel;
+        };
+        for (const carpeta of ide.pc.carpetas) {
+          if (terminos.every(termino => normalizarBusqueda(carpeta).includes(termino))) carpetaPara(carpeta.split("/"));
+        }
+        for (const a of archivosFiltradosIde()) {
+          const partes = a.ruta.split("/"), nombre = partes.pop();
+          const nodo = carpetaPara(partes);
+          if (nombre !== ".gitkeep") nodo.set(nombre, a.ruta);
+        }
+        const accion = (simbolo, titulo, dato, ruta) => {
+          const boton = textoFaseIde("button", simbolo, "ide-mini");
+          boton.type = "button"; boton.title = titulo; boton.setAttribute("aria-label", titulo);
+          boton.dataset[dato] = ruta;
+          return boton;
+        };
+        const dibujar = (nodo, destino, nivel, prefijo) => {
+          const entradas = [...nodo].sort(([a], [b]) => Number(b.endsWith("/")) - Number(a.endsWith("/")) || a.localeCompare(b));
+          for (const [clave, valor] of entradas) {
+            if (valor instanceof Map) {
+              const nombre = clave.slice(0, -1), ruta = prefijo + nombre;
+              const detalles = document.createElement("details"), resumen = document.createElement("summary");
+              detalles.style.setProperty("--n", nivel); detalles.dataset.carpeta = ruta;
+              detalles.open = filtrando || !ide.cerradas.has(ruta);
+              resumen.draggable = true; resumen.title = ruta;
+              const acciones = textoFaseIde("span", "", "ide-acciones");
+              acciones.append(
+                accion("+", t("Novo arquivo nesta pasta"), "carpNuevo", ruta),
+                accion("📁", t("Nova pasta dentro desta"), "carpSub", ruta),
+                accion("✎", t("Renomear pasta"), "carpRen", ruta),
+                accion("×", t("Apagar pasta"), "carpDel", ruta)
+              );
+              resumen.append(textoFaseIde("span", "", "ide-carpeta-icono"), textoFaseIde("span", nombre, "ide-carpeta-nombre"), acciones);
+              detalles.append(resumen); dibujar(valor, detalles, nivel + 1, ruta + "/"); destino.append(detalles);
+            } else {
+              const fila = textoFaseIde("div", "", "ide-fila"), abrir = textoFaseIde("button", clave, "ide-arch");
+              fila.style.setProperty("--n", nivel); fila.draggable = true; fila.dataset.ideMover = valor;
+              fila.classList.toggle("active", valor === ide.activo); fila.classList.toggle("lado", valor === ide.derecha);
+              abrir.type = "button"; abrir.dataset.ideArch = valor; abrir.title = valor;
+              const acciones = textoFaseIde("span", "", "ide-acciones");
+              acciones.append(accion("✎", t("Renomear arquivo"), "ideRen", valor), accion("×", t("Apagar arquivo"), "ideDel", valor));
+              if (ide.sucios.has(valor)) abrir.append(document.createTextNode(" ●"));
+              fila.append(abrir, acciones); destino.append(fila);
+            }
+          }
+        };
+        const fragmento = document.createDocumentFragment();
+        dibujar(raiz, fragmento, 0, "");
+        if (!fragmento.childElementCount) fragmento.append(textoFaseIde("p", filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo."), "muted"));
+        el.replaceChildren(fragmento);
+      }
+
+      function pintarPestanasPcIde(el) {
+        const est = ide, fragmento = document.createDocumentFragment();
+        for (const ruta of est.abiertos) {
+          const activa = ruta === est.activo;
+          const grupo = textoFaseIde("div", "", "ide-pestana" + (activa ? " active" : ""));
+          grupo.setAttribute("role", "tab"); grupo.setAttribute("aria-selected", String(activa));
+          const abrir = textoFaseIde("button", ruta.split("/").at(-1) + (est.sucios.has(ruta) ? " ●" : ""), "ide-pestana-nombre");
+          abrir.type = "button"; abrir.title = ruta; abrir.dataset.ideTab = ruta; grupo.append(abrir);
+          if (est.pc.conflictos.has(ruta)) {
+            const a = est.archivos.find(a => a.ruta === ruta);
+            const conflicto = botonFaseIde(t("Mudou no disco"), () => abrirConflictoPcIde(est, a));
+            conflicto.className = "ide-mini ide-conflicto-pc"; grupo.append(conflicto);
+          }
+          const cerrar = textoFaseIde("button", "×", "ide-mini");
+          cerrar.type = "button"; cerrar.dataset.ideCerrar = ruta; cerrar.setAttribute("aria-label", t("Fechar"));
+          grupo.append(cerrar); fragmento.append(grupo);
+        }
+        el.replaceChildren(fragmento);
+      }
+
+      function mostrarBinarioPcIde(vista, a) {
+        const tipo = a.mime.split("/")[0];
+        const etiquetas = { image: "img", audio: "audio", video: "video" };
+        const titulo = textoFaseIde("p", a.ruta);
+        vista.replaceChildren(titulo);
+        if (Object.hasOwn(etiquetas, tipo)) {
+          const medio = document.createElement(etiquetas[tipo]);
+          medio.src = srcBinario(a);
+          if (tipo === "image") medio.alt = a.ruta;
+          else { medio.controls = true; medio.preload = "metadata"; }
+          vista.append(medio);
+        } else {
+          const enlace = textoFaseIde("a", t("Baixar arquivo"), "btn small ghost");
+          enlace.href = "data:application/octet-stream;base64," + a.contenido;
+          enlace.download = a.ruta.split("/").at(-1);
+          vista.append(enlace);
         }
       }
 
-      function anotarPuenteIde(est, texto) {
-        est.salidaPuente = ((est.salidaPuente || "") + texto.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")).slice(-200000);
-        if (ide === est) pintarTerminalPuenteIde();
+      function pintarProblemasPcIde(caja, grupos) {
+        const est = ide, fragmento = document.createDocumentFragment();
+        for (const [ruta, problemas] of grupos) {
+          const partes = ruta.split("/"), nombre = partes.pop();
+          const grupo = textoFaseIde("details", "", "ide-prob-grupo"), resumen = document.createElement("summary");
+          grupo.open = !est.gruposCerrados.has(ruta);
+          grupo.ontoggle = () => {
+            if (!grupo.isConnected) return;
+            if (grupo.open) est.gruposCerrados.delete(ruta); else est.gruposCerrados.add(ruta);
+          };
+          resumen.append(textoFaseIde("strong", nombre), textoFaseIde("span", partes.join("/"), "muted"),
+            textoFaseIde("span", String(problemas.length), "ide-prob-num"));
+          grupo.append(resumen);
+          for (const problema of problemas.slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from))) {
+            const { line, ch } = problema.from;
+            const boton = botonFaseIde("", () => irALineaIde(ruta, line + 1, ch));
+            boton.className = "ide-prob";
+            const error = problema.severity === "error";
+            boton.append(textoFaseIde("span", error ? "⊗" : "⚠", "ide-prob-icono " + (error ? "con-errores" : "con-avisos")),
+              document.createTextNode(problema.message + " "), textoFaseIde("span", `[${line + 1}, ${ch + 1}]`, "muted"));
+            grupo.append(boton);
+          }
+          fragmento.append(grupo);
+        }
+        caja.replaceChildren(fragmento);
+      }
+
+      function pintarResultadosPcIde(caja, encontrados, total) {
+        const fragmento = document.createDocumentFragment();
+        fragmento.append(textoFaseIde("div", t("No conteúdo: {n} resultado(s)", { n: total }), "ide-busqueda-titulo"));
+        for (const r of encontrados) {
+          const boton = botonFaseIde("", () => irALineaIde(r.ruta, r.n));
+          boton.className = "ide-resultado"; boton.title = r.ruta + ":" + r.n;
+          boton.append(textoFaseIde("span", r.ruta.split("/").at(-1) + ":" + r.n + " ", "ide-resultado-ruta"),
+            textoFaseIde("span", r.texto, "ide-resultado-texto"));
+          fragmento.append(boton);
+        }
+        caja.replaceChildren(fragmento);
+      }
+
+      const CLAVE_ESPACIO_PC = "codestudioUltimoEspacioPc", LIMITE_TEXTO_PC = 2_000_000;
+      let aperturaEspacioPc = 0;
+      const discoPcIde = (est, accion, datos) => solicitarPuenteIde("/fs/" + accion, {
+        datos: { proyecto: est.ej.pc.id, ...datos }
+      });
+      const arbolPcIde = proyecto => solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto }), { espera: 30000 });
+      const flujoPcIde = (ruta, parametros, token = tokenPuenteIde()) =>
+        new EventSource(AYUDANTE + "/pc" + ruta + "?" + new URLSearchParams({ ...parametros, token }));
+      const espacioPcVivo = est => espacioLocal?.est === est;
+      const espacioPcVisible = est => espacioPcVivo(est) && ide === est && $("#editor").classList.contains("active") && $("#editor").contains($("#ide"));
+      const lecturasPcIde = new WeakMap();
+      const bajoRutaPc = (ruta, raiz) => ruta === raiz || ruta.startsWith(raiz + "/");
+
+      function abrirCarpetasPcIde() {
+        if (!tokenPuenteIde()) { abrirPuenteIde(); return; }
+        const dialogo = dialogoFaseIde(t("Abrir pasta do PC…"));
+        const lista = textoFaseIde("div", ""), aviso = textoFaseIde("p", t("Carregando…"));
+        lista.className = "ide-fase-lista"; aviso.setAttribute("role", "status");
+        const elegir = vinculo => { dialogo.close(); abrirEspacioPcIde(vinculo); };
+        const vincular = botonFaseIde(t("Vincular outra pasta…"), async () => {
+          vincular.disabled = true;
+          try {
+            const vinculo = await solicitarPuenteIde("/vincular", { datos: {}, espera: 125000 });
+            if (dialogo.open) elegir(vinculo);
+          } catch (error) { aviso.textContent = mensajePuenteIde(error); }
+          finally { vincular.disabled = false; }
+        });
+        dialogo.append(lista, aviso, vincular); dialogo.showModal();
+        solicitarPuenteIde("/proyectos").then(({ proyectos }) => {
+          aviso.textContent = proyectos.length ? "" : t("Nenhuma pasta vinculada.");
+          for (const proyecto of proyectos) {
+            const boton = botonFaseIde(proyecto.nombre, () => elegir(proyecto));
+            boton.title = proyecto.ruta; lista.append(boton);
+          }
+        }).catch(error => { aviso.textContent = mensajePuenteIde(error); });
+      }
+
+      async function abrirEspacioPcIde(vinculo, forzar = false) {
+        const anterior = espacioLocal;
+        if (!forzar && anterior?.est?.sucios.size) {
+          confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: anterior.e.titulo }),
+            () => abrirEspacioPcIde(vinculo, true));
+          return;
+        }
+        const turno = ++aperturaEspacioPc;
+        try {
+          const arbol = await arbolPcIde(vinculo.id);
+          if (turno !== aperturaEspacioPc || anterior !== espacioLocal) return;
+          const archivos = arbol.archivos.filter(a => rutaValida(a.ruta)).map(prepararArchivoPcIde);
+          const e = { id: "pc:" + vinculo.id, titulo: vinculo.nombre, local: true, pc: vinculo, archivos,
+            archivo_principal: archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
+          if (anterior?.e.pc) liberarEspacioPcIde(anterior.est);
+          estadosIde.delete(e.id);
+          espacioLocal = { e, primeraVez: true };
+          guardarAjusteIde(CLAVE_ESPACIO_PC, vinculo);
+          cambiarVista("editor");
+          ide.pc.carpetas = new Set(arbol.carpetas.filter(rutaValida));
+          ide.pc.omitidos = arbol.omitidos;
+          ide.cerradas = new Set(carpetasIde(ide));
+          pintarArbolIde();
+          cargarTextosPcIde(ide);
+        } catch (error) { estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error)); }
+      }
+
+      function prepararArchivoPcIde(a) {
+        return { ruta: a.ruta, mtime: a.mtime, tamano: a.tam, binario: a.binario,
+          lenguaje: a.binario ? "binario" : LENGUAJE_POR_EXT[ext(a.ruta)] || "texto",
+          mime: MIME_POR_EXT[ext(a.ruta)] || "application/octet-stream", contenido: "", pendientePc: true };
+      }
+
+      function aplicarLecturaPcIde(est, a, lectura) {
+        a.mtime = lectura.mtime;
+        a.tamano = lectura.tam;
+        a.binario = typeof lectura.b64 === "string";
+        a.contenido = a.binario ? lectura.b64 : lectura.texto;
+        a.lenguaje = a.binario ? "binario" : LENGUAJE_POR_EXT[ext(a.ruta)] || "texto";
+        a.pendientePc = false;
+        a.actualizarPc = false;
+        a.errorPc = "";
+        const doc = est.docs.get(a.ruta);
+        if (doc && !a.binario && doc.getValue() !== a.contenido) {
+          est.pc.recargando = true;
+          try { doc.setValue(a.contenido); doc.clearHistory(); doc.markClean(); }
+          finally { est.pc.recargando = false; }
+        }
+        if (a.binario) est.docs.delete(a.ruta);
+      }
+
+      function leerArchivoPcIde(est, a) {
+        if (lecturasPcIde.has(a)) return lecturasPcIde.get(a);
+        if (!a.binario && a.tamano > LIMITE_TEXTO_PC) return Promise.resolve();
+        const ruta = a.ruta, revision = a.revisionPc;
+        const solicitud = discoPcIde(est, "leer", { ruta }).then(lectura => {
+          if (!espacioPcVivo(est) || a.ruta !== ruta || a.revisionPc !== revision) return;
+          if (est.sucios.has(ruta)) {
+            if (a.mtime !== lectura.mtime) est.pc.conflictos.add(ruta);
+            if (espacioPcVisible(est)) pintarPestanasIde();
+            return;
+          }
+          if (typeof lectura.texto === "string" && lectura.tam > LIMITE_TEXTO_PC) {
+            a.tamano = lectura.tam; a.pendientePc = true; return;
+          }
+          aplicarLecturaPcIde(est, a, lectura);
+        }).catch(error => {
+          if (a.ruta === ruta && a.revisionPc === revision) a.errorPc = mensajePuenteIde(error);
+        }).finally(() => {
+          lecturasPcIde.delete(a);
+          if (espacioPcVisible(est) && est.archivos.includes(a) && !est.sucios.has(a.ruta)) {
+            if (est.activo === a.ruta) {
+              const enfocar = !a.pendientePc && !!a.enfocarPc && est.panel !== "pc";
+              a.enfocarPc = false;
+              mostrarArchivoIde(enfocar);
+            } else if (est.derecha === a.ruta) pintarDivisionIde();
+          }
+        });
+        lecturasPcIde.set(a, solicitud);
+        return solicitud;
+      }
+
+      async function cargarTextosPcIde(est, repetir = false) {
+        if (est.pc.cargando) {
+          if (repetir) est.pc.repetirCarga = true;
+          return est.pc.carga;
+        }
+        est.pc.cargando = true;
+        const cola = est.archivos.filter(a => (a.pendientePc || a.actualizarPc) && !a.binario && a.tamano <= LIMITE_TEXTO_PC && !est.sucios.has(a.ruta));
+        let indice = 0, hechos = 0, ultimo = -Infinity;
+        try {
+          await (est.pc.carga = Promise.all(Array.from({ length: Math.min(6, cola.length) }, async () => {
+            while (espacioPcVivo(est) && indice < cola.length) {
+              if (espacioPcVisible(est) && performance.now() - ultimo > 120) {
+                ultimo = performance.now();
+                $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n: hechos, total: cola.length });
+              }
+              await leerArchivoPcIde(est, cola[indice++]); hechos++;
+            }
+          })));
+        } finally {
+          est.pc.cargando = false;
+          if (espacioPcVisible(est) && cola.length) {
+            estadoIde();
+            if (est.filtro) pintarBusquedaContenidoIde();
+          }
+          if (espacioPcVivo(est) && est.pc.repetirCarga) {
+            est.pc.repetirCarga = false;
+            await cargarTextosPcIde(est);
+          }
+        }
+      }
+
+      function quitarRutaPcIde(est, ruta) {
+        est.docs.delete(ruta); est.sucios.delete(ruta); est.pc.conflictos.delete(ruta);
+        est.problemas?.delete(ruta); est.textoAnalizado?.delete(ruta);
+        if (est.derecha === ruta) est.derecha = null;
+        est.abiertos = est.abiertos.filter(r => r !== ruta);
+        if (est.activo === ruta) est.activo = est.abiertos.at(-1) || null;
+      }
+
+      function repintarDiscoPcIde(est) {
+        if (!espacioPcVisible(est)) return;
+        pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(false); estadoIde();
+        if (est.filtro) pintarBusquedaContenidoIde();
+      }
+
+      async function actualizarArbolPcIde(est) {
+        if (!espacioPcVivo(est)) return;
+        const { archivos, carpetas, omitidos } = await arbolPcIde(est.ej.pc.id);
+        if (!espacioPcVivo(est)) return;
+        const previos = new Map(est.archivos.map(a => [a.ruta, a]));
+        const siguientes = [];
+        for (const ficha of archivos) {
+          if (!rutaValida(ficha.ruta)) continue;
+          const a = previos.get(ficha.ruta);
+          previos.delete(ficha.ruta);
+          if (!a) siguientes.push(prepararArchivoPcIde(ficha));
+          else {
+            siguientes.push(a);
+            if (a.mtime !== ficha.mtime || a.faltaPc) {
+              if (est.sucios.has(a.ruta)) est.pc.conflictos.add(a.ruta);
+              else marcarLecturaPcIde(est, a, ficha);
+            }
+            a.faltaPc = false;
+          }
+        }
+        for (const a of previos.values()) {
+          if (est.sucios.has(a.ruta)) {
+            if (a.mtime != null) { a.faltaPc = true; est.pc.conflictos.add(a.ruta); }
+            siguientes.push(a);
+          } else quitarRutaPcIde(est, a.ruta);
+        }
+        est.archivos = siguientes;
+        est.pc.carpetas = new Set(carpetas.filter(rutaValida));
+        est.pc.omitidos = omitidos;
+        if (!siguientes.some(a => a.ruta === est.ej.archivo_principal)) {
+          est.ej.archivo_principal = siguientes.find(a => !a.binario)?.ruta || "";
+        }
+        repintarDiscoPcIde(est);
+        cargarTextosPcIde(est, true);
+      }
+
+      function marcarLecturaPcIde(est, a, ficha) {
+        a.revisionPc = (a.revisionPc || 0) + 1;
+        a.tamano = ficha.tam ?? a.tamano;
+        a.errorPc = "";
+        a.actualizarPc = true;
+        if ((!a.binario && a.tamano > LIMITE_TEXTO_PC) || (a.binario && !est.abiertos.includes(a.ruta))) {
+          a.pendientePc = true;
+          a.mtime = ficha.mtime;
+        }
+        const leer = () => {
+          if (espacioPcVivo(est) && est.archivos.includes(a) && (est.activo === a.ruta || est.derecha === a.ruta || (a.binario && est.abiertos.includes(a.ruta)))) leerArchivoPcIde(est, a);
+        };
+        const anterior = lecturasPcIde.get(a);
+        if (anterior) anterior.then(leer); else leer();
+      }
+
+      function encolarDiscoPcIde(est, accion) {
+        const promesa = (est.pc.cola || Promise.resolve()).then(accion);
+        est.pc.cola = promesa.catch(error => {
+          if (espacioPcVisible(est)) estadoIde(mensajePuenteIde(error));
+        });
+        return est.pc.cola;
+      }
+
+      function vigilarEspacioPcIde(est) {
+        if (!est?.pc || est.pc.flujo || !tokenPuenteIde()) return;
+        const flujo = est.pc.flujo = flujoPcIde("/fs/vigilar", { proyecto: est.ej.pc.id });
+        const actualizar = () => {
+          clearTimeout(est.pc.relojArbol);
+          est.pc.relojArbol = setTimeout(() => encolarDiscoPcIde(est, () => actualizarArbolPcIde(est)), 140);
+        };
+        flujo.onopen = actualizar;
+        flujo.onmessage = ({ data }) => {
+          let cambio;
+          try { cambio = JSON.parse(data); } catch (_) { return; }
+          if (cambio.t !== "cambio" || !rutaValida(cambio.ruta)) return;
+          if (cambio.tipo !== "modificado") { actualizar(); return; }
+          encolarDiscoPcIde(est, async () => {
+            if (!espacioPcVivo(est)) return;
+            const a = est.archivos.find(a => a.ruta === cambio.ruta);
+            if (!a) { actualizar(); return; }
+            if (a.mtime === cambio.mtime) return;
+            if (est.sucios.has(a.ruta)) {
+              est.pc.conflictos.add(a.ruta);
+              if (espacioPcVisible(est)) pintarPestanasIde();
+              return;
+            }
+            // El tamaño se vuelve a consultar antes de leer un texto que haya crecido.
+            actualizar();
+          });
+        };
+      }
+
+      function liberarEspacioPcIde(est) {
+        if (!est?.pc) return;
+        est.pc.flujo?.close();
+        clearTimeout(est.pc.relojArbol);
+        cerrarTerminalesPcIde(est);
+      }
+
+      async function escribirArchivoPcIde(est, a, sobrescribir = false) {
+        const ruta = a.ruta, doc = est.docs.get(ruta);
+        if (a.pendientePc) return;
+        const texto = doc?.getValue() ?? a.contenido, generacion = doc?.changeGeneration();
+        const fotos = fotoHistorialIde(est, [ruta]);
+        try {
+          let mtimeEsperado = sobrescribir ? undefined : a.mtime;
+          if (!sobrescribir && mtimeEsperado == null) {
+            await discoPcIde(est, "crear", { ruta });
+            const lectura = await discoPcIde(est, "leer", { ruta });
+            if (lectura.tam) throw new Error("cambiado");
+            mtimeEsperado = a.mtime = lectura.mtime;
+          }
+          const datos = a.binario ? { b64: texto } : { texto };
+          const { mtime } = await discoPcIde(est, "escribir", { ruta, ...datos, mtimeEsperado });
+          a.revisionPc = (a.revisionPc || 0) + 1;
+          a.mtime = mtime; a.faltaPc = false; a.actualizarPc = false;
+          est.pc.conflictos.delete(ruta);
+          if (doc ? doc.isClean(generacion) : a.contenido === texto) {
+            a.contenido = texto;
+            a.tamano = a.binario ? base64ABytes(texto).length : new TextEncoder().encode(texto).length;
+            doc?.markClean(); est.sucios.delete(ruta);
+          }
+          guardarHistorialIde(est, fotos);
+        } catch (error) {
+          if (!["cambiado", "existe"].includes(error.message)) throw error;
+          est.pc.conflictos.add(ruta);
+        }
+      }
+
+      async function guardarEspacioPcIde(est) {
+        if (est.guardando) return;
+        est.guardando = true; estadoIde(t("Salvando…"));
+        try {
+          await encolarDiscoPcIde(est, async () => {
+            if (!espacioPcVivo(est)) return;
+            let conflicto;
+            for (const a of est.archivos) {
+              if (!est.sucios.has(a.ruta)) continue;
+              if (!a.faltaPc && !est.pc.conflictos.has(a.ruta)) await escribirArchivoPcIde(est, a);
+              if (est.pc.conflictos.has(a.ruta) && (!conflicto || a.ruta === est.activo)) conflicto = a;
+            }
+            if (espacioPcVisible(est)) {
+              pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo"));
+              if (conflicto) abrirConflictoPcIde(est, conflicto);
+            }
+          });
+        } finally { est.guardando = false; }
+      }
+
+      function abrirConflictoPcIde(est, a) {
+        const ruta = a.ruta, dialogo = dialogoFaseIde(t("Mudou no disco"));
+        const aviso = textoFaseIde("p", ruta), detalle = textoFaseIde("div", ""), acciones = textoFaseIde("div", "");
+        acciones.className = "ide-puente-fila";
+        const leer = async () => {
+          try { return await discoPcIde(est, "leer", { ruta }); }
+          catch (error) { if (error.message === "no_existe") return null; throw error; }
+        };
+        const resolver = accion => () => encolarDiscoPcIde(est, async () => {
+          if (!dialogo.open || !espacioPcVivo(est) || a.ruta !== ruta || !est.archivos.includes(a)) return;
+          for (const boton of acciones.children) boton.disabled = true;
+          try {
+            await accion();
+            dialogo.close(); repintarDiscoPcIde(est);
+          } catch (error) { detalle.textContent = mensajePuenteIde(error); }
+          finally { for (const boton of acciones.children) boton.disabled = false; }
+        });
+        acciones.append(
+          botonFaseIde(t("Ver diferenças"), async () => {
+            try {
+              const lectura = await leer();
+              detalle.replaceChildren(crearDiffPuenteIde(lectura?.texto ?? "", est.docs.get(ruta)?.getValue() ?? a.contenido));
+            } catch (error) { detalle.textContent = mensajePuenteIde(error); }
+          }),
+          botonFaseIde(t("Recarregar do disco"), resolver(async () => {
+            const lectura = await leer();
+            if (lectura) {
+              a.revisionPc = (a.revisionPc || 0) + 1;
+              aplicarLecturaPcIde(est, a, lectura); a.faltaPc = false;
+            }
+            else { est.archivos = est.archivos.filter(x => x !== a); quitarRutaPcIde(est, ruta); }
+            est.sucios.delete(ruta); est.pc.conflictos.delete(ruta);
+          })),
+          botonFaseIde(t("Sobrescrever"), resolver(() => escribirArchivoPcIde(est, a, true)))
+        );
+        detalle.setAttribute("role", "status");
+        dialogo.append(aviso, acciones, detalle); dialogo.showModal();
+      }
+
+      function cambiarDiscoPcIde(est, accion, datos) {
+        return encolarDiscoPcIde(est, async () => {
+          if (!espacioPcVivo(est)) return;
+          await discoPcIde(est, accion, datos);
+          if (accion === "borrar") {
+            est.archivos = est.archivos.filter(a => {
+              if (!bajoRutaPc(a.ruta, datos.ruta)) return true;
+              quitarRutaPcIde(est, a.ruta); return false;
+            });
+          }
+          if (accion === "renombrar") {
+            const { de, a } = datos;
+            const mover = ruta => ruta && bajoRutaPc(ruta, de) ? a + ruta.slice(de.length) : ruta;
+            for (const archivo of est.archivos) {
+              const vieja = archivo.ruta, nueva = mover(vieja);
+              if (vieja === nueva) continue;
+              archivo.ruta = nueva;
+              archivo.mime = MIME_POR_EXT[ext(nueva)] || "application/octet-stream";
+              archivo.lenguaje = archivo.binario ? "binario" : LENGUAJE_POR_EXT[ext(nueva)] || "texto";
+              if (est.sucios.delete(vieja)) est.sucios.add(nueva);
+              if (est.pc.conflictos.delete(vieja)) est.pc.conflictos.add(nueva);
+              if (est.docs.has(vieja)) {
+                const doc = est.docs.get(vieja);
+                archivo.contenido = doc.getValue();
+                est.docs.delete(vieja);
+              }
+              est.problemas?.delete(vieja); est.textoAnalizado?.delete(vieja);
+            }
+            est.activo = mover(est.activo); est.derecha = mover(est.derecha);
+            est.abiertos = est.abiertos.map(mover); est.cerradas = new Set([...est.cerradas].map(mover));
+            est.ej.archivo_principal = mover(est.ej.archivo_principal);
+            if (est.ej.ejecutar?.archivo) est.ej.ejecutar = { ...est.ej.ejecutar, archivo: mover(est.ej.ejecutar.archivo) };
+            const perfiles = perfilesIde(est);
+            if (perfiles.some(perfil => mover(perfil.ruta) !== perfil.ruta)) {
+              guardarAjusteIde(clavePerfilesIde(est), perfiles.map(perfil => ({ ...perfil, ruta: mover(perfil.ruta) })));
+            }
+          }
+          await actualizarArbolPcIde(est);
+          if (accion === "crear" && espacioPcVisible(est)) {
+            const partes = datos.ruta.split("/");
+            if (!datos.carpeta) partes.pop();
+            partes.forEach((_, i) => est.cerradas.delete(partes.slice(0, i + 1).join("/")));
+            if (datos.carpeta) pintarArbolIde(); else abrirArchivoIde(datos.ruta);
+          }
+        });
+      }
+
+      function borrarRutaPcIde(est, ruta, carpeta) {
+        confirm(carpeta ? t("Apagar pasta?") : t("Apagar arquivo?"), t("\"{nome}\" vai para a lixeira.", { nome: ruta }),
+          () => cambiarDiscoPcIde(est, "borrar", { ruta }));
+      }
+
+      // --- Terminales interactivos del PC ---
+      const RECURSOS_XTERM_IDE = [
+        ["https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js", "sha384-J4qzUjBl1FxyLsl/kQPQIOeINsmp17OHYXDOMpMxlKX53ZfYsL+aWHpgArvOuof9"],
+        ["https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js", "sha384-XGqKrV8Jrukp1NITJbOEHwg01tNkuXr6uB6YEj69ebpYU3v7FvoGgEg23C1Gcehk"]
+      ];
+      let estilosXtermIde;
+      const terminalesPcIde = est => est.terminalesPc ||= { lista: [], activo: null, serie: 0 };
+      function cargarXtermIde() {
+        estilosXtermIde ||= new Promise((resolver, rechazar) => {
+          const enlace = document.createElement("link");
+          enlace.rel = "stylesheet";
+          enlace.href = "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css";
+          enlace.integrity = "sha384-tStR1zLfWgsiXCF3IgfB3lBa8KmBe/lG287CL9WCeKgQYcp1bjb4/+mwN6oti4Co";
+          enlace.crossOrigin = "anonymous";
+          enlace.onload = resolver;
+          enlace.onerror = () => { estilosXtermIde = null; enlace.remove(); rechazar(new Error("cdn")); };
+          document.head.append(enlace);
+        });
+        return Promise.all([estilosXtermIde, ...RECURSOS_XTERM_IDE.map(cargarScript)]);
+      }
+
+      function temaTerminalPcIde() {
+        const estilos = getComputedStyle(document.documentElement);
+        const color = nombre => estilos.getPropertyValue(nombre).trim();
+        return {
+          background: color(document.documentElement.dataset.theme === "light" ? "--terminal" : "--editor"),
+          foreground: color("--text"), cursor: color("--primary"), selectionBackground: color("--control-line"),
+          red: color("--red"), green: color("--green"), yellow: color("--yellow"), blue: color("--blue")
+        };
+      }
+
+      function pintarTerminalPuenteIde() {
+        const est = ide, panel = $("#ideTerminalPc");
+        if (!est || !panel) return;
+        const vinculo = vinculoPuenteIde(est), conectado = !!tokenPuenteIde();
+        const pestana = $("#idePestanaPc");
+        if (pestana) pestana.hidden = !puenteDisponibleIde();
+        $("#idePuente").hidden = !puenteDisponibleIde();
+        $("#ideGit").hidden = !puenteDisponibleIde();
+        $("#ideAbrirCarpetaPc").hidden = !puenteDisponibleIde();
+        $("#ideEjecutarPcMenu").hidden = !puenteDisponibleIde();
+        if (panel.hidden) return;
+        const sesiones = terminalesPcIde(est), barra = $("#idePestanasTerminalPc"), cuerpo = $("#ideConsolasPc");
+        const ruta = $("#ideRutaPc");
+        ruta.textContent = vinculo?.ruta || t("Nenhuma pasta vinculada");
+        ruta.title = vinculo?.ruta || "";
+        $("#ideNuevoTerminalPc").disabled = !conectado || !vinculo;
+        $("#ideCarpetaPc").textContent = !conectado ? t("Conectar ao PC") : vinculo ? t("Trocar pasta") : t("Vincular pasta");
+        $("#ideCarpetaPc").hidden = !!est.pc && conectado;
+        barra.replaceChildren();
+        for (const sesion of sesiones.lista) {
+          const grupo = textoFaseIde("span", "");
+          grupo.className = "ide-pestana" + (sesion === sesiones.activo ? " active" : "");
+          const abrir = botonFaseIde(t("Terminal {n}", { n: sesion.numero }), () => {
+            sesiones.activo = sesion; pintarTerminalPuenteIde(); sesion.terminal?.focus();
+          });
+          abrir.className = "ide-pestana-nombre";
+          abrir.setAttribute("aria-pressed", String(sesion === sesiones.activo));
+          const cerrar = botonFaseIde("×", () => cerrarTerminalPcIde(est, sesion));
+          cerrar.className = "ide-mini";
+          cerrar.setAttribute("aria-label", t("Fechar terminal"));
+          grupo.append(abrir, cerrar); barra.append(grupo);
+          if (sesion.caja.parentNode !== cuerpo) cuerpo.append(sesion.caja);
+          sesion.caja.hidden = sesion !== sesiones.activo;
+        }
+        if (sesiones.activo) ajustarTerminalPcIde(sesiones.activo);
+        else if (conectado && vinculo && !sesiones.serie) nuevoTerminalPcIde(est);
+      }
+
+      async function nuevoTerminalPcIde(est) {
+        const vinculo = vinculoPuenteIde(est), token = tokenPuenteIde();
+        if (!vinculo || !token) return null;
+        const sesiones = terminalesPcIde(est);
+        const caja = textoFaseIde("div", t("Carregando…"));
+        caja.className = "ide-consola-pc";
+        const sesion = { numero: ++sesiones.serie, caja, token, proyecto: vinculo.id, entrada: "", envios: Promise.resolve() };
+        sesiones.lista.push(sesion); sesiones.activo = sesion;
+        pintarTerminalPuenteIde();
+        sesion.listo = (async () => {
+          try {
+            await cargarXtermIde();
+            if (sesion.cerrado) return null;
+            const terminal = sesion.terminal = new window.Terminal({
+              fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--mono").trim(),
+              fontSize: 13, cursorBlink: true, theme: temaTerminalPcIde()
+            });
+            sesion.ajuste = new window.FitAddon.FitAddon();
+            terminal.loadAddon(sesion.ajuste);
+            caja.replaceChildren(); terminal.open(caja);
+            ajustarTerminalPcIde(sesion);
+            sesion.tamano = terminal.cols + "x" + terminal.rows;
+            const { id } = await solicitarPuenteIde("/pty/abrir", {
+              datos: { proyecto: vinculo.id, cols: terminal.cols, rows: terminal.rows }, token
+            });
+            sesion.id = id;
+            if (sesion.cerrado) { cerrarPtyPcIde(sesion); return null; }
+            const flujo = sesion.flujo = flujoPcIde("/pty/salida", { id }, token);
+            flujo.onmessage = ({ data }) => {
+              if (sesion.cerrado || sesion.fin) return;
+              try {
+                const evento = JSON.parse(data);
+                if (evento.t === "out") terminal.write(base64ABytes(evento.b64));
+                if (evento.t === "fin") {
+                  sesion.fin = true; flujo.close();
+                  terminal.writeln("\r\n" + t("Terminal encerrado (código {n}).", { n: evento.codigo }));
+                }
+              } catch (_) {}
+            };
+            flujo.onerror = () => {
+              if (sesion.fin || sesion.cerrado) return;
+              sesion.fin = true; flujo.close(); cerrarPtyPcIde(sesion);
+              terminal.writeln("\r\n" + t("A conexão com o terminal caiu."));
+            };
+            terminal.onData(datos => enviarTerminalPcIde(sesion, datos));
+            sesion.observador = new ResizeObserver(() => ajustarTerminalPcIde(sesion));
+            sesion.observador.observe(caja);
+            ajustarTerminalPcIde(sesion);
+            if (ide === est && sesiones.activo === sesion && caja.getClientRects().length) terminal.focus();
+            return sesion;
+          } catch (error) {
+            sesion.fin = true;
+            if (!sesion.cerrado) {
+              sesion.terminal?.dispose(); sesion.terminal = null;
+              caja.textContent = error.message === "cdn" ? t("Não foi possível carregar o terminal.") : mensajePuenteIde(error);
+            }
+            return null;
+          }
+        })();
+        return sesion.listo;
+      }
+
+      function ajustarTerminalPcIde(sesion) {
+        if (!sesion.terminal || sesion.cerrado || !sesion.caja.clientWidth || !sesion.caja.clientHeight) return;
+        sesion.terminal.options.theme = temaTerminalPcIde();
+        sesion.ajuste.fit();
+        const { cols, rows } = sesion.terminal, tamano = cols + "x" + rows;
+        clearTimeout(sesion.relojTamano);
+        if (!sesion.id || sesion.fin || sesion.tamano === tamano) return;
+        sesion.relojTamano = setTimeout(() => {
+          sesion.cambiosTamano = (sesion.cambiosTamano || Promise.resolve()).then(async () => {
+            if (sesion.cerrado || sesion.fin || sesion.tamano === tamano) return;
+            await solicitarPuenteIde("/pty/tamano", { datos: { id: sesion.id, cols, rows }, token: sesion.token });
+            sesion.tamano = tamano;
+          }).catch(() => {});
+        }, 100);
+      }
+
+      function enviarTerminalPcIde(sesion, datos) {
+        if (sesion.cerrado || sesion.fin) return;
+        sesion.entrada += datos;
+        if (sesion.relojEntrada) return;
+        sesion.relojEntrada = setTimeout(() => {
+          const datos = sesion.entrada;
+          sesion.entrada = ""; sesion.relojEntrada = null;
+          sesion.envios = sesion.envios.then(() => {
+            if (!sesion.cerrado && !sesion.fin) return solicitarPuenteIde("/pty/escribir", { datos: { id: sesion.id, datos }, token: sesion.token });
+          }).catch(error => {
+            if (!sesion.cerrado) sesion.terminal.writeln("\r\n" + mensajePuenteIde(error));
+          });
+        }, 15);
+      }
+
+      function cerrarPtyPcIde(sesion) {
+        if (sesion.id) solicitarPuenteIde("/pty/cerrar", { datos: { id: sesion.id }, token: sesion.token }).catch(() => {});
+      }
+
+      function cerrarTerminalPcIde(est, sesion, repintar = true) {
+        sesion.cerrado = true; sesion.flujo?.close(); sesion.observador?.disconnect();
+        clearTimeout(sesion.relojEntrada); clearTimeout(sesion.relojTamano);
+        cerrarPtyPcIde(sesion); sesion.terminal?.dispose(); sesion.caja.remove();
+        const sesiones = terminalesPcIde(est);
+        sesiones.lista = sesiones.lista.filter(s => s !== sesion);
+        if (sesiones.activo === sesion) sesiones.activo = sesiones.lista.at(-1) || null;
+        if (repintar && ide === est) pintarTerminalPuenteIde();
+      }
+
+      function cerrarTerminalesPcIde(est) {
+        for (const sesion of est.terminalesPc?.lista || []) cerrarTerminalPcIde(est, sesion, false);
       }
 
       async function ejecutarPuenteIde(comando) {
-        const est = ide, vinculo = vinculoPuenteIde(est), token = tokenPuenteIde();
+        const est = ide, vinculo = vinculoPuenteIde(est);
+        if (!tokenPuenteIde() || !vinculo) { abrirPuenteIde(); return; }
         mostrarPanelIde("pc");
-        if (!token || !vinculo) { abrirPuenteIde(); return; }
-        if (procesoPuenteIde) { estadoIde(mensajePuenteIde(new Error("ocupado"))); return; }
-        const proceso = { est, token };
-        procesoPuenteIde = proceso;
-        const historial = est.historialPuente ||= [];
-        if (historial.at(-1) !== comando) historial.push(comando);
-        if (historial.length > 100) historial.shift();
-        anotarPuenteIde(est, "\n$ " + comando + "\n");
-        function terminar(texto) {
-          proceso.fuente?.close();
-          if (procesoPuenteIde === proceso) procesoPuenteIde = null;
-          anotarPuenteIde(est, "\n" + texto + "\n");
-          if (ide === est && ide.panel === "pc") $("#ideComandoPc input")?.focus();
-        }
-        try {
-          const { id } = await solicitarPuenteIde("/ejecutar", { datos: { proyecto: vinculo.id, comando }, token });
-          if (!id) throw new Error("operacion");
-          proceso.id = id;
-          const consulta = new URLSearchParams({ id, token });
-          const fuente = proceso.fuente = new EventSource(AYUDANTE + "/pc/salida?" + consulta);
-          fuente.onmessage = ({ data }) => {
-            if (procesoPuenteIde !== proceso) return;
-            let evento;
-            try { evento = JSON.parse(data); } catch (_) { return; }
-            if (evento.t === "fin") terminar(t("Processo encerrado com código {codigo}.", { codigo: evento.codigo }));
-            else if (["out", "err"].includes(evento.t) && typeof evento.d === "string") anotarPuenteIde(est, evento.d);
-          };
-          fuente.onerror = async () => {
-            fuente.close();
-            if (procesoPuenteIde !== proceso) return;
-            try {
-              await solicitarPuenteIde("/estado", { token });
-              if (!proceso.detencion) await solicitarPuenteIde("/detener", { datos: { id }, token });
-              terminar(t("A transmissão do terminal foi interrompida."));
-            } catch (error) { terminar(mensajePuenteIde(error)); }
-          };
-          if (ide === est) pintarTerminalPuenteIde();
-        } catch (error) { terminar(mensajePuenteIde(error)); }
+        if ($("#ideTerminalPc").hidden) return;
+        const activa = terminalesPcIde(est).activo;
+        const sesion = activa && !activa.fin && activa.proyecto === vinculo.id && activa.token === tokenPuenteIde()
+          ? await activa.listo : await nuevoTerminalPcIde(est);
+        if (ide === est && sesion) enviarTerminalPcIde(sesion, comando + "\r");
       }
 
-      async function detenerPuenteIde() {
-        const proceso = procesoPuenteIde;
-        if (!proceso?.id || proceso.est !== ide || proceso.detencion) return;
-        proceso.detencion = true;
-        try { await solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token: proceso.token }); }
-        catch (error) { anotarPuenteIde(proceso.est, "\n" + mensajePuenteIde(error) + "\n"); }
-        finally { proceso.detencion = false; }
+      async function ejecutarArchivoPcIde() {
+        const est = ide, ruta = (est.ladoActivo === "derecha" && !est.externo ? est.derecha : null) || est.activo;
+        if (!ruta) return;
+        const a = est.archivos.find(a => a.ruta === ruta);
+        if (est.pc && ext(ruta) === "java" && a?.pendientePc) {
+          await leerArchivoPcIde(est, a);
+          if (ide !== est) return;
+        }
+        const citar = texto => "'" + texto.replaceAll("'", "'\\''") + "'";
+        const archivo = citar("./" + ruta);
+        const ejecutores = { py: "python3", js: "node", sh: "bash" };
+        const extension = ext(ruta);
+        let comando;
+        if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
+        else if (extension === "java") {
+          const paquete = (est.docs.get(ruta)?.getValue() ?? a?.contenido ?? "")
+            .match(/^\s*package\s+([\w.]+)\s*;/m)?.[1];
+          const clase = ruta.split("/").at(-1).slice(0, -5);
+          const carpeta = ruta.includes("/") ? "./" + ruta.slice(0, ruta.lastIndexOf("/")) : ".";
+          comando = paquete ? "javac -d . " + archivo + " && java -cp . " + citar(paquete + "." + clase)
+            : "javac " + archivo + " && java -cp " + citar(carpeta) + " " + citar(clase);
+        }
+        if (!comando) { estadoIde(t("Escolha um arquivo Python, JavaScript, Bash ou Java.")); return; }
+        if (est.pc && est.sucios.has(ruta)) {
+          await guardarEspacioPcIde(est);
+          if (ide !== est || est.sucios.has(ruta)) return;
+        }
+        ejecutarPuenteIde(comando);
       }
 
       function conectarTerminalPuenteIde() {
         $("#idePuente").onclick = $("#ideCarpetaPc").onclick = abrirPuenteIde;
         $("#ideGit").onclick = abrirGitPuenteIde;
-        $("#idePararPc").onclick = detenerPuenteIde;
-        const comando = $("#ideComandoPc"), campo = comando.querySelector("input");
-        const entrada = $("#ideEntradaPc"), respuesta = entrada.querySelector("input");
-        let indice = null, borrador = "";
-        campo.oninput = () => { indice = null; };
-        comando.onsubmit = evento => {
-          evento.preventDefault();
-          if (campo.value.trim() && !procesoPuenteIde) {
-            const texto = campo.value;
-            campo.value = ""; indice = null;
-            ejecutarPuenteIde(texto);
-          }
-        };
-        $("#ideTerminalPc").onkeydown = evento => {
-          if (evento.ctrlKey && evento.key.toLowerCase() === "c" && evento.target.matches("input") && procesoPuenteIde?.est === ide) {
-            evento.preventDefault(); detenerPuenteIde();
-          }
-        };
-        campo.onkeydown = evento => {
-          const historial = ide.historialPuente || [];
-          if (!historial.length || !["ArrowUp", "ArrowDown"].includes(evento.key)) return;
-          evento.preventDefault();
-          if (indice === null) { borrador = campo.value; indice = historial.length; }
-          indice = Math.max(0, Math.min(historial.length, indice + (evento.key === "ArrowUp" ? -1 : 1)));
-          campo.value = historial[indice] ?? borrador;
-        };
-        entrada.onsubmit = async evento => {
-          evento.preventDefault();
-          const proceso = procesoPuenteIde;
-          if (!proceso?.id || proceso.est !== ide || respuesta.disabled) return;
-          respuesta.disabled = true;
-          try {
-            await solicitarPuenteIde("/entrada", { datos: { id: proceso.id, texto: respuesta.value }, token: proceso.token });
-            respuesta.value = "";
-          } catch (error) { anotarPuenteIde(proceso.est, "\n" + mensajePuenteIde(error) + "\n"); }
-          finally { respuesta.disabled = false; if (!entrada.hidden && entrada.isConnected) respuesta.focus(); }
-        };
+        $("#ideAbrirCarpetaPc").onclick = evento => { evento.currentTarget.closest("details").open = false; abrirCarpetasPcIde(); };
+        $("#ideEjecutarPc").onclick = () => { $("#ideEjecutarPcMenu").open = false; ejecutarArchivoPcIde(); };
+        $("#ideNuevoTerminalPc").onclick = () => nuevoTerminalPcIde(ide);
+        $("#ideConsolasPc").onkeydown = evento => evento.stopPropagation();
         pintarTerminalPuenteIde();
       }
+
+      addEventListener("pagehide", () => {
+        for (const est of estadosIde.values()) cerrarTerminalesPcIde(est);
+        const pc = espacioLocal?.est?.pc;
+        if (pc) { pc.flujo?.close(); pc.flujo = null; clearTimeout(pc.relojArbol); }
+      });
+      addEventListener("pageshow", evento => {
+        if (evento.persisted && espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
+      });
 
       async function cargarTareasPuenteIde(est, dialogo, mostrar) {
         const vinculo = vinculoPuenteIde(est);
@@ -9936,6 +10716,7 @@ json.dumps(_resultado)
           }
         }
         caja.hidden = false;
+        if (ide.pc) { pintarResultadosPcIde(caja, encontrados, total); return; }
         caja.innerHTML = htmlBusquedaIa(pregunta) + `<div class="ide-busqueda-titulo">${t("No conteúdo: {n} resultado(s)", { n: total })}</div>` + encontrados.map((r, i) =>
           `<button class="ide-resultado" data-res="${i}" title="${escaparHtml(r.ruta)}:${r.n}"><span class="ide-resultado-ruta">${escaparHtml(r.ruta.split("/").pop())}:${r.n}</span> <span class="ide-resultado-texto">${resaltarFraseIde(r.texto, q)}</span></button>`).join("");
         caja.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const r = encontrados[+b.dataset.res]; irALineaIde(r.ruta, r.n); });
@@ -10044,11 +10825,17 @@ json.dumps(_resultado)
         const s = $("#ideSalida"); s.insertBefore(caja, s.querySelector(".ide-terminal-linea")); s.scrollTop = s.scrollHeight;
       }
       const archivoDelTraceback = (est, ruta) => (est.archivos.find(a => !a.binario && (a.ruta === ruta || a.ruta.endsWith("/" + ruta))) || {}).ruta || null;
-      function irALineaIde(ruta, linea, col) {
-        if (!ide) return;
+      async function irALineaIde(ruta, linea, col) {
+        const est = ide;
+        if (!est) return;
         abrirArchivoIde(ruta);
+        if (est.pc) {
+          const a = est.archivos.find(a => a.ruta === ruta);
+          if (a?.pendientePc && !a.binario) await leerArchivoPcIde(est, a);
+          if (!a || a.pendientePc || a.binario) return;
+        }
         setTimeout(() => {
-          if (!ide || !ide.cm || ide.activo !== ruta) return;
+          if (ide !== est || !ide.cm || ide.activo !== ruta) return;
           const n = Math.min(Math.max(linea - 1, 0), ide.cm.lineCount() - 1);
           ide.cm.setCursor({ line: n, ch: col != null ? col : ide.cm.getLine(n).search(/\S|$/) });
           ide.cm.scrollIntoView(null, 120); ide.cm.focus();
@@ -11096,6 +11883,7 @@ json.dumps(_resultado)
       }
       function cambiarTema(claro) {
         document.documentElement.dataset.theme = claro ? "light" : "dark";
+        if (ide?.panel === "pc" && $("#ideTerminalPc")) pintarTerminalPuenteIde();
         const etiqueta = claro ? t("Tema escuro") : t("Tema claro");
         const icono = claro ? '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.98 13.35A9 9 0 0 1 10.65 3.02 9 9 0 1 0 20.98 13.35Z"/></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>';
         const boton = $("#themeBtn");
