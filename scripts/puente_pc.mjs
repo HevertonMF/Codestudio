@@ -12,6 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { atenderDisco } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
+import { atenderLenguajes } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -192,7 +193,7 @@ export async function atenderPuente(req, res, cabeceras) {
       c.tokens = [...c.tokens.slice(-4), hash(token)]; guardarConfig(c);
       return responder(200, { token });
     }
-    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar"].includes(ruta) ? url.searchParams.get("token") : null);
+    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida"].includes(ruta) ? url.searchParams.get("token") : null);
     if (!tokenValido(token)) return responder(401, { error: "token" });
 
     if (req.method === "GET" && ruta === "/pc/estado") {
@@ -236,6 +237,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, await accionGit(carpetaDe(c.proyecto), c));
     }
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
     if (req.method === "POST" && ruta === "/pc/ia") {
       if (iaOcupada) return responder(409, { error: "ocupado" });
@@ -247,6 +249,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }

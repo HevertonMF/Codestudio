@@ -260,6 +260,55 @@
     #ide.ver-fase-panel .ide-panel-barra > .muted { display:none !important; }
     #ide.ver-fase-panel .ide-panel-barra, .ide-panel-pestanas { flex-wrap:wrap; }
     .ide-fase-panel:not([hidden]) { display:grid; align-content:start; gap:6px; min-height:0; overflow:auto; flex:1; max-height:var(--alto-salida, 300px); }
+    .ide-lsp-globo { position:fixed; z-index:4500; pointer-events:none; max-width:min(550px, calc(100vw - 16px));
+      max-height:min(230px, 42vh); padding:8px 10px; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere;
+      font:12px/1.5 var(--mono); color:var(--text); background:var(--elevado); border:1px solid var(--control-line);
+      border-radius:6px; box-shadow:var(--sombra-elevada); }
+    .ide-lsp-tipo { width:auto; min-width:1em; margin-right:8px; }
+    .ide .CodeMirror-lint-mark-info, .ide .CodeMirror-lint-mark-hint { text-decoration:underline dotted var(--primary-2); }
+    .ide .CodeMirror-lint-marker-info::before, .ide .CodeMirror-lint-marker-hint::before { content:"ⓘ"; color:var(--primary-2); }
+    .ide-rodape:has(#ideLenguaje.con-avisos) { flex-wrap:wrap; }
+    #ideLenguaje.con-avisos { flex-basis:100%; order:1; white-space:normal; overflow-wrap:anywhere; }
+    .ide-mysql:not([hidden]) { display:grid; gap:10px; min-width:0; color:var(--text); }
+    .ide-mysql-conexion { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+      align-items:end; gap:6px 10px; padding:6px 0 10px; border-bottom:1px solid var(--line); }
+    .ide-mysql-conexion label { min-width:0; display:grid; gap:3px; font-size:12px; color:var(--muted); }
+    .ide-mysql-conexion :is(input, select) { margin:0; width:100%; min-width:0; min-height:32px; padding:4px 7px;
+      color:var(--text); background:var(--surface-2); border:1px solid var(--control-line); border-radius:5px; font:inherit; }
+    .ide-mysql-conexion button { justify-self:start; margin:0; }
+    .ide-mysql-cuerpo { display:grid; grid-template-columns:minmax(135px, 23%) minmax(0, 1fr); gap:12px; min-width:0; }
+    .ide-mysql-lateral { min-width:0; border-right:1px solid var(--line); padding-right:8px; }
+    .ide-mysql-lateral h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
+    .ide-mysql-arbol { overflow:auto; max-height:430px; overflow-wrap:anywhere; font-size:12px; }
+    .ide-mysql-grupo { position:relative; border-bottom:1px solid var(--line); }
+    .ide-mysql-arbol summary { display:grid; place-items:center; width:24px; min-height:30px; cursor:pointer; list-style:none; }
+    .ide-mysql-arbol summary > span { flex:none; width:12px; text-align:center; }
+    .ide-mysql-arbol summary::-webkit-details-marker { display:none; }
+    .ide-mysql-arbol details[open] summary span { display:inline-block; transform:rotate(90deg); }
+    .ide-mysql-arbol .ide-mysql-tabla { position:absolute; inset:0 0 auto 24px; height:30px; margin:0; padding:3px 4px;
+      background:transparent; color:var(--text); text-align:left; font-size:inherit; overflow:hidden;
+      text-overflow:ellipsis; white-space:nowrap; }
+    .ide-mysql-arbol details > * { box-sizing:border-box; }
+    .ide-mysql-arbol ul { margin:0 0 6px; padding-left:24px; list-style:none; }
+    .ide-mysql-arbol li small { display:block; color:var(--muted); }
+    .ide-mysql-trabajo { min-width:0; display:grid; gap:6px; align-content:start; }
+    .ide-mysql .ide-mysql-editor .CodeMirror { height:128px; }
+    .ide-mysql-acciones { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .ide-mysql-acciones button { margin:0; }
+    .ide-mysql-estado { color:var(--muted); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .ide-mysql-estado.con-errores { color:var(--red); }
+    .ide-mysql-resultado { max-height:300px; overflow:auto; }
+    .ide-mysql-resultado:empty { display:none; }
+    .ide-mysql-resultado table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
+    .ide-mysql-resultado :is(th, td) { padding:5px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:pre; }
+    .ide-mysql-resultado th { position:sticky; top:0; background:var(--surface-2); color:var(--text); }
+    .ide-mysql-nulo { color:var(--muted); font-style:italic; }
+    .ide-mysql :focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+    @media (max-width:640px) {
+      .ide-mysql-cuerpo { grid-template-columns:minmax(0, 1fr); }
+      .ide-mysql-lateral { border-right:0; border-bottom:1px solid var(--line); padding:0 0 6px; }
+      .ide-mysql-arbol { max-height:150px; }
+    }
     .CodeMirror-gutter.ide-puntos { width:16px; cursor:pointer; }
     .ide-punto { display:block; width:8px; height:8px; margin:4px auto; border-radius:50%; background:var(--primary); }
     .ide .CodeMirror.cm-s-dracula .ide-linea-depuracion { background:rgba(255,200,0,.2); box-shadow:inset 3px 0 #eab839; }
@@ -5867,6 +5916,7 @@ json.dumps(_resultado)
               <button class="btn small" id="ideDepurar" title="Ctrl+F5">${ico("depurar")}${t("Depurar")}</button>
               <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
+              <button class="btn small ghost" id="ideAbrirMysql"${puenteDisponibleIde() ? "" : " hidden"}>${t("Banco de dados")}</button>
               <button class="btn small ghost" id="idePuente"${puenteDisponibleIde() ? "" : " hidden"} title="${t("Conectar ao PC")}">${ico("computadora")} PC</button>
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${ico("guardar")}${t("Salvar")}</button>
@@ -5978,6 +6028,7 @@ json.dumps(_resultado)
                 <div id="ideConsolasPc"></div>
               </div>
               <div class="ide-fase-panel" id="ideDepuracion" role="tabpanel" aria-labelledby="idePestanaDepuracion" hidden></div>
+              <div class="ide-mysql" id="ideMysql" role="tabpanel" aria-labelledby="idePestanaMysql" hidden></div>
               <div class="ide-fase-panel" id="idePruebas" role="tabpanel" aria-labelledby="idePestanaPruebas" hidden></div>
               <div class="ide-fase-panel" id="ideRequisiciones" role="tabpanel" aria-labelledby="idePestanaRequisiciones" hidden></div>
               <div class="ide-problemas" id="ideProblemasLista" role="tabpanel" aria-label="${t("Problemas")}"></div>
@@ -6045,11 +6096,12 @@ json.dumps(_resultado)
         conectarSimbolosIde(ide.cm);
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; });
+        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); });
         conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
         $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
         conectarTerminalPuenteIde();
+        $("#ideAbrirMysql").onclick = abrirMysqlIde;
         mostrarPanelIde(ide.panel || "terminal"); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
         conectarChatIde();
@@ -6159,6 +6211,7 @@ json.dumps(_resultado)
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
+          if (ide.pc && ide.derecha === b.dataset.ideCerrar) ide.derecha = null;
           if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
@@ -6242,6 +6295,7 @@ json.dumps(_resultado)
         cancelarFantasma();
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
+        if (ide.ladoActivo === "derecha" && !ide.derecha) ide.ladoActivo = "izquierda";
         if (ide.pc && a?.pendientePc && !ide.sucios.has(a.ruta)) {
           if (enfocar) a.enfocarPc = true;
           editor.hidden = true; vista.hidden = false;
@@ -6853,6 +6907,8 @@ json.dumps(_resultado)
       function revisarIde(texto, listo, _opciones, cm) {
         const est = ide, ruta = rutaDelEditorIde(cm), doc = cm.getDoc(), generacion = doc.changeGeneration();
         const terminar = lista => {
+          const servidor = documentoLspIde(est, ruta);
+          if (servidor) lista = servidor[1].diagnosticos;
           if (!est || ide !== est || !docVigenteIde(cm, ruta, doc) || !doc.isClean(generacion)) return;   // el texto cambió: ya viene otra revisión
           est.problemas = est.problemas || new Map(); est.problemas.set(ruta, lista);
           est.textoAnalizado = est.textoAnalizado || new Map(); est.textoAnalizado.set(ruta, texto);
@@ -6861,6 +6917,8 @@ json.dumps(_resultado)
         };
         if (!ruta) { listo([]); return; }   // archivo de otro ejercicio: no se revisa
         if (!docVigenteIde(cm, ruta, doc) || texto.length > 300000) { terminar([]); return; }
+        const servidor = documentoLspIde(est, ruta);
+        if (servidor) { terminar(servidor[1].diagnosticos); return; }
         analizarIde(ruta, texto, doc).then(terminar, () => terminar([]));
       }
       function problemasIde() { return ((ide && ide.problemas && ide.problemas.get(ide.activo)) || []).slice().sort((a, b) => CodeMirror.cmpPos(a.from, b.from)); }
@@ -7069,6 +7127,13 @@ json.dumps(_resultado)
         $("#ideIrLinea").textContent = posicion; $("#ideIrLinea").hidden = !editable;
         $("#ideProblemaMsg").textContent = msg; $("#ideProblemaMsg").title = msg;
         $("#ideLenguaje").textContent = editable ? (NOMBRE_LENGUAJE[ext(a.ruta)] || ext(a.ruta).toUpperCase() || t("Texto")) : "";
+        const rutaActiva = ide.ladoActivo === "derecha" ? ide.derecha : ide.activo;
+        const lenguaje = lenguajeLspIde(rutaActiva), indicador = $("#ideLenguaje");
+        const faltaJdk = lenguaje === "java" && ide.pc?.lsp?.disponibles?.java === false;
+        indicador.classList.toggle("con-avisos", faltaJdk);
+        if (faltaJdk) indicador.textContent = t("Instale o JDK para ter o Java completo: sudo apt install openjdk-21-jdk");
+        else if (documentoLspIde(ide, rutaActiva)) indicador.textContent = NOMBRES_LSP_IDE[lenguaje];
+        indicador.title = indicador.textContent;
         $("#ideFormatear").hidden = !editable || !["py", "js", "json", "html", "htm", "css"].includes(ext(a.ruta));
         $("#ideAjuste").setAttribute("aria-pressed", String(!!ide.cm.getOption("lineWrapping")));
       }
@@ -7350,7 +7415,9 @@ json.dumps(_resultado)
       function abrirSugerenciasIde(cm, manual) {
         if (!rutaDelEditorIde(cm)) return;
         if (manual) cancelarFantasma();
-        cm.showHint({ hint: sugerenciasIde, completeSingle: false, manual, closeCharacters: /[\s()\[\]{};:>,=+\-*\/]/,
+        const hint = (editor, listo, opciones) => sugerenciasLspIde(editor, listo, opciones);
+        hint.async = true;
+        cm.showHint({ hint, completeSingle: false, manual, closeCharacters: /[\s()\[\]{};:>,=+\-*\/]/,
           extraKeys: { Tab: (editor, sugerencias) => {
             if ((editor === ide.cm && fantasma.texto) || editor.fragmentoIde) {
               editor.closeHint(); tabFragmentoIde(editor);
@@ -7395,12 +7462,13 @@ json.dumps(_resultado)
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
         conectarSimbolosIde(ide.cm2);
         conectarSugerenciasIde(ide.cm2);
-        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; });
+        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); });
       }
       function pintarDivisionIde() {
         const caja = $("#ideEditor2"); if (!caja || !ide) return;
         const a = ide.derecha && ide.archivos.find(x => x.ruta === ide.derecha && !x.binario);
         if (!a) ide.derecha = null;
+        ajustarDocumentosLspIde();
         const x = ide.externo, visible = !!(ide.derecha || x);
         caja.hidden = !visible;
         $("#ideDividir").setAttribute("aria-pressed", String(visible));
@@ -7482,7 +7550,7 @@ json.dumps(_resultado)
           do {
             est.reanalizar = false;
             for (const a of [...est.archivos]) {
-              if (a.binario || a.pendientePc || !ANALIZABLES_IDE.has(ext(a.ruta))) continue;
+              if (a.binario || a.pendientePc || !ANALIZABLES_IDE.has(ext(a.ruta)) || documentoLspIde(est, a.ruta)) continue;
               if (ide === est && (a.ruta === est.activo || a.ruta === est.derecha)) continue;   // los abiertos ya los revisa el editor mientras escribes
               const texto = textoDe(a);
               if (texto.length > 300000) { est.problemas.delete(a.ruta); est.textoAnalizado.delete(a.ruta); continue; }
@@ -7490,7 +7558,7 @@ json.dumps(_resultado)
               let lista = [];
               if (ide === est) pintarProblemasIde();   // "Analisando…" mientras no hay resultados
               try { lista = await analizarIde(a.ruta, texto, CodeMirror.Doc(texto)); } catch (_) { continue; }
-              if (!est.archivos.includes(a) || textoDe(a) !== texto) continue;   // cambió mientras tanto: el próximo análisis lo pone al día
+              if (!est.archivos.includes(a) || textoDe(a) !== texto || documentoLspIde(est, a.ruta)) continue;   // cambió mientras tanto: el próximo análisis lo pone al día
               est.problemas.set(a.ruta, lista); est.textoAnalizado.set(a.ruta, texto);
             }
             for (const r of [...est.problemas.keys()]) if (!est.archivos.some(a => a.ruta === r)) { est.problemas.delete(r); est.textoAnalizado.delete(r); }
@@ -7500,18 +7568,19 @@ json.dumps(_resultado)
       }
       function totalesProblemasIde() {
         let errores = 0, avisos = 0;
-        for (const l of (ide && ide.problemas || new Map()).values()) for (const p of l) p.severity === "error" ? errores++ : avisos++;
+        for (const l of (ide && ide.problemas || new Map()).values()) for (const p of l) { if (p.severity === "error") errores++; else if (p.severity === "warning") avisos++; }
         return { errores, avisos };
       }
       function pintarProblemasIde() {
         const caja = $("#ideProblemasLista"), cuenta = $("#ideProblemasCuenta"); if (!caja || !ide) return;
         const { errores, avisos } = totalesProblemasIde();
-        cuenta.textContent = errores + avisos ? String(errores + avisos) : "";
+        const total = [...(ide.problemas?.values() || [])].reduce((n, lista) => n + lista.length, 0);
+        cuenta.textContent = total ? String(total) : "";
         cuenta.className = "ide-problemas-cuenta" + (errores ? " con-errores" : avisos ? " con-avisos" : "");
         if (!$("#ide").classList.contains("ver-problemas")) return;
         const grupos = [...(ide.problemas || new Map())].filter(([r, l]) => l.length && ide.archivos.some(a => a.ruta === r)).sort((a, b) => a[0].localeCompare(b[0]));
         if (!grupos.length) {
-          caja.replaceChildren(textoFaseIde("p", ide.analizando ? t("Analisando o projeto…") : t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)"), "muted ide-problemas-vacio"));
+          caja.replaceChildren(textoFaseIde("p", ide.analizando ? t("Analisando o projeto…") : (ide.pc ? t("Nenhum problema detectado.") : t("Nenhum problema no projeto ✓ (são analisados os arquivos .py, .js e .json)")), "muted ide-problemas-vacio"));
           return;
         }
         ide.gruposCerrados = ide.gruposCerrados || new Set();
@@ -7529,14 +7598,17 @@ json.dumps(_resultado)
       }
       function mostrarPanelIde(cual) {
         if (!ide || !$("#ide")) return;
+        if (cual === "mysql" && !puenteDisponibleIde()) cual = "terminal";
         ide.panel = cual;
-        const verFase = cual === "pruebas" || cual === "requisiciones" || cual === "depuracion";
+        const verFase = cual === "pruebas" || cual === "requisiciones" || cual === "depuracion" || cual === "mysql";
         $("#ide").classList.toggle("ver-fase-panel", verFase);
         $("#ideDepuracion").hidden = cual !== "depuracion";
         if (cual === "depuracion") pintarDepuracionIde();
         $("#idePruebas").hidden = cual !== "pruebas";
         $("#ideRequisiciones").hidden = cual !== "requisiciones";
         if (verFase && ide.vista === "editor") cambiarVistaIde("editor");
+        $("#ideMysql").hidden = cual !== "mysql";
+        if (cual === "mysql") pintarMysqlIde();
         if (cual === "pruebas") pintarPruebasIde();
         if (cual === "requisiciones") pintarRequisicionesIde();
         $("#ide").classList.toggle("ver-puente", cual === "pc");
@@ -7551,7 +7623,7 @@ json.dumps(_resultado)
         ajustarAlturasIde();
       }
 
-      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
+      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaMysql" role="tab" data-panel="mysql" aria-controls="ideMysql" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>MySQL</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
 
       // ---- Buscar en mis ejercicios: encuentra código en todos tus ejercicios guardados, lo abre a la derecha (solo lectura) y lo copia al proyecto ----
       const ejerciciosCache = new Map();   // id -> { actualizado, ej }
@@ -8574,6 +8646,9 @@ json.dumps(_resultado)
           [t("Renomear símbolo"), "F2", () => buscarSimboloIde("renombrar")],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
           [t("Nova requisição"), "", abrirClienteHttpIde],
+          ...(puenteDisponibleIde() ? [[t("MySQL: conectar…"), "", abrirMysqlIde],
+            ...(ext(rutaDelEditorIde(ide.ladoActivo === "derecha" ? ide.cm2 : ide.cm) || "") === "sql"
+              ? [[t("Executar no MySQL"), "", ejecutarArchivoMysqlIde]] : [])] : []),
           ...(puenteDisponibleIde() ? [[t("Git: abrir painel"), "", abrirGitPuenteIde], [t("Pedir mudança a uma IA…"), "", abrirIaPuenteIde]] : []),
           [t("Perfis de execução"), "", gestionarPerfilesIde],
           ...ide.archivos.filter(a => a.ruta.split("/").pop() !== ".gitkeep")
@@ -8959,17 +9034,20 @@ json.dumps(_resultado)
       }
 
       function conectarSimbolosIde(cm) {
+        conectarAyudasLspIde(cm);
         cm.on("mousedown", (_, evento) => {
           if (!(evento.ctrlKey || evento.metaKey) || evento.button !== 0 || !evento.target.closest(".CodeMirror-code")
-              || !rutaDelEditorIde(cm)?.endsWith(".py")) return;
+              || !(rutaDelEditorIde(cm)?.endsWith(".py") || documentoLspIde(ide, rutaDelEditorIde(cm)))) return;
           evento.preventDefault();
           evento.stopPropagation();
-          buscarSimboloIde("definicion", cm, cm.coordsChar({ left: evento.clientX, top: evento.clientY }));
+          buscarSimboloIde("definicion", cm, cm.coordsChar({ left: evento.clientX, top: evento.clientY }, "window"));
         });
       }
 
       async function buscarSimboloIde(accion, cm = ide?.ladoActivo === "derecha" ? ide.cm2 : ide?.cm, posicion = cm?.getCursor()) {
         const est = ide, ruta = rutaDelEditorIde(cm);
+        const consultaLsp = accion === "renombrar" ? null : consultaLspIde(cm, posicion);
+        if (consultaLsp) return navegarLspIde(consultaLsp, accion);
         if (!est || !ruta?.endsWith(".py") || !posicion) {
           estadoIde(t("Posicione o cursor sobre um símbolo Python."));
           return;
@@ -9231,6 +9309,7 @@ json.dumps(_resultado)
           try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
           if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
+          ajustarDocumentosLspIde();
         }).catch(() => {});
       }
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
@@ -9251,6 +9330,644 @@ json.dumps(_resultado)
           case "conexion": return t("Inicie o ajudante do Codestudio no PC para usar a ponte.");
           default: return t("Não foi possível concluir a operação no PC.");
         }
+      }
+
+      // ---- Servidores de lenguaje de la carpeta del PC ----
+      const LENGUAJES_LSP_IDE = { py: "python", js: "javascript", jsx: "javascript", mjs: "javascript",
+        ts: "typescript", tsx: "typescript", html: "html", htm: "html", css: "css", json: "json", jsonc: "json", java: "java" };
+      const NOMBRES_LSP_IDE = {
+        python: "Python · Pyright", javascript: "JavaScript · TypeScript LS", typescript: "TypeScript · TypeScript LS",
+        html: "HTML · HTML LS", css: "CSS · CSS LS", json: "JSON · JSON LS", java: "Java · JDT"
+      };
+      const lenguajeLspIde = ruta => LENGUAJES_LSP_IDE[ext(ruta || "")];
+      const posicionLspIde = pos => ({ line: pos.line, character: pos.ch });
+      const posicionCmLspIde = pos => CodeMirror.Pos(pos.line, pos.character);
+      const uriLspIde = (sesion, ruta) => sesion.raiz.replace(/\/$/, "") + "/" + ruta.split("/").map(segmento =>
+        encodeURI(segmento).replace(/[?#]/g, c => encodeURIComponent(c))).join("/");
+      function rutaLspIde(sesion, uri) {
+        try {
+          const destino = new URL(uri), raiz = new URL(sesion.raiz.replace(/\/$/, "") + "/");
+          const ruta = decodeURIComponent(destino.pathname), prefijo = decodeURIComponent(raiz.pathname);
+          if (destino.protocol === "file:" && destino.host === raiz.host && ruta.startsWith(prefijo)) return ruta.slice(prefijo.length);
+        } catch (_) {}
+        return null;
+      }
+
+      function enviarLspIde(sesion, mensaje) {
+        const envio = sesion.envios.then(() => {
+          if (sesion.cerrada) throw new Error("sesion");
+          return solicitarPuenteIde("/lsp/enviar", { token: sesion.token, datos: {
+            id: sesion.id, mensaje: { jsonrpc: "2.0", ...mensaje }
+          } });
+        });
+        sesion.envios = envio.catch(() => {});
+        return envio;
+      }
+      function pedirLspIde(sesion, method, params, espera = 5000) {
+        const id = ++sesion.secuencia;
+        return new Promise((resolver, rechazar) => {
+          const acabar = (error, resultado) => {
+            clearTimeout(reloj);
+            sesion.peticiones.delete(id);
+            if (error) rechazar(error); else resolver(resultado);
+          };
+          const reloj = setTimeout(() => acabar(new Error("timeout")), espera);
+          sesion.peticiones.set(id, acabar);
+          enviarLspIde(sesion, { id, method, params }).catch(acabar);
+        });
+      }
+      function cerrarLspIde(est, sesion) {
+        if (sesion.cerrada) return;
+        sesion.cerrada = true;
+        sesion.flujo?.close();
+        for (const acabar of sesion.peticiones.values()) acabar(new Error("sesion"));
+        for (const [ruta, documento] of sesion.documentos) {
+          soltarDocumentoLspIde(documento);
+          est.problemas?.delete(ruta);
+          est.textoAnalizado?.delete(ruta);
+        }
+        sesion.documentos.clear();
+        if (sesion.id) solicitarPuenteIde("/lsp/cerrar", { token: sesion.token, datos: { id: sesion.id } }).catch(() => {});
+        if (ide === est && $("#ideRodape")) {
+          pintarRodapeIde(); pintarProblemasIde();
+          for (const cm of [est.cm, est.cm2]) cm?.performLint();
+        }
+      }
+      function recibirLspIde(est, sesion, evento) {
+        let paquete;
+        try { paquete = JSON.parse(evento.data); } catch (_) { return; }
+        if (sesion.cerrada) return;
+        if (paquete.t === "fin") { cerrarLspIde(est, sesion); return; }
+        if (paquete.t !== "msg" || !paquete.m) return;
+        const { id, method, params, result, error } = paquete.m;
+        if (!method) { sesion.peticiones.get(id)?.(error, result); return; }
+        if (id != null) {
+          const respuesta = {
+            "workspace/configuration": () => (params?.items || []).map(() => null),
+            "workspace/workspaceFolders": () => sesion.carpetas,
+            "client/registerCapability": () => null,
+            "client/unregisterCapability": () => null,
+            "window/workDoneProgress/create": () => null
+          };
+          enviarLspIde(sesion, Object.hasOwn(respuesta, method)
+            ? { id, result: respuesta[method]() }
+            : { id, error: { code: -32601, message: "Método no disponible" } }).catch(() => cerrarLspIde(est, sesion));
+        } else if (method === "textDocument/publishDiagnostics") {
+          const ruta = rutaLspIde(sesion, params?.uri), documento = sesion.documentos.get(ruta);
+          if (!documento || (params.version != null && params.version !== documento.version)) return;
+          documento.diagnosticos = (params.diagnostics || []).map(d => ({
+            from: posicionCmLspIde(d.range.start), to: posicionCmLspIde(d.range.end),
+            severity: ({ 1: "error", 2: "warning", 3: "info", 4: "hint" })[d.severity] || "error",
+            message: String(d.message)
+          }));
+          est.problemas ||= new Map();
+          est.problemas.set(ruta, documento.diagnosticos);
+          if (ide === est && $("#ideRodape")) {
+            for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) cm.performLint();
+            pintarRodapeIde(); pintarProblemasIde();
+          }
+        }
+      }
+
+      async function abrirLspIde(est, estado, lenguaje, sesion) {
+        try {
+          const { id, raiz } = await solicitarPuenteIde("/lsp/abrir", {
+            token: sesion.token, datos: { proyecto: vinculoPuenteIde(est).id, lenguaje }, espera: 15000
+          });
+          if (sesion.cerrada) {
+            solicitarPuenteIde("/lsp/cerrar", { token: sesion.token, datos: { id } }).catch(() => {});
+            return;
+          }
+          sesion.id = id;
+          sesion.raiz = encodeURI(raiz === "file:///" ? raiz : raiz.replace(/\/+$/, "")).replace(/[?#]/g, c => encodeURIComponent(c));
+          sesion.carpetas = [{ uri: sesion.raiz, name: est.ej.titulo }];
+          sesion.flujo = new EventSource(AYUDANTE + "/pc/lsp/salida?" + new URLSearchParams({ id, token: sesion.token }));
+          sesion.flujo.onmessage = evento => recibirLspIde(est, sesion, evento);
+          // La salida repite su historial al reconectar: se descarta la sesión interrumpida.
+          sesion.flujo.onerror = () => cerrarLspIde(est, sesion);
+          const inicial = await pedirLspIde(sesion, "initialize", {
+            processId: null, rootUri: sesion.raiz, workspaceFolders: sesion.carpetas,
+            capabilities: { workspace: { configuration: true, workspaceFolders: true },
+              textDocument: { synchronization: {}, completion: { completionItem: { snippetSupport: false } },
+                hover: { contentFormat: ["plaintext", "markdown"] }, definition: { linkSupport: true },
+                references: {}, signatureHelp: {}, publishDiagnostics: { versionSupport: true } } }
+          }, 60000);
+          sesion.capacidades = inicial?.capabilities || {};
+          await enviarLspIde(sesion, { method: "initialized", params: {} });
+          sesion.lista = true;
+          if (est.pc.lsp === estado) ajustarDocumentosLspIde(est);
+        } catch (_) { cerrarLspIde(est, sesion); }
+      }
+
+      function estadoLspIde(est) {
+        const token = tokenPuenteIde();
+        if (est.pc.lsp?.token !== token) {
+          for (const sesion of est.pc.lsp?.sesiones.values() || []) cerrarLspIde(est, sesion);
+          est.pc.lsp = null;
+        }
+        if (!token) return null;
+        if (!est.pc.lsp || (est.pc.lsp.reintentar && Date.now() >= est.pc.lsp.reintentar)) {
+          const estado = { token, sesiones: new Map() };
+          est.pc.lsp = estado;
+          solicitarPuenteIde("/lsp/lenguajes", { token }).then(datos => {
+            if (est.pc.lsp !== estado) return;
+            estado.disponibles = datos;
+            ajustarDocumentosLspIde(est);
+          }).catch(() => { estado.reintentar = Date.now() + 5000; });
+        }
+        return est.pc.lsp;
+      }
+
+      function soltarDocumentoLspIde(documento) {
+        clearTimeout(documento.reloj);
+        documento.doc.off("change", documento.cambio);
+      }
+      function cambiarDocumentoLspIde(sesion, documento) {
+        clearTimeout(documento.reloj);
+        const texto = documento.doc.getValue();
+        if (texto === documento.texto) return;
+        documento.texto = texto;
+        enviarLspIde(sesion, { method: "textDocument/didChange", params: {
+          textDocument: { uri: documento.uri, version: ++documento.version }, contentChanges: [{ text: texto }]
+        } }).catch(() => cerrarLspIde(sesion.est, sesion));
+      }
+      function ajustarDocumentosLspIde(est = ide) {
+        if (!est?.pc || ide !== est || !$("#ideRodape")) return;
+        const estado = estadoLspIde(est);
+        if (!estado?.disponibles) return;
+        const rutas = new Set([...est.abiertos, est.derecha]);
+        const archivos = est.archivos.filter(a => rutas.has(a.ruta) && !a.binario && !a.pendientePc
+          && estado.disponibles.lenguajes?.[lenguajeLspIde(a.ruta)]);
+        for (const sesion of estado.sesiones.values()) for (const [ruta, documento] of sesion.documentos) {
+          if (archivos.some(a => a.ruta === ruta) && est.docs.get(ruta) === documento.doc) continue;
+          soltarDocumentoLspIde(documento);
+          sesion.documentos.delete(ruta);
+          est.problemas?.delete(ruta);
+          est.textoAnalizado?.delete(ruta);
+          enviarLspIde(sesion, { method: "textDocument/didClose", params: {
+            textDocument: { uri: documento.uri }
+          } }).catch(() => cerrarLspIde(est, sesion));
+        }
+        for (const { ruta } of archivos) {
+          const lenguaje = lenguajeLspIde(ruta);
+          let sesion = estado.sesiones.get(lenguaje);
+          if (!sesion) {
+            sesion = { est, token: estado.token, secuencia: 0, documentos: new Map(), peticiones: new Map(), envios: Promise.resolve() };
+            estado.sesiones.set(lenguaje, sesion);
+            abrirLspIde(est, estado, lenguaje, sesion);
+          }
+          if (!sesion.lista || sesion.cerrada || sesion.documentos.has(ruta)) continue;
+          const doc = docDe(ruta), texto = doc.getValue(), uri = uriLspIde(sesion, ruta);
+          const documento = { uri, doc, texto, version: 1, diagnosticos: [] };
+          documento.cambio = () => {
+            clearTimeout(documento.reloj);
+            documento.reloj = setTimeout(() => cambiarDocumentoLspIde(sesion, documento), 300);
+          };
+          doc.on("change", documento.cambio);
+          sesion.documentos.set(ruta, documento);
+          est.problemas?.delete(ruta);
+          const languageId = ({ jsx: "javascriptreact", tsx: "typescriptreact", jsonc: "jsonc" })[ext(ruta)] || lenguaje;
+          enviarLspIde(sesion, { method: "textDocument/didOpen", params: {
+            textDocument: { uri, languageId, version: documento.version, text: texto }
+          } }).catch(() => cerrarLspIde(est, sesion));
+          for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) cm.performLint();
+        }
+        pintarRodapeIde(); pintarProblemasIde();
+      }
+
+      function documentoLspIde(est, ruta) {
+        const sesion = est?.pc?.lsp?.sesiones.get(lenguajeLspIde(ruta));
+        if (sesion?.lista && !sesion.cerrada && sesion.documentos.has(ruta)) return [sesion, sesion.documentos.get(ruta)];
+        return null;
+      }
+      function consultaLspIde(cm, posicion) {
+        const est = ide, ruta = rutaDelEditorIde(cm), datos = documentoLspIde(est, ruta);
+        if (!datos || !posicion) return null;
+        const [sesion, documento] = datos, doc = cm.getDoc(), texto = doc.getValue();
+        return {
+          est, sesion,
+          vigente: () => ide === est && !sesion.cerrada && sesion.documentos.get(ruta) === documento
+            && cm.getDoc() === doc && docVigenteIde(cm, ruta, doc) && doc.getValue() === texto,
+          pedir: (metodo, extra) => {
+            cambiarDocumentoLspIde(sesion, documento);
+            return pedirLspIde(sesion, "textDocument/" + metodo, {
+              textDocument: { uri: documento.uri }, position: posicionLspIde(posicion), ...extra
+            });
+          }
+        };
+      }
+
+      const TIPOS_COMPLETAR_LSP_IDE = ["", "texto", "método", "função", "construtor", "campo", "variável", "classe",
+        "interface", "módulo", "propriedade", "unidade", "valor", "enumeração", "palavra-chave", "trecho pronto",
+        "cor", "arquivo do projeto", "referência", "pasta do projeto", "membro de enumeração", "constante",
+        "estrutura", "evento", "operador", "parâmetro de tipo"];
+      function sugerenciasLspIde(cm, listo, opciones) {
+        const locales = sugerenciasIde(cm, opciones), cur = cm.getCursor();
+        const consulta = consultaLspIde(cm, cur);
+        if (!consulta?.sesion.capacidades.completionProvider) { listo(locales); return; }
+        const linea = cm.getLine(cur.line), punto = linea[cur.ch - 1] === ".";
+        const contexto = punto && consulta.sesion.capacidades.completionProvider.triggerCharacters?.includes(".")
+          ? { triggerKind: 2, triggerCharacter: "." } : { triggerKind: 1 };
+        const inicio = locales?.from || CodeMirror.Pos(cur.line, cur.ch - /[\w$À-ÿ]*$/.exec(linea.slice(0, cur.ch))[0].length);
+        const fin = locales?.to || CodeMirror.Pos(cur.line, cur.ch + /^[\w$À-ÿ]*/.exec(linea.slice(cur.ch))[0].length);
+        consulta.pedir("completion", { context: contexto }).then(resultado => {
+          if (!consulta.vigente() || CodeMirror.cmpPos(cm.getCursor(), cur)) { listo(null); return; }
+          const lista = (Array.isArray(resultado) ? resultado : resultado?.items || [])
+            .filter(a => a.insertTextFormat !== 2 && typeof a.label === "string").slice(0, 100).map(a => {
+              const edicion = a.textEdit, rango = edicion?.range || edicion?.replace;
+              return {
+                text: edicion?.newText ?? a.insertText ?? a.label,
+                from: rango ? posicionCmLspIde(rango.start) : inicio, to: rango ? posicionCmLspIde(rango.end) : fin,
+                render: el => {
+                  const nombre = textoFaseIde("span", a.label);
+                  const tipo = t(TIPOS_COMPLETAR_LSP_IDE[a.kind] || "texto");
+                  el.append(textoFaseIde("span", tipo, "ide-hint-tipo ide-lsp-tipo"), nombre);
+                },
+                hint: (editor, datos, item) => {
+                  if (!consulta.vigente()) return;
+                  const cambios = [{ texto: item.text, desde: item.from, hasta: item.to }, ...(a.additionalTextEdits || []).map(e => ({
+                    texto: e.newText, desde: posicionCmLspIde(e.range.start), hasta: posicionCmLspIde(e.range.end)
+                  }))];
+                  editor.operation(() => {
+                    cambios.sort((x, y) => CodeMirror.cmpPos(y.desde, x.desde));
+                    for (const cambio of cambios) editor.replaceRange(cambio.texto, cambio.desde, cambio.hasta, "complete");
+                  });
+                }
+              };
+            });
+          const textos = new Set(lista.map(a => a.text));
+          lista.push(...(locales?.list || []).filter(a => !textos.has(a.text)));
+          listo(lista.length ? { list: lista, from: inicio, to: fin } : null);
+        }, () => listo(consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), cur) ? locales : null));
+      }
+
+      async function navegarLspIde(consulta, accion) {
+        const referencia = accion === "referencias";
+        try {
+          const resultado = await consulta.pedir(referencia ? "references" : "definition",
+            referencia ? { context: { includeDeclaration: true } } : undefined);
+          if (!consulta.vigente()) return;
+          const lugares = (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).map(lugar => ({
+            ruta: rutaLspIde(consulta.sesion, lugar.targetUri || lugar.uri),
+            rango: lugar.targetSelectionRange || lugar.range
+          })).filter(lugar => lugar.rango && consulta.est.archivos.some(a => a.ruta === lugar.ruta && !a.binario));
+          if (!lugares.length) { estadoIde(t("Nenhum resultado na pasta do PC.")); return; }
+          const ir = ({ ruta, rango }) => irALineaIde(ruta, rango.start.line + 1, rango.start.character);
+          if (!referencia && lugares.length === 1) { ir(lugares[0]); return; }
+          const dialogo = dialogoFaseIde(t(referencia ? "Referências do símbolo" : "Ir para definição"));
+          const lista = textoFaseIde("div", "", "ide-fase-lista");
+          for (const lugar of lugares) lista.append(botonFaseIde(lugar.ruta + ":" + (lugar.rango.start.line + 1), () => {
+            dialogo.close(); if (consulta.vigente()) ir(lugar);
+          }));
+          dialogo.append(lista); dialogo.showModal();
+        } catch (_) { if (consulta.vigente()) estadoIde(t("O servidor de linguagem não respondeu.")); }
+      }
+
+      const textoLspIde = valor => Array.isArray(valor) ? valor.map(textoLspIde).filter(Boolean).join("\n\n")
+        : typeof valor === "string" ? valor : valor?.value || "";
+      function conectarAyudasLspIde(cm) {
+        const caja = cm.getWrapperElement();
+        let turno = 0, reloj, globo, palabra;
+        const quitar = () => { turno++; clearTimeout(reloj); globo?.remove(); globo = null; palabra = null; };
+        const mostrar = (texto, posicion) => {
+          if (!texto || !caja.isConnected) return;
+          globo?.remove();
+          globo = textoFaseIde("div", texto, "ide-lsp-globo");
+          globo.setAttribute("role", "tooltip");
+          (document.fullscreenElement || caja.closest("#ide") || document.body).append(globo);
+          const c = cm.charCoords(posicion, "window"), margen = 8;
+          globo.style.left = Math.max(margen, Math.min(c.left, innerWidth - globo.offsetWidth - margen)) + "px";
+          globo.style.top = (c.bottom + globo.offsetHeight + margen > innerHeight
+            ? Math.max(margen, c.top - globo.offsetHeight - margen) : c.bottom + 4) + "px";
+        };
+        caja.addEventListener("mousemove", evento => {
+          if (!evento.target.closest(".CodeMirror-code")) { quitar(); return; }
+          const pos = cm.coordsChar({ left: evento.clientX, top: evento.clientY }, "window");
+          const token = cm.getTokenAt(CodeMirror.Pos(pos.line, pos.ch + 1));
+          const nueva = pos.line + ":" + token.start;
+          if (nueva === palabra) return;
+          quitar();
+          if (!/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(token.string)) return;
+          palabra = nueva;
+          const actual = turno, inicio = CodeMirror.Pos(pos.line, token.start);
+          reloj = setTimeout(async () => {
+            const consulta = consultaLspIde(cm, inicio);
+            if (!consulta?.sesion.capacidades.hoverProvider) return;
+            try {
+              const datos = await consulta.pedir("hover");
+              if (turno === actual && consulta.vigente()) mostrar(textoLspIde(datos?.contents), inicio);
+            } catch (_) {}
+          }, 500);
+        });
+        caja.addEventListener("mouseleave", quitar);
+        for (const evento of ["scroll", "swapDoc", "blur", "changes"]) cm.on(evento, quitar);
+        cm.on("inputRead", (editor, cambio) => {
+          if (cambio.origin !== "+input" || cambio.text.join("") !== "(") return;
+          setTimeout(async () => {
+            const posicion = editor.getCursor(), consulta = consultaLspIde(cm, posicion);
+            if (!consulta?.sesion.capacidades.signatureHelpProvider) return;
+            const actual = turno;
+            try {
+              const datos = await consulta.pedir("signatureHelp");
+              const firma = datos?.signatures?.[datos.activeSignature || 0];
+              if (firma && actual === turno && consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), posicion))
+                mostrar([firma.label, textoLspIde(firma.documentation)].filter(Boolean).join("\n"), posicion);
+            } catch (_) {}
+          }, 0);
+        });
+      }
+
+      // ---- Consola MySQL del puente local ----
+      const CLAVE_AJUSTES_MYSQL_IDE = "codestudioMysql";
+      let conexionMysqlIde = null;
+      let consultaActivaMysqlIde = null;
+
+      function abrirMysqlIde() {
+        if (!ide || !puenteDisponibleIde()) return;
+        mostrarPanelIde("mysql");
+      }
+
+      function pintarMysqlIde() {
+        const panel = $("#ideMysql");
+        if (!panel.mysql) {
+          const ajustes = conexionMysqlIde || leerAjusteIde(CLAVE_AJUSTES_MYSQL_IDE, {}) || {};
+          const formulario = textoFaseIde("form", "", "ide-mysql-conexion");
+          const crearCampo = (nombre, tipo, valor) => {
+            const campo = document.createElement(tipo === "select" ? "select" : "input");
+            if (tipo !== "select") {
+              campo.type = tipo; campo.value = valor; campo.spellcheck = false;
+              campo.required = tipo !== "password"; campo.autocomplete = tipo === "password" ? "new-password" : "off";
+            }
+            const etiqueta = textoFaseIde("label", nombre);
+            etiqueta.append(campo); formulario.append(etiqueta);
+            return campo;
+          };
+          const host = crearCampo(t("Servidor"), "text", ajustes.host || "127.0.0.1");
+          const puerto = crearCampo(t("Porta"), "number", ajustes.puerto || 3306);
+          puerto.min = 1; puerto.max = 65535;
+          const usuario = crearCampo(t("Usuário"), "text", ajustes.usuario || "");
+          const clave = crearCampo(t("Senha"), "password", ajustes.clave || "");
+          const base = crearCampo(t("Banco"), "select");
+          const conectar = textoFaseIde("button", t("Conectar"), "btn small primary");
+          conectar.type = "submit";
+          formulario.append(conectar);
+          const arbol = textoFaseIde("div", "", "ide-mysql-arbol");
+          const lateral = textoFaseIde("aside", "", "ide-mysql-lateral");
+          lateral.append(textoFaseIde("h4", t("Tabelas")), arbol);
+          const trabajo = textoFaseIde("div", "", "ide-mysql-trabajo");
+          const cajaSql = textoFaseIde("div", "", "ide-mysql-editor");
+          const barra = textoFaseIde("div", "", "ide-mysql-acciones");
+          const estado = textoFaseIde("span", "", "ide-mysql-estado");
+          estado.setAttribute("role", "status");
+          const resultado = textoFaseIde("div", "", "ide-mysql-resultado");
+          resultado.tabIndex = 0;
+          resultado.setAttribute("aria-label", t("Resultados da consulta"));
+          const cuerpo = textoFaseIde("div", "", "ide-mysql-cuerpo");
+          trabajo.append(cajaSql, barra, resultado); cuerpo.append(lateral, trabajo);
+          panel.append(formulario, cuerpo);
+          const ejecutar = botonFaseIde(t("Executar"), () => ejecutarMysqlIde(editor.getSelection() || editor.getValue()));
+          ejecutar.title = "Ctrl+Enter";
+          const copiar = botonFaseIde(t("Copiar como CSV"), async () => {
+            if (!panel.mysql.resultado) return;
+            try {
+              await navigator.clipboard.writeText(csvMysqlIde(panel.mysql.resultado));
+              estado.textContent = t("CSV copiado.");
+            } catch (_) { estado.textContent = t("Não foi possível copiar o CSV."); }
+          });
+          copiar.disabled = true;
+          barra.append(ejecutar, copiar, estado);
+          const editor = CodeMirror(cajaSql, { mode: "text/x-mysql", theme: "dracula", lineNumbers: true,
+            ariaLabel: t("Consulta SQL"), extraKeys: {
+              "Ctrl-Enter": () => ejecutar.click(), "Cmd-Enter": () => ejecutar.click(),
+              "Ctrl-Space": cm => cm.showHint({ hint: sugerenciasMysqlIde, completeSingle: false,
+                container: document.fullscreenElement || undefined })
+            } });
+          panel.mysql = { base, arbol, estado, resultadoCaja: resultado, ejecutar, copiar, editor };
+          const opciones = (bases, seleccion) => {
+            const crearOpcion = (nombre, valor) => {
+              const opcion = textoFaseIde("option", nombre);
+              opcion.value = valor;
+              return opcion;
+            };
+            base.replaceChildren(crearOpcion(t("Selecione um banco"), ""), ...bases.map(nombre => crearOpcion(nombre, nombre)));
+            base.value = bases.includes(seleccion) ? seleccion : "";
+          };
+          opciones(conexionMysqlIde?.bases || [], ajustes.base);
+          estado.textContent = conexionMysqlIde ? t("Conexão MySQL aberta.") : "";
+          actualizarMysqlIde(panel);
+          formulario.onsubmit = async evento => {
+            evento.preventDefault();
+            if (conectar.disabled || consultaActivaMysqlIde) return;
+            const datos = { host: host.value.trim(), puerto: Number(puerto.value), usuario: usuario.value.trim(), clave: clave.value };
+            const ultimo = base.value || leerAjusteIde(CLAVE_AJUSTES_MYSQL_IDE, {})?.base;
+            for (const campo of [host, puerto, usuario, clave, base, conectar]) campo.disabled = true;
+            conexionMysqlIde = null;
+            actualizarMysqlIde(panel);
+            estado.textContent = t("Conectando…"); estado.classList.remove("con-errores");
+            try {
+              const { bases } = await solicitarPuenteIde("/mysql/esquema", { datos, espera: 35000 });
+              if (!panel.isConnected) return;
+              conexionMysqlIde = { ...datos, bases, base: "", tablas: {} };
+              opciones(bases, ultimo);
+              await seleccionarBaseMysqlIde(panel);
+            } catch (error) {
+              opciones([], ""); mostrarErrorMysqlIde(estado, error);
+            } finally {
+              for (const campo of [host, puerto, usuario, clave, base, conectar]) campo.disabled = false;
+            }
+          };
+          base.onchange = () => seleccionarBaseMysqlIde(panel);
+        }
+        requestAnimationFrame(() => { if (!panel.hidden && panel.isConnected) panel.mysql.editor.refresh(); });
+      }
+
+      function mostrarErrorMysqlIde(estado, error) {
+        estado.classList.add("con-errores");
+        estado.textContent = error.message === "mysql" && error.detalle ? error.detalle : mensajePuenteIde(error);
+      }
+
+      async function seleccionarBaseMysqlIde(panel) {
+        const conexion = conexionMysqlIde, { base, estado } = panel.mysql;
+        if (!conexion || consultaActivaMysqlIde) return;
+        const nombre = base.value;
+        conexion.base = nombre; conexion.tablas = {}; conexion.foraneas = new Map();
+        const turno = Symbol();
+        conexion.turno = turno;
+        const { host, puerto, usuario } = conexion;
+        guardarAjusteIde(CLAVE_AJUSTES_MYSQL_IDE, { host, puerto, usuario, base: nombre });
+        actualizarMysqlIde(panel);
+        estado.classList.remove("con-errores");
+        estado.textContent = nombre ? t("Carregando esquema…") : t("Conexão MySQL aberta.");
+        if (!nombre) return;
+        try {
+          const datos = datosMysqlIde(conexion);
+          const { tablas } = await solicitarPuenteIde("/mysql/esquema", { datos, espera: 35000 });
+          const vigente = () => conexion === conexionMysqlIde && conexion.turno === turno && panel.isConnected;
+          if (!vigente()) return;
+          conexion.tablas = tablas;
+          actualizarMysqlIde(panel);
+          if (consultaActivaMysqlIde !== panel) estado.textContent = t("Conexão MySQL aberta.");
+          const sql = "SELECT DISTINCT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE"
+            + " WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL";
+          const foraneas = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql }, espera: 35000 }).catch(() => null);
+          if (!vigente() || !foraneas?.filas.length) return;
+          for (const [tabla, columna] of foraneas.filas) {
+            if (!conexion.foraneas.has(tabla)) conexion.foraneas.set(tabla, new Set());
+            conexion.foraneas.get(tabla).add(columna);
+          }
+          actualizarMysqlIde(panel);
+        } catch (error) {
+          if (conexion === conexionMysqlIde && conexion.turno === turno && consultaActivaMysqlIde !== panel) mostrarErrorMysqlIde(estado, error);
+        }
+      }
+
+      function datosMysqlIde({ host, puerto, usuario, clave, base }) {
+        return { host, puerto, usuario, clave, ...(base ? { base } : {}) };
+      }
+
+      function actualizarMysqlIde(panel) {
+        const { arbol, ejecutar, editor } = panel.mysql, conexion = conexionMysqlIde;
+        ejecutar.disabled = !conexion || !!consultaActivaMysqlIde;
+        const abiertos = new Set([...arbol.querySelectorAll("details[open]")].map(grupo => grupo.dataset.tabla));
+        arbol.replaceChildren();
+        const tablas = Object.entries(conexion?.tablas || {});
+        if (!tablas.length) {
+          arbol.append(textoFaseIde("p", t(conexion?.base ? "Nenhuma tabela carregada." : "Selecione um banco"), "muted"));
+          return;
+        }
+        for (const [nombre, columnas] of tablas) {
+          const fila = textoFaseIde("div", "", "ide-mysql-grupo");
+          const grupo = document.createElement("details"), resumen = textoFaseIde("summary", "");
+          grupo.dataset.tabla = nombre;
+          grupo.open = abiertos.has(nombre);
+          const consultar = () => {
+            if (consultaActivaMysqlIde) return;
+            const sql = "SELECT * FROM " + "`" + nombre.replaceAll("`", "``") + "`" + " LIMIT 100";
+            editor.setValue(sql); ejecutarMysqlIde(sql);
+          };
+          const tabla = botonFaseIde(nombre, consultar);
+          tabla.className = "ide-mysql-tabla";
+          tabla.title = t("Consultar até 100 linhas de {nome}", { nome: nombre });
+          const indicador = textoFaseIde("span", "▸");
+          indicador.setAttribute("aria-hidden", "true");
+          resumen.setAttribute("aria-label", t("Colunas de {nome}", { nome: nombre }));
+          resumen.append(indicador);
+          grupo.append(resumen);
+          const lista = document.createElement("ul");
+          for (const { nombre: columna, tipo, clave } of columnas) {
+            const item = textoFaseIde("li", columna);
+            // COLUMN_KEY distingue PRI, UNI y MUL; MUL puede ser un índice sin clave foránea.
+            const foranea = clave === "FK" || conexion.foraneas?.get(nombre)?.has(columna);
+            const marca = [clave === "PRI" ? "PK" : clave === "UNI" ? "UNI" : "", foranea ? "FK" : ""].filter(Boolean).join(" / ");
+            item.append(textoFaseIde("small", tipo + (marca ? " · " + marca : "")));
+            lista.append(item);
+          }
+          grupo.append(lista); fila.append(grupo, tabla); arbol.append(fila);
+        }
+      }
+
+      function sugerenciasMysqlIde(cm) {
+        const cur = cm.getCursor(), linea = cm.getLine(cur.line);
+        const prefijo = /[\w$À-ÿ]*$/.exec(linea.slice(0, cur.ch))[0];
+        const sufijo = /^[\w$À-ÿ]*/.exec(linea.slice(cur.ch))[0];
+        const candidatos = new Map((CLAVES_IDE.sql || []).map(palabra => [palabra, "k"]));
+        for (const [tabla, columnas] of Object.entries(conexionMysqlIde?.tablas || {})) {
+          candidatos.set(tabla, "d");
+          for (const { nombre } of columnas) candidatos.set(nombre, "d");
+        }
+        return terminarSugerenciasIde(candidatos, prefijo, CodeMirror.Pos(cur.line, cur.ch - prefijo.length),
+          CodeMirror.Pos(cur.line, cur.ch + sufijo.length));
+      }
+
+      function necesitaConfirmarMysqlIde(sql) {
+        // Conserva posiciones de sentencias y paréntesis, ignorando cadenas e identificadores citados.
+        const patron = /\/\*![0-9]*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|#[^\r\n]*|--(?=\s|$)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|\x60(?:\x60\x60|[^\x60])*\x60|[A-Za-z_$][\w$]*|[();]/g;
+        const tokens = texto => [...texto.matchAll(patron)].flatMap(m => m[1] !== undefined ? tokens(m[1]) : [m[0].toUpperCase()]);
+        let nivel = 0, modifica = false, condicion = false;
+        for (const token of tokens(sql)) {
+          if (token === "(") nivel++;
+          else if (token === ")") nivel = Math.max(0, nivel - 1);
+          else if (nivel === 0) {
+            if (token === "DROP" || token === "TRUNCATE") return true;
+            if (token === "DELETE" || token === "UPDATE") { modifica = true; condicion = false; }
+            if (token === "WHERE") condicion = true;
+            if (token === ";") {
+              if (modifica && !condicion) return true;
+              modifica = condicion = false;
+            }
+          }
+        }
+        return modifica && !condicion;
+      }
+
+      async function ejecutarMysqlIde(sql, confirmado = false) {
+        const panel = $("#ideMysql"), vista = panel?.mysql, conexion = conexionMysqlIde;
+        if (!vista || !sql.trim() || consultaActivaMysqlIde) return;
+        if (!conexion) {
+          vista.estado.classList.add("con-errores");
+          vista.estado.textContent = t("Conecte-se ao MySQL para executar a consulta.");
+          return;
+        }
+        const datos = datosMysqlIde(conexion);
+        if (!confirmado && necesitaConfirmarMysqlIde(sql)) {
+          confirm(t("Executar consulta destrutiva?"),
+            t("A consulta contém DROP, TRUNCATE, DELETE ou UPDATE sem WHERE. Os dados podem ser apagados ou alterados."),
+            () => {
+              if (panel.isConnected && conexionMysqlIde === conexion && conexion.base === (datos.base || "")) ejecutarMysqlIde(sql, true);
+            });
+          return;
+        }
+        consultaActivaMysqlIde = panel;
+        const baseDesactivada = vista.base.disabled;
+        vista.ejecutar.disabled = vista.copiar.disabled = vista.base.disabled = true;
+        vista.resultado = null; vista.resultadoCaja.replaceChildren();
+        vista.estado.classList.remove("con-errores"); vista.estado.textContent = t("Executando consulta…");
+        try {
+          const resultado = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql }, espera: 35000 });
+          if (panel.isConnected) pintarResultadoMysqlIde(vista, resultado);
+        } catch (error) { if (panel.isConnected) mostrarErrorMysqlIde(vista.estado, error); }
+        finally {
+          consultaActivaMysqlIde = null;
+          vista.base.disabled = baseDesactivada;
+          const actual = $("#ideMysql")?.mysql;
+          if (actual) actual.ejecutar.disabled = !conexionMysqlIde;
+        }
+      }
+
+      function pintarResultadoMysqlIde(vista, resultado) {
+        const { columnas, filas, total, truncado, ms } = resultado;
+        const tabla = document.createElement("table"), cabecera = tabla.createTHead().insertRow();
+        for (const columna of columnas) {
+          const celda = textoFaseIde("th", columna);
+          celda.scope = "col"; cabecera.append(celda);
+        }
+        const cuerpo = tabla.createTBody();
+        for (const fila of filas) {
+          const renglon = cuerpo.insertRow();
+          for (const valor of fila) {
+            const celda = renglon.insertCell();
+            celda.textContent = valor === null ? "NULL" : String(valor);
+            if (valor === null) celda.className = "ide-mysql-nulo";
+          }
+        }
+        vista.resultadoCaja.replaceChildren(tabla);
+        vista.resultado = resultado;
+        vista.copiar.disabled = !columnas.length;
+        vista.estado.textContent = t(truncado ? "Mostrando {n} de {total} linhas · {ms} ms" : "{total} linha(s) · {ms} ms",
+          { n: filas.length, total, ms });
+      }
+
+      function csvMysqlIde({ columnas, filas }) {
+        return [columnas, ...filas].map(fila => fila.map(valor => valor === null ? ""
+          : '"' + String(valor).replaceAll('"', '""') + '"').join(",")).join("\r\n");
+      }
+
+      function ejecutarArchivoMysqlIde() {
+        const cm = ide?.ladoActivo === "derecha" ? ide.cm2 : ide?.cm, ruta = rutaDelEditorIde(cm);
+        if (!cm || ext(ruta || "") !== "sql" || !docVigenteIde(cm, ruta, cm.getDoc())) return;
+        const sql = cm.getSelection() || cm.getValue();
+        abrirMysqlIde();
+        ejecutarMysqlIde(sql);
       }
 
       async function solicitarPuenteIde(ruta, { datos, publico = false, espera = 10000, token = tokenPuenteIde() } = {}) {
@@ -9275,7 +9992,7 @@ json.dumps(_resultado)
             if (pc) { pc.flujo?.close(); pc.flujo = null; }
             pintarTerminalPuenteIde();
           }
-          throw new Error(codigo);
+          throw Object.assign(new Error(codigo), { detalle: typeof resultado.detalle === "string" ? resultado.detalle : "" });
         } catch (error) {
           if (control.signal.aborted) throw new Error("timeout");
           if (error instanceof TypeError) throw new Error("conexion");
@@ -9339,6 +10056,7 @@ json.dumps(_resultado)
                 const { token } = await solicitarPuenteIde("/emparejar", { publico: true, datos: {}, espera: 65000 });
                 if (!token) throw new Error("operacion");
                 localStorage.setItem(CLAVE_TOKEN_PUENTE, token);
+                ajustarDocumentosLspIde();
                 await cargar();
               } catch (error) { fallo(error); }
               finally { conectar.disabled = false; }
@@ -9473,8 +10191,14 @@ json.dumps(_resultado)
             const { line, ch } = problema.from;
             const boton = botonFaseIde("", () => irALineaIde(ruta, line + 1, ch));
             boton.className = "ide-prob";
-            const error = problema.severity === "error";
-            boton.append(textoFaseIde("span", error ? "⊗" : "⚠", "ide-prob-icono " + (error ? "con-errores" : "con-avisos")),
+            const [simbolo, clase, etiqueta] = ({
+              error: ["⊗", "con-errores", "Erro"], warning: ["⚠", "con-avisos", "Aviso"],
+              info: ["ⓘ", "muted", "Informação"], hint: ["◇", "muted", "Sugestão"]
+            })[problema.severity] || ["ⓘ", "muted", "Informação"];
+            const icono = textoFaseIde("span", simbolo, "ide-prob-icono " + clase);
+            icono.title = t(etiqueta);
+            icono.setAttribute("aria-label", t(etiqueta));
+            boton.append(icono,
               document.createTextNode(problema.message + " "), textoFaseIde("span", `[${line + 1}, ${ch + 1}]`, "muted"));
             grupo.append(boton);
           }
@@ -9751,6 +10475,8 @@ json.dumps(_resultado)
 
       function liberarEspacioPcIde(est) {
         if (!est?.pc) return;
+        for (const sesion of est.pc.lsp?.sesiones.values() || []) cerrarLspIde(est, sesion);
+        est.pc.lsp = null;
         est.pc.flujo?.close();
         clearTimeout(est.pc.relojArbol);
         cerrarTerminalesPcIde(est);
@@ -9935,6 +10661,8 @@ json.dumps(_resultado)
         const pestana = $("#idePestanaPc");
         if (pestana) pestana.hidden = !puenteDisponibleIde();
         $("#idePuente").hidden = !puenteDisponibleIde();
+        $("#ideAbrirMysql").hidden = $("#idePestanaMysql").hidden = !puenteDisponibleIde();
+        if (est.panel === "mysql" && !puenteDisponibleIde()) mostrarPanelIde("terminal");
         $("#ideGit").hidden = !puenteDisponibleIde();
         $("#ideAbrirCarpetaPc").hidden = !puenteDisponibleIde();
         $("#ideEjecutarPcMenu").hidden = !puenteDisponibleIde();
