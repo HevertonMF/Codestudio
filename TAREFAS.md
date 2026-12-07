@@ -17,6 +17,8 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] Editor, fase 2 da IDE (ponte com o PC): ponte segura scripts/puente_pc.mjs no ajudante (aprovação no PC, token só como hash, pastas escolhidas no PC, Git sem shell) — Claude fez, revisou o lado do GPT (saídas só como texto) e testou tudo com o ajudante real; publicado em 07/12/2026
+- [x] Editor, fase 2 da IDE (ponte com o PC): lado do editor e traduções — GPT implementou conexão, vínculo, terminal, Git, tarefas e revisão de mudanças da IA. Sintaxe e contrato simulado conferidos. Revisão e integração com o ajudante pendentes.
 - [x] Editor, fase 1 da IDE de trabalho — GPT implementou paleta, snippets, histórico local com diff, prévia responsiva e perfis. Sintaxe e testes isolados de diff, snippets e Python passaram. Revisão e teste no navegador com Claude pendentes. Claude revisou, corrigiu a escala da prévia de celular, testou no navegador e publicou em 07/12/2026 (commit a1e29e5).
 - [x] Painel editorial do admin — GPT adaptou a composição Glassy à paleta do site e adicionou indicadores reais, busca rápida, tarefas e agenda local por projeto; testes isolados aprovados.
 - [x] Visual da página de administração — GPT aplicou painéis translúcidos, navegação por etapas e layout responsivo com a paleta do site; renderização dos estados e navegação verificadas em teste isolado.

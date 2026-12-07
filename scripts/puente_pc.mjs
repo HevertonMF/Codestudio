@@ -1,0 +1,250 @@
+// Puente con el PC para el editor de Codestudio: terminal de verdad, Git, tareas del proyecto e IAs del ordenador.
+// Lo sirve el ayudante local (scripts/ayudante_openscreen.mjs) en http://127.0.0.1:8790/pc/…
+//
+// Seguridad (esto da acceso a la terminal del PC, así que todo va cerrado):
+//  - solo escucha en 127.0.0.1, solo acepta el Host 127.0.0.1/localhost y los orígenes que el ayudante permite;
+//  - la primera conexión la aprueba la persona en una ventana del propio PC (zenity); se guarda solo el hash del token;
+//  - cada carpeta se vincula eligiéndola en el PC: el navegador nunca manda rutas, solo el id de una carpeta ya aprobada;
+//  - Git se llama sin shell y las rutas de archivos se comprueban dentro de la carpeta del proyecto.
+import { spawn, execFile } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
+const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
+  XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}` };
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const MAX_CUERPO = 6_000_000, MAX_PROCESOS = 4;
+
+// ---- configuración guardada (hashes de tokens y carpetas vinculadas) ----
+function leerConfig() { try { const c = JSON.parse(fs.readFileSync(CONFIG, "utf8")); return { tokens: c.tokens || [], proyectos: c.proyectos || {} }; } catch { return { tokens: [], proyectos: {} }; } }
+function guardarConfig(c) { fs.mkdirSync(path.dirname(CONFIG), { recursive: true }); fs.writeFileSync(CONFIG, JSON.stringify(c, null, 1), { mode: 0o600 }); }
+const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");
+function tokenValido(t) {
+  if (!t || typeof t !== "string" || t.length < 32) return false;
+  const h = Buffer.from(hash(t));
+  return leerConfig().tokens.some(x => { const b = Buffer.from(x); return b.length === h.length && crypto.timingSafeEqual(b, h); });
+}
+
+// ---- utilidades ----
+const ejecutarArchivo = (exe, args, opciones = {}) => new Promise(ok => {
+  execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", ...ENTORNO_GRAFICO }, ...opciones },
+    (error, stdout, stderr) => ok({ codigo: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout: String(stdout || ""), stderr: String(stderr || ""), error }));
+});
+const existe = async exe => (await ejecutarArchivo("bash", ["-lc", `command -v ${exe}`], { timeout: 5000 })).codigo === 0;
+async function leerCuerpo(req) {
+  let total = 0; const trozos = [];
+  for await (const t of req) { total += t.length; if (total > MAX_CUERPO) throw Object.assign(new Error("grande"), { status: 413 }); trozos.push(t); }
+  if (!total) return {};
+  try { return JSON.parse(Buffer.concat(trozos).toString("utf8")); } catch { throw Object.assign(new Error("json"), { status: 400 }); }
+}
+function carpetaDe(id) {
+  const p = leerConfig().proyectos[id];
+  if (!p || !fs.existsSync(p.ruta)) throw Object.assign(new Error("proyecto"), { status: 404 });
+  return p.ruta;
+}
+function dentro(raiz, relativa) {   // ruta de un archivo, siempre dentro de la carpeta del proyecto
+  const r = path.resolve(raiz, String(relativa || ""));
+  if (r !== raiz && !r.startsWith(raiz + path.sep)) throw Object.assign(new Error("ruta"), { status: 400 });
+  return r;
+}
+
+// ---- ventanas en el PC (la persona aprueba y elige) ----
+async function preguntarEnPc(texto) {
+  const r = await ejecutarArchivo("zenity", ["--question", "--title=Codestudio", "--width=420", `--text=${texto}`, "--ok-label=Permitir", "--cancel-label=Negar"], { timeout: 60_000 });
+  return r.codigo === 0;
+}
+async function elegirCarpetaEnPc(nombre) {
+  const r = await ejecutarArchivo("zenity", ["--file-selection", "--directory", `--title=Codestudio: escolha a pasta do projeto «${String(nombre).slice(0, 80)}»`, `--filename=${os.homedir()}/`], { timeout: 120_000 });
+  const ruta = r.stdout.trim();
+  return r.codigo === 0 && ruta && fs.statSync(ruta, { throwIfNoEntry: false })?.isDirectory() ? fs.realpathSync(ruta) : null;
+}
+
+// ---- procesos de la terminal (sin TTY), con salida por SSE ----
+const procesos = new Map();
+let siguiente = 1;
+function iniciarProceso(ruta, comando) {
+  if ([...procesos.values()].filter(p => !p.fin).length >= MAX_PROCESOS) throw Object.assign(new Error("ocupado"), { status: 409 });
+  const id = String(siguiente++), p = { eventos: [], oyentes: new Set(), fin: false };
+  p.hijo = spawn("bash", ["-lc", String(comando)], { cwd: ruta, detached: true,
+    env: { ...process.env, PATH: PATH_COMPLETO, ...ENTORNO_GRAFICO, TERM: "dumb", PYTHONUNBUFFERED: "1", GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const emitir = ev => { p.eventos.push(ev); if (p.eventos.length > 5000) p.eventos.splice(0, 1000); for (const o of p.oyentes) o(ev); };
+  p.hijo.stdout.on("data", d => emitir({ t: "out", d: d.toString("utf8") }));
+  p.hijo.stderr.on("data", d => emitir({ t: "err", d: d.toString("utf8") }));
+  p.hijo.on("error", e => emitir({ t: "err", d: String(e.message) + "\n" }));
+  p.hijo.on("close", codigo => { p.fin = true; emitir({ t: "fin", codigo: codigo ?? -1 }); setTimeout(() => procesos.delete(id), 10 * 60_000); });
+  procesos.set(id, p);
+  return id;
+}
+function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} } }
+
+// ---- Git ----
+async function git(ruta, args) {
+  const r = await ejecutarArchivo("git", args, { cwd: ruta });
+  if (r.codigo !== 0) throw Object.assign(new Error("git"), { status: 422, detalle: (r.stderr || r.stdout).trim().slice(0, 2000) });
+  return r.stdout;
+}
+async function accionGit(ruta, c) {
+  switch (c.accion) {
+    case "estado": {
+      const s = await git(ruta, ["status", "--porcelain=v1", "-b", "--untracked-files=all"]);
+      const [cabeza, ...filas] = s.split("\n").filter(Boolean);
+      const m = cabeza.match(/^## (?:No commits yet on )?([^.\s]+)(?:\.\.\.\S+)?(?: \[(?:ahead (\d+))?(?:, )?(?:behind (\d+))?\])?/) || [];
+      return { rama: m[1] || "", adelante: Number(m[2] || 0), atras: Number(m[3] || 0),
+        archivos: filas.map(f => ({ estado: f.slice(0, 2).trim() || "?", ruta: f.slice(3).replace(/^.* -> /, "").replace(/^"|"$/g, "") })) };
+    }
+    case "diff": {
+      const archivo = path.relative(ruta, dentro(ruta, c.archivo));
+      const antes = await ejecutarArchivo("git", ["show", `HEAD:${archivo.split(path.sep).join("/")}`], { cwd: ruta });
+      let despues = "";
+      try { const st = fs.statSync(path.join(ruta, archivo)); if (st.size < 2_000_000) despues = fs.readFileSync(path.join(ruta, archivo), "utf8"); } catch {}
+      return { antes: antes.codigo === 0 ? antes.stdout : "", despues };
+    }
+    case "commit": {
+      const mensaje = String(c.mensaje || "").trim(), archivos = (Array.isArray(c.archivos) ? c.archivos : []).map(a => path.relative(ruta, dentro(ruta, a)));
+      if (!mensaje || !archivos.length) throw Object.assign(new Error("datos"), { status: 400 });
+      await git(ruta, ["add", "-A", "--", ...archivos]);
+      return { salida: await git(ruta, ["commit", "-m", mensaje, "--", ...archivos]) };
+    }
+    case "push": { const r = await ejecutarArchivo("git", ["push"], { cwd: ruta }); return { salida: (r.stdout + r.stderr).trim() || "ok", codigo: r.codigo }; }
+    case "pull": { const r = await ejecutarArchivo("git", ["pull", "--ff-only"], { cwd: ruta }); return { salida: (r.stdout + r.stderr).trim(), codigo: r.codigo }; }
+    case "ramas": {
+      const actual = (await git(ruta, ["branch", "--show-current"])).trim();
+      return { actual, ramas: (await git(ruta, ["branch", "--format=%(refname:short)"])).split("\n").filter(Boolean) };
+    }
+    case "cambiar": {
+      if (!/^[\w./-]{1,100}$/.test(String(c.rama || "")) || String(c.rama).startsWith("-")) throw Object.assign(new Error("rama"), { status: 400 });
+      return { salida: await git(ruta, ["switch", String(c.rama)]) };
+    }
+    default: throw Object.assign(new Error("accion"), { status: 400 });
+  }
+}
+
+// ---- tareas del proyecto (detectadas) ----
+function tareasDe(ruta) {
+  const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
+  const propio = leer(".codestudio/tareas.json");
+  if (propio) try { for (const t of JSON.parse(propio)) if (t && t.nombre && t.comando) tareas.push({ nombre: String(t.nombre), comando: String(t.comando), origen: ".codestudio/tareas.json" }); } catch {}
+  const pkg = leer("package.json");
+  if (pkg) try { for (const n of Object.keys(JSON.parse(pkg).scripts || {})) tareas.push({ nombre: `npm: ${n}`, comando: `npm run ${n}`, origen: "package.json" }); } catch {}
+  const make = leer("Makefile");
+  if (make) for (const m of make.matchAll(/^([A-Za-z0-9][\w.-]*):(?!=)/gm)) tareas.push({ nombre: `make: ${m[1]}`, comando: `make ${m[1]}`, origen: "Makefile" });
+  if (leer("requirements.txt") != null) tareas.push({ nombre: "pip: instalar dependências", comando: "python3 -m pip install -r requirements.txt", origen: "requirements.txt" });
+  let hayTests = false;
+  try { hayTests = fs.existsSync(path.join(ruta, "tests")) || fs.readdirSync(ruta).some(n => /^test_.*\.py$|_test\.py$/.test(n)); } catch {}
+  if (hayTests) tareas.push({ nombre: "pytest: rodar os testes", comando: "python3 -m pytest -q", origen: "testes" });
+  if (leer("wrangler.toml") != null) tareas.push({ nombre: "wrangler: testar local", comando: "npx wrangler dev", origen: "wrangler.toml" });
+  return tareas;
+}
+
+// ---- IAs del PC (GPT por Codex, Gemini, Ollama local) ----
+let iaOcupada = false;
+function limpiarRespuesta(t) {
+  let s = String(t || "").trim();
+  const m = s.match(/^```[\w+-]*\n([\s\S]*?)\n```\s*$/); if (m) s = m[1];
+  return s;
+}
+async function pedirIa(c, ruta) {
+  const archivo = String(c.archivo || "archivo").slice(0, 200), codigo = String(c.codigo || "");
+  const pedido = `Você vai editar o arquivo "${archivo}".\nInstrução: ${String(c.instruccion || "").slice(0, 4000)}\n\n` +
+    `Responda SOMENTE com o conteúdo completo e novo do arquivo, sem explicações e sem cercas de código (\`\`\`).\n\n--- ARQUIVO ATUAL ---\n${codigo}`;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-ia-"));
+  try {
+    if (c.agente === "gpt") {
+      const salida = path.join(tmp, "respuesta.txt");
+      const r = await ejecutarArchivo("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "-C", ruta || tmp, "-o", salida, pedido], { timeout: 300_000, cwd: ruta || tmp });
+      if (!fs.existsSync(salida)) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
+      return limpiarRespuesta(fs.readFileSync(salida, "utf8"));
+    }
+    if (c.agente === "gemini") {   // en una carpeta vacía: en la carpeta personal leería todo el disco
+      const r = await ejecutarArchivo("gemini", ["--skip-trust", "-p", pedido], { timeout: 300_000, cwd: tmp });
+      if (r.codigo !== 0) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
+      return limpiarRespuesta(r.stdout);
+    }
+    if (c.agente === "local") {
+      const modelos = await fetch("http://localhost:11434/api/tags").then(r => r.json()).then(d => d.models.map(m => m.name)).catch(() => []);
+      const modelo = ["qwen2.5-coder:7b", "qwen2.5-coder:1.5b"].find(m => modelos.includes(m)) || modelos[0];
+      if (!modelo) throw Object.assign(new Error("ia"), { status: 502, detalle: "Ollama sem modelos" });
+      const r = await fetch("http://localhost:11434/api/generate", { method: "POST", body: JSON.stringify({ model: modelo, prompt: pedido, stream: false }), signal: AbortSignal.timeout(300_000) });
+      return limpiarRespuesta((await r.json()).response);
+    }
+    throw Object.assign(new Error("agente"), { status: 400 });
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// ---- rutas ----
+export async function atenderPuente(req, res, cabeceras) {
+  const url = new URL(req.url, "http://127.0.0.1");
+  const responder = (codigo, cuerpo) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "application/json" }); res.end(JSON.stringify(cuerpo)); };
+  const host = String(req.headers.host || "");
+  if (!/^(127\.0\.0\.1|localhost):8790$/.test(host)) return responder(403, { error: "host" });   // contra DNS rebinding
+  try {
+    const ruta = url.pathname;
+    if (req.method === "GET" && ruta === "/pc/hola") return responder(200, { ok: true, version: 1 });
+    if (req.method === "POST" && ruta === "/pc/emparejar") {
+      const origen = String(req.headers.origin || "").replace(/^https?:\/\//, "");
+      if (!(await preguntarEnPc(`O Codestudio (${origen}) quer usar o terminal, o Git e as IAs deste computador.\n\nPermitir só se foi você que pediu agora.`)))
+        return responder(403, { error: "negado" });
+      const token = crypto.randomBytes(32).toString("base64url"), c = leerConfig();
+      c.tokens = [...c.tokens.slice(-4), hash(token)]; guardarConfig(c);
+      return responder(200, { token });
+    }
+    const token = req.headers["x-codestudio-token"] || (ruta === "/pc/salida" ? url.searchParams.get("token") : null);
+    if (!tokenValido(token)) return responder(401, { error: "token" });
+
+    if (req.method === "GET" && ruta === "/pc/estado") {
+      const v = await ejecutarArchivo("git", ["--version"], { timeout: 5000 });
+      const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
+      return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
+    }
+    if (req.method === "GET" && ruta === "/pc/proyectos")
+      return responder(200, { proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })) });
+    if (req.method === "POST" && ruta === "/pc/vincular") {
+      const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
+      if (!carpeta) return responder(400, { error: "cancelado" });
+      const id = crypto.createHash("sha1").update(carpeta).digest("hex").slice(0, 12), conf = leerConfig();
+      conf.proyectos[id] = { nombre: String(c.nombre || path.basename(carpeta)).slice(0, 120), ruta: carpeta }; guardarConfig(conf);
+      return responder(200, { id, nombre: conf.proyectos[id].nombre, ruta: carpeta });
+    }
+    if (req.method === "POST" && ruta === "/pc/ejecutar") {
+      const c = await leerCuerpo(req);
+      if (!String(c.comando || "").trim()) return responder(400, { error: "comando" });
+      return responder(200, { id: iniciarProceso(carpetaDe(c.proyecto), c.comando) });
+    }
+    if (req.method === "GET" && ruta === "/pc/salida") {
+      const p = procesos.get(url.searchParams.get("id") || "");
+      if (!p) return responder(404, { error: "proceso" });
+      res.writeHead(200, { ...cabeceras, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+      const enviar = ev => res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      for (const ev of p.eventos) enviar(ev);
+      if (p.fin) return res.end();
+      const oyente = ev => { enviar(ev); if (ev.t === "fin") res.end(); };
+      p.oyentes.add(oyente); req.on("close", () => p.oyentes.delete(oyente));
+      return;
+    }
+    if (req.method === "POST" && (ruta === "/pc/entrada" || ruta === "/pc/detener")) {
+      const c = await leerCuerpo(req), p = procesos.get(String(c.id || ""));
+      if (!p) return responder(404, { error: "proceso" });
+      if (ruta === "/pc/detener") detenerProceso(p); else if (!p.fin) p.hijo.stdin.write(String(c.texto ?? "") + "\n");
+      return responder(200, { ok: true });
+    }
+    if (req.method === "POST" && ruta === "/pc/git") {
+      const c = await leerCuerpo(req);
+      return responder(200, await accionGit(carpetaDe(c.proyecto), c));
+    }
+    if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
+    if (req.method === "POST" && ruta === "/pc/ia") {
+      if (iaOcupada) return responder(409, { error: "ocupado" });
+      const c = await leerCuerpo(req); iaOcupada = true;
+      try {
+        let carpeta = null; try { if (c.proyecto) carpeta = carpetaDe(c.proyecto); } catch {}
+        return responder(200, { codigo: await pedirIa(c, carpeta), agente: c.agente });
+      } finally { iaOcupada = false; }
+    }
+    return responder(404, { error: "ruta" });
+  } catch (e) {
+    return responder(e.status || 500, { error: e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+  }
+}

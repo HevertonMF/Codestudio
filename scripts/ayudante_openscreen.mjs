@@ -4,11 +4,13 @@
 //   node scripts/ayudante_openscreen.mjs            (lo arranca el servicio de usuario codestudio-openscreen)
 //
 // Rutas: GET /estado  ·  POST /pulir  (cuerpo: «<n>\n», n bytes de JSON con titulo y focos, y después el vídeo)
+//        /pc/…  puente del editor con el PC (terminal, Git, tareas, IAs): ver scripts/puente_pc.mjs
 import http from "node:http";
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { atenderPuente } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
 
 const PUERTO = 8790;
 const OPENSCREEN = process.env.OPENSCREEN_EXE || "/usr/bin/openscreen";
@@ -144,7 +146,7 @@ async function pulir(rutaCrudo, datos) {
 
 function cabeceras(req) {
   const origen = req.headers.origin;
-  const h = { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Expose-Headers": "X-Archivo", "Access-Control-Allow-Private-Network": "true", "Vary": "Origin" };
+  const h = { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Codestudio-Token", "Access-Control-Expose-Headers": "X-Archivo", "Access-Control-Allow-Private-Network": "true", "Vary": "Origin" };
   if (origen && ORIGENES.has(origen)) h["Access-Control-Allow-Origin"] = origen;
   return h;
 }
@@ -154,6 +156,7 @@ http.createServer(async (req, res) => {
   const responder = (codigo, cuerpo, tipo = "application/json") => { res.writeHead(codigo, { ...h, "Content-Type": tipo }); res.end(tipo === "application/json" ? JSON.stringify(cuerpo) : cuerpo); };
   if (req.method === "OPTIONS") return responder(origenOk ? 204 : 403, origenOk ? "" : { error: "origen" }, origenOk ? "text/plain" : "application/json");
   if (!origenOk || !req.headers.origin) return responder(403, { error: "origen" });   // solo el propio Codestudio, desde el navegador
+  if (req.url.startsWith("/pc/")) return atenderPuente(req, res, h);
   if (req.method === "GET" && req.url === "/estado") return responder(200, { ok: true, openscreen: !!version, ocupado, formatos: ["16:9", "9:16"] });
   if (req.method === "GET" && req.url.startsWith("/archivo?n=")) {   // solo un .mp4 de la carpeta de vídeos del ayudante
     const n = path.basename(decodeURIComponent(req.url.slice(11))), ruta = path.join(CARPETA, n);
