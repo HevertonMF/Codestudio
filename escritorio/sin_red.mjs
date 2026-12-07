@@ -13,7 +13,8 @@ const PUBLICOS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com
   "pypi.org", "files.pythonhosted.org"]);
 const CABECERAS_GUARDADAS = ["content-type", "content-encoding-original", "access-control-allow-origin", "cross-origin-resource-policy", "cache-control"];
 
-export function activarSinRed(origenSitio, esquemas = ["https"]) {
+// antes(req, pasar): da la primera oportunidad de responder (la IA del PC); null = sigue el camino normal
+export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
   fs.mkdirSync(CARPETA, { recursive: true });
   const sitio = new URL(origenSitio);
   const clave = url => {
@@ -34,6 +35,7 @@ export function activarSinRed(origenSitio, esquemas = ["https"]) {
       const u = new URL(req.url);
       // el aviso «sin conexión» del sitio web no hace falta en el programa: aquí no se registra el service worker
       if (u.origin === sitio.origin && u.pathname === "/sw.js") return new Response("", { status: 404 });
+      if (antes && u.origin === sitio.origin && u.pathname.startsWith("/api/")) { const propia = await antes(req, pasar); if (propia) return propia; }
       if (!guardable(req)) return pasar(req);
       const base = path.join(CARPETA, clave(req.url));
       try {

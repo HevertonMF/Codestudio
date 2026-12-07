@@ -6,7 +6,6 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 ## Em andamento
 
 
-
 ## A fazer
 - [ ] Publicar no LinkedIn pela API oficial (vídeo + texto automáticos): app do usuário no LinkedIn com "Share on LinkedIn", OAuth (token ~60 dias, chaves como segredos na Cloudflare), envio do vídeo em partes e criação do post; o usuário revisa e clica em Publicar — Claude — pedido em 01/12/2026, fazer quando o usuário pedir
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
@@ -19,6 +18,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] No programa de Linux, o Claude do PC (Claude Code com a conta do usuário) faz tudo o que as IAs fazem hoje: autocompletar, Code, explicar, apresentação, busca, entrevistador, LinkedIn e "Pedir mudança"; na web seguem as IAs atuais — Claude: escritorio/ia_local.mjs intercepta as rotas de IA; o Worker prepara o pedido e termina com a resposta do Claude (cabeçalhos X-Codestudio-Ia / X-Codestudio-Respuesta-Local); autocompletar inteiro no PC com haiku; processos pré-aquecidos (scripts/claude_local.mjs); testado no programa e publicado em 07/12/2026 (versão bab44202).
 - [x] IDE itens 5 e 6: sessão, preferências e prévia Markdown — GPT — Sessões por espaço, preferências com atalhos editáveis e prévia isolada implementadas. Exportação, sintaxe e verificações em VM passaram. Revisão visual e teste com a ponte e a CDN reais pendentes. Claude revisou a segurança do Markdown (DOMPurify + iframe sandbox vazio + CSP; testado com README malicioso), testou sessão e preferências no programa e publicou em 07/12/2026.
 - [x] Depurar Node no espaço PC — GPT — DAP pai e filha para .js/.mjs/.cjs, com painel e atalhos compartilhados. Exportação, sintaxe e fluxo simulado verificados. Validação no app com a ponte real e revisão do Claude pendentes. Claude fez a ponte (js-debug 1.140.1, /pc/dap/node), escondeu a telemetria do Terminal, corrigiu o executar na pasta do PC sem os .db (cargarBinariosPcIde), testou no programa e publicou em 07/12/2026.
 - [x] Depurar Java e Git completo no espaço PC — GPT — DAP, histórico, autoria e resolução de conflitos implementados. Exportação, sintaxe e contratos simulados conferidos. Teste integrado com o ajudante e revisão do Claude pendentes. Claude fez a ponte (java-debug 0.53.1 no JDT LS, relé DAP /pc/dap, git log/mostrar/diffCommit/blame/conflictos/resolver), mostrou autor e data na margem da autoria, testou no programa e publicou em 07/12/2026. Depurar Node fica para depois.

@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { atenderDisco } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
 import { atenderLenguajes } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
+import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Claude del PC
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -182,7 +183,7 @@ function tareasDe(ruta) {
   return tareas;
 }
 
-// ---- IAs del PC (GPT por Codex, Gemini, Ollama local) ----
+// ---- IAs del PC (Claude Code, GPT por Codex, Gemini, Ollama local) ----
 let iaOcupada = false;
 function limpiarRespuesta(t) {
   let s = String(t || "").trim();
@@ -195,6 +196,7 @@ async function pedirIa(c, ruta) {
     `Responda SOMENTE com o conteúdo completo e novo do arquivo, sem explicações e sem cercas de código (\`\`\`).\n\n--- ARQUIVO ATUAL ---\n${codigo}`;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-ia-"));
   try {
+    if (c.agente === "claude") return limpiarRespuesta(await pedirClaude({ mensajes: [{ role: "user", content: pedido }] }));
     if (c.agente === "gpt") {
       const salida = path.join(tmp, "respuesta.txt");
       const r = await ejecutarArchivo("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "-C", ruta || tmp, "-o", salida, pedido], { timeout: 300_000, cwd: ruta || tmp });
@@ -240,7 +242,7 @@ export async function atenderPuente(req, res, cabeceras) {
     if (req.method === "GET" && ruta === "/pc/estado") {
       const v = await ejecutarArchivo("git", ["--version"], { timeout: 5000 });
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
-      return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
+      return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { claude: claudeDisponible(), gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
     }
     if (req.method === "GET" && ruta === "/pc/proyectos")
       return responder(200, { proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })) });

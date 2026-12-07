@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { activarSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
+import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 
 const SITIO = process.env.CODESTUDIO_URL || "https://treino-entrevista.hmfapps.workers.dev";
 const ORIGEN_SITIO = new URL(SITIO).origin;
@@ -71,8 +72,10 @@ app.whenReady().then(async () => {
   });
   // sin internet: copia de lo público del sitio; el service worker de la web no se usa en el programa
   await s.clearStorageData({ storages: ["serviceworkers"] }).catch(() => {});
-  activarSinRed(SITIO, process.env.CODESTUDIO_PRUEBA_SIN_RED === "1" ? ["https", "http"] : ["https"]);   // http solo en la prueba del modo sin internet con el servidor local
+  activarSinRed(SITIO, process.env.CODESTUDIO_PRUEBA_SIN_RED === "1" ? ["https", "http"] : ["https"],
+    (req, pasar) => atenderIaLocal(req, pasar, ORIGEN_SITIO));   // http solo en la prueba del modo sin internet con el servidor local
   const modo = await asegurarAyudante();
+  console.log("IA:", iniciarIaLocal() ? "Claude do PC" : "a da web (Claude não encontrado)");
   console.log("ayudante:", modo || "no disponible");
   crearVentana();
 });

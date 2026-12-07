@@ -19,6 +19,7 @@
       "principal.mjs",
       "precarga.cjs",
       "sin_red.mjs",
+      "ia_local.mjs",
       "ayudante/**",
       "build/icon.png"
     ],

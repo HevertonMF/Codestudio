@@ -13098,7 +13098,7 @@ json.dumps(_resultado)
         instruccion.focus();
 
         solicitarPuenteIde("/estado").then(({ ias }) => {
-          for (const [id, nombre] of [["gpt", "GPT"], ["gemini", "Gemini"], ["local", t("Local")]]) {
+          for (const [id, nombre] of [["claude", "Claude"], ["gpt", "GPT"], ["gemini", "Gemini"], ["local", t("Local")]]) {
             const opcion = new Option(nombre, id);
             opcion.disabled = !ias?.[id]; agentes.append(opcion);
           }
@@ -13710,7 +13710,7 @@ json.dumps(_resultado)
       function programarFantasma(cm) {
         cancelarFantasma();
         if (!autoIA || modoProva || !cuenta || fantasma.sinSesion || Date.now() < fantasma.pausaHasta) return;
-        fantasma.temporizador = setTimeout(() => pedirFantasma(cm, false), 900);   // espera una pausa al escribir
+        fantasma.temporizador = setTimeout(() => pedirFantasma(cm, false), window.codestudioNativo ? 1300 : 900);   // espera una pausa al escribir (en el programa responde el Claude del PC, que tarda más)
       }
       async function pedirFantasma(cm, manual) {
         cancelarFantasma();
