@@ -18,3 +18,7 @@ __pycache__/
 
 # Biblioteca personal generada para importar en la app (es tu código; no va a git)
 importar/
+
+# Programa de Linux (Electron): lo generado y la copia del ayudante
+escritorio/dist/
+escritorio/ayudante/

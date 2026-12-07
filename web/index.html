@@ -5841,7 +5841,7 @@ json.dumps(_resultado)
               <button class="btn small" id="ideDepurar" title="Ctrl+F5">${ico("depurar")}${t("Depurar")}</button>
               <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
-              <button class="btn small ghost" id="idePuente" title="${t("Conectar ao PC")}">${ico("computadora")} PC</button>
+              <button class="btn small ghost" id="idePuente"${puenteDisponibleIde() ? "" : " hidden"} title="${t("Conectar ao PC")}">${ico("computadora")} PC</button>
               <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${ico("guardar")}${t("Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
@@ -7450,7 +7450,7 @@ json.dumps(_resultado)
         ajustarAlturasIde();
       }
 
-      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false">${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
+      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button>${puenteDisponibleIde() ? `<button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false">${t("Terminal do PC")}</button>` : ""}<button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
 
       // ---- Buscar en mis ejercicios: encuentra código en todos tus ejercicios guardados, lo abre a la derecha (solo lectura) y lo copia al proyecto ----
       const ejerciciosCache = new Map();   // id -> { actualizado, ej }
@@ -8465,7 +8465,7 @@ json.dumps(_resultado)
           [t("Snippets"), "", gestionarFragmentosIde],
           ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
           [t("Conectar ao PC"), "", abrirPuenteIde],
-          [t("Terminal do PC"), "", () => mostrarPanelIde("pc")],
+          ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")]] : []),
           [t("Testes: rodar todos"), "", () => probarProyectoIde()],
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
           [t("Ir para definição"), "F12", () => buscarSimboloIde("definicion")],
@@ -8473,8 +8473,7 @@ json.dumps(_resultado)
           [t("Renomear símbolo"), "F2", () => buscarSimboloIde("renombrar")],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
           [t("Nova requisição"), "", abrirClienteHttpIde],
-          [t("Git: abrir painel"), "", abrirGitPuenteIde],
-          [t("Pedir mudança a uma IA…"), "", abrirIaPuenteIde],
+          ...(puenteDisponibleIde() ? [[t("Git: abrir painel"), "", abrirGitPuenteIde], [t("Pedir mudança a uma IA…"), "", abrirIaPuenteIde]] : []),
           [t("Perfis de execução"), "", gestionarPerfilesIde],
           ...ide.archivos.filter(a => a.ruta.split("/").pop() !== ".gitkeep")
             .map(a => [t("Abrir arquivo: {caminho}", { caminho: a.ruta }), "", () => abrirArchivoIde(a.ruta)])
@@ -9122,6 +9121,15 @@ json.dumps(_resultado)
       const tokenPuenteIde = () => {
         try { return localStorage.getItem(CLAVE_TOKEN_PUENTE) || ""; } catch (_) { return ""; }
       };
+      // la puente con el PC solo aparece en Codestudio para Linux o si ya la conectaste: en la web de los demás no se intenta hablar con su ordenador
+      function puenteDisponibleIde() { return !!window.codestudioNativo || !!tokenPuenteIde(); }
+      if (window.codestudioNativo?.obtenerToken) {   // el programa da el acceso él mismo, sin la ventana de aprobación
+        window.codestudioNativo.obtenerToken().then(token => {
+          if (!token) return;
+          try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
+          if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
+        }).catch(() => {});
+      }
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
       const vinculoPuenteIde = est => est.vinculoPuente || leerAjusteIde(claveVinculoPuenteIde(est), null);
       let procesoPuenteIde = null;

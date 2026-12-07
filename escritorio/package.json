@@ -1,0 +1,45 @@
+{
+  "name": "codestudio",
+  "productName": "Codestudio",
+  "version": "1.0.0",
+  "description": "Codestudio como programa de Linux: el editor del sitio con el ayudante del PC (terminal, Git, IAs, vídeos) incluido",
+  "author": "Heverton",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "principal.mjs",
+  "scripts": {
+    "iniciar": "electron .",
+    "copiar": "node copiar_scripts.mjs",
+    "empaquetar": "node copiar_scripts.mjs && electron-builder --linux AppImage"
+  },
+  "build": {
+    "appId": "dev.hmfapps.codestudio",
+    "productName": "Codestudio",
+    "files": [
+      "principal.mjs",
+      "precarga.cjs",
+      "ayudante/**",
+      "build/icon.png"
+    ],
+    "linux": {
+      "target": ["AppImage", "dir"],
+      "icon": "build/icon.png",
+      "category": "Development",
+      "executableName": "codestudio",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "codestudio",
+          "Name": "Codestudio",
+          "Comment": "Editor de código e treino de entrevista"
+        }
+      }
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}
