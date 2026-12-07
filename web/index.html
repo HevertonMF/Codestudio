@@ -328,6 +328,32 @@
       max-width:calc(100% - 44px); padding:3px; gap:2px;
     }
     #ideBarraDepuracion button { color:var(--text); white-space:nowrap; }
+    .ide-depuracion-aviso { align-self:center; padding:3px 7px; color:var(--text); font-size:12px; }
+    #ideDepuracion [aria-pressed="true"], .ide-git-pestanas [aria-pressed="true"] { box-shadow:inset 0 -2px var(--primary); }
+    #ideDepuracion details details { margin-inline-start:12px; }
+    #ideDepuracion summary { overflow-wrap:anywhere; }
+    .ide-fase-dialogo.ide-dialogo-git { width:min(820px, calc(100vw - 32px)); }
+    .ide-git-pestanas { border-bottom:1px solid var(--line); padding-bottom:4px; }
+    .ide-dialogo-git section:not([hidden]) { display:grid; gap:9px; min-width:0; }
+    .ide-git-lista { display:grid; grid-template-columns:auto minmax(0, 1fr); overflow:auto; max-height:min(290px, 42vh); }
+    .ide-git-commit.btn { width:100%; height:44px; display:flex; gap:8px; align-items:center;
+      justify-content:flex-start; text-align:left; overflow:hidden; border-bottom:1px solid var(--line); border-radius:0; }
+    .ide-git-recorte { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ide-git-ref { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      padding:1px 5px; background:var(--surface-2); border:1px solid var(--line); border-radius:3px; }
+    .ide-git-detalle, .ide-git-mensaje { overflow-wrap:anywhere; }
+    .ide-git-mensaje { white-space:pre-wrap; font:inherit; }
+    .ide-merge-barra:not([hidden]), .ide-merge-acciones { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
+    .ide-merge-barra { padding:4px 8px; background:var(--surface-2); border-block:1px solid var(--line);
+      border-inline-start:3px solid #c89b48; font-size:12px; }
+    .ide-merge-acciones { padding-inline:4px; background:var(--surface-2); }
+    .ide-merge-acciones button { text-decoration:underline; text-underline-offset:2px; }
+    .ide-merge-atual { background:rgba(65,159,128,.25); }
+    .ide-merge-recibida { background:rgba(76,131,214,.25); }
+    .ide-autoria-git { width:150px; }
+    .ide-autoria-marca { display:block; width:146px; padding:0 8px 0 4px; border:0; color:var(--muted); background:none; cursor:pointer; font:inherit; font-size:11px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.85; }
+    .ide-autoria-marca:hover { color:var(--text); opacity:1; }
+    .ide-autoria-marca:focus-visible, .ide-merge-acciones button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
     #ideDepuracion { grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; }
     #ideDepuracion > section { min-width:0; border-top:1px solid var(--line); padding-block:6px; }
     #ideDepuracion h4 { margin:0 0 6px; font-size:13px; }
@@ -5923,7 +5949,8 @@ json.dumps(_resultado)
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
           d.on("change", () => { if (est.pc?.recargando) return; if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
           est.docs.set(ruta, d);
-          if (a && PYTHON_IDE(a)) cargarPuntosIde(est, ruta, d);
+          if (a && (PYTHON_IDE(a) || esJavaPcIde(est, ruta)) && !a.pendientePc) cargarPuntosIde(est, ruta, d);
+          if (est.pc) d.on("change", () => actualizarDecoracionesGitIde(est, ruta, d));
         }
         return est.docs.get(ruta);
       }
@@ -5943,6 +5970,7 @@ json.dumps(_resultado)
                 <div class="ide-menu-lista"><button class="btn small ghost" id="ideEjecutarPc">${t("Executar no PC")}</button></div>
               </details>
               <button class="btn small" id="ideDepurar" title="Ctrl+F5">${ico("depurar")}${t("Depurar")}</button>
+              <button class="btn small ghost" id="ideAutoriaGit" aria-pressed="false"${e.pc ? "" : " hidden"}>${t("Autoria Git")}</button>
               <select id="idePerfil" aria-label="${t("Perfil de execução")}"></select>
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
               <button class="btn small ghost" id="ideAbrirMysql"${puenteDisponibleIde() ? "" : " hidden"}>${t("Banco de dados")}</button>
@@ -5993,6 +6021,7 @@ json.dumps(_resultado)
                 <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">⛶</button>
                 <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
+                <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
                 <div class="ide-editores">
                   <div id="ideBarraDepuracion" role="toolbar" aria-label="${t("Depuração")}" hidden></div>
                   <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
@@ -6125,7 +6154,7 @@ json.dumps(_resultado)
         conectarSimbolosIde(ide.cm);
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); });
+        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); });
         conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
         $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
@@ -6356,6 +6385,10 @@ json.dumps(_resultado)
         editor.hidden = false; vista.hidden = true;
         ide.cm.swapDoc(docDe(a.ruta)); alCambiarDocIde(); pintarDivisionIde();
         pintarPuntosIde(ide.cm, ide.cm.getDoc());
+        if (ide.pc) {
+          pintarAutoriaGitIde(ide);
+          pintarMergeGitIde(ide);
+        }
         setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); if (enfocar) ide.cm.focus(); } }, 0);
       }
 
@@ -6771,7 +6804,7 @@ json.dumps(_resultado)
       }
 
       async function ejecutarIde(rutaPedida, depuracion = null) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
-        if (proyectoEnPruebasIde || (sesionDepuracionIde?.llamada && !servidorIde)) return;
+        if (proyectoEnPruebasIde || sesionDepuracionIde?.java || (sesionDepuracionIde?.llamada && !servidorIde)) return;
         if (ide && ide.panel !== "terminal") mostrarPanelIde("terminal");
         if (ide && ide.vista === "editor") ponerModoIde("normal");   // para ver el resultado
         const est = ide, perfil = perfilActivoIde(est);
@@ -7528,7 +7561,7 @@ json.dumps(_resultado)
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
         conectarSimbolosIde(ide.cm2);
         conectarSugerenciasIde(ide.cm2);
-        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); });
+        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); });
       }
       function pintarDivisionIde() {
         const caja = $("#ideEditor2"); if (!caja || !ide) return;
@@ -7569,6 +7602,10 @@ json.dumps(_resultado)
           ide.doc2 = origen.linkedDoc({ sharedHist: true }); ide.origen2 = origen;
           ide.cm2.swapDoc(ide.doc2);
           pintarPuntosIde(ide.cm2, origen);
+          if (ide.pc) {
+            pintarAutoriaGitIde(ide);
+            pintarMergeGitIde(ide);
+          }
           if (ide.cm2.state.lint) ide.cm2.performLint();
         }
         const sel = $("#ideArchivo2");
@@ -8380,7 +8417,312 @@ json.dumps(_resultado)
         (document.fullscreenElement || $("#ide") || document.body).append(dialogo);
         return dialogo;
       }
-      // --- Puntos de parada y sesión de depuración Python ---
+      // --- Motor DAP de Java para carpetas del PC ---
+      const esJavaPcIde = (est, ruta) => !!est?.pc && ext(ruta || "") === "java";
+      const normalizarRutaJavaIde = ruta => {
+        if (ruta.startsWith("file://")) ruta = decodeURIComponent(ruta.slice(7));
+        ruta = ruta.replaceAll("\\", "/").replace(/^\/(?=[A-Za-z]:\/)/, "");
+        return /^[A-Za-z]:\//.test(ruta) ? ruta[0].toLowerCase() + ruta.slice(1) : ruta;
+      };
+
+      function argumentosJavaIde(texto, carpeta) {
+        const ventanas = /^[A-Za-z]:\/|^\/\//.test(carpeta);
+        return texto.split(/\r?\n/).map(argumento => {
+          const escapado = ventanas ? argumento.replace(/(\\*)("|$)/g, (_, barras, fin) =>
+            barras + barras + (fin ? '\\"' : "")) : argumento.replace(/[\\"]/g, letra => "\\" + letra);
+          return '"' + escapado + '"';
+        }).join(" ");
+      }
+
+      function pedirDapIde(sesion, command, argumentos = {}, espera = 10000) {
+        if (sesion.cerrada) return Promise.reject(new Error("sesion"));
+        const seq = ++sesion.secuencia;
+        return new Promise((resolver, rechazar) => {
+          const acabar = (error, respuesta) => {
+            if (!sesion.peticiones.delete(seq)) return;
+            clearTimeout(reloj);
+            if (error) rechazar(error); else resolver(respuesta);
+          };
+          const reloj = setTimeout(() => acabar(new Error("timeout")), espera);
+          sesion.peticiones.set(seq, acabar);
+          solicitarPuenteIde("/dap/enviar", { token: sesion.token, datos: {
+            id: sesion.id, mensaje: { seq, type: "request", command, arguments: argumentos }
+          } }).catch(acabar);
+        });
+      }
+
+      function cerrarJavaIde(sesion, desconectar = false, error = null) {
+        if (sesion.cerrada || sesion.cerrando) return;
+        sesion.cerrando = true;
+        sesion.cancelarClase?.();
+        const cerrar = () => {
+          sesion.cerrada = true;
+          sesion.flujo?.close();
+          for (const acabar of sesion.peticiones.values()) acabar(new Error("sesion"));
+          if (sesion.id) solicitarPuenteIde("/dap/cerrar", { token: sesion.token, datos: { id: sesion.id } }).catch(() => {});
+          finalizarDepuracionIde(sesion);
+          if (error) {
+            const mensaje = error.message || t("Não foi possível iniciar a depuração Java.");
+            terminalEscribir(sesion.est, mensaje + "\n", "ide-terminal-info");
+            if (ide === sesion.est) estadoIde(mensaje);
+          }
+        };
+        if (desconectar && sesion.id) {
+          pedirDapIde(sesion, "disconnect", { terminateDebuggee: true }, 2000).then(cerrar, cerrar);
+        } else cerrar();
+      }
+
+      function elegirClaseJavaIde(sesion, clases) {
+        const dialogo = dialogoFaseIde(t("Escolha a classe principal Java"));
+        return new Promise(resolver => {
+          let elegida;
+          const finalizar = () => {
+            sesion.cancelarClase = null;
+            resolver(elegida);
+          };
+          dialogo.addEventListener("close", finalizar, { once: true });
+          sesion.cancelarClase = () => { dialogo.close(); finalizar(); };
+          for (const clase of clases) dialogo.append(botonFaseIde(clase.mainClass + " · " + clase.filePath, () => {
+            elegida = clase;
+            dialogo.close();
+          }));
+          dialogo.showModal();
+        });
+      }
+
+      function rutaPuntoJavaIde(sesion, ruta) {
+        return sesion.carpeta.replace(/\/$/, "") + "/" + ruta;
+      }
+
+      function enviarPuntosJavaIde(sesion, ruta) {
+        const { est } = sesion;
+        const doc = est.docs.get(ruta);
+        const lineas = doc?.puntosIde ? lineasPuntosIde(doc)
+          : comoLista(leerAjusteIde(clavePuntosIde(est, ruta), []));
+        return pedirDapIde(sesion, "setBreakpoints", {
+          source: { path: rutaPuntoJavaIde(sesion, ruta) },
+          breakpoints: lineas.filter(line => Number.isInteger(line) && line > 0).map(line => ({ line }))
+        });
+      }
+
+      function actualizarPuntosJavaIde(est, ruta) {
+        const sesion = sesionDepuracionIde;
+        if (sesion?.est !== est || !sesion.java || sesion.cerrando || !esJavaPcIde(est, ruta)) return;
+        sesion.puntosPendientes.add(ruta);
+        if (!sesion.configurada) return;
+        sesion.enviosPuntos = sesion.enviosPuntos.then(async () => {
+          if (sesion.cerrando || !sesion.puntosPendientes.delete(ruta)) return;
+          await enviarPuntosJavaIde(sesion, ruta);
+        }).catch(error => {
+          if (!sesion.cerrando) terminalEscribir(est, error.message + "\n", "ide-terminal-info");
+        });
+      }
+
+      async function iniciarJavaIde(est, ruta, perfil) {
+        const sesion = { est, java: true, token: tokenPuenteIde(), secuencia: 0, peticiones: new Map(),
+          puntosPendientes: new Set(), enviosPuntos: Promise.resolve(), expresion: "", preparacion: t("Preparando o Java…") };
+        sesionDepuracionIde = sesion;
+        pintarBarraDepuracionIde();
+        estadoIde(sesion.preparacion);
+        const vigente = () => sesionDepuracionIde === sesion && !sesion.cerrando && ide === est;
+        try {
+          if (est.sucios.size) await guardarEspacioPcIde(est);
+          if (!vigente()) return;
+          if (est.sucios.size) throw new Error(t("Salve as alterações antes de depurar Java."));
+          let datos;
+          const limite = Date.now() + 60000;
+          while (vigente() && !(datos = documentoLspIde(est, ruta)) && Date.now() < limite) {
+            ajustarDocumentosLspIde(est);
+            await new Promise(resolver => setTimeout(resolver, 200));
+          }
+          if (!vigente()) return;
+          if (!datos) throw new Error(t("O servidor Java não ficou pronto para depurar."));
+          const [lsp, documento] = datos;
+          cambiarDocumentoLspIde(lsp, documento);
+          const ejecutar = (command, argumentos) => pedirLspIde(lsp, "workspace/executeCommand", { command, arguments: argumentos }, 60000);
+          sesion.carpeta = normalizarRutaJavaIde(lsp.raiz);
+          const puerto = await ejecutar("vscode.java.startDebugSession", []);
+          if (!vigente()) return;
+          const clases = comoLista(await ejecutar("vscode.java.resolveMainClass", [lsp.raiz]));
+          if (!vigente()) return;
+          const candidatas = clases.filter(clase => normalizarRutaJavaIde(clase.filePath || "") === rutaPuntoJavaIde(sesion, ruta));
+          const opciones = candidatas.length ? candidatas : clases;
+          if (!opciones.length) throw new Error(t("Nenhuma classe Java com método main foi encontrada."));
+          const clase = opciones.length === 1 ? opciones[0] : await elegirClaseJavaIde(sesion, opciones);
+          if (!vigente()) return;
+          if (!clase) { cerrarJavaIde(sesion); return; }
+          const { mainClass, projectName } = clase;
+          const [modulePaths, classPaths] = await ejecutar("vscode.java.resolveClasspath", [mainClass, projectName]);
+          if (!vigente()) return;
+          const { id } = await solicitarPuenteIde("/dap/conectar", { token: sesion.token, datos: { puerto } });
+          if (!vigente()) {
+            await solicitarPuenteIde("/dap/cerrar", { token: sesion.token, datos: { id } });
+            return;
+          }
+          sesion.id = id;
+          const flujo = sesion.flujo = new EventSource(AYUDANTE + "/pc/dap/salida?" + new URLSearchParams({ id, token: sesion.token }));
+          flujo.onmessage = ({ data }) => recibirDapIde(sesion, data);
+          flujo.onerror = () => cerrarJavaIde(sesion, false, new Error(t("A conexão com o depurador Java foi interrompida.")));
+          await pedirDapIde(sesion, "initialize", {
+            adapterID: "java", linesStartAt1: true, columnsStartAt1: true, pathFormat: "path", supportsVariableType: true
+          });
+          if (!vigente()) return;
+          mostrarPanelIde("terminal");
+          const texto = est.docs.get(ruta)?.getValue() || "";
+          const archivoPrincipal = est.archivos.find(a => rutaPuntoJavaIde(sesion, a.ruta) === normalizarRutaJavaIde(clase.filePath || ""));
+          if (archivoPrincipal?.pendientePc && !archivoPrincipal.binario) await leerArchivoPcIde(est, archivoPrincipal);
+          if (!vigente()) return;
+          const textoPrincipal = est.docs.get(archivoPrincipal?.ruta)?.getValue() ?? archivoPrincipal?.contenido ?? "";
+          if (/Scanner\s*\(\s*System\s*\.\s*in\b/.test(texto + "\n" + textoPrincipal)) {
+            sesion.aviso = t("Para entrada de teclado, use Executar no PC.");
+          }
+          await pedirDapIde(sesion, "launch", {
+            mainClass, projectName, classPaths, modulePaths, cwd: sesion.carpeta, console: "internalConsole",
+            ...(perfil?.argumentos ? { args: argumentosJavaIde(perfil.argumentos, sesion.carpeta) } : {})
+          }, 60000);
+          if (!vigente()) return;
+          for (const archivo of est.archivos.filter(a => esJavaPcIde(est, a.ruta))) {
+            if (!vigente()) return;
+            sesion.puntosPendientes.delete(archivo.ruta);
+            await enviarPuntosJavaIde(sesion, archivo.ruta);
+          }
+          if (!vigente()) return;
+          await pedirDapIde(sesion, "configurationDone");
+          if (!vigente()) return;
+          sesion.configurada = true;
+          sesion.preparacion = "";
+          for (const pendiente of sesion.puntosPendientes) actualizarPuntosJavaIde(est, pendiente);
+          pintarBarraDepuracionIde();
+          if (!sesion.pausa) estadoIde(sesion.aviso || t("Executando…"));
+        } catch (error) {
+          if (vigente()) cerrarJavaIde(sesion, !!sesion.id, error);
+        } finally {
+          if (!vigente() && !sesion.cerrando) cerrarJavaIde(sesion, true);
+        }
+      }
+
+      function recibirDapIde(sesion, datos) {
+        if (sesion.cerrada) return;
+        let paquete;
+        try { paquete = JSON.parse(datos); } catch (_) { return; }
+        if (paquete.t === "fin") { cerrarJavaIde(sesion); return; }
+        if (paquete.t === "log") { terminalEscribir(sesion.est, String(paquete.d ?? "")); return; }
+        if (paquete.t !== "msg" || !paquete.m) return;
+        const mensaje = paquete.m;
+        if (mensaje.type === "response") {
+          sesion.peticiones.get(mensaje.request_seq)?.(mensaje.success ? null : new Error(mensaje.message ||
+            t("O depurador Java recusou a operação.")), mensaje.body || {});
+          return;
+        }
+        if (sesion.cerrando || mensaje.type !== "event") return;
+        const cuerpo = mensaje.body || {};
+        switch (mensaje.event) {
+          case "output": terminalEscribir(sesion.est, String(cuerpo.output ?? ""), cuerpo.category === "stderr" ? "ide-terminal-info" : undefined); break;
+          case "stopped": void pausarJavaIde(sesion, cuerpo.threadId); break;
+          case "continued": sesion.parada = null; limpiarPausaIde(sesion); break;
+          case "terminated": case "exited": cerrarJavaIde(sesion); break;
+        }
+      }
+
+      async function pausarJavaIde(sesion, hilo) {
+        const parada = sesion.parada = {};
+        limpiarPausaIde(sesion);
+        try {
+          if (hilo == null) hilo = (await pedirDapIde(sesion, "threads")).threads?.[0]?.id;
+          if (hilo == null || sesion.parada !== parada || sesion.cerrando) return;
+          sesion.hilo = hilo;
+          const { stackFrames } = await pedirDapIde(sesion, "stackTrace", { threadId: hilo });
+          if (sesion.parada !== parada || sesion.cerrando) return;
+          const prefijo = sesion.carpeta.replace(/\/$/, "") + "/";
+          const pila = comoLista(stackFrames).map(marco => {
+            const ruta = normalizarRutaJavaIde(marco.source?.path || "");
+            return { marco: marco.id, funcion: marco.name, archivo: ruta.startsWith(prefijo) ? ruta.slice(prefijo.length) : null,
+              fuente: marco.source?.name ?? "", linea: marco.line };
+          });
+          sesion.pausa = { pila };
+          seleccionarMarcoJavaIde(sesion, pila[0]);
+        } catch (error) {
+          if (!sesion.cerrando && sesion.parada === parada && ide === sesion.est) estadoIde(error.message);
+        }
+      }
+
+      function seleccionarMarcoJavaIde(sesion, marco) {
+        Object.assign(sesion.pausa, { marco: marco?.marco, archivo: marco?.archivo, linea: marco?.linea });
+        quitarMarcaDepuracionIde(sesion);
+        sesion.resultado = "";
+        mostrarPausaDepuracionIde(sesion);
+      }
+
+      async function ordenarJavaIde(sesion, orden) {
+        if (sesion.ocupada || sesion.cerrando || !sesion.configurada) return;
+        const comando = { continuar: "continue", siguiente: "next", entrar: "stepIn", salir: "stepOut", pausar: "pause" }[orden];
+        if (!comando || (orden !== "pausar" && !sesion.pausa)) return;
+        sesion.ocupada = true;
+        const parada = sesion.parada;
+        try {
+          let hilo = sesion.hilo;
+          if (orden === "pausar") hilo = (await pedirDapIde(sesion, "threads")).threads?.[0]?.id;
+          if (hilo == null || sesion.cerrando) return;
+          await pedirDapIde(sesion, comando, { threadId: hilo });
+          if (orden !== "pausar" && sesion.parada === parada && !sesion.cerrando) {
+            sesion.parada = null;
+            limpiarPausaIde(sesion);
+            if (ide === sesion.est) estadoIde(t("Executando…"));
+          }
+        } catch (error) {
+          if (!sesion.cerrando && ide === sesion.est) estadoIde(error.message);
+        } finally { sesion.ocupada = false; }
+      }
+
+      function agregarVariablesJavaIde(sesion, destino, referencia) {
+        destino.textContent = t("Carregando…");
+        pedirDapIde(sesion, "variables", { variablesReference: referencia }).then(({ variables }) => {
+          destino.replaceChildren();
+          for (const variable of comoLista(variables)) {
+            const texto = variable.name + (variable.type ? " (" + variable.type + ")" : "") + " = " + variable.value;
+            destino.append(variable.variablesReference > 0 ? ramaVariablesJavaIde(sesion, texto, variable.variablesReference)
+              : textoFaseIde("pre", texto));
+          }
+        }).catch(error => { destino.textContent = error.message; });
+      }
+
+      function ramaVariablesJavaIde(sesion, texto, referencia) {
+        const rama = document.createElement("details"), cuerpo = document.createElement("div");
+        rama.append(textoFaseIde("summary", texto), cuerpo);
+        rama.ontoggle = () => {
+          if (!rama.open || cuerpo.hasChildNodes()) return;
+          agregarVariablesJavaIde(sesion, cuerpo, referencia);
+        };
+        return rama;
+      }
+
+      function pintarVariablesJavaIde(sesion, destino) {
+        if (sesion.pausa.marco == null) return;
+        destino.append(textoFaseIde("p", t("Carregando…")));
+        pedirDapIde(sesion, "scopes", { frameId: sesion.pausa.marco }).then(({ scopes }) => {
+          destino.replaceChildren();
+          for (const [indice, ambito] of comoLista(scopes).entries()) {
+            if (!(ambito.variablesReference > 0)) continue;
+            const rama = ramaVariablesJavaIde(sesion, ambito.name, ambito.variablesReference);
+            destino.append(rama);
+            if (!indice && !ambito.expensive) rama.open = true;
+          }
+        }).catch(error => { destino.textContent = error.message; });
+      }
+
+      async function evaluarJavaIde(sesion, expresion, boton, resultado) {
+        boton.disabled = true;
+        try {
+          const valor = await pedirDapIde(sesion, "evaluate", {
+            expression: expresion, frameId: sesion.pausa.marco, context: "repl"
+          });
+          resultado.textContent = valor.result ?? "";
+          if (valor.variablesReference > 0) resultado.append(ramaVariablesJavaIde(sesion, t("Expandir resultado"), valor.variablesReference));
+        } catch (error) { resultado.textContent = error.message; }
+        finally { boton.disabled = false; }
+      }
+
+      // --- Puntos de parada y controles comunes de depuración ---
       const accionesDepuracionIde = () => [
         ["continuar", t("Continuar"), "F5"], ["siguiente", t("Próximo"), "F10"], ["entrar", t("Entrar na função"), "F11"],
         ["salir", t("Sair da função"), "Shift+F11"], ["detener", t("Parar"), "Shift+F5"]
@@ -8399,11 +8741,13 @@ json.dumps(_resultado)
           const lineas = lineasPuntosIde(doc), actual = lineas.join(",");
           if (actual === anterior) return;
           if (guardarAjusteIde(clave, lineas)) anterior = actual;
+          actualizarPuntosJavaIde(est, ruta);
           if (ide !== est) return;
           if (est.cm?.getDoc() === doc) pintarPuntosIde(est.cm, doc);
           if (est.origen2 === doc && !est.externo) pintarPuntosIde(est.cm2, doc);
         };
         doc.on("change", doc.guardarPuntosIde);
+
       }
 
       function lineasPuntosIde(doc) {
@@ -8429,7 +8773,8 @@ json.dumps(_resultado)
       }
 
       function alternarPuntoIde(ruta, linea) {
-        if (!ruta || !ide.archivos.some(a => a.ruta === ruta && PYTHON_IDE(a))) return;
+        if (!ruta || !ide.archivos.some(a => a.ruta === ruta && !a.pendientePc && !a.binario
+          && (PYTHON_IDE(a) || esJavaPcIde(ide, ruta)))) return;
         const doc = docDe(ruta), marca = doc.getLineHandle(linea);
         if (!marca) return;
         if (doc.puntosIde.has(marca)) doc.puntosIde.delete(marca);
@@ -8456,8 +8801,12 @@ json.dumps(_resultado)
       async function iniciarDepuracionIde() {
         const est = ide;
         if (!est || est.ejecutando || proyectoEnPruebasIde || sesionDepuracionIde) return;
+        const perfil = perfilActivoIde(est);
+        const actual = est.ladoActivo === "derecha" && !est.externo ? est.derecha : est.activo;
+        const ruta = perfil?.ruta || actual;
+        const java = esJavaPcIde(est, ruta) ? ruta : actual;
+        if (esJavaPcIde(est, java)) { await iniciarJavaIde(est, java, perfil?.ruta === java ? perfil : null); return; }
         if (!TERMINAL_EN_VIVO) { estadoIde(t("A depuração precisa de um navegador com memória compartilhada habilitada.")); return; }
-        const ruta = perfilActivoIde(est)?.ruta || (est.ladoActivo === "derecha" && !est.externo ? est.derecha : est.activo);
         if (!est.archivos.some(a => a.ruta === ruta && PYTHON_IDE(a))) {
           estadoIde(t("Abra um arquivo Python ou selecione um perfil Python para depurar."));
           return;
@@ -8520,12 +8869,19 @@ json.dumps(_resultado)
         if (ide !== sesion.est || !$("#ide")) return;
         const { archivo, linea } = sesion.pausa;
         if (ide.vista === "editor" || ide.vista === "panel") ponerModoIde("normal");
-        if (ide.archivos.some(a => a.ruta === archivo && PYTHON_IDE(a))) {
+        const fuente = ide.archivos.find(a => a.ruta === archivo && (PYTHON_IDE(a) || esJavaPcIde(ide, archivo)));
+        if (fuente && !fuente.binario) {
+          if (sesion.java && fuente.pendientePc) {
+            const pausa = sesion.pausa, marco = pausa.marco;
+            void leerArchivoPcIde(sesion.est, fuente).then(() => {
+              if (sesion.pausa === pausa && pausa.marco === marco && !fuente.pendientePc) mostrarPausaDepuracionIde(sesion);
+            });
+          }
           const doc = docDe(archivo);
           if (!sesion.marca && linea > 0 && linea <= doc.lineCount()) {
             sesion.marca = { doc, linea: doc.addLineClass(linea - 1, "background", "ide-linea-depuracion") };
           }
-          irALineaIde(archivo, linea);
+          if (!fuente.pendientePc) irALineaIde(archivo, linea);
         }
         mostrarPanelIde("depuracion");
         pintarBarraDepuracionIde();
@@ -8549,18 +8905,24 @@ json.dumps(_resultado)
       function mandarOrdenDepuracionIde(sesion, orden) {
         if (!sesion || sesion.detenida) return;
         if (orden === "detener") { detenerDepuracionIde(sesion); return; }
+        if (sesion.java) { void ordenarJavaIde(sesion, orden); return; }
         if (!sesion.pausa || sesion.evaluando || !escribirOrdenDepuracionIde(sesion, orden)) return;
         sesion.llamada.reanudar();
         limpiarPausaIde(sesion);
         if (ide === sesion.est) estadoIde(t("Executando…"));
       }
 
-      function limpiarPausaIde(sesion) {
+      function quitarMarcaDepuracionIde(sesion) {
         if (sesion.marca) {
           const { doc, linea } = sesion.marca;
           if (doc.getLineNumber(linea) != null) doc.removeLineClass(linea, "background", "ide-linea-depuracion");
         }
-        sesion.pausa = sesion.marca = null;
+        sesion.marca = null;
+      }
+
+      function limpiarPausaIde(sesion) {
+        quitarMarcaDepuracionIde(sesion);
+        sesion.pausa = null;
         sesion.evaluando = false;
         sesion.resultado = "";
         if (ide === sesion.est) {
@@ -8583,6 +8945,7 @@ json.dumps(_resultado)
       }
 
       function detenerDepuracionIde(sesion) {
+        if (sesion.java) { cerrarJavaIde(sesion, true); return; }
         if (servidorIde?.depuracion === sesion) void detenerServidorIde();
         else interrumpirDepuracionIde(sesion);
       }
@@ -8607,11 +8970,18 @@ json.dumps(_resultado)
         const sesion = sesionDepuracionIde;
         const pausa = sesion?.est === ide && sesion.pausa;
         $("#ideDepurar").disabled = !!sesion;
-        barra.hidden = !pausa;
+        const java = sesion?.est === ide && sesion.java;
+        barra.hidden = !pausa && !java;
         barra.replaceChildren();
-        if (!pausa) return;
-        for (const [orden, texto, tecla] of accionesDepuracionIde()) {
-          const boton = botonFaseIde(texto + " " + tecla, () => mandarOrdenDepuracionIde(sesion, orden));
+        if (java && (sesion.preparacion || sesion.aviso)) {
+          barra.append(textoFaseIde("span", [sesion.preparacion, sesion.aviso].filter(Boolean).join(" "), "ide-depuracion-aviso"));
+        }
+        if (!pausa && !java) return;
+        const acciones = pausa ? accionesDepuracionIde() : [
+          ...(sesion.configurada ? [["pausar", t("Pausar"), ""]] : []), ["detener", t("Parar"), "Shift+F5"]
+        ];
+        for (const [orden, texto, tecla] of acciones) {
+          const boton = botonFaseIde(tecla ? texto + " " + tecla : texto, () => mandarOrdenDepuracionIde(sesion, orden));
           barra.append(boton);
         }
       }
@@ -8628,15 +8998,22 @@ json.dumps(_resultado)
         }
         const pila = document.createElement("section"), variables = document.createElement("section"), observar = document.createElement("section");
         pila.append(textoFaseIde("h4", t("Pilha de chamadas")));
-        for (const { funcion, archivo, linea } of pausa.pila) {
-          const boton = botonFaseIde(funcion + " · " + archivo + ":" + linea, () => {
-            if (ide.archivos.some(a => a.ruta === archivo && PYTHON_IDE(a))) irALineaIde(archivo, linea);
+        for (const marco of pausa.pila) {
+          const { funcion, archivo, fuente, linea } = marco;
+          const boton = botonFaseIde(funcion + " · " + (archivo || fuente || "") + ":" + linea, () => {
+            if (sesion.java) seleccionarMarcoJavaIde(sesion, marco);
+            else if (ide.archivos.some(a => a.ruta === archivo && PYTHON_IDE(a))) irALineaIde(archivo, linea);
           });
+          if (sesion.java) boton.setAttribute("aria-pressed", String(marco.marco === pausa.marco));
           boton.classList.add("ide-prob");
           pila.append(boton);
         }
         variables.append(textoFaseIde("h4", t("Variáveis")));
-        for (const [grupo, titulo] of [["locales", t("Locais")], ["globales", t("Globais")]]) {
+        if (sesion.java) {
+          const ambitos = document.createElement("div");
+          variables.append(ambitos);
+          pintarVariablesJavaIde(sesion, ambitos);
+        } else for (const [grupo, titulo] of [["locales", t("Locais")], ["globales", t("Globais")]]) {
           const detalles = document.createElement("details");
           detalles.open = sesion.vistaGrupos[grupo];
           detalles.ontoggle = () => { sesion.vistaGrupos[grupo] = detalles.open; };
@@ -8648,8 +9025,9 @@ json.dumps(_resultado)
         }
         observar.append(textoFaseIde("h4", t("Observar / avaliar")));
         const form = document.createElement("form"), campo = document.createElement("input");
-        campo.setAttribute("aria-label", t("Expressão Python"));
-        campo.placeholder = t("Expressão Python");
+        const etiqueta = sesion.java ? t("Expressão Java") : t("Expressão Python");
+        campo.setAttribute("aria-label", etiqueta);
+        campo.placeholder = etiqueta;
         campo.autocomplete = "off"; campo.spellcheck = false; campo.value = sesion.expresion;
         campo.oninput = () => { sesion.expresion = campo.value; };
         const evaluar = botonFaseIde(t("Avaliar"), null);
@@ -8661,6 +9039,10 @@ json.dumps(_resultado)
         form.onsubmit = evento => {
           evento.preventDefault();
           if (!sesion.pausa || sesion.evaluando || !campo.value.trim()) return;
+          if (sesion.java) {
+            if (sesion.pausa.marco != null) void evaluarJavaIde(sesion, campo.value.trim(), evaluar, resultado);
+            return;
+          }
           if (escribirOrdenDepuracionIde(sesion, "evaluar:" + campo.value.trim())) {
             sesion.evaluando = evaluar.disabled = true;
             sesion.llamada.reanudar();
@@ -8702,6 +9084,7 @@ json.dumps(_resultado)
           [t("■ Parar"), "Shift+F5", detenerEjecucionIde],
           [t("Buscar no projeto"), "Ctrl+Shift+F", enfocarFiltroIde],
           [t("Histórico do arquivo"), "", abrirHistorialIde],
+          ...(ide.pc ? [[t("Git: mostrar autor de cada linha"), "", alternarAutoriaGitIde]] : []),
           [t("Snippets"), "", gestionarFragmentosIde],
           ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
           [t("Conectar ao PC"), "", abrirPuenteIde],
@@ -8957,7 +9340,8 @@ json.dumps(_resultado)
       }
       function gestionarPerfilesIde() {
         const clave = clavePerfilesIde(ide);
-        const archivos = ide.archivos.filter(archivo => !archivo.binario && /^(py|sql|html?|js)$/.test(ext(archivo.ruta)));
+        const archivos = ide.archivos.filter(archivo => !archivo.binario
+          && (/^(py|sql|html?|js)$/.test(ext(archivo.ruta)) || esJavaPcIde(ide, archivo.ruta)));
         gestionarListaFaseIde({
           titulo: t("Perfis de execução"), clave, lista: perfilesIde(ide),
           nombre: perfil => perfil.nombre + " · " + perfil.ruta,
@@ -10740,6 +11124,7 @@ json.dumps(_resultado)
           finally { est.pc.recargando = false; }
         }
         if (a.binario) est.docs.delete(a.ruta);
+        else if (doc && !doc.puntosIde && (PYTHON_IDE(a) || esJavaPcIde(est, a.ruta))) cargarPuntosIde(est, a.ruta, doc);
       }
 
       function leerArchivoPcIde(est, a) {
@@ -10883,6 +11268,7 @@ json.dumps(_resultado)
         const flujo = est.pc.flujo = flujoPcIde("/fs/vigilar", { proyecto: est.ej.pc.id });
         const actualizar = () => {
           clearTimeout(est.pc.relojArbol);
+          programarMergeGitIde(est);
           est.pc.relojArbol = setTimeout(() => encolarDiscoPcIde(est, () => actualizarArbolPcIde(est)), 140);
         };
         flujo.onopen = actualizar;
@@ -10890,6 +11276,7 @@ json.dumps(_resultado)
           let cambio;
           try { cambio = JSON.parse(data); } catch (_) { return; }
           if (cambio.t !== "cambio" || !rutaValida(cambio.ruta)) return;
+          programarMergeGitIde(est);
           if (cambio.tipo !== "modificado") { actualizar(); return; }
           encolarDiscoPcIde(est, async () => {
             if (!espacioPcVivo(est)) return;
@@ -10909,6 +11296,9 @@ json.dumps(_resultado)
 
       function liberarEspacioPcIde(est) {
         if (!est?.pc) return;
+        clearTimeout(est.pc.relojMergeGit);
+        clearTimeout(est.pc.relojBloquesMerge);
+        if (sesionDepuracionIde?.est === est && sesionDepuracionIde.java) cerrarJavaIde(sesionDepuracionIde, true);
         for (const sesion of est.pc.lsp?.sesiones.values() || []) cerrarLspIde(est, sesion);
         est.pc.lsp = null;
         est.pc.flujo?.close();
@@ -11099,6 +11489,7 @@ json.dumps(_resultado)
       function pintarTerminalPuenteIde() {
         const est = ide, panel = $("#ideTerminalPc");
         if (!est || !panel) return;
+        $("#ideAutoriaGit").hidden = !est.pc || !tokenPuenteIde();
         const vinculo = vinculoPuenteIde(est), conectado = !!tokenPuenteIde();
         const pestana = $("#idePestanaPc");
         if (pestana) pestana.hidden = !puenteDisponibleIde();
@@ -11259,7 +11650,10 @@ json.dumps(_resultado)
       }
 
       async function ejecutarArchivoPcIde() {
-        const est = ide, ruta = (est.ladoActivo === "derecha" && !est.externo ? est.derecha : null) || est.activo;
+        const est = ide;
+        const perfil = perfilActivoIde(est);
+        const ruta = (esJavaPcIde(est, perfil?.ruta) ? perfil.ruta : null)
+          || (est.ladoActivo === "derecha" && !est.externo ? est.derecha : null) || est.activo;
         if (!ruta) return;
         const a = est.archivos.find(a => a.ruta === ruta);
         if (est.pc && ext(ruta) === "java" && a?.pendientePc) {
@@ -11279,6 +11673,7 @@ json.dumps(_resultado)
           const carpeta = ruta.includes("/") ? "./" + ruta.slice(0, ruta.lastIndexOf("/")) : ".";
           comando = paquete ? "javac -d . " + archivo + " && java -cp . " + citar(paquete + "." + clase)
             : "javac " + archivo + " && java -cp " + citar(carpeta) + " " + citar(clase);
+          if (perfil?.ruta === ruta && perfil.argumentos) comando += " " + perfil.argumentos.split("\n").map(citar).join(" ");
         }
         if (!comando) { estadoIde(t("Escolha um arquivo Python, JavaScript, Bash ou Java.")); return; }
         if (est.pc && est.sucios.has(ruta)) {
@@ -11291,6 +11686,12 @@ json.dumps(_resultado)
       function conectarTerminalPuenteIde() {
         $("#idePuente").onclick = $("#ideCarpetaPc").onclick = abrirPuenteIde;
         $("#ideGit").onclick = abrirGitPuenteIde;
+        $("#ideAutoriaGit").onclick = alternarAutoriaGitIde;
+        if (ide.pc) {
+          pintarAutoriaGitIde(ide);
+          pintarMergeGitIde(ide);
+          programarMergeGitIde(ide);
+        }
         $("#ideAbrirCarpetaPc").onclick = evento => { evento.currentTarget.closest("details").open = false; abrirCarpetasPcIde(); };
         $("#ideEjecutarPc").onclick = () => { $("#ideEjecutarPcMenu").open = false; ejecutarArchivoPcIde(); };
         $("#ideNuevoTerminalPc").onclick = () => nuevoTerminalPcIde(ide);
@@ -11343,10 +11744,382 @@ json.dumps(_resultado)
         return pre;
       }
 
-      function abrirGitPuenteIde() {
+      // --- Historial, autoría y conflictos Git de la carpeta del PC ---
+      function pedirGitPcIde(est, accion, extras = {}) {
+        return solicitarPuenteIde("/git", { datos: { proyecto: est.ej.pc.id, accion, ...extras }, espera: 120000 });
+      }
+
+      function fechaGitIde(fecha) {
+        const instante = Date.parse(fecha);
+        if (!Number.isFinite(instante)) return "";
+        const segundos = (instante - Date.now()) / 1000;
+        const [unidad, divisor] = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]]
+          .find(([, duracion]) => Math.abs(segundos) >= duracion) || ["second", 1];
+        return new Intl.RelativeTimeFormat(document.documentElement.lang || "pt-BR", { numeric: "auto" })
+          .format(Math.trunc(segundos / divisor), unidad);
+      }
+
+      function grafoGitIde(commits) {
+        const activos = [], posiciones = new Map(), aristas = [];
+        const crear = etiqueta => document.createElementNS("http://www.w3.org/2000/svg", etiqueta);
+        const svg = crear("svg");
+        const colores = ["#4c83d6", "#b581c9", "#419f80", "#c89b48", "#d56f82"];
+        const alto = 44, paso = 10;
+        let ancho = 24;
+        const tramo = (x, y, hastaX, hastaY, color) => {
+          const camino = crear("path");
+          camino.setAttribute("d", `M${x},${y} C${x},${(y + hastaY) / 2} ${hastaX},${(y + hastaY) / 2} ${hastaX},${hastaY}`);
+          camino.setAttribute("stroke", color);
+          camino.setAttribute("fill", "none");
+          camino.setAttribute("stroke-width", "1.5");
+          svg.append(camino);
+        };
+        for (const [fila, commit] of commits.entries()) {
+          let columna = activos.indexOf(commit.hash);
+          if (columna < 0) {
+            columna = activos.indexOf(null);
+            if (columna < 0) columna = activos.length;
+          }
+          activos[columna] = null;
+          const x = 9 + columna * paso, y = alto * fila + alto / 2;
+          posiciones.set(commit.hash, { x, y, color: colores[columna % colores.length] });
+          for (const padre of comoLista(commit.padres)) {
+            let destino = activos.indexOf(padre);
+            if (destino < 0 && !posiciones.has(padre)) {
+              destino = activos.indexOf(null);
+              if (destino < 0) destino = activos.length;
+              activos[destino] = padre;
+            }
+            aristas.push({ padre, x, y, destino: destino < 0 ? x : 9 + destino * paso });
+          }
+          ancho = Math.max(ancho, 13 + activos.length * paso, x + 12);
+        }
+        for (const { padre, x, y, destino } of aristas) {
+          const fin = posiciones.get(padre);
+          tramo(x, y, fin?.x ?? destino, fin?.y ?? alto * commits.length, fin?.color || "currentColor");
+        }
+        for (const { x, y, color } of posiciones.values()) {
+          const nodo = crear("circle");
+          nodo.setAttribute("cx", x); nodo.setAttribute("cy", y);
+          nodo.setAttribute("r", "3.5"); nodo.setAttribute("fill", color);
+          svg.append(nodo);
+        }
+        svg.setAttribute("width", ancho);
+        svg.setAttribute("height", alto * commits.length);
+        svg.setAttribute("aria-hidden", "true");
+        return svg;
+      }
+
+      function instalarPestanasGitIde(est, cuerpo, git, hashInicial, actualizarCambios) {
+        const cambios = document.createElement("section"), historial = document.createElement("section"), conflictos = document.createElement("section");
+        cambios.append(...cuerpo.childNodes);
+        const barra = document.createElement("div");
+        barra.className = "ide-puente-fila ide-git-pestanas";
+        const lista = document.createElement("div"), detalle = document.createElement("div");
+        lista.className = "ide-git-lista";
+        detalle.className = "ide-git-detalle";
+        historial.append(lista, detalle);
+        let turno = 0, turnoDiff = 0, cargado = false, cargando = false;
+        async function mostrar(hash) {
+          const solicitud = ++turno;
+          ++turnoDiff;
+          detalle.textContent = t("Carregando…");
+          try {
+            const commit = await git("mostrar", { hash });
+            if (solicitud !== turno) return;
+            const diff = document.createElement("div");
+            detalle.replaceChildren(textoFaseIde("strong", commit.hash), textoFaseIde("p", commit.autor + " · " + fechaGitIde(commit.fecha)),
+              textoFaseIde("pre", commit.mensaje, "ide-git-mensaje"));
+            for (const archivo of comoLista(commit.archivos)) {
+              detalle.append(botonFaseIde(archivo.estado + " " + archivo.ruta, async () => {
+                const peticion = ++turnoDiff;
+                diff.textContent = t("Carregando…");
+                try {
+                  const { antes, despues } = await git("diffCommit", { hash, archivo: archivo.ruta });
+                  if (peticion === turnoDiff) diff.replaceChildren(textoFaseIde("strong", archivo.ruta), crearDiffPuenteIde(antes, despues));
+                } catch (error) { if (peticion === turnoDiff) diff.textContent = mensajePuenteIde(error); }
+              }));
+            }
+            detalle.append(diff);
+          } catch (error) { if (solicitud === turno) detalle.textContent = mensajePuenteIde(error); }
+        }
+        async function cargarHistorial() {
+          if (cargado || cargando) return;
+          cargando = true;
+          lista.textContent = t("Carregando…");
+          try {
+            const { commits } = await git("log", { limite: 200 });
+            const filas = document.createElement("div");
+            for (const commit of comoLista(commits)) {
+              const asunto = String(commit.mensaje ?? "").split(/\r?\n/, 1)[0];
+              const boton = botonFaseIde("", () => mostrar(commit.hash));
+              boton.classList.add("ide-git-commit");
+              boton.title = asunto;
+              boton.append(textoFaseIde("code", commit.hash.slice(0, 7)), textoFaseIde("strong", asunto, "ide-git-recorte"),
+                textoFaseIde("span", commit.autor + " · " + fechaGitIde(commit.fecha), "muted ide-git-recorte"));
+              for (const ref of comoLista(commit.refs)) boton.append(textoFaseIde("span", ref, "ide-git-ref"));
+              filas.append(boton);
+            }
+            if (filas.childElementCount) lista.replaceChildren(grafoGitIde(commits), filas);
+            else lista.textContent = t("Nenhum commit encontrado.");
+            cargado = true;
+          } catch (error) { lista.textContent = mensajePuenteIde(error); }
+          finally { cargando = false; }
+        }
+        const pestanas = [[cambios, t("Alterações")], [historial, t("Histórico")], [conflictos, t("Conflitos")]];
+        function elegir(activa) {
+          for (const [seccion, , boton] of pestanas) {
+            seccion.hidden = seccion !== activa;
+            boton.setAttribute("aria-pressed", String(seccion === activa));
+          }
+          if (activa === historial) void cargarHistorial();
+          if (activa === conflictos) {
+            conflictos.textContent = t("Carregando…");
+            actualizarMergeGitIde(est, conflictos, actualizarCambios);
+          }
+        }
+        for (const pestana of pestanas) {
+          const boton = botonFaseIde(pestana[1], () => elegir(pestana[0]));
+          pestana.push(boton);
+          barra.append(boton);
+        }
+        cuerpo.append(barra, cambios, historial, conflictos);
+        elegir(hashInicial ? historial : cambios);
+        if (hashInicial) void mostrar(hashInicial);
+        return () => { cargado = false; };
+      }
+
+      function editorGitIde(est) {
+        if (est.ladoActivo === "derecha" && !est.externo && est.cm2) return est.cm2;
+        return est.cm;
+      }
+
+      async function alternarAutoriaGitIde() {
+        const est = ide;
+        if (!est?.pc) return;
+        const cm = editorGitIde(est), ruta = rutaDelEditorIde(cm), doc = cm?.getDoc();
+        if (est.pc.autoria) {
+          est.pc.autoria = null;
+          pintarAutoriaGitIde(est);
+          return;
+        }
+        if (!doc || !ruta || cm.getOption("readOnly") || !est.archivos.some(a => a.ruta === ruta && !a.binario && !a.pendientePc)) return;
+        if (est.sucios.has(ruta)) { estadoIde(t("Salve o arquivo para ver a autoria das linhas.")); return; }
+        const autoria = est.pc.autoria = { ruta, doc, generacion: doc.changeGeneration(), lineas: [] };
+        pintarAutoriaGitIde(est);
+        try {
+          const { lineas } = await pedirGitPcIde(est, "blame", { archivo: ruta });
+          if (est.pc.autoria !== autoria) return;
+          autoria.lineas = comoLista(lineas);
+          pintarAutoriaGitIde(est);
+          if (!autoria.lineas.length && ide === est) estadoIde(t("Nenhuma linha com histórico Git."));
+        } catch (error) {
+          if (est.pc.autoria !== autoria) return;
+          est.pc.autoria = null;
+          pintarAutoriaGitIde(est);
+          if (ide === est) estadoIde(mensajePuenteIde(error));
+        }
+      }
+
+      function actualizarDecoracionesGitIde(est, ruta, doc) {
+        if (ide !== est || est.docs.get(ruta) !== doc) return;
+        if (est.pc.autoria?.doc === doc && !doc.isClean(est.pc.autoria.generacion)) {
+          est.pc.autoria = null;
+          pintarAutoriaGitIde(est);
+        }
+        if (est.pc.mergeGit?.archivos.includes(ruta)) {
+          clearTimeout(est.pc.relojBloquesMerge);
+          est.pc.relojBloquesMerge = setTimeout(() => { if (ide === est) pintarMergeGitIde(est); }, 0);
+        }
+      }
+
+      function pintarAutoriaGitIde(est) {
+        if (ide !== est || !est.pc || !$("#ideAutoriaGit")) return;
+        const autoria = est.pc.autoria;
+        const vigente = autoria && autoria.doc.isClean(autoria.generacion);
+        $("#ideAutoriaGit").setAttribute("aria-pressed", String(!!autoria));
+        for (const cm of [est.cm, est.cm2]) {
+          if (!cm) continue;
+          const visible = vigente && rutaDelEditorIde(cm) === autoria.ruta && !cm.getOption("readOnly");
+          const canales = cm.getOption("gutters").filter(canal => canal !== "ide-autoria-git");
+          if (visible) canales.push("ide-autoria-git");
+          cm.operation(() => {
+            if (canales.join() !== cm.getOption("gutters").join()) cm.setOption("gutters", canales);
+            const doc = cm.getDoc();
+            cm.clearGutter("ide-autoria-git");
+            if (!visible) return;
+            for (const linea of autoria.lineas) {
+              if (linea.linea < 1 || linea.linea > doc.lineCount()) continue;
+              const resumen = [linea.autor, fechaGitIde(linea.fecha), String(linea.mensaje ?? "").slice(0, 120)].filter(Boolean).join(" · ");
+              const corto = [String(linea.autor || "").split(" ")[0], fechaGitIde(linea.fecha)].filter(Boolean).join(" · ") || "·";   // autor y fecha a la vista; el mensaje, en el globo
+              const marca = botonFaseIde(corto, () => {
+                if (/^[0-9a-f]{7,40}$/i.test(linea.hash) && !/^0+$/.test(linea.hash)) abrirGitPuenteIde(linea.hash);
+              });
+              marca.className = "ide-autoria-marca";
+              marca.title = resumen;
+              marca.setAttribute("aria-label", resumen);
+              cm.setGutterMarker(linea.linea - 1, "ide-autoria-git", marca);
+            }
+          });
+        }
+      }
+
+      const MARCA_MERGE_GIT_IDE = /^(?:<{7,}|\|{7,}|={7,}|>{7,})(?:\s|$)/;
+      function bloquesMergeGitIde(doc) {
+        const bloques = [];
+        const pila = [];
+        doc.eachLine(linea => {
+          const texto = linea.text;
+          if (!MARCA_MERGE_GIT_IDE.test(texto)) return;
+          const numero = doc.getLineNumber(linea);
+          const tipo = texto[0], actual = pila.at(-1);
+          if (tipo === "<") pila.push({ inicio: numero });
+          else if (tipo === "|" && actual && actual.medio == null) actual.base = numero;
+          else if (tipo === "=" && actual && actual.medio == null) actual.medio = numero;
+          else if (tipo === ">" && actual?.medio != null) {
+            pila.pop();
+            bloques.push({ ...actual, fin: numero });
+          }
+        });
+        return bloques;
+      }
+
+      function pintarBloquesMergeGitIde(est, ruta, doc) {
+        const anterior = doc.decoracionMergeGit;
+        if (!anterior && !est.pc.mergeGit?.archivos.includes(ruta)) return;
+        doc.decoracionMergeGit = null;
+        const limpiar = () => {
+          for (const marca of anterior?.marcas || []) marca.clear();
+          for (const widget of anterior?.widgets || []) widget.clear();
+        };
+        const cm = doc.getEditor();
+        if (cm) cm.operation(limpiar); else limpiar();
+        if (!cm || !est.pc.mergeGit?.archivos.includes(ruta)) return;
+        const decoracion = doc.decoracionMergeGit = { marcas: [], widgets: [] };
+        cm.operation(() => {
+          for (const { inicio, base, medio, fin } of bloquesMergeGitIde(doc)) {
+            const acciones = document.createElement("div");
+            acciones.className = "ide-merge-acciones";
+            const generacion = doc.changeGeneration();
+            const conservar = (actual, recibida) => {
+              if (!doc.isClean(generacion)) return;
+              const parte = (desde, hasta) => doc.getRange({ line: desde, ch: 0 }, { line: hasta, ch: 0 });
+              const texto = (actual ? parte(inicio + 1, base ?? medio) : "") + (recibida ? parte(medio + 1, fin) : "");
+              const siguiente = fin + 1 < doc.lineCount();
+              const hasta = siguiente ? { line: fin + 1, ch: 0 } : { line: fin, ch: doc.getLine(fin).length };
+              doc.replaceRange(siguiente ? texto : texto.slice(0, -1), { line: inicio, ch: 0 }, hasta, "resolverMerge");
+            };
+            acciones.append(botonFaseIde(t("Aceitar atual"), () => conservar(true, false)),
+              botonFaseIde(t("Aceitar recebida"), () => conservar(false, true)),
+              botonFaseIde(t("Aceitar as duas"), () => conservar(true, true)));
+            decoracion.widgets.push(cm.addLineWidget(inicio, acciones, { above: true, noHScroll: true }));
+            for (const [desde, hasta, clase] of [[inicio + 1, base ?? medio, "ide-merge-atual"], [medio + 1, fin, "ide-merge-recibida"]]) {
+              if (desde < hasta) decoracion.marcas.push(doc.markText({ line: desde, ch: 0 }, { line: hasta, ch: 0 }, { className: clase }));
+            }
+          }
+        });
+      }
+
+      addEventListener("focus", () => { if (ide?.pc) programarMergeGitIde(ide); });
+
+      function programarMergeGitIde(est) {
+        if (!est?.pc) return;
+        clearTimeout(est.pc.relojMergeGit);
+        est.pc.relojMergeGit = setTimeout(() => {
+          if (espacioPcVisible(est)) void actualizarMergeGitIde(est);
+        }, 180);
+      }
+
+      async function actualizarMergeGitIde(est, panel, despues) {
+        if (!est?.pc || !tokenPuenteIde()) return;
+        const solicitud = est.pc.solicitudMergeGit = (est.pc.solicitudMergeGit || 0) + 1;
+        try {
+          const { archivos, enMerge } = await pedirGitPcIde(est, "conflictos");
+          const estado = { archivos: comoLista(archivos).filter(rutaValida), enMerge };
+          if (est.pc.solicitudMergeGit === solicitud) {
+            est.pc.mergeGit = estado;
+            if (ide === est) pintarMergeGitIde(est);
+          }
+          if (panel) pintarPanelMergeGitIde(est, panel, est.pc.mergeGit || estado, despues);
+        } catch (error) { if (panel) panel.textContent = mensajePuenteIde(error); }
+      }
+
+      async function operarMergeGitIde(est, accion, ruta, despues) {
+        if (est.pc.operandoMergeGit || ide !== est) return;
+        if (accion === "abortarMerge" && !window.confirm(t("Abortar o merge e descartar as resoluções deste merge?"))) return;
+        est.pc.operandoMergeGit = true;
+        pintarBarraMergeGitIde(est);
+        try {
+          if (accion === "resolver") {
+            const archivo = est.archivos.find(a => a.ruta === ruta), doc = est.docs.get(ruta);
+            if (!archivo || !doc || archivo.binario || doc.getValue().split("\n").some(linea => MARCA_MERGE_GIT_IDE.test(linea))) return;
+            await encolarDiscoPcIde(est, async () => {
+              if (est.sucios.has(ruta)) await escribirArchivoPcIde(est, archivo);
+              if (est.sucios.has(ruta) || est.pc.conflictos.has(ruta)) throw new Error("cambiado");
+              await pedirGitPcIde(est, accion, { archivo: ruta });
+            }, true);
+          } else {
+            if (accion === "terminarMerge" && est.pc.mergeGit?.archivos.length) return;
+            await pedirGitPcIde(est, accion);
+            await encolarDiscoPcIde(est, () => actualizarArbolPcIde(est), true);
+          }
+        } catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); }
+        finally {
+          est.pc.operandoMergeGit = false;
+          await actualizarMergeGitIde(est);
+          await despues?.();
+        }
+      }
+
+      function pintarPanelMergeGitIde(est, destino, estado, despues) {
+        destino.replaceChildren();
+        const { archivos, enMerge } = estado;
+        if (enMerge) {
+          const concluir = botonFaseIde(t("Concluir merge"), () => operarMergeGitIde(est, "terminarMerge", null, despues));
+          concluir.disabled = !!archivos.length || !!est.pc.operandoMergeGit;
+          const abortar = botonFaseIde(t("Abortar merge"), () => operarMergeGitIde(est, "abortarMerge", null, despues));
+          abortar.disabled = !!est.pc.operandoMergeGit;
+          destino.append(textoFaseIde("span", t("Merge em andamento — {n} arquivos com conflito", { n: archivos.length })), concluir, abortar);
+        } else if (!archivos.length && destino.id !== "ideMergeGit") {
+          destino.append(textoFaseIde("p", t("Nenhum conflito Git.")));
+        }
+        if (destino.id === "ideMergeGit") {
+          const ruta = rutaDelEditorIde(editorGitIde(est)), doc = est.docs.get(ruta);
+          const archivo = est.archivos.find(a => a.ruta === ruta);
+          if (archivos.includes(ruta) && doc && archivo && !archivo.pendientePc && !archivo.binario
+            && !doc.getValue().split("\n").some(linea => MARCA_MERGE_GIT_IDE.test(linea))) {
+            const resolver = botonFaseIde(t("Marcar como resolvido"), () => operarMergeGitIde(est, "resolver", ruta));
+            resolver.disabled = !!est.pc.operandoMergeGit;
+            destino.append(resolver);
+          }
+          destino.hidden = !destino.childNodes.length;
+        } else {
+          for (const ruta of archivos) destino.append(botonFaseIde(ruta, () => {
+            destino.closest("dialog")?.close();
+            void irALineaIde(ruta, 1);
+          }));
+        }
+      }
+
+      function pintarBarraMergeGitIde(est) {
+        const barra = $("#ideMergeGit");
+        if (ide === est && barra && est.pc?.mergeGit) pintarPanelMergeGitIde(est, barra, est.pc.mergeGit);
+      }
+
+      function pintarMergeGitIde(est) {
+        pintarBarraMergeGitIde(est);
+        for (const [ruta, doc] of est.docs) {
+          if (doc.decoracionMergeGit || doc.getEditor()) pintarBloquesMergeGitIde(est, ruta, doc);
+        }
+        if (est.doc2 && !est.externo) pintarBloquesMergeGitIde(est, est.derecha, est.doc2);
+      }
+
+      function abrirGitPuenteIde(hashInicial) {
+        const est = ide;
+        if (typeof hashInicial !== "string") hashInicial = null;
         const vinculo = vinculoPuenteIde(ide);
         if (!vinculo || !tokenPuenteIde()) { abrirPuenteIde(); return; }
-        const dialogo = dialogoFaseIde(t("Git"), "ide-historial");
+        const dialogo = dialogoFaseIde(t("Git"), est.pc ? "ide-historial ide-dialogo-git" : "ide-historial");
         const cuerpo = document.createElement("div");
         cuerpo.className = "ide-fase-formulario";
         cuerpo.innerHTML = `
@@ -11369,6 +12142,12 @@ json.dumps(_resultado)
           datos: { proyecto: vinculo.id, accion, ...extras }, espera: 120000
         });
         let ocupado = false, actual = "", listo = false, solicitudDiff = 0;
+        const refrescarGit = async () => {
+          invalidarHistorial();
+          await operar();
+          await actualizarMergeGitIde(est, cuerpo.lastElementChild, refrescarGit);
+        };
+        const invalidarHistorial = est.pc ? instalarPestanasGitIde(est, cuerpo, git, hashInicial, refrescarGit) : null;
         const commit = botonFaseIde(t("Commit"), () => operar("commit", { mensaje: mensaje.value.trim(), archivos: [...seleccion] }));
         const pull = botonFaseIde(t("Pull"), () => operar("pull"));
         const push = botonFaseIde(t("Push"), () => {
@@ -11424,6 +12203,11 @@ json.dumps(_resultado)
             if (accion) {
               salida.hidden = true;
               const resultado = await git(accion, extras);
+              if (est.pc) {
+                invalidarHistorial();
+                programarMergeGitIde(est);
+                if (accion === "pull" || accion === "cambiar") void encolarDiscoPcIde(est, () => actualizarArbolPcIde(est));
+              }
               salida.textContent = resultado.salida || "";
               salida.hidden = !salida.textContent;
               if (accion === "commit") { mensaje.value = ""; seleccion.clear(); }

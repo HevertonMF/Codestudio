@@ -4,6 +4,7 @@
 //  - MySQL: cada consulta usa el cliente «mysql» del sistema; la contraseña va por la variable MYSQL_PWD (nunca en la línea de órdenes)
 //    y no se guarda: el editor la manda en cada petición.
 import { spawn, execFile } from "node:child_process";
+import net from "node:net";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -44,7 +45,7 @@ function abrirLsp(raiz, lenguaje) {
   if (!c || !existe(c[0])) throw error("lenguaje", 404);
   if ([...sesiones.values()].filter(s => !s.fin).length >= 8) throw error("ocupado", 409);
   const hijo = spawn(c[0], c[1], { cwd: raiz, env: { ...process.env, PATH: PATH_COMPLETO } });
-  const id = String(siguiente++), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz };
+  const id = String(siguiente++), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz, lenguaje: String(lenguaje) };
   const emitir = ev => { s.cola.push(ev); if (s.cola.length > 2000) s.cola.splice(0, 500); for (const o of s.oyentes) o(ev); };
   hijo.stdout.on("data", d => {
     s.buf = Buffer.concat([s.buf, d]);
@@ -63,9 +64,47 @@ function abrirLsp(raiz, lenguaje) {
   sesiones.set(id, s);
   return { id, raiz: "file://" + raiz };   // el editor arma las URIs de los archivos con esta raíz
 }
+const PLUGIN_DEPURAR_JAVA = path.join(os.homedir(), ".local/share/codestudio-lsp/java-debug/java-debug.jar");
 function enviarLsp(id, mensaje) {
   const s = sesiones.get(String(id || "")); if (!s || s.fin) throw error("sesion", 404);
+  // Java: el plugin de depuración del VS Code (java-debug) se carga en el JDT LS al iniciar
+  if (s.lenguaje === "java" && mensaje?.method === "initialize" && fs.existsSync(PLUGIN_DEPURAR_JAVA)) {
+    mensaje.params ||= {}; const op = (mensaje.params.initializationOptions ||= {});
+    op.bundles = [...new Set([...(op.bundles || []), PLUGIN_DEPURAR_JAVA])];
+  }
   const texto = JSON.stringify(mensaje); s.hijo.stdin.write(`Content-Length: ${Buffer.byteLength(texto, "utf8")}\r\n\r\n${texto}`);
+  return { ok: true };
+}
+
+// ---- depuración (DAP): el editor habla con el adaptador de depuración por esta puente ----
+// Java: el JDT LS con java-debug abre un puerto (vscode.java.startDebugSession) y aquí se conecta a él, solo en 127.0.0.1.
+const depuraciones = new Map(); let siguienteDap = 1;
+function conectarDap(puerto) {
+  const n = Number(puerto); if (!Number.isInteger(n) || n < 1024 || n > 65535) throw error("datos", 400);
+  if ([...depuraciones.values()].filter(d => !d.fin).length >= 4) throw error("ocupado", 409);
+  return new Promise((ok, mal) => {
+    const sock = net.connect(n, "127.0.0.1"), id = String(siguienteDap++), d = { sock, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0) };
+    const emitir = ev => { d.cola.push(ev); if (d.cola.length > 3000) d.cola.splice(0, 500); for (const o of d.oyentes) o(ev); };
+    sock.once("connect", () => { depuraciones.set(id, d); ok({ id }); });
+    sock.once("error", e => { if (!depuraciones.has(id)) mal(error("dap", 502, e.message)); else emitir({ t: "log", d: e.message }); });
+    sock.on("data", trozo => {
+      d.buf = Buffer.concat([d.buf, trozo]);
+      for (;;) {
+        const fin = d.buf.indexOf("\r\n\r\n"); if (fin < 0) break;
+        const m = /Content-Length:\s*(\d+)/i.exec(d.buf.subarray(0, fin).toString("ascii"));
+        if (!m) { d.buf = d.buf.subarray(fin + 4); continue; }
+        const largo = Number(m[1]); if (d.buf.length < fin + 4 + largo) break;
+        try { emitir({ t: "msg", m: JSON.parse(d.buf.subarray(fin + 4, fin + 4 + largo).toString("utf8")) }); } catch {}
+        d.buf = d.buf.subarray(fin + 4 + largo);
+      }
+    });
+    sock.on("close", () => { d.fin = true; emitir({ t: "fin" }); setTimeout(() => depuraciones.delete(id), 60_000); });
+    setTimeout(() => { if (!depuraciones.has(id)) { sock.destroy(); mal(error("dap", 504)); } }, 10_000);
+  });
+}
+function enviarDap(id, mensaje) {
+  const d = depuraciones.get(String(id || "")); if (!d || d.fin) throw error("sesion", 404);
+  const texto = JSON.stringify(mensaje); d.sock.write(`Content-Length: ${Buffer.byteLength(texto, "utf8")}\r\n\r\n${texto}`);
   return { ok: true };
 }
 
@@ -111,10 +150,10 @@ async function esquemaMysql(c) {
 
 // ---- rutas /pc/lsp/… y /pc/mysql/… ----
 export async function atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras }) {
-  if (!ruta.startsWith("/pc/lsp/") && !ruta.startsWith("/pc/mysql/")) return false;
+  if (!ruta.startsWith("/pc/lsp/") && !ruta.startsWith("/pc/mysql/") && !ruta.startsWith("/pc/dap/")) return false;
   if (req.method === "GET" && ruta === "/pc/lsp/lenguajes") return responder(200, { lenguajes: lenguajesDisponibles(), java: !!(await new Promise(ok => execFile("bash", ["-lc", "command -v java"], e => ok(!e)))) }), true;
-  if (req.method === "GET" && ruta === "/pc/lsp/salida") {
-    const s = sesiones.get(url.searchParams.get("id") || ""); if (!s) return responder(404, { error: "sesion" }), true;
+  if (req.method === "GET" && (ruta === "/pc/lsp/salida" || ruta === "/pc/dap/salida")) {
+    const s = (ruta === "/pc/dap/salida" ? depuraciones : sesiones).get(url.searchParams.get("id") || ""); if (!s) return responder(404, { error: "sesion" }), true;
     res.writeHead(200, { ...cabeceras, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
     const enviar = ev => res.write(`data: ${JSON.stringify(ev)}\n\n`);
     for (const ev of s.cola) enviar(ev);
@@ -129,6 +168,9 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/lsp/abrir": return responder(200, abrirLsp(fs.realpathSync(carpetaDe(c.proyecto)), c.lenguaje)), true;
     case "/pc/lsp/enviar": return responder(200, enviarLsp(c.id, c.mensaje)), true;
     case "/pc/lsp/cerrar": { const s = sesiones.get(String(c.id || "")); if (s && !s.fin) s.hijo.kill("SIGTERM"); return responder(200, { ok: true }), true; }
+    case "/pc/dap/conectar": return responder(200, await conectarDap(c.puerto)), true;
+    case "/pc/dap/enviar": return responder(200, enviarDap(c.id, c.mensaje)), true;
+    case "/pc/dap/cerrar": { const d = depuraciones.get(String(c.id || "")); if (d && !d.fin) d.sock.end(); return responder(200, { ok: true }), true; }
     case "/pc/mysql/consulta": return responder(200, await consultaMysql(c)), true;
     case "/pc/mysql/esquema": return responder(200, await esquemaMysql(c)), true;
   }

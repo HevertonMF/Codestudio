@@ -120,6 +120,47 @@ async function accionGit(ruta, c) {
       if (!/^[\w./-]{1,100}$/.test(String(c.rama || "")) || String(c.rama).startsWith("-")) throw Object.assign(new Error("rama"), { status: 400 });
       return { salida: await git(ruta, ["switch", String(c.rama)]) };
     }
+    case "log": {   // historial: hash, padres, autor, fecha, mensaje y referencias (ramas/etiquetas)
+      const n = Math.min(500, Math.max(1, Number(c.limite) || 100));
+      const r = await ejecutarArchivo("git", ["log", "--all", "--date-order", `-n${n}`, "--pretty=format:%H%x1f%P%x1f%an%x1f%aI%x1f%s%x1f%D%x1e"], { cwd: ruta });
+      if (r.codigo !== 0) return { commits: [] };   // repositorio sin commits
+      return { commits: r.stdout.split("\x1e").map(l => l.trim()).filter(Boolean).map(l => { const [hash, padres, autor, fecha, mensaje, refs] = l.split("\x1f"); return { hash, padres: padres ? padres.split(" ") : [], autor, fecha, mensaje, refs: refs ? refs.split(", ") : [] }; }) };
+    }
+    case "mostrar": {   // archivos de un commit
+      if (!/^[0-9a-f]{7,40}$/i.test(String(c.hash || ""))) throw Object.assign(new Error("datos"), { status: 400 });
+      const salida = await git(ruta, ["show", "--name-status", "--format=%H%x1f%an%x1f%aI%x1f%B%x1e", String(c.hash)]);
+      const [cab, lista = ""] = salida.split("\x1e"); const [hash, autor, fecha, mensaje] = cab.split("\x1f");
+      return { hash, autor, fecha, mensaje: (mensaje || "").trim(), archivos: lista.split("\n").filter(Boolean).map(l => { const [estado, ...r] = l.split("\t"); return { estado, ruta: r[r.length - 1] }; }) };
+    }
+    case "diffCommit": {   // un archivo antes y después de un commit
+      if (!/^[0-9a-f]{7,40}$/i.test(String(c.hash || ""))) throw Object.assign(new Error("datos"), { status: 400 });
+      const archivo = path.relative(ruta, dentro(ruta, c.archivo)).split(path.sep).join("/");
+      const leer = async ref => { const r = await ejecutarArchivo("git", ["show", `${ref}:${archivo}`], { cwd: ruta }); return r.codigo === 0 ? r.stdout : ""; };
+      return { antes: await leer(String(c.hash) + "^"), despues: await leer(String(c.hash)) };
+    }
+    case "blame": {   // quién cambió cada línea
+      const archivo = path.relative(ruta, dentro(ruta, c.archivo));
+      const r = await ejecutarArchivo("git", ["blame", "--line-porcelain", "--", archivo], { cwd: ruta });
+      if (r.codigo !== 0) return { lineas: [] };   // archivo nuevo sin commits
+      const lineas = [], info = {}; let actual = null;
+      for (const l of r.stdout.split("\n")) {
+        const m = /^([0-9a-f]{40}) \d+ (\d+)/.exec(l);
+        if (m) { actual = { hash: m[1], linea: Number(m[2]) }; info[m[1]] ||= {}; continue; }
+        if (!actual) continue;
+        if (l.startsWith("author ")) info[actual.hash].autor = l.slice(7);
+        else if (l.startsWith("author-time ")) info[actual.hash].fecha = new Date(Number(l.slice(12)) * 1000).toISOString();
+        else if (l.startsWith("summary ")) info[actual.hash].mensaje = l.slice(8);
+        else if (l.startsWith("\t")) { lineas.push({ linea: actual.linea, hash: actual.hash, ...info[actual.hash] }); actual = null; }
+      }
+      return { lineas };
+    }
+    case "conflictos": {   // archivos con conflicto de merge y si hay un merge en curso
+      const r = await ejecutarArchivo("git", ["diff", "--name-only", "--diff-filter=U"], { cwd: ruta });
+      return { archivos: r.stdout.split("\n").filter(Boolean), enMerge: fs.existsSync(path.join(ruta, ".git", "MERGE_HEAD")) };
+    }
+    case "resolver": { const archivo = path.relative(ruta, dentro(ruta, c.archivo)); return { salida: await git(ruta, ["add", "--", archivo]) || "ok" }; }
+    case "abortarMerge": return { salida: await git(ruta, ["merge", "--abort"]) || "ok" };
+    case "terminarMerge": return { salida: await git(ruta, ["commit", "--no-edit"]) };
     default: throw Object.assign(new Error("accion"), { status: 400 });
   }
 }
@@ -193,7 +234,7 @@ export async function atenderPuente(req, res, cabeceras) {
       c.tokens = [...c.tokens.slice(-4), hash(token)]; guardarConfig(c);
       return responder(200, { token });
     }
-    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida"].includes(ruta) ? url.searchParams.get("token") : null);
+    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida"].includes(ruta) ? url.searchParams.get("token") : null);
     if (!tokenValido(token)) return responder(401, { error: "token" });
 
     if (req.method === "GET" && ruta === "/pc/estado") {
@@ -249,6 +290,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
