@@ -511,6 +511,9 @@
     .ide-dividir { position:absolute; top:5px; right:6px; z-index:2; }
     .ide-tela-editor { position:absolute; top:5px; right:34px; z-index:2; }
     .ide-panel-barra .ide-tela-panel { margin-left:auto; }
+    .ide-abrir-markdown { position:absolute; top:5px; right:62px; z-index:2; }
+    .ide-centro:has(#ideAbrirMarkdown:not([hidden])) .ide-pestanas { padding-right:132px; }
+    .ide-abrir-markdown[aria-pressed="true"] { color:var(--primary); }
     .ide-tela-editor[aria-pressed="true"] { color:var(--red); }
     .ide-panel-barra .ide-tela-panel { display:inline-flex; align-items:center; gap:6px; min-height:30px; margin-top:0; padding:0 12px; font-size:13px; flex:none; }
     .ide-panel-barra .ide-tela-panel svg { width:15px; height:15px; }
@@ -531,6 +534,65 @@
     .ide-panel:fullscreen .ide-salida { flex:1 1 auto; max-height:none !important; min-height:0; }
     .ide-panel:fullscreen .ide-problemas { flex:1 1 auto; max-height:none; }
     .ide-dividir[aria-pressed="true"] { color:var(--primary); }
+    .ide-fase-dialogo.ide-preferencias { width:min(760px, calc(100vw - 28px)); }
+    .ide-preferencias-cuerpo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 24px; }
+    .ide-preferencias-seccion h4 { border-bottom:1px solid var(--line); margin:0 0 8px; padding:0 0 6px; font-size:14px; }
+    .ide-preferencias-seccion label, .ide-preferencias-atajos > div > div { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:38px; }
+    .ide-preferencias-seccion label[hidden] { display:none; }
+    .ide-preferencias-seccion :is(input, select) { margin:0; }
+    .ide-preferencias-seccion select { max-width:56%; }
+    .ide-preferencias-seccion input[type="number"] { width:5.25rem; }
+    .ide-preferencias-seccion input[type="checkbox"] { width:auto; accent-color:var(--primary); }
+    .ide-preferencias-seccion .btn { white-space:normal; }
+    .ide-preferencias-atajos { grid-column:1/-1; }
+    .ide-preferencias-atajos > div { max-height:16rem; overflow:auto; padding-inline-end:6px; }
+    .ide-preferencias-atajos > div > div + div { border-top:1px solid var(--line); }
+    .ide-preferencias-atajos button[data-atajo-ide] { min-width:7rem; }
+    .ide-restaurar-preferencias { margin-top:14px; }
+    #espaciosEstado button { margin-inline-start:8px; }
+    .ide .CodeMirror.ide-preferencias-cm,
+    .ide .ide-preferencias-cm :is(.CodeMirror-code, pre.CodeMirror-line, pre.CodeMirror-line-like) {
+      font-family:var(--ide-fuente); font-size:var(--ide-letra) !important; line-height:var(--ide-interlineado);
+    }
+    .ide-preferencias-cm :is(.cm-ide-espacio, .cm-ide-tabulacion) { position:relative; }
+    .ide-preferencias-cm :is(.cm-ide-espacio, .cm-ide-tabulacion)::before { position:absolute; inset-inline-start:0; content:"·"; opacity:.55; pointer-events:none; }
+    .ide-preferencias-cm .cm-ide-tabulacion::before { content:"→"; }
+    .ide-regla { position:absolute; inset-block:0; border-left:1px solid currentColor; opacity:.24; pointer-events:none; }
+    .ide .cm-s-ide-claro { --editor-fondo:#ffffff; --editor-texto:#18293c; --editor-margen:#edf2f7; --editor-linea:#e9f1fb; --editor-seleccion:#c5def5;
+      --editor-comentario:#526877; --editor-reservada:#764393; --editor-cadena:#276545; --editor-numero:#a03725; --editor-definicion:#185b98; }
+    .ide .cm-s-ide-contraste { --editor-fondo:#000000; --editor-texto:#ffffff; --editor-margen:#181818; --editor-linea:#212121; --editor-seleccion:#344968;
+      --editor-comentario:#b7c8d1; --editor-reservada:#f6afff; --editor-cadena:#b9fa98; --editor-numero:#ffd480; --editor-definicion:#8ce8ff; }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) { background:var(--editor-fondo); color:var(--editor-texto); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .CodeMirror-gutters { background:var(--editor-margen); border-color:var(--editor-linea); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .CodeMirror-linenumber { color:var(--editor-comentario); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .CodeMirror-cursor { border-color:var(--editor-texto); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .CodeMirror-activeline-background { background:var(--editor-linea); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .CodeMirror-selected { background:var(--editor-seleccion); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) .cm-comment { color:var(--editor-comentario); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) :is(.cm-keyword,.cm-tag,.cm-builtin) { color:var(--editor-reservada); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) :is(.cm-string,.cm-string-2) { color:var(--editor-cadena); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) :is(.cm-number,.cm-atom) { color:var(--editor-numero); }
+    .ide :is(.cm-s-ide-claro,.cm-s-ide-contraste) :is(.cm-def,.cm-property,.cm-variable-2,.cm-variable-3,.cm-attribute) { color:var(--editor-definicion); }
+    .ide-editores > .oculto-markdown, .ide-markdown [hidden], #ideAbrirMarkdown[hidden] { display:none !important; }
+    .ide-editores > #ideEditor2 { order:1; }
+    .ide-editores > .markdown-derecha { order:1; }
+    .ide-editores > .ide-markdown { display:flex; flex:1 1 0; flex-direction:column; min-width:0; height:var(--alto-editor,440px); background:var(--surface); }
+    .ide-markdown.markdown-derecha { border-inline-start:1px solid var(--line); }
+    .ide-markdown .ide-derecho-barra { flex-shrink:0; gap:12px; }
+    .ide-markdown .ide-derecho-barra > strong { flex:1; }
+    #ideDesplazarMarkdown { flex:1; min-height:0; overflow:auto; }
+    #ideMarcoMarkdown { display:block; min-height:100%; width:100%; border:0; }
+    #ideEstadoMarkdown:not(:empty), #ideEnlacesMarkdown { padding:8px 12px; margin:0; }
+    #ideEnlacesMarkdown { flex-shrink:0; max-height:35%; overflow:auto; border-top:1px solid var(--line); }
+    #ideListaEnlacesMarkdown a { display:block; overflow-wrap:anywhere; }
+    @media(max-width:850px) {
+      .ide-editores.dividido > .markdown-derecha { flex:none; height:calc(var(--alto-editor,440px) / 2); border-inline-start:0; border-top:1px solid var(--line); }
+      .ide-editores.dividido:has(.markdown-derecha:not([hidden])) > :is(.ide-editor,.ide-vista) { flex:none; }
+      .ide-editores.dividido:has(.markdown-derecha:not([hidden])) > .ide-editor .CodeMirror,
+      .ide-editores.dividido:has(.markdown-derecha:not([hidden])) > .ide-vista { height:calc(var(--alto-editor,440px) / 2); }
+    }
+    @media(max-width:560px) { .ide-preferencias-cuerpo { grid-template-columns:minmax(0,1fr); } }
+
     .ide-editores { display:flex; flex:1; min-height:0; min-width:0; }
     .ide-editores > .ide-editor, .ide-editores > .ide-vista { flex:1 1 0; min-width:0; }
     .ide-editores > [hidden] { display:none !important; }
@@ -4750,6 +4812,11 @@ json.dumps(_resultado)
       }
 
       function cambiarVista(vista) {
+        if (vista !== "editor") cancelarReaperturaPcIde();
+        if (ide && $("#ide") && !$("#" + vista)?.contains($("#ide"))) {
+          guardarSesionIde();
+          programarAutoguardadoIde(ide, true);
+        }
         $$(".view").forEach(v => v.classList.toggle("active", v.id === vista));
         $$(".nav-btn").forEach(b => { const activo = b.dataset.view === vista; b.classList.toggle("active", activo); if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
         actualizarTituloSeccion();
@@ -5595,7 +5662,7 @@ json.dumps(_resultado)
         png: "imagen", jpg: "imagen", jpeg: "imagen", gif: "imagen", webp: "imagen", svg: "imagen", ico: "imagen",
         mp4: "video", webm: "video", ogv: "video", mov: "video", mp3: "audio", wav: "audio", ogg: "audio", m4a: "audio", aac: "audio", md: "texto", txt: "texto" };
       const iconoArchivo = r => ico(ICONO_FAMILIA[ext(r)] || "archivo", "icono-archivo icono-" + (ICONO_FAMILIA[ext(r)] || "archivo"));
-      const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", mjs: "javascript", cjs: "javascript", json: "json", csv: "csv", md: "markdown", txt: "texto", xml: "xml", svg: "svg" };
+      const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", mjs: "javascript", cjs: "javascript", json: "json", csv: "csv", md: "markdown", markdown: "markdown", txt: "texto", xml: "xml", svg: "svg" };
       const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
         mp4: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac" };
       const MIME_IMAGEN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);   // solo imágenes de mapa de bits
@@ -5647,7 +5714,8 @@ json.dumps(_resultado)
           for (const v of viejos) if (await v.dir.isSameEntry(dir).catch(() => false)) clave = v.clave;   // la misma carpeta no se repite
           const tx = bd.transaction("espacios", "readwrite"), almacen = tx.objectStore("espacios");
           almacen.put({ clave, nombre: dir.name, dir, abierto: Date.now() });
-          viejos.filter(v => v.clave !== clave).slice(7).forEach(v => almacen.delete(v.clave));   // como mucho 8
+          await new Promise((ok, falla) => { tx.oncomplete = ok; tx.onabort = falla; tx.onerror = falla; });
+          return clave;
         } catch (_) {}
       }
       async function olvidarEspacio(clave) {
@@ -5753,6 +5821,7 @@ json.dumps(_resultado)
           confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), () => abrirEspacioLocal(dir, sinDisco, true));
           return;
         }
+        cancelarReaperturaPcIde();
         const caja = $("#editor");
         if (dir && !sinDisco && !(await permisoEscritura(dir).catch(() => false))) { estadoEspacios(t("Sem permissão para editar essa pasta.")); return; }
         let lectura = sinDisco;
@@ -5766,12 +5835,13 @@ json.dumps(_resultado)
         }
         const { archivos, fechas, omitidos, ignoradas } = lectura;
         const nombre = dir ? dir.name : sinDisco.nombre;
-        const e = { id: "local:" + nombre, titulo: nombre, local: true, archivos,
+        const clave = dir && !sinDisco ? await guardarEspacioReciente(dir) : null;
+        const e = { id: "local:" + (clave || nombre), titulo: nombre, local: true, archivos,
           archivo_principal: (archivos.find(a => /^(app|main|index)\.(py|html)$/i.test(a.ruta)) || archivos.find(a => !a.binario && !a.ruta.endsWith(".gitkeep")) || {}).ruta || "" };
+        if (espacioLocal?.est) guardarSesionIde(espacioLocal.est);
         if (espacioLocal?.e.pc) liberarEspacioPcIde(espacioLocal.est);
         estadosIde.delete(e.id);
         espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos, ignoradas: ignoradas || [] };
-        if (dir && !sinDisco) guardarEspacioReciente(dir);
         espacioLocal.primeraVez = true;
         mostrarEditorLocal();
       }
@@ -5784,7 +5854,7 @@ json.dumps(_resultado)
           espacioLocal.est = ide;
           if (ide.pc) vigilarEspacioPcIde(ide);
           if (espacioLocal.primeraVez) {   // el editor ocupa toda la pantalla y las carpetas empiezan cerradas, como en el VS Code
-            espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); ajustarAlturasIde();
+            espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ajustarAlturasIde();
             if (!ide.pc) setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
           return;
@@ -5826,10 +5896,11 @@ json.dumps(_resultado)
         const abrirPc = $("#espacioAbrirPc");
         if (abrirPc) abrirPc.onclick = abrirCarpetasPcIde;
         pintarEspaciosRecientes();
+        reabrirUltimoPcIde();
       }
       async function pintarEspaciosRecientes() {
         const caja = $("#espaciosLista"); if (!caja) return;
-        const lista = PUEDE_DISCO ? await espaciosRecientes() : [];
+        const lista = PUEDE_DISCO ? (await espaciosRecientes()).slice(0, 8) : [];
         if (!$("#espaciosLista")) return;
         const recientePc = puenteDisponibleIde() && leerAjusteIde(CLAVE_ESPACIO_PC, null);
         const reabrir = () => {
@@ -5850,7 +5921,7 @@ json.dumps(_resultado)
       }
       function cerrarEspacioLocal() {
         const est = espacioLocal && espacioLocal.est;
-        const cerrar = () => { liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
+        const cerrar = () => { guardarSesionIde(est); liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
         if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
         else cerrar();
       }
@@ -5939,7 +6010,8 @@ json.dumps(_resultado)
         const visibles = archivos.filter(a => !a.ruta.endsWith(".gitkeep"));   // el .gitkeep solo guarda carpetas vacías: no se abre
         const primero = (visibles.find(a => a.ruta === e.archivo_principal) || visibles.find(a => !a.binario) || visibles[0] || {}).ruta;
         ide = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
-        if (e.pc) ide.pc = { carpetas: new Set(), conflictos: new Set() };
+        if (e.pc) ide.pc = { carpetas: espacioLocal?.carpetasPc || new Set(), omitidos: espacioLocal?.omitidos, conflictos: new Set() };
+        restaurarSesionIde(ide);
         estadosIde.set(e.id, ide);
       }
       function docDe(ruta) {
@@ -5947,7 +6019,19 @@ json.dumps(_resultado)
         if (!est.docs.has(ruta)) {
           const a = est.archivos.find(x => x.ruta === ruta);
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
-          d.on("change", () => { if (est.pc?.recargando) return; if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
+          d.rutaSesionIde = ruta;
+          d.on("change", () => {
+            if (est.pc?.recargando) return;
+            if (!est.sucios.has(ruta)) {
+              est.sucios.add(ruta);
+              if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); }
+            }
+            if (ide === est) {
+              programarBorradorIde();
+              programarAutoguardadoIde(est);
+              if (est.markdown?.ruta === ruta) programarMarkdownIde();
+            }
+          });
           est.docs.set(ruta, d);
           if (a && (PYTHON_IDE(a) || esDapPcIde(est, ruta)) && !a.pendientePc) cargarPuntosIde(est, ruta, d);
           if (est.pc) d.on("change", () => actualizarDecoracionesGitIde(est, ruta, d));
@@ -5959,6 +6043,7 @@ json.dumps(_resultado)
       }
 
       function dibujarIde(c, e) {
+        if (ide && ide.ej.id !== e.id) guardarSesionIde();
         const otro = $("#ide"); if (otro && !c.contains(otro)) { const sec = otro.closest(".view"); if (sec) sec.innerHTML = ""; }   // un solo editor en la página (pestaña Editor o Proyectos)
         abrirIde(e);
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
@@ -6020,6 +6105,7 @@ json.dumps(_resultado)
               <div class="ide-centro">
                 <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">⛶</button>
                 <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
+                <button class="ide-mini ide-texto-boton ide-abrir-markdown" id="ideAbrirMarkdown" type="button" aria-pressed="false" hidden>${t("Prévia")}</button>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
                 <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
                 <div class="ide-editores">
@@ -6030,13 +6116,21 @@ json.dumps(_resultado)
                     <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">⧉</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">×</button></div>
                     <textarea id="ideTexto2"></textarea>
                   </div>
+                  <section class="ide-markdown" id="ideMarkdown" aria-label="${t("Prévia Markdown")}" hidden>
+                    <div class="ide-derecho-barra"><strong>${t("Prévia Markdown")}</strong><button class="ide-mini" id="ideCerrarMarkdown" type="button" aria-label="${t("Fechar prévia")}">×</button></div>
+                    <div id="ideDesplazarMarkdown">
+                      <p class="muted" id="ideEstadoMarkdown" role="status"></p>
+                      <iframe id="ideMarcoMarkdown" title="${t("Prévia Markdown")}" sandbox="" hidden></iframe>
+                    </div>
+                    <details id="ideEnlacesMarkdown" hidden><summary>${t("Abrir links em nova aba")}</summary><div id="ideListaEnlacesMarkdown"></div></details>
+                  </section>
                 </div>
                 <div class="ide-rodape" id="ideRodape">
                   <button id="ideCodi" class="ide-codi" title="${t("Code: abrir a conversa")}" aria-label="${t("Code: abrir a conversa")}"><img src="codi.svg" alt="" width="16" height="16"> Code</button>
                   <button id="ideProblemas" title="${t("Problemas no projeto: clique para ver a lista (F8: próximo neste arquivo)")}"></button>
                   <span class="ide-rodape-msg" id="ideProblemaMsg"></span>
                   <button id="ideIrLinea" title="${t("Ir para a linha")} (Ctrl+G)"></button>
-                  <span>${t("Espaços: 4")}</span>
+                  <span id="ideSangria"></span>
                   <span id="ideLenguaje"></span>
                   <button id="ideAjuste" aria-pressed="false" title="${t("Quebra de linha")} (Alt+Z)">↩</button>
                   <button id="ideFormatear" title="Shift+Alt+F">${t("Formatar")}</button>
@@ -6129,6 +6223,10 @@ json.dumps(_resultado)
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
+        conectarSesionEditorIde(ide.cm);
+        aplicarPreferenciasIde(ide.cm);
+        $("#ideAbrirMarkdown").onclick = () => alternarMarkdownIde("lugar");
+        $("#ideCerrarMarkdown").onclick = cerrarMarkdownIde;
         $("#ideEjecutar").onclick = ejecutarIde;
         $("#ideDetener").onclick = detenerEjecucionIde;
         // clic en el terminal: vuelve a la línea de respuesta (sin estorbar si estás seleccionando texto)
@@ -6154,13 +6252,14 @@ json.dumps(_resultado)
         conectarSimbolosIde(ide.cm);
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); });
+        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); });
         conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
         $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
         conectarTerminalPuenteIde();
         $("#ideAbrirMysql").onclick = abrirMysqlIde;
-        mostrarPanelIde(ide.panel || "terminal"); programarAnalisisIde();
+        const modoSesion = ide.vista || "normal";
+        mostrarPanelIde(ide.panel || "terminal"); ponerModoIde(modoSesion); programarAnalisisIde();
         $("#ideAutoIA").onclick = () => { autoIA = !autoIA; try { localStorage.setItem("autoIA", autoIA ? "1" : "0"); } catch (_) {} if (!autoIA) cancelarFantasma(); pintarBotonAutoIA(); };
         conectarChatIde();
         $("#ideAtras").onclick = () => { const s = servidorIde; if (s && s.historial.length) navegarIde("GET", s.historial.pop(), null, { historial: false }); };
@@ -6174,6 +6273,10 @@ json.dumps(_resultado)
         conectarFaseIde();
         $("#ide").addEventListener("keydown", evento => {
           if (evento.target.closest("dialog, #ideConsolasPc")) return;
+          if (atenderAtajoIde(evento)) return;
+          if (evento.key === "Escape" && ide.markdown && !$("#ideMarkdown").hidden && evento.target.closest("#ideMarkdown, #ideAbrirMarkdown")) {
+            evento.preventDefault(); evento.stopPropagation(); cerrarMarkdownIde(); return;
+          }
           if (atajoDepuracionIde(evento)) {
             evento.preventDefault(); evento.stopPropagation();
             return;
@@ -6214,11 +6317,13 @@ json.dumps(_resultado)
         const el = $("#ideEstado"); if (!el || !ide) return;
         programarAnalisisIde();   // algo cambió en los archivos: el panel de problemas se pone al día
         programarBorradorIde();   // y el borrador de este navegador también
+        if (!msg && !ide.guardando && !ide.formateandoGuardado) programarAutoguardadoIde(ide);
         el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) + (ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "") : t("Tudo salvo"));
       }
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
         ide.cerradas = ide.cerradas || new Set();
+        programarSesionIde();
         const filtrando = !!(ide.filtro && ide.filtro.trim());
         if (ide.pc) pintarArbolPcIde(el, filtrando);
         else {
@@ -6255,12 +6360,13 @@ json.dumps(_resultado)
         el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
         el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
         el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando || !d.isConnected) return;   // el aviso de un árbol ya redibujado no cuenta
-          d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); });
+          d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); programarSesionIde(); });
         // arrastrar dentro del árbol: archivos y carpetas a otra carpeta (o a la raíz)
         el.querySelectorAll("[data-ide-mover]").forEach(f => f.ondragstart = ev => { ev.dataTransfer.setData("application/x-ide-ruta", f.dataset.ideMover); ev.dataTransfer.effectAllowed = "move"; });
         el.querySelectorAll("details[data-carpeta] > summary").forEach(s => s.ondragstart = ev => { ev.stopPropagation(); ev.dataTransfer.setData("application/x-ide-ruta", s.parentElement.dataset.carpeta + "/"); ev.dataTransfer.effectAllowed = "move"; });
       }
       function pintarPestanasIde() {
+        programarSesionIde();
         const el = $("#idePestanas"); if (!el) return;
         if (ide.pc) pintarPestanasPcIde(el);
         else el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
@@ -6268,6 +6374,7 @@ json.dumps(_resultado)
             <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">×</button></div>`).join("");
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
+          if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
           if (ide.pc && ide.derecha === b.dataset.ideCerrar) ide.derecha = null;
           if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
@@ -6275,6 +6382,7 @@ json.dumps(_resultado)
         });
       }
       function abrirArchivoIde(ruta) {
+        if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
         ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
       }
@@ -6389,13 +6497,20 @@ json.dumps(_resultado)
           pintarAutoriaGitIde(ide);
           pintarMergeGitIde(ide);
         }
-        setTimeout(() => { if (ide && ide.cm) { ide.cm.refresh(); if (enfocar) ide.cm.focus(); } }, 0);
+        const est = ide, cm = ide.cm;
+        setTimeout(() => {
+          if (ide !== est || ide.cm !== cm) return;
+          ide.cm.refresh();
+          restaurarPosicionIde(ide.cm, ide.posiciones);
+          if (enfocar && ide.cm.getWrapperElement().getClientRects().length) ide.cm.focus();
+        }, 0);
       }
 
       async function guardarIde() {
         const est = ide; if (!est || est.guardando) return;
         if (est.formateandoGuardado) return;
-        if (leerAjusteIde("ideFormatearAlGuardar", false)) {
+        clearTimeout(est.relojAutoguardado);
+        if (preferenciasIde().formatear) {
           est.formateandoGuardado = true;
           try {
             for (const ruta of [...est.sucios]) {
@@ -7203,7 +7318,7 @@ json.dumps(_resultado)
       });
 
       // -- barra de estado (abajo del editor) --
-      const NOMBRE_LENGUAJE = { py: "Python", js: "JavaScript", json: "JSON", html: "HTML", htm: "HTML", css: "CSS", sql: "SQL", md: "Markdown", txt: "Texto", csv: "CSV", xml: "XML", svg: "SVG" };
+      const NOMBRE_LENGUAJE = { py: "Python", js: "JavaScript", json: "JSON", html: "HTML", htm: "HTML", css: "CSS", sql: "SQL", md: "Markdown", markdown: "Markdown", txt: "Texto", csv: "CSV", xml: "XML", svg: "SVG" };
       function pintarRodapeIde() {
         if (!ide || !$("#ideRodape")) return;
         const a = ide.archivos.find(x => x.ruta === ide.activo), editable = !!(a && !a.binario && ide.cm);
@@ -7218,6 +7333,8 @@ json.dumps(_resultado)
           const p = ps.find(p => p.from.line === c.line);
           msg = p ? p.message : "";
         }
+        const cm = editorActivoLspIde() || ide.cm;
+        $("#ideSangria").textContent = t(cm.getOption("indentWithTabs") ? "Tabulação: {n}" : "Espaços: {n}", { n: cm.getOption("indentUnit") });
         $("#ideIrLinea").textContent = posicion; $("#ideIrLinea").hidden = !editable;
         $("#ideProblemaMsg").textContent = msg; $("#ideProblemaMsg").title = msg;
         $("#ideLenguaje").textContent = editable ? (NOMBRE_LENGUAJE[ext(a.ruta)] || ext(a.ruta).toUpperCase() || t("Texto")) : "";
@@ -7247,17 +7364,15 @@ json.dumps(_resultado)
         $("#ideProblemas").onclick = () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas");
         $("#ideIrLinea").onclick = () => CodeMirror.commands.jumpToLine(cm);
         $("#ideFormatear").onclick = () => formatearIde();
-        $("#ideFormatearAlGuardar").onchange = evento => guardarAjusteIde("ideFormatearAlGuardar", evento.target.checked);
         $("#ideAjuste").onclick = () => alternarAjusteIde();
+        $("#ideConfigurar").onclick = abrirPreferenciasIde;
         $("#ideAtajos").onclick = () => { const p = $("#ideAtajosPanel"); p.hidden = !p.hidden; $("#ideAtajos").setAttribute("aria-expanded", String(!p.hidden)); };
         $("#ideAtajosCerrar").onclick = () => { $("#ideAtajosPanel").hidden = true; $("#ideAtajos").setAttribute("aria-expanded", "false"); cm.focus(); };
         pintarRodapeIde();
       }
       function alternarAjusteIde() {
-        const v = !ide.cm.getOption("lineWrapping");
-        ide.cm.setOption("lineWrapping", v);
-        try { localStorage.setItem("ideAjuste", v ? "1" : "0"); } catch (_) {}
-        pintarRodapeIde();
+        const opciones = preferenciasIde();
+        guardarPreferenciasIde({ ...opciones, ajuste: !opciones.ajuste });
       }
       const ajusteGuardado = () => { try { return localStorage.getItem("ideAjuste") === "1"; } catch (_) { return false; } };
       function plegadoIde(cm, pos) {   // Python por sangría, HTML por etiquetas, el resto por llaves
@@ -7275,8 +7390,7 @@ json.dumps(_resultado)
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
-          <div class="ide-configuracion"><strong>${t("Configurações do editor")}</strong>
-          <label><input id="ideFormatearAlGuardar" type="checkbox"${leerAjusteIde("ideFormatearAlGuardar", false) ? " checked" : ""}> ${t("Formatar ao salvar")}</label></div>
+          <button type="button" class="btn small ghost" id="ideConfigurar">${t("Configurações do editor")}</button>
           <dl>${ATAJOS_IDE.map(([k, d]) => `<dt><kbd>${escaparHtml(t(k))}</kbd></dt><dd>${t(d)}</dd>`).join("")}</dl>
           <p class="muted" style="font-size:12px;margin:8px 0 0">${t("Arraste arquivos ou pastas do seu computador para dentro do editor para adicioná-los ao projeto.")}</p>
         </div>`;
@@ -7558,12 +7672,20 @@ json.dumps(_resultado)
             "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
+        conectarSesionEditorIde(ide.cm2, true);
+        aplicarPreferenciasIde(ide.cm2);
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
         conectarSimbolosIde(ide.cm2);
         conectarSugerenciasIde(ide.cm2);
-        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); });
+        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); });
       }
       function pintarDivisionIde() {
+        pintarCodigoDivididoIde();
+        const ladoMarkdown = pintarMarkdownIde();
+        $(".ide-editores").classList.toggle("dividido", ladoMarkdown || !$("#ideEditor2").hidden);
+        programarSesionIde();
+      }
+      function pintarCodigoDivididoIde() {
         const caja = $("#ideEditor2"); if (!caja || !ide) return;
         const a = ide.derecha && ide.archivos.find(x => x.ruta === ide.derecha && !x.binario);
         if (!a) ide.derecha = null;
@@ -7571,7 +7693,6 @@ json.dumps(_resultado)
         const x = ide.externo, visible = !!(ide.derecha || x);
         caja.hidden = !visible;
         $("#ideDividir").setAttribute("aria-pressed", String(visible));
-        $(".ide-editores").classList.toggle("dividido", visible);
         $("#ideExternoTitulo").hidden = $("#ideExternoCopiar").hidden = $("#ideExternoAgregar").hidden = !x;
         if (!visible) { soltarDerechaIde(); return; }
         if (!ide.cm2) crearEditorDerechoIde();
@@ -7600,6 +7721,8 @@ json.dumps(_resultado)
         if (ide.origen2 !== origen) {   // otro archivo, o el original se volvió a crear (renombrar/mover)
           soltarDerechaIde();
           ide.doc2 = origen.linkedDoc({ sharedHist: true }); ide.origen2 = origen;
+          ide.doc2.rutaSesionIde = ide.derecha;
+          if (a.pendientePc) ide.doc2.rutaSesionIde = null;
           ide.cm2.swapDoc(ide.doc2);
           pintarPuntosIde(ide.cm2, origen);
           if (ide.pc) {
@@ -7607,6 +7730,10 @@ json.dumps(_resultado)
             pintarMergeGitIde(ide);
           }
           if (ide.cm2.state.lint) ide.cm2.performLint();
+        }
+        if (!a.pendientePc && !ide.doc2.rutaSesionIde) {
+          ide.doc2.rutaSesionIde = ide.derecha;
+          ide.cm2.restaurandoSesionIde = ide.doc2;
         }
         const sel = $("#ideArchivo2");
         if (ide.pc) {
@@ -7616,10 +7743,12 @@ json.dumps(_resultado)
           }
           sel.replaceChildren(opciones);
         } else sel.innerHTML = ide.archivos.filter(x => !x.binario).map(x => `<option value="${escaparHtml(x.ruta)}"${x.ruta === ide.derecha ? " selected" : ""}>${escaparHtml(x.ruta)}</option>`).join("");
-        setTimeout(() => { if (ide && ide.cm2) ide.cm2.refresh(); }, 0);
+        setTimeout(() => { if (ide?.cm2) { ide.cm2.refresh(); restaurarPosicionIde(ide.cm2, ide.posicionesDerecha); } }, 0);
       }
       function alternarDivisionIde(ruta) {
         if (!ide) return;
+        programarAutoguardadoIde(ide, true);
+        if (ide.markdown?.modo === "lado") { cerrarMarkdownIde(); if (ruta == null) return; }
         if ((ide.derecha || ide.externo) && ruta == null) { ide.derecha = null; ide.externo = null; ide.ladoActivo = "izquierda"; pintarDivisionIde(); pintarArbolIde(); if (ide.cm) { ide.cm.refresh(); ide.cm.focus(); } return; }
         const otro = ruta || [...ide.abiertos].reverse().find(r => r !== ide.activo && ide.archivos.some(a => a.ruta === r && !a.binario))
           || (ide.archivos.find(a => a.ruta === ide.activo && !a.binario) || ide.archivos.find(a => !a.binario) || {}).ruta;
@@ -7701,8 +7830,9 @@ json.dumps(_resultado)
       }
       function mostrarPanelIde(cual) {
         if (!ide || !$("#ide")) return;
-        if (cual === "mysql" && !puenteDisponibleIde()) cual = "terminal";
+        if (["mysql", "pc"].includes(cual) && !puenteDisponibleIde()) cual = "terminal";
         ide.panel = cual;
+        programarSesionIde();
         const verFase = cual === "pruebas" || cual === "requisiciones" || cual === "depuracion" || cual === "mysql";
         $("#ide").classList.toggle("ver-fase-panel", verFase);
         $("#ideDepuracion").hidden = cual !== "depuracion";
@@ -8393,9 +8523,9 @@ json.dumps(_resultado)
       function leerAjusteIde(clave, defecto) {
         try { return JSON.parse(localStorage.getItem(clave)) ?? defecto; } catch (_) { return defecto; }
       }
-      function guardarAjusteIde(clave, valor) {
+      function guardarAjusteIde(clave, valor, silencioso = false) {
         try { localStorage.setItem(clave, JSON.stringify(valor)); return true; }
-        catch (_) { estadoIde(t("Não foi possível gravar no navegador.")); return false; }
+        catch (_) { if (!silencioso) estadoIde(t("Não foi possível gravar no navegador.")); return false; }
       }
       function botonFaseIde(texto, accion) {
         const boton = document.createElement("button");
@@ -8417,6 +8547,372 @@ json.dumps(_resultado)
         (document.fullscreenElement || $("#ide") || document.body).append(dialogo);
         return dialogo;
       }
+      // ---- Preferencias compartidas por los dos editores ----
+      const PREFERENCIAS_IDE = "codestudioPreferenciasEditor";
+      const FUENTES_IDE = ["actual", "JetBrains Mono", "Fira Code", "Cascadia Code", "monospace"];
+      const PREDETERMINADAS_IDE = {
+        tamano: 14, fuente: "actual", altura: 1.55, tema: "dracula", espaciosVisibles: false, ajuste: false,
+        regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false
+      };
+
+      function preferenciasIde() {
+        return { ...PREDETERMINADAS_IDE, ajuste: ajusteGuardado(), formatear: leerAjusteIde("ideFormatearAlGuardar", false),
+          ...leerAjusteIde(PREFERENCIAS_IDE, {}) };
+      }
+
+      function aplicarPreferenciasIde(cm, opciones = preferenciasIde()) {
+        const envoltura = cm.getWrapperElement();
+        const fuente = FUENTES_IDE.slice(1, -1).includes(opciones.fuente) ? `"${opciones.fuente}", var(--mono)`
+          : opciones.fuente === "monospace" ? "monospace" : "var(--mono)";
+        envoltura.style.setProperty("--ide-letra", opciones.tamano + "px");
+        envoltura.style.setProperty("--ide-fuente", fuente);
+        envoltura.style.setProperty("--ide-interlineado", opciones.altura);
+        for (const [clave, valor] of Object.entries({
+          tabSize: opciones.tabulacion, indentUnit: opciones.tabulacion, indentWithTabs: !opciones.usarEspacios,
+          autoCloseBrackets: opciones.cerrarPares, lineWrapping: opciones.ajuste, theme: opciones.tema
+        })) cm.setOption(clave, valor);
+        envoltura.classList.add("ide-preferencias-cm");
+        if (cm.espaciosIde) cm.removeOverlay(cm.espaciosIde);
+        cm.espaciosIde = null;
+        if (opciones.espaciosVisibles) {
+          cm.espaciosIde = { token: flujo => flujo.eat(" ") ? "ide-espacio" : flujo.eat("\t") ? "ide-tabulacion" : (flujo.next(), null) };
+          cm.addOverlay(cm.espaciosIde);
+        }
+        let regla = envoltura.querySelector(".ide-regla");
+        if (!regla) {
+          regla = document.createElement("div");
+          regla.className = "ide-regla";
+          regla.setAttribute("aria-hidden", "true");
+          cm.getScrollerElement().querySelector(".CodeMirror-sizer").append(regla);
+        }
+        regla.hidden = !opciones.regla;
+        cm.refresh();
+        if (opciones.regla) regla.style.left = (4 + opciones.regla * cm.defaultCharWidth()) + "px";
+      }
+
+      function guardarPreferenciasIde(opciones) {
+        guardarAjusteIde(PREFERENCIAS_IDE, opciones);
+        if (!ide || !$("#ide")) return;
+        for (const cm of [ide.cm, ide.cm2].filter(Boolean)) aplicarPreferenciasIde(cm, opciones);
+        pintarRodapeIde();
+        programarAutoguardadoIde(ide);
+        programarMarkdownIde();
+      }
+
+      function programarAutoguardadoIde(est, alSalir = false) {
+        if (!est || est !== ide) return;
+        const { autoguardado, demora } = preferenciasIde();
+        if (autoguardado === "demora" && alSalir) return;
+        clearTimeout(est.relojAutoguardado);
+        if (!est.sucios.size || autoguardado === "no" || (autoguardado === "salir" && !alSalir)) return;
+        const salvar = () => {
+          if (est !== ide || !est.sucios.size || !$("#ide")) return;
+          if (est.guardando || est.formateandoGuardado) { est.relojAutoguardado = setTimeout(salvar, 300); return; }
+          void guardarIde();
+        };
+        if (alSalir) salvar();
+        else est.relojAutoguardado = setTimeout(salvar, demora * 1000);
+      }
+
+      addEventListener("blur", () => programarAutoguardadoIde(ide, true));
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") programarAutoguardadoIde(ide, true);
+      });
+
+      const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
+      const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+/", "Ctrl+Shift+K",
+        "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
+
+      function comandosConAtajoIde() {
+        return [
+          ["paleta", t("Paleta de comandos"), ["Ctrl+Shift+P", "F1"], abrirPaletaIde],
+          ["preferencias", t("Preferências: abrir configurações"), ["Ctrl+,"], abrirPreferenciasIde],
+          ["ejecutar", t("Executar"), ["F5", "Ctrl+Enter"], () => ejecutarIde(ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : undefined)],
+          ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
+          ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
+          ["formatear", t("Formatar"), ["Shift+Alt+F"], () => formatearIde()],
+          ["correccion", t("Correção rápida…"), ["Ctrl+."], () => editorActivoLspIde()?.accionesLspIde(true)],
+          ["codigo", t("Código"), ["Ctrl+J"], evento => evento ? cambiarVistaIde("editor") : ponerModoIde("editor")],
+          ["ambos", t("Os dois"), [], () => ponerModoIde("normal")],
+          ["panel", t("Execução"), ["Ctrl+Shift+J"], evento => evento ? cambiarVistaIde("panel") : ponerModoIde("panel")],
+          ["division", t("Dividir o editor"), ["Ctrl+\\"], () => alternarDivisionIde()],
+          ["problemas", t("Problemas"), ["Ctrl+Shift+M"], () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
+          ["detener", t("■ Parar"), ["Shift+F5"], () => { if (sesionDepuracionIde?.est === ide) detenerDepuracionIde(sesionDepuracionIde); else detenerEjecucionIde(); }],
+          ["buscar", t("Buscar no projeto"), ["Ctrl+Shift+F"], enfocarFiltroIde],
+          ["definicion", t("Ir para definição"), ["F12"], () => buscarSimboloIde("definicion", editorActivoLspIde())],
+          ["referencias", t("Referências do símbolo"), ["Shift+F12"], () => buscarSimboloIde("referencias", editorActivoLspIde())],
+          ["renombrar", t("Renomear símbolo"), ["F2"], evento => evento?.target?.closest("#ideArbol") ? renombrarArchivoIde(ide.activo) : renombrarDesdeEditorIde(editorActivoLspIde())],
+          ["markdown", t("Markdown: abrir prévia"), ["Ctrl+Shift+V"], () => alternarMarkdownIde("lugar")],
+          ["markdownLado", t("Markdown: abrir prévia ao lado"), ["Ctrl+K V"], () => alternarMarkdownIde("lado")]
+        ];
+      }
+
+      function teclasComandoIde([id, , teclas], cambios) {
+        return typeof cambios[id] === "string" ? [cambios[id]] : teclas;
+      }
+
+      function teclaIde(evento) {
+        if (evento.isComposing || evento.getModifierState?.("AltGraph")) return "";
+        let tecla = evento.key;
+        if (evento.shiftKey) {
+          const signos = { Comma: ",", Period: ".", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Slash: "/" };
+          tecla = signos[evento.code] || tecla;
+        }
+        if (tecla === " ") tecla = "Space";
+        if (tecla.length === 1) tecla = tecla.toUpperCase();
+        if (["Control", "Meta", "Shift", "Alt", "AltGraph", "Unidentified", "Dead"].includes(tecla)) return "";
+        return [evento.ctrlKey || evento.metaKey ? "Ctrl" : "", evento.shiftKey ? "Shift" : "", evento.altKey ? "Alt" : "", tecla].filter(Boolean).join("+");
+      }
+
+      let acordeIde = null;
+      function atenderAtajoIde(evento, dialogo) {
+        if (!acordeIde && !evento.ctrlKey && !evento.metaKey && !evento.altKey && !/^F\d+$/.test(evento.key)) return false;
+        const tecla = teclaIde(evento);
+        if (!tecla || (tecla === "Ctrl+Enter" && evento.target?.closest("#ideFiltro"))) return false;
+        const comandos = comandosConAtajoIde(), cambios = leerAjusteIde(CLAVE_ATAJOS_IDE, {});
+        const prefijo = acordeIde?.est === ide && acordeIde.hasta > Date.now() ? acordeIde.tecla + " " : "";
+        acordeIde = null;
+        const comando = comandos.find(c => teclasComandoIde(c, cambios).includes(prefijo + tecla))
+          || (prefijo && comandos.find(c => teclasComandoIde(c, cambios).includes(tecla)));
+        const comienza = !comando && comandos.some(c => teclasComandoIde(c, cambios).some(k => k.startsWith(tecla + " ")));
+        const cambiado = comandos.some(c => typeof cambios[c[0]] === "string" && c[2].includes(tecla));
+        if (!comando && !comienza && !cambiado) return false;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        if (comienza) acordeIde = { tecla, est: ide, hasta: Date.now() + 1500 };
+        if (comando && !evento.repeat) {
+          dialogo?.close();
+          if (dialogo) dialogo.remove();
+          comando[3](evento);
+        }
+        return true;
+      }
+
+      function abrirPreferenciasIde() {
+        const dialogo = dialogoFaseIde(t("Configurações do editor"), "ide-preferencias");
+        const cuerpo = document.createElement("div");
+        cuerpo.className = "ide-preferencias-cuerpo";
+        const seccion = (titulo, clase = "") => {
+          const bloque = textoFaseIde("section", "", "ide-preferencias-seccion " + clase);
+          bloque.append(textoFaseIde("h4", titulo));
+          cuerpo.append(bloque);
+          return bloque;
+        };
+        const campo = (bloque, clave, nombre, tipo, valores = []) => {
+          const opciones = preferenciasIde(), etiqueta = textoFaseIde("label", nombre);
+          const entrada = document.createElement(tipo === "lista" ? "select" : "input");
+          if (tipo === "lista") {
+            for (const [valor, texto] of valores) entrada.add(new Option(texto, valor));
+          } else {
+            entrada.type = tipo;
+            if (tipo === "number") [entrada.min, entrada.max, entrada.step] = valores;
+          }
+          if (tipo === "checkbox") entrada.checked = opciones[clave];
+          else entrada.value = opciones[clave];
+          const aplicar = () => {
+            if (!entrada.checkValidity() || (tipo === "number" && entrada.value === "")) return false;
+            const valor = tipo === "checkbox" ? entrada.checked : typeof opciones[clave] === "number" ? Number(entrada.value) : entrada.value;
+            const actuales = preferenciasIde();
+            if (actuales[clave] !== valor) guardarPreferenciasIde({ ...actuales, [clave]: valor });
+            demora.hidden = preferenciasIde().autoguardado !== "demora";
+            return true;
+          };
+          if (tipo === "number") entrada.oninput = aplicar;
+          entrada.onchange = () => { if (!aplicar()) entrada.value = preferenciasIde()[clave]; };
+          etiqueta.append(entrada); bloque.append(etiqueta);
+          return etiqueta;
+        };
+        const apariencia = seccion(t("Aparência"));
+        campo(apariencia, "tamano", t("Tamanho da fonte (px)"), "number", [10, 24, 1]);
+        campo(apariencia, "fuente", t("Fonte do editor"), "lista", FUENTES_IDE.map(f => [f, f === "actual" ? t("Fonte atual") : f]));
+        campo(apariencia, "altura", t("Altura da linha"), "number", [1, 2.5, 0.05]);
+        campo(apariencia, "tema", t("Tema do editor"), "lista", [["dracula", t("Escuro")], ["ide-claro", t("Claro")], ["ide-contraste", t("Alto contraste")]]);
+        campo(apariencia, "espaciosVisibles", t("Mostrar espaços em branco"), "checkbox");
+        campo(apariencia, "ajuste", t("Quebra de linha automática"), "checkbox");
+        campo(apariencia, "regla", t("Coluna da régua (0 desliga)"), "number", [0, 240, 1]);
+        const edicion = seccion(t("Edição"));
+        campo(edicion, "tabulacion", t("Tamanho do tab"), "lista", [2, 4, 8].map(n => [n, String(n)]));
+        campo(edicion, "usarEspacios", t("Usar espaços para recuar"), "checkbox");
+        campo(edicion, "cerrarPares", t("Fechar pares automaticamente"), "checkbox");
+        campo(edicion, "autoguardado", t("Salvamento automático"), "lista",
+          [["no", t("Desligado")], ["salir", t("Ao trocar de arquivo ou janela")], ["demora", t("Após um intervalo")]]);
+        const demora = campo(edicion, "demora", t("Intervalo em segundos"), "number", [1, 300, 1]);
+        demora.hidden = preferenciasIde().autoguardado !== "demora";
+        campo(edicion, "formatear", t("Formatar ao salvar"), "checkbox");
+
+        const atajos = seccion(t("Atalhos"), "ide-preferencias-atajos");
+        const estado = textoFaseIde("p", "", "muted"), lista = document.createElement("div");
+        estado.setAttribute("role", "status");
+        const comandos = comandosConAtajoIde();
+        let capturando = null;
+        function dibujarAtajos() {
+          capturando = null;
+          const cambios = leerAjusteIde(CLAVE_ATAJOS_IDE, {});
+          lista.replaceChildren();
+          for (const comando of comandos) {
+            const [id, nombre] = comando;
+            const boton = botonFaseIde(teclasComandoIde(comando, cambios).join(" / ") || t("Sem atalho"), () => {
+              if (capturando) capturando.boton.textContent = capturando.texto;
+              capturando = { comando, boton, texto: boton.textContent };
+              boton.textContent = t("Pressione o novo atalho");
+              estado.textContent = "";
+            });
+            boton.dataset.atajoIde = id;
+            boton.setAttribute("aria-label", nombre + " · " + boton.textContent);
+            const fila = textoFaseIde("div", nombre);
+            fila.append(boton); lista.append(fila);
+          }
+        }
+        dialogo.addEventListener("keydown", evento => {
+          if (!capturando) return;
+          evento.preventDefault(); evento.stopImmediatePropagation();
+          const { comando, boton, texto } = capturando;
+          if (evento.key === "Escape") { capturando = null; boton.textContent = texto; estado.textContent = ""; return; }
+          const tecla = teclaIde(evento);
+          if (!tecla || evento.repeat) return;
+          if (!evento.ctrlKey && !evento.metaKey && !evento.altKey && !/^F(?:[1-9]|1[0-2])$/.test(evento.key)) {
+            estado.textContent = t("Use Ctrl, Alt ou uma tecla de função."); return;
+          }
+          const cambios = leerAjusteIde(CLAVE_ATAJOS_IDE, {});
+          const conflicto = comandos.find(c => c !== comando && teclasComandoIde(c, cambios).some(k => k === tecla || k.startsWith(tecla + " ")));
+          if (conflicto || (TECLAS_RESERVADAS_IDE.includes(tecla) && !comando[2].includes(tecla))) {
+            estado.textContent = conflicto ? t("Atalho usado por {nome}.", { nome: conflicto[1] }) : t("Este atalho já está em uso.");
+            return;
+          }
+          cambios[comando[0]] = tecla;
+          guardarAjusteIde(CLAVE_ATAJOS_IDE, cambios);
+          estado.textContent = ""; dibujarAtajos();
+          lista.querySelector(`[data-atajo-ide="${comando[0]}"]`).focus();
+        }, true);
+        atajos.append(lista, estado, botonFaseIde(t("Restaurar padrão"), () => {
+          guardarAjusteIde(CLAVE_ATAJOS_IDE, {}); estado.textContent = ""; dibujarAtajos();
+        }));
+        const restaurar = botonFaseIde(t("Restaurar tudo"), () => {
+          guardarAjusteIde(CLAVE_ATAJOS_IDE, {});
+          guardarAjusteIde("ideFormatearAlGuardar", false);
+          try { localStorage.removeItem("ideAjuste"); } catch (_) {}
+          guardarPreferenciasIde(PREDETERMINADAS_IDE);
+          abrirPreferenciasIde();
+        });
+        restaurar.classList.add("ide-restaurar-preferencias");
+        dialogo.append(cuerpo, restaurar);
+        dibujarAtajos(); dialogo.showModal();
+      }
+
+      // ---- Sesión de trabajo: solo rutas y estado visual, nunca texto del proyecto ----
+      const claveSesionIde = est => "codestudioSesion:" + est.ej.id;
+
+      function restaurarSesionIde(est) {
+        const sesion = leerAjusteIde(claveSesionIde(est), null);
+        const carpetas = carpetasIde(est);
+        est.cerradas = est.ej.local ? new Set(carpetas) : new Set();
+        est.posiciones = new Map();
+        est.posicionesDerecha = new Map();
+        if (!sesion) return;
+        const archivos = new Map(est.archivos.filter(a => a.ruta.split("/").at(-1) !== ".gitkeep").map(a => [a.ruta, a]));
+        est.abiertos = [...new Set(comoLista(sesion.abiertos).filter(ruta => archivos.has(ruta)))];
+        est.activo = est.abiertos.includes(sesion.activo) ? sesion.activo : est.abiertos.at(-1) || null;
+        est.derecha = archivos.has(sesion.derecha) && !archivos.get(sesion.derecha).binario ? sesion.derecha : null;
+        est.vista = ["editor", "normal", "panel"].includes(sesion.vista) ? sesion.vista : "normal";
+        est.panel = ["terminal", "problemas", "pc", "mysql", "pruebas", "requisiciones", "depuracion"].includes(sesion.panel) ? sesion.panel : "terminal";
+        const abiertas = new Set(comoLista(sesion.carpetas));
+        est.cerradas = new Set([...carpetas].filter(ruta => !abiertas.has(ruta)));
+        for (const [lista, destino] of [[sesion.posiciones, est.posiciones], [sesion.posicionesDerecha, est.posicionesDerecha]]) {
+          for (const entrada of comoLista(lista)) {
+            if (!Array.isArray(entrada)) continue;
+            const [ruta, posicion] = entrada;
+            if (archivos.has(ruta) && Array.isArray(posicion) && posicion.length === 4 && posicion.every(Number.isFinite)) destino.set(ruta, posicion);
+          }
+        }
+      }
+
+      function guardarSesionIde(est = ide) {
+        if (!est || !est.posiciones) return;
+        registrarPosicionIde(est.cm, est.posiciones);
+        registrarPosicionIde(est.cm2, est.posicionesDerecha);
+        clearTimeout(est.relojSesion);
+        est.relojSesion = null;
+        const abiertos = new Set(est.abiertos);
+        const posicion = [...est.posiciones].filter(([ruta]) => abiertos.has(ruta));
+        guardarAjusteIde(claveSesionIde(est), {
+          abiertos: est.abiertos, activo: est.activo, derecha: est.derecha || null,
+          vista: est.vista || "normal", panel: est.panel || "terminal",
+          carpetas: [...carpetasIde(est)].filter(ruta => !est.cerradas.has(ruta)),
+          posiciones: posicion, posicionesDerecha: [...est.posicionesDerecha].filter(([ruta]) => ruta === est.derecha)
+        }, true);
+      }
+
+      function programarSesionIde(est = ide) {
+        clearTimeout(est.relojSesion);
+        est.relojSesion = setTimeout(() => guardarSesionIde(est), 1000);
+      }
+
+      function registrarPosicionIde(cm, posiciones) {
+        const ruta = cm?.getDoc().rutaSesionIde;
+        if (!ruta || cm.restaurandoSesionIde || !cm.getWrapperElement().getClientRects().length) return false;
+        const { line, ch } = cm.getCursor(), { left, top } = cm.getScrollInfo();
+        posiciones.set(ruta, [line, ch, left, top]);
+        return true;
+      }
+
+      function conectarSesionEditorIde(cm, derecha = false) {
+        const est = ide;
+        const posiciones = derecha ? est.posicionesDerecha : est.posiciones;
+        const registrar = () => { if (registrarPosicionIde(cm, posiciones)) programarSesionIde(est); };
+        cm.on("cursorActivity", registrar);
+        cm.on("scroll", registrar);
+        cm.on("scroll", sincronizarMarkdownIde);
+        cm.on("swapDoc", () => {
+          cm.restaurandoSesionIde = cm.getDoc();
+          restaurarPosicionIde(cm, posiciones);
+        });
+      }
+
+      function restaurarPosicionIde(cm, posiciones) {
+        const doc = cm.getDoc(), posicion = posiciones.get(doc.rutaSesionIde);
+        if (cm.restaurandoSesionIde !== doc || !cm.getWrapperElement().getClientRects().length) return;
+        if (posicion) {
+          const [linea, columna, izquierda, arriba] = posicion;
+          cm.setCursor({ line: linea, ch: columna }, { scroll: false });
+          cm.scrollTo(izquierda, arriba);
+        }
+        cm.restaurandoSesionIde = null;
+      }
+
+      let reaperturaPcIde = null, intentoReaperturaPcIde = false;
+      function reabrirUltimoPcIde() {
+        const aviso = $("#espaciosEstado"), vinculo = leerAjusteIde(CLAVE_ESPACIO_PC, null);
+        if (!aviso || !$("#editor").classList.contains("active") || !vinculo?.id || !tokenPuenteIde()) return;
+        if (reaperturaPcIde?.aviso === aviso) return;
+        if (intentoReaperturaPcIde && !reaperturaPcIde) return;
+        aviso.append(textoFaseIde("span", t("Reabrindo {nome}…", { nome: vinculo.nombre })), botonFaseIde(t("Cancelar"), cancelarReaperturaPcIde));
+        if (reaperturaPcIde) { reaperturaPcIde.aviso = aviso; return; }
+        intentoReaperturaPcIde = true;
+        const reabrir = { aviso };
+        reaperturaPcIde = reabrir;
+        reabrir.reloj = setTimeout(async () => {
+          await abrirEspacioPcIde(vinculo, false, reabrir);
+          if (reaperturaPcIde === reabrir) reaperturaPcIde = null;
+        }, 650);
+      }
+
+      function cancelarReaperturaPcIde() {
+        if (!reaperturaPcIde) return;
+        clearTimeout(reaperturaPcIde.reloj);
+        reaperturaPcIde.aviso.replaceChildren();
+        reaperturaPcIde = null;
+        aperturaEspacioPc++;
+      }
+
+      function guardarSesionesPendientesIde() {
+        for (const est of estadosIde.values()) if (est.relojSesion || est === ide) guardarSesionIde(est);
+      }
+
+      addEventListener("pagehide", guardarSesionesPendientesIde);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") guardarSesionesPendientesIde();
+      });
+
       // --- Motor DAP para carpetas del PC ---
       const esJavaPcIde = (est, ruta) => !!est?.pc && ext(ruta || "") === "java";
       const esNodePcIde = (est, ruta) => !!est?.pc && /^(js|mjs|cjs)$/.test(ext(ruta || ""));
@@ -9204,6 +9700,196 @@ json.dumps(_resultado)
         caja.append(pila, variables, observar);
       }
 
+      // ---- Markdown en un documento aislado, también dentro de Codestudio para Linux ----
+      const BIBLIOTECAS_MARKDOWN_IDE = [
+        ["https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js", "sha384-fGlgqlm/GUgiVEyV6lvBJbxjprBPT1g0VoE9o/FjCWntEwOQYGqANQdFeFlqbObP"],
+        ["https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js", "sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3"]
+      ];
+      const esMarkdownIde = ruta => /^(md|markdown)$/.test(ext(ruta || ""));
+      const datosImagenMarkdownIde = /^data:image\/(?:png|jpeg|gif|webp|x-icon|svg\+xml)(?:;[^,]*)?,/i;
+
+      function cerrarMarkdownIde() {
+        if (!ide?.markdown) return;
+        clearTimeout(ide.markdown.reloj);
+        ide.markdown = null;
+        mostrarArchivoIde(false);
+        (editorActivoLspIde() || ide.cm).focus();
+      }
+
+      function alternarMarkdownIde(modo) {
+        const derecha = ide.ladoActivo === "derecha" && !ide.externo;
+        const ruta = derecha ? ide.derecha : ide.activo;
+        const previa = ide.markdown;
+        if (previa?.modo === modo && previa.ruta === ruta) { cerrarMarkdownIde(); return; }
+        if (!esMarkdownIde(ruta) || !ide.archivos.some(a => a.ruta === ruta && !a.binario)) return;
+        if (ide.vista === "panel") ponerModoIde("normal");
+        if (modo === "lado" && derecha) {
+          ide.ladoActivo = "izquierda";
+          abrirArchivoIde(ruta);
+        }
+        clearTimeout(previa?.reloj);
+        ide.markdown = { ruta, modo, derecha: modo === "lugar" && derecha };
+        mostrarArchivoIde(false);
+        if (modo === "lugar") $("#ideCerrarMarkdown").focus();
+      }
+
+      function pintarBotonMarkdownIde() {
+        const boton = $("#ideAbrirMarkdown");
+        const ruta = ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : ide.activo;
+        boton.hidden = !esMarkdownIde(ruta) || !ide.archivos.some(a => a.ruta === ruta && !a.binario);
+        boton.setAttribute("aria-pressed", String(!$("#ideMarkdown").hidden));
+      }
+
+      function pintarMarkdownIde() {
+        const previa = ide.markdown, caja = $("#ideMarkdown");
+        const visible = !!previa && previa.ruta === (previa.derecha && !ide.externo ? ide.derecha : ide.activo);
+        caja.hidden = !visible;
+        pintarBotonMarkdownIde();
+        $("#ideVista").classList.toggle("oculto-markdown", visible && !previa.derecha && previa.modo === "lugar");
+        $("#ideEditor").classList.toggle("oculto-markdown", visible && !previa.derecha && previa.modo === "lugar");
+        $("#ideEditor2").classList.toggle("oculto-markdown", visible && (previa.derecha || previa.modo === "lado"));
+        if (!visible) return false;
+        caja.classList.toggle("markdown-derecha", previa.derecha || previa.modo === "lado");
+        if (caja.renderMarkdownIde !== previa) {
+          caja.renderMarkdownIde = previa;
+          $("#ideMarcoMarkdown").removeAttribute("srcdoc");
+          $("#ideMarcoMarkdown").hidden = true;
+          $("#ideEnlacesMarkdown").hidden = true;
+          $("#ideEstadoMarkdown").textContent = t("Carregando prévia…");
+        }
+        programarMarkdownIde();
+        return previa.modo === "lado" || previa.derecha;
+      }
+
+      function programarMarkdownIde() {
+        const est = ide, previa = est?.markdown, caja = $("#ideMarkdown");
+        if (!previa || !caja || caja.hidden) return;
+        clearTimeout(previa.reloj);
+        const turno = previa.turno = (previa.turno || 0) + 1;
+        previa.reloj = setTimeout(() => renderizarMarkdownIde(est, previa, caja, turno), 200);
+      }
+
+      async function imagenProyectoMarkdownIde(est, ruta, enlace) {
+        if (datosImagenMarkdownIde.test(enlace) || /^https:\/\//i.test(enlace)) return enlace;
+        if (/^(?:[\w+.-]+:|\/\/)/.test(enlace)) return "";
+        let relativa;
+        try { relativa = decodeURIComponent(enlace.split(/[?#]/, 1)[0]); } catch (_) { return ""; }
+        if (!relativa || relativa.includes("\\")) return "";
+        const partes = relativa.startsWith("/") ? [] : ruta.split("/").slice(0, -1);
+        for (const parte of relativa.split("/")) {
+          if (parte === "..") { if (!partes.length) return ""; partes.pop(); }
+          else if (parte && parte !== ".") partes.push(parte);
+        }
+        const archivo = est.archivos.find(a => a.ruta === partes.join("/"));
+        if (!archivo) return "";
+        const mime = ext(archivo.ruta) === "svg" ? "image/svg+xml" : archivo.mime;
+        if (!datosImagenMarkdownIde.test("data:" + mime + ",")) return "";
+        if (archivo.pendientePc) await leerArchivoPcIde(est, archivo);
+        if (archivo.pendientePc) return "";
+        if (!archivo.binario) return mime === "image/svg+xml"
+          ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(est.docs.get(archivo.ruta)?.getValue() ?? archivo.contenido) : "";
+        if (!archivo.medio) return "data:" + mime + ";base64," + archivo.contenido;
+        if (!/^[\w-]+$/.test(archivo.medio)) return "";
+        const respuesta = await fetch(urlMedio(archivo), { redirect: "error", mode: "same-origin" });
+        if (!respuesta.ok) return "";
+        const datos = await respuesta.blob();
+        return new Promise(resolver => {
+          const lector = new FileReader();
+          lector.onload = () => resolver(datosImagenMarkdownIde.test(lector.result) ? lector.result : "");
+          lector.onerror = () => resolver("");
+          lector.readAsDataURL(datos);
+        });
+      }
+
+      function documentoMarkdownIde(html, tema) {
+        const [fondo, texto, linea, codigo, enlace] = tema === "ide-claro" ? ["#ffffff", "#172331", "#ccd7e2", "#edf2f7", "#174c88"]
+          : tema === "ide-contraste" ? ["#000000", "#ffffff", "#a9b5c5", "#181818", "#8ce8ff"]
+          : ["#282a36", "#f8f8f2", "#565a70", "#343746", "#9edaff"];
+        return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'">
+          <meta name="referrer" content="no-referrer"><style>
+          html{background:${fondo};color:${texto};font:16px/1.6 system-ui,sans-serif}
+          body{max-width:72ch;margin:auto;padding:20px clamp(14px,4vw,36px) 36px;overflow-wrap:anywhere}
+          h1,h2,h3,h4{line-height:1.22;margin:1.25em 0 .45em}
+          h1,h2{border-bottom:1px solid ${linea};padding-bottom:.25em}body>:first-child{margin-top:0}
+          a{color:${enlace}}img{max-width:100%;height:auto}hr{border:0;border-top:1px solid ${linea}}
+          pre,code{font: .9em/1.55 ui-monospace,monospace;background:${codigo}}
+          code{padding:.1em .3em}pre{padding:12px;overflow:auto}pre code{padding:0;font:inherit}
+          blockquote{margin-inline:0;padding-inline:14px;border-inline-start:3px solid ${linea}}
+          table{border-collapse:collapse}th,td{border:1px solid ${linea};padding:4px 8px}
+          </style><body>${html}</body>`;
+      }
+
+      async function renderizarMarkdownIde(est, previa, caja, turno) {
+        const vigente = () => ide === est && est.markdown === previa && caja.isConnected && !caja.hidden && previa.turno === turno;
+        const estado = $("#ideEstadoMarkdown"), marco = $("#ideMarcoMarkdown");
+        const archivo = est.archivos.find(a => a.ruta === previa.ruta);
+        if (!vigente() || !archivo || archivo.binario) return;
+        if (archivo.pendientePc) {
+          if (archivo.tamano > LIMITE_TEXTO_PC) estado.textContent = t("Este arquivo de texto passa de 2 MB.");
+          else if (archivo.errorPc) estado.textContent = archivo.errorPc;
+          return;
+        }
+        try {
+          await Promise.all(BIBLIOTECAS_MARKDOWN_IDE.map(cargarScript));
+          if (!vigente()) return;
+          const texto = est.docs.get(previa.ruta)?.getValue() ?? archivo.contenido;
+          const plantilla = document.createElement("template");
+          plantilla.content.append(DOMPurify.sanitize(marked.parse(texto), {
+            RETURN_DOM_FRAGMENT: true, USE_PROFILES: { html: true }, ALLOW_DATA_ATTR: false,
+            FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "style", "link", "meta", "base", "input", "video", "audio", "source", "textarea", "template"],
+            FORBID_ATTR: ["style", "srcset", "ping", "autofocus", "target", "rel"]
+          }));
+          const imagenes = [...plantilla.content.querySelectorAll("img")], fuentes = new Map();
+          await Promise.all(imagenes.map(async imagen => {
+            const src = imagen.getAttribute("src");
+            imagen.removeAttribute("src");
+            if (!src) return;
+            if (!fuentes.has(src)) fuentes.set(src, imagenProyectoMarkdownIde(est, previa.ruta, src).catch(() => ""));
+            const datos = await fuentes.get(src);
+            if (datos) imagen.setAttribute("src", datos);
+          }));
+          if (!vigente()) return;
+          const enlaces = $("#ideEnlacesMarkdown"), lista = $("#ideListaEnlacesMarkdown");
+          const destinos = new Map();
+          for (const enlace of plantilla.content.querySelectorAll("a[href]")) {
+            const href = enlace.getAttribute("href");
+            if (!/^https?:\/\//i.test(href)) { enlace.removeAttribute("href"); continue; }
+            let url;
+            try { url = new URL(href); } catch (_) { enlace.removeAttribute("href"); continue; }
+            if (!["http:", "https:"].includes(url.protocol)) { enlace.removeAttribute("href"); continue; }
+            enlace.setAttribute("target", "_blank");
+            enlace.setAttribute("rel", "noopener");
+            destinos.set(url.href, enlace.textContent.trim() || url.href);
+          }
+          // El sandbox vacío bloquea las ventanas nuevas. Los enlaces navegables son nodos creados aquí.
+          lista.replaceChildren();
+          for (const [url, nombre] of destinos) {
+            const enlace = textoFaseIde("a", nombre);
+            enlace.href = url; enlace.target = "_blank"; enlace.rel = "noopener noreferrer";
+            lista.append(enlace);
+          }
+          enlaces.hidden = !destinos.size;
+          marco.hidden = false;
+          const columnas = Math.max(12, Math.min(72, Math.floor(($("#ideDesplazarMarkdown").clientWidth - 36) / 8)));
+          const bloques = plantilla.content.querySelectorAll("p, li, h1, h2, h3, h4, blockquote, tr, hr").length;
+          const codigo = [...plantilla.content.querySelectorAll("pre")].reduce((n, pre) => n + pre.textContent.split("\n").length, 0);
+          const alto = 64 + bloques * 34 + codigo * 23 + Math.ceil(plantilla.content.textContent.length / columnas) * 12 + imagenes.length * 270;
+          marco.style.height = Math.min(1_000_000, alto) + "px";
+          marco.srcdoc = documentoMarkdownIde(plantilla.innerHTML, preferenciasIde().tema);
+          estado.textContent = "";
+          sincronizarMarkdownIde();
+        } catch (_) {
+          if (vigente()) estado.textContent = t("Não foi possível carregar a prévia Markdown.");
+        }
+      }
+
+      function sincronizarMarkdownIde() {
+        const previa = ide?.markdown, panel = $("#ideDesplazarMarkdown");
+        if (!previa || previa.modo !== "lado" || !panel || $("#ideMarkdown").hidden) return;
+        const { top, height, clientHeight } = ide.cm.getScrollInfo();
+        panel.scrollTop = (height > clientHeight ? top / (height - clientHeight) : 0) * (panel.scrollHeight - panel.clientHeight);
+      }
+
       function abrirPaletaIde() {
         const dialogo = dialogoFaseIde(t("Paleta de comandos"));
         const campo = document.createElement("input"), lista = document.createElement("div");
@@ -9215,26 +9901,19 @@ json.dumps(_resultado)
         lista.id = "ideComandos"; lista.className = "ide-fase-lista";
         lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", t("Paleta de comandos"));
         const pulsar = id => () => $(id)?.click();
+        const cambios = leerAjusteIde(CLAVE_ATAJOS_IDE, {});
         const comandos = [
-          [t("Executar"), "F5 / Ctrl+Enter", () => ejecutarIde()],
-          [t("Depurar: iniciar"), "Ctrl+F5", () => iniciarDepuracionIde()],
+          ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
+            .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
           [t("Depuração"), "", () => mostrarPanelIde("depuracion")],
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
             .map(([orden, texto, tecla]) => [texto, tecla, () => mandarOrdenDepuracionIde(sesionDepuracionIde, orden)]) : []),
-          [t("Salvar"), "Ctrl+S", guardarIde],
-          [t("Formatar"), "Shift+Alt+F", () => formatearIde()],
-          [t("Correção rápida…"), "Ctrl+.", () => editorActivoLspIde()?.accionesLspIde(true)],
-          ...MODOS_IDE.map(([modo, nombre]) => [t(nombre), { editor: "Ctrl+J", panel: "Ctrl+Shift+J" }[modo], () => ponerModoIde(modo)]),
           [t("Tela cheia"), ide.pantallaCompleta ? "Esc" : "", () => alternarPantallaIde()],
-          [t("Dividir o editor"), "Ctrl+\\", () => alternarDivisionIde()],
           [t("Novo arquivo"), "", pulsar("#ideNuevo")],
           [t("Nova pasta"), "", pulsar("#ideNuevaCarpeta")],
           [t("Abrir arquivos"), "", pulsar("#ideSubir")],
           [t("Abrir pasta"), "", pulsar("#ideSubirCarpeta")],
           [t("Baixar projeto (.zip)"), "", pulsar("#ideZip")],
-          [t("Problemas"), "Ctrl+Shift+M", () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
-          [t("■ Parar"), "Shift+F5", detenerEjecucionIde],
-          [t("Buscar no projeto"), "Ctrl+Shift+F", enfocarFiltroIde],
           [t("Histórico do arquivo"), "", abrirHistorialIde],
           ...(ide.pc ? [[t("Git: mostrar autor de cada linha"), "", alternarAutoriaGitIde]] : []),
           [t("Snippets"), "", gestionarFragmentosIde],
@@ -9243,9 +9922,6 @@ json.dumps(_resultado)
           ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")], [t("Abrir pasta do PC…"), "", abrirCarpetasPcIde], [t("Executar no PC"), "", ejecutarArchivoPcIde]] : []),
           [t("Testes: rodar todos"), "", () => probarProyectoIde()],
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
-          [t("Ir para definição"), "F12", () => buscarSimboloIde("definicion")],
-          [t("Referências do símbolo"), "Shift+F12", () => buscarSimboloIde("referencias")],
-          [t("Renomear símbolo"), "F2", () => buscarSimboloIde("renombrar")],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
           [t("Nova requisição"), "", abrirClienteHttpIde],
           ...(puenteDisponibleIde() ? [[t("MySQL: conectar…"), "", abrirMysqlIde],
@@ -9301,6 +9977,7 @@ json.dumps(_resultado)
           indice = Math.max(0, filtrados.indexOf(seleccionado));
           marcar(false);
         });
+        dialogo.addEventListener("keydown", evento => atenderAtajoIde(evento, dialogo), true);
         dialogo.append(campo, lista); campo.oninput(); dialogo.showModal(); campo.focus();
       }
 
@@ -9356,7 +10033,7 @@ json.dumps(_resultado)
         if (cm === ide.cm && fantasma.texto) return aceptarFantasma(cm);
         if (avanzarFragmentoIde(cm) || expandirPrefijoIde(cm)) return;
         if (cm.somethingSelected()) cm.indentSelection("add");
-        else cm.replaceSelection("    ", "end");
+        else cm.replaceSelections(cm.listSelections().map(() => cm.getOption("indentWithTabs") ? "\t" : " ".repeat(cm.getOption("indentUnit"))), "end");
       }
       function limpiarFragmentoIde(cm) {
         const sesion = cm.fragmentoIde;
@@ -9943,6 +10620,7 @@ json.dumps(_resultado)
         window.codestudioNativo.obtenerToken().then(token => {
           if (!token) return;
           try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
+          reabrirUltimoPcIde();
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
           if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
           ajustarDocumentosLspIde();
@@ -11204,6 +11882,7 @@ json.dumps(_resultado)
       const bajoRutaPc = (ruta, raiz) => ruta === raiz || ruta.startsWith(raiz + "/");
 
       function abrirCarpetasPcIde() {
+        cancelarReaperturaPcIde();
         if (!tokenPuenteIde()) { abrirPuenteIde(); return; }
         const dialogo = dialogoFaseIde(t("Abrir pasta do PC…"));
         const lista = textoFaseIde("div", ""), aviso = textoFaseIde("p", t("Carregando…"));
@@ -11227,7 +11906,9 @@ json.dumps(_resultado)
         }).catch(error => { aviso.textContent = mensajePuenteIde(error); });
       }
 
-      async function abrirEspacioPcIde(vinculo, forzar = false) {
+      async function abrirEspacioPcIde(vinculo, forzar = false, reapertura = null) {
+        intentoReaperturaPcIde = true;
+        if (!reapertura) cancelarReaperturaPcIde();
         const anterior = espacioLocal;
         if (!forzar && anterior?.est?.sucios.size) {
           confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: anterior.e.titulo }),
@@ -11237,21 +11918,21 @@ json.dumps(_resultado)
         const turno = ++aperturaEspacioPc;
         try {
           const arbol = await arbolPcIde(vinculo.id);
-          if (turno !== aperturaEspacioPc || anterior !== espacioLocal) return;
+          if (turno !== aperturaEspacioPc || anterior !== espacioLocal || (reapertura && reaperturaPcIde !== reapertura)) return;
           const archivos = arbol.archivos.filter(a => rutaValida(a.ruta)).map(prepararArchivoPcIde);
           const e = { id: "pc:" + vinculo.id, titulo: vinculo.nombre, local: true, pc: vinculo, archivos,
             archivo_principal: archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
+          if (anterior?.est) guardarSesionIde(anterior.est);
           if (anterior?.e.pc) liberarEspacioPcIde(anterior.est);
           estadosIde.delete(e.id);
-          espacioLocal = { e, primeraVez: true };
+          espacioLocal = { e, primeraVez: true, carpetasPc: new Set(arbol.carpetas.filter(rutaValida)), omitidos: arbol.omitidos };
           guardarAjusteIde(CLAVE_ESPACIO_PC, vinculo);
           cambiarVista("editor");
-          ide.pc.carpetas = new Set(arbol.carpetas.filter(rutaValida));
-          ide.pc.omitidos = arbol.omitidos;
-          ide.cerradas = new Set(carpetasIde(ide));
-          pintarArbolIde();
           cargarTextosPcIde(ide);
-        } catch (error) { estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error)); }
+        } catch (error) {
+          if (turno !== aperturaEspacioPc) return;
+          estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
+        }
       }
 
       function prepararArchivoPcIde(a) {
@@ -12725,8 +13406,8 @@ json.dumps(_resultado)
         if ($("#ideFranjaArchivo")) $("#ideFranjaArchivo").textContent = ide.activo || "";
         aplicarAnchoLateralIde();
         ajustarPreviaFaseIde();
-        if (ide.cm) ide.cm.refresh();
-        if (ide.cm2) ide.cm2.refresh();
+        if (ide.cm) { ide.cm.refresh(); restaurarPosicionIde(ide.cm, ide.posiciones); }
+        if (ide.cm2) { ide.cm2.refresh(); restaurarPosicionIde(ide.cm2, ide.posicionesDerecha); }
       }
       // Esc: primero deja de maximizar, después sale de pantalla completa; devuelve si hizo algo
       function salirVistaIde() {
@@ -12749,6 +13430,7 @@ json.dumps(_resultado)
         if (!ide || !$("#ide")) return;
         const antes = ide.vista || "normal"; if (antes === modo) return;
         ide.vista = modo;
+        programarSesionIde();
         // transición corta: la parte que aparece entra con un desliz; las alturas cambian suave (sin animar al arrastrar el divisor)
         const raiz = $("#ide"), mover = !matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (mover) {
@@ -12777,8 +13459,6 @@ json.dumps(_resultado)
       function conectarVistasIde() {
         if (!ide.altoEditor) { try { ide.altoEditor = Number(localStorage.getItem("ideAltoEditor")) || 0; } catch (_) {} }
         $("#idePantalla").onclick = () => alternarPantallaIde();
-        ide.vista = "normal";   // al abrir siempre se ven los dos (código y ejecución)
-        try { Object.keys(localStorage).filter(k => k.startsWith("ideModo:")).forEach(k => localStorage.removeItem(k)); } catch (_) {}   // restos de la versión que lo recordaba
         document.querySelectorAll("#ide [data-modo-ide]").forEach(b => b.onclick = () => ponerModoIde(b.dataset.modoIde));
         $("#ideFranjaVolver").onclick = () => ponerModoIde("normal");
         // con solo el código, la barra del terminal queda como franja: un clic en ella vuelve a mostrar los dos
@@ -14141,7 +14821,10 @@ json.dumps(_resultado)
         try { await pedidoInstalar.userChoice; } catch (_) {}
         pedidoInstalar = null;
       };
-      if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
+      if (!volverAlLugar(false)) {
+        if (window.codestudioNativo && !lugarGuardado().vista && location.hash !== "#admin" && leerAjusteIde(CLAVE_ESPACIO_PC, null)?.id) cambiarVista("editor");
+        else { mostrarInicio(); mostrarCodiFlotante("inicio"); }
+      }
       // ---- Administración: solo el dueño del sitio (usuario y contraseña propios, comprobados en el servidor) ----
       // Prepara la publicación de LinkedIn de un proyecto: texto (con IA o a mano), vídeo de la pantalla y enlace; luego abre LinkedIn.
       const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: (() => { try { return JSON.parse(sessionStorage.getItem("adminSel") || "null"); } catch (_) { return null; } })(), ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
