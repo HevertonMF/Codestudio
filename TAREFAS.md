@@ -4,7 +4,6 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
-- [x] Editor, fase 1 da IDE de trabalho — GPT implementou paleta, snippets, histórico local com diff, prévia responsiva e perfis. Sintaxe e testes isolados de diff, snippets e Python passaram. Revisão e teste no navegador com Claude pendentes.
 
 ## A fazer
 - [ ] Publicar no LinkedIn pela API oficial (vídeo + texto automáticos): app do usuário no LinkedIn com "Share on LinkedIn", OAuth (token ~60 dias, chaves como segredos na Cloudflare), envio do vídeo em partes e criação do post; o usuário revisa e clica em Publicar — Claude — pedido em 01/12/2026, fazer quando o usuário pedir
@@ -18,6 +17,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] Editor, fase 1 da IDE de trabalho — GPT implementou paleta, snippets, histórico local com diff, prévia responsiva e perfis. Sintaxe e testes isolados de diff, snippets e Python passaram. Revisão e teste no navegador com Claude pendentes. Claude revisou, corrigiu a escala da prévia de celular, testou no navegador e publicou em 07/12/2026 (commit a1e29e5).
 - [x] Painel editorial do admin — GPT adaptou a composição Glassy à paleta do site e adicionou indicadores reais, busca rápida, tarefas e agenda local por projeto; testes isolados aprovados.
 - [x] Visual da página de administração — GPT aplicou painéis translúcidos, navegação por etapas e layout responsivo com a paleta do site; renderização dos estados e navegação verificadas em teste isolado.
 - [x] Aplicar o protótipo refinado ao app web — GPT implementou (menu com ícones de linha, barra superior com tema, Início do protótipo com o mini-desafio, demais telas no mesmo estilo, 24 traduções); Claude revisou o código, devolveu os ícones por tipo nas abas do editor, protegeu o título da seção e testou no navegador (todas as telas, mini-desafio, editor, celular sem rolagem lateral, sem erros no console)
