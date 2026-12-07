@@ -35,6 +35,7 @@ function comandoLsp(lenguaje, raiz) {
 function lenguajesDisponibles() {
   const r = {};
   for (const l of ["python", "javascript", "typescript", "html", "css", "json", "java"]) { const c = comandoLsp(l, "/"); r[l] = !!c && existe(c[0]); }
+  r.depurarNode = fs.existsSync(JS_DEBUG);
   return r;
 }
 
@@ -102,6 +103,23 @@ function conectarDap(puerto) {
     setTimeout(() => { if (!depuraciones.has(id)) { sock.destroy(); mal(error("dap", 504)); } }, 10_000);
   });
 }
+// Node: el depurador de JavaScript del VS Code (js-debug) como servidor DAP en un puerto propio, en la carpeta del proyecto.
+// El editor se conecta con /pc/dap/conectar; js-debug pide después una sesión «hija» (startDebugging) que el editor abre igual.
+const JS_DEBUG = path.join(os.homedir(), ".local/share/codestudio-lsp/js-debug/src/dapDebugServer.js");
+const servidoresNode = new Map();
+function iniciarServidorNode(raiz) {
+  if (!fs.existsSync(JS_DEBUG)) throw error("lenguaje", 404);
+  for (const [k, v] of servidoresNode) if (Date.now() - v.inicio > 2 * 3600_000) { v.hijo.kill(); servidoresNode.delete(k); }
+  if (servidoresNode.size >= 3) { const [k, v] = servidoresNode.entries().next().value; v.hijo.kill(); servidoresNode.delete(k); }
+  const hijo = spawn(process.execPath, [JS_DEBUG, "0", "127.0.0.1"], { cwd: raiz, env: { ...process.env, PATH: PATH_COMPLETO, ELECTRON_RUN_AS_NODE: "1" } });
+  return new Promise((ok, mal) => {
+    const reloj = setTimeout(() => { hijo.kill(); mal(error("dap", 504)); }, 15_000);
+    hijo.stdout.on("data", d => { const m = /127\.0\.0\.1:(\d+)/.exec(String(d)); if (m) { clearTimeout(reloj); servidoresNode.set(m[1], { hijo, inicio: Date.now() }); ok({ puerto: Number(m[1]) }); } });
+    hijo.on("exit", () => { for (const [k, v] of servidoresNode) if (v.hijo === hijo) servidoresNode.delete(k); });
+    hijo.on("error", e => { clearTimeout(reloj); mal(error("dap", 502, e.message)); });
+  });
+}
+function cerrarServidorNode(puerto) { const v = servidoresNode.get(String(puerto)); if (v) { v.hijo.kill(); servidoresNode.delete(String(puerto)); } return { ok: true }; }
 function enviarDap(id, mensaje) {
   const d = depuraciones.get(String(id || "")); if (!d || d.fin) throw error("sesion", 404);
   const texto = JSON.stringify(mensaje); d.sock.write(`Content-Length: ${Buffer.byteLength(texto, "utf8")}\r\n\r\n${texto}`);
@@ -168,6 +186,8 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/lsp/abrir": return responder(200, abrirLsp(fs.realpathSync(carpetaDe(c.proyecto)), c.lenguaje)), true;
     case "/pc/lsp/enviar": return responder(200, enviarLsp(c.id, c.mensaje)), true;
     case "/pc/lsp/cerrar": { const s = sesiones.get(String(c.id || "")); if (s && !s.fin) s.hijo.kill("SIGTERM"); return responder(200, { ok: true }), true; }
+    case "/pc/dap/node": return responder(200, await iniciarServidorNode(fs.realpathSync(carpetaDe(c.proyecto)))), true;
+    case "/pc/dap/node/cerrar": return responder(200, cerrarServidorNode(c.puerto)), true;
     case "/pc/dap/conectar": return responder(200, await conectarDap(c.puerto)), true;
     case "/pc/dap/enviar": return responder(200, enviarDap(c.id, c.mensaje)), true;
     case "/pc/dap/cerrar": { const d = depuraciones.get(String(c.id || "")); if (d && !d.fin) d.sock.end(); return responder(200, { ok: true }), true; }

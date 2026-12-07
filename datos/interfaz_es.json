@@ -1300,5 +1300,12 @@
  "Pausar": "Pausar",
  "Preparando o Java…": "Preparando Java…",
  "Salve as alterações antes de depurar Java.": "Guarda los cambios antes de depurar Java.",
- "Salve o arquivo para ver a autoria das linhas.": "Guarda el archivo para ver quién cambió cada línea."
+ "Salve o arquivo para ver a autoria das linhas.": "Guarda el archivo para ver quién cambió cada línea.",
+ "Preparando o Node…": "Preparando Node…",
+ "Salve as alterações antes de depurar Node.": "Guarda los cambios antes de depurar Node.",
+ "O depurador Node não está disponível no ajudante do PC.": "El depurador de Node no está disponible en el asistente del PC.",
+ "A conexão com o depurador Node foi interrompida.": "Se interrumpió la conexión con el depurador de Node.",
+ "O depurador Node não ficou pronto a tempo.": "El depurador de Node no se preparó a tiempo.",
+ "O depurador Node recusou a operação.": "El depurador de Node rechazó la operación.",
+ "Expressão JavaScript": "Expresión JavaScript"
 }

@@ -5595,7 +5595,7 @@ json.dumps(_resultado)
         png: "imagen", jpg: "imagen", jpeg: "imagen", gif: "imagen", webp: "imagen", svg: "imagen", ico: "imagen",
         mp4: "video", webm: "video", ogv: "video", mov: "video", mp3: "audio", wav: "audio", ogg: "audio", m4a: "audio", aac: "audio", md: "texto", txt: "texto" };
       const iconoArchivo = r => ico(ICONO_FAMILIA[ext(r)] || "archivo", "icono-archivo icono-" + (ICONO_FAMILIA[ext(r)] || "archivo"));
-      const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", json: "json", csv: "csv", md: "markdown", txt: "texto", xml: "xml", svg: "svg" };
+      const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", mjs: "javascript", cjs: "javascript", json: "json", csv: "csv", md: "markdown", txt: "texto", xml: "xml", svg: "svg" };
       const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
         mp4: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac" };
       const MIME_IMAGEN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);   // solo imágenes de mapa de bits
@@ -5949,7 +5949,7 @@ json.dumps(_resultado)
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
           d.on("change", () => { if (est.pc?.recargando) return; if (ide === est) programarBorradorIde(); if (!est.sucios.has(ruta)) { est.sucios.add(ruta); if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); } } });
           est.docs.set(ruta, d);
-          if (a && (PYTHON_IDE(a) || esJavaPcIde(est, ruta)) && !a.pendientePc) cargarPuntosIde(est, ruta, d);
+          if (a && (PYTHON_IDE(a) || esDapPcIde(est, ruta)) && !a.pendientePc) cargarPuntosIde(est, ruta, d);
           if (est.pc) d.on("change", () => actualizarDecoracionesGitIde(est, ruta, d));
         }
         return est.docs.get(ruta);
@@ -6775,7 +6775,7 @@ json.dumps(_resultado)
       }
       async function descargarZipIde() {
         const est = ide;
-        if (est.pc) await cargarTextosPcIde(est);
+        if (est.pc) { await cargarTextosPcIde(est); await cargarBinariosPcIde(est); }
         if (ide !== est) return;
         sincronizarDocs();
         try {
@@ -6804,14 +6804,14 @@ json.dumps(_resultado)
       }
 
       async function ejecutarIde(rutaPedida, depuracion = null) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
-        if (proyectoEnPruebasIde || sesionDepuracionIde?.java || (sesionDepuracionIde?.llamada && !servidorIde)) return;
+        if (proyectoEnPruebasIde || sesionDepuracionIde?.dap || (sesionDepuracionIde?.llamada && !servidorIde)) return;
         if (ide && ide.panel !== "terminal") mostrarPanelIde("terminal");
         if (ide && ide.vista === "editor") ponerModoIde("normal");   // para ver el resultado
         const est = ide, perfil = perfilActivoIde(est);
         const rutaEjecutar = perfil?.ruta || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
         if (est.pc) {
-          await cargarTextosPcIde(est);
+          await cargarTextosPcIde(est); await cargarBinariosPcIde(est);
           if (!espacioPcVisible(est) || est.ejecutando) return;
           if (est.archivos.find(a => a.ruta === rutaEjecutar)?.pendientePc) {
             estadoIde(t("Não foi possível carregar o arquivo para executar no navegador.")); return;
@@ -8417,9 +8417,11 @@ json.dumps(_resultado)
         (document.fullscreenElement || $("#ide") || document.body).append(dialogo);
         return dialogo;
       }
-      // --- Motor DAP de Java para carpetas del PC ---
+      // --- Motor DAP para carpetas del PC ---
       const esJavaPcIde = (est, ruta) => !!est?.pc && ext(ruta || "") === "java";
-      const normalizarRutaJavaIde = ruta => {
+      const esNodePcIde = (est, ruta) => !!est?.pc && /^(js|mjs|cjs)$/.test(ext(ruta || ""));
+      const esDapPcIde = (est, ruta) => esJavaPcIde(est, ruta) || esNodePcIde(est, ruta);
+      const normalizarRutaDapIde = ruta => {
         if (ruta.startsWith("file://")) ruta = decodeURIComponent(ruta.slice(7));
         ruta = ruta.replaceAll("\\", "/").replace(/^\/(?=[A-Za-z]:\/)/, "");
         return /^[A-Za-z]:\//.test(ruta) ? ruta[0].toLowerCase() + ruta.slice(1) : ruta;
@@ -8451,15 +8453,21 @@ json.dumps(_resultado)
         });
       }
 
+      function cerrarCanalDapIde(canal) {
+        canal.cerrada = true;
+        canal.flujo?.close();
+        for (const acabar of canal.peticiones.values()) acabar(new Error("sesion"));
+        if (canal.id) return solicitarPuenteIde("/dap/cerrar", {
+          token: canal.token, datos: { id: canal.id }
+        }).catch(() => {});
+      }
+
       function cerrarJavaIde(sesion, desconectar = false, error = null) {
         if (sesion.cerrada || sesion.cerrando) return;
         sesion.cerrando = true;
         sesion.cancelarClase?.();
         const cerrar = () => {
-          sesion.cerrada = true;
-          sesion.flujo?.close();
-          for (const acabar of sesion.peticiones.values()) acabar(new Error("sesion"));
-          if (sesion.id) solicitarPuenteIde("/dap/cerrar", { token: sesion.token, datos: { id: sesion.id } }).catch(() => {});
+          void cerrarCanalDapIde(sesion);
           finalizarDepuracionIde(sesion);
           if (error) {
             const mensaje = error.message || t("Não foi possível iniciar a depuração Java.");
@@ -8490,36 +8498,39 @@ json.dumps(_resultado)
         });
       }
 
-      function rutaPuntoJavaIde(sesion, ruta) {
+      function rutaAbsolutaDapIde(sesion, ruta) {
         return sesion.carpeta.replace(/\/$/, "") + "/" + ruta;
       }
 
-      function enviarPuntosJavaIde(sesion, ruta) {
-        const { est } = sesion;
+      function lineasArchivoDapIde(est, ruta) {
         const doc = est.docs.get(ruta);
-        const lineas = doc?.puntosIde ? lineasPuntosIde(doc)
+        return doc?.puntosIde ? lineasPuntosIde(doc)
           : comoLista(leerAjusteIde(clavePuntosIde(est, ruta), []));
+      }
+
+      function enviarPuntosDapIde(sesion, ruta) {
+        const lineas = lineasArchivoDapIde(sesion.est, ruta);
         return pedirDapIde(sesion, "setBreakpoints", {
-          source: { path: rutaPuntoJavaIde(sesion, ruta) },
+          source: { path: rutaAbsolutaDapIde(sesion, ruta) },
           breakpoints: lineas.filter(line => Number.isInteger(line) && line > 0).map(line => ({ line }))
         });
       }
 
-      function actualizarPuntosJavaIde(est, ruta) {
+      function actualizarPuntosDapIde(est, ruta) {
         const sesion = sesionDepuracionIde;
-        if (sesion?.est !== est || !sesion.java || sesion.cerrando || !esJavaPcIde(est, ruta)) return;
+        if (sesion?.est !== est || !sesion.dap || sesion.cerrando || !(sesion.dap === "node" ? esNodePcIde(est, ruta) : esJavaPcIde(est, ruta))) return;
         sesion.puntosPendientes.add(ruta);
         if (!sesion.configurada) return;
         sesion.enviosPuntos = sesion.enviosPuntos.then(async () => {
           if (sesion.cerrando || !sesion.puntosPendientes.delete(ruta)) return;
-          await enviarPuntosJavaIde(sesion, ruta);
+          await enviarPuntosDapIde(sesion, ruta);
         }).catch(error => {
           if (!sesion.cerrando) terminalEscribir(est, error.message + "\n", "ide-terminal-info");
         });
       }
 
       async function iniciarJavaIde(est, ruta, perfil) {
-        const sesion = { est, java: true, token: tokenPuenteIde(), secuencia: 0, peticiones: new Map(),
+        const sesion = { est, dap: "java", token: tokenPuenteIde(), secuencia: 0, peticiones: new Map(),
           puntosPendientes: new Set(), enviosPuntos: Promise.resolve(), expresion: "", preparacion: t("Preparando o Java…") };
         sesionDepuracionIde = sesion;
         pintarBarraDepuracionIde();
@@ -8540,12 +8551,12 @@ json.dumps(_resultado)
           const [lsp, documento] = datos;
           cambiarDocumentoLspIde(lsp, documento);
           const ejecutar = (command, argumentos) => pedirLspIde(lsp, "workspace/executeCommand", { command, arguments: argumentos }, 60000);
-          sesion.carpeta = normalizarRutaJavaIde(lsp.raiz);
+          sesion.carpeta = normalizarRutaDapIde(lsp.raiz);
           const puerto = await ejecutar("vscode.java.startDebugSession", []);
           if (!vigente()) return;
           const clases = comoLista(await ejecutar("vscode.java.resolveMainClass", [lsp.raiz]));
           if (!vigente()) return;
-          const candidatas = clases.filter(clase => normalizarRutaJavaIde(clase.filePath || "") === rutaPuntoJavaIde(sesion, ruta));
+          const candidatas = clases.filter(clase => normalizarRutaDapIde(clase.filePath || "") === rutaAbsolutaDapIde(sesion, ruta));
           const opciones = candidatas.length ? candidatas : clases;
           if (!opciones.length) throw new Error(t("Nenhuma classe Java com método main foi encontrada."));
           const clase = opciones.length === 1 ? opciones[0] : await elegirClaseJavaIde(sesion, opciones);
@@ -8554,22 +8565,15 @@ json.dumps(_resultado)
           const { mainClass, projectName } = clase;
           const [modulePaths, classPaths] = await ejecutar("vscode.java.resolveClasspath", [mainClass, projectName]);
           if (!vigente()) return;
-          const { id } = await solicitarPuenteIde("/dap/conectar", { token: sesion.token, datos: { puerto } });
-          if (!vigente()) {
-            await solicitarPuenteIde("/dap/cerrar", { token: sesion.token, datos: { id } });
-            return;
-          }
-          sesion.id = id;
-          const flujo = sesion.flujo = new EventSource(AYUDANTE + "/pc/dap/salida?" + new URLSearchParams({ id, token: sesion.token }));
-          flujo.onmessage = ({ data }) => recibirDapIde(sesion, data);
-          flujo.onerror = () => cerrarJavaIde(sesion, false, new Error(t("A conexão com o depurador Java foi interrompida.")));
+          if (!await conectarCanalDapIde(sesion, puerto, vigente, () =>
+            cerrarJavaIde(sesion, false, new Error(t("A conexão com o depurador Java foi interrompida."))))) return;
           await pedirDapIde(sesion, "initialize", {
             adapterID: "java", linesStartAt1: true, columnsStartAt1: true, pathFormat: "path", supportsVariableType: true
           });
           if (!vigente()) return;
           mostrarPanelIde("terminal");
           const texto = est.docs.get(ruta)?.getValue() || "";
-          const archivoPrincipal = est.archivos.find(a => rutaPuntoJavaIde(sesion, a.ruta) === normalizarRutaJavaIde(clase.filePath || ""));
+          const archivoPrincipal = est.archivos.find(a => rutaAbsolutaDapIde(sesion, a.ruta) === normalizarRutaDapIde(clase.filePath || ""));
           if (archivoPrincipal?.pendientePc && !archivoPrincipal.binario) await leerArchivoPcIde(est, archivoPrincipal);
           if (!vigente()) return;
           const textoPrincipal = est.docs.get(archivoPrincipal?.ruta)?.getValue() ?? archivoPrincipal?.contenido ?? "";
@@ -8584,14 +8588,14 @@ json.dumps(_resultado)
           for (const archivo of est.archivos.filter(a => esJavaPcIde(est, a.ruta))) {
             if (!vigente()) return;
             sesion.puntosPendientes.delete(archivo.ruta);
-            await enviarPuntosJavaIde(sesion, archivo.ruta);
+            await enviarPuntosDapIde(sesion, archivo.ruta);
           }
           if (!vigente()) return;
           await pedirDapIde(sesion, "configurationDone");
           if (!vigente()) return;
           sesion.configurada = true;
           sesion.preparacion = "";
-          for (const pendiente of sesion.puntosPendientes) actualizarPuntosJavaIde(est, pendiente);
+          for (const pendiente of sesion.puntosPendientes) actualizarPuntosDapIde(est, pendiente);
           pintarBarraDepuracionIde();
           if (!sesion.pausa) estadoIde(sesion.aviso || t("Executando…"));
         } catch (error) {
@@ -8601,30 +8605,168 @@ json.dumps(_resultado)
         }
       }
 
-      function recibirDapIde(sesion, datos) {
-        if (sesion.cerrada) return;
+      async function conectarCanalDapIde(canal, puerto, vigente, alFallar) {
+        const { id } = await solicitarPuenteIde("/dap/conectar", { token: canal.token, datos: { puerto } });
+        canal.id = id;
+        if (!vigente()) {
+          await cerrarCanalDapIde(canal);
+          return false;
+        }
+        const flujo = canal.flujo = flujoPcIde("/dap/salida", { id }, canal.token);
+        flujo.onmessage = ({ data }) => recibirDapIde(canal, data);
+        flujo.onerror = alFallar;
+        return true;
+      }
+
+      const inicializarNodeIde = canal => pedirDapIde(canal, "initialize", {
+        adapterID: "pwa-node", linesStartAt1: true, columnsStartAt1: true, pathFormat: "path",
+        supportsStartDebuggingRequest: true, supportsVariableType: true
+      });
+
+      async function iniciarNodeIde(est, ruta, perfil) {
+        const token = tokenPuenteIde(), vinculo = vinculoPuenteIde(est);
+        const sesion = { est, dap: "node", token, secuencia: 0, peticiones: new Map(),
+          puntosPendientes: new Set(), enviosPuntos: Promise.resolve(), expresion: "", preparacion: t("Preparando o Node…") };
+        const padre = sesion.padre = { est, token, secuencia: 0, peticiones: new Map(), propietaria: sesion };
+        sesionDepuracionIde = sesion;
+        pintarBarraDepuracionIde();
+        estadoIde(sesion.preparacion);
+        const vigente = () => sesionDepuracionIde === sesion && !sesion.cerrando && ide === est;
+        const fallar = error => {
+          if (!sesion.cerrando) void cerrarNodeIde(sesion, error);
+        };
+        const alPerderConexion = () => fallar(new Error(t("A conexão com o depurador Node foi interrompida.")));
+        try {
+          if (est.sucios.size) await guardarEspacioPcIde(est);
+          if (!vigente()) return;
+          if (est.sucios.size) throw new Error(t("Salve as alterações antes de depurar Node."));
+          const disponibles = await solicitarPuenteIde("/lsp/lenguajes", { token });
+          if (!vigente()) return;
+          if (!disponibles.lenguajes?.depurarNode) throw new Error(t("O depurador Node não está disponível no ajudante do PC."));
+          sesion.carpeta = normalizarRutaDapIde(vinculo.ruta);
+          const programa = rutaAbsolutaDapIde(sesion, ruta);
+          const { puerto } = await solicitarPuenteIde("/dap/node", { token, datos: { proyecto: vinculo.id }, espera: 20000 });
+          if (!vigente()) {
+            await solicitarPuenteIde("/dap/node/cerrar", { token, datos: { puerto } });
+            return;
+          }
+          sesion.puerto = puerto;
+          padre.alInicializar = () => pedirDapIde(padre, "configurationDone").catch(fallar);
+          padre.alIniciarHija = configuracion => iniciarHijaNodeIde(sesion, configuracion, vigente, fallar, alPerderConexion);
+          sesion.reloj = setTimeout(() => fallar(new Error(t("O depurador Node não ficou pronto a tempo."))), 60000);
+          if (!await conectarCanalDapIde(padre, puerto, vigente, alPerderConexion)) return;
+          await inicializarNodeIde(padre);
+          if (!vigente()) return;
+          mostrarPanelIde("terminal");
+          void pedirDapIde(padre, "launch", {
+            type: "pwa-node", request: "launch", program: programa, cwd: ruta.includes("/") ? programa.slice(0, programa.lastIndexOf("/")) : sesion.carpeta,
+            console: "internalConsole", ...(perfil?.argumentos ? { args: perfil.argumentos.split(/\r?\n/) } : {})
+          }, 60000).catch(fallar);
+        } catch (error) {
+          if (vigente()) fallar(error);
+        } finally {
+          if (!vigente() && !sesion.cerrando) void cerrarNodeIde(sesion);
+        }
+      }
+
+      async function iniciarHijaNodeIde(sesion, configuracion, vigente, fallar, alPerderConexion) {
+        if (!vigente() || !await conectarCanalDapIde(sesion, sesion.puerto, vigente, alPerderConexion)) return;
+        await inicializarNodeIde(sesion);
+        if (!vigente()) return;
+        void pedirDapIde(sesion, "launch", configuracion, 60000).catch(fallar);
+        const { est } = sesion;
+        for (const { ruta } of est.archivos) {
+          if (!vigente()) return;
+          if (!esNodePcIde(est, ruta)) continue;
+          sesion.puntosPendientes.delete(ruta);
+          if (lineasArchivoDapIde(est, ruta).length) await enviarPuntosDapIde(sesion, ruta);
+        }
+        if (!vigente()) return;
+        await pedirDapIde(sesion, "configurationDone");
+        if (!vigente()) return;
+        clearTimeout(sesion.reloj);
+        sesion.configurada = true;
+        sesion.preparacion = "";
+        for (const ruta of sesion.puntosPendientes) actualizarPuntosDapIde(est, ruta);
+        pintarBarraDepuracionIde();
+        if (!sesion.parada) estadoIde(t("Executando…"));
+      }
+
+      async function cerrarNodeIde(sesion, error) {
+        if (sesion.cerrando) return;
+        sesion.cerrando = true;
+        clearTimeout(sesion.reloj);
+        const canales = [sesion, sesion.padre];
+        await Promise.all(canales.filter(canal => canal.id && !canal.fin).map(canal =>
+          pedirDapIde(canal, "disconnect", { terminateDebuggee: true }, 2000).catch(() => {})));
+        await Promise.all(canales.map(cerrarCanalDapIde));
+        if (sesion.puerto) await solicitarPuenteIde("/dap/node/cerrar", {
+          token: sesion.token, datos: { puerto: sesion.puerto }
+        }).catch(() => {});
+        finalizarDepuracionIde(sesion);
+        if (error) {
+          const texto = error.detalle || error.message;
+          terminalEscribir(sesion.est, texto + "\n", "ide-terminal-info");
+          if (ide === sesion.est) estadoIde(texto);
+        }
+      }
+
+      async function responderPeticionDapIde(canal, mensaje) {
+        const sesion = canal.propietaria || canal;
+        const configuracion = mensaje.arguments?.configuration;
+        const iniciar = mensaje.command === "startDebugging" && canal.alIniciarHija && !canal.iniciandoHija
+          && !sesion.cerrando && ide === sesion.est && configuracion && typeof configuracion === "object";
+        if (iniciar) canal.iniciandoHija = true;
+        await solicitarPuenteIde("/dap/enviar", { token: canal.token, datos: {
+          id: canal.id, mensaje: { seq: ++canal.secuencia, type: "response", request_seq: mensaje.seq,
+            command: mensaje.command, success: !!iniciar, body: {} }
+        } });
+        if (iniciar && !sesion.cerrando) await canal.alIniciarHija(configuracion);
+      }
+
+      function recibirDapIde(canal, datos) {
+        if (canal.cerrada) return;
+        const sesion = canal.propietaria || canal;
+        const terminar = error => sesion.dap === "node" ? void cerrarNodeIde(sesion, error) : cerrarJavaIde(sesion, false, error);
         let paquete;
         try { paquete = JSON.parse(datos); } catch (_) { return; }
-        if (paquete.t === "fin") { cerrarJavaIde(sesion); return; }
+        if (paquete.t === "fin") {
+          canal.fin = true;
+          for (const acabar of canal.peticiones.values()) acabar(new Error("sesion"));
+          terminar();
+          return;
+        }
         if (paquete.t === "log") { terminalEscribir(sesion.est, String(paquete.d ?? "")); return; }
         if (paquete.t !== "msg" || !paquete.m) return;
         const mensaje = paquete.m;
         if (mensaje.type === "response") {
-          sesion.peticiones.get(mensaje.request_seq)?.(mensaje.success ? null : new Error(mensaje.message ||
-            t("O depurador Java recusou a operação.")), mensaje.body || {});
+          canal.peticiones.get(mensaje.request_seq)?.(mensaje.success ? null : new Error(mensaje.message ||
+            (sesion.dap === "node" ? t("O depurador Node recusou a operação.") : t("O depurador Java recusou a operação."))), mensaje.body || {});
           return;
         }
-        if (sesion.cerrando || mensaje.type !== "event") return;
+        if (mensaje.type === "request") {
+          void responderPeticionDapIde(canal, mensaje).catch(terminar);
+          return;
+        }
+        if (mensaje.type !== "event" || (sesion.cerrando && mensaje.event !== "output")) return;
         const cuerpo = mensaje.body || {};
         switch (mensaje.event) {
-          case "output": terminalEscribir(sesion.est, String(cuerpo.output ?? ""), cuerpo.category === "stderr" ? "ide-terminal-info" : undefined); break;
-          case "stopped": void pausarJavaIde(sesion, cuerpo.threadId); break;
-          case "continued": sesion.parada = null; limpiarPausaIde(sesion); break;
-          case "terminated": case "exited": cerrarJavaIde(sesion); break;
+          case "initialized": {
+            const inicializar = canal.alInicializar;
+            canal.alInicializar = null;
+            void inicializar?.();
+            break;
+          }
+          case "output": if (cuerpo.category === "telemetry") break;   // mensajes internos del adaptador (js-debug), no son del programa
+            terminalEscribir(sesion.est, String(cuerpo.output ?? ""), cuerpo.category === "stderr" ? "ide-terminal-info" : undefined); break;
+          case "stopped": if (canal === sesion) void pausarDapIde(sesion, cuerpo.threadId); break;
+          case "continued": if (canal === sesion) { sesion.parada = null; limpiarPausaIde(sesion); } break;
+          case "terminated": terminar(); break;
+          case "exited": if (sesion.dap === "java") terminar(); break;
         }
       }
 
-      async function pausarJavaIde(sesion, hilo) {
+      async function pausarDapIde(sesion, hilo) {
         const parada = sesion.parada = {};
         limpiarPausaIde(sesion);
         try {
@@ -8635,25 +8777,25 @@ json.dumps(_resultado)
           if (sesion.parada !== parada || sesion.cerrando) return;
           const prefijo = sesion.carpeta.replace(/\/$/, "") + "/";
           const pila = comoLista(stackFrames).map(marco => {
-            const ruta = normalizarRutaJavaIde(marco.source?.path || "");
+            const ruta = normalizarRutaDapIde(marco.source?.path || "");
             return { marco: marco.id, funcion: marco.name, archivo: ruta.startsWith(prefijo) ? ruta.slice(prefijo.length) : null,
               fuente: marco.source?.name ?? "", linea: marco.line };
           });
           sesion.pausa = { pila };
-          seleccionarMarcoJavaIde(sesion, pila[0]);
+          seleccionarMarcoDapIde(sesion, pila[0]);
         } catch (error) {
           if (!sesion.cerrando && sesion.parada === parada && ide === sesion.est) estadoIde(error.message);
         }
       }
 
-      function seleccionarMarcoJavaIde(sesion, marco) {
+      function seleccionarMarcoDapIde(sesion, marco) {
         Object.assign(sesion.pausa, { marco: marco?.marco, archivo: marco?.archivo, linea: marco?.linea });
         quitarMarcaDepuracionIde(sesion);
         sesion.resultado = "";
         mostrarPausaDepuracionIde(sesion);
       }
 
-      async function ordenarJavaIde(sesion, orden) {
+      async function ordenarDapIde(sesion, orden) {
         if (sesion.ocupada || sesion.cerrando || !sesion.configurada) return;
         const comando = { continuar: "continue", siguiente: "next", entrar: "stepIn", salir: "stepOut", pausar: "pause" }[orden];
         if (!comando || (orden !== "pausar" && !sesion.pausa)) return;
@@ -8674,50 +8816,53 @@ json.dumps(_resultado)
         } finally { sesion.ocupada = false; }
       }
 
-      function agregarVariablesJavaIde(sesion, destino, referencia) {
+      function agregarVariablesDapIde(sesion, destino, referencia) {
         destino.textContent = t("Carregando…");
         pedirDapIde(sesion, "variables", { variablesReference: referencia }).then(({ variables }) => {
           destino.replaceChildren();
           for (const variable of comoLista(variables)) {
             const texto = variable.name + (variable.type ? " (" + variable.type + ")" : "") + " = " + variable.value;
-            destino.append(variable.variablesReference > 0 ? ramaVariablesJavaIde(sesion, texto, variable.variablesReference)
+            destino.append(variable.variablesReference > 0 ? ramaVariablesDapIde(sesion, texto, variable.variablesReference)
               : textoFaseIde("pre", texto));
           }
         }).catch(error => { destino.textContent = error.message; });
       }
 
-      function ramaVariablesJavaIde(sesion, texto, referencia) {
+      function ramaVariablesDapIde(sesion, texto, referencia) {
         const rama = document.createElement("details"), cuerpo = document.createElement("div");
         rama.append(textoFaseIde("summary", texto), cuerpo);
         rama.ontoggle = () => {
           if (!rama.open || cuerpo.hasChildNodes()) return;
-          agregarVariablesJavaIde(sesion, cuerpo, referencia);
+          agregarVariablesDapIde(sesion, cuerpo, referencia);
         };
         return rama;
       }
 
-      function pintarVariablesJavaIde(sesion, destino) {
+      function pintarVariablesDapIde(sesion, destino) {
         if (sesion.pausa.marco == null) return;
         destino.append(textoFaseIde("p", t("Carregando…")));
         pedirDapIde(sesion, "scopes", { frameId: sesion.pausa.marco }).then(({ scopes }) => {
           destino.replaceChildren();
           for (const [indice, ambito] of comoLista(scopes).entries()) {
-            if (!(ambito.variablesReference > 0)) continue;
-            const rama = ramaVariablesJavaIde(sesion, ambito.name, ambito.variablesReference);
+            if (!(ambito.variablesReference > 0)) {
+              if (sesion.dap === "node") destino.append(textoFaseIde("p", ambito.name));
+              continue;
+            }
+            const rama = ramaVariablesDapIde(sesion, ambito.name, ambito.variablesReference);
             destino.append(rama);
-            if (!indice && !ambito.expensive) rama.open = true;
+            if (!indice && !ambito.expensive && !(sesion.dap === "node" && ambito.name === "Global")) rama.open = true;
           }
         }).catch(error => { destino.textContent = error.message; });
       }
 
-      async function evaluarJavaIde(sesion, expresion, boton, resultado) {
+      async function evaluarDapIde(sesion, expresion, boton, resultado) {
         boton.disabled = true;
         try {
           const valor = await pedirDapIde(sesion, "evaluate", {
             expression: expresion, frameId: sesion.pausa.marco, context: "repl"
           });
           resultado.textContent = valor.result ?? "";
-          if (valor.variablesReference > 0) resultado.append(ramaVariablesJavaIde(sesion, t("Expandir resultado"), valor.variablesReference));
+          if (valor.variablesReference > 0) resultado.append(ramaVariablesDapIde(sesion, t("Expandir resultado"), valor.variablesReference));
         } catch (error) { resultado.textContent = error.message; }
         finally { boton.disabled = false; }
       }
@@ -8741,7 +8886,7 @@ json.dumps(_resultado)
           const lineas = lineasPuntosIde(doc), actual = lineas.join(",");
           if (actual === anterior) return;
           if (guardarAjusteIde(clave, lineas)) anterior = actual;
-          actualizarPuntosJavaIde(est, ruta);
+          actualizarPuntosDapIde(est, ruta);
           if (ide !== est) return;
           if (est.cm?.getDoc() === doc) pintarPuntosIde(est.cm, doc);
           if (est.origen2 === doc && !est.externo) pintarPuntosIde(est.cm2, doc);
@@ -8774,7 +8919,7 @@ json.dumps(_resultado)
 
       function alternarPuntoIde(ruta, linea) {
         if (!ruta || !ide.archivos.some(a => a.ruta === ruta && !a.pendientePc && !a.binario
-          && (PYTHON_IDE(a) || esJavaPcIde(ide, ruta)))) return;
+          && (PYTHON_IDE(a) || esDapPcIde(ide, ruta)))) return;
         const doc = docDe(ruta), marca = doc.getLineHandle(linea);
         if (!marca) return;
         if (doc.puntosIde.has(marca)) doc.puntosIde.delete(marca);
@@ -8804,8 +8949,13 @@ json.dumps(_resultado)
         const perfil = perfilActivoIde(est);
         const actual = est.ladoActivo === "derecha" && !est.externo ? est.derecha : est.activo;
         const ruta = perfil?.ruta || actual;
-        const java = esJavaPcIde(est, ruta) ? ruta : actual;
-        if (esJavaPcIde(est, java)) { await iniciarJavaIde(est, java, perfil?.ruta === java ? perfil : null); return; }
+        const rutaDap = esDapPcIde(est, ruta) ? ruta : actual;
+        const perfilDap = perfil?.ruta === rutaDap ? perfil : null;
+        if (esNodePcIde(est, rutaDap)) {
+          if (est.archivos.some(a => a.ruta === rutaDap && !a.binario)) await iniciarNodeIde(est, rutaDap, perfilDap);
+          return;
+        }
+        if (esJavaPcIde(est, rutaDap)) { await iniciarJavaIde(est, rutaDap, perfilDap); return; }
         if (!TERMINAL_EN_VIVO) { estadoIde(t("A depuração precisa de um navegador com memória compartilhada habilitada.")); return; }
         if (!est.archivos.some(a => a.ruta === ruta && PYTHON_IDE(a))) {
           estadoIde(t("Abra um arquivo Python ou selecione um perfil Python para depurar."));
@@ -8869,9 +9019,9 @@ json.dumps(_resultado)
         if (ide !== sesion.est || !$("#ide")) return;
         const { archivo, linea } = sesion.pausa;
         if (ide.vista === "editor" || ide.vista === "panel") ponerModoIde("normal");
-        const fuente = ide.archivos.find(a => a.ruta === archivo && (PYTHON_IDE(a) || esJavaPcIde(ide, archivo)));
+        const fuente = ide.archivos.find(a => a.ruta === archivo && (PYTHON_IDE(a) || esDapPcIde(ide, archivo)));
         if (fuente && !fuente.binario) {
-          if (sesion.java && fuente.pendientePc) {
+          if (sesion.dap && fuente.pendientePc) {
             const pausa = sesion.pausa, marco = pausa.marco;
             void leerArchivoPcIde(sesion.est, fuente).then(() => {
               if (sesion.pausa === pausa && pausa.marco === marco && !fuente.pendientePc) mostrarPausaDepuracionIde(sesion);
@@ -8905,7 +9055,7 @@ json.dumps(_resultado)
       function mandarOrdenDepuracionIde(sesion, orden) {
         if (!sesion || sesion.detenida) return;
         if (orden === "detener") { detenerDepuracionIde(sesion); return; }
-        if (sesion.java) { void ordenarJavaIde(sesion, orden); return; }
+        if (sesion.dap) { void ordenarDapIde(sesion, orden); return; }
         if (!sesion.pausa || sesion.evaluando || !escribirOrdenDepuracionIde(sesion, orden)) return;
         sesion.llamada.reanudar();
         limpiarPausaIde(sesion);
@@ -8945,7 +9095,8 @@ json.dumps(_resultado)
       }
 
       function detenerDepuracionIde(sesion) {
-        if (sesion.java) { cerrarJavaIde(sesion, true); return; }
+        if (sesion.dap === "node") { void cerrarNodeIde(sesion); return; }
+        if (sesion.dap === "java") { cerrarJavaIde(sesion, true); return; }
         if (servidorIde?.depuracion === sesion) void detenerServidorIde();
         else interrumpirDepuracionIde(sesion);
       }
@@ -8970,13 +9121,13 @@ json.dumps(_resultado)
         const sesion = sesionDepuracionIde;
         const pausa = sesion?.est === ide && sesion.pausa;
         $("#ideDepurar").disabled = !!sesion;
-        const java = sesion?.est === ide && sesion.java;
-        barra.hidden = !pausa && !java;
+        const dap = sesion?.est === ide && sesion.dap;
+        barra.hidden = !pausa && !dap;
         barra.replaceChildren();
-        if (java && (sesion.preparacion || sesion.aviso)) {
+        if (dap && (sesion.preparacion || sesion.aviso)) {
           barra.append(textoFaseIde("span", [sesion.preparacion, sesion.aviso].filter(Boolean).join(" "), "ide-depuracion-aviso"));
         }
-        if (!pausa && !java) return;
+        if (!pausa && !dap) return;
         const acciones = pausa ? accionesDepuracionIde() : [
           ...(sesion.configurada ? [["pausar", t("Pausar"), ""]] : []), ["detener", t("Parar"), "Shift+F5"]
         ];
@@ -9001,18 +9152,18 @@ json.dumps(_resultado)
         for (const marco of pausa.pila) {
           const { funcion, archivo, fuente, linea } = marco;
           const boton = botonFaseIde(funcion + " · " + (archivo || fuente || "") + ":" + linea, () => {
-            if (sesion.java) seleccionarMarcoJavaIde(sesion, marco);
+            if (sesion.dap) seleccionarMarcoDapIde(sesion, marco);
             else if (ide.archivos.some(a => a.ruta === archivo && PYTHON_IDE(a))) irALineaIde(archivo, linea);
           });
-          if (sesion.java) boton.setAttribute("aria-pressed", String(marco.marco === pausa.marco));
+          if (sesion.dap) boton.setAttribute("aria-pressed", String(marco.marco === pausa.marco));
           boton.classList.add("ide-prob");
           pila.append(boton);
         }
         variables.append(textoFaseIde("h4", t("Variáveis")));
-        if (sesion.java) {
+        if (sesion.dap) {
           const ambitos = document.createElement("div");
           variables.append(ambitos);
-          pintarVariablesJavaIde(sesion, ambitos);
+          pintarVariablesDapIde(sesion, ambitos);
         } else for (const [grupo, titulo] of [["locales", t("Locais")], ["globales", t("Globais")]]) {
           const detalles = document.createElement("details");
           detalles.open = sesion.vistaGrupos[grupo];
@@ -9025,7 +9176,8 @@ json.dumps(_resultado)
         }
         observar.append(textoFaseIde("h4", t("Observar / avaliar")));
         const form = document.createElement("form"), campo = document.createElement("input");
-        const etiqueta = sesion.java ? t("Expressão Java") : t("Expressão Python");
+        const etiqueta = sesion.dap === "node" ? t("Expressão JavaScript")
+          : sesion.dap === "java" ? t("Expressão Java") : t("Expressão Python");
         campo.setAttribute("aria-label", etiqueta);
         campo.placeholder = etiqueta;
         campo.autocomplete = "off"; campo.spellcheck = false; campo.value = sesion.expresion;
@@ -9039,8 +9191,8 @@ json.dumps(_resultado)
         form.onsubmit = evento => {
           evento.preventDefault();
           if (!sesion.pausa || sesion.evaluando || !campo.value.trim()) return;
-          if (sesion.java) {
-            if (sesion.pausa.marco != null) void evaluarJavaIde(sesion, campo.value.trim(), evaluar, resultado);
+          if (sesion.dap) {
+            if (sesion.pausa.marco != null) void evaluarDapIde(sesion, campo.value.trim(), evaluar, resultado);
             return;
           }
           if (escribirOrdenDepuracionIde(sesion, "evaluar:" + campo.value.trim())) {
@@ -9341,7 +9493,7 @@ json.dumps(_resultado)
       function gestionarPerfilesIde() {
         const clave = clavePerfilesIde(ide);
         const archivos = ide.archivos.filter(archivo => !archivo.binario
-          && (/^(py|sql|html?|js)$/.test(ext(archivo.ruta)) || esJavaPcIde(ide, archivo.ruta)));
+          && (/^(py|sql|html?|js)$/.test(ext(archivo.ruta)) || esDapPcIde(ide, archivo.ruta)));
         gestionarListaFaseIde({
           titulo: t("Perfis de execução"), clave, lista: perfilesIde(ide),
           nombre: perfil => perfil.nombre + " · " + perfil.ruta,
@@ -9428,7 +9580,7 @@ json.dumps(_resultado)
         pintarPruebasIde();
         try {
           if (servidorIde) await detenerServidorIde();
-          if (est.pc) await cargarTextosPcIde(est);
+          if (est.pc) { await cargarTextosPcIde(est); await cargarBinariosPcIde(est); }
           sincronizarDocs(est);
           const archivos = est.archivos.filter(a => rutaValida(a.ruta) && !a.pendientePc).map(a => ({ ...a }));
           Object.assign(pruebas, await ejecutarEnPython("pruebas", { archivos, archivo: soloArchivo ? ruta : null }, "pyPruebasIde", null));
@@ -11124,7 +11276,7 @@ json.dumps(_resultado)
           finally { est.pc.recargando = false; }
         }
         if (a.binario) est.docs.delete(a.ruta);
-        else if (doc && !doc.puntosIde && (PYTHON_IDE(a) || esJavaPcIde(est, a.ruta))) cargarPuntosIde(est, a.ruta, doc);
+        else if (doc && !doc.puntosIde && (PYTHON_IDE(a) || esDapPcIde(est, a.ruta))) cargarPuntosIde(est, a.ruta, doc);
       }
 
       function leerArchivoPcIde(est, a) {
@@ -11158,6 +11310,22 @@ json.dumps(_resultado)
         return solicitud;
       }
 
+      // para ejecutar en el navegador hacen falta también los binarios del proyecto (bases .db, imágenes de static/…),
+      // que la carpeta del PC solo lee al abrirlos; aquí se leen todos los pendientes, con un límite de tamaño
+      const LIMITE_BINARIO_EJECUCION_PC = 25_000_000, LIMITE_TOTAL_EJECUCION_PC = 150_000_000;
+      async function cargarBinariosPcIde(est) {
+        let total = 0;
+        const cola = est.archivos.filter(a => a.pendientePc && a.binario && !est.sucios.has(a.ruta) && (a.tamano || 0) <= LIMITE_BINARIO_EJECUCION_PC)
+          .sort((a, b) => (/\.(db|sqlite3?)$/i.test(b.ruta) - /\.(db|sqlite3?)$/i.test(a.ruta)) || (a.tamano || 0) - (b.tamano || 0))   // las bases primero
+          .filter(a => (total += a.tamano || 0) <= LIMITE_TOTAL_EJECUCION_PC);
+        let indice = 0, hechos = 0;
+        await Promise.all(Array.from({ length: Math.min(4, cola.length) }, async () => {
+          while (espacioPcVivo(est) && indice < cola.length) {
+            if (espacioPcVisible(est)) $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n: hechos, total: cola.length });
+            await leerArchivoPcIde(est, cola[indice++]); hechos++;
+          }
+        }));
+      }
       async function cargarTextosPcIde(est, repetir = false) {
         if (est.pc.cargando) {
           if (repetir) est.pc.repetirCarga = true;
@@ -11298,7 +11466,7 @@ json.dumps(_resultado)
         if (!est?.pc) return;
         clearTimeout(est.pc.relojMergeGit);
         clearTimeout(est.pc.relojBloquesMerge);
-        if (sesionDepuracionIde?.est === est && sesionDepuracionIde.java) cerrarJavaIde(sesionDepuracionIde, true);
+        if (sesionDepuracionIde?.est === est && sesionDepuracionIde.dap) detenerDepuracionIde(sesionDepuracionIde);
         for (const sesion of est.pc.lsp?.sesiones.values() || []) cerrarLspIde(est, sesion);
         est.pc.lsp = null;
         est.pc.flujo?.close();
