@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { atenderPuente } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
+import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
 
 const PUERTO = 8790;
 const OPENSCREEN = process.env.OPENSCREEN_EXE || "/usr/bin/openscreen";
@@ -135,13 +136,31 @@ async function verticalPropio(rutaCrudo, datos, salida) {
   return salida;
 }
 
+// Pone la narración (WAV) como sonido del vídeo, sin volver a codificar la imagen; la voz se completa con silencio hasta el final
+async function ponerVoz(video, wav) {
+  const tmp = video.replace(/\.mp4$/, "-voz.mp4");
+  await ejecutar("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", wav, "-filter_complex", "[1:a]apad[a]", "-map", "0:v", "-map", "[a]",
+    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", tmp]);
+  fs.renameSync(tmp, video);
+}
+
 async function pulir(rutaCrudo, datos) {
   const base = rutaCrudo.replace(/-crudo\.\w+$/, "");
+  // la narración se hace a la vez que los vídeos: cada leyenda de la grabación se dice en su segundo
+  const voz = datos.narrar ? narrarEscenas((datos.focos?.leyendas || []).map(l => ({ t: Number(l.t) / 1000 + 0.3, texto: l.texto })), datos.idioma, base + "-narracion.wav")
+    .catch(e => { console.error("voz:", e.message); return null; }) : null;
   const [linkedin, instagram] = await Promise.all([
     exportarFormato(rutaCrudo, datos, "16:9", base + "-linkedin.mp4"),
     datos.vertical === false ? null : verticalPropio(rutaCrudo, datos, base + "-instagram.mp4").catch(e => { console.error("vertical:", e.message); return null; }),
   ]);
-  return { linkedin, instagram };
+  const wav = await voz;
+  let narrado = false;
+  if (wav) {
+    try { for (const v of [linkedin, instagram]) if (v) await ponerVoz(v, wav); narrado = true; }
+    catch (e) { console.error("voz:", e.message); }
+    fs.rmSync(wav, { force: true });
+  }
+  return { linkedin, instagram, narrado };
 }
 
 function cabeceras(req) {
@@ -188,7 +207,7 @@ http.createServer(async (req, res) => {
       const nombre = String(datos.titulo || "demo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "demo";
       const crudo = path.join(CARPETA, `${nombre}-${Date.now()}-crudo.${ext}`); fs.renameSync(temporal, crudo);
       const r = await pulir(crudo, datos);
-      responder(200, { linkedin: path.basename(r.linkedin), instagram: r.instagram ? path.basename(r.instagram) : null });
+      responder(200, { linkedin: path.basename(r.linkedin), instagram: r.instagram ? path.basename(r.instagram) : null, narrado: r.narrado });
     } catch (e) {
       console.error(new Date().toISOString(), "pulir:", e.message);
       try { fs.rmSync(temporal, { force: true }); } catch {}

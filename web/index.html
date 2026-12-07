@@ -695,6 +695,13 @@
     .ide-chat.claude-ocupado .codi-titulo img { content:url("codi-pensando.svg"); }
     .ide-claude-respuesta { display:grid; gap:4px; min-width:0; }
     .ide-claude-paso { display:grid; grid-template-columns:14px minmax(0,1fr); gap:5px; font-size:12px; padding:2px 6px; overflow-wrap:anywhere; }
+    .ide-claude-paso details { grid-column:2; }
+    .ide-claude-paso summary { cursor:pointer; color:var(--muted); }
+    .ide-claude-paso pre, .ide-claude-permiso pre { margin:4px 0 0; max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.45 var(--mono, ui-monospace, monospace); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radio-control); padding:6px 8px; }
+    .ide-claude-paso.error pre { border-color:color-mix(in srgb, var(--danger, #e5484d) 45%, var(--line)); }
+    .ide-claude-permiso { margin:4px 6px; padding:8px; border:1px solid color-mix(in srgb, var(--warn, #f5b700) 55%, var(--line)); border-radius:var(--radio-control); background:color-mix(in srgb, var(--warn, #f5b700) 7%, transparent); font-size:12px; display:grid; gap:6px; }
+    .ide-claude-permiso strong { font-weight:600; }
+    .ide-claude-permiso .ide-chat-claude-acciones .btn { font-size:12px; padding:3px 8px; }
     .ide-claude-cambios { border:1px solid var(--line); border-radius:var(--radio-control); padding:8px; font-size:12px; overflow-wrap:anywhere; }
     .ide-claude-cambios small { display:block; font-size:11px; }
     .ide-claude-archivo { border-top:1px solid var(--line); padding:5px 0; margin-top:4px; }
@@ -2000,6 +2007,8 @@
     .adm select:focus-visible, .adm textarea:focus-visible, .adm input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .adm-idioma { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
     .adm-idioma select { min-height: 40px; padding: 6px 10px; }
+    .adm-voz { display: grid; gap: 6px; justify-items: start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .adm-voz-texto { margin: 8px 0; padding: 10px 14px; border-left: 3px solid var(--linea-e, var(--accent)); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 16px; line-height: 1.6; max-width: 60ch; }
     .adm-etiqueta { display: flex; justify-content: space-between; gap: 8px; }
     .adm-contador { font: 13px var(--mono); color: var(--muted); }
     .adm-contador.lleno { color: var(--yellow); }
@@ -13983,6 +13992,24 @@ json.dumps(_resultado)
               if (trabajo.bloques.at(-1)) trabajo.bloques.push("");
               break;
             case "herramienta": agregarPasoClaudeIde(trabajo, evento); break;
+            case "permiso": {   // el Claude quiere usar la terminal: la persona decide
+              const paso = { tipo: "permiso", pid: evento.pid, comando: evento.comando || "", descripcion: evento.descripcion || "", estado: "pendiente" };
+              paso.responder = decision => responderPermisoClaudeIde(est, trabajo, paso, decision);
+              const bash = trabajo.pasos.findLast(x => x.nombre === "Bash" && !x.permiso);   // el pedido va junto a su «Rodando…»
+              if (bash) bash.permiso = paso; else trabajo.pasos.push(paso);
+              if (ide === est) estadoIde(t("O Claude quer rodar um comando no terminal. Permita ou negue no painel."));
+              break;
+            }
+            case "permiso_resuelto": {
+              const paso = trabajo.pasos.map(x => x.permiso || x).find(x => x.tipo === "permiso" && x.pid === evento.pid);
+              if (paso) paso.estado = evento.decision === "permitir" ? "permitido" : "negado";
+              break;
+            }
+            case "salida_terminal": {
+              const paso = trabajo.pasos.findLast(x => x.nombre === "Bash");
+              if (paso) { paso.salida = evento.texto || ""; paso.error = !!evento.error; }
+              break;
+            }
             case "fin":
               flujo.close();
               terminarClaudeIde(est, agente, trabajo, evento);
@@ -14004,7 +14031,8 @@ json.dumps(_resultado)
         };
       }
 
-      function agregarPasoClaudeIde(trabajo, { nombre, archivo, patron }) {
+      function agregarPasoClaudeIde(trabajo, { nombre, archivo, patron, comando }) {
+        if (nombre === "Bash") { trabajo.pasos.push({ nombre, accion: "Rodando {alvo}", alvo: String(comando || "").split("\n")[0].slice(0, 160) }); return; }
         const nuevo = nombre === "Write" && archivo && !trabajo.rutas.has(archivo);
         const accion = nombre === "Read" ? "Lendo {alvo}" : nombre === "Glob" || nombre === "Grep" ? "Procurando {alvo}"
           : nuevo ? "Criando {alvo}" : "Editando {alvo}";
@@ -14071,13 +14099,57 @@ json.dumps(_resultado)
       }
 
       function nodosPasosClaudeIde(pasos) {
-        return (pasos || []).map(({ nombre, accion, alvo }) => {
-          const icono = textoFaseIde("span", accion.startsWith("Criando") ? "+" : { Read: "▤", Edit: "✎", Write: "✎", Glob: "⌕", Grep: "⌕" }[nombre] || "·");
+        return (pasos || []).flatMap(paso => {
+          if (paso.tipo === "permiso") return nodoPermisoClaudeIde(paso);
+          const { nombre, accion, alvo } = paso;
+          const icono = textoFaseIde("span", accion.startsWith("Criando") ? "+" : { Read: "▤", Edit: "✎", Write: "✎", Glob: "⌕", Grep: "⌕", Bash: "›" }[nombre] || "·");
           icono.setAttribute("aria-hidden", "true");
-          const fila = textoFaseIde("div", "", "ide-claude-paso");
-          fila.append(icono, textoFaseIde("span", t(accion, { alvo })));
+          const fila = textoFaseIde("div", "", "ide-claude-paso" + (paso.error ? " error" : ""));
+          const permiso = paso.permiso, decidido = permiso && ["permitido", "negado"].includes(permiso.estado);
+          fila.append(icono, textoFaseIde("span", t(accion, { alvo }) + (decidido ? " · " + t(permiso.estado === "permitido" ? "Permitido" : "Negado") : "")));
+          if (permiso && !decidido) return [fila, nodoPermisoClaudeIde(permiso)];   // esperando la decisión: la tarjeta debajo
+          if (paso.salida != null) {   // lo que el comando imprimió
+            const detalles = document.createElement("details");
+            detalles.append(textoFaseIde("summary", paso.error ? t("Saída (erro)") : t("Saída")), textoFaseIde("pre", paso.salida || t("(sem saída)")));
+            fila.append(detalles);
+          }
           return fila;
         });
+      }
+
+      // Tarjeta «el Claude quiere rodar…»: el comando tal cual (como texto) y Permitir / Negar / Permitir todo en este pedido
+      function nodoPermisoClaudeIde(paso) {
+        const caja = textoFaseIde("div", "", "ide-claude-permiso");
+        caja.setAttribute("role", "group");
+        caja.setAttribute("aria-label", t("Pedido de permissão do Claude"));
+        caja.append(textoFaseIde("strong", t("O Claude quer rodar no terminal:")), textoFaseIde("pre", paso.comando));
+        if (paso.descripcion) caja.append(textoFaseIde("small", paso.descripcion, "muted"));
+        if (paso.estado === "pendiente" && paso.responder) {
+          const acciones = textoFaseIde("div", "", "ide-chat-claude-acciones");
+          const permitir = botonFaseIde(t("Permitir"), () => paso.responder("permitir"));
+          permitir.classList.replace("ghost", "primary");
+          acciones.append(permitir, botonFaseIde(t("Negar"), () => paso.responder("negar")),
+            botonFaseIde(t("Permitir tudo neste pedido"), () => paso.responder("todo")));
+          caja.append(acciones);
+        } else {
+          const textos = { pendiente: "Esperando resposta…", enviando: "Enviando…", permitido: "Permitido", negado: "Negado" };
+          caja.append(textoFaseIde("small", t(textos[paso.estado] || "Negado"), "muted"));
+        }
+        return caja;
+      }
+
+      async function responderPermisoClaudeIde(est, trabajo, paso, decision) {
+        if (paso.estado !== "pendiente" || !trabajo.id) return;
+        paso.estado = "enviando";
+        if (ide === est) pintarRespuestaClaudeIde(trabajo);
+        try {
+          await solicitarPuenteIde("/claude/permiso", { token: trabajo.token, datos: { id: trabajo.id, pid: paso.pid, decision } });
+          paso.estado = decision === "negar" ? "negado" : "permitido";
+        } catch (error) {
+          paso.estado = "pendiente";
+          if (ide === est) estadoIde(mensajeClaudeIde(error));
+        }
+        if (ide === est) pintarRespuestaClaudeIde(trabajo);
       }
 
       function pintarHistorialClaudeIde(est, caja) {
@@ -15554,6 +15626,7 @@ json.dumps(_resultado)
                   <label class="campo">${t("Rodapé do vídeo do Instagram")}<input id="admVidPie" maxlength="60" value="${escaparHtml(leerTextoVideo("adminVideoPie"))}" placeholder="${escaparHtml(adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio")}"></label>
                   <p class="muted adm-pista">${t("Deixe em branco para usar o texto de sempre. Vale para os próximos vídeos.")}</p>
                 </details>
+                ${window.codestudioNativo ? htmlVozAdmin() : ""}
               </section>
               <section class="adm-paso adm-publicar">
                 <h2 id="admPaso3" tabindex="-1">${t(pasos[3])}</h2>
@@ -15846,13 +15919,15 @@ json.dumps(_resultado)
       // envía «<largo>\n», los datos (título, puntos de la acción, pie del vertical) y el vídeo; el ayudante hace a la vez
       // el vídeo de LinkedIn (16:9) y el vertical de Instagram (9:16) y los dos se bajan de él
       async function pulirConAyudante(video, titulo) {
-        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null, pie: pieVideoAdmin() }));
+        const narrar = narrarVozAdmin();
+        const datos = new TextEncoder().encode(JSON.stringify({ titulo, focos: video.focos || null, pie: pieVideoAdmin(), narrar, idioma: adm.idioma }));
         const r = await fetch(AYUDANTE + "/pulir", { method: "POST", headers: { "content-type": video.blob.type || "video/webm" }, body: new Blob([`${datos.length}\n`, datos, video.blob]) });
         if (!r.ok) { let e = {}; try { e = await r.json(); } catch (_) {} throw Object.assign(new Error(e.error || "ayudante"), e); }
         const d = await r.json();
         const bajar = async n => { if (!n) return null; const a = await fetch(AYUDANTE + "/archivo?n=" + encodeURIComponent(n)); return a.ok ? a.blob() : null; };
         const [linkedin, instagram] = await Promise.all([bajar(d.linkedin), bajar(d.instagram)]);
         if (!linkedin) throw new Error("ayudante");
+        if (narrar && !d.narrado) adm.avisoPulido = t("A narração não ficou pronta; o vídeo saiu sem voz.");
         return { linkedin, instagram };
       }
       function descargarBlob(nombre, blob) {
@@ -15968,7 +16043,97 @@ json.dumps(_resultado)
           : t("Texto copiado e LinkedIn aberto. Se o texto não aparecer lá, cole com Ctrl+V.");
       }
 
+      // ---- Narración con la voz de la persona (solo en el programa de Linux): las leyendas del vídeo automático se dicen con su voz ----
+      // La voz se genera en el PC (scripts/voz_local.mjs, Chatterbox). Primero se graba una muestra de 25 s aquí mismo.
+      const TEXTO_MUESTRA_VOZ = {
+        pt: "Oi! Eu estudo desenvolvimento de aplicações. Neste projeto eu te mostro como ele funciona, do código até o resultado. Primeiro você escolhe uma opção, depois o programa busca os dados e mostra a resposta. Simples assim. Se quiser testar, o link está na descrição.",
+        es: "Hola, estudio desarrollo de aplicaciones. En este proyecto te enseño cómo funciona, desde el código hasta el resultado. Primero eliges una opción, después el programa busca los datos y te muestra la respuesta. Así de simple. Si quieres probarlo, el enlace está en la descripción."
+      };
+      function narrarVozAdmin() {
+        let quiere = true; try { quiere = localStorage.getItem("adminNarrar") !== "0"; } catch (_) {}
+        return !!(window.codestudioNativo && quiere && adm.voz?.motor && adm.voz?.muestra);
+      }
+      function htmlVozAdmin() {
+        if (adm.voz === undefined) {   // se pregunta una vez al PC si hay motor de voz y muestra
+          adm.voz = null;
+          solicitarPuenteIde("/voz/estado").then(v => { adm.voz = v; }, () => { adm.voz = { motor: false, muestra: false, error: true }; })
+            .then(() => { if ($("#admin")?.classList.contains("active")) mostrarAdmin(); });
+        }
+        const v = adm.voz;
+        const estado = !v ? t("Verificando a voz…") : v.error ? t("Não deu para falar com o ajudante do PC.")
+          : !v.motor ? t("O motor de voz não está instalado neste PC.")
+          : !v.muestra ? t("Grave uma amostra de 25 s da sua voz para começar.")
+          : t("As legendas do vídeo automático viram fala, com a sua voz. Leva alguns minutos a mais.");
+        let quiere = true; try { quiere = localStorage.getItem("adminNarrar") !== "0"; } catch (_) {}
+        return `<div class="adm-voz">
+          <label class="adm-idioma"><input type="checkbox" id="admNarrar"${quiere && v?.muestra ? " checked" : ""}${v?.motor && v?.muestra ? "" : " disabled"}> ${t("Narrar o vídeo com a minha voz")}</label>
+          <p class="muted adm-pista">${estado}</p>
+          ${v?.motor ? `<button class="btn small ghost" type="button" id="admGrabarVoz">${t(v.muestra ? "Regravar minha voz" : "Gravar minha voz (25 s)")}</button>` : ""}
+        </div>`;
+      }
+      // WAV mono de 24 kHz y 16 bits (lo que usa el motor de voz) a partir de lo que grabó el micrófono
+      async function wavDeAudioVoz(blob) {
+        const ctx = new AudioContext(); let original;
+        try { original = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close(); }
+        const sr = 24000, fuera = new OfflineAudioContext(1, Math.ceil(original.duration * sr), sr);
+        const fuente = fuera.createBufferSource(); fuente.buffer = original; fuente.connect(fuera.destination); fuente.start();
+        const datos = (await fuera.startRendering()).getChannelData(0);
+        const buf = new ArrayBuffer(44 + datos.length * 2), v = new DataView(buf);
+        const ascii = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
+        ascii(0, "RIFF"); v.setUint32(4, 36 + datos.length * 2, true); ascii(8, "WAVE"); ascii(12, "fmt "); v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        ascii(36, "data"); v.setUint32(40, datos.length * 2, true);
+        for (let i = 0; i < datos.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, datos[i])) * 0x7fff, true);
+        return new Blob([buf], { type: "audio/wav" });
+      }
+      function grabarVozAdmin() {
+        const dialogo = dialogoFaseIde(t("Gravar minha voz"));
+        const texto = TEXTO_MUESTRA_VOZ[adm.idioma === "es" ? "es" : "pt"];
+        const aviso = textoFaseIde("p", t("Leia o texto abaixo em voz alta, com calma e no seu tom normal, num lugar sem barulho. A gravação dura 25 segundos."), "muted");
+        const lectura = textoFaseIde("blockquote", texto, "adm-voz-texto");
+        const estado = textoFaseIde("p", "", "adm-estado"); estado.setAttribute("role", "status");
+        const acciones = textoFaseIde("div", "", "adm-fila");
+        let grabado = null, flujo = null, rec = null, reloj = null;
+        const parar = () => { clearInterval(reloj); if (rec && rec.state !== "inactive") rec.stop(); flujo?.getTracks().forEach(p => p.stop()); };
+        const empezar = botonFaseIde(t("Começar a gravar"), async () => {
+          try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
+          catch (_) { estado.textContent = t("Sem acesso ao microfone."); return; }
+          const partes = []; rec = new MediaRecorder(flujo);
+          rec.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
+          rec.onstop = async () => {
+            estado.textContent = t("Preparando o áudio…");
+            try { grabado = await wavDeAudioVoz(new Blob(partes, { type: rec.mimeType })); }
+            catch (_) { estado.textContent = t("Não deu para ler a gravação. Tente de novo."); empezar.disabled = false; return; }
+            const audio = document.createElement("audio"); audio.controls = true; audio.src = URL.createObjectURL(grabado);
+            estado.replaceChildren(textoFaseIde("span", t("Ouça antes de salvar:") + " "), audio);
+            guardar.hidden = false; empezar.disabled = false; empezar.textContent = t("Gravar de novo");
+          };
+          rec.start(); empezar.disabled = true; guardar.hidden = true;
+          let falta = 25; estado.textContent = t("Gravando… {n} s", { n: falta });
+          reloj = setInterval(() => { falta--; estado.textContent = t("Gravando… {n} s", { n: falta }); if (falta <= 0) parar(); }, 1000);
+        });
+        empezar.classList.replace("ghost", "primary");
+        const guardar = botonFaseIde(t("Salvar esta voz"), async () => {
+          if (!grabado) return;
+          guardar.disabled = true; estado.textContent = t("Salvando…");
+          try {
+            const r = await fetch(AYUDANTE + "/pc/voz/muestra", { method: "POST", headers: { "Content-Type": "audio/wav", "X-Codestudio-Token": tokenPuenteIde() || "" }, body: grabado });
+            if (!r.ok) throw new Error(String(r.status));
+            adm.voz = await r.json();
+            try { localStorage.setItem("adminNarrar", "1"); } catch (_) {}
+            dialogo.close(); mostrarAdmin();
+          } catch (_) { guardar.disabled = false; estado.textContent = t("Não deu para salvar a voz no PC."); }
+        });
+        guardar.hidden = true;
+        acciones.append(empezar, guardar);
+        dialogo.addEventListener("close", parar, { once: true });
+        dialogo.append(aviso, lectura, acciones, estado);
+        dialogo.showModal();
+      }
+
       function conectarAdmin() {
+        if ($("#admNarrar")) $("#admNarrar").onchange = e => { try { localStorage.setItem("adminNarrar", e.target.checked ? "1" : "0"); } catch (_) {} };
+        if ($("#admGrabarVoz")) $("#admGrabarVoz").onclick = grabarVozAdmin;
         const panel = $("#admin .adm");
         const navegacion = panel.querySelector(".adm-navegacion");
         panel.addEventListener("click", ev => {
@@ -16292,7 +16457,7 @@ json.dumps(_resultado)
           verticalListo = false;
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true, focos: video.focos });
           if (await ayudanteListo()) {   // con OpenScreen en este ordenador: fondo, marco y zoom suave en los clics, 1080p a 60 fps
-            const e = $("#admAutoEstado"); if (e) e.textContent = t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
+            const e = $("#admAutoEstado"); if (e) e.textContent = narrarVozAdmin() ? t("Dando o acabamento e narrando com a sua voz… (uns cinco minutos)") : t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
             try {
               const pulido = await pulirConAyudante(video, tituloVideoAdmin(x));
               adm.videoCrudo = { blob: video.blob, focos: video.focos, url: URL.createObjectURL(video.blob) };
