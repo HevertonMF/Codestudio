@@ -15261,10 +15261,10 @@ json.dumps(_resultado)
       // ---- Instalar como app (PWA): el navegador avisa cuando se puede y el botón del menú abre su ventana de instalación ----
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
       let pedidoInstalar = null;
-      addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); pedidoInstalar = ev; $("#instalarApp").hidden = false; });
+      addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); if (window.codestudioNativo) return; pedidoInstalar = ev; $("#instalarApp").hidden = false; });
       addEventListener("appinstalled", () => { pedidoInstalar = null; $("#instalarApp").hidden = true; });
       // el botón siempre se ve en el navegador (no dentro de la app ya instalada); si el navegador no ofrece la instalación, explica cómo hacerlo
-      const dentroDeLaApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const dentroDeLaApp = !!window.codestudioNativo || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;   // el programa de Linux ya está instalado
       $("#instalarApp").hidden = dentroDeLaApp;
       $("#instalarApp").onclick = async () => {
         if (!pedidoInstalar) {
@@ -15286,7 +15286,7 @@ json.dumps(_resultado)
       async function consultarAdmin() {
         try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
         catch (_) { adm.estado = false; }
-        $("#navAdmin").hidden = !adm.estado && location.hash !== "#admin";
+        $("#navAdmin").hidden = !window.codestudioNativo && !adm.estado && location.hash !== "#admin";   // en el programa de Linux la pestaña Admin siempre se ve
         return adm.estado;
       }
       function borradorAdmin(id) { try { return localStorage.getItem("adminPost:" + id) || ""; } catch (_) { return ""; } }
@@ -15989,7 +15989,7 @@ json.dumps(_resultado)
         for (const [id, clave] of [["admVidTitulo", "adminVideoTitulo:" + adm.sel], ["admVidAutor", "adminVideoAutor"], ["admVidPie", "adminVideoPie"]]) {
           const c = $("#" + id); if (c) c.oninput = () => guardarTextoVideo(clave, c.value.trim());
         }
-        $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = location.hash !== "#admin"; mostrarAdmin(); };
+        $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = !window.codestudioNativo && location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
         const listaEl = $("#admLista");
         if (adm.listaScroll) listaEl.scrollTop = adm.listaScroll;   // la lista se redibuja sin perder por dónde ibas
