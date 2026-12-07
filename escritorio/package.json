@@ -20,6 +20,7 @@
       "precarga.cjs",
       "sin_red.mjs",
       "ia_local.mjs",
+      "actualizar.mjs",
       "ayudante/**",
       "build/icon.png"
     ],

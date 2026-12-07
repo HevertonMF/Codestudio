@@ -283,7 +283,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, await accionGit(carpetaDe(c.proyecto), c));
     }
     if (await atenderVoz({ req, ruta, responder })) return;
-    if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
@@ -297,6 +297,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { activarSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
+import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
 
 const SITIO = process.env.CODESTUDIO_URL || "https://treino-entrevista.hmfapps.workers.dev";
 const ORIGEN_SITIO = new URL(SITIO).origin;
@@ -17,7 +18,11 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
 
 app.setName("codestudio");
-if (!app.requestSingleInstanceLock()) app.quit();
+// argumentos del usuario: sin el ejecutable, sin opciones (-…) y sin la carpeta del propio programa (con «electron .»);
+// Chromium puede cambiar el orden en la segunda instancia, así que no se cuenta por posición
+const argumentosUsuario = (argv, desde = process.cwd()) => argv.slice(1)
+  .filter(a => a && !a.startsWith("-") && path.resolve(desde, a) !== app.getAppPath());
+if (!buscarActualizacion(app, argumentosUsuario(process.argv)) && !app.requestSingleInstanceLock()) app.quit();
 let ventana = null;
 
 // ---- el ayudante: si ya corre (servicio codestudio-openscreen), se usa ese; si no, arranca aquí dentro ----
@@ -43,6 +48,40 @@ function crearTokenPuente() {
 }
 const delSitio = url => { try { return new URL(url).origin === ORIGEN_SITIO; } catch { return false; } };
 ipcMain.handle("codestudio:token", evento => (delSitio(evento.senderFrame?.url) ? (tokenPuente ||= crearTokenPuente()) : null));
+
+// ---- captura de la ventana (para mostrar la pantalla al Claude): JPEG en base64, como mucho 1600 px de ancho ----
+ipcMain.handle("codestudio:capturar", async (evento, rect) => {
+  if (!delSitio(evento.senderFrame?.url)) return null;
+  const r = rect && ["x", "y", "width", "height"].every(k => Number.isFinite(rect[k])) && rect.width >= 8 && rect.height >= 8
+    ? { x: Math.max(0, Math.round(rect.x)), y: Math.max(0, Math.round(rect.y)), width: Math.round(rect.width), height: Math.round(rect.height) } : undefined;
+  let img = await evento.sender.capturePage(r);
+  if (img.getSize().width > 1600) img = img.resize({ width: 1600, quality: "good" });
+  return { tipo: "image/jpeg", datos: img.toJPEG(82).toString("base64") };
+});
+
+// ---- abrir una carpeta desde el terminal («codestudio .», como «code .») ----
+// La persona la eligió en su propio PC, así que se vincula a la puente directamente (mismo id que /pc/vincular)
+let carpetaPendiente = null;
+function carpetaDeArgumentos(argv, desde = process.cwd()) {
+  for (const a of argumentosUsuario(argv, desde)) {
+    try { const r = fs.realpathSync(path.resolve(desde, a)); if (fs.statSync(r).isDirectory()) return r; } catch {}
+  }
+  return null;
+}
+function vincularCarpeta(ruta) {
+  let c = { tokens: [], proyectos: {} };
+  try { c = { tokens: [], proyectos: {}, ...JSON.parse(fs.readFileSync(CONFIG_PUENTE, "utf8")) }; } catch {}
+  const id = crypto.createHash("sha1").update(ruta).digest("hex").slice(0, 12);
+  c.proyectos[id] = { nombre: c.proyectos[id]?.nombre || path.basename(ruta) || ruta, ruta };
+  fs.mkdirSync(path.dirname(CONFIG_PUENTE), { recursive: true });
+  fs.writeFileSync(CONFIG_PUENTE, JSON.stringify(c, null, 1), { mode: 0o600 });
+  return { id, nombre: c.proyectos[id].nombre, ruta };
+}
+ipcMain.handle("codestudio:carpetaPendiente", evento => {
+  if (!delSitio(evento.senderFrame?.url)) return null;
+  const v = carpetaPendiente; carpetaPendiente = null; return v;
+});
+{ const r = carpetaDeArgumentos(process.argv); if (r) carpetaPendiente = vincularCarpeta(r); }
 
 function crearVentana() {
   ventana = new BrowserWindow({
@@ -79,5 +118,10 @@ app.whenReady().then(async () => {
   console.log("ayudante:", modo || "no disponible");
   crearVentana();
 });
-app.on("second-instance", () => { if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); } });
+app.on("second-instance", (_e, argv, desde) => {
+  const r = carpetaDeArgumentos(argv, desde);
+  if (r && ventana) ventana.webContents.send("codestudio:abrirCarpeta", vincularCarpeta(r));
+  else if (r) carpetaPendiente = vincularCarpeta(r);
+  if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
+});
 app.on("window-all-closed", () => app.quit());

@@ -12,6 +12,26 @@ import os from "node:os";
 import path from "node:path";
 import { atenderPuente } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
 import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
+import { fileURLToPath } from "node:url";
+import { hayAgentesTrabajando } from "./puente_claude.mjs";
+
+// Se actualiza solo: como servicio (node, no dentro del programa), cuando cambia algún archivo de scripts/
+// sale con un código de error y systemd lo vuelve a arrancar con el código nuevo (Restart=on-failure)
+if (!process.versions.electron) {
+  const carpeta = path.dirname(fileURLToPath(import.meta.url));
+  let reloj = null;
+  try {
+    fs.watch(carpeta, (_e, nombre) => {
+      if (!/\.(mjs|py)$/.test(String(nombre || ""))) return;
+      clearTimeout(reloj);
+      const reiniciar = () => {   // espera a que no haya un vídeo ni un pedido del Claude en curso
+        if (ocupado || hayAgentesTrabajando()) { reloj = setTimeout(reiniciar, 10_000); return; }
+        console.log("scripts cambiados: reiniciando con el código nuevo"); process.exit(75);
+      };
+      reloj = setTimeout(reiniciar, 3000);
+    });
+  } catch (e) { console.error("vigilar scripts:", e.message); }
+}
 
 const PUERTO = 8790;
 const OPENSCREEN = process.env.OPENSCREEN_EXE || "/usr/bin/openscreen";

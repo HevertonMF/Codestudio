@@ -766,6 +766,23 @@
     @keyframes codi-flota { 50% { transform:translateY(-3px); } }
     @media (prefers-reduced-motion: reduce) { .codi-bienvenida img, .ide-chat .msg.ia.pensando::before, .ide-rodape .ide-codi.pensando img { animation:none; } }
     .ide-chat-form { display:flex; gap:6px; align-items:flex-end; padding:8px; border-top:1px solid var(--line); }
+    /* con «Anexar a tela» (programa de Linux): el campo ocupa toda la fila y los botones van debajo */
+    .ide-chat-form:has(.ide-claude-adjuntar:not([hidden])) { flex-wrap:wrap; }
+    .ide-chat-form:has(.ide-claude-adjuntar:not([hidden])) textarea { flex:1 1 100%; }
+    .ide-chat-form .ide-claude-adjuntar { margin-right:auto; }
+    .ide-claude-adjuntos { display:flex; flex-wrap:wrap; gap:6px; padding:6px 8px; }
+    .ide-claude-adjunto { display:inline-flex; align-items:center; gap:4px; padding:3px; border:1px solid var(--control-line); border-radius:var(--radio-control); background:var(--surface-2); }
+    .ide-claude-adjunto img { display:block; width:64px; height:40px; object-fit:contain; }
+    .ide-claude-adjuntar { white-space:nowrap; }
+    .ide-claude-memoria { display:block; padding:2px 8px; font-size:12px; }
+    .ide-chat .msg .ide-claude-memoria { margin-top:4px; padding:0; }
+    .ide-panel-barra:has(#ideClaudeCorregirBarra:not([hidden])) { flex-wrap:wrap; }
+    #ideClaudeCorregirBarra { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; }
+    .ide-revision-fila { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; overflow-wrap:anywhere; }
+    .ide-revision-fila button { max-width:100%; overflow-wrap:anywhere; }
+    .ide-revision-gravedad { border:1px solid var(--control-line); border-radius:var(--radio-control); padding:1px 5px; font-size:12px; }
+    .ide-revision-gravedad.alta, .ide-revision-peligro { color:var(--red); }
+    .ide-revision-peligro { border-inline-start:2px solid currentColor; padding-inline-start:8px; }
     .ide-chat-form textarea { flex:1; min-width:0; min-height:44px; max-height:140px; resize:vertical; font:inherit; font-size:13px; line-height:1.4; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
     .ide-chat-form .btn.small { margin-top:0; }
     .ia-texto { white-space:pre-wrap; }
@@ -4513,7 +4530,9 @@ json.dumps(_resultado)
         if (enviarDeNuevo) { enviarDeNuevo = false; enviarProgreso(); }
       }
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && temporizadorSync) enviarProgreso(true); });
+      let turnoCarpetaNativaIde = 0;
       async function iniciarCuenta() {
+        const turnoCarpeta = turnoCarpetaNativaIde;
         const lugar = lugarGuardado();   // antes de redibujar, que lo pisaría con la pantalla de inicio
         try {
           const d = await (await fetch("/api/yo", { cache:"no-store" })).json();
@@ -4529,7 +4548,8 @@ json.dumps(_resultado)
             avisoSinRedIde();
           }
         }
-        actualizarCuenta(); decidirEntrada(); volverAlLugar(true, lugar);
+        actualizarCuenta(); decidirEntrada();
+        if (turnoCarpeta === turnoCarpetaNativaIde) volverAlLugar(true, lugar);
       }
       function avisoSinRedIde() {   // franja discreta: se quita sola cuando vuelve la conexión
         if ($("#avisoSinRed")) return;
@@ -5551,6 +5571,7 @@ json.dumps(_resultado)
         if (++c.lineas > 500) return;
         const icono = d.t === "error" ? "✘ " : d.t === "warn" ? "⚠ " : "";
         terminalEscribir(c.est, icono + d.m + "\n", d.t === "error" ? "ide-error" : d.t === "warn" ? "ide-terminal-info" : null);
+        if (c.turnoResultado && d.t === "error") registrarResultadoClaudeIde(c.est, c.turnoResultado, c.est.terminal, null, true);
       });
       function puenteArchivosPrevia(e, ruta) {
         const tope = 3_000_000; let total = 0;
@@ -5664,11 +5685,12 @@ json.dumps(_resultado)
         "if(d.accion==='mostrar'){const e=els[d.i];if(!e)return r({});e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{const b=e.getBoundingClientRect();r({rect:{x:b.left,y:b.top,w:b.width,h:b.height}})},450)}" +
         "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]):not([placeholder*=usca]):not([placeholder*=earch]),input[type=text]:not([placeholder*=usca]):not([placeholder*=earch]),input[type=email],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
         "else if(e.tagName==='SELECT'){if(e.options.length>1){e.selectedIndex=1;e.dispatchEvent(new Event('change',{bubbles:true}))}}else e.click()}r({ok:1})}})})()<\/script>";
-      function ejecutarJsAislado(iframe, codigo, salidaEl) {
+      function ejecutarJsAislado(iframe, codigo, salidaEl, alError) {
         salidaEl.textContent = "";
         const escuchar = evento => {
           if (evento.source !== iframe.contentWindow || !evento.data || !evento.data.__ex) return;
           salidaEl.textContent += (evento.data.t === "error" ? "✘ " : evento.data.t === "warn" ? "⚠ " : "") + evento.data.m + "\n";
+          if (evento.data.t === "error") alError?.();
         };
         window.addEventListener("message", escuchar);
         setTimeout(() => window.removeEventListener("message", escuchar), 15000);
@@ -6964,11 +6986,14 @@ json.dumps(_resultado)
         }
         est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
+        const seguirResultado = !!(window.codestudioNativo && est.pc);
+        let turnoResultado;
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.pc ? est.archivos.filter(a => !a.pendientePc) : est.archivos };
           mostrarNavegadorIde(false); salida.hidden = false; ajustarAlturasIde();
           if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (depuracion?.detenida) return;
+          if (seguirResultado && ["py", "js", "sql", "html", "htm"].includes(e2)) turnoResultado = iniciarEjecucionClaudeIde(est);
           if (e2 === "py") {
             const conServidor = est.archivos.some(x => !x.binario && /\.py$/.test(x.ruta) && usaFlask(x.contenido));
             const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
@@ -7000,6 +7025,7 @@ json.dumps(_resultado)
             if (enVivo && !r.error && !r.servidor && !r.interrumpido) texto += "\n" + t("✓ Programa terminou.");
             terminalEscribir(est, texto.replace(/^\n/, est.terminal && !est.terminal.endsWith("\n") ? "\n" : ""), "ide-terminal-info");
             if (ide === est && !est.terminal.replace(/^\$ .*\n/, "").trim()) salida.textContent = t("(o programa não imprimiu nada)");
+            if (turnoResultado && !r.interrumpido) registrarResultadoClaudeIde(est, turnoResultado, est.terminal, null, !!r.error);
             if (r.servidor && !depuracion?.detenida) iniciarServidorIde(est, r.servidor.puerto, depuracion);
           } else if (e2 === "sql") {
             const r = await ejecutarEnPython("sql", { bases: [], sql: a.contenido, adaptar: true }, "pySql", $("#ideEstado"));
@@ -7009,13 +7035,18 @@ json.dumps(_resultado)
             else if (!r.error) texto += t("Comando executado.");
             if (comoLista(r.tablas).length) texto += "\n\n" + t("Tabelas no banco:") + " " + r.tablas.join(", ");
             if (ide === est) salida.textContent = texto;
+            if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, texto, null, !!r.error);
           } else if (e2 === "html" || e2 === "htm") {
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
-            consolaPrevia = { est, lineas: 0 };
+            consolaPrevia = { est, lineas: 0, turnoResultado };
             mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
+            if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
           } else if (e2 === "js") {
-            ejecutarJsAislado($("#ideJs"), a.contenido, salida);
+            if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
+            ejecutarJsAislado($("#ideJs"), a.contenido, salida, turnoResultado ? () => {
+              registrarResultadoClaudeIde(est, turnoResultado, salida.textContent, null, true);
+            } : undefined);
           } else {
             salida.textContent = t("Este tipo de arquivo não é executado. Abra um .py, .sql, .html ou .js.");
           }
@@ -7877,6 +7908,7 @@ json.dumps(_resultado)
         $("#ide").classList.toggle("ver-problemas", cual === "problemas");
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.panel === cual)));
         if (cual === "problemas") { if (ide.vista === "editor") cambiarVistaIde("editor"); pintarProblemasIde(); analizarProyectoIde(); }
+        if (window.codestudioNativo) pintarErrorEjecucionIde(ide);
         ajustarAlturasIde();
       }
 
@@ -8556,10 +8588,10 @@ json.dumps(_resultado)
         boton.type = "button"; boton.className = "btn small ghost"; boton.textContent = texto; boton.onclick = accion;
         return boton;
       }
-      function dialogoFaseIde(titulo, clase = "") {
-        $("#ideDialogoFase")?.remove();
+      function dialogoFaseIde(titulo, clase = "", id = "ideDialogoFase") {
+        document.getElementById(id)?.remove();
         const dialogo = document.createElement("dialog");
-        dialogo.id = "ideDialogoFase"; dialogo.className = "ide-fase-dialogo " + clase;
+        dialogo.id = id; dialogo.className = "ide-fase-dialogo " + clase;
         dialogo.setAttribute("role", "dialog"); dialogo.setAttribute("aria-label", titulo);
         const cabecera = document.createElement("div"), encabezado = document.createElement("h3");
         cabecera.className = "ide-fase-cabecera"; encabezado.textContent = titulo;
@@ -10641,8 +10673,8 @@ json.dumps(_resultado)
       };
       // la puente con el PC solo aparece en Codestudio para Linux o si ya la conectaste: en la web de los demás no se intenta hablar con su ordenador
       function puenteDisponibleIde() { return !!window.codestudioNativo || !!tokenPuenteIde(); }
-      if (window.codestudioNativo?.obtenerToken) {   // el programa da el acceso él mismo, sin la ventana de aprobación
-        window.codestudioNativo.obtenerToken().then(token => {
+      // El programa concede el acceso sin la ventana de aprobación.
+      const accesoNativoIde = window.codestudioNativo?.obtenerToken?.().then(token => {
           if (!token) return;
           try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
           reabrirUltimoPcIde();
@@ -10650,7 +10682,6 @@ json.dumps(_resultado)
           if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
           ajustarDocumentosLspIde();
         }).catch(() => {});
-      }
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
       const vinculoPuenteIde = est => est?.ej.pc || est?.vinculoPuente || (est && leerAjusteIde(claveVinculoPuenteIde(est), null));
 
@@ -11960,6 +11991,26 @@ json.dumps(_resultado)
         }
       }
 
+      function conectarCarpetasNativasIde() {
+        const nativo = window.codestudioNativo;
+        if (!nativo) return;
+        const abrir = async vinculo => {
+          if (!vinculo?.id || typeof vinculo.nombre !== "string" || typeof vinculo.ruta !== "string") return;
+          const turno = ++turnoCarpetaNativaIde;
+          intentoReaperturaPcIde = true;
+          cancelarReaperturaPcIde();
+          ++aperturaEspacioPc;
+          await accesoNativoIde;
+          if (turno !== turnoCarpetaNativaIde) return;
+          cambiarVista("editor");
+          if (espacioLocal?.e.pc?.id !== vinculo.id) await abrirEspacioPcIde(vinculo);
+        };
+        nativo.alAbrirCarpeta?.(abrir);
+        nativo.carpetaPendiente?.().then(vinculo => {
+          if (!turnoCarpetaNativaIde) return abrir(vinculo);
+        }).catch(() => {});
+      }
+
       function prepararArchivoPcIde(a) {
         return { ruta: a.ruta, mtime: a.mtime, tamano: a.tam, binario: a.binario,
           lenguaje: a.binario ? "binario" : LENGUAJE_POR_EXT[ext(a.ruta)] || "texto",
@@ -12433,8 +12484,17 @@ json.dumps(_resultado)
               if (sesion.cerrado || sesion.fin) return;
               try {
                 const evento = JSON.parse(data);
-                if (evento.t === "out") terminal.write(base64ABytes(evento.b64));
+                if (evento.t === "out") {
+                  const bytes = base64ABytes(evento.b64);
+                  if (sesion.ejecucionClaude) leerResultadoTerminalClaudeIde(est, sesion, bytes);
+                  terminal.write(bytes);
+                }
                 if (evento.t === "fin") {
+                  const ejecucion = sesion.ejecucionClaude;
+                  if (ejecucion) {
+                    sesion.ejecucionClaude = null;
+                    registrarResultadoClaudeIde(est, ejecucion.turno, ejecucion.texto, evento.codigo);
+                  }
                   sesion.fin = true; flujo.close();
                   terminal.writeln("\r\n" + t("Terminal encerrado (código {n}).", { n: evento.codigo }));
                 }
@@ -12512,7 +12572,7 @@ json.dumps(_resultado)
         for (const sesion of est.terminalesPc?.lista || []) cerrarTerminalPcIde(est, sesion, false);
       }
 
-      async function ejecutarPuenteIde(comando) {
+      async function ejecutarPuenteIde(comando, seguirResultado = false) {
         const est = ide, vinculo = vinculoPuenteIde(est);
         if (!tokenPuenteIde() || !vinculo) { abrirPuenteIde(); return; }
         mostrarPanelIde("pc");
@@ -12520,7 +12580,75 @@ json.dumps(_resultado)
         const activa = terminalesPcIde(est).activo;
         const sesion = activa && !activa.fin && activa.proyecto === vinculo.id && activa.token === tokenPuenteIde()
           ? await activa.listo : await nuevoTerminalPcIde(est);
-        if (ide === est && sesion) enviarTerminalPcIde(sesion, comando + "\r");
+        if (ide !== est || !sesion) return;
+        if (window.codestudioNativo && est.pc && seguirResultado) {
+          const id = crypto.randomUUID();
+          sesion.ejecucionClaude = { id, turno: iniciarEjecucionClaudeIde(est), texto: "", decodificador: new TextDecoder() };
+          // Bash conserva el código del programa y emite una marca OSC que xterm no imprime.
+          comando += String.raw`; printf '\033]6973;${id}:%s\007' "$?"`;
+        }
+        enviarTerminalPcIde(sesion, comando + "\r");
+      }
+
+      function iniciarEjecucionClaudeIde(est) {
+        est.turnoEjecucionClaude = (est.turnoEjecucionClaude || 0) + 1;
+        return est.turnoEjecucionClaude;
+      }
+
+      function leerResultadoTerminalClaudeIde(est, sesion, bytes) {
+        const ejecucion = sesion.ejecucionClaude;
+        const texto = ejecucion.texto + ejecucion.decodificador.decode(bytes, { stream: true });
+        const marca = new RegExp("\\x1b\\]6973;" + ejecucion.id + ":(\\d+)\\x07").exec(texto);
+        const salida = (marca ? texto.slice(0, marca.index) : texto).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+        ejecucion.fallo ||= hayErrorEjecucionClaudeIde(salida);
+        ejecucion.texto = (marca ? salida : texto).slice(-16000);
+        if (!marca) return;
+        sesion.ejecucionClaude = null;
+        registrarResultadoClaudeIde(est, ejecucion.turno, ejecucion.texto, Number(marca[1]), ejecucion.fallo);
+      }
+
+      function hayErrorEjecucionClaudeIde(texto) {
+        return /Traceback \(most recent call last\):|(?:^|[\r\n])\s*(?:Exception in thread\b|(?:[\w$]+\.)+[\w$]*Exception\b|(?:[A-Z]\w*)?Exception(?=[:\s]|$)|(?:[A-Z]\w*)?Error:|node:(?:internal|\w+:)|npm (?:ERR!|error)\b)/m.test(texto);
+      }
+
+      function registrarResultadoClaudeIde(est, turno, salida, codigo, fallo = false) {
+        if (est.turnoEjecucionClaude !== turno) return;
+        est.errorEjecucionClaude = fallo || (Number.isInteger(codigo) && codigo !== 0) || hayErrorEjecucionClaudeIde(salida)
+          ? { salida: salida.slice(-4000), codigo } : null;
+        if (ide === est) pintarErrorEjecucionIde(est);
+      }
+
+      function pintarErrorEjecucionIde(est) {
+        const barra = $("#ideClaudeCorregirBarra");
+        if (!barra || ide !== est) return;
+        const error = est.errorEjecucionClaude;
+        barra.hidden = !error || !["terminal", "pc"].includes(est.panel);
+        barra.firstElementChild.textContent = Number.isInteger(error?.codigo) && error.codigo !== 0
+          ? t("A execução deu erro (código {n}).", { n: error.codigo }) : t("A execução deu erro.");
+        barra.lastElementChild.disabled = !!(est.claude?.corrigiendo || est.claude?.capturando || est.claude?.trabajo || est.claude?.deshaciendo || est.chatEnviando);
+      }
+
+      async function corregirEjecucionClaudeIde(est) {
+        const error = est.errorEjecucionClaude, agente = estadoClaudeIde(est);
+        if (!error || agente.corrigiendo || agente.capturando || agente.trabajo || agente.deshaciendo || est.chatEnviando) return;
+        agente.corrigiendo = true;
+        pintarErrorEjecucionIde(est);
+        try {
+          let imagen;
+          if (rectanguloCapturaIde($("#idePrevia"))) {
+            try { imagen = await capturarPantallaClaudeIde(true); }
+            catch (_) { if (ide === est) estadoIde(t("Não foi possível anexar a captura.")); }
+          }
+          if (!espacioPcVisible(est) || est.errorEjecucionClaude !== error) return;
+          await abrirClaudeIde();
+          if (!espacioPcVisible(est) || est.errorEjecucionClaude !== error) return;
+          if (!modoClaudeIde(est)) { estadoIde(t("O Claude Code não está disponível no PC.")); return; }
+          const salida = error.codigo ? t("Código de saída: {n}", { n: error.codigo }) + "\n" + error.salida : error.salida;
+          await enviarClaudeIde(est, t("A última execução deu erro. Encontre a causa e corrija; depois rode de novo para conferir."), { imagen, salida });
+        } finally {
+          agente.corrigiendo = false;
+          if (ide === est) pintarErrorEjecucionIde(est);
+        }
       }
 
       async function ejecutarArchivoPcIde() {
@@ -12536,7 +12664,7 @@ json.dumps(_resultado)
         }
         const citar = texto => "'" + texto.replaceAll("'", "'\\''") + "'";
         const archivo = citar("./" + ruta);
-        const ejecutores = { py: "python3", js: "node", sh: "bash" };
+        const ejecutores = { py: "python3", js: "node", sh: "bash", ...(window.codestudioNativo && est.pc ? { mjs: "node", cjs: "node" } : {}) };
         const extension = ext(ruta);
         let comando;
         if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
@@ -12554,7 +12682,7 @@ json.dumps(_resultado)
           await guardarEspacioPcIde(est);
           if (ide !== est || est.sucios.has(ruta)) return;
         }
-        ejecutarPuenteIde(comando);
+        ejecutarPuenteIde(comando, true);
       }
 
       function conectarTerminalPuenteIde() {
@@ -12569,6 +12697,15 @@ json.dumps(_resultado)
         $("#ideAbrirCarpetaPc").onclick = evento => { evento.currentTarget.closest("details").open = false; abrirCarpetasPcIde(); };
         $("#ideEjecutarPc").onclick = () => { $("#ideEjecutarPcMenu").open = false; ejecutarArchivoPcIde(); };
         $("#ideNuevoTerminalPc").onclick = () => nuevoTerminalPcIde(ide);
+        if (window.codestudioNativo && ide.pc) {
+          const barra = textoFaseIde("span", "");
+          barra.id = "ideClaudeCorregirBarra";
+          const aviso = textoFaseIde("span", t("A execução deu erro."), "ide-error");
+          aviso.setAttribute("role", "status");
+          barra.append(aviso, botonFaseIde(t("Pedir ao Claude para corrigir"), () => corregirEjecucionClaudeIde(ide)));
+          $(".ide-panel-barra").insertBefore(barra, $("#ideTelaPanel"));
+          pintarErrorEjecucionIde(ide);
+        }
         $("#ideConsolasPc").onkeydown = evento => evento.stopPropagation();
         pintarTerminalPuenteIde();
       }
@@ -12988,6 +13125,70 @@ json.dumps(_resultado)
         if (est.doc2 && !est.externo) pintarBloquesMergeGitIde(est, est.derecha, est.doc2);
       }
 
+      async function revisarGitClaudeIde(est, rutas, confirmarCommit, abrirHallazgo) {
+        const dialogo = dialogoFaseIde(t("Revisar com o Claude"), "ide-historial", "ideDialogoRevisionClaude");
+        const cuerpo = textoFaseIde("div", "", "ide-fase-formulario");
+        const aviso = textoFaseIde("p", t("Analisando…"), "muted");
+        aviso.setAttribute("role", "status");
+        const acciones = textoFaseIde("div", "", "ide-puente-fila");
+        acciones.append(botonFaseIde(t("Fechar"), () => dialogo.close()));
+        cuerpo.append(aviso, acciones);
+        dialogo.append(cuerpo);
+        dialogo.showModal();
+        try {
+          const revision = await solicitarPuenteIde("/claude/revisar", { datos: { proyecto: est.ej.pc.id }, espera: 120000 });
+          if (!dialogo.open || !dialogo.isConnected) return;
+          if (revision.vacio) { aviso.textContent = t("Não há mudanças para commitar."); return; }
+          aviso.textContent = revision.resumen || "";
+          const secretos = comoLista(revision.secretos);
+          const gravedad = { alta: t("Alta"), media: t("Média"), baja: t("Baixa") };
+          for (const [hallazgos, peligro] of [[comoLista(revision.problemas), false], [secretos, true]]) {
+            if (!hallazgos.length) continue;
+            const grupo = textoFaseIde("section", "", peligro ? "ide-revision-peligro" : "");
+            grupo.append(textoFaseIde("strong", peligro ? t("Há algo que parece senha ou chave. Tire do código antes do commit.") : t("Problemas")));
+            for (const hallazgo of hallazgos) {
+              const nivel = Object.hasOwn(gravedad, hallazgo.gravedad) ? hallazgo.gravedad : peligro ? "alta" : "media";
+              const ubicacion = hallazgo.archivo + (hallazgo.linea > 0 ? ":" + hallazgo.linea : "");
+              const abrir = botonFaseIde(ubicacion, () => {
+                if (abrirHallazgo(hallazgo)) dialogo.close();
+              });
+              abrir.className = "ide-enlace-linea";
+              abrir.disabled = !hallazgo.archivo;
+              const fila = textoFaseIde("div", "", "ide-revision-fila");
+              fila.append(textoFaseIde("span", gravedad[nivel], "ide-revision-gravedad " + nivel), abrir,
+                textoFaseIde("span", hallazgo.texto));
+              grupo.append(fila);
+            }
+            cuerpo.insertBefore(grupo, acciones);
+          }
+          const etiqueta = textoFaseIde("label", t("Mensagem do commit"));
+          const campo = document.createElement("input");
+          campo.value = revision.mensaje || "";
+          etiqueta.append(campo);
+          cuerpo.insertBefore(etiqueta, acciones);
+          const alcance = textoFaseIde("small", t("{n} arquivo(s) no commit.", { n: rutas.length }), "muted");
+          cuerpo.insertBefore(alcance, acciones);
+          const commit = botonFaseIde(t("Commitar com esta mensagem"), () => {
+            const mensaje = campo.value.trim();
+            if (!mensaje || !rutas.length) return;
+            const continuar = () => {
+              dialogo.close();
+              confirmarCommit(mensaje, rutas);
+            };
+            if (secretos.length) confirm(t("Commitar mesmo assim?"),
+              t("O Claude encontrou possíveis senhas ou chaves nas mudanças."), continuar);
+            else continuar();
+          });
+          commit.classList.replace("ghost", "primary");
+          const actualizar = () => { commit.disabled = !rutas.length || !campo.value.trim(); };
+          campo.oninput = actualizar;
+          actualizar();
+          acciones.prepend(commit);
+        } catch (error) {
+          aviso.textContent = error.message === "git" ? t("Esta pasta não é um repositório Git.") : mensajeClaudeIde(error);
+        }
+      }
+
       function abrirGitPuenteIde(hashInicial) {
         const est = ide;
         if (typeof hashInicial !== "string") hashInicial = null;
@@ -13012,6 +13213,7 @@ json.dumps(_resultado)
         const rama = buscar("rama"), archivos = buscar("archivos"), detalle = buscar("diff");
         const mensaje = buscar("mensaje"), aviso = buscar("aviso"), salida = buscar("salida");
         const seleccion = new Set();
+        let rutasGit = [];
         const git = (accion, extras = {}) => solicitarPuenteIde("/git", {
           datos: { proyecto: vinculo.id, accion, ...extras }, espera: 120000
         });
@@ -13027,7 +13229,23 @@ json.dumps(_resultado)
         const push = botonFaseIde(t("Push"), () => {
           if (window.confirm(t("Enviar commits ao repositório remoto?"))) operar("push");
         });
-        buscar("acciones").append(commit, pull, push);
+        buscar("acciones").append(commit);
+        const revisar = window.codestudioNativo && est.pc ? botonFaseIde(t("Revisar com o Claude"), () => {
+          const rutas = seleccion.size ? [...seleccion] : rutasGit.slice();
+          revisarGitClaudeIde(est, rutas, (mensaje, archivos) => operar("commit", { mensaje, archivos }), hallazgo => {
+            if (!espacioPcVisible(est)) return false;
+            const prefijo = vinculo.ruta.replace(/\/$/, "") + "/";
+            const archivo = hallazgo.archivo.startsWith(prefijo) ? hallazgo.archivo.slice(prefijo.length) : hallazgo.archivo.replace(/^\.\//, "");
+            const ruta = est.archivos.find(a => !a.binario && a.ruta === archivo)?.ruta;
+            if (!ruta) { aviso.textContent = t("O arquivo não está disponível no editor."); dialogo.focus(); return true; }
+            dialogo.close();
+            if (est.vista === "panel") ponerModoIde("normal");
+            irALineaIde(ruta, hallazgo.linea > 0 ? hallazgo.linea : 1);
+            return true;
+          });
+        }) : null;
+        if (revisar) buscar("acciones").append(revisar);
+        buscar("acciones").append(pull, push);
         rama.onchange = () => operar("cambiar", { rama: rama.value });
         mensaje.oninput = controles;
 
@@ -13035,6 +13253,7 @@ json.dumps(_resultado)
           commit.disabled = ocupado || !seleccion.size || !mensaje.value.trim();
           rama.disabled = ocupado || !listo || rama.options.length < 2;
           pull.disabled = push.disabled = ocupado || !listo;
+          if (revisar) revisar.disabled = ocupado;
           archivos.inert = ocupado;
         }
         async function actualizar() {
@@ -13048,6 +13267,7 @@ json.dumps(_resultado)
           archivos.replaceChildren();
           listo = true;
           const cambios = comoLista(estado.archivos);
+          if (revisar) rutasGit = cambios.map(archivo => archivo.ruta);
           for (const ruta of seleccion) if (!cambios.some(archivo => archivo.ruta === ruta)) seleccion.delete(ruta);
           if (!cambios.length) archivos.textContent = t("Nenhum arquivo alterado.");
           for (const archivo of cambios) {
@@ -13819,7 +14039,9 @@ json.dumps(_resultado)
       function guardarClaudeIde(est) {
         const { sesion, mensajes } = estadoClaudeIde(est);
         guardarAjusteIde(claveClaudeIde(est), {
-          sesion, mensajes: mensajes.filter(mensaje => mensaje.content).slice(-30).map(({ role, content }) => ({ role, content: content.slice(-32000) }))
+          sesion, mensajes: mensajes.filter(mensaje => mensaje.content).slice(-30).map(({ role, content, adjuntos }) => ({
+            role, content: content.slice(-32000), ...(window.codestudioNativo && adjuntos ? { adjuntos } : {})
+          }))
         }, true);
       }
 
@@ -13859,6 +14081,119 @@ json.dumps(_resultado)
         alternarChatIde(true);
       }
 
+      function rectanguloCapturaIde(elemento) {
+        if (!elemento?.getClientRects().length || getComputedStyle(elemento).visibility !== "visible") return null;
+        const { left, top, right, bottom } = elemento.getBoundingClientRect();
+        const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
+        const width = Math.min(innerWidth, Math.ceil(right)) - x;
+        const height = Math.min(innerHeight, Math.ceil(bottom)) - y;
+        return width >= 8 && height >= 8 ? { x, y, width, height } : null;
+      }
+
+      async function capturarPantallaClaudeIde(soloPrevia = false) {
+        const nativo = window.codestudioNativo;
+        if (!nativo?.capturar) return null;
+        const previa = rectanguloCapturaIde($("#idePrevia"));
+        const rect = previa || (!soloPrevia && (rectanguloCapturaIde($("#ideEditor")) || rectanguloCapturaIde($("#ideVista"))));
+        if (!rect && soloPrevia) return null;
+        if (!rect) throw new Error("captura");
+        const imagen = await nativo.capturar(rect);
+        if (!["image/png", "image/jpeg", "image/webp"].includes(imagen?.tipo) || typeof imagen.datos !== "string"
+          || imagen.datos.length > 4500000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imagen.datos)) throw new Error("captura");
+        const limitePorCaptura = 1950000;
+        if (imagen.datos.length <= limitePorCaptura) return { tipo: imagen.tipo, datos: imagen.datos };
+        const origen = new Image();
+        origen.src = `data:${imagen.tipo};base64,${imagen.datos}`;
+        await origen.decode();
+        const lienzo = document.createElement("canvas");
+        const escala = Math.min(1, 1200 / Math.max(origen.width, origen.height));
+        lienzo.width = Math.max(1, Math.round(origen.width * escala));
+        lienzo.height = Math.max(1, Math.round(origen.height * escala));
+        lienzo.getContext("2d").drawImage(origen, 0, 0, lienzo.width, lienzo.height);
+        const datos = lienzo.toDataURL("image/jpeg", 0.8).split(",")[1];
+        if (!datos || datos.length > limitePorCaptura) throw new Error("captura");
+        return { tipo: "image/jpeg", datos };
+      }
+
+      async function adjuntarPantallaClaudeIde(est) {
+        const agente = estadoClaudeIde(est);
+        agente.imagenes ||= [];
+        if (agente.capturando || agente.imagenes.length >= 3 || !modoClaudeIde(est)) return;
+        agente.capturando = true;
+        pintarControlesClaudeIde(est);
+        try {
+          const imagen = await capturarPantallaClaudeIde();
+          if (imagen && espacioPcVisible(est)) agente.imagenes.push(imagen);
+        } catch (_) {
+          if (espacioPcVisible(est)) estadoIde(t("Não foi possível anexar a captura."));
+        } finally {
+          agente.capturando = false;
+          if (ide === est) pintarControlesClaudeIde(est);
+        }
+      }
+
+      function pintarAdjuntosClaudeIde(est, modo, ocupado) {
+        const agente = est.claude, imagenes = agente?.imagenes || [];
+        const adjuntar = $("#ideClaudeAdjuntar"), lista = $("#ideClaudeAdjuntos");
+        adjuntar.hidden = !modo || !window.codestudioNativo.capturar;
+        adjuntar.disabled = ocupado || !!agente?.capturando || imagenes.length >= 3;
+        lista.hidden = !modo || !imagenes.length;
+        lista.replaceChildren();
+        if (lista.hidden) return;
+        for (const [indice, imagen] of imagenes.entries()) {
+          const ficha = textoFaseIde("span", "", "ide-claude-adjunto");
+          const miniatura = document.createElement("img");
+          miniatura.src = `data:${imagen.tipo};base64,${imagen.datos}`;
+          miniatura.alt = t("Tela anexada {n}", { n: indice + 1 });
+          const quitar = botonFaseIde("×", () => {
+            imagenes.splice(imagenes.indexOf(imagen), 1);
+            pintarControlesClaudeIde(est);
+            (lista.querySelectorAll("button")[indice] || lista.lastElementChild?.lastElementChild || adjuntar).focus();
+          });
+          quitar.className = "ide-mini";
+          quitar.setAttribute("aria-label", t("Remover tela anexada {n}", { n: indice + 1 }));
+          quitar.disabled = ocupado;
+          ficha.append(miniatura, quitar);
+          lista.append(ficha);
+        }
+      }
+
+      async function abrirMemoriaClaudeIde(est) {
+        const agente = estadoClaudeIde(est), ruta = "CLAUDE.md";
+        if (agente.abriendoMemoria) return;
+        agente.abriendoMemoria = true;
+        pintarControlesClaudeIde(est);
+        try {
+          await encolarDiscoPcIde(est, async () => {
+            if (!espacioPcVisible(est)) return;
+            if (!est.archivos.some(a => a.ruta === ruta)) {
+              await actualizarArbolPcIde(est);
+              if (!espacioPcVisible(est)) return;
+              if (!est.archivos.some(a => a.ruta === ruta)) {
+                const texto = t("# Regras do projeto") + "\n\n- " + t("(escreva aqui as regras do professor e do trabalho; o Claude lê isto em toda conversa)") + "\n";
+                try {
+                  await operarDiscoPcIde(est, "crear", { ruta, carpeta: false }, false);
+                  const lectura = await discoPcIde(est, "leer", { ruta });
+                  if (!lectura.tam) await discoPcIde(est, "escribir", { ruta, texto, mtimeEsperado: lectura.mtime });
+                } catch (error) {
+                  if (!["existe", "cambiado"].includes(error.message)) throw error;
+                }
+                await actualizarArbolPcIde(est);
+              }
+            }
+            if (espacioPcVisible(est) && est.archivos.some(a => a.ruta === ruta)) {
+              if (est.vista === "panel") ponerModoIde("normal");
+              abrirArchivoIde(ruta);
+            }
+          }, true);
+        } catch (error) {
+          if (espacioPcVisible(est)) estadoIde(mensajePuenteIde(error));
+        } finally {
+          agente.abriendoMemoria = false;
+          if (ide === est) pintarControlesClaudeIde(est);
+        }
+      }
+
       function pintarControlesClaudeIde(est) {
         const barra = $("#ideClaudeBarra");
         if (!barra || ide !== est) return;
@@ -13879,6 +14214,16 @@ json.dumps(_resultado)
         campo.disabled = ocupado;
         $("#ideChat").querySelectorAll("[data-ia-accion]").forEach(boton => { boton.disabled = ocupado; });
         $("#ideChatEnviar").disabled = ocupado || !!est.chatEnviando;
+        if (window.codestudioNativo) {
+          pintarAdjuntosClaudeIde(est, modo, ocupado);
+          $("#ideChatEnviar").disabled ||= !!(modo && agente?.capturando);
+          $("#ideClaudeMemoria").hidden = !modo;
+          $("#ideClaudeMemoria").disabled = !!(ocupado || agente?.abriendoMemoria);
+          const memoria = $("#ideClaudeMemoriaEstado");
+          memoria.hidden = !modo || !agente?.memoria;
+          memoria.textContent = memoria.hidden ? "" : t("Usando a memória: {arquivo}", { arquivo: agente.memoria });
+          pintarErrorEjecucionIde(est);
+        }
         $("#ideChat").classList.toggle("claude-ocupado", ocupado);
         if (est.claude) codiPensandoIde(!!trabajo?.enviado || !!fantasma.control);
       }
@@ -13924,12 +14269,12 @@ json.dumps(_resultado)
         return mensajePuenteIde(error);
       }
 
-      async function enviarClaudeIde(est, mensaje) {
+      async function enviarClaudeIde(est, mensaje, correccion = null) {
         const agente = estadoClaudeIde(est);
-        if (agente.trabajo || agente.deshaciendo) return;
+        if (agente.trabajo || agente.deshaciendo || (window.codestudioNativo && (agente.capturando || (agente.corrigiendo && !correccion)))) return;
         const editor = editorActivoLspIde();
         const contexto = { archivo: est.activo || "", seleccion: editor && rutaDelEditorIde(editor) === est.activo ? editor.getSelection() : "",
-          salida: salidaClaudeIde(est) };
+          salida: (window.codestudioNativo && correccion?.salida) || salidaClaudeIde(est) };
         const trabajo = agente.trabajo = { token: tokenPuenteIde(), rutas: new Set(), pasos: [], bloques: [""], reintento: false };
         pintarControlesClaudeIde(est);
         try {
@@ -13948,14 +14293,17 @@ json.dumps(_resultado)
           trabajo.rutas = new Set(trabajo.rutasIniciales);
           const campo = $("#ideChatTexto");
           if (campo.value.trim() === mensaje) campo.value = "";
-          agente.mensajes.push({ role: "user", content: mensaje });
+          const imagenes = window.codestudioNativo
+            ? [correccion?.imagen, ...(agente.imagenes || [])].filter(Boolean).slice(0, 3) : [];
+          if (imagenes.length) agente.imagenes = (agente.imagenes || []).slice(imagenes.length - Number(!!correccion?.imagen));
+          agente.mensajes.push({ role: "user", content: mensaje, ...(imagenes.length ? { adjuntos: imagenes.length } : {}) });
           trabajo.respuesta = { role: "assistant", content: "", pasos: trabajo.pasos };
           agente.mensajes.push(trabajo.respuesta);
           trabajo.enviado = true;
           pintarControlesClaudeIde(est);
           pintarChatIde();
           const { id } = await solicitarPuenteIde("/claude/agente", { token: trabajo.token, datos: {
-            proyecto: est.ej.pc.id, mensaje, sesion: agente.sesion || undefined, contexto
+            proyecto: est.ej.pc.id, mensaje, sesion: agente.sesion || undefined, contexto, ...(imagenes.length ? { imagenes } : {})
           } });
           trabajo.id = id;
           pintarControlesClaudeIde(est);
@@ -13986,7 +14334,13 @@ json.dumps(_resultado)
             trabajo.rutas = new Set(trabajo.rutasIniciales);
           }
           switch (evento.t) {
-            case "inicio": trabajo.fotoIncompleta = !!evento.fotoIncompleta; break;
+            case "inicio":
+              trabajo.fotoIncompleta = !!evento.fotoIncompleta;
+              if (window.codestudioNativo) {
+                agente.memoria = ["CLAUDE.md", "AGENTS.md"].includes(evento.memoria) ? evento.memoria : null;
+                if (ide === est) pintarControlesClaudeIde(est);
+              }
+              break;
             case "sesion":
               if (evento.sesion) { agente.sesion = evento.sesion; guardarClaudeIde(est); }
               break;
@@ -14069,6 +14423,8 @@ json.dumps(_resultado)
           Object.hasOwn(tiposCambioClaudeIde, c.tipo)), costo: evento?.costo, turnos: evento?.turnos,
           incompleta: evento?.fotoIncompleta || trabajo.fotoIncompleta };
         guardarClaudeIde(est);
+        // el Claude terminó bien después de cambiar archivos: el aviso «la ejecución dio error» ya no vale
+        if (evento?.ok && respuesta.tarjeta.cambios.length && est.errorEjecucionClaude) { est.errorEjecucionClaude = null; if (ide === est) pintarErrorEjecucionIde(est); }
         if (trabajo.id && espacioPcVivo(est)) await refrescarDiscoClaudeIde(est);
         agente.trabajo = null;
         if (ide === est) {
@@ -14160,7 +14516,13 @@ json.dumps(_resultado)
         caja.replaceChildren();
         if (!agente.mensajes.length) caja.append(textoFaseIde("p", t("Peça ao Claude para criar, editar ou explicar arquivos da pasta."), "ide-chat-vacio muted"));
         for (const mensaje of agente.mensajes) {
-          if (mensaje.role === "user") { agregarMensajeChatIde("yo", mensaje.content); continue; }
+          if (mensaje.role === "user") {
+            const nodo = agregarMensajeChatIde("yo", mensaje.content);
+            if (window.codestudioNativo && mensaje.adjuntos) {
+              nodo.append(textoFaseIde("small", t("📎 tela anexada"), "ide-claude-memoria muted"));
+            }
+            continue;
+          }
           const grupo = textoFaseIde("div", "", "ide-claude-respuesta");
           const pasos = textoFaseIde("div", "", "muted");
           pasos.append(...nodosPasosClaudeIde(mensaje.pasos));
@@ -14283,11 +14645,14 @@ json.dumps(_resultado)
             <div class="ide-chat-acciones" id="ideClaudeBarra" hidden>
               <select id="ideClaudeModo" aria-label="${t("Modo do Code")}"><option value="agente">${t("Claude (agente)")}</option><option value="rapido">${t("Code (rápido)")}</option></select>
               <button type="button" id="ideClaudeNueva">${t("Nova conversa")}</button>
+              ${window.codestudioNativo ? `<button type="button" id="ideClaudeMemoria" hidden>${t("Memória do projeto")}</button>` : ""}
               <button type="button" id="ideClaudeParar" hidden>${t("Parar")}</button>
             </div>
             <div class="ide-chat-acciones">${Object.entries(ACCIONES_IA).map(([k, [rotulo]]) => `<button data-ia-accion="${k}">${t(rotulo)}</button>`).join("")}</div>
             <div class="chat ide-chat-mensajes" id="ideChatMensajes" aria-live="polite"></div>
-            <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea><button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
+            ${window.codestudioNativo ? `<small id="ideClaudeMemoriaEstado" class="ide-claude-memoria muted" role="status" hidden></small>
+            <div id="ideClaudeAdjuntos" class="ide-claude-adjuntos" hidden></div>` : ""}
+            <div class="ide-chat-form"><textarea id="ideChatTexto" rows="2" aria-label="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}" placeholder="${t("Pergunte sobre o código… (Enter envia, Shift+Enter quebra linha)")}"></textarea>${window.codestudioNativo ? `<button type="button" class="btn small ghost ide-claude-adjuntar" id="ideClaudeAdjuntar" hidden>${t("Anexar a tela")}</button>` : ""}<button class="btn small primary" id="ideChatEnviar">${t("Enviar")}</button></div>
           </aside>`;
       }
       function conectarChatIde() {
@@ -14306,6 +14671,10 @@ json.dumps(_resultado)
           $("#ideChatTexto").focus();
         };
         $("#ideClaudeNueva").onclick = () => nuevaConversacionClaudeIde(ide);
+        if (window.codestudioNativo) {
+          $("#ideClaudeAdjuntar").onclick = () => adjuntarPantallaClaudeIde(ide);
+          $("#ideClaudeMemoria").onclick = () => abrirMemoriaClaudeIde(ide);
+        }
         $("#ideClaudeParar").onclick = () => pararClaudeIde(ide);
         $("#ideChatTexto").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ideChatEnviar").click(); } };
         document.querySelectorAll("[data-ia-accion]").forEach(b => b.onclick = () => enviarChatIde(
@@ -15603,10 +15972,12 @@ json.dumps(_resultado)
                 <h2 id="admPaso1" tabindex="-1">${t(pasos[1])}</h2>
                 <div class="adm-fila">
                   <button class="btn" type="button" id="admEscribir"${adm.sel && !adm.generando ? "" : " disabled"}>${ico("escribir")}${adm.generando ? t("Escrevendo…") : t("Escrever com IA")}</button>
+                  ${window.codestudioNativo ? `<button class="btn ghost" type="button" id="admSugerirSemana"${adm.sel && !adm.peticionSemana && !adm.generando ? "" : " disabled"}>${t("Sugerir post da semana")}</button>` : ""}
                   <label class="adm-idioma">${t("Idioma")} <select id="admIdioma"><option value="es"${adm.idioma === "es" ? " selected" : ""}>Español</option><option value="pt"${adm.idioma === "pt" ? " selected" : ""}>Português</option></select></label>
                 </div>
                 <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Texto do post")}<span class="adm-contador" id="admContador"></span></span>
                   <textarea id="admTexto" rows="12" maxlength="${LIMITE_POST}" placeholder="${escaparHtml(t("Escreva aqui ou peça para a IA escrever a partir do código do projeto."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorAdmin(adm.sel) : "")}</textarea></label>
+                ${window.codestudioNativo ? `<p class="adm-estado" role="status" id="admSemanaEstado">${adm.resultadoSemana?.sel === adm.sel ? escaparHtml(adm.resultadoSemana.texto) : ""}</p>` : ""}
                 <p class="adm-estado" role="status" id="admTextoEstado"></p>
               </section>
             <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
@@ -15666,6 +16037,67 @@ json.dumps(_resultado)
               </section>
           </div>
         </div>`;
+      }
+
+      async function sugerirSemanaAdmin() {
+        const sel = adm.sel, idioma = adm.idioma;
+        if (!sel || adm.peticionSemana) return;
+        adm.peticionSemana = true;
+        $("#admSugerirSemana").disabled = true;
+        const estado = texto => {
+          adm.resultadoSemana = { sel, texto };
+          if (adm.sel === sel && $("#admSemanaEstado")) $("#admSemanaEstado").textContent = texto;
+        };
+        estado(t("Analisando…"));
+        try {
+          const resultado = await solicitarPuenteIde("/claude/semana", { datos: { idioma }, espera: 120000 });
+          if (adm.sel !== sel || adm.idioma !== idioma || !$("#admin").classList.contains("active")) {
+            estado("");
+            return;
+          }
+          if (!resultado.texto?.trim()) {
+            estado(t("Sem commits nos últimos 7 dias nos projetos do PC."));
+            return;
+          }
+          const aplicar = () => {
+            if (adm.sel !== sel || adm.idioma !== idioma || !$("#admin").classList.contains("active")) return;
+            const area = $("#admTexto");
+            if (!area || area.disabled) return;
+            area.value = resultado.texto.slice(0, LIMITE_POST);
+            area.oninput();
+            const proyectos = comoLista(resultado.proyectos).map(({ nombre, commits }) =>
+              nombre + " (" + (commits === 1 ? t("1 commit") : t("{n} commits", { n: commits })) + ")");
+            estado(t("Baseado em: {projetos}", { projetos: proyectos.join(", ") }));
+          };
+          estado("");
+          if (textoAdmin().trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), aplicar);
+          else aplicar();
+        } catch (error) {
+          estado(mensajeClaudeIde(error));
+        } finally {
+          adm.peticionSemana = false;
+          if ($("#admSugerirSemana")) $("#admSugerirSemana").disabled = !adm.sel || adm.generando;
+        }
+      }
+
+      async function avisarPublicacionesHoyAdmin() {
+        if (!window.codestudioNativo || typeof Notification !== "function" || Notification.permission === "denied") return;
+        const hoy = fechaLocalAdmin(), clave = "adminPublicacionAvisada:" + hoy;
+        try {
+          if (localStorage.getItem(clave)) return;
+          const titulos = leerPlanAdmin().agenda.filter(entrada => entrada?.fecha === hoy && typeof entrada.proyecto === "string")
+            .map(entrada => entrada.proyecto);
+          if (!titulos.length) return;
+          const permiso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+          if (permiso !== "granted" || hoy !== fechaLocalAdmin() || localStorage.getItem(clave)) return;
+          const aviso = new Notification(t("Publicação de hoje"), { body: titulos.join("\n"), tag: clave });
+          aviso.onclick = () => {
+            window.focus();
+            cambiarVista("admin");
+            aviso.close();
+          };
+          localStorage.setItem(clave, "1");
+        } catch (_) {}
       }
 
       function pintarPreviaAdmin() {
@@ -16197,6 +16629,7 @@ json.dumps(_resultado)
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
         $("#admAuto").onclick = prepararTodoAdmin;
+        if ($("#admSugerirSemana")) $("#admSugerirSemana").onclick = sugerirSemanaAdmin;
         const area = $("#admTexto");
         area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); };
         $("#admEnlace").oninput = ev => { adm.enlace = ev.target.value.trim(); pintarPreviaAdmin(); };
@@ -16492,7 +16925,13 @@ json.dumps(_resultado)
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
       iniciarCuenta();
-      consultarAdmin().then(abrirAdminSiHash);
+      const inicioAdmin = consultarAdmin();
+      if (window.codestudioNativo) {
+        conectarCarpetasNativasIde();
+        avisarPublicacionesHoyAdmin();
+        setInterval(avisarPublicacionesHoyAdmin, 30 * 60 * 1000);
+      }
+      inicioAdmin.then(() => { if (!turnoCarpetaNativaIde) abrirAdminSiHash(); });
     })();
   </script>
 </body>
