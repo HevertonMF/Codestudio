@@ -264,6 +264,15 @@
       max-height:min(230px, 42vh); padding:8px 10px; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere;
       font:12px/1.5 var(--mono); color:var(--text); background:var(--elevado); border:1px solid var(--control-line);
       border-radius:6px; box-shadow:var(--sombra-elevada); }
+    .ide-acciones-lsp { width:18px; }
+    .ide-bombilla-lsp { display:grid; place-items:center; width:18px; height:16px; padding:0;
+      border:0; background:transparent; color:var(--yellow); cursor:pointer; }
+    .ide-bombilla-lsp svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; }
+    .ide-menu-lsp { position:absolute; z-index:12; display:grid; width:max-content; max-width:min(420px, 100%);
+      max-height:min(190px, 45vh); overflow:auto; padding:4px; background:var(--elevado); color:var(--text);
+      border:1px solid var(--control-line); border-radius:6px; box-shadow:var(--sombra-elevada); }
+    .ide-menu-lsp button { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+    .ide-menu-lsp button:focus-visible, .ide-bombilla-lsp:focus-visible { outline:2px solid var(--primary-2); outline-offset:-2px; }
     .ide-lsp-tipo { width:auto; min-width:1em; margin-right:8px; }
     .ide .CodeMirror-lint-mark-info, .ide .CodeMirror-lint-mark-hint { text-decoration:underline dotted var(--primary-2); }
     .ide .CodeMirror-lint-marker-info::before, .ide .CodeMirror-lint-marker-hint::before { content:"ⓘ"; color:var(--primary-2); }
@@ -446,6 +455,8 @@
     .ide-rodape .con-errores { color:var(--red); } .ide-rodape .con-avisos { color:var(--yellow); }
     .ide-rodape-msg { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
     .ide-atajos { position:absolute; right:10px; bottom:30px; z-index:7; width:min(440px, calc(100% - 20px)); max-height:min(460px, 80%); overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; box-shadow:var(--shadow); font-size:13px; }
+    .ide-configuracion { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--control-line); }
+    .ide-configuracion label { display:flex; align-items:center; gap:6px; cursor:pointer; }
     .ide-atajos dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0; }
     .ide-atajos dt { white-space:nowrap; } .ide-atajos dd { margin:0; color:var(--muted); }
     .ide-atajos kbd { font:11px var(--mono); background:var(--surface-2); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
@@ -4398,9 +4409,27 @@ json.dumps(_resultado)
         const lugar = lugarGuardado();   // antes de redibujar, que lo pisaría con la pantalla de inicio
         try {
           const d = await (await fetch("/api/yo", { cache:"no-store" })).json();
-          if (d.email) { cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar(); }
-        } catch (_) {}
+          if (d.email) {
+            cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar();
+            try { localStorage.setItem("codestudioUltimaCuenta", JSON.stringify({ email: d.email, nombre: d.nombre || null })); } catch (_) {}   // solo nombre y correo, para usar sin internet
+          } else { try { localStorage.removeItem("codestudioUltimaCuenta"); } catch (_) {} }
+        } catch (_) {   // sin internet: se sigue con la última cuenta de este ordenador (el progreso queda aquí y se envía al volver la red)
+          let ultima = null; try { ultima = JSON.parse(localStorage.getItem("codestudioUltimaCuenta") || "null"); } catch (_) {}
+          if (!navigator.onLine || window.codestudioNativo) {
+            if (ultima && ultima.email) { cuenta = ultima.email; aplicarPerfil({ nombre: ultima.nombre }); syncEstado = "error"; }
+            else { try { sessionStorage.setItem("entrenamiento-invitado", "1"); } catch (_) {} }
+            avisoSinRedIde();
+          }
+        }
         actualizarCuenta(); decidirEntrada(); volverAlLugar(true, lugar);
+      }
+      function avisoSinRedIde() {   // franja discreta: se quita sola cuando vuelve la conexión
+        if ($("#avisoSinRed")) return;
+        const a = document.createElement("div"); a.id = "avisoSinRed"; a.setAttribute("role", "status");
+        a.textContent = t("Sem internet: usando o que está guardado neste computador. Seu progresso é enviado quando a conexão voltar.");
+        a.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:8px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+        document.body.append(a);
+        addEventListener("online", () => { a.remove(); iniciarCuenta(); }, { once: true });
       }
       function redibujar() { const v = ($(".view.active") || {}).id || "inicio"; if (v !== "quiz" && v !== "simulacro") cambiarVista(v); }
       function actualizarCuenta() {
@@ -5982,7 +6011,7 @@ json.dumps(_resultado)
                   <span id="ideLenguaje"></span>
                   <button id="ideAjuste" aria-pressed="false" title="${t("Quebra de linha")} (Alt+Z)">↩</button>
                   <button id="ideFormatear" title="Shift+Alt+F">${t("Formatar")}</button>
-                  <button id="ideAtajos" aria-expanded="false" title="${t("Atalhos do editor")}">⌨</button>
+                  <button id="ideAtajos" aria-expanded="false" title="${t("Atalhos e configurações do editor")}">⌨</button>
                 </div>
                 <div class="ide-buscar" id="ideBuscar" role="search" hidden>
                   <button class="ide-mini" id="ideBuscarExpandir" aria-expanded="false" aria-label="${t("Mostrar substituir")}" title="${t("Mostrar substituir")} (Ctrl+H)">›</button>
@@ -6049,7 +6078,7 @@ json.dumps(_resultado)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
           keyMap: "sublime", autoCloseBrackets: true, autoCloseTags: true, styleActiveLine: true, lineWrapping: ajusteGuardado(),
           foldGutter: { rangeFinder: plegadoIde }, foldOptions: { rangeFinder: plegadoIde, widget: "⋯" },
-          gutters: ["ide-puntos", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+          gutters: ["ide-puntos", "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           // como en VS Code: Alt+clic añade un cursor y Shift+Alt+arrastrar selecciona en columna
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
@@ -6064,9 +6093,9 @@ json.dumps(_resultado)
               else if (!salirVistaIde()) return CodeMirror.Pass;
             },
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
-            "Ctrl-G": "jumpToLine", "Shift-Alt-F": () => formatearIde(), "F8": () => irAProblemaIde(1), "Shift-F8": () => irAProblemaIde(-1),
+            "Ctrl-G": "jumpToLine", "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true), "F8": () => irAProblemaIde(1), "Shift-F8": () => irAProblemaIde(-1),
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
-            "F2": cm => ide?.activo?.endsWith(".py") ? buscarSimboloIde("renombrar", cm) : renombrarArchivoIde(ide?.activo), "Ctrl-Shift-[": "fold", "Ctrl-Shift-]": "unfold", "Alt-Z": () => alternarAjusteIde(),
+            "F2": cm => renombrarDesdeEditorIde(cm), "Ctrl-Shift-[": "fold", "Ctrl-Shift-]": "unfold", "Alt-Z": () => alternarAjusteIde(),
             "Ctrl-Shift-F": () => enfocarFiltroIde(), "Ctrl-P": () => enfocarFiltroIde(),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
@@ -6332,6 +6361,17 @@ json.dumps(_resultado)
 
       async function guardarIde() {
         const est = ide; if (!est || est.guardando) return;
+        if (est.formateandoGuardado) return;
+        if (leerAjusteIde("ideFormatearAlGuardar", false)) {
+          est.formateandoGuardado = true;
+          try {
+            for (const ruta of [...est.sucios]) {
+              if (ide !== est) return;
+              if (lenguajeLspIde(ruta)) await formatearIde(null, ruta, true);
+            }
+          } finally { est.formateandoGuardado = false; }
+          if (ide !== est) return;
+        }
         if (est.pc) return guardarEspacioPcIde(est);
         if (est.ej.local) return guardarLocalIde(est);   // carpeta del computador: se graba en el disco
         sincronizarDocs(est);
@@ -6936,13 +6976,33 @@ json.dumps(_resultado)
       // -- formatear (Shift+Alt+F): Python con autopep8, web con Prettier, JSON con la sangría que ya tenía --
       // sangría del archivo: 4 si hay líneas con 4 espacios y ninguna con 2 (así queda como lo guardó json.dump(indent=4)); si no, 2
       const sangriaDe = texto => /^\t/m.test(texto) ? "\t" : /^ {4}\S/m.test(texto) && !/^ {2}\S/m.test(texto) ? 4 : 2;
-      async function formatearIde() {
-        const est = ide; if (!est || !est.cm) return;
-        const ruta = est.activo, a = est.archivos.find(x => x.ruta === ruta); if (!a || a.binario) return;
+      async function formatearIde(cm = editorActivoLspIde(), ruta = rutaDelEditorIde(cm), silencioso = false) {
+        const est = ide; if (!est || !ruta) return;
+        const a = est.archivos.find(x => x.ruta === ruta);
+        if (!a || a.binario || a.pendientePc || a.actualizarPc || cm?.getOption("readOnly")) return;
         const doc = est.docs.get(ruta) || docDe(ruta), original = doc.getValue(), e = ext(ruta);
-        const avisar = msg => { if (ide === est) estadoIde(msg); };
+        const avisar = msg => { if (!silencioso && ide === est) estadoIde(msg); };
+        const conexion = e !== "py" && documentoLspIde(est, ruta);
         let nuevo;
         try {
+          if (conexion) {
+            const [sesion, documento] = conexion;
+            const seleccion = cm?.somethingSelected();
+            const proveedor = seleccion ? "documentRangeFormattingProvider" : "documentFormattingProvider";
+            if (!sesion.capacidades[proveedor]) { avisar(t("O servidor não oferece esta opção de formatação.")); return; }
+            const opciones = { tabSize: lenguajeLspIde(ruta) !== "java" && /^ {2}\S/m.test(original) ? 2 : 4, insertSpaces: true };
+            const rango = seleccion ? { range: { start: posicionLspIde(cm.getCursor("from")), end: posicionLspIde(cm.getCursor("to")) } } : {};
+            cambiarDocumentoLspIde(sesion, documento);
+            avisar(t("Formatando…"));
+            const ediciones = await pedirLspIde(sesion, seleccion ? "textDocument/rangeFormatting" : "textDocument/formatting",
+              { textDocument: { uri: documento.uri }, options: opciones, ...rango });
+            if (ide !== est || sesion.cerrada || sesion.documentos.get(ruta) !== documento) return;
+            if (doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
+            const { cambios, despues } = prepararEdicionesLspIde(original, ediciones || []);
+            if (despues !== original) editarDocumentoLspIde(doc, cambios);
+            avisar(t(despues === original ? "✓ Já estava formatado" : "✓ Formatado (Ctrl+Z desfaz)"));
+            return;
+          }
           if (e === "json") nuevo = JSON.stringify(JSON.parse(original), null, sangriaDe(original)) + "\n";
           else if (e === "py") { avisar(t("Formatando…")); nuevo = await llamarAyudantePy("formatear", original); }
           else if (["js", "html", "htm", "css"].includes(e)) {
@@ -6952,10 +7012,11 @@ json.dumps(_resultado)
           }
           else { avisar(t("Não sei formatar arquivos .{ext}.", { ext: e })); return; }
         } catch (err) {
+          if (conexion) { avisar(t("O servidor de linguagem não respondeu.")); return; }
           avisar(/SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message)) ? t("O formatador não carregou (sem conexão?).") : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
           return;
         }
-        if (doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
+        if (ide !== est || doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
         if (nuevo === original) { avisar(t("✓ Já estava formatado")); return; }
         const cursor = doc.getCursor();
         doc.replaceRange(nuevo, CodeMirror.Pos(doc.firstLine(), 0), CodeMirror.Pos(doc.lastLine()), "+formatear");   // Ctrl+Z deshace
@@ -7134,7 +7195,9 @@ json.dumps(_resultado)
         if (faltaJdk) indicador.textContent = t("Instale o JDK para ter o Java completo: sudo apt install openjdk-21-jdk");
         else if (documentoLspIde(ide, rutaActiva)) indicador.textContent = NOMBRES_LSP_IDE[lenguaje];
         indicador.title = indicador.textContent;
-        $("#ideFormatear").hidden = !editable || !["py", "js", "json", "html", "htm", "css"].includes(ext(a.ruta));
+        const activo = ide.archivos.find(a => a.ruta === rutaActiva);
+        $("#ideFormatear").hidden = !activo || activo.binario || activo.pendientePc || !lenguaje
+          || editorActivoLspIde()?.getOption("readOnly");
         $("#ideAjuste").setAttribute("aria-pressed", String(!!ide.cm.getOption("lineWrapping")));
       }
       function alCambiarDocIde() {   // llamado después de cada swapDoc
@@ -7150,7 +7213,8 @@ json.dumps(_resultado)
         conectarBusquedaIde();
         $("#ideProblemas").onclick = () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas");
         $("#ideIrLinea").onclick = () => CodeMirror.commands.jumpToLine(cm);
-        $("#ideFormatear").onclick = formatearIde;
+        $("#ideFormatear").onclick = () => formatearIde();
+        $("#ideFormatearAlGuardar").onchange = evento => guardarAjusteIde("ideFormatearAlGuardar", evento.target.checked);
         $("#ideAjuste").onclick = () => alternarAjusteIde();
         $("#ideAtajos").onclick = () => { const p = $("#ideAtajosPanel"); p.hidden = !p.hidden; $("#ideAtajos").setAttribute("aria-expanded", String(!p.hidden)); };
         $("#ideAtajosCerrar").onclick = () => { $("#ideAtajosPanel").hidden = true; $("#ideAtajos").setAttribute("aria-expanded", "false"); cm.focus(); };
@@ -7172,12 +7236,14 @@ json.dumps(_resultado)
         ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
         ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
-        ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
+        ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
         ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
-      const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos do editor")}">
+      const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
+          <div class="ide-configuracion"><strong>${t("Configurações do editor")}</strong>
+          <label><input id="ideFormatearAlGuardar" type="checkbox"${leerAjusteIde("ideFormatearAlGuardar", false) ? " checked" : ""}> ${t("Formatar ao salvar")}</label></div>
           <dl>${ATAJOS_IDE.map(([k, d]) => `<dt><kbd>${escaparHtml(t(k))}</kbd></dt><dd>${t(d)}</dd>`).join("")}</dl>
           <p class="muted" style="font-size:12px;margin:8px 0 0">${t("Arraste arquivos ou pastas do seu computador para dentro do editor para adicioná-los ao projeto.")}</p>
         </div>`;
@@ -7449,14 +7515,14 @@ json.dumps(_resultado)
         ide.cm2 = CodeMirror.fromTextArea($("#ideTexto2"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
           keyMap: "sublime", autoCloseBrackets: true, autoCloseTags: true, styleActiveLine: true, lineWrapping: ajusteGuardado(),
           foldGutter: { rangeFinder: plegadoIde }, foldOptions: { rangeFinder: plegadoIde, widget: "⋯" },
-          gutters: ["ide-puntos", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+          gutters: ["ide-puntos", "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
           extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
-            "F2": cm => buscarSimboloIde("renombrar", cm),
+            "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
@@ -8622,7 +8688,8 @@ json.dumps(_resultado)
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
             .map(([orden, texto, tecla]) => [texto, tecla, () => mandarOrdenDepuracionIde(sesionDepuracionIde, orden)]) : []),
           [t("Salvar"), "Ctrl+S", guardarIde],
-          [t("Formatar"), "Shift+Alt+F", formatearIde],
+          [t("Formatar"), "Shift+Alt+F", () => formatearIde()],
+          [t("Correção rápida…"), "Ctrl+.", () => editorActivoLspIde()?.accionesLspIde(true)],
           ...MODOS_IDE.map(([modo, nombre]) => [t(nombre), { editor: "Ctrl+J", panel: "Ctrl+Shift+J" }[modo], () => ponerModoIde(modo)]),
           [t("Tela cheia"), ide.pantallaCompleta ? "Esc" : "", () => alternarPantallaIde()],
           [t("Dividir o editor"), "Ctrl+\\", () => alternarDivisionIde()],
@@ -9035,6 +9102,7 @@ json.dumps(_resultado)
 
       function conectarSimbolosIde(cm) {
         conectarAyudasLspIde(cm);
+        conectarAccionesLspIde(cm);
         cm.on("mousedown", (_, evento) => {
           if (!(evento.ctrlKey || evento.metaKey) || evento.button !== 0 || !evento.target.closest(".CodeMirror-code")
               || !(rutaDelEditorIde(cm)?.endsWith(".py") || documentoLspIde(ide, rutaDelEditorIde(cm)))) return;
@@ -9044,10 +9112,17 @@ json.dumps(_resultado)
         });
       }
 
-      async function buscarSimboloIde(accion, cm = ide?.ladoActivo === "derecha" ? ide.cm2 : ide?.cm, posicion = cm?.getCursor()) {
+      function renombrarDesdeEditorIde(cm) {
+        const ruta = rutaDelEditorIde(cm);
+        if (!ruta) return;
+        if (ruta.endsWith(".py") || documentoLspIde(ide, ruta)) return buscarSimboloIde("renombrar", cm);
+        return renombrarArchivoIde(ruta);
+      }
+
+      async function buscarSimboloIde(accion, cm = editorActivoLspIde(), posicion = cm?.getCursor()) {
         const est = ide, ruta = rutaDelEditorIde(cm);
-        const consultaLsp = accion === "renombrar" ? null : consultaLspIde(cm, posicion);
-        if (consultaLsp) return navegarLspIde(consultaLsp, accion);
+        const consultaLsp = consultaLspIde(cm, posicion);
+        if (consultaLsp) return accion === "renombrar" ? renombrarLspIde(consultaLsp, cm, posicion) : navegarLspIde(consultaLsp, accion);
         if (!est || !ruta?.endsWith(".py") || !posicion) {
           estadoIde(t("Posicione o cursor sobre um símbolo Python."));
           return;
@@ -9085,7 +9160,7 @@ json.dumps(_resultado)
 
       const reemplazoSimboloIde = (a, nuevo, linea) => a.clase === "alias" ? linea.slice(a.col, a.fin) + " as " + nuevo : nuevo;
 
-      function renombrarSimboloIde(nombre, est, consulta, analizar, vigente) {
+      function renombrarSimboloIde(nombre, est, consulta, analizar, vigente, lsp = false) {
         const dialogo = dialogoFaseIde(t("Renomear símbolo"));
         const formulario = textoFaseIde("form", "", "ide-fase-formulario");
         const etiqueta = textoFaseIde("label", t("Novo nome"));
@@ -9113,6 +9188,31 @@ json.dumps(_resultado)
             const res = await analizar({ ...consulta, nuevo });
             if (!dialogo.open) return;
             if (!vigente()) { aviso.textContent = t("O projeto mudou. Abra a ferramenta novamente."); return; }
+            if (res.pasos?.length) {
+              aviso.textContent = "";
+              const archivos = new Map();
+              for (const paso of res.pasos) {
+                if (paso.operacion) {
+                  const mensaje = {
+                    crear: "Criar arquivo: {caminho}", borrar: "Apagar: {caminho}", renombrar: "Mover {caminho} para {destino}"
+                  }[paso.operacion];
+                  previa.append(textoFaseIde("p", t(mensaje, { caminho: paso.ruta, destino: paso.destino })));
+                  continue;
+                }
+                archivos.set(paso.ruta, { antes: archivos.get(paso.ruta)?.antes ?? paso.antes, despues: paso.despues });
+              }
+              for (const [ruta, { antes, despues }] of archivos) {
+                previa.append(textoFaseIde("strong", ruta), crearDiffPuenteIde(antes, despues));
+              }
+              const aplicar = botonFaseIde(t("Aplicar"), async () => {
+                aplicar.disabled = campo.disabled = revisar.disabled = true;
+                try { await res.aplicar(); dialogo.close(); }
+                catch (_) { aviso.textContent = errorEdicionLspIde(); }
+                finally { campo.disabled = revisar.disabled = false; }
+              });
+              previa.append(aplicar);
+              return;
+            }
             if (res.invalido) { aviso.textContent = t("Digite um identificador Python válido."); return; }
             if (res.conflicto) { aviso.textContent = t("O novo nome conflita com outro símbolo."); return; }
             if (res.inseguro || !res.referencias?.length) {
@@ -9155,7 +9255,7 @@ json.dumps(_resultado)
               dialogo.close();
             }));
           } catch (_) {
-            aviso.textContent = t("Não foi possível analisar os símbolos Python.");
+            aviso.textContent = lsp ? errorEdicionLspIde() : t("Não foi possível analisar os símbolos Python.");
           } finally {
             campo.disabled = revisar.disabled = false;
           }
@@ -9390,7 +9490,10 @@ json.dumps(_resultado)
         if (sesion.id) solicitarPuenteIde("/lsp/cerrar", { token: sesion.token, datos: { id: sesion.id } }).catch(() => {});
         if (ide === est && $("#ideRodape")) {
           pintarRodapeIde(); pintarProblemasIde();
-          for (const cm of [est.cm, est.cm2]) cm?.performLint();
+          for (const cm of [est.cm, est.cm2]) {
+            cm?.performLint();
+            cm?.accionesLspIde?.(false);
+          }
         }
       }
       function recibirLspIde(est, sesion, evento) {
@@ -9402,6 +9505,18 @@ json.dumps(_resultado)
         const { id, method, params, result, error } = paquete.m;
         if (!method) { sesion.peticiones.get(id)?.(error, result); return; }
         if (id != null) {
+          if (method === "workspace/applyEdit") {
+            (async () => {
+              let result;
+              try {
+                const plan = await planWorkspaceLspIde(sesion, params.edit);
+                await aplicarWorkspaceLspIde(sesion, plan);
+                result = { applied: true };
+              } catch (_) { result = { applied: false, failureReason: "No se pudieron aplicar todos los cambios" }; }
+              await enviarLspIde(sesion, { id, result });
+            })().catch(() => cerrarLspIde(est, sesion));
+            return;
+          }
           const respuesta = {
             "workspace/configuration": () => (params?.items || []).map(() => null),
             "workspace/workspaceFolders": () => sesion.carpetas,
@@ -9415,7 +9530,9 @@ json.dumps(_resultado)
         } else if (method === "textDocument/publishDiagnostics") {
           const ruta = rutaLspIde(sesion, params?.uri), documento = sesion.documentos.get(ruta);
           if (!documento || (params.version != null && params.version !== documento.version)) return;
-          documento.diagnosticos = (params.diagnostics || []).map(d => ({
+          documento.diagnosticosOriginales = params.diagnostics || [];
+          documento.textoDiagnosticos = documento.texto;
+          documento.diagnosticos = documento.diagnosticosOriginales.map(d => ({
             from: posicionCmLspIde(d.range.start), to: posicionCmLspIde(d.range.end),
             severity: ({ 1: "error", 2: "warning", 3: "info", 4: "hint" })[d.severity] || "error",
             message: String(d.message)
@@ -9423,7 +9540,10 @@ json.dumps(_resultado)
           est.problemas ||= new Map();
           est.problemas.set(ruta, documento.diagnosticos);
           if (ide === est && $("#ideRodape")) {
-            for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) cm.performLint();
+            for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) {
+              cm.performLint();
+              cm.accionesLspIde?.(false);
+            }
             pintarRodapeIde(); pintarProblemasIde();
           }
         }
@@ -9447,8 +9567,14 @@ json.dumps(_resultado)
           sesion.flujo.onerror = () => cerrarLspIde(est, sesion);
           const inicial = await pedirLspIde(sesion, "initialize", {
             processId: null, rootUri: sesion.raiz, workspaceFolders: sesion.carpetas,
-            capabilities: { workspace: { configuration: true, workspaceFolders: true },
+            capabilities: { general: { positionEncodings: ["utf-16"] },
+              workspace: { configuration: true, workspaceFolders: true, applyEdit: true, executeCommand: {},
+                workspaceEdit: { documentChanges: true, resourceOperations: ["create", "rename", "delete"], failureHandling: "abort" } },
               textDocument: { synchronization: {}, completion: { completionItem: { snippetSupport: false } },
+                codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ["", "quickfix", "refactor", "refactor.extract",
+                  "refactor.inline", "refactor.rewrite", "refactor.move", "source", "source.organizeImports", "source.fixAll"] } },
+                  isPreferredSupport: true, disabledSupport: true, dataSupport: true, resolveSupport: { properties: ["edit"] } },
+                formatting: {}, rangeFormatting: {}, rename: { prepareSupport: true },
                 hover: { contentFormat: ["plaintext", "markdown"] }, definition: { linkSupport: true },
                 references: {}, signatureHelp: {}, publishDiagnostics: { versionSupport: true } } }
           }, 60000);
@@ -9530,7 +9656,10 @@ json.dumps(_resultado)
           enviarLspIde(sesion, { method: "textDocument/didOpen", params: {
             textDocument: { uri, languageId, version: documento.version, text: texto }
           } }).catch(() => cerrarLspIde(est, sesion));
-          for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) cm.performLint();
+          for (const cm of [est.cm, est.cm2]) if (cm && rutaDelEditorIde(cm) === ruta) {
+            cm.performLint();
+            cm.accionesLspIde?.(false);
+          }
         }
         pintarRodapeIde(); pintarProblemasIde();
       }
@@ -9542,19 +9671,324 @@ json.dumps(_resultado)
       }
       function consultaLspIde(cm, posicion) {
         const est = ide, ruta = rutaDelEditorIde(cm), datos = documentoLspIde(est, ruta);
-        if (!datos || !posicion) return null;
+        if (!datos || !posicion || cm.getOption("readOnly")) return null;
         const [sesion, documento] = datos, doc = cm.getDoc(), texto = doc.getValue();
         return {
-          est, sesion,
+          est, sesion, documento,
           vigente: () => ide === est && !sesion.cerrada && sesion.documentos.get(ruta) === documento
             && cm.getDoc() === doc && docVigenteIde(cm, ruta, doc) && doc.getValue() === texto,
-          pedir: (metodo, extra) => {
+          pedir: (metodo, extra, conPosicion = true) => {
             cambiarDocumentoLspIde(sesion, documento);
             return pedirLspIde(sesion, "textDocument/" + metodo, {
-              textDocument: { uri: documento.uri }, position: posicionLspIde(posicion), ...extra
+              textDocument: { uri: documento.uri }, ...(conPosicion ? { position: posicionLspIde(posicion) } : {}), ...extra
             });
           }
         };
+      }
+
+      // Las columnas de CodeMirror y los índices de JavaScript cuentan unidades UTF-16.
+      function prepararEdicionesLspIde(texto, ediciones) {
+        const lineas = texto.split("\n"), inicios = [0];
+        for (const linea of lineas) inicios.push(inicios.at(-1) + linea.length + 1);
+        const indice = ({ line, character }) => {
+          if (!Number.isInteger(line) || !Number.isInteger(character) || line < 0 || line >= lineas.length || character < 0) throw new Error("rango");
+          return inicios[line] + Math.min(character, lineas[line].length);
+        };
+        const cambios = ediciones.map(({ range, newText }) => ({
+          desde: indice(range.start), hasta: indice(range.end), texto: newText.replace(/\r\n?/g, "\n")
+        })).reverse().sort((a, b) => b.desde - a.desde || b.hasta - a.hasta);
+        let despues = texto, limite = texto.length;
+        for (const { desde, hasta, texto: nuevo } of cambios) {
+          if (hasta < desde || hasta > limite) throw new Error("rango");
+          despues = despues.slice(0, desde) + nuevo + despues.slice(hasta);
+          limite = desde;
+        }
+        return { cambios, despues };
+      }
+
+      function editarDocumentoLspIde(doc, cambios) {
+        if (!cambios.length) return;
+        const editar = () => {
+          for (const { desde, hasta, texto } of cambios) {
+            doc.replaceRange(texto, doc.posFromIndex(desde), doc.posFromIndex(hasta), "+edicionLsp");
+          }
+        };
+        doc.changeGeneration(true);
+        const cm = doc.getEditor();
+        if (cm) cm.operation(editar); else editar();
+        doc.changeGeneration(true);
+      }
+
+      async function planWorkspaceLspIde(sesion, edicion) {
+        const est = sesion.est, pasos = [], originales = new Map(), bloqueTexto = new Map();
+        const textoDe = a => (est.docs.get(a.ruta)?.getValue() ?? a.contenido).replace(/\r\n?/g, "\n");
+        const archivos = new Map(est.archivos.map(a => [a.ruta, { archivo: a }]));
+        for (const carpeta of est.pc.carpetas || []) archivos.set(carpeta, { carpeta: true });
+        const rutaDe = uri => {
+          const ruta = rutaLspIde(sesion, uri);
+          if (!rutaValida(ruta)) throw new Error("ruta");
+          return ruta;
+        };
+        const cambios = edicion.documentChanges ?? Object.entries(edicion.changes || {}).map(([uri, edits]) => ({ textDocument: { uri }, edits }));
+        const quitar = ruta => {
+          for (const clave of archivos.keys()) if (bajoRutaPc(clave, ruta)) archivos.delete(clave);
+        };
+        for (const cambio of cambios) {
+          const opciones = cambio.options || {};
+          if (cambio.textDocument) {
+            const { uri, version } = cambio.textDocument, ruta = rutaDe(uri), entrada = archivos.get(ruta);
+            const a = entrada?.archivo;
+            if (!entrada || entrada.carpeta || a?.binario || a?.faltaPc || est.pc.conflictos.has(a?.ruta)) throw new Error("archivo");
+            if (a && entrada.texto == null && (a.pendientePc || a.actualizarPc)) await leerArchivoPcIde(est, a);
+            if (a && (a.binario || a.pendientePc || a.actualizarPc)) throw new Error("archivo");
+            const sincronizado = sesion.documentos.get(ruta);
+            const antes = entrada.texto ?? textoDe(a);
+            if (a && !originales.has(a)) originales.set(a, { ruta: a.ruta, texto: textoDe(a), mtime: a.mtime });
+            if (version != null && (!sincronizado || sincronizado.version !== version || sincronizado.texto !== antes)) throw new Error("version");
+            const { cambios: ediciones, despues } = prepararEdicionesLspIde(antes, cambio.edits);
+            const previo = bloqueTexto.get(ruta);
+            if (previo) {
+              previo.ediciones = previo.ediciones.concat(ediciones);
+              previo.despues = despues;
+            } else {
+              const paso = { ruta, antes, despues, ediciones };
+              pasos.push(paso);
+              bloqueTexto.set(ruta, paso);
+            }
+            entrada.texto = despues;
+            continue;
+          }
+          const ruta = rutaDe(cambio.oldUri ?? cambio.uri), entrada = archivos.get(ruta);
+          const destino = cambio.kind === "rename" ? rutaDe(cambio.newUri) : ruta;
+          const operacion = { create: "crear", rename: "renombrar", delete: "borrar" }[cambio.kind];
+          if (!operacion) throw new Error("operacion");
+          if (operacion === "renombrar" && ruta === destino) continue;
+          if (operacion === "renombrar" && (bajoRutaPc(destino, ruta) || bajoRutaPc(ruta, destino))) throw new Error("ruta");
+          if (operacion !== "crear" && !entrada) {
+            if (operacion === "borrar" && opciones.ignoreIfNotExists) continue;
+            throw new Error("archivo");
+          }
+          if (operacion === "borrar" && entrada.carpeta && !opciones.recursive
+            && [...archivos.keys()].some(clave => clave !== ruta && bajoRutaPc(clave, ruta))) throw new Error("carpeta");
+          const existente = archivos.get(destino);
+          if (operacion !== "borrar" && existente) {
+            if (opciones.ignoreIfExists && !opciones.overwrite) continue;
+            if (!opciones.overwrite || existente.carpeta || entrada?.carpeta) throw new Error("existe");
+          }
+          const borrar = operacion === "borrar" ? ruta : existente ? destino : null;
+          if (borrar) {
+            if ([...archivos].some(([clave, ficha]) => bajoRutaPc(clave, borrar)
+              && (ficha.texto != null && ficha.archivo || est.sucios.has(ficha.archivo?.ruta)))) throw new Error("sucio");
+            quitar(borrar);
+          }
+          if (operacion === "crear") archivos.set(ruta, { texto: "" });
+          if (operacion === "renombrar") {
+            const mover = [...archivos].filter(([clave]) => bajoRutaPc(clave, ruta));
+            quitar(ruta);
+            for (const [clave, ficha] of mover) archivos.set(destino + clave.slice(ruta.length), ficha);
+          }
+          bloqueTexto.clear();
+          pasos.push({ ruta, destino, operacion, borrar });
+        }
+        return { pasos, originales, textoDe };
+      }
+
+      function aplicarWorkspaceLspIde(sesion, { pasos, originales, textoDe }, vigente = () => true) {
+        const est = sesion.est;
+        return encolarDiscoPcIde(est, async () => {
+          const comprobar = () => {
+            if (ide !== est || !espacioPcVivo(est) || sesion.cerrada) throw new Error("sesion");
+          };
+          comprobar();
+          if (!vigente()) throw new Error("version");
+          for (const [a, original] of originales) {
+            if (!est.archivos.includes(a) || a.ruta !== original.ruta || a.mtime !== original.mtime
+              || a.faltaPc || a.actualizarPc || est.pc.conflictos.has(a.ruta) || textoDe(a) !== original.texto) throw new Error("version");
+          }
+          for (const paso of pasos) {
+            comprobar();
+            const { ruta, destino, operacion, borrar, antes, despues, ediciones } = paso;
+            if (operacion) {
+              if (borrar) {
+                if ([...est.sucios].some(clave => bajoRutaPc(clave, borrar))) throw new Error("sucio");
+                await operarDiscoPcIde(est, "borrar", { ruta: borrar }, false);
+              }
+              comprobar();
+              if (operacion === "crear") await operarDiscoPcIde(est, operacion, { ruta }, false);
+              if (operacion === "renombrar") await operarDiscoPcIde(est, operacion, { de: ruta, a: destino }, false);
+              continue;
+            }
+            const a = est.archivos.find(a => a.ruta === ruta);
+            if (!a || a.binario || a.faltaPc || est.pc.conflictos.has(ruta)) throw new Error("archivo");
+            if (a.pendientePc || a.actualizarPc) await leerArchivoPcIde(est, a);
+            comprobar();
+            if (a.binario || a.pendientePc || a.actualizarPc) throw new Error("archivo");
+            const doc = docDe(ruta);
+            if (doc.getValue() !== antes) throw new Error("version");
+            if (antes === despues) continue;
+            editarDocumentoLspIde(doc, ediciones);
+            if (!est.abiertos.includes(ruta) && est.derecha !== ruta) est.abiertos.push(ruta);
+          }
+          pintarPestanasIde();
+          ajustarDocumentosLspIde(est);
+        }, true);
+      }
+
+      const editorActivoLspIde = () => ide?.ladoActivo === "derecha" ? ide.cm2 : ide?.cm;
+      const errorEdicionLspIde = () => t("Não foi possível aplicar todas as mudanças do servidor de linguagem.");
+
+      async function aplicarAccionLspIde(consulta, accion, vigente) {
+        try {
+          const { sesion } = consulta;
+          if (!accion.edit && !accion.command && accion.data != null) {
+            accion = await pedirLspIde(sesion, "codeAction/resolve", accion);
+          }
+          if (!vigente() || accion?.disabled) return;
+          if (accion?.edit) {
+            const plan = await planWorkspaceLspIde(sesion, accion.edit);
+            await aplicarWorkspaceLspIde(sesion, plan, vigente);
+          }
+          const comando = typeof accion?.command === "string" ? accion : accion?.command;
+          if (comando && ide === consulta.est) {
+            for (const documento of sesion.documentos.values()) cambiarDocumentoLspIde(sesion, documento);
+            await pedirLspIde(sesion, "workspace/executeCommand", { command: comando.command, arguments: comando.arguments });
+          }
+        } catch (_) { if (ide === consulta.est) estadoIde(errorEdicionLspIde()); }
+      }
+
+      function conectarAccionesLspIde(cm) {
+        let reloj, turno = 0, menu, manual = false;
+        const cerrar = () => {
+          if (!menu) return;
+          menu.remove();
+          menu = null;
+          document.removeEventListener("pointerdown", fuera, true);
+        };
+        const fuera = evento => { if (!menu?.contains(evento.target)) cerrar(); };
+        const limpiar = () => {
+          turno++;
+          clearTimeout(reloj);
+          manual = false;
+          cm.clearGutter("ide-acciones-lsp");
+          cerrar();
+        };
+        const consultar = async mostrar => {
+          const cur = cm.getCursor(), consulta = consultaLspIde(cm, cur);
+          const { sesion, documento } = consulta || {};
+          const actual = ++turno;
+          manual = mostrar;
+          const vigente = () => actual === turno && consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), cur);
+          if (!sesion?.capacidades.codeActionProvider) {
+            manual = false;
+            if (mostrar) estadoIde(t("Nenhuma correção rápida disponível."));
+            return;
+          }
+          try {
+            const lista = await consulta.pedir("codeAction", {
+              range: { start: { line: cur.line, character: 0 }, end: { line: cur.line, character: cm.getLine(cur.line).length } },
+              context: { diagnostics: (documento.textoDiagnosticos === cm.getValue() ? documento.diagnosticosOriginales : [])
+                .filter(d => d.range.start.line <= cur.line && (d.range.end.line > cur.line
+                  || d.range.end.line === cur.line && (d.range.end.character > 0 || d.range.start.line === cur.line))),
+                triggerKind: mostrar ? 1 : 2 }
+            }, false);
+            if (!vigente()) return;
+            const acciones = (lista || []).filter(a => !a.disabled && typeof a.title === "string")
+              .sort((a, b) => Number(!!b.isPreferred) - Number(!!a.isPreferred));
+            if (!acciones.length) {
+              cm.clearGutter("ide-acciones-lsp");
+              if (mostrar) estadoIde(t("Nenhuma correção rápida disponível."));
+              return;
+            }
+            const boton = document.createElement("button"), ns = "http://www.w3.org/2000/svg";
+            const icono = document.createElementNS(ns, "svg"), trazo = document.createElementNS(ns, "path");
+            boton.type = "button";
+            boton.className = "ide-bombilla-lsp";
+            boton.title = t("Correção rápida…");
+            boton.setAttribute("aria-label", boton.title);
+            boton.setAttribute("aria-haspopup", "menu");
+            icono.setAttribute("viewBox", "0 0 16 16");
+            icono.setAttribute("aria-hidden", "true");
+            trazo.setAttribute("d", "M6 11c0-2-2-2.5-2-5a4 4 0 0 1 8 0c0 2.5-2 3-2 5m-4 0h4m-3 3h2");
+            icono.append(trazo);
+            boton.append(icono);
+            boton.onclick = () => consultar(true);
+            cm.setGutterMarker(cur.line, "ide-acciones-lsp", boton);
+            if (!mostrar) return;
+            cerrar();
+            menu = textoFaseIde("div", "", "ide-menu-lsp");
+            menu.setAttribute("role", "menu");
+            menu.setAttribute("aria-label", boton.title);
+            const botones = acciones.map(accion => {
+              const opcion = botonFaseIde(accion.title, () => {
+                cerrar();
+                cm.focus();
+                aplicarAccionLspIde(consulta, accion, vigente);
+              });
+              opcion.setAttribute("role", "menuitem");
+              opcion.tabIndex = -1;
+              return opcion;
+            });
+            menu.append(...botones);
+            cm.getWrapperElement().append(menu);
+            const caja = cm.getWrapperElement().getBoundingClientRect(), pos = cm.cursorCoords(cur, "window");
+            menu.style.left = Math.max(0, Math.min(pos.left - caja.left, caja.width - menu.offsetWidth)) + "px";
+            menu.style.top = (pos.bottom + menu.offsetHeight <= Math.min(caja.bottom, innerHeight)
+              ? pos.bottom - caja.top : Math.max(0, pos.top - caja.top - menu.offsetHeight)) + "px";
+            menu.onkeydown = evento => {
+              const desplazamiento = { ArrowDown: 1, ArrowUp: -1 }[evento.key];
+              if (desplazamiento) botones[(botones.indexOf(document.activeElement) + desplazamiento + botones.length) % botones.length].focus();
+              else if (evento.key === "Escape" || evento.key === "Tab") { cerrar(); cm.focus(); }
+              else return;
+              evento.preventDefault();
+              evento.stopPropagation();
+            };
+            menu.onfocusout = evento => { if (!menu?.contains(evento.relatedTarget)) cerrar(); };
+            document.addEventListener("pointerdown", fuera, true);
+            botones[0].focus({ preventScroll: true });
+          } catch (_) {
+            if (mostrar && vigente()) estadoIde(t("O servidor de linguagem não respondeu."));
+          } finally {
+            if (actual === turno) manual = false;
+          }
+        };
+        const programar = () => {
+          limpiar();
+          if (documentoLspIde(ide, rutaDelEditorIde(cm))) reloj = setTimeout(() => consultar(false), 300);
+        };
+        cm.accionesLspIde = mostrar => {
+          if (!mostrar) {
+            if (!menu && !manual) programar();
+            return;
+          }
+          clearTimeout(reloj);
+          consultar(true);
+        };
+        cm.on("cursorActivity", programar);
+        cm.on("changes", programar);
+        cm.on("swapDoc", programar);
+        cm.on("scroll", cerrar);
+      }
+
+      async function renombrarLspIde(consulta, cm, posicion) {
+        const proveedor = consulta.sesion.capacidades.renameProvider;
+        if (!proveedor) return estadoIde(t("O servidor não permite renomear este símbolo."));
+        try {
+          const listo = proveedor.prepareProvider ? await consulta.pedir("prepareRename") : { defaultBehavior: true };
+          if (!consulta.vigente()) return;
+          if (!listo) return estadoIde(t("O servidor não permite renomear este símbolo."));
+          const rango = listo.range ?? (listo.start ? listo : null);
+          const palabra = rango ? { anchor: posicionCmLspIde(rango.start), head: posicionCmLspIde(rango.end) } : cm.findWordAt(posicion);
+          const nombre = listo.placeholder ?? cm.getRange(palabra.anchor, palabra.head);
+          const analizar = async ({ nuevo }) => {
+            const edicion = await consulta.pedir("rename", { newName: nuevo });
+            if (!edicion || !consulta.vigente()) return {};
+            const plan = await planWorkspaceLspIde(consulta.sesion, edicion);
+            return { pasos: plan.pasos, aplicar: () => aplicarWorkspaceLspIde(consulta.sesion, plan, consulta.vigente) };
+          };
+          renombrarSimboloIde(nombre, consulta.est, {}, analizar, consulta.vigente, true);
+        } catch (_) {
+          if (consulta.vigente()) estadoIde(t("O servidor não permite renomear este símbolo."));
+        }
       }
 
       const TIPOS_COMPLETAR_LSP_IDE = ["", "texto", "método", "função", "construtor", "campo", "variável", "classe",
@@ -10436,12 +10870,12 @@ json.dumps(_resultado)
         if (anterior) anterior.then(leer); else leer();
       }
 
-      function encolarDiscoPcIde(est, accion) {
+      function encolarDiscoPcIde(est, accion, propagar = false) {
         const promesa = (est.pc.cola || Promise.resolve()).then(accion);
         est.pc.cola = promesa.catch(error => {
           if (espacioPcVisible(est)) estadoIde(mensajePuenteIde(error));
         });
-        return est.pc.cola;
+        return propagar ? promesa : est.pc.cola;
       }
 
       function vigilarEspacioPcIde(est) {
@@ -10572,50 +11006,58 @@ json.dumps(_resultado)
       }
 
       function cambiarDiscoPcIde(est, accion, datos) {
-        return encolarDiscoPcIde(est, async () => {
-          if (!espacioPcVivo(est)) return;
-          await discoPcIde(est, accion, datos);
-          if (accion === "borrar") {
-            est.archivos = est.archivos.filter(a => {
-              if (!bajoRutaPc(a.ruta, datos.ruta)) return true;
-              quitarRutaPcIde(est, a.ruta); return false;
-            });
-          }
-          if (accion === "renombrar") {
-            const { de, a } = datos;
-            const mover = ruta => ruta && bajoRutaPc(ruta, de) ? a + ruta.slice(de.length) : ruta;
-            for (const archivo of est.archivos) {
-              const vieja = archivo.ruta, nueva = mover(vieja);
-              if (vieja === nueva) continue;
-              archivo.ruta = nueva;
-              archivo.mime = MIME_POR_EXT[ext(nueva)] || "application/octet-stream";
-              archivo.lenguaje = archivo.binario ? "binario" : LENGUAJE_POR_EXT[ext(nueva)] || "texto";
-              if (est.sucios.delete(vieja)) est.sucios.add(nueva);
-              if (est.pc.conflictos.delete(vieja)) est.pc.conflictos.add(nueva);
-              if (est.docs.has(vieja)) {
-                const doc = est.docs.get(vieja);
-                archivo.contenido = doc.getValue();
-                est.docs.delete(vieja);
-              }
-              est.problemas?.delete(vieja); est.textoAnalizado?.delete(vieja);
+        return encolarDiscoPcIde(est, () => operarDiscoPcIde(est, accion, datos));
+      }
+
+      async function operarDiscoPcIde(est, accion, datos, abrirCreado = true) {
+        if (!espacioPcVivo(est)) return;
+        await discoPcIde(est, accion, datos);
+        const historiales = new Map();
+        if (accion === "borrar") {
+          est.archivos = est.archivos.filter(a => {
+            if (!bajoRutaPc(a.ruta, datos.ruta)) return true;
+            quitarRutaPcIde(est, a.ruta); return false;
+          });
+        }
+        if (accion === "renombrar") {
+          const { de, a } = datos;
+          const mover = ruta => ruta && bajoRutaPc(ruta, de) ? a + ruta.slice(de.length) : ruta;
+          for (const archivo of est.archivos) {
+            const vieja = archivo.ruta, nueva = mover(vieja);
+            if (vieja === nueva) continue;
+            archivo.ruta = nueva;
+            archivo.mime = MIME_POR_EXT[ext(nueva)] || "application/octet-stream";
+            archivo.lenguaje = archivo.binario ? "binario" : LENGUAJE_POR_EXT[ext(nueva)] || "texto";
+            if (est.sucios.delete(vieja)) est.sucios.add(nueva);
+            if (est.pc.conflictos.delete(vieja)) est.pc.conflictos.add(nueva);
+            if (est.docs.has(vieja)) {
+              const doc = est.docs.get(vieja);
+              archivo.contenido = doc.getValue();
+              if (!abrirCreado) historiales.set(nueva, doc.getHistory());
+              est.docs.delete(vieja);
             }
-            est.activo = mover(est.activo); est.derecha = mover(est.derecha);
-            est.abiertos = est.abiertos.map(mover); est.cerradas = new Set([...est.cerradas].map(mover));
-            est.ej.archivo_principal = mover(est.ej.archivo_principal);
-            if (est.ej.ejecutar?.archivo) est.ej.ejecutar = { ...est.ej.ejecutar, archivo: mover(est.ej.ejecutar.archivo) };
-            const perfiles = perfilesIde(est);
-            if (perfiles.some(perfil => mover(perfil.ruta) !== perfil.ruta)) {
-              guardarAjusteIde(clavePerfilesIde(est), perfiles.map(perfil => ({ ...perfil, ruta: mover(perfil.ruta) })));
-            }
+            est.problemas?.delete(vieja); est.textoAnalizado?.delete(vieja);
           }
-          await actualizarArbolPcIde(est);
-          if (accion === "crear" && espacioPcVisible(est)) {
-            const partes = datos.ruta.split("/");
-            if (!datos.carpeta) partes.pop();
-            partes.forEach((_, i) => est.cerradas.delete(partes.slice(0, i + 1).join("/")));
-            if (datos.carpeta) pintarArbolIde(); else abrirArchivoIde(datos.ruta);
+          est.activo = mover(est.activo); est.derecha = mover(est.derecha);
+          est.abiertos = est.abiertos.map(mover); est.cerradas = new Set([...est.cerradas].map(mover));
+          est.ej.archivo_principal = mover(est.ej.archivo_principal);
+          if (est.ej.ejecutar?.archivo) est.ej.ejecutar = { ...est.ej.ejecutar, archivo: mover(est.ej.ejecutar.archivo) };
+          const perfiles = perfilesIde(est);
+          if (perfiles.some(perfil => mover(perfil.ruta) !== perfil.ruta)) {
+            guardarAjusteIde(clavePerfilesIde(est), perfiles.map(perfil => ({ ...perfil, ruta: mover(perfil.ruta) })));
           }
-        });
+        }
+        await actualizarArbolPcIde(est);
+        if (ide === est) for (const [ruta, historial] of historiales) {
+          const archivo = est.archivos.find(a => a.ruta === ruta);
+          if (archivo && !archivo.pendientePc && !archivo.actualizarPc) docDe(ruta).setHistory(historial);
+        }
+        if (accion === "crear" && abrirCreado && espacioPcVisible(est)) {
+          const partes = datos.ruta.split("/");
+          if (!datos.carpeta) partes.pop();
+          partes.forEach((_, i) => est.cerradas.delete(partes.slice(0, i + 1).join("/")));
+          if (datos.carpeta) pintarArbolIde(); else abrirArchivoIde(datos.ruta);
+        }
       }
 
       function borrarRutaPcIde(est, ruta, carpeta) {

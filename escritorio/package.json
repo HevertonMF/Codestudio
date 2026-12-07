@@ -18,6 +18,7 @@
     "files": [
       "principal.mjs",
       "precarga.cjs",
+      "sin_red.mjs",
       "ayudante/**",
       "build/icon.png"
     ],

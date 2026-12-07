@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { activarSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 
 const SITIO = process.env.CODESTUDIO_URL || "https://treino-entrevista.hmfapps.workers.dev";
 const ORIGEN_SITIO = new URL(SITIO).origin;
@@ -68,6 +69,9 @@ app.whenReady().then(async () => {
     if (!peticion.frame || !delSitio(peticion.frame.url || peticion.securityOrigin)) return responder({});
     responder({ video: peticion.frame });
   });
+  // sin internet: copia de lo público del sitio; el service worker de la web no se usa en el programa
+  await s.clearStorageData({ storages: ["serviceworkers"] }).catch(() => {});
+  activarSinRed(SITIO, process.env.CODESTUDIO_PRUEBA_SIN_RED === "1" ? ["https", "http"] : ["https"]);   // http solo en la prueba del modo sin internet con el servidor local
   const modo = await asegurarAyudante();
   console.log("ayudante:", modo || "no disponible");
   crearVentana();

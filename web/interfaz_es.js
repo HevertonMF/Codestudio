@@ -1,4 +1,15 @@
 window.INTERFAZ_ES = {
+ "Criar arquivo: {caminho}": "Crear archivo: {caminho}",
+ "Apagar: {caminho}": "Eliminar: {caminho}",
+ "Mover {caminho} para {destino}": "Mover {caminho} a {destino}",
+ "Configurações do editor": "Configuración del editor",
+ "Atalhos e configurações do editor": "Atajos y configuración del editor",
+ "Correção rápida…": "Corrección rápida…",
+ "Nenhuma correção rápida disponível.": "No hay correcciones rápidas disponibles.",
+ "Formatar ao salvar": "Formatear al guardar",
+ "O servidor não oferece esta opção de formatação.": "El servidor no ofrece esta opción de formato.",
+ "O servidor não permite renomear este símbolo.": "El servidor no permite renombrar este símbolo.",
+ "Não foi possível aplicar todas as mudanças do servidor de linguagem.": "No se pudieron aplicar todos los cambios del servidor de lenguaje.",
  "D,S,T,Q,Q,S,S": "D,L,M,X,J,V,S",
  "Olá, vamos praticar? 👋": "Hola, ¿practicamos? 👋",
  "Pequenos desafios agora. Mais segurança na entrevista depois.": "Pequeños desafíos ahora. Más confianza en la entrevista después.",
@@ -1259,5 +1270,6 @@ window.INTERFAZ_ES = {
  "parâmetro de tipo": "parámetro de tipo",
  "Erro": "Error",
  "Aviso": "Aviso",
- "Tabelas": "Tablas"
+ "Tabelas": "Tablas",
+ "Sem internet: usando o que está guardado neste computador. Seu progresso é enviado quando a conexão voltar.": "Sin internet: usando lo guardado en este ordenador. Tu progreso se envía cuando vuelva la conexión."
 };
