@@ -176,6 +176,7 @@
     .ide-menu-lista .btn.small { width:100%; justify-content:flex-start; text-align:left; white-space:nowrap; }
     /* menús de la barra agrupada (programa de Linux): separador entre grupos y el perfil de ejecución dentro del menú */
     .ide-menu-separador { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+    #ide .ide-repetido { display:none !important; }
     .ide-menu-lista .ide-menu-campo { display:grid; gap:4px; padding:4px 8px 6px; font-size:12px; color:var(--muted); }
     .ide-menu-lista .ide-menu-campo select { width:100%; }
     .ide-menu-grupo > summary, #ideEjecutarPcMenu > summary { list-style:none; cursor:pointer; }
@@ -6213,6 +6214,15 @@ json.dumps(_resultado)
         // Code ▾: el asistente, el autocompletar, las búsquedas… y el modo profesor
         const profesor = porId("ideAbrirProfesor"), listaCode = porId("ideMenuAsistenteLista");
         if (profesor && listaCode) { profesor.setAttribute("role", "menuitem"); profesor.textContent = t("Modo professor"); listaCode.prepend(profesor); }
+        // botones repetidos (misma función en dos sitios): queda uno solo. Con clase y no con hidden,
+        // porque otras partes del código cambian «hidden» según la puente
+        const repetidos = [
+          porId("ideAbrirMysql"),                                  // = pestaña MySQL del panel de abajo
+          porId("ideAbrirChat"),                                   // = «Code» de la barra de estado
+          porId("ideTelaEditor"),                                  // = «Pantalla completa» de la barra
+          $('#ide .ide-panel-pestana[data-panel="problemas"]'),    // = contador ⊗ ⚠ de la barra de estado
+        ];
+        repetidos.forEach(b => b?.classList.add("ide-repetido"));
         // un menú abierto cierra los demás; elegir una opción cierra su menú
         barra.addEventListener("toggle", evento => {
           if (evento.target.matches?.("details.ide-menu") && evento.target.open)
