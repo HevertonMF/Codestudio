@@ -247,6 +247,32 @@ async function correrPytest(raiz, nodo) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// ---- peticiones HTTP a los servidores del propio PC (pestaña Requisições con el Flask que corre en el PC) ----
+// Solo a 127.0.0.1 / localhost: el navegador no puede leer esas respuestas (CORS) y la puente las trae; nunca a otras direcciones
+const METODOS_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+async function peticionLocal(c) {
+  let u; try { u = new URL(String(c.url || "")); } catch { throw Object.assign(new Error("datos"), { status: 400 }); }
+  if (!/^https?:$/.test(u.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname) || Number(u.port || 80) === 8790)
+    throw Object.assign(new Error("datos"), { status: 400, detalle: "Só endereços deste PC (127.0.0.1 ou localhost)." });
+  const metodo = String(c.metodo || "GET").toUpperCase();
+  if (!METODOS_HTTP.has(metodo)) throw Object.assign(new Error("datos"), { status: 400 });
+  const cabeceras = new Headers();
+  for (const par of Array.isArray(c.cabeceras) ? c.cabeceras.slice(0, 40) : []) {
+    const [k, v] = Array.isArray(par) ? par : [];
+    if (/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(String(k || ""))) try { cabeceras.set(String(k), String(v ?? "").slice(0, 4000)); } catch {}
+  }
+  const inicio = Date.now();
+  let r;
+  try {
+    r = await fetch(u, { method: metodo, headers: cabeceras, redirect: "manual", signal: AbortSignal.timeout(30_000),
+      body: ["GET", "HEAD"].includes(metodo) || c.cuerpo == null ? undefined : String(c.cuerpo).slice(0, 2_000_000) });
+  } catch (e) { return { error: true, mensaje: e.cause?.code === "ECONNREFUSED" ? "Nada respondendo nesse endereço. O servidor está rodando?" : String(e.message).slice(0, 300), ms: Date.now() - inicio }; }
+  const buf = Buffer.from(await r.arrayBuffer()), tipo = r.headers.get("content-type") || "";
+  const binario = buf.subarray(0, 8000).includes(0) || /^(image|audio|video)\/|octet-stream|pdf|zip/.test(tipo);
+  return { estado: r.status, textoEstado: r.statusText, ms: Date.now() - inicio, tipo, tamano: buf.length, binario,
+    cabeceras: [...r.headers].slice(0, 60), texto: binario ? null : buf.subarray(0, 2_000_000).toString("utf8") };
+}
+
 // ---- tareas del proyecto (detectadas) ----
 function tareasDe(ruta) {
   const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
@@ -419,6 +445,7 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
     if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
     if (req.method === "POST" && ruta === "/pc/ia") {

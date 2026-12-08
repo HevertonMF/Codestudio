@@ -260,6 +260,12 @@
     .ide-fase-lista kbd { color:var(--muted); font-size:11px; flex:none; }
     .ide-fase-formulario { display:grid; gap:8px; }
     .ide-fase-formulario label { display:grid; gap:4px; }
+    .ide-pc-lista { list-style:none; margin:8px 0; padding:0; }
+    .ide-pc-lista > li { border-top:1px solid var(--line); padding:8px 0; overflow-wrap:anywhere; }
+    .ide-pc-lista small { display:block; }
+    .ide-http-cabecera { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; margin-block:6px; }
+    .ide-http-respuesta { margin-top:12px; }
+    .ide-http-respuesta .ide-fase-texto { overflow-wrap:anywhere; white-space:pre-wrap; }
     .ide-diff { margin:8px 0; padding:8px; overflow:auto; max-height:40dvh; border:1px solid var(--line); border-radius:8px; }
     .ide-diff span { display:block; min-height:1em; }
     .ide-diff .suma { color:var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
@@ -5805,10 +5811,11 @@ json.dumps(_resultado)
         "if(d.accion==='mostrar'){const e=els[d.i];if(!e)return r({});e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{const b=e.getBoundingClientRect();r({rect:{x:b.left,y:b.top,w:b.width,h:b.height}})},450)}" +
         "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]):not([placeholder*=usca]):not([placeholder*=earch]),input[type=text]:not([placeholder*=usca]):not([placeholder*=earch]),input[type=email],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
         "else if(e.tagName==='SELECT'){if(e.options.length>1){e.selectedIndex=1;e.dispatchEvent(new Event('change',{bubbles:true}))}}else e.click()}r({ok:1})}})})()<\/script>";
-      function ejecutarJsAislado(iframe, codigo, salidaEl, alError) {
+      function ejecutarJsAislado(iframe, codigo, salidaEl, alError, alTerminar) {
         salidaEl.textContent = "";
         const escuchar = evento => {
           if (evento.source !== iframe.contentWindow || !evento.data || !evento.data.__ex) return;
+          if (evento.data.t === "fin" && alTerminar) { alTerminar(); return; }
           salidaEl.textContent += (evento.data.t === "error" ? "✘ " : evento.data.t === "warn" ? "⚠ " : "") + evento.data.m + "\n";
           if (evento.data.t === "error") alError?.();
         };
@@ -5816,7 +5823,8 @@ json.dumps(_resultado)
         setTimeout(() => window.removeEventListener("message", escuchar), 15000);
         const captura = "const _e=(t,a)=>parent.postMessage({__ex:1,t,m:a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')},'*');" +
           "['log','info','warn','error'].forEach(k=>{const o=console[k];console[k]=(...a)=>{_e(k,a);o.apply(console,a)}});window.onerror=(m,s,l)=>{_e('error',[m+' ('+l+')'])};";
-        iframe.srcdoc = CSP_PREVIA + "<script>" + captura + "<\/script><script>" + codigo.replace(/<\/script/gi, "<\\/script") + "<\/script>";
+        const fin = alTerminar ? "<script>parent.postMessage({__ex:1,t:'fin'},'*')<\/script>" : "";
+        iframe.srcdoc = CSP_PREVIA + "<script>" + captura + "<\/script><script>" + codigo.replace(/<\/script/gi, "<\\/script") + "<\/script>" + fin;
       }
 
       // ---- Editor estilo VS Code (pestaña "Código"): árbol, pestañas, editar, guardar, ejecutar ----
@@ -6216,6 +6224,8 @@ json.dumps(_resultado)
       }
       // En el programa de Linux la barra del editor agrupa los botones por función: Ejecutar ▾, Guardar, Archivo ▾, Herramientas ▾ y Code ▾.
       // Solo se mueven los botones (con sus ids y sus eventos); la web sigue con la barra de siempre.
+      const herramientasProyectoPcIde = est => !!(window.codestudioNativo && est?.pc);
+
       function agruparBarraIde() {
         const barra = $("#ide .ide-barra");
         if (!window.codestudioNativo || !barra) return;
@@ -6251,7 +6261,13 @@ json.dumps(_resultado)
         // Herramientas ▾
         const puente = porId("idePuente");
         if (puente) { puente.title = t("Conectar ao PC"); if (puente.lastChild?.nodeType === Node.TEXT_NODE) puente.lastChild.textContent = " " + t("Conectar ao PC"); }
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const herramientasPc = herramientasProyectoPcIde(ide) ? [
+          botonFaseIde(t("Preparar para o exame…"), abrirPreparacionExamenIde),
+          botonFaseIde(t("Notas do projeto…"), abrirNotasProyectoIde),
+          botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
+          botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
+        ] : [];
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasPc, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
         porId("ideGuardar")?.after(archivo, herramientas);
         // Code ▾: el asistente, el autocompletar, las búsquedas… y el modo profesor
         const profesor = porId("ideAbrirProfesor"), listaCode = porId("ideMenuAsistenteLista");
@@ -7187,12 +7203,13 @@ json.dumps(_resultado)
         } catch (_) { estadoIde(t("Não foi possível gerar o .zip (sem conexão?).")); }
       }
 
-      async function ejecutarIde(rutaPedida, depuracion = null) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
+      async function ejecutarIde(rutaPedida, depuracion = null, comprobar = false) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
         if (proyectoEnPruebasIde || sesionDepuracionIde?.dap || (sesionDepuracionIde?.llamada && !servidorIde)) return;
         if (ide && ide.panel !== "terminal") mostrarPanelIde("terminal");
         if (ide && ide.vista === "editor") ponerModoIde("normal");   // para ver el resultado
-        const est = ide, perfil = perfilActivoIde(est);
-        const rutaEjecutar = perfil?.ruta || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
+        const est = ide, perfilActivo = perfilActivoIde(est);
+        const rutaEjecutar = (!comprobar && perfilActivo?.ruta) || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
+        const perfil = !comprobar || perfilActivo?.ruta === rutaEjecutar ? perfilActivo : null;
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
         if (est.pc) {
           await cargarTextosPcIde(est); await cargarBinariosPcIde(est);
@@ -7250,6 +7267,7 @@ json.dumps(_resultado)
             if (ide === est && !est.terminal.replace(/^\$ .*\n/, "").trim()) salida.textContent = t("(o programa não imprimiu nada)");
             if (turnoResultado && !r.interrumpido) registrarResultadoClaudeIde(est, turnoResultado, est.terminal, null, !!r.error);
             if (r.servidor && !depuracion?.detenida) iniciarServidorIde(est, r.servidor.puerto, depuracion);
+            return !r.error && !r.interrumpido && (!conServidor || !!r.servidor);
           } else if (e2 === "sql") {
             const r = await ejecutarEnPython("sql", { bases: [], sql: a.contenido, adaptar: true }, "pySql", $("#ideEstado"));
             const res = r.resultado;
@@ -7259,17 +7277,29 @@ json.dumps(_resultado)
             if (comoLista(r.tablas).length) texto += "\n\n" + t("Tabelas no banco:") + " " + r.tablas.join(", ");
             if (ide === est) salida.textContent = texto;
             if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, texto, null, !!r.error);
+            return !r.error;
           } else if (e2 === "html" || e2 === "htm") {
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
             consolaPrevia = { est, lineas: 0, turnoResultado };
             mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
             if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
+            return true;
           } else if (e2 === "js") {
             if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
-            ejecutarJsAislado($("#ideJs"), a.contenido, salida, turnoResultado ? () => {
+            let fallo = false;
+            const alError = turnoResultado ? () => {
+              fallo = true;
               registrarResultadoClaudeIde(est, turnoResultado, salida.textContent, null, true);
-            } : undefined);
+            } : undefined;
+            if (comprobar) return await new Promise(resolver => {
+              const reloj = setTimeout(() => resolver(false), 15000);
+              ejecutarJsAislado($("#ideJs"), a.contenido, salida, alError, () => {
+                clearTimeout(reloj);
+                resolver(!fallo);
+              });
+            });
+            ejecutarJsAislado($("#ideJs"), a.contenido, salida, alError);
           } else {
             salida.textContent = t("Este tipo de arquivo não é executado. Abra um .py, .sql, .html ou .js.");
           }
@@ -8621,7 +8651,7 @@ json.dumps(_resultado)
           ["static/estilo.css", generar("plantillaCss")]
         ];
       }
-      function abrirGeneradorIde() {
+      function abrirGeneradorIde(desdeMysql = false, baseMysql = "") {
         const est = ide; if (!est) return;
         sincronizarDocs(est);
         const fuentes = est.archivos.filter(a => !a.binario && /create\s+table/i.test(a.contenido));
@@ -8637,8 +8667,88 @@ json.dumps(_resultado)
         }
         dialogo.dataset.usado = "1";
         actualizarGeneradorIde();
+        if (herramientasProyectoPcIde(est)) {
+          $("#ideGenEstadoMysql").textContent = "";
+          $("#ideGenEstadoMysql").classList.remove("con-errores");
+          for (const id of ["#ideGenDesdeBd", "#ideGenMysql", "#ideGenMysqlBases", "#ideGenMysqlCargar"]) $(id).disabled = false;
+          $("#ideGenMysqlBases").hidden = $("#ideGenMysqlCargar").hidden = true;
+          dialogo.lecturaMysql = null;
+        }
         dialogo.showModal(); $("#ideGenSql").focus();
+        if (desdeMysql === true && herramientasProyectoPcIde(est)) {
+          if (baseMysql) void cargarSqlMysqlGeneradorIde(baseMysql, conexionMysqlIde);
+          else void listarBasesMysqlGeneradorIde();
+        }
       }
+      function datosMysqlGeneradorIde(conexion) {
+        const { host, puerto, usuario, clave } = conexion || leerAjusteIde(CLAVE_AJUSTES_MYSQL_IDE, {}) || {};
+        return { host, puerto, usuario, clave };
+      }
+
+      async function listarBasesMysqlGeneradorIde() {
+        const est = ide, dialogo = $("#ideGenerador");
+        if (!herramientasProyectoPcIde(est) || !dialogo.open) return;
+        const boton = $("#ideGenMysql"), selector = $("#ideGenMysqlBases"), cargar = $("#ideGenMysqlCargar");
+        const estado = $("#ideGenEstadoMysql"), conexion = conexionMysqlIde;
+        const turno = Symbol();
+        dialogo.lecturaMysql = turno;
+        const vigente = () => ide === est && dialogo.open && dialogo.lecturaMysql === turno;
+        boton.disabled = true;
+        selector.hidden = cargar.hidden = true;
+        estado.classList.remove("con-errores");
+        estado.textContent = t("Lendo…");
+        try {
+          const { bases } = await solicitarPuenteIde("/mysql/esquema", { datos: datosMysqlGeneradorIde(conexion), espera: 35000 });
+          if (!vigente()) return;
+          selector.replaceChildren(...bases.map(base => new Option(base, base)));
+          if (bases.includes(conexion?.base)) selector.value = conexion.base;
+          selector.hidden = cargar.hidden = !bases.length;
+          cargar.onclick = () => cargarSqlMysqlGeneradorIde(selector.value, conexion);
+          estado.textContent = bases.length ? "" : t("Nenhum banco MySQL encontrado.");
+          if (bases.length) selector.focus();
+        } catch (error) {
+          if (vigente()) mostrarErrorMysqlIde(estado, error);
+        } finally {
+          if (vigente()) boton.disabled = false;
+        }
+      }
+
+      async function cargarSqlMysqlGeneradorIde(base, conexion) {
+        const est = ide, dialogo = $("#ideGenerador");
+        if (!herramientasProyectoPcIde(est) || !dialogo.open || !base) return;
+        const sqlite = $("#ideGenDesdeBd"), sql = $("#ideGenSql"), estado = $("#ideGenEstadoMysql");
+        const campos = [sqlite, sql, $("#ideGenBd"), $("#ideGenMysql"), $("#ideGenMysqlBases"), $("#ideGenMysqlCargar")];
+        const turno = Symbol();
+        dialogo.lecturaMysql = turno;
+        sqlite.lectura = null;
+        const vigente = () => ide === est && dialogo.open && dialogo.lecturaMysql === turno;
+        campos.forEach(campo => { campo.disabled = true; });
+        $("#ideGenOk").disabled = true;
+        estado.classList.remove("con-errores");
+        estado.textContent = t("Lendo…");
+        try {
+          const { sql: estructura, tablas } = await solicitarPuenteIde("/mysql/ddl", {
+            datos: { ...datosMysqlGeneradorIde(conexion), base }, espera: 120000
+          });
+          if (!vigente()) return;
+          if (typeof estructura !== "string" || analizarCreateTables(estructura).length !== tablas) {
+            estado.textContent = t("O MySQL retornou uma estrutura incompleta.");
+            estado.classList.add("con-errores");
+            return;
+          }
+          sqlite.value = "";
+          sql.value = estructura;
+          estado.textContent = t("{n} tabelas lidas de {base}", { n: tablas, base });
+        } catch (error) {
+          if (vigente()) mostrarErrorMysqlIde(estado, error);
+        } finally {
+          if (vigente()) {
+            campos.forEach(campo => { campo.disabled = false; });
+            actualizarGeneradorIde();
+          }
+        }
+      }
+
       async function leerBdGeneradorIde() {
         const est = ide, selector = $("#ideGenDesdeBd"), dialogo = $("#ideGenerador");
         const sql = $("#ideGenSql"), banco = $("#ideGenBd"), vista = $("#ideGenVista");
@@ -8738,6 +8848,12 @@ json.dumps(_resultado)
             <p class="muted">${t("Cole comandos CREATE TABLE ou leia um banco do projeto. Aceita várias tabelas e chaves estrangeiras.")}</p>
             <label>${t("Título do projeto")}<input id="ideGenTitulo" autocomplete="off"></label>
             <label>${t("Ler estrutura de um banco do projeto")}<select id="ideGenDesdeBd"></select></label>
+            ${herramientasProyectoPcIde(ide) ? `<div class="ide-puente-fila">
+              <button type="button" class="btn small ghost" id="ideGenMysql">${t("Ler do MySQL do PC")}</button>
+              <select id="ideGenMysqlBases" aria-label="${t("Banco")}" hidden></select>
+              <button type="button" class="btn small ghost" id="ideGenMysqlCargar" hidden>${t("Ler estrutura")}</button>
+              <span id="ideGenEstadoMysql" role="status"></span>
+            </div>` : ""}
             <label>CREATE TABLE<textarea id="ideGenSql" rows="8" spellcheck="false" placeholder='CREATE TABLE "libros" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "titulo" TEXT, "autor" TEXT, "precio" REAL);'></textarea></label>
             <div class="ide-gen-vista" id="ideGenVista"></div>
             <div class="ide-gen-fila">
@@ -8759,7 +8875,13 @@ json.dumps(_resultado)
         };
         selector.onchange = () => { cancelarLectura(); leerBdGeneradorIde(); };
         $("#ideGenerador").onclose = cancelarLectura;
-        $("#ideGenSql").oninput = () => { selector.value = ""; actualizarGeneradorIde(); };
+        if (herramientasProyectoPcIde(ide)) $("#ideGenMysql").onclick = listarBasesMysqlGeneradorIde;
+        $("#ideGenSql").oninput = () => {
+          selector.value = "";
+          const estadoMysql = $("#ideGenEstadoMysql");
+          if (estadoMysql) estadoMysql.textContent = "";
+          actualizarGeneradorIde();
+        };
         $("#ideGenBd").oninput = () => { delete $("#ideGenBd").dataset.auto; };
         $("#ideGenOk").onclick = generarIdaVueltaIde;
       }
@@ -8799,6 +8921,74 @@ json.dumps(_resultado)
         return prefijo.length < 2 ? [] : [...tablaFragmentosIde(lang)].filter(([clave]) => clave.toLowerCase().startsWith(prefijo));
       }
       // --- Paleta, fragmentos, historial y perfiles del editor ---
+      async function abrirPreparacionExamenIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const dialogo = dialogoFaseIde(t("Preparar para o exame…"), "ide-oficina", "idePreparacionExamen");
+        const lista = textoFaseIde("ul", "", "ide-pc-lista");
+        const resumen = textoFaseIde("p", "", "muted");
+        resumen.setAttribute("role", "status");
+        const volver = botonFaseIde(t("Checar de novo"), comprobar);
+        const ejecutar = botonFaseIde(t("Rodar agora"), async () => {
+          if (!espacioPcVisible(est)) return;
+          // La salida y la entrada del programa deben quedar accesibles durante la ejecución.
+          dialogo.conservadoIde = true;
+          dialogo.close();
+          try { resultado = await ejecutarIde(est.ej.archivo_principal || est.activo, null, true); }
+          catch (_) { resultado = false; }
+          if (espacioPcVisible(est) && dialogo.isConnected) {
+            dialogo.showModal();
+            dialogo.conservadoIde = false;
+            await comprobar();
+          } else dialogo.remove();
+        });
+        let resultado;
+        dialogo.append(lista, resumen, volver);
+        dialogo.showModal();
+        await comprobar();
+
+        async function comprobar() {
+          volver.disabled = ejecutar.disabled = true;
+          resumen.textContent = t("Checando…");
+          const [red, estado, lsp] = await Promise.allSettled([
+            Promise.resolve().then(() => window.codestudioNativo.estadoSinRed()),
+            solicitarPuenteIde("/estado"),
+            solicitarPuenteIde("/lsp/lenguajes")
+          ]);
+          if (!dialogo.open || ide !== est) return;
+          const guardado = red.value;
+          const urls = comoLista(guardado?.urls).flatMap(({ url }) => {
+            try { return [new URL(url)]; } catch (_) { return []; }
+          });
+          const pyodide = url => url.pathname.includes("/pyodide/");
+          const abrirConInternet = t("Abra e rode um projeto Python/Flask uma vez com internet: o programa guarda o que precisar.");
+          const editor = urls.some(url => url.hostname === "cdnjs.cloudflare.com" && url.pathname.endsWith("/codemirror.min.js"));
+          const fuentes = urls.some(url => url.hostname === "fonts.gstatic.com") && urls.some(url => url.hostname === "fonts.googleapis.com");
+          lista.replaceChildren();
+          const comprobaciones = [
+            [t("Python no editor sem internet"), ["pyodide.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"].every(nombre =>
+              urls.some(url => pyodide(url) && url.pathname.endsWith("/" + nombre))), abrirConInternet],
+            [t("Flask sem internet"), urls.some(url => (url.hostname === "files.pythonhosted.org" || pyodide(url)) && /\/flask-[^/]+\.whl$/i.test(url.pathname)), abrirConInternet],
+            [t("Página do Codestudio guardada"), urls.some(url => url.origin === location.origin && url.pathname === location.pathname), abrirConInternet],
+            [t("Editor e fontes"), editor && fuentes, abrirConInternet],
+            [t("IA local (Ollama) rodando"), estado.value?.ias?.local, t("Inicie o Ollama no PC.")],
+            [t("Python do PC com servidor de linguagem"), lsp.value?.lenguajes?.python, t("Instale o servidor de linguagem Python no PC.")],
+            [t("O projeto aberto roda"), resultado, t("Rode o arquivo principal e confira a saída no editor."), ejecutar]
+          ];
+          for (const [titulo, ok, ayuda, accion] of comprobaciones) {
+            const fila = textoFaseIde("li", "");
+            fila.append(textoFaseIde("strong", (ok ? "✓ " : "✗ ") + titulo, ok ? "ide-estado-ok" : "ide-estado-fallo"));
+            if (!ok) fila.append(textoFaseIde("small", ayuda, "muted"));
+            if (accion) fila.append(accion);
+            lista.append(fila);
+          }
+          resumen.textContent = guardado ? t("Guardado para usar sem internet: {n} arquivos, {mb} MB", {
+            n: guardado.total, mb: (guardado.tamano / 1e6).toLocaleString(idiomaActual, { maximumFractionDigits: 2 })
+          }) : t("Não foi possível consultar os arquivos guardados.");
+          volver.disabled = ejecutar.disabled = false;
+        }
+      }
+
       function leerAjusteIde(clave, defecto) {
         try { return JSON.parse(localStorage.getItem(clave)) ?? defecto; } catch (_) { return defecto; }
       }
@@ -8822,7 +9012,7 @@ json.dumps(_resultado)
         cerrar.setAttribute("aria-label", t("Fechar"));
         cabecera.append(encabezado, cerrar); dialogo.append(cabecera);
         dialogo.onkeydown = evento => evento.stopPropagation();
-        dialogo.addEventListener("close", () => dialogo.remove());
+        dialogo.addEventListener("close", () => { if (!dialogo.open && !dialogo.conservadoIde) dialogo.remove(); });
         (document.fullscreenElement || $("#ide") || document.body).append(dialogo);
         return dialogo;
       }
@@ -10252,11 +10442,29 @@ json.dumps(_resultado)
           if (!vigente()) return;
           const texto = est.docs.get(previa.ruta)?.getValue() ?? archivo.contenido;
           const plantilla = document.createElement("template");
-          plantilla.content.append(DOMPurify.sanitize(marked.parse(texto), {
+          const casillas = herramientasProyectoPcIde(est);
+          const renderer = casillas ? new marked.Renderer() : null;
+          if (renderer) renderer.checkbox = ({ checked }) =>
+            '<span class="ide-tarea-markdown" title="' + (checked ? "1" : "0") + '"></span>';
+          if (renderer) {
+            const renderizarItem = renderer.listitem;
+            renderer.listitem = function (item) {
+              const vacio = !item.task && /^\[([ xX])\]$/.exec(item.text.trim());
+              if (vacio && /^[ \t]*- /.test(item.raw)) return "<li>" + this.checkbox({ checked: vacio[1] !== " " }) + "</li>";
+              return renderizarItem.call(this, item);
+            };
+          }
+          plantilla.content.append(DOMPurify.sanitize(marked.parse(texto, renderer ? { renderer } : undefined), {
             RETURN_DOM_FRAGMENT: true, USE_PROFILES: { html: true }, ALLOW_DATA_ATTR: false,
             FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "style", "link", "meta", "base", "input", "video", "audio", "source", "textarea", "template"],
             FORBID_ATTR: ["style", "srcset", "ping", "autofocus", "target", "rel"]
           }));
+          if (casillas) for (const marca of plantilla.content.querySelectorAll("span.ide-tarea-markdown")) {
+            const campo = document.createElement("input");
+            campo.type = "checkbox"; campo.disabled = true;
+            if (marca.title === "1") campo.setAttribute("checked", "");
+            marca.replaceWith(campo);
+          }
           const imagenes = [...plantilla.content.querySelectorAll("img")], fuentes = new Map();
           await Promise.all(imagenes.map(async imagen => {
             const src = imagen.getAttribute("src");
@@ -10298,6 +10506,86 @@ json.dumps(_resultado)
           sincronizarMarkdownIde();
         } catch (_) {
           if (vigente()) estado.textContent = t("Não foi possível carregar a prévia Markdown.");
+        }
+      }
+
+      async function abrirNotasProyectoIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const dialogo = dialogoFaseIde(t("Notas do projeto…"), "ide-oficina");
+        const formulario = textoFaseIde("form", "", "ide-fase-formulario"), titulo = document.createElement("input");
+        titulo.required = true; titulo.maxLength = 120; titulo.autocomplete = "off";
+        const etiqueta = textoFaseIde("label", t("Título da nota"));
+        etiqueta.append(titulo);
+        const nueva = textoFaseIde("button", t("Nova nota"), "btn small primary");
+        nueva.type = "submit";
+        formulario.append(etiqueta, nueva);
+        const lista = textoFaseIde("ul", "", "ide-pc-lista"), aviso = textoFaseIde("p", "", "muted");
+        aviso.setAttribute("role", "status");
+        dialogo.append(formulario, aviso, lista);
+        dialogo.showModal();
+        formulario.onsubmit = async evento => {
+          evento.preventDefault();
+          if (nueva.disabled || !espacioPcVisible(est)) return;
+          const nombre = titulo.value.trim();
+          if (!nombre) { aviso.textContent = t("Digite um título para a nota."); return; }
+          const ahora = new Date();
+          const fecha = [ahora.getFullYear(), String(ahora.getMonth() + 1).padStart(2, "0"), String(ahora.getDate()).padStart(2, "0")].join("-");
+          const guion = nombre.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")
+            .slice(0, 100).replace(/^-|-$/g, "") || "nota";
+          const ruta = "notas/" + fecha + "-" + guion + ".md";
+          nueva.disabled = true;
+          try {
+            await discoPcIde(est, "crear", { ruta });
+            const lectura = await discoPcIde(est, "leer", { ruta });
+            if (lectura.tam) throw new Error("existe");
+            await discoPcIde(est, "escribir", { ruta, mtimeEsperado: lectura.mtime,
+              texto: "# " + nombre + "\n\n- [ ] \n\n## " + t("Anotações") + "\n" });
+            titulo.value = "";
+            await pintarNotas();
+          } catch (error) {
+            if (dialogo.open) aviso.textContent = mensajePuenteIde(error);
+          } finally {
+            nueva.disabled = false;
+          }
+        };
+        nueva.disabled = true;
+        await pintarNotas();
+        nueva.disabled = false;
+
+        async function pintarNotas() {
+          aviso.textContent = t("Lendo…");
+          try {
+            await actualizarArbolPcIde(est);
+            const notas = est.archivos.filter(a => a.ruta.startsWith("notas/") && ext(a.ruta) === "md" && !a.binario && !a.faltaPc)
+              .sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+            const filas = [];
+            for (const nota of notas) {
+              if (!dialogo.open || !espacioPcVisible(est)) return;
+              if (nota.pendientePc || nota.actualizarPc) await leerArchivoPcIde(est, nota);
+              const contenido = est.docs.get(nota.ruta)?.getValue() ?? nota.contenido ?? "";
+              const nombre = contenido.match(/^\uFEFF?#[ \t]+([^\r\n]+)/)?.[1]?.trim() || nota.ruta.split("/").at(-1);
+              const fila = textoFaseIde("li", ""), datos = document.createElement("div");
+              const dia = nota.ruta.split("/").at(-1).match(/^\d{4}-\d{2}-\d{2}(?=-)/)?.[0];
+              const fecha = dia || (nota.mtime ? new Date(nota.mtime).toLocaleDateString(idiomaActual) : "");
+              datos.append(textoFaseIde("strong", nombre), textoFaseIde("small", fecha, "muted"));
+              const acciones = textoFaseIde("div", "", "ide-fase-acciones");
+              acciones.append(datos, botonFaseIde(t("Abrir"), () => {
+                if (!espacioPcVisible(est) || !est.archivos.includes(nota)) return;
+                dialogo.close();
+                est.ladoActivo = "izquierda";
+                abrirArchivoIde(nota.ruta);
+                if (est.markdown?.ruta !== nota.ruta || est.markdown?.modo !== "lado") alternarMarkdownIde("lado");
+              }));
+              fila.append(acciones);
+              filas.push(fila);
+            }
+            if (!dialogo.open || !espacioPcVisible(est)) return;
+            lista.replaceChildren(...filas);
+            aviso.textContent = filas.length ? "" : t("Nenhuma nota no projeto.");
+          } catch (error) {
+            if (dialogo.open) aviso.textContent = mensajePuenteIde(error);
+          }
         }
       }
 
@@ -10349,6 +10637,12 @@ json.dumps(_resultado)
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
           [t("Nova requisição"), "", abrirClienteHttpIde],
+          ...(herramientasProyectoPcIde(ide) ? [
+            [t("Preparar para o exame…"), "", abrirPreparacionExamenIde],
+            [t("Notas do projeto…"), "", abrirNotasProyectoIde],
+            [t("Flask no PC"), "", () => abrirClienteHttpIde("pc")],
+            [t("Gerar app Flask desta base"), "", () => abrirGeneradorIde(true)]
+          ] : []),
           ...(puenteDisponibleIde() ? [[t("MySQL: conectar…"), "", abrirMysqlIde],
             ...(ext(rutaDelEditorIde(ide.ladoActivo === "derecha" ? ide.cm2 : ide.cm) || "") === "sql"
               ? [[t("Executar no MySQL"), "", ejecutarArchivoMysqlIde]] : [])] : []),
@@ -11064,6 +11358,7 @@ json.dumps(_resultado)
         const abiertas = new Set([...caja.querySelectorAll("details[open]")].map(d => d.peticionIde));
         const desplazamiento = caja.scrollTop;
         caja.replaceChildren(botonFaseIde(t("Nova requisição"), abrirClienteHttpIde));
+        if (herramientasProyectoPcIde(est)) caja.append(botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")));
         const registro = est.requisicionesIde || [];
         if (!registro.length) caja.append(textoFaseIde("div", t("Nenhuma requisição registrada."), "muted"));
         for (const r of registro) {
@@ -11086,7 +11381,16 @@ json.dumps(_resultado)
         caja.scrollTop = desplazamiento;
       }
 
-      function abrirClienteHttpIde() {
+      function selectorDestinoHttpIde(destino) {
+        const selector = document.createElement("select");
+        selector.add(new Option(t("Flask no navegador"), "navegador"));
+        selector.add(new Option(t("Flask no PC"), "pc"));
+        selector.value = destino;
+        return selector;
+      }
+
+      function abrirClienteHttpIde(destino = "navegador") {
+        if (destino === "pc" && herramientasProyectoPcIde(ide)) return abrirClienteHttpPcIde();
         const est = ide, clave = claveClienteIde(est);
         const dialogo = dialogoFaseIde(t("Nova requisição"));
         const formulario = textoFaseIde("form", "", "ide-fase-formulario");
@@ -11103,6 +11407,11 @@ json.dumps(_resultado)
         tipo.add(new Option(t("Formulário"), "formulario"));
         tipo.add(new Option("JSON", "json"));
         const campos = [[t("Método"), metodo], [t("Rota"), ruta], [t("Formato do corpo"), tipo], [t("Corpo"), cuerpo]];
+        if (herramientasProyectoPcIde(est)) {
+          const destino = selectorDestinoHttpIde("navegador");
+          destino.onchange = () => { dialogo.close(); abrirClienteHttpIde(destino.value); };
+          campos.unshift([t("Destino"), destino]);
+        }
         for (const [nombre, campo] of campos) {
           const etiqueta = textoFaseIde("label", nombre);
           etiqueta.append(campo);
@@ -11165,6 +11474,169 @@ json.dumps(_resultado)
         };
         dialogo.showModal();
         ruta.focus();
+      }
+
+      function abrirClienteHttpPcIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const clave = "codestudioClienteHttpPc:" + est.ej.pc.id;
+        const dialogo = dialogoFaseIde(t("Nova requisição"));
+        const formulario = textoFaseIde("form", "", "ide-fase-formulario");
+        const destino = selectorDestinoHttpIde("pc");
+        destino.onchange = () => { dialogo.close(); abrirClienteHttpIde(destino.value); };
+        const base = document.createElement("input"), ruta = document.createElement("input");
+        const metodo = document.createElement("select"), cuerpo = document.createElement("textarea");
+        const aviso = textoFaseIde("div", "", "muted");
+        aviso.setAttribute("role", "status");
+        const respuesta = textoFaseIde("div", "", "ide-http-respuesta");
+        const historial = textoFaseIde("details", "", "ide-fase-registro");
+        const listaCabeceras = textoFaseIde("div", "");
+        const cabeceras = textoFaseIde("div", "");
+        const agregar = botonFaseIde(t("Adicionar cabeçalho"), () => agregarCabecera());
+        cabeceras.append(textoFaseIde("strong", t("Cabeçalhos da requisição")), listaCabeceras, agregar);
+        const sesion = sesionDepuracionIde;
+        base.value = (sesion?.est === est && !sesion.detenida && sesion.urlFlask) ||
+          est.urlFlaskTerminal || "http://127.0.0.1:5000";
+        base.required = ruta.required = true;
+        base.spellcheck = ruta.spellcheck = cuerpo.spellcheck = false;
+        ruta.value = "/";
+        cuerpo.rows = 4;
+        cuerpo.maxLength = 20000;
+        for (const valor of ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) metodo.add(new Option(valor, valor));
+        for (const [nombre, campo] of [
+          [t("Destino"), destino], [t("Endereço base"), base], [t("Método"), metodo], [t("Rota"), ruta],
+          [null, cabeceras], [t("Corpo"), cuerpo]
+        ]) {
+          const etiqueta = nombre ? textoFaseIde("label", nombre) : null;
+          etiqueta?.append(campo);
+          formulario.append(etiqueta || campo);
+        }
+        const formatear = botonFaseIde(t("Formatar JSON"), () => {
+          try {
+            const texto = JSON.stringify(JSON.parse(cuerpo.value), null, 2);
+            if (texto.length > cuerpo.maxLength) { aviso.textContent = t("O JSON formatado excede 20 mil caracteres."); return; }
+            cuerpo.value = texto;
+            aviso.textContent = "";
+          } catch (_) { aviso.textContent = t("O corpo JSON é inválido."); }
+        });
+        const enviar = textoFaseIde("button", t("Enviar"), "btn small primary");
+        enviar.type = "submit";
+        const acciones = textoFaseIde("div", "", "ide-puente-fila");
+        acciones.append(enviar, formatear);
+        formulario.append(acciones, aviso);
+        formulario.onsubmit = enviarPeticion;
+        dialogo.append(formulario, respuesta, historial);
+        pintarHistorial();
+        dialogo.showModal();
+        ruta.focus();
+
+        function agregarCabecera(nombre = "", valor = "") {
+          if (listaCabeceras.children.length >= 40) return;
+          const fila = textoFaseIde("div", "", "ide-http-cabecera");
+          const campoNombre = document.createElement("input"), campoValor = document.createElement("input");
+          campoNombre.value = nombre; campoValor.value = valor;
+          campoNombre.maxLength = 100; campoValor.maxLength = 4000;
+          campoNombre.placeholder = t("Nome"); campoValor.placeholder = t("Valor");
+          for (const campo of [campoNombre, campoValor]) {
+            campo.setAttribute("aria-label", campo.placeholder);
+            campo.spellcheck = false;
+          }
+          fila.append(campoNombre, campoValor, botonFaseIde(t("Remover"), () => {
+            fila.remove();
+            agregar.disabled = false;
+            agregar.focus();
+          }));
+          listaCabeceras.append(fila);
+          agregar.disabled = listaCabeceras.children.length >= 40;
+          if (!nombre) campoNombre.focus();
+        }
+
+        function pintarHistorial() {
+          const entradas = comoLista(leerAjusteIde(clave, []));
+          const lista = textoFaseIde("ul", "", "ide-pc-lista");
+          historial.replaceChildren(textoFaseIde("summary", t("Histórico de requisições")));
+          if (!entradas.length) {
+            historial.append(textoFaseIde("p", t("Nenhuma requisição registrada."), "muted"));
+            return;
+          }
+          historial.append(botonFaseIde(t("Apagar histórico"), () => {
+            confirm(t("Apagar histórico"), t("Apagar as requisições salvas deste projeto?"), () => {
+              if (guardarAjusteIde(clave, [])) pintarHistorial();
+            });
+          }), lista);
+          for (const entrada of entradas) {
+            const fila = textoFaseIde("li", "");
+            fila.append(textoFaseIde("code", entrada.metodo + " " + entrada.url), " ",
+              botonFaseIde(t("Repetir"), () => {
+                if (enviar.disabled) return;
+                metodo.value = entrada.metodo; base.value = entrada.base; ruta.value = entrada.ruta;
+                cuerpo.value = entrada.cuerpo;
+                listaCabeceras.replaceChildren();
+                agregar.disabled = false;
+                for (const [nombre, valor] of entrada.cabeceras) agregarCabecera(nombre, valor);
+                formulario.requestSubmit();
+              }));
+            lista.append(fila);
+          }
+        }
+
+        async function enviarPeticion(evento) {
+          evento.preventDefault();
+          if (enviar.disabled || ide !== est) return;
+          let url;
+          try {
+            const origen = new URL(base.value.trim());
+            origen.pathname = origen.pathname.replace(/\/?$/, "/");
+            origen.search = origen.hash = "";
+            url = new URL(ruta.value.trim(), origen);
+            if (!/^https?:$/.test(origen.protocol) || !["127.0.0.1", "localhost"].includes(origen.hostname) ||
+                origen.username || origen.password || url.origin !== origen.origin || url.username || url.password) throw new Error();
+          } catch (_) {
+            aviso.textContent = t("Use um endereço HTTP ou HTTPS de localhost ou 127.0.0.1.");
+            return;
+          }
+          const pares = [...listaCabeceras.children].map(fila =>
+            [...fila.querySelectorAll("input")].map(campo => campo.value)).filter(([nombre, valor]) => nombre || valor);
+          if (pares.some(([nombre]) => !/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(nombre))) {
+            aviso.textContent = t("Confira os nomes dos cabeçalhos.");
+            return;
+          }
+          const entrada = { metodo: metodo.value, url: url.href, base: base.value.trim(), ruta: ruta.value.trim(),
+            cabeceras: pares, cuerpo: cuerpo.value.slice(0, 20000) };
+          enviar.disabled = true;
+          aviso.textContent = t("Enviando…");
+          respuesta.replaceChildren();
+          const grabado = guardarAjusteIde(clave, [entrada, ...comoLista(leerAjusteIde(clave, []))].slice(0, 30), true);
+          pintarHistorial();
+          try {
+            const r = await solicitarPuenteIde("/http", { datos: {
+              metodo: entrada.metodo, url: entrada.url, cabeceras: entrada.cabeceras, cuerpo: entrada.cuerpo
+            }, espera: 35000 });
+            if (!dialogo.open) return;
+            if (r.error) { aviso.textContent = r.mensaje || t("Sem resposta"); return; }
+            aviso.textContent = grabado ? "" : t("Não foi possível gravar no navegador.");
+            pintarRespuestaHttpPcIde(respuesta, r);
+          } catch (error) {
+            if (dialogo.open) aviso.textContent = error.detalle || mensajePuenteIde(error);
+          } finally {
+            enviar.disabled = false;
+          }
+        }
+      }
+
+      function pintarRespuestaHttpPcIde(caja, r) {
+        const resumen = textoFaseIde("div", "", "ide-puente-fila");
+        const clase = r.estado >= 500 ? "fallo" : r.estado >= 400 ? "omitido" : r.estado >= 200 && r.estado < 300 ? "ok" : "";
+        resumen.append(textoFaseIde("strong", r.estado + " " + r.textoEstado, clase ? "ide-estado-" + clase : ""),
+          textoFaseIde("span", t("{ms} ms, {n} bytes", { ms: r.ms, n: r.tamano }), "muted"));
+        const cabeceras = comoLista(r.cabeceras).map(([nombre, valor]) => nombre + ": " + valor).join("\n");
+        let texto = r.binario ? t("(conteúdo binário: {tipo})", { tipo: r.tipo }) : r.texto;
+        if (!r.binario && /(?:\/|\+)json(?:\s*;|$)/i.test(r.tipo)) {
+          try { texto = JSON.stringify(JSON.parse(texto), null, 2); } catch (_) {}
+        }
+        caja.append(resumen, textoFaseIde("strong", t("Cabeçalhos da resposta")),
+          textoFaseIde("pre", cabeceras, "ide-fase-texto"), textoFaseIde("strong", t("Resposta")),
+          textoFaseIde("pre", texto || "", "ide-fase-texto"));
       }
 
       // --- Puente con el ayudante del PC ---
@@ -11946,6 +12418,13 @@ json.dumps(_resultado)
           });
           copiar.disabled = true;
           barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar, estado);
+          if (herramientasProyectoPcIde(ide)) {
+            const generar = botonFaseIde(t("Gerar app Flask desta base"), () => {
+              if (base.value && conexionMysqlIde) abrirGeneradorIde(true, base.value);
+              else estado.textContent = t("Conecte-se ao MySQL e selecione um banco.");
+            });
+            barra.insertBefore(generar, estado);
+          }
           const editor = CodeMirror(cajaSql, { mode: "text/x-mysql", theme: "dracula", lineNumbers: true,
             ariaLabel: t("Consulta SQL"), extraKeys: {
               "Ctrl-Enter": () => ejecutar.click(), "Cmd-Enter": () => ejecutar.click(),
@@ -13372,6 +13851,7 @@ json.dumps(_resultado)
                 const evento = JSON.parse(data);
                 if (evento.t === "out") {
                   const bytes = base64ABytes(evento.b64);
+                  if (herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, sesion, bytes);
                   if (sesion.ejecucionClaude) leerResultadoTerminalClaudeIde(est, sesion, bytes);
                   terminal.write(bytes);
                 }
@@ -13479,6 +13959,16 @@ json.dumps(_resultado)
       function iniciarEjecucionClaudeIde(est) {
         est.turnoEjecucionClaude = (est.turnoEjecucionClaude || 0) + 1;
         return est.turnoEjecucionClaude;
+      }
+
+      function detectarFlaskTerminalIde(est, sesion, bytes) {
+        sesion.decodificadorFlask ||= new TextDecoder();
+        const texto = (sesion.salidaFlask || "") + sesion.decodificadorFlask.decode(bytes, { stream: true });
+        const limpio = texto.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+        const coincidencia = [...limpio.matchAll(/Running on http:\/\/127\.0\.0\.1:(\d{1,5})(?=[\s/])/g)].at(-1);
+        const puerto = Number(coincidencia?.[1]);
+        if (puerto > 0 && puerto < 65536) est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
+        sesion.salidaFlask = texto.slice(texto.lastIndexOf("\n") + 1).slice(-200);
       }
 
       function leerResultadoTerminalClaudeIde(est, sesion, bytes) {

@@ -13,6 +13,21 @@ const PUBLICOS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com
   "pypi.org", "files.pythonhosted.org"]);
 const CABECERAS_GUARDADAS = ["content-type", "content-encoding-original", "access-control-allow-origin", "cross-origin-resource-policy", "cache-control"];
 
+// Lo que ya está guardado para funcionar sin internet (botón «Preparar para o exame»): direcciones y tamaño
+export function resumenSinRed() {
+  const urls = []; let tamano = 0;
+  let nombres = []; try { nombres = fs.readdirSync(CARPETA); } catch {}
+  for (const n of nombres) {
+    if (!n.endsWith(".json")) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(CARPETA, n), "utf8"));
+      const st = fs.statSync(path.join(CARPETA, n.replace(/\.json$/, ".cuerpo")));
+      urls.push({ url: String(meta.url), fecha: meta.fecha, tamano: st.size }); tamano += st.size;
+    } catch {}
+  }
+  return { total: urls.length, tamano, urls: urls.slice(0, 5000) };
+}
+
 // antes(req, pasar): da la primera oportunidad de responder (la IA del PC); null = sigue el camino normal
 export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
   fs.mkdirSync(CARPETA, { recursive: true });

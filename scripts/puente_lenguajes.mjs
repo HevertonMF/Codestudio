@@ -172,8 +172,9 @@ function enviarDap(id, mensaje) {
 }
 
 // ---- MySQL ----
-function ejecutarMysql(c, sql, { tabla = true } = {}) {
-  const args = ["--batch", "--raw", "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
+// crudo: false deja que el cliente escape \n y \t dentro de los valores (lo necesita SHOW CREATE TABLE, que tiene varias líneas)
+function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
+  const args = ["--batch", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root")];
   if (c.base) args.push("-D", String(c.base));
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || (c.base && !/^[\w$-]{1,64}$/.test(String(c.base))))
@@ -211,6 +212,19 @@ async function esquemaMysql(c) {
   return { tablas };
 }
 
+// Estructura de una base MySQL como CREATE TABLE (para el generador «Ida e volta»): SHOW CREATE TABLE de cada tabla
+async function ddlMysql(c) {
+  if (!c.base) throw error("datos", 400);
+  const { filas } = leerTsv(await ejecutarMysql(c, "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE';"));
+  const sentencias = [];
+  for (const [tabla] of filas.slice(0, 60)) {
+    if (!/^[\w$]{1,64}$/.test(tabla)) continue;
+    const r = leerTsv(await ejecutarMysql(c, "SHOW CREATE TABLE `" + tabla + "`;", { crudo: false }));
+    if (r.filas[0]?.[1]) sentencias.push(r.filas[0][1].replace(/ AUTO_INCREMENT=\d+/, "") + ";");
+  }
+  return { sql: sentencias.join("\n\n"), tablas: sentencias.length };
+}
+
 // ---- rutas /pc/lsp/… y /pc/mysql/… ----
 export async function atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras }) {
   if (!ruta.startsWith("/pc/lsp/") && !ruta.startsWith("/pc/mysql/") && !ruta.startsWith("/pc/dap/")) return false;
@@ -240,6 +254,7 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/dap/cerrar": { const d = depuraciones.get(String(c.id || "")); if (d && !d.fin) d.sock.end(); return responder(200, { ok: true }), true; }
     case "/pc/mysql/consulta": return responder(200, await consultaMysql(c)), true;
     case "/pc/mysql/esquema": return responder(200, await esquemaMysql(c)), true;
+    case "/pc/mysql/ddl": return responder(200, await ddlMysql(c)), true;
   }
   return false;
 }

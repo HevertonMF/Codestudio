@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { activarSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
+import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
 
@@ -61,6 +61,9 @@ function crearTokenPuente() {
 }
 const delSitio = url => { try { return new URL(url).origin === ORIGEN_SITIO; } catch { return false; } };
 ipcMain.handle("codestudio:token", evento => (delSitio(evento.senderFrame?.url) ? (tokenPuente ||= crearTokenPuente()) : null));
+
+// ---- «Preparar para o exame»: qué hay guardado para funcionar sin internet ----
+ipcMain.handle("codestudio:sinRed", evento => (delSitio(evento.senderFrame?.url) ? resumenSinRed() : null));
 
 // ---- captura de la ventana (para mostrar la pantalla al Claude): JPEG en base64, como mucho 1600 px de ancho ----
 ipcMain.handle("codestudio:capturar", async (evento, rect) => {
