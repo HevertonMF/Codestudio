@@ -1641,17 +1641,19 @@
     :root {
       --acento: #8b5cf6; --acento-2: #22d3ee; --acento-texto: #a78bfa;
       --degradado: linear-gradient(135deg, #8b5cf6, #22d3ee);
+      /* botones con texto blanco: los mismos tonos, más oscuros, para llegar al contraste AA (4.5:1) */
+      --degradado-boton: linear-gradient(135deg, #7c3aed, #0e7490);
       --fuente: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     :root:not([data-theme="light"]) {
       --bg: #09090b; --panel: #111113; --surface: #18181b; --surface-2: #27272a; --elevado: #1f1f23;
       --terminal: #0c0c0e; --editor: #0c0c0e; --editor-canal: #0c0c0e;
-      --text: #fafafa; --muted: #a1a1aa; --line: rgba(250, 250, 250, .08); --control-line: #52525b;
+      --text: #fafafa; --muted: #a1a1aa; --line: rgba(250, 250, 250, .08); --control-line: #71717a;
       --primary: #a78bfa; --primary-2: #c4b5fd; --acento-suave: rgba(139, 92, 246, .14);
-      --relleno-primario: #8b5cf6; --relleno-secundario: #22d3ee; --tinta: #111113;
+      --relleno-primario: #7c3aed; --relleno-secundario: #22d3ee; --tinta: #111113;
       --sombra-elevada: 0 12px 32px rgba(0, 0, 0, .5);
     }
-    [data-theme="light"] { --primary: #6d28d9; --relleno-primario: #7c3aed; --relleno-secundario: #0891b2; --acento-suave: #ede9fe; }
+    [data-theme="light"] { --primary: #6d28d9; --relleno-primario: #7c3aed; --relleno-secundario: #0e7490; --acento-suave: #ede9fe; }
     body, button, input, select, textarea { font-family: var(--fuente); }
     h1, h2, h3 { letter-spacing: -.025em; }
     #inicio .stat-label, #inicio .card h2, #inicio .card .muted, .stat-label, .question-count, .star b { font-family: var(--fuente); }
@@ -1675,9 +1677,9 @@
     .barra-seccion .theme-btn { background: rgba(250, 250, 250, .04); border-color: var(--line); border-radius: 10px; }
     /* botones */
     .btn, .filter { border-radius: 10px; }
-    .btn.primary, :root:not([data-theme="light"]) .cuenta-bloque .btn.primary { background: var(--degradado); color: #fff; border-color: transparent; box-shadow: 0 6px 20px rgba(139, 92, 246, .28); }
+    .btn.primary, :root:not([data-theme="light"]) .cuenta-bloque .btn.primary { background: var(--degradado-boton); color: #fff; border-color: transparent; box-shadow: 0 6px 20px rgba(139, 92, 246, .28); }
     .btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
-    .metro-acciones .btn.primary { background: var(--degradado); color: #fff; }
+    .metro-acciones .btn.primary { background: var(--degradado-boton); color: #fff; }
     .metro-acciones .btn.primary.amarilla { color: #fff; }
     .filter.active, .filter[aria-pressed="true"] { border-color: rgba(139, 92, 246, .6); background: rgba(139, 92, 246, .14); color: #e9e3ff; }
     .lang-pill, .tag { border-radius: 6px; }
@@ -2346,6 +2348,68 @@
     .demo-tarjeta .demo-sub { margin: 0; font-size: clamp(16px, 1.6vw, 24px); color: #a3a6c2; }
     body.demo-grabando { cursor: none; }
     @media (prefers-reduced-motion: reduce) { .demo-cursor { transition-duration: .2s; } }
+    /* Escalas compartidas de espacio, forma y tipografía del taller de diseño. */
+    :root {
+      --espacio-1: 4px; --espacio-2: 8px; --espacio-3: 12px;
+      --espacio-4: 16px; --espacio-5: 24px; --espacio-6: 32px;
+      --radio-control: 6px; --radio-tarjeta: 10px; --radio-panel: 14px;
+      --texto-pequeno: 12px; --texto-base: 14px; --texto-medio: 16px;
+      --texto-grande: 20px; --texto-titulo: 28px;
+    }
+    .ide-diseno { width:min(950px, calc(100vw - var(--espacio-5))); font-size:var(--texto-base); border-radius:var(--radio-panel); }
+    .ide-diseno .ide-fase-cabecera h3 { font-size:var(--texto-grande); }
+    .ide-diseno { padding:var(--espacio-4); }
+    .ide-diseno .btn.primary, .ide-diseno .btn:hover { box-shadow:none; filter:none; }
+    .ide-diseno .btn.primary { background:var(--relleno-primario); }
+    .ide-diseno .ide-mini-panel { padding:var(--espacio-3); border:1px solid var(--line); border-radius:var(--radio-panel); }
+    .ide-diseno [type=color] { width:3.5rem; height:2.2rem; }
+    .ide-diseno [type=number] { width:5rem; }
+    .ide-diseno [type=checkbox] { width:auto; }
+    .ide-diseno h4 { font-size:var(--texto-medio); margin:var(--espacio-4) 0 var(--espacio-2); }
+    .ide-diseno input:not([type=range]), .ide-diseno select, .ide-diseno textarea {
+      background:var(--bg); color:var(--text); border:1px solid var(--control-line);
+      border-radius:var(--radio-control); padding:var(--espacio-2); max-width:100%;
+    }
+    .ide-diseno :focus-visible, .ide-regla-previa :focus-visible, .ide-tirador-previa:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    .ide-diseno-fila { display:flex; flex-wrap:wrap; gap:var(--espacio-2); align-items:center; }
+    .ide-diseno-muestras { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:var(--espacio-2); }
+    .ide-diseno-muestras > div { display:grid; gap:var(--espacio-1); padding:var(--espacio-2); border-bottom:1px solid var(--line); }
+    .ide-diseno-muestra { display:block; min-height:var(--espacio-4); border:1px solid var(--control-line); border-radius:var(--radio-control); }
+    .ide-diseno-tabla { width:100%; border-collapse:collapse; }
+    .ide-diseno-tabla :is(td,th) { text-align:left; padding:var(--espacio-2); border-bottom:1px solid var(--line); }
+    .ide-diseno-columnas { display:grid; grid-template-columns:minmax(135px, 1fr) minmax(0, 3fr); gap:var(--espacio-4); }
+    .ide-diseno-lista { display:grid; gap:var(--espacio-1); align-content:start; }
+    .ide-diseno-lista button { text-align:left; }
+    .ide-diseno :is([aria-pressed=true], [aria-selected=true]) { border-color:var(--primary); color:var(--primary); }
+    .ide-diseno-lienzo { overflow:auto; background:var(--surface-2); padding:var(--espacio-2); margin:var(--espacio-2) 0; border-radius:var(--radio-tarjeta); }
+    .ide-diseno-lienzo iframe { display:block; height:260px; margin:auto; border:0; background:var(--surface); }
+    .ide-diseno-codigo { display:block; width:100%; min-height:115px; font:var(--texto-pequeno) var(--mono); margin:var(--espacio-2) 0; }
+    .ide-regla-previa { display:grid; gap:var(--espacio-1); padding:var(--espacio-2); font:var(--texto-pequeno) var(--mono); }
+    .ide-regla-previa[hidden], .ide-tirador-previa[hidden] { display:none !important; }
+    .ide-regla-escala { position:relative; border-top:1px solid var(--control-line); height:var(--espacio-5); margin:0 auto; max-width:100%; }
+    .ide-regla-escala span { position:absolute; border-left:1px solid var(--control-line); padding-left:var(--espacio-1); color:var(--muted); }
+    .ide-regla-escala .ide-regla-corte {
+      position:absolute; top:0; width:var(--espacio-2); height:var(--espacio-3);
+      padding:0; border:0; border-radius:0 0 var(--radio-control) var(--radio-control);
+      background:var(--primary); transform:translateX(-50%); cursor:pointer;
+    }
+    .ide-regla-cortes { justify-content:center; }
+    .ide-regla-cortes .ide-mini { font:inherit; }
+    .ide-tirador-previa { position:absolute; top:40%; right:0; height:20%; width:var(--espacio-3); padding:0; border:1px solid var(--control-line);
+      border-radius:var(--radio-control); background:var(--surface-2); cursor:ew-resize; touch-action:none; }
+    .ide-comparar { display:grid; align-items:start; background:var(--surface-2); }
+    .ide-comparar img { width:100%; max-height:60vh; object-fit:contain; grid-area:1/1; }
+    .ide-comparar.lados { grid-template-columns:1fr 1fr; gap:var(--espacio-2); }
+    .ide-comparar.lados img { grid-area:auto; clip-path:none !important; }
+    .ide-iconos-muestras { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:var(--espacio-2); }
+    .ide-iconos-muestras figure { margin:0; padding:var(--espacio-2); border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+    .ide-iconos-muestras img { display:block; max-width:128px; height:96px; object-fit:contain; object-position:left center; }
+    .ide-iconos-muestras .ide-icono-pixel { width:128px; height:128px; image-rendering:pixelated; }
+    @media (max-width: 580px) { .ide-diseno-columnas { grid-template-columns:1fr; } }
+    #ide.ver-puente .ide-regla-previa, #ide.ver-fase-panel .ide-regla-previa { display:none !important; }
+    .ide-regla-previa .ide-mini:disabled { opacity:.55; }
+    .ide-icono-ok { color:var(--green); }
+    .ide-icono-aviso { color:var(--yellow); }
   </style>
 </head>
 <body>
@@ -6354,7 +6418,8 @@ json.dumps(_resultado)
           botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
         ] : [];
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasPc, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const diseno = comandosDisenoIde().map(([rotulo, , accion]) => botonFaseIde(rotulo, accion));
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...diseno, ...herramientasPc, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
         if (herramientasProyectoPcIde(ide)) {
           const comandos = comandosOficinaIde();
           const lista = herramientas.querySelector(".ide-menu-lista");
@@ -10827,7 +10892,8 @@ json.dumps(_resultado)
           ] : []),
           ...(ide.pc ? [[t("Git: mostrar autor de cada linha"), "", alternarAutoriaGitIde]] : []),
           [t("Snippets"), "", gestionarFragmentosIde],
-          ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
+          ...comandosDisenoIde(),
+          ...dispositivosActivosIde().map(([modo, nombre, , rotulo]) => [t(rotulo ?? nombre), "", () => elegirDispositivoIde(modo)]),
           [t("Conectar ao PC"), "", abrirPuenteIde],
           ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")], [t("Abrir pasta do PC…"), "", abrirCarpetasPcIde], [t("Executar no PC"), "", ejecutarArchivoPcIde]] : []),
           [t("Testes: rodar todos"), "", () => probarProyectoIde()],
@@ -11147,8 +11213,8 @@ json.dumps(_resultado)
       function htmlDispositivosIde() {
         const opciones = [t("Celular"), t("Celular"), t("Tablet"), t("Computador")];
         return '<div class="ide-dispositivos" role="group" aria-label="' + t("Tamanho da prévia") + '">' +
-          DISPOSITIVOS_IDE.map(([modo, ancho, alto], indice) => `<button type="button" class="ide-mini" data-dispositivo-ide="${modo}" aria-pressed="false">
-            ${opciones[indice]}${ancho ? " " + ancho + "×" + alto : ""}</button>`).join("") +
+          dispositivosActivosIde().map(([modo, ancho, alto, rotulo], indice) => `<button type="button" class="ide-mini" data-dispositivo-ide="${modo}" aria-pressed="false">
+            ${rotulo ? escaparHtml(t(rotulo)) : opciones[indice] + (ancho ? " " + ancho + "×" + alto : "")}</button>`).join("") +
           `<button type="button" class="ide-mini" id="ideGirarPrevia" aria-pressed="false" disabled>${t("Girar")}</button></div>`;
       }
       const claveDispositivoIde = est => "codestudioDispositivo:" + est.ej.id;
@@ -11164,23 +11230,34 @@ json.dumps(_resultado)
         const marco = $("#ideMarcoPrevia"), previa = $("#idePrevia"), girar = $("#ideGirarPrevia");
         if (!marco || !previa || !ide) return;
         const modo = leerAjusteIde(claveDispositivoIde(ide), "computadora");
-        const dispositivo = DISPOSITIVOS_IDE.find(([clave]) => clave === modo) || DISPOSITIVOS_IDE.at(-1);
+        const dispositivos = dispositivosActivosIde();
+        const dispositivo = dispositivos.find(([clave]) => clave === modo) || (window.codestudioNativo && modo === "corte" ? ["corte"] : dispositivos.at(-1));
         const [clave, anchoBase, altoBase] = dispositivo;
         const girado = !!anchoBase && !!leerAjusteIde(claveGiroPreviaIde(ide), false);
-        const [ancho, alto] = girado ? [altoBase, anchoBase] : [anchoBase, altoBase];
+        const libre = !!window.codestudioNativo && clave === "libre";
+        const corte = clave === "corte" ? Number(leerAjusteIde(claveAnchoDisenoIde(ide), 280)) : 0;
+        const [ancho, alto] = corte > 0
+          ? [corte, Math.max(1, marco.clientHeight - 16)] : libre
+          ? [limitarAnchoDisenoIde(marco, marco.anchoArrastre ?? leerAjusteIde(claveAnchoDisenoIde(ide), anchoDisponibleDisenoIde(marco))), Math.max(1, marco.clientHeight - 16)]
+          : girado ? [altoBase, anchoBase] : [anchoBase, altoBase];
         marco.hidden = previa.hidden;
         marco.classList.toggle("dispositivo", !!ancho);
         document.querySelectorAll("[data-dispositivo-ide]").forEach(boton => boton.setAttribute("aria-pressed", String(boton.dataset.dispositivoIde === clave)));
-        girar.disabled = !ancho;
+        girar.disabled = !anchoBase;
+        const tirador = $(".ide-tirador-previa", marco);
+        if (tirador) tirador.hidden = !libre;
+        let escalaRegla = 1;
         girar.setAttribute("aria-pressed", String(girado));
         if (ancho && !marco.hidden) {
-          const escala = Math.min(1, Math.max(0, marco.clientWidth - 16) / ancho, Math.max(0.5, (marco.clientHeight - 16) / alto));
+          const escala = libre ? 1 : Math.min(1, Math.max(0, marco.clientWidth - 16) / ancho, Math.max(0.5, (marco.clientHeight - 16) / alto));
+          escalaRegla = escala;
           marco.style.setProperty("--ancho-dispositivo", ancho + "px");
           marco.style.setProperty("--alto-dispositivo", alto + "px");
           marco.style.setProperty("--escala-dispositivo", escala);
           marco.style.setProperty("--ancho-marco-dispositivo", ancho * escala + "px");
           marco.style.setProperty("--alto-marco-dispositivo", alto * escala + "px");
         }
+        pintarReglaDisenoIde(marco, ancho || previa.clientWidth, escalaRegla);
       }
       function conectarFaseIde() {
         $("#idePaleta").onclick = abrirPaletaIde;
@@ -11192,7 +11269,972 @@ json.dumps(_resultado)
         $("#ideGirarPrevia").onclick = girarPreviaIde;
         conectarFaseIde.observador?.disconnect();
         conectarFaseIde.observador = new ResizeObserver(ajustarPreviaFaseIde);
+        conectarReglaDisenoIde();
         conectarFaseIde.observador.observe($("#ideMarcoPrevia"));
+      }
+
+      // --- Taller de diseño del programa ---
+      function comandosDisenoIde() {
+        if (!window.codestudioNativo) return [];
+        const comandos = [
+          [t("Guia de estilo…"), "", abrirGuiaEstiloIde],
+          [t("Componentes de UI…"), "", abrirComponentesIde]
+        ];
+        if (ide?.pc) comandos.push([t("Ícones do app…"), "", abrirIconosIde]);
+        return comandos;
+      }
+
+      function nodoDisenoIde(etiqueta, clase, ...hijos) {
+        const nodo = document.createElement(etiqueta);
+        nodo.className = clase;
+        nodo.append(...hijos);
+        return nodo;
+      }
+
+      function campoDisenoIde(rotulo, control) {
+        return nodoDisenoIde("label", "ide-diseno-fila", rotulo, control);
+      }
+
+      function selectorDisenoIde(opciones, valor) {
+        const selector = document.createElement("select");
+        for (const [clave, rotulo] of opciones) selector.add(new Option(rotulo, clave));
+        if (valor != null) selector.value = valor;
+        return selector;
+      }
+
+      function accionDisenoIde(boton, estado, accion) {
+        boton.onclick = async () => {
+          boton.disabled = true;
+          estado.textContent = "";
+          try { await accion(); }
+          catch (error) { estado.textContent = t("Não foi possível concluir a operação.") + (error.detalle ? " " + error.detalle : ""); }
+          finally { boton.disabled = false; }
+        };
+        return boton;
+      }
+
+      function copiaDisenoIde(rotulo, obtener) {
+        const boton = botonFaseIde(rotulo, () => copiar(obtener(), boton));
+        return boton;
+      }
+
+      function luminanciaDisenoIde(rgb) {
+        return rgb.map(valor => {
+          const canal = valor / 255;
+          return canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4;
+        }).reduce((suma, canal, indice) => suma + canal * [0.2126, 0.7152, 0.0722][indice], 0);
+      }
+
+      function contrasteDisenoIde(frente, fondo) {
+        const a = luminanciaDisenoIde(frente), b = luminanciaDisenoIde(fondo);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      }
+
+      function colorDisenoIde(color) {
+        const lienzo = document.createElement("canvas");
+        lienzo.width = lienzo.height = 1;
+        const contexto = lienzo.getContext("2d");
+        contexto.fillStyle = color;
+        contexto.fillRect(0, 0, 1, 1);
+        return [...contexto.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      }
+
+      const COLORES_DISENO_IDE = ["bg", "surface", "surface-2", "text", "muted", "line", "control-line",
+        "primary", "relleno-primario", "green", "red", "yellow", "blue"];
+      const GRUPOS_DISENO_IDE = [
+        ["Espaçamento", ["espacio-1", "espacio-2", "espacio-3", "espacio-4", "espacio-5", "espacio-6"]],
+        ["Raios", ["radio-control", "radio-tarjeta", "radio-panel"]],
+        ["Tipografia", ["texto-pequeno", "texto-base", "texto-medio", "texto-grande", "texto-titulo"]]
+      ];
+
+      function abrirGuiaEstiloIde() {
+        if (!window.codestudioNativo) return;
+        const dialogo = dialogoFaseIde(t("Guia de estilo…"), "ide-diseno", "ideGuiaEstilo");
+        const cuerpo = nodoDisenoIde("div", "");
+        const valor = nombre => getComputedStyle(document.documentElement).getPropertyValue("--" + nombre).trim();
+        const tema = botonFaseIde(t("Trocar tema"), () => {
+          cambiarTema(document.documentElement.dataset.theme !== "light");
+          pintar();
+        });
+        const copiar = copiaDisenoIde(t("Copiar tokens (CSS)"), () =>
+          ":root {\n" + [...COLORES_DISENO_IDE, "mono", ...GRUPOS_DISENO_IDE.flatMap(([, nombres]) => nombres)]
+            .map(nombre => "  --" + nombre + ": " + valor(nombre) + ";").join("\n") + "\n}");
+        dialogo.append(nodoDisenoIde("div", "ide-diseno-fila", tema, copiar), cuerpo);
+        function pintar() {
+          const primario = textoFaseIde("button", t("Primário"), "btn primary");
+          const normal = textoFaseIde("button", t("Secundário"), "btn");
+          const mini = textoFaseIde("button", t("Ação"), "ide-mini");
+          const campo = document.createElement("input");
+          const panel = nodoDisenoIde("section", "card", textoFaseIde("h4", t("Componentes")),
+            nodoDisenoIde("div", "ide-diseno-fila", primario, normal, mini), campoDisenoIde(t("Campo de texto"), campo));
+          const pestanas = ["Prévia", "Código"].map(rotulo => botonFaseIde(t(rotulo)));
+          const contenido = textoFaseIde("p", t("Painel de exemplo"), "ide-mini-panel");
+          pestanas.forEach((boton, indice) => {
+            boton.className = "ide-panel-pestana";
+            boton.onclick = () => {
+              pestanas.forEach(pestana => pestana.setAttribute("aria-pressed", String(pestana === boton)));
+              contenido.textContent = t(indice ? "Código do componente" : "Painel de exemplo");
+            };
+          });
+          pestanas[0].click();
+          panel.append(nodoDisenoIde("div", "ide-diseno-fila", ...pestanas), contenido);
+          const colores = nodoDisenoIde("div", "ide-diseno-muestras", ...COLORES_DISENO_IDE.map(nombre => {
+            const muestra = nodoDisenoIde("span", "ide-diseno-muestra");
+            muestra.style.background = valor(nombre);
+            return nodoDisenoIde("div", "", muestra, textoFaseIde("code", "--" + nombre), textoFaseIde("code", valor(nombre)));
+          }));
+          const tabla = nodoDisenoIde("table", "ide-diseno-tabla");
+          const titulos = tabla.createTHead().insertRow();
+          for (const rotulo of [t("Par de cores"), t("Contraste"), t("Resultado")]) {
+            const celda = textoFaseIde("th", rotulo);
+            celda.scope = "col";
+            titulos.append(celda);
+          }
+          cuerpo.replaceChildren(textoFaseIde("h4", t("Cores")), colores, textoFaseIde("h4", t("Contraste")), tabla);
+          for (const [grupo, nombres] of GRUPOS_DISENO_IDE) {
+            const muestras = nombres.map(nombre => {
+              const medida = valor(nombre);
+              const dibujo = textoFaseIde("span", nombre.startsWith("texto") ? t("Amostra de texto") : "");
+              if (nombre.startsWith("texto")) dibujo.style.fontSize = medida;
+              else {
+                dibujo.className = "ide-diseno-muestra";
+                dibujo.style.backgroundColor = "var(--primary)";
+                dibujo.style.minHeight = "0";
+                dibujo.style.width = dibujo.style.height = nombre.startsWith("radio") ? "var(--espacio-6)" : medida;
+                dibujo.style.borderRadius = nombre.startsWith("radio") ? medida : "0";
+              }
+              return nodoDisenoIde("div", "", dibujo, textoFaseIde("code", "--" + nombre + " · " + medida));
+            });
+            cuerpo.append(textoFaseIde("h4", t(grupo)), nodoDisenoIde("div", "ide-diseno-muestras", ...muestras));
+          }
+          cuerpo.append(panel);
+          const pares = [["text", "bg"], ["text", "surface"], ["muted", "surface"], ["muted", "surface-2"],
+            ["primary", "surface"], [".btn.primary", "relleno-primario"], ...["green", "red", "yellow", "blue", "control-line"].map(nombre => [nombre, "surface"])];
+          const filas = tabla.createTBody();
+          for (const [frente, fondo] of pares) {
+            const color = frente.startsWith(".") ? getComputedStyle(primario).color : valor(frente);
+            const razon = contrasteDisenoIde(colorDisenoIde(color), colorDisenoIde(valor(fondo)));
+            const valido = razon >= (frente === "control-line" ? 3 : 4.5);
+            const fila = filas.insertRow();
+            fila.insertCell().textContent = (frente.startsWith(".") ? frente : "--" + frente) + " / --" + fondo;
+            fila.insertCell().textContent = razon.toFixed(2) + ":1";
+            const estado = fila.insertCell();
+            estado.textContent = valido ? t("AA") : t("Falha");
+            estado.style.color = valido ? "var(--green)" : "var(--red)";
+          }
+        }
+        dialogo.showModal();
+        pintar();
+      }
+
+      const DISPOSITIVOS_DISENO_IDE = [
+        ["celular360", 360, 740, "Celular 360"], ["celular", 390, 844, "Celular 390"],
+        ["tableta", 768, 1024, "Tablet 768"], ["portatil", 1024, 768, "Notebook 1024"],
+        ["pc1280", 1280, 900, "PC 1280"], ["libre", null, null, "Livre"], ["computadora", null, null, "Computador"]
+      ];
+      const dispositivosActivosIde = () => window.codestudioNativo ? DISPOSITIVOS_DISENO_IDE : DISPOSITIVOS_IDE;
+      const MARCA_BASE_COMPONENTES_IDE = "/* cmp: base-compartida */";
+      const claveAnchoDisenoIde = est => claveDispositivoIde(est) + ":ancho";
+      const anchoDisponibleDisenoIde = marco => Math.max(280, marco.clientWidth - 16);
+      const limitarAnchoDisenoIde = (marco, ancho) => Math.round(Math.max(280, Math.min(anchoDisponibleDisenoIde(marco), ancho)));
+
+      function cambiarAnchoDisenoIde(ancho, guardar = true) {
+        const marco = $("#ideMarcoPrevia");
+        if (!marco || !ide) return;
+        const medida = limitarAnchoDisenoIde(marco, ancho);
+        if (guardar) {
+          delete marco.anchoArrastre;
+          guardarAjusteIde(claveAnchoDisenoIde(ide), medida);
+          guardarAjusteIde(claveDispositivoIde(ide), "libre");
+        } else marco.anchoArrastre = medida;
+        ajustarPreviaFaseIde();
+      }
+
+      function cortesDisenoIde(texto, html) {
+        const fuentes = html ? [...texto.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(corte => corte[1]) : [texto];
+        return fuentes.flatMap(fuente => [...fuente.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/@media\b([^{}]+)/gi)]
+          .flatMap(([, consulta]) => [...consulta.matchAll(/\(\s*(?:max|min)-width\s*:\s*(\d+(?:\.\d+)?)px\s*\)/gi)].map(corte => Number(corte[1]))));
+      }
+
+      async function leerCortesDisenoIde(est, regla, estado) {
+        const cortes = new Set();
+        const archivos = est.archivos.filter(a => /\.(css|html?|xhtml)$/i.test(a.ruta) && !a.binario && !a.faltaPc);
+        let indice = 0, fallos = 0;
+        await Promise.all(Array.from({ length: Math.min(4, archivos.length) }, async () => {
+          while (indice < archivos.length && regla.isConnected && ide === est) {
+            const a = archivos[indice++];
+            try {
+              const texto = est.docs.get(a.ruta)?.getValue() ?? (est.pc && (a.pendientePc || a.actualizarPc)
+                ? (await discoPcIde(est, "leer", { ruta: a.ruta })).texto : a.contenido);
+              if (typeof texto === "string") cortesDisenoIde(texto, !/\.css$/i.test(a.ruta)).forEach(ancho => cortes.add(ancho));
+            } catch (_) { fallos++; }
+          }
+        }));
+        if (ide !== est || !regla.isConnected) return;
+        regla.cortes = [...cortes].sort((a, b) => a - b);
+        estado.textContent = fallos ? t("Alguns arquivos de estilo não puderam ser lidos.") : "";
+        ajustarPreviaFaseIde();
+      }
+
+      function pintarReglaDisenoIde(marco, ancho, escala) {
+        const regla = $("#ideReglaPrevia");
+        if (!regla) return;
+        regla.hidden = marco.hidden;
+        if (regla.hidden) return;
+        regla.medida.textContent = ancho + " px";
+        const maximo = anchoDisponibleDisenoIde(marco);
+        const tirador = $(".ide-tirador-previa", marco);
+        tirador.setAttribute("aria-valuemax", maximo);
+        tirador.setAttribute("aria-valuenow", ancho);
+        tirador.setAttribute("aria-valuetext", ancho + " px");
+        const anchoRegla = Math.round(ancho * escala);
+        const firma = [ancho, anchoRegla, maximo, ...regla.cortes].join(",");
+        if (firma === regla.firma) return;
+        regla.firma = firma;
+        regla.escala.style.width = anchoRegla + "px";
+        regla.escala.replaceChildren();
+        const balizas = document.createDocumentFragment();
+        for (let marca = 0; marca < ancho; marca += 100 * Math.max(1, Math.ceil(ancho / 50000))) {
+          const baliza = textoFaseIde("span", (marca % (escala < 0.6 ? 200 : 100) === 0 && (ancho - marca) * escala > 26) ? marca : "");
+          baliza.setAttribute("aria-hidden", "true");
+          baliza.style.left = (100 * marca / ancho) + "%";
+          balizas.append(baliza);
+        }
+        regla.escala.append(balizas);
+        regla.marcas.replaceChildren(...regla.cortes.map(corte => {
+          const rotulo = t("CSS muda em {n} px", { n: corte });
+          const marca = botonFaseIde(rotulo, () => {
+            const siguiente = marca.dataset.paso === "antes" ? corte : corte - 1;
+            marca.dataset.paso = marca.dataset.paso === "antes" ? "depois" : "antes";
+            regla.pasos.set(corte, marca.dataset.paso);
+            guardarAjusteIde(claveAnchoDisenoIde(ide), Math.max(1, siguiente));
+            guardarAjusteIde(claveDispositivoIde(ide), Number.isInteger(siguiente) && siguiente >= 280 && siguiente <= maximo ? "libre" : "corte");
+            ajustarPreviaFaseIde();
+            regla.marcas.querySelector('[data-corte="' + corte + '"]')?.focus();
+          });
+          marca.className = "ide-mini";
+          marca.dataset.corte = corte;
+          marca.dataset.paso = regla.pasos.get(corte) || "";
+          marca.title = t("Clique para alternar entre {antes} e {depois} px.", { antes: corte - 1, depois: corte });
+          if (corte <= ancho) {
+            const baliza = nodoDisenoIde("button", "ide-regla-corte");
+            baliza.type = "button";
+            baliza.tabIndex = -1;
+            baliza.setAttribute("aria-label", rotulo);
+            baliza.title = rotulo;
+            baliza.onclick = () => marca.click();
+            baliza.style.left = (100 * corte / ancho) + "%";
+            regla.escala.append(baliza);
+          }
+          return marca;
+        }));
+      }
+
+      function conectarReglaDisenoIde() {
+        if (!window.codestudioNativo) return;
+        const marco = $("#ideMarcoPrevia");
+        const regla = nodoDisenoIde("div", "ide-regla-previa");
+        regla.id = "ideReglaPrevia";
+        regla.hidden = true;
+        regla.cortes = [];
+        regla.pasos = new Map();
+        regla.medida = nodoDisenoIde("output", "");
+        regla.escala = nodoDisenoIde("div", "ide-regla-escala");
+        regla.marcas = nodoDisenoIde("div", "ide-diseno-fila ide-regla-cortes");
+        const estado = nodoDisenoIde("span", "muted");
+        estado.setAttribute("role", "status");
+        const actualizar = botonFaseIde(t("Ler breakpoints do CSS"), () => leerCortesDisenoIde(ide, regla, estado));
+        const acciones = nodoDisenoIde("div", "ide-diseno-fila", regla.medida, actualizar, estado);
+        regla.append(acciones, regla.escala, regla.marcas);
+        marco.before(regla);
+        const tirador = nodoDisenoIde("button", "ide-tirador-previa");
+        tirador.type = "button";
+        tirador.hidden = true;
+        tirador.setAttribute("role", "slider");
+        tirador.setAttribute("aria-label", t("Largura da prévia"));
+        tirador.setAttribute("aria-valuemin", "280");
+        $(".ide-carcasa-dispositivo", marco).append(tirador);
+        let arrastre;
+        tirador.onpointerdown = evento => {
+          if (evento.button !== 0) return;
+          tirador.setPointerCapture(evento.pointerId);
+          arrastre = { x: evento.clientX, ancho: Number(tirador.getAttribute("aria-valuenow")) };
+        };
+        tirador.onpointermove = evento => {
+          if (arrastre && tirador.hasPointerCapture(evento.pointerId)) {
+            cambiarAnchoDisenoIde(arrastre.ancho + 2 * (evento.clientX - arrastre.x), false);
+          }
+        };
+        tirador.onlostpointercapture = () => {
+          if (marco.anchoArrastre != null && marco.isConnected) cambiarAnchoDisenoIde(marco.anchoArrastre);
+          arrastre = null;
+        };
+        tirador.onkeydown = evento => {
+          const paso = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10 }[evento.key];
+          if (!paso) return;
+          evento.preventDefault();
+          evento.stopPropagation();
+          cambiarAnchoDisenoIde(Number(tirador.getAttribute("aria-valuenow")) + paso);
+        };
+        if (window.codestudioNativo.capturar) {
+          const est = ide;
+          const guardar = botonFaseIde(t("Guardar ‘antes’"));
+          const comparar = botonFaseIde(t("Comparar"));
+          const actualizarComparar = () => {
+            comparar.disabled = !est.capturaAntesDiseno;
+            comparar.title = comparar.disabled ? t("Guarde a prévia de antes para comparar.") : "";
+          };
+          accionDisenoIde(guardar, estado, async () => {
+            const captura = await capturarPantallaClaudeIde(true);
+            if (!captura) throw new Error("captura");
+            est.capturaAntesDiseno = captura;
+            estado.textContent = t("Captura de antes guardada.");
+            actualizarComparar();
+          });
+          accionDisenoIde(comparar, estado, async () => {
+            const despues = await capturarPantallaClaudeIde(true);
+            if (!despues) throw new Error("captura");
+            if (ide === est && regla.isConnected) abrirComparacionDisenoIde(est.capturaAntesDiseno, despues);
+          });
+          actualizarComparar();
+          acciones.append(guardar, comparar);
+        }
+        accionDisenoIde(actualizar, estado, () => leerCortesDisenoIde(ide, regla, estado));
+        let lectura;
+        const est = ide;
+        const releer = () => {
+          clearTimeout(lectura);
+          lectura = setTimeout(() => {
+            if (regla.isConnected && ide === est && !actualizar.disabled) leerCortesDisenoIde(est, regla, estado);
+          }, 120);
+        };
+        $("#idePrevia").addEventListener("load", releer);
+        releer();
+      }
+
+      function abrirComparacionDisenoIde(antes, despues) {
+        const dialogo = dialogoFaseIde(t("Comparar prévias"), "ide-diseno", "ideComparacionDiseno");
+        const imagen = (captura, rotulo) => {
+          const img = document.createElement("img");
+          img.alt = rotulo;
+          img.src = 'data:' + captura.tipo + ';base64,' + captura.datos;
+          return img;
+        };
+        const posterior = imagen(despues, t("Depois"));
+        const panel = nodoDisenoIde("div", "ide-comparar", imagen(antes, t("Antes")), posterior);
+        const separador = document.createElement("input");
+        separador.type = "range";
+        separador.value = "50";
+        separador.oninput = () => { posterior.style.clipPath = "inset(0 0 0 " + separador.valueAsNumber + "%)"; };
+        separador.oninput();
+        const lados = document.createElement("input");
+        lados.type = "checkbox";
+        lados.onchange = () => {
+          panel.classList.toggle("lados", lados.checked);
+          separador.disabled = lados.checked;
+        };
+        dialogo.append(nodoDisenoIde("div", "ide-diseno-fila", campoDisenoIde(t("Antes / Depois"), separador),
+          campoDisenoIde(t("Lado a lado"), lados)), panel);
+        dialogo.showModal();
+      }
+
+      function catalogoComponentesIde() {
+        const boton = (rotulo, clase = "", extra = "") => '<button type="button" class="' + ("cmp-boton " + clase).trim() + '"' + (extra ? " " + extra : "") + '>' + escaparHtml(t(rotulo)) + '</button>';
+        const campo = (rotulo, tipo, nombre) => '<label>' + escaparHtml(t(rotulo)) + ' <input type="' + tipo + '" name="' + nombre + '" required></label>';
+        const tarjeta = '<article class="cmp-tarjeta"><h2>' + escaparHtml(t("Plano mensal")) + '</h2><p>' + escaparHtml(t("Acesso por 30 dias.")) + '</p></article>';
+
+        const confirmarFormulario = 'document.querySelectorAll(".cmp-formulario").forEach(formulario => {\n  const validar = () => {\n    if (formulario.reportValidity()) formulario.querySelector("output").textContent = ' +
+          JSON.stringify(t("Dados validados.")) + ';\n  };\n  formulario.querySelector(".cmp-enviar").addEventListener("click", validar);\n  formulario.addEventListener("submit", evento => { evento.preventDefault(); validar(); });\n});';
+        const lista = [
+          ["botones", t("Botões"), '<div class="cmp-fila">' + boton("Primário") + boton("Secundário", "cmp-secundario") + boton("Perigo", "cmp-peligro") + boton("Desabilitado", "", "disabled") + '</div>',
+            '.cmp-secundario { color:var(--cmp-texto); background:var(--cmp-fundo); border-color:var(--cmp-borde); }\n.cmp-peligro { color:var(--cmp-fundo); background:var(--cmp-peligro); }'],
+          ["acceso", t("Formulário de login"), '<form class="cmp-formulario">' + campo("E-mail", "email", "correo") + campo("Senha", "password", "clave") + boton("Entrar", "cmp-enviar") + '<output aria-live="polite"></output></form>',
+            '', confirmarFormulario],
+          ["contacto", t("Formulário de contato"), '<form class="cmp-formulario">' + campo("Nome", "text", "nombre") + campo("E-mail", "email", "correo") +
+            '<label>' + escaparHtml(t("Mensagem")) + ' <textarea name="mensaje" minlength="10" required></textarea></label>' + boton("Enviar", "cmp-enviar") + '<output aria-live="polite"></output></form>',
+            '', confirmarFormulario],
+          ["tarjeta", t("Cartão"), tarjeta],
+          ["rejilla", t("Grade de cartões"), '<section class="cmp-rejilla" aria-label="' + escaparHtml(t("Planos")) + '">' + tarjeta.repeat(3) + '</section>',
+            '.cmp-rejilla { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:var(--cmp-espacio); }'],
+          ["tabla", t("Tabela responsiva"), '<div class="cmp-tabla" tabindex="0" role="region" aria-label="' + escaparHtml(t("Tabela de preços")) +
+            '"><table><caption>' + escaparHtml(t("Tabela de preços")) + '</caption><thead><tr><th scope="col">' + escaparHtml(t("Plano")) +
+            '</th><th scope="col">' + escaparHtml(t("Duração")) + '</th></tr></thead><tbody><tr><td>' + escaparHtml(t("Plano mensal")) +
+            '</td><td>' + escaparHtml(t("30 dias")) + '</td></tr></tbody></table></div>',
+            '.cmp-tabla { overflow:auto; }\n.cmp-tabla table { width:100%; min-width:260px; border-collapse:collapse; }\n.cmp-tabla :is(td,th,caption) { text-align:left; padding:var(--cmp-espacio); border-bottom:1px solid var(--cmp-borde); }'],
+          ["navegacion", t("Barra de navegação"), '<nav class="cmp-nav" aria-label="' + escaparHtml(t("Navegação principal")) + '"><details><summary>' +
+            escaparHtml(t("Menu")) + '</summary><div class="cmp-fila"><a href="#inicio">' + escaparHtml(t("Início")) + '</a><a href="#contato">' +
+            escaparHtml(t("Contato")) + '</a></div></details><div class="cmp-fila"><a href="#inicio">' + escaparHtml(t("Início")) +
+            '</a><a href="#contato">' + escaparHtml(t("Contato")) + '</a></div></nav>',
+            '.cmp-nav details { display:none; }\n@media (max-width:560px) { .cmp-nav details { display:block; } .cmp-nav > .cmp-fila { display:none; } }'],
+          ["modal", t("Modal"), '<div class="cmp-modal">' + boton("Abrir modal", "cmp-abrir") +
+            '<dialog aria-label="' + escaparHtml(t("Detalhes do plano")) + '"><p>' + escaparHtml(t("Acesso por 30 dias.")) +
+            '</p>' + boton("Fechar", "cmp-cerrar") + '</dialog></div>',
+            '.cmp-modal dialog { background:var(--cmp-fundo); color:var(--cmp-texto); border:1px solid var(--cmp-borde); border-radius:var(--cmp-radio); }',
+            'document.querySelectorAll(".cmp-modal").forEach(modal => {\n  const dialogo = modal.querySelector("dialog");\n  modal.querySelector(".cmp-abrir").onclick = () => dialogo.showModal();\n  modal.querySelector(".cmp-cerrar").onclick = () => dialogo.close();\n});'],
+          ["alerta", t("Alertas"), '<p class="cmp-alerta cmp-exito" role="status">' + escaparHtml(t("Alterações salvas.")) + '</p><p class="cmp-alerta cmp-error" role="alert">' +
+            escaparHtml(t("Revise os campos obrigatórios.")) + '</p>',
+            '.cmp-alerta { padding:var(--cmp-espacio); border-inline-start:4px solid; }\n.cmp-exito { border-color:var(--cmp-exito); }\n.cmp-error { border-color:var(--cmp-peligro); }'],
+          ["pestanas", t("Abas"), '<div class="cmp-pestanas"><div class="cmp-fila" role="tablist" aria-label="' + escaparHtml(t("Informações do plano")) + '">' +
+            boton("Visão geral", "", 'role="tab" id="cmp-pestana-resumen" aria-selected="true" aria-controls="cmp-resumen"') +
+            boton("Detalhes", "", 'role="tab" id="cmp-pestana-detalles" aria-selected="false" aria-controls="cmp-detalles" tabindex="-1"') +
+            '</div><p role="tabpanel" id="cmp-resumen" aria-labelledby="cmp-pestana-resumen" tabindex="0">' + escaparHtml(t("Plano mensal")) +
+            '</p><p role="tabpanel" id="cmp-detalles" aria-labelledby="cmp-pestana-detalles" tabindex="0" hidden>' + escaparHtml(t("Acesso por 30 dias.")) + '</p></div>',
+            '.cmp-pestanas [aria-selected=false] { color:var(--cmp-texto); background:var(--cmp-fundo); }',
+            `document.querySelectorAll(".cmp-pestanas").forEach(grupo => {
+  const pestanas = [...grupo.querySelectorAll('[role="tab"]')];
+  function elegir(indice) {
+    pestanas.forEach((pestana, actual) => {
+      const activa = actual === indice;
+      pestana.tabIndex = activa ? 0 : -1;
+      pestana.setAttribute("aria-selected", String(activa));
+      document.getElementById(pestana.getAttribute("aria-controls")).hidden = !activa;
+    });
+    pestanas[indice].focus();
+  }
+  pestanas.forEach((pestana, indice) => {
+    pestana.onclick = () => elegir(indice);
+    pestana.onkeydown = evento => {
+      const destino = { ArrowRight: (indice + 1) % pestanas.length, ArrowLeft: (indice + pestanas.length - 1) % pestanas.length,
+        Home: 0, End: pestanas.length - 1 }[evento.key];
+      if (destino === undefined) return;
+      evento.preventDefault();
+      elegir(destino);
+    };
+  });
+});`],
+          ["paginacion", t("Paginação"), '<nav class="cmp-fila cmp-paginacion" aria-label="' + escaparHtml(t("Paginação")) + '">' +
+            [1, 2, 3].map(pagina => boton(String(pagina), "", 'aria-label="' + escaparHtml(t("Página {n}", { n: pagina })) + '"' + (pagina === 1 ? ' aria-current="page"' : ''))).join("") +
+            '</nav><output aria-live="polite">' + escaparHtml(t("Página {n}", { n: 1 })) + '</output>',
+            '.cmp-paginacion :not([aria-current]) { color:var(--cmp-texto); background:var(--cmp-fundo); }',
+            `document.querySelectorAll(".cmp-paginacion").forEach(navegacion => {
+  navegacion.querySelectorAll("button").forEach(boton => boton.onclick = () => {
+    navegacion.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    boton.setAttribute("aria-current", "page");
+    navegacion.nextElementSibling.textContent = boton.getAttribute("aria-label");
+  });
+});`]
+        ];
+        // Paleta clara y neutra para el sitio del usuario (no la del Codestudio), con contraste AA; se cambia en las variables --cmp-*.
+        const variables = [
+          ["cor", "#1d4ed8"], ["tinta", "#ffffff"], ["fundo", "#ffffff"], ["superficie", "#f4f5f7"], ["texto", "#1f2430"],
+          ["borde", "#858c9b"], ["peligro", "#b42318"], ["exito", "#157347"], ["foco", "#1d4ed8"],
+          ["espacio", "8px"], ["radio", "6px"], ["radio-tarjeta", "10px"], ["tamano", "16px"]
+        ];
+        const base = MARCA_BASE_COMPONENTES_IDE + '\n:root {\n' + variables.map(([destino, valor]) => '  --cmp-' + destino + ': ' + valor + ';').join("\n") + '\n}\n' +
+          ':is(.cmp-boton,.cmp-formulario :is(input,textarea),.cmp-nav summary,.cmp-nav a,.cmp-tabla):focus-visible { outline:2px solid var(--cmp-foco); outline-offset:2px; }\n' +
+          '.cmp-fila { display:flex; flex-wrap:wrap; gap:var(--cmp-espacio); }\n' +
+          '.cmp-boton { border:1px solid transparent; border-radius:var(--cmp-radio); padding:var(--cmp-espacio) calc(var(--cmp-espacio) * 2); background:var(--cmp-cor); color:var(--cmp-tinta); font:inherit; cursor:pointer; }\n' +
+          '.cmp-boton:disabled { opacity:.6; cursor:default; }\n' +
+          '.cmp-formulario,.cmp-formulario label { display:grid; gap:var(--cmp-espacio); }\n' +
+          '.cmp-formulario { max-width:32ch; }\n' +
+          '.cmp-formulario :is(input,textarea) { font:inherit; padding:var(--cmp-espacio); border:1px solid var(--cmp-borde); border-radius:var(--cmp-radio); background:var(--cmp-fundo); color:var(--cmp-texto); }\n' +
+          '.cmp-tarjeta { padding:var(--cmp-espacio); border:1px solid var(--cmp-borde); border-radius:var(--cmp-radio-tarjeta); background:var(--cmp-superficie); }\n';
+        return lista.map(([id, nombre, html, css = "", js = ""]) => ({ id, nombre, html: sangrarHtmlComponenteIde(html), css: base + css, cssPropio: css, js }));
+      }
+
+      // Pone cada etiqueta de bloque en su línea, con sangría de 2 espacios, para que el código pegado se lea bien.
+      function sangrarHtmlComponenteIde(html) {
+        const bloque = /^<\/?(div|form|label|nav|ul|ol|li|table|thead|tbody|tr|th|td|article|section|header|footer|dialog|details|summary|h[1-6]|p|output|button|select)\b/i;
+        const vacias = /^<(input|br|hr|img|meta|link)\b/i;
+        const partes = String(html).split(/(<[^>]+>)/).filter(Boolean);
+        const lineas = [];
+        let nivel = 0, linea = "";
+        const cerrar = () => { if (linea.trim()) lineas.push("  ".repeat(Math.max(0, nivel)) + linea.trim()); linea = ""; };
+        for (const parte of partes) {
+          if (!bloque.test(parte)) { linea += parte; continue; }
+          const cierre = parte.startsWith("</");
+          if (cierre && /^<\/(button|label|h[1-6]|p|output|summary|th|td|li|textarea|select)\b/i.test(parte)) { linea += parte; cerrar(); continue; }
+          cerrar();
+          if (cierre) nivel--;
+          if (!cierre && /^<(button|label|h[1-6]|p|output|summary|th|td|li|textarea|select)\b/i.test(parte)) { linea = parte; continue; }
+          lineas.push("  ".repeat(Math.max(0, nivel)) + parte);
+          if (!cierre && !vacias.test(parte) && !parte.endsWith("/>")) nivel++;
+        }
+        cerrar();
+        return lineas.join("\n");
+      }
+
+      function confirmarDisenoIde(titulo, mensaje) {
+        return new Promise(resolver => {
+          const dialogo = $("#confirmDialog");
+          let aprobado = false;
+          dialogo.addEventListener("close", () => resolver(aprobado), { once: true });
+          confirm(titulo, mensaje, () => { aprobado = true; });
+        });
+      }
+
+      function editorDisenoIde(est) {
+        const cm = est.ladoActivo === "derecha" ? est.cm2 : est.cm;
+        return cm && rutaDelEditorIde(cm) && !cm.getOption("readOnly") ? cm : null;
+      }
+
+      async function escribirDisenoIde(est, ruta, datos, mtimeEsperado) {
+        if (!espacioPcVivo(est) || ide !== est || est.sucios.has(ruta)) {
+          throw Object.assign(new Error("edicion"), { detalle: t("Salve as alterações do arquivo e tente novamente.") });
+        }
+        if (mtimeEsperado == null) {
+          await discoPcIde(est, "crear", { ruta });
+          mtimeEsperado = (await discoPcIde(est, "leer", { ruta })).mtime;
+        }
+        if (!espacioPcVivo(est) || ide !== est || est.sucios.has(ruta)) throw new Error("edicion");
+        await discoPcIde(est, "escribir", { ruta, ...datos, mtimeEsperado });
+      }
+
+      function agregarCodigoComponenteIde(est, componente, lenguaje, estado) {
+        if (!herramientasDiscoNativoIde(est) || ide !== est) return;
+        const css = lenguaje === "css";
+        const predeterminado = css ? "css/componentes.css" : "js/componentes.js";
+        const rutas = [...new Set([predeterminado, ...est.archivos.filter(a => a.ruta.toLowerCase().endsWith("." + lenguaje)).map(a => a.ruta)])];
+        const dialogo = dialogoFaseIde(css ? t("Adicionar CSS ao projeto…") : t("Adicionar JS ao projeto…"), "ide-diseno", "ideDestinoComponente");
+        const selector = selectorDisenoIde(rutas.map(ruta => [ruta, ruta]));
+        const mensaje = nodoDisenoIde("p", "muted");
+        mensaje.setAttribute("role", "status");
+        const agregar = botonFaseIde(t("Adicionar"));
+        accionDisenoIde(agregar, mensaje, async () => {
+          const ruta = selector.value;
+          const arbol = await arbolPcIde(est.ej.pc.id);
+          const lectura = arbol.archivos.some(a => a.ruta === ruta) ? await discoPcIde(est, "leer", { ruta }) : null;
+          if (lectura && typeof lectura.texto !== "string") throw new Error("binario");
+          const anterior = lectura?.texto || "";
+          const marca = "/* cmp: " + componente.id + " */";
+          if (anterior.includes(marca)) {
+            mensaje.textContent = t("O componente já existe neste arquivo.");
+            return;
+          }
+          const salto = anterior.includes("\r\n") ? "\r\n" : "\n";
+          const codigo = css && anterior.includes(MARCA_BASE_COMPONENTES_IDE) ? componente.cssPropio : componente[lenguaje];
+          const trecho = [marca, codigo, ""].join("\n").replace(/\n/g, salto);
+          await escribirDisenoIde(est, ruta, { texto: anterior + (anterior ? salto + salto : "") + trecho }, lectura?.mtime);
+          await actualizarArbolPcIde(est);
+          estado.textContent = t("Código adicionado ao projeto.");
+          dialogo.close();
+        });
+        dialogo.append(campoDisenoIde(t("Arquivo de destino"), selector), agregar, mensaje);
+        dialogo.showModal();
+      }
+
+      function htmlPropioComponenteIde(html) {
+        // El fragmento vive en un documento inerte hasta entrar en el iframe opaco.
+        const plantilla = document.createElement("template");
+        const rango = document.createRange();
+        rango.selectNodeContents(plantilla);
+        plantilla.content.append(rango.createContextualFragment(html));
+        plantilla.content.querySelectorAll("script, iframe, frame, object, embed, meta, base, link, template").forEach(nodo => nodo.remove());
+        plantilla.content.querySelectorAll("*").forEach(nodo => {
+          for (const atributo of [...nodo.attributes]) {
+            if (atributo.name.startsWith("on") || /(?:^|:)href$|^(?:action|formaction|ping)$/i.test(atributo.name)) {
+              nodo.removeAttribute(atributo.name);
+            }
+          }
+        });
+        return [...plantilla.content.childNodes].map(nodo => nodo.outerHTML ?? escaparHtml(nodo.textContent)).join("");
+      }
+
+      function abrirComponentesIde() {
+        if (!window.codestudioNativo || !ide) return;
+        const est = ide, pc = herramientasDiscoNativoIde(est);
+        const catalogo = catalogoComponentesIde();
+        const dialogo = dialogoFaseIde(t("Componentes de UI…"), "ide-diseno", "ideComponentes");
+        const lista = nodoDisenoIde("div", "ide-diseno-lista");
+        const derecha = nodoDisenoIde("div", "");
+        const estado = nodoDisenoIde("p", "muted");
+        estado.setAttribute("role", "status");
+        const iframe = document.createElement("iframe");
+        iframe.setAttribute("sandbox", "allow-scripts");
+        iframe.title = t("Prévia do componente");
+        const lienzo = nodoDisenoIde("div", "ide-diseno-lienzo", iframe);
+        const codigo = nodoDisenoIde("textarea", "ide-diseno-codigo");
+        codigo.readOnly = true;
+        codigo.wrap = "off";
+        const anchos = [[360, t("Celular")], [768, t("Tablet")], [1280, t("PC")]];
+        const grupoAnchos = nodoDisenoIde("div", "ide-diseno-fila");
+        grupoAnchos.setAttribute("role", "group");
+        grupoAnchos.setAttribute("aria-label", t("Tamanho da prévia"));
+        for (const [ancho, rotulo] of anchos) {
+          const boton = botonFaseIde(rotulo, () => {
+            iframe.style.width = ancho + "px";
+            [...grupoAnchos.children].forEach(b => b.setAttribute("aria-pressed", String(b === boton)));
+          });
+          grupoAnchos.append(boton);
+        }
+        grupoAnchos.firstElementChild.click();
+        let actual = catalogo[0], lenguaje = "html";
+        const grupoCodigo = nodoDisenoIde("div", "ide-diseno-fila");
+        grupoCodigo.setAttribute("role", "tablist");
+        grupoCodigo.setAttribute("aria-label", t("Código do componente"));
+        codigo.id = "ideCodigoComponente";
+        const pestanas = ["html", "css", "js"].map(tipo => {
+          const boton = botonFaseIde(tipo.toUpperCase(), () => { lenguaje = tipo; pintarCodigo(); });
+          boton.dataset.tipo = tipo;
+          boton.setAttribute("role", "tab");
+          boton.setAttribute("aria-controls", codigo.id);
+          return boton;
+        });
+        grupoCodigo.append(...pestanas);
+        grupoCodigo.onkeydown = evento => {
+          const indice = pestanas.indexOf(evento.target);
+          const salto = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
+          if (!salto || indice < 0) return;
+          evento.preventDefault();
+          const destino = pestanas[(indice + salto + pestanas.length) % pestanas.length];
+          destino.click();
+          destino.focus();
+        };
+        function pintarCodigo() {
+          pestanas.forEach(b => {
+            const activa = b.dataset.tipo === lenguaje;
+            b.setAttribute("aria-selected", String(activa));
+            b.tabIndex = activa ? 0 : -1;
+          });
+          codigo.value = actual[lenguaje] || "";
+          codigo.setAttribute("aria-label", lenguaje.toUpperCase());
+        }
+        const insertar = botonFaseIde(t("Inserir HTML no cursor"), () => {
+          const cm = ide === est && editorDisenoIde(est);
+          if (!cm) { estado.textContent = t("Abra um arquivo editável para inserir o HTML."); return; }
+          cm.replaceSelection(actual.html, "end", "+input");
+          dialogo.close();
+          cm.focus();
+        });
+        const css = botonFaseIde(t("Adicionar CSS ao projeto…"), () => agregarCodigoComponenteIde(est, actual, "css", estado));
+        const js = botonFaseIde(t("Adicionar JS ao projeto…"), () => agregarCodigoComponenteIde(est, actual, "js", estado));
+        const eliminar = botonFaseIde(t("Apagar componente…"));
+        accionDisenoIde(eliminar, estado, async () => {
+          const componente = actual;
+          if (!await confirmarDisenoIde(t("Apagar componente?"), componente.nombre)) return;
+          if (ide !== est || !espacioPcVivo(est) || est.sucios.has(componente.ruta)) throw new Error("edicion");
+          await discoPcIde(est, "borrar", { ruta: componente.ruta });
+          await actualizarArbolPcIde(est);
+          mostrar(catalogo[0]);
+          await pintarLista();
+        });
+        function mostrar(componente) {
+          actual = componente;
+          for (const boton of lista.querySelectorAll("button[data-componente]")) boton.setAttribute("aria-pressed", String(boton.dataset.componente === (actual.ruta || actual.id)));
+          const cssVista = 'body { font:var(--cmp-tamano,14px) system-ui,sans-serif; margin:16px; background:var(--cmp-fundo); color:var(--cmp-texto); } a { color:var(--cmp-foco); }';
+          const politica = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; " +
+            (componente.ruta ? "" : "script-src 'unsafe-inline'");
+          const script = componente.js ? "<scr" + "ipt>" + componente.js + "</scr" + "ipt>" : "";
+          iframe.srcdoc = '<!doctype html><html lang="' + idiomaActual + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="' +
+            politica + '"><style>' + cssVista + (componente.css || catalogo[0].css) + '</style><body>' + (componente.ruta ? htmlPropioComponenteIde(componente.html) : componente.html) + script;
+          css.disabled = !pc || !actual.css;
+          js.disabled = !pc || !actual.js;
+          eliminar.hidden = !actual.ruta;
+          pintarCodigo();
+        }
+        const prefijo = ".codestudio/componentes/";
+        const nombreValido = /^[\p{L}\p{N}_-]{1,60}$/u;
+        async function pintarLista() {
+          const opcion = componente => {
+            const boton = botonFaseIde(componente.nombre, async () => {
+              if (!componente.ruta) { mostrar(componente); return; }
+              boton.disabled = true;
+              try {
+                const { texto } = await discoPcIde(est, "leer", { ruta: componente.ruta });
+                if (typeof texto !== "string") throw new Error("binario");
+                if (dialogo.open && ide === est) mostrar({ ...componente, html: texto });
+              } catch (_) { estado.textContent = t("Não foi possível ler o componente."); }
+              finally { boton.disabled = false; }
+            });
+            boton.dataset.componente = componente.ruta || componente.id;
+            boton.setAttribute("aria-pressed", String(boton.dataset.componente === (actual.ruta || actual.id)));
+            return boton;
+          };
+          lista.replaceChildren(...catalogo.map(opcion));
+          if (!pc) return;
+          const { archivos } = await arbolPcIde(est.ej.pc.id);
+          if (!dialogo.open || ide !== est) return;
+          const propios = archivos.filter(a => a.ruta.startsWith(prefijo) && a.ruta.endsWith(".html"))
+            .map(({ ruta }) => ({ ruta, nombre: ruta.slice(prefijo.length, -5), html: "", css: "", js: "" }))
+            .filter(a => nombreValido.test(a.nombre));
+          lista.append(textoFaseIde("h4", t("Meus componentes")), ...propios.map(opcion),
+            botonFaseIde(t("Salvar como componente…"), () => {
+              const cm = ide === est && editorDisenoIde(est);
+              if (!cm) { estado.textContent = t("Abra um arquivo editável para salvar um componente."); return; }
+              const texto = cm.getSelection() || cm.getValue();
+              const guardar = dialogoFaseIde(t("Salvar como componente…"), "ide-diseno", "ideGuardarComponente");
+              const nombre = document.createElement("input");
+              nombre.autocomplete = "off";
+              const mensaje = nodoDisenoIde("p", "muted");
+              mensaje.setAttribute("role", "status");
+              const aceptar = botonFaseIde(t("Salvar"));
+              accionDisenoIde(aceptar, mensaje, async () => {
+                if (!nombreValido.test(nombre.value)) {
+                  mensaje.textContent = t("Use de 1 a 60 letras, números, hífens ou sublinhados.");
+                  return;
+                }
+                const ruta = prefijo + nombre.value + ".html";
+                const { archivos } = await arbolPcIde(est.ej.pc.id);
+                if (archivos.some(a => a.ruta === ruta)) { mensaje.textContent = t("Já existe um componente com esse nome."); return; }
+                await escribirDisenoIde(est, ruta, { texto });
+                await actualizarArbolPcIde(est);
+                mostrar({ ruta, nombre: nombre.value, html: texto, css: "", js: "" });
+                await pintarLista();
+                guardar.close();
+              });
+              guardar.append(campoDisenoIde(t("Nome do componente"), nombre), aceptar, mensaje);
+              guardar.showModal();
+            }));
+        }
+        derecha.append(grupoAnchos, lienzo, nodoDisenoIde("div", "ide-diseno-fila", grupoCodigo, copiaDisenoIde(t("Copiar"), () => codigo.value)),
+          codigo, nodoDisenoIde("div", "ide-diseno-fila", insertar, ...(pc ? [css, js, eliminar] : [])), estado);
+        dialogo.append(nodoDisenoIde("div", "ide-diseno-columnas", lista, derecha));
+        dialogo.showModal();
+        mostrar(actual);
+        pintarLista().catch(() => { estado.textContent = t("Não foi possível listar os componentes do projeto."); });
+      }
+
+      function faviconIcoDisenoIde(imagenes) {
+        const pngs = imagenes.map(imagen => base64ABytes(imagen.b64));
+        const cabecera = 6 + pngs.length * 16;
+        const salida = new Uint8Array(cabecera + pngs.reduce((total, png) => total + png.length, 0));
+        const vista = new DataView(salida.buffer);
+        vista.setUint16(2, 1, true);
+        vista.setUint16(4, pngs.length, true);
+        let cursor = cabecera;
+        pngs.forEach((png, indice) => {
+          const entrada = 6 + indice * 16;
+          vista.setUint8(entrada, imagenes[indice].ancho);
+          vista.setUint8(entrada + 1, imagenes[indice].alto);
+          vista.setUint16(entrada + 4, 1, true);
+          vista.setUint16(entrada + 6, 32, true);
+          vista.setUint32(entrada + 8, png.length, true);
+          vista.setUint32(entrada + 12, cursor, true);
+          salida.set(png, cursor);
+          cursor += png.length;
+        });
+        return btoa(salida.reduce((binario, byte) => binario + String.fromCharCode(byte), ""));
+      }
+
+      async function generarIconosDisenoIde(lectura, png, fondo, margen) {
+        const blob = png ? new Blob([base64ABytes(lectura.b64)], { type: "image/png" })
+          : new Blob([lectura.texto], { type: "image/svg+xml" });
+        const url = URL.createObjectURL(blob);
+        const origen = new Image();
+        try {
+          origen.src = url;
+          await origen.decode();
+          const imagenes = [
+            ["favicon-16.png", 16, 16], ["favicon-32.png", 32, 32], ["favicon-48.png", 48, 48],
+            ["apple-touch-icon.png", 180, 180, 1], ["icono-192.png", 192, 192], ["icono-512.png", 512, 512],
+            ["icono-512-mascara.png", 512, 512, 1 - margen * 2], ["splash.png", 1080, 1920, 0.4]
+          ].map(([nombre, ancho, alto, relleno]) => {
+            const lienzo = document.createElement("canvas");
+            lienzo.width = ancho;
+            lienzo.height = alto;
+            const contexto = lienzo.getContext("2d");
+            if (relleno) {
+              contexto.fillStyle = fondo;
+              contexto.fillRect(0, 0, ancho, alto);
+            }
+            const escala = Math.min(ancho / origen.naturalWidth, alto / origen.naturalHeight) * (relleno ?? 1);
+            const w = origen.naturalWidth * escala, h = origen.naturalHeight * escala;
+            contexto.drawImage(origen, (ancho - w) / 2, (alto - h) / 2, w, h);
+            const b64 = lienzo.toDataURL("image/png").split(",")[1];
+            const datos = nombre === "favicon-16.png" ? contexto.getImageData(0, 0, ancho, alto).data : null;
+            return { nombre, ancho, alto, b64, datos, tipo: "image/png" };
+          });
+          imagenes.push({ nombre: "favicon.ico", b64: faviconIcoDisenoIde(imagenes.slice(0, 3)), tipo: "image/x-icon" });
+          const pixeles = imagenes[0].datos;
+          let visibles = 0, suaves = 0, peso = 0;
+          const media = [0, 0, 0];
+          for (let i = 0; i < pixeles.length; i += 4) {
+            const alfa = pixeles[i + 3] / 255;
+            if (alfa < 0.1) continue;
+            visibles++;
+            if (alfa <= 0.9) suaves++;
+            peso += alfa;
+            media.forEach((_, canal) => { media[canal] += pixeles[i + canal] * alfa; });
+          }
+          return { imagenes, borroso: visibles > 0 && suaves / visibles > 0.4, vacio: !visibles,
+            media: peso ? media.map(canal => canal / peso) : null,
+            pequeno: png && Math.min(origen.naturalWidth, origen.naturalHeight) < 512 };
+        } finally { URL.revokeObjectURL(url); }
+      }
+
+      function pintarIconosDisenoIde(resultado, fondo, muestras, comprobaciones) {
+        muestras.replaceChildren(...resultado.imagenes.map(({ nombre, b64, tipo }) => {
+          const imagen = document.createElement("img");
+          imagen.alt = nombre;
+          imagen.src = "data:" + tipo + ";base64," + b64;
+          if (nombre === "favicon-16.png") imagen.className = "ide-icono-pixel";
+          return nodoDisenoIde("figure", "", imagen, textoFaseIde("figcaption", nombre));
+        }));
+        const resultados = [
+          [!resultado.borroso && !resultado.vacio, resultado.vacio ? t("O ícone fica invisível em 16 px. Use uma imagem com áreas opacas.")
+            : resultado.borroso ? t("Fica borrado em 16 px: use uma versão mais simples, sem detalhes finos") : t("Legibilidade em 16 px")],
+          [!resultado.pequeno, resultado.pequeno ? t("Use um SVG ou PNG de 512 px ou mais") : t("Resolução da imagem de origem")]
+        ];
+        for (const [rotulo, color] of [[t("Fundo escolhido"), fondo], [t("Branco"), "#ffffff"], [t("Preto"), "#000000"]]) {
+          const razon = resultado.media ? contrasteDisenoIde(resultado.media, colorDisenoIde(color)) : 0;
+          resultados.push([razon >= 3, rotulo + " · " + razon.toFixed(2) + ":1" +
+            (razon < 3 ? " · " + t("Use uma versão do ícone com mais contraste.") : "")]);
+        }
+        comprobaciones.replaceChildren(...resultados.map(([ok, mensaje]) =>
+          nodoDisenoIde("li", ok ? "ide-icono-ok" : "ide-icono-aviso", (ok ? "✓ " : t("Aviso") + " · ") + mensaje)));
+      }
+
+      function enlacesIconosDisenoIde(carpeta, manifiesto) {
+        return [
+          '<link rel="icon" href="' + carpeta + 'favicon.ico">',
+          '<link rel="apple-touch-icon" href="' + carpeta + 'apple-touch-icon.png">',
+          ...(manifiesto ? ['<link rel="manifest" href="' + manifiesto + '">'] : [])
+        ].join("\n");
+      }
+
+      function tieneIconoDisenoIde(texto) {
+        const html = new DOMParser().parseFromString(texto, "text/html");
+        return [...html.querySelectorAll("link[rel]")].some(link => link.rel.toLowerCase().split(/\s+/).includes("icon"));
+      }
+
+      async function grabarIconosDisenoIde(est, resultado, carpeta, estado, mostrarEnlaces) {
+        const { archivos } = await arbolPcIde(est.ej.pc.id);
+        const existentes = new Map(archivos.map(archivo => [archivo.ruta, archivo]));
+        const rutas = resultado.imagenes.map(icono => carpeta + icono.nombre);
+        const nuevos = rutas.filter(ruta => !existentes.has(ruta));
+        const anteriores = rutas.filter(ruta => existentes.has(ruta));
+        if (rutas.some(ruta => est.sucios.has(ruta))) {
+          throw Object.assign(new Error("edicion"), { detalle: t("Salve as alterações do arquivo e tente novamente.") });
+        }
+        const lista = [
+          ...(nuevos.length ? [t("Criar: {arquivos}", { arquivos: nuevos.join(", ") })] : []),
+          ...(anteriores.length ? [t("Sobrescrever: {arquivos}", { arquivos: anteriores.join(", ") })] : [])
+        ].join("\n\n");
+        if (!await confirmarDisenoIde(t("Gravar ícones no projeto?"), lista)) return;
+        let guardados = 0;
+        try {
+          for (const [indice, icono] of resultado.imagenes.entries()) {
+            const ruta = rutas[indice];
+            await escribirDisenoIde(est, ruta, { b64: icono.b64 }, existentes.get(ruta)?.mtime);
+            guardados++;
+          }
+        } catch (error) {
+          error.detalle = t("{n} de {total} arquivos gravados.", { n: guardados, total: rutas.length });
+          throw error;
+        } finally { await actualizarArbolPcIde(est); }
+        estado.textContent = t("Ícones gravados no projeto.");
+        const manifiesto = ["manifest.webmanifest", "manifest.json"].find(ruta => existentes.has(ruta));
+        mostrarEnlaces(carpeta, manifiesto, existentes.get("index.html"));
+        if (!manifiesto || ide !== est) return;
+        if (!await confirmarDisenoIde(t("Atualizar ícones do manifesto?"), manifiesto)) return;
+        const lectura = await discoPcIde(est, "leer", { ruta: manifiesto });
+        const datos = JSON.parse(lectura.texto);
+        if (!datos || typeof datos !== "object" || Array.isArray(datos)) throw new Error("manifest");
+        datos.icons = [
+          { src: carpeta + "icono-192.png", sizes: "192x192", type: "image/png" },
+          { src: carpeta + "icono-512.png", sizes: "512x512", type: "image/png" },
+          { src: carpeta + "icono-512-mascara.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+        ];
+        await escribirDisenoIde(est, manifiesto, { texto: JSON.stringify(datos, null, 2) + "\n" }, lectura.mtime);
+        await actualizarArbolPcIde(est);
+        estado.textContent = t("Ícones e manifesto gravados no projeto.");
+      }
+
+      function abrirIconosIde() {
+        if (!herramientasDiscoNativoIde(ide)) return estadoIde(t("Conecte a pasta do PC para gerar os ícones."));
+        const est = ide;
+        const dialogo = dialogoFaseIde(t("Ícones do app…"), "ide-diseno", "ideIconos");
+        const estado = nodoDisenoIde("p", "muted");
+        estado.setAttribute("role", "status");
+        const rutas = est.archivos.filter(a => /\.(svg|png)$/i.test(a.ruta) && !a.faltaPc).map(a => a.ruta);
+        if (!rutas.length) {
+          dialogo.append(textoFaseIde("p", t("Adicione um arquivo SVG ou PNG ao projeto para começar.")));
+          dialogo.showModal();
+          return;
+        }
+        const origen = selectorDisenoIde(rutas.map(ruta => [ruta, ruta]), rutas.includes(est.ladoActivo === "derecha" ? est.derecha : est.activo)
+          ? (est.ladoActivo === "derecha" ? est.derecha : est.activo) : rutas[0]);
+        const fondo = document.createElement("input"), margen = document.createElement("input");
+        fondo.type = "color";
+        fondo.value = "#ffffff";
+        margen.type = "number";
+        margen.min = "0";
+        margen.max = "49";
+        margen.value = "10";
+        const carpeta = selectorDisenoIde([["", t("Raiz do projeto")], ["icones/", "icones/"]]);
+        const generar = botonFaseIde(t("Gerar prévia"));
+        const grabar = botonFaseIde(t("Gravar no projeto"));
+        const muestras = nodoDisenoIde("div", "ide-iconos-muestras");
+        const comprobaciones = nodoDisenoIde("ul", "");
+        const enlaces = nodoDisenoIde("section", "");
+        const opciones = [origen, fondo, margen, carpeta];
+        let resultado = null;
+        function mostrarEnlaces(destino, manifiesto, indice) {
+          const trecho = enlacesIconosDisenoIde(destino, manifiesto);
+          const codigo = nodoDisenoIde("textarea", "ide-diseno-codigo");
+          codigo.readOnly = true;
+          codigo.value = trecho;
+          codigo.setAttribute("aria-label", t("Links para o HTML"));
+          const insertar = botonFaseIde(t("Inserir no <head> do index.html"));
+          insertar.hidden = true;
+          enlaces.replaceChildren(textoFaseIde("h4", t("Links para o HTML")), codigo,
+            nodoDisenoIde("div", "ide-diseno-fila", copiaDisenoIde(t("Copiar"), () => trecho), insertar));
+          if (!indice) return;
+          const ruta = "index.html";
+          discoPcIde(est, "leer", { ruta }).then(({ texto }) => {
+            if (typeof texto === "string" && !tieneIconoDisenoIde(texto)) insertar.hidden = false;
+          }).catch(() => {});
+          accionDisenoIde(insertar, estado, async () => {
+            const { texto, mtime } = await discoPcIde(est, "leer", { ruta });
+            if (typeof texto !== "string" || tieneIconoDisenoIde(texto)) {
+              estado.textContent = t("O index.html já tem um link de ícone.");
+              insertar.hidden = true;
+              return;
+            }
+            const salto = texto.includes("\r\n") ? "\r\n" : "\n";
+            if (!/<\/head\s*>/i.test(texto)) {
+              estado.textContent = t("O index.html precisa de uma tag </head> para inserir os links.");
+              return;
+            }
+            const faltantes = trecho.split("\n").filter(link => {
+              const rel = /rel="([^"]+)"/.exec(link)[1];
+              return rel === "icon" || !new DOMParser().parseFromString(texto, "text/html").querySelector('link[rel~="' + rel + '" i]');
+            });
+            await escribirDisenoIde(est, ruta, { texto: texto.replace(/<\/head\s*>/i, cierre => faltantes.join(salto) + salto + cierre) }, mtime);
+            await actualizarArbolPcIde(est);
+            insertar.hidden = true;
+            estado.textContent = t("Links inseridos no index.html.");
+          });
+        }
+        const invalidar = () => {
+          resultado = null;
+          grabar.disabled = true;
+          muestras.replaceChildren();
+          comprobaciones.replaceChildren();
+          enlaces.replaceChildren();
+        };
+        [origen, fondo, margen].forEach(control => control.oninput = invalidar);
+        carpeta.onchange = () => enlaces.replaceChildren();
+        accionDisenoIde(generar, estado, async () => {
+          invalidar();
+          if (!margen.checkValidity() || margen.value === "") {
+            estado.textContent = t("Informe uma margem entre 0 e 49%.");
+            return;
+          }
+          opciones.forEach(control => { control.disabled = true; });
+          try {
+            const lectura = await discoPcIde(est, "leer", { ruta: origen.value });
+            resultado = await generarIconosDisenoIde(lectura, /\.png$/i.test(origen.value), fondo.value, margen.valueAsNumber / 100);
+            pintarIconosDisenoIde(resultado, fondo.value, muestras, comprobaciones);
+            grabar.disabled = false;
+          } finally { opciones.forEach(control => { control.disabled = false; }); }
+        });
+        accionDisenoIde(grabar, estado, async () => {
+          if (!resultado) return;
+          opciones.forEach(control => { control.disabled = true; });
+          generar.disabled = true;
+          try { await grabarIconosDisenoIde(est, resultado, carpeta.value, estado, mostrarEnlaces); }
+          finally {
+            opciones.forEach(control => { control.disabled = false; });
+            generar.disabled = false;
+          }
+        });
+        grabar.disabled = true;
+        dialogo.append(nodoDisenoIde("div", "ide-diseno-fila", campoDisenoIde(t("Imagem de origem"), origen),
+          campoDisenoIde(t("Cor de fundo"), fondo), campoDisenoIde(t("Margem da máscara (%)"), margen),
+          campoDisenoIde(t("Pasta de destino"), carpeta), generar, grabar), estado, muestras, comprobaciones, enlaces);
+        dialogo.showModal();
+        generar.click();
       }
 
       // --- Pruebas y símbolos Python ---
