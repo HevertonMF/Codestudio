@@ -6092,12 +6092,12 @@ json.dumps(_resultado)
       }
       async function guardarLocalIde(est) {
         const esp = espacioLocal; if (!esp || esp.est !== est || est.guardando) return;
-        if (!esp.dir) { estadoIde(t("Esta é uma cópia: o navegador não deixa gravar na pasta. Use Baixar projeto (.zip).")); return; }
-        if (!(await permisoEscritura(esp.dir).catch(() => false))) { estadoIde(t("Sem permissão para editar essa pasta.")); return; }
+        if (!esp.dir) { if (ide === est) estadoIde(t("Esta é uma cópia: o navegador não deixa gravar na pasta. Use Baixar projeto (.zip).")); return; }
+        if (!(await permisoEscritura(esp.dir).catch(() => false))) { if (ide === est) estadoIde(t("Sem permissão para editar essa pasta.")); return; }
         sincronizarDocs(est);
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()])), enviados = new Set(est.sucios);
         const fotos = fotoHistorialIde(est, new Set([...enviados, est.activo]));
-        est.guardando = true; estadoIde(t("Salvando…"));
+        est.guardando = true; if (ide === est) estadoIde(t("Salvando…"));
         try {
           const actuales = new Set(est.archivos.map(a => a.ruta));
           // solo se borra del disco lo que borraste o renombraste aquí, nunca "lo que falta" en la lista
@@ -6117,15 +6117,24 @@ json.dumps(_resultado)
         let cambiados = 0;
         for (const a of est.archivos) {
           if (est.sucios.has(a.ruta) || !esp.fechas.has(a.ruta)) continue;
+          const ruta = a.ruta, doc = est.docs.get(ruta), generacion = doc?.changeGeneration();
+          const fecha = esp.fechas.get(ruta);
+          const vigente = () => espacioLocal === esp && ide === est && !est.guardando &&
+            a.ruta === ruta && est.archivos.includes(a) && !est.sucios.has(ruta) &&
+            est.docs.get(ruta) === doc && (!doc || doc.isClean(generacion)) && esp.fechas.get(ruta) === fecha;
           try {
-            const { carpeta, nombre } = await carpetaDe(esp.dir, a.ruta, false);
-            const file = await (await carpeta.getFileHandle(nombre)).getFile();
-            if (file.lastModified === esp.fechas.get(a.ruta)) continue;
-            const nuevo = await leerArchivoLocal(file, a.ruta); esp.fechas.set(a.ruta, file.lastModified);
+            const { carpeta, nombre } = await carpetaDe(esp.dir, ruta, false);
+            if (!vigente()) continue;
+            const manejador = await carpeta.getFileHandle(nombre);
+            if (!vigente()) continue;
+            const file = await manejador.getFile();
+            if (!vigente() || file.lastModified === fecha) continue;
+            const nuevo = await leerArchivoLocal(file, ruta);
+            if (!vigente()) continue;
+            esp.fechas.set(ruta, file.lastModified);
             if (nuevo.contenido === a.contenido) continue;
             a.contenido = nuevo.contenido; cambiados++;
-            const d = est.docs.get(a.ruta);
-            if (d && !a.binario) { const g = d.changeGeneration(); d.setValue(a.contenido); d.markClean(); est.sucios.delete(a.ruta); void g; }
+            if (doc && !a.binario) { doc.setValue(a.contenido); doc.markClean(); est.sucios.delete(ruta); }
           } catch (_) {}
         }
         if (cambiados && ide === est) { pintarPestanasIde(); pintarArbolIde(); if (a_activo_binario(est)) mostrarArchivoIde(); estadoIde(t("{n} arquivo(s) mudaram fora do editor e foram recarregados.", { n: cambiados })); }
@@ -6737,11 +6746,14 @@ json.dumps(_resultado)
           est.formateandoGuardado = true;
           try {
             for (const ruta of [...est.sucios]) {
-              if (ide !== est) return;
+              if (ide !== est) break;
               if (lenguajeLspIde(ruta)) await formatearIde(null, ruta, true);
             }
           } finally { est.formateandoGuardado = false; }
-          if (ide !== est) return;
+        }
+        if (est.ej.local && espacioLocal?.est !== est) {
+          if (ide && $("#ideEstado")) estadoIde(t("O salvamento de {nome} foi interrompido porque a pasta foi fechada.", { nome: est.ej.titulo }));
+          return;
         }
         if (est.pc) return guardarEspacioPcIde(est);
         if (est.ej.local) return guardarLocalIde(est);   // carpeta del computador: se graba en el disco
@@ -6750,7 +6762,7 @@ json.dumps(_resultado)
         const generaciones = new Map([...est.docs].map(([r, d]) => [r, d.changeGeneration()]));
         const enviados = new Set(est.sucios);
         const fotos = fotoHistorialIde(est, new Set([...enviados, est.activo]));
-        est.guardando = true; estadoIde(t("Salvando…"));
+        est.guardando = true; if (ide === est) estadoIde(t("Salvando…"));
         try {
           const archivos = await apartarGrandes(est.archivos, est.archivos, est);   // los grandes van aparte, en pedazos
           const nuevo = { ...est.ej, archivos };
@@ -12451,7 +12463,7 @@ json.dumps(_resultado)
 
       async function guardarEspacioPcIde(est) {
         if (est.guardando) return;
-        est.guardando = true; estadoIde(t("Salvando…"));
+        est.guardando = true; if (ide === est) estadoIde(t("Salvando…"));
         try {
           await encolarDiscoPcIde(est, async () => {
             if (!espacioPcVivo(est)) return;
@@ -15053,8 +15065,7 @@ json.dumps(_resultado)
             }
           }
           if (!espacioPcVisible(est)) return;
-          trabajo.rutasIniciales = est.archivos.map(a => a.ruta);
-          trabajo.rutas = new Set(trabajo.rutasIniciales);
+          trabajo.rutas = new Set(est.archivos.map(a => a.ruta));
           const campo = $("#ideChatTexto");
           if (campo.value.trim() === mensaje) campo.value = "";
           const imagenes = window.codestudioNativo
@@ -15085,18 +15096,32 @@ json.dumps(_resultado)
 
       function escucharClaudeIde(est, agente, trabajo) {
         const flujo = flujoPcIde("/claude/salida", { id: trabajo.id }, trabajo.token);
-        let repeticion = trabajo.reintento;
+        const recibidos = trabajo.eventosRecibidos ||= [];
+        const limiteRepeticion = trabajo.reintento ? recibidos.length : 0;
+        // El puente recorta el principio del búfer en tandas de 1000 eventos.
+        let comienzos = Array.from({ length: Math.ceil(limiteRepeticion / 1000) }, (_, i) => i * 1000);
+        const candidatos = [];
+        let solapamiento = 0;
         flujo.onmessage = ({ data }) => {
+          if (agente.trabajo !== trabajo) return;
+          if (!comienzos.length) return procesar(data);
+          const indice = candidatos.push(data) - 1;
+          comienzos = comienzos.filter(inicio => recibidos[inicio + indice] === data);
+          comienzos = comienzos.filter(inicio => {
+            if (inicio + indice < limiteRepeticion - 1) return true;
+            solapamiento = indice + 1;
+            return false;
+          });
+          if (comienzos.length) return;
+          for (const pendiente of candidatos.slice(solapamiento)) procesar(pendiente);
+          candidatos.length = 0;
+        };
+
+        function procesar(data) {
           if (agente.trabajo !== trabajo) return;
           let evento;
           try { evento = JSON.parse(data); } catch (_) { return; }
-          // La puente reproduce su búfer al abrir el flujo, sin identificadores por evento.
-          if (repeticion) {
-            repeticion = false;
-            trabajo.bloques = [""];
-            trabajo.pasos.length = 0;
-            trabajo.rutas = new Set(trabajo.rutasIniciales);
-          }
+          if (!trabajo.reintento) recibidos.push(data);
           switch (evento.t) {
             case "inicio":
               trabajo.fotoIncompleta = !!evento.fotoIncompleta;
@@ -15114,6 +15139,7 @@ json.dumps(_resultado)
               break;
             case "herramienta": agregarPasoClaudeIde(trabajo, evento); break;
             case "permiso": {   // el Claude quiere usar la terminal: la persona decide
+              if (trabajo.pasos.some(x => (x.permiso || x).pid === evento.pid)) break;
               const paso = { tipo: "permiso", pid: evento.pid, comando: evento.comando || "", descripcion: evento.descripcion || "", estado: "pendiente" };
               paso.responder = decision => responderPermisoClaudeIde(est, trabajo, paso, decision);
               const bash = trabajo.pasos.findLast(x => x.nombre === "Bash" && !x.permiso);   // el pedido va junto a su «Rodando…»
@@ -15141,7 +15167,7 @@ json.dumps(_resultado)
             trabajo.respuesta.content = trabajo.bloques.join("\n\n").trim();
             if (ide === est && modoClaudeIde(est)) pintarRespuestaClaudeIde(trabajo);
           }, 75);
-        };
+        }
         flujo.onerror = () => {
           flujo.close();
           if (agente.trabajo !== trabajo) return;
@@ -15510,21 +15536,34 @@ json.dumps(_resultado)
         const textos = est.archivos.filter(a => !a.binario && !a.pendientePc &&
           typeof a.contenido === "string" && a.ruta.split("/").pop() !== ".gitkeep" &&
           (opciones.alcance === "proyecto" || a.ruta === activo));
-        textos.sort((a, b) => Number(b.ruta === activo) - Number(a.ruta === activo));
+        textos.sort((a, b) => Number(b.ruta === activo) - Number(a.ruta === activo) || a.contenido.length - b.contenido.length);
         let restante = 90000;
+        let parcial = textos.length > 30;
         const archivos = [];
         for (const { ruta, contenido } of textos.slice(0, 30)) {
-          if (restante <= 0) break;
-          const texto = contenido.slice(0, restante);
+          // El puente cuenta los prefijos de línea al aplicar su límite por archivo.
+          let longitud = 0, lineas = 0;
+          const limite = Math.min(restante, 30000);
+          const fragmento = [];
+          for (const linea of contenido.slice(0, limite).split("\n")) {
+            const prefijo = String(++lineas).length + 2 + Number(lineas > 1);
+            if (longitud + prefijo > limite) break;
+            const parte = linea.slice(0, limite - longitud - prefijo);
+            fragmento.push(parte);
+            longitud += prefijo + parte.length;
+          }
+          if (!fragmento.length) { parcial = true; break; }
+          const texto = fragmento.join("\n");
+          parcial ||= texto.length < contenido.length;
           archivos.push({ ruta, contenido: texto });
-          restante -= texto.length;
+          restante -= longitud;
         }
         if (!archivos.length) {
           const fallido = est.archivos.find(a => !a.binario && a.pendientePc && a.errorPc &&
             (opciones.alcance === "proyecto" || a.ruta === activo));
           throw new Error("datos", { cause: fallido?.errorPc });
         }
-        return { archivos, abierto: archivos.some(a => a.ruta === activo) ? activo : "" };
+        return { archivos, abierto: archivos.some(a => a.ruta === activo) ? activo : "", parcial };
       }
 
       function errorProfesorIde(error) {
@@ -15540,15 +15579,16 @@ json.dumps(_resultado)
         sesion.error = "";
         pintarProfesorIde(sesion, true);
         try {
-          const contexto = await archivosProfesorIde(sesion, repetir);
+          const seleccion = await archivosProfesorIde(sesion, repetir);
           if (!profesorVigenteIde(sesion)) return;
+          const { parcial, ...contexto } = seleccion;
           const { nivel, preguntas, idioma } = sesion.opciones;
           const leccion = await solicitarPuenteIde("/claude/profesor", {
             datos: { accion: "explicar", idioma, nivel, preguntas, ...contexto }, espera: 120000
           });
           if (!profesorVigenteIde(sesion)) return;
           if (!Array.isArray(leccion.preguntas) || !leccion.preguntas.length || !Array.isArray(leccion.pasos)) throw new Error("claude");
-          Object.assign(sesion, contexto, { leccion, etapa: "explicacion", indice: 0, notas: [], respuesta: "" });
+          Object.assign(sesion, contexto, { parcial, leccion, etapa: "explicacion", indice: 0, notas: [], respuesta: "" });
           mostrarCodigoProfesorIde(sesion, leccion.pasos[0]);
         } catch (error) {
           if (profesorVigenteIde(sesion)) sesion.error = errorProfesorIde(error);
@@ -15789,6 +15829,9 @@ json.dumps(_resultado)
             const aviso = textoFaseIde("p", sesion.error);
             aviso.setAttribute("role", "alert");
             caja.append(aviso);
+          }
+          if (sesion.parcial && sesion.etapa !== "opciones") {
+            caja.append(textoFaseIde("p", t("Contexto parcial: usei conteúdo de {n} arquivo(s), com possíveis trechos cortados.", { n: sesion.archivos.length }), "ide-profesor-meta"));
           }
           if (sesion.etapa === "opciones") opcionesProfesorIde(sesion, caja);
           else if (sesion.etapa === "explicacion") explicacionProfesorIde(sesion, caja);
@@ -16892,6 +16935,14 @@ json.dumps(_resultado)
       // Prepara la publicación de LinkedIn de un proyecto: texto (con IA o a mano), vídeo de la pantalla y enlace; luego abre LinkedIn.
       const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: (() => { try { return JSON.parse(sessionStorage.getItem("adminSel") || "null"); } catch (_) { return null; } })(), ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
       const LIMITE_POST = 3000;
+      function seleccionarAdmin(sel) {
+        adm.sel = sel;
+        try {
+          if (sel === null) sessionStorage.removeItem("adminSel");
+          else sessionStorage.setItem("adminSel", JSON.stringify(sel));
+        } catch (_) {}
+      }
+
       async function consultarAdmin() {
         try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
         catch (_) { adm.estado = false; }
@@ -17405,7 +17456,7 @@ json.dumps(_resultado)
         const clave = "elegida:" + nombre;
         guardarCarpetasOcultasAdmin(carpetasOcultasAdmin().filter(x => x !== nombre));
         adm.elegidas = [{ clave, nombre, lectura }, ...adm.elegidas.filter(x => x.nombre !== nombre)];
-        adm.sel = "l:" + clave; adm.filtro = ""; adm.estadoAuto = ""; mostrarAdmin();
+        seleccionarAdmin("l:" + clave); adm.filtro = ""; adm.estadoAuto = ""; mostrarAdmin();
       }
       async function elegirCarpetaAdmin() {
         if (!PUEDE_DISCO) { $("#admCarpetaInput").click(); return; }
@@ -17763,9 +17814,9 @@ json.dumps(_resultado)
         listaEl.onclick = ev => {
           const q = ev.target.closest("[data-quitar]");
           if (q) {   // quita de la lista la carpeta con varios proyectos o las carpetas elegidas (no borra nada del disco)
-            if (q.dataset.quitar === "raiz") { if (typeof adm.sel === "string" && adm.sel.startsWith("r:")) adm.sel = null; adm.raiz = null; }
+            if (q.dataset.quitar === "raiz") { if (typeof adm.sel === "string" && adm.sel.startsWith("r:")) seleccionarAdmin(null); adm.raiz = null; }
             else {   // «locales»: quita todas las carpetas del Editor que se ven ahora
-              if (typeof adm.sel === "string" && adm.sel.startsWith("l:")) adm.sel = null;
+              if (typeof adm.sel === "string" && adm.sel.startsWith("l:")) seleccionarAdmin(null);
               guardarCarpetasOcultasAdmin([...carpetasOcultasAdmin(), ...adm.locales.map(x => x.nombre)]); adm.elegidas = [];
             }
             adm.estadoAuto = ""; adm.listaScroll = 0; mostrarAdmin(); return;
@@ -17773,16 +17824,16 @@ json.dumps(_resultado)
           const o = ev.target.closest("[data-ocultar]");
           if (o) {   // quita solo esa carpeta
             const nombre = o.dataset.ocultar, fuera = adm.locales.find(x => x.nombre === nombre);
-            if (fuera && adm.sel === "l:" + fuera.clave) adm.sel = null;
+            if (fuera && adm.sel === "l:" + fuera.clave) seleccionarAdmin(null);
             adm.elegidas = adm.elegidas.filter(x => x.nombre !== nombre);
             guardarCarpetasOcultasAdmin([...carpetasOcultasAdmin(), nombre]); adm.estadoAuto = ""; mostrarAdmin(); return;
           }
           if (ev.target.closest("[data-mostrar-ocultas]")) { guardarCarpetasOcultasAdmin([]); mostrarAdmin(); return; }
           const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor);
         };
-        if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { adm.sel = null; try { sessionStorage.removeItem("adminSel"); } catch (_) {} mostrarAdmin(); };
-        const elegirProyectoAdmin = v => { adm.sel = /^\d+$/.test(v) ? Number(v) : v || null; adm.estadoAuto = ""; if (adm.filtro) { adm.filtro = ""; adm.listaScroll = 0; }
-          try { sessionStorage.setItem("adminSel", JSON.stringify(typeof adm.sel === "number" ? adm.sel : null)); } catch (_) {} const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
+        if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { seleccionarAdmin(null); mostrarAdmin(); };
+        const elegirProyectoAdmin = v => { seleccionarAdmin(/^\d+$/.test(v) ? Number(v) : v || null); adm.estadoAuto = ""; if (adm.filtro) { adm.filtro = ""; adm.listaScroll = 0; }
+          const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
         if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
         $("#admElegirRaiz").onclick = async () => elegirRaizAdmin(PUEDE_DISCO ? await raizGuardadaAdmin() : null);

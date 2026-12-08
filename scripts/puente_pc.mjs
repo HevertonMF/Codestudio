@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { atenderDisco } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
+import { atenderDisco, dentroReal } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
 import { atenderLenguajes } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
 import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Claude del PC
 import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
@@ -26,8 +26,19 @@ const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", 
 const MAX_CUERPO = 6_000_000, MAX_PROCESOS = 4;
 
 // ---- configuración guardada (hashes de tokens y carpetas vinculadas) ----
-function leerConfig() { try { const c = JSON.parse(fs.readFileSync(CONFIG, "utf8")); return { tokens: c.tokens || [], proyectos: c.proyectos || {} }; } catch { return { tokens: [], proyectos: {} }; } }
-function guardarConfig(c) { fs.mkdirSync(path.dirname(CONFIG), { recursive: true }); fs.writeFileSync(CONFIG, JSON.stringify(c, null, 1), { mode: 0o600 }); }
+// si el archivo está roto, se guarda una copia (.corrompido) antes de que la próxima escritura lo reemplace: los vínculos no se pierden
+function leerConfig() {
+  let texto; try { texto = fs.readFileSync(CONFIG, "utf8"); } catch { return { tokens: [], proyectos: {} }; }
+  try { const c = JSON.parse(texto); return { tokens: c.tokens || [], proyectos: c.proyectos || {} }; }
+  catch { try { if (!fs.existsSync(CONFIG + ".corrompido")) fs.copyFileSync(CONFIG, CONFIG + ".corrompido"); } catch {} return { tokens: [], proyectos: {} }; }
+}
+// escritura atómica: primero un temporal y después rename (nunca queda un puente.json a medias)
+function guardarConfig(c) {
+  fs.mkdirSync(path.dirname(CONFIG), { recursive: true });
+  const tmp = `${CONFIG}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(c, null, 1), { mode: 0o600 });
+  fs.renameSync(tmp, CONFIG);
+}
 const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");
 function tokenValido(t) {
   if (!t || typeof t !== "string" || t.length < 32) return false;
@@ -52,10 +63,9 @@ function carpetaDe(id) {
   if (!p || !fs.existsSync(p.ruta)) throw Object.assign(new Error("proyecto"), { status: 404 });
   return p.ruta;
 }
-function dentro(raiz, relativa) {   // ruta de un archivo, siempre dentro de la carpeta del proyecto
-  const r = path.resolve(raiz, String(relativa || ""));
-  if (r !== raiz && !r.startsWith(raiz + path.sep)) throw Object.assign(new Error("ruta"), { status: 400 });
-  return r;
+function dentro(raiz, relativa) {   // ruta dentro de la carpeta del proyecto: ni «..» ni un enlace simbólico que apunte fuera
+  const real = dentroReal(raiz, relativa);
+  return path.join(raiz, path.relative(fs.realpathSync(raiz), real));
 }
 
 // ---- ventanas en el PC (la persona aprueba y elige) ----
@@ -176,7 +186,8 @@ function tareasDe(ruta) {
   const propio = leer(".codestudio/tareas.json");
   if (propio) try { for (const t of JSON.parse(propio)) if (t && t.nombre && t.comando) tareas.push({ nombre: String(t.nombre), comando: String(t.comando), origen: ".codestudio/tareas.json" }); } catch {}
   const pkg = leer("package.json");
-  if (pkg) try { for (const n of Object.keys(JSON.parse(pkg).scripts || {})) tareas.push({ nombre: `npm: ${n}`, comando: `npm run ${n}`, origen: "package.json" }); } catch {}
+  // solo nombres de script normales: el nombre va al terminal y un nombre como «x; rm -rf ~» sería otro comando
+  if (pkg) try { for (const n of Object.keys(JSON.parse(pkg).scripts || {})) if (/^[\w:.-]{1,80}$/.test(n)) tareas.push({ nombre: `npm: ${n}`, comando: `npm run ${n}`, origen: "package.json" }); } catch {}
   const make = leer("Makefile");
   if (make) for (const m of make.matchAll(/^([A-Za-z0-9][\w.-]*):(?!=)/gm)) tareas.push({ nombre: `make: ${m[1]}`, comando: `make ${m[1]}`, origen: "Makefile" });
   if (leer("requirements.txt") != null) tareas.push({ nombre: "pip: instalar dependências", comando: "python3 -m pip install -r requirements.txt", origen: "requirements.txt" });

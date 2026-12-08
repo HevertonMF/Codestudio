@@ -18,13 +18,18 @@ export function buscarActualizacion(app, argumentos = []) {
   if (!origen || path.resolve(origen) === instalado || !fs.existsSync(path.join(origen, "codestudio"))) return false;
   const nueva = firma(path.join(origen, "resources", "app.asar")), actual = firma(path.join(instalado, "resources", "app.asar"));
   if (!nueva || nueva === actual) return false;
+  // un solo actualizador a la vez (dos ventanas abiertas a la vez no copian encima la una de la otra); el guion la quita al terminar
+  const traba = instalado + ".actualizando";
+  try { if (Date.now() - fs.statSync(traba).mtimeMs > 5 * 60_000) fs.rmSync(traba, { recursive: true, force: true }); } catch {}
+  try { fs.mkdirSync(traba); } catch { app.exit(0); return true; }   // ya se está actualizando: esta ventana se cierra y abre la nueva
   // se copia con el programa ya cerrado; si algo falla, queda la versión de antes
   const guion = `sleep 1
 rm -rf "$N" && cp -a "$O" "$N" && rm -rf "$V" && mv "$I" "$V" && mv "$N" "$I"
+rmdir "$T" 2>/dev/null
 exec "$I/codestudio" "$@"`;
   const hijo = spawn("sh", ["-c", guion, "actualizar", ...argumentos], {
     detached: true, stdio: "ignore",
-    env: { ...process.env, O: origen, I: instalado, N: instalado + ".nuevo", V: instalado + ".viejo" },
+    env: { ...process.env, O: origen, I: instalado, N: instalado + ".nuevo", V: instalado + ".viejo", T: traba },
   });
   hijo.unref();
   console.log("actualizando Codestudio desde", origen);

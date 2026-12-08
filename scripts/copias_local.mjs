@@ -10,6 +10,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { dentroReal } from "./puente_disco.mjs";
 
 const BASE = path.join(os.homedir(), ".local", "share", "codestudio-copias");
 const CADA = 60 * 60_000, MAX_ARCHIVO = 20_000_000, MAX_TEXTO = 300_000;
@@ -78,14 +79,18 @@ async function prepararIndice(id, raiz) {
 }
 
 export function crearPunto(id, raiz, motivo = "Automático") {
-  return enCola(id, async () => {
+  return enCola(id, () => crearPuntoYa(id, raiz, motivo));
+}
+// sin cola: solo dentro de una tarea que ya está en la cola de esa carpeta
+async function crearPuntoYa(id, raiz, motivo) {
+  {
     if (!fs.existsSync(raiz)) return null;
     await prepararIndice(id, raiz);
     const hayHead = await git(id, raiz, ["rev-parse", "--verify", "-q", "HEAD"]).then(() => true, () => false);
     if (hayHead && await git(id, raiz, ["diff", "--cached", "--quiet"]).then(() => true, () => false)) return null;   // nada cambió
     await git(id, raiz, ["commit", "-q", "--no-verify", "-m", String(motivo).replace(/\s+/g, " ").slice(0, 140)]);
     return (await git(id, raiz, ["rev-parse", "HEAD"])).trim();
-  });
+  }
 }
 
 async function listar(id, raiz) {
@@ -108,10 +113,9 @@ async function cambios(id, raiz, hash) {
   });
 }
 const comoTexto = b => (b == null ? null : b.subarray(0, 8000).includes(0) ? { binario: true } : b.length > MAX_TEXTO ? { grande: true } : b.toString("utf8"));
-function dentro(raiz, rel) {
-  const r = path.resolve(raiz, String(rel || ""));
-  if (!r.startsWith(raiz + path.sep)) throw Object.assign(new Error("ruta"), { status: 400 });
-  return r;
+function dentro(raiz, relativa) {   // ruta dentro de la carpeta del proyecto: ni «..» ni un enlace simbólico que apunte fuera
+  const real = dentroReal(raiz, relativa);
+  return path.join(raiz, path.relative(fs.realpathSync(raiz), real));
 }
 async function diff(id, raiz, hash, ruta) {
   const abs = dentro(raiz, ruta);
@@ -120,8 +124,8 @@ async function diff(id, raiz, hash, ruta) {
   return { antes: comoTexto(antes), ahora: comoTexto(ahora) };
 }
 async function restaurar(id, raiz, hash, rutas) {
-  await crearPunto(id, raiz, "Antes de restaurar");
   return enCola(id, async () => {
+    await crearPuntoYa(id, raiz, "Antes de restaurar");   // en la misma tarea: nada se mete entre el punto y la restauración
     const enPunto = new Set((await git(id, raiz, ["ls-tree", "-r", "--name-only", hash])).split("\n").filter(Boolean));
     const lista = Array.isArray(rutas) && rutas.length ? rutas.map(String) : [...(await git(id, raiz, ["diff", "--name-only", "--no-renames", hash])).split("\n").filter(Boolean)];
     const restaurados = [], mantenidos = [];

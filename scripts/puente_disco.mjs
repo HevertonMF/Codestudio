@@ -10,8 +10,9 @@ const MAX_ENTRADAS = 50_000, MAX_LEER = 50_000_000;
 const EXT_BINARIAS = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|rar|mp3|mp4|webm|wav|ogg|ttf|otf|woff2?|db|sqlite3?|exe|bin|class|jar|pyc|so|o)$/i;
 const error = (codigo, status) => Object.assign(new Error(codigo), { status });
 
-// ruta real dentro de la carpeta del proyecto (sin salir por «..» ni por un enlace simbólico)
-function dentroReal(raiz, relativa, { debeExistir = false } = {}) {
+// ruta real dentro de la carpeta del proyecto (sin salir por «..» ni por un enlace simbólico); la usan también
+// puente_pc, puente_claude y copias_local
+export function dentroReal(raiz, relativa, { debeExistir = false } = {}) {
   const base = fs.realpathSync(raiz), destino = path.resolve(base, String(relativa || ""));
   if (destino !== base && !destino.startsWith(base + path.sep)) throw error("ruta", 400);
   let real = destino;

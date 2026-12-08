@@ -47,8 +47,19 @@ let ocupado = false;
 async function conOpenScreen(trabajo) {
   const srv = spawn(OPENSCREEN, ["mcp"], { stdio: ["pipe", "pipe", "pipe"] });
   let buf = "", id = 0; const esperando = new Map();
+  srv.stdout.setEncoding("utf8");   // un carácter de varios bytes partido entre dos trozos no se corrompe
   srv.stdout.on("data", d => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l) continue; try { const m = JSON.parse(l); if (m.id != null && esperando.has(m.id)) { esperando.get(m.id)(m); esperando.delete(m.id); } } catch {} } });
-  const pedir = (method, params) => new Promise(ok => { const i = ++id; esperando.set(i, ok); srv.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: i, method, params }) + "\n"); });
+  // cada llamada tiene tiempo máximo y, si OpenScreen se cierra o falla, las que esperan terminan con error (no se quedan colgadas)
+  const pedir = (method, params) => new Promise((ok, mal) => {
+    const i = ++id;
+    const reloj = setTimeout(() => { esperando.delete(i); mal(new Error(`${method}: sin respuesta de OpenScreen`)); }, 10 * 60_000);
+    esperando.set(i, m => { clearTimeout(reloj); ok(m); });
+    esperando.get(i).mal = e => { clearTimeout(reloj); mal(e); };
+    srv.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: i, method, params }) + "\n");
+  });
+  const fallarTodo = motivo => { for (const [i, f] of esperando) { esperando.delete(i); f.mal?.(new Error(motivo)); } };
+  srv.on("close", () => fallarTodo("OpenScreen se cerró"));
+  srv.on("error", e => fallarTodo("OpenScreen: " + e.message));
   const herramienta = async (name, args) => {
     const r = await pedir("tools/call", { name, arguments: args });
     const texto = (r.result?.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
@@ -236,4 +247,7 @@ http.createServer(async (req, res) => {
     return;
   }
   responder(404, { error: "ruta" });
+}).on("error", e => {   // puerto ocupado (otro ayudante ya corre) u otro fallo: avisar sin tumbar el programa que lo importó
+  console.error("ayudante:", e.code === "EADDRINUSE" ? `el puerto ${PUERTO} ya está en uso` : e.message);
+  if (!process.versions.electron) process.exit(1);
 }).listen(PUERTO, "127.0.0.1", () => console.log(`Ayudante de OpenScreen en http://127.0.0.1:${PUERTO} (OpenScreen: ${version ? "sí" : "no"})`));

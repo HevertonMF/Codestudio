@@ -1550,5 +1550,7 @@ window.INTERFAZ_ES = {
  "Automático": "Automático",
  "Criado depois do ponto": "Creado después del punto",
  "Apagado depois do ponto": "Eliminado después del punto",
- "Restauração": "Restauración"
+ "Restauração": "Restauración",
+ "O salvamento de {nome} foi interrompido porque a pasta foi fechada.": "Se interrumpió el guardado de {nome} porque se cerró la carpeta.",
+ "Contexto parcial: usei conteúdo de {n} arquivo(s), com possíveis trechos cortados.": "Contexto parcial: usé contenido de {n} archivo(s), con posibles fragmentos recortados."
 };

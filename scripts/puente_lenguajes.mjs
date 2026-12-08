@@ -110,7 +110,11 @@ const servidoresNode = new Map();
 function iniciarServidorNode(raiz) {
   if (!fs.existsSync(JS_DEBUG)) throw error("lenguaje", 404);
   for (const [k, v] of servidoresNode) if (Date.now() - v.inicio > 2 * 3600_000) { v.hijo.kill(); servidoresNode.delete(k); }
-  if (servidoresNode.size >= 3) { const [k, v] = servidoresNode.entries().next().value; v.hijo.kill(); servidoresNode.delete(k); }
+  if (servidoresNode.size >= 3) {   // lleno: solo se cierra uno con más de 10 min (una recarga de la página lo dejó suelto); uno reciente sigue
+    const viejo = [...servidoresNode].sort((a, b) => a[1].inicio - b[1].inicio).find(([, v]) => Date.now() - v.inicio > 10 * 60_000);
+    if (!viejo) throw error("ocupado", 409);
+    viejo[1].hijo.kill(); servidoresNode.delete(viejo[0]);
+  }
   const hijo = spawn(process.execPath, [JS_DEBUG, "0", "127.0.0.1"], { cwd: raiz, env: { ...process.env, PATH: PATH_COMPLETO, ELECTRON_RUN_AS_NODE: "1" } });
   return new Promise((ok, mal) => {
     const reloj = setTimeout(() => { hijo.kill(); mal(error("dap", 504)); }, 15_000);

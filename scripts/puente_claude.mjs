@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { dentroReal } from "./puente_disco.mjs";
 import { rutaClaude, pedirClaude, MODELO_NORMAL } from "./claude_local.mjs";
 import { crearPunto } from "./copias_local.mjs";   // punto de restauración antes de cada pedido
 
@@ -46,6 +47,28 @@ function memoriaDe(raiz) {
 // ---- gancho de permiso: Claude Code lo ejecuta antes de cada comando de terminal ----
 const CODIGO_GANCHO = `// Gancho PreToolUse de Codestudio (lo genera scripts/puente_claude.mjs): pregunta al panel si se permite el comando
 let e = ""; for await (const c of process.stdin) e += c;
+// herramientas de archivos: solo dentro de la carpeta real del proyecto (también si un enlace simbólico apunta fuera)
+{
+  const d0 = JSON.parse(e);
+  if (d0.tool_name !== "Bash") {
+    const fs = await import("node:fs"), path = await import("node:path");
+    const ent = d0.tool_input || {}, ruta = ent.file_path || ent.notebook_path || ent.path || "";
+    if (!ruta) process.exit(0);
+    let dentro = false;
+    try {
+      const raiz = fs.realpathSync(process.env.CODESTUDIO_RAIZ);
+      const abs = path.resolve(raiz, String(ruta));
+      let existente = abs, resto = [];
+      while (!fs.existsSync(existente)) { resto.unshift(path.basename(existente)); existente = path.dirname(existente); }
+      const real = path.join(fs.realpathSync(existente), ...resto);
+      dentro = real === raiz || real.startsWith(raiz + path.sep);
+    } catch {}
+    if (dentro) process.exit(0);
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny",
+      permissionDecisionReason: "Fora da pasta do projeto: o Codestudio só deixa ler e mudar arquivos dentro dela." } }));
+    process.exit(0);
+  }
+}
 let decision = "deny", motivo = "Sem resposta do usuário no Codestudio.";
 try {
   const d = JSON.parse(e);
@@ -110,10 +133,9 @@ function compararFoto(raiz, antes) {
   for (const [ruta, b] of antes) if (!ahora.has(ruta)) cambios.push({ ruta, tipo: "borrado", antes: b.contenido ? comoTexto(b.contenido) : { sinCopia: true }, despues: null });
   return cambios.slice(0, 200);
 }
-function dentro(raiz, relativa) {
-  const r = path.resolve(raiz, String(relativa || ""));
-  if (!r.startsWith(raiz + path.sep)) throw Object.assign(new Error("ruta"), { status: 400 });
-  return r;
+function dentro(raiz, relativa) {   // ruta dentro de la carpeta del proyecto: ni «..» ni un enlace simbólico que apunte fuera
+  const real = dentroReal(raiz, relativa);
+  return path.join(raiz, path.relative(fs.realpathSync(raiz), real));
 }
 
 // ---- ejecución ----
@@ -141,7 +163,7 @@ function iniciarAgente(raiz, proyecto, c) {
   const { foto, incompleta } = fotografiar(raiz);
   const id = crypto.randomBytes(9).toString("base64url");
   const secreto = crypto.randomBytes(24).toString("base64url");
-  const ajustes = { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", timeout: Math.ceil(ESPERA_PERMISO / 1000) + 10,
+  const ajustes = { hooks: { PreToolUse: [{ matcher: "Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep", hooks: [{ type: "command", timeout: Math.ceil(ESPERA_PERMISO / 1000) + 10,
     command: `${comillas(process.execPath)} ${comillas(rutaGancho())}` }] }] } };
   const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     "--tools", HERRAMIENTAS_CON_TERMINAL, "--allowedTools", HERRAMIENTAS, "--permission-mode", "acceptEdits",
@@ -151,10 +173,10 @@ function iniciarAgente(raiz, proyecto, c) {
   const entorno = { ...process.env, PATH: [path.join(process.env.HOME || "", ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":") };
   for (const k of Object.keys(entorno)) if (k.startsWith("ELECTRON_") || k === "NODE_OPTIONS") delete entorno[k];
   if (process.versions.electron) entorno.ELECTRON_RUN_AS_NODE = "1";   // el gancho corre con el mismo ejecutable (el programa no trae otro node)
-  Object.assign(entorno, { CODESTUDIO_PUERTO: String(PUERTO_AYUDANTE), CODESTUDIO_ORIGEN: ORIGEN_GANCHO, CODESTUDIO_EJECUCION: id, CODESTUDIO_SECRETO: secreto });
+  Object.assign(entorno, { CODESTUDIO_PUERTO: String(PUERTO_AYUDANTE), CODESTUDIO_ORIGEN: ORIGEN_GANCHO, CODESTUDIO_EJECUCION: id, CODESTUDIO_SECRETO: secreto, CODESTUDIO_RAIZ: raiz });
   const hijo = spawn(rutaClaude(), args, { cwd: raiz, env: entorno, stdio: ["pipe", "pipe", "pipe"] });
   const ej = { id, proyecto, raiz, foto, incompleta, hijo, eventos: [], oyentes: new Set(), fin: false, cambios: [], errores: "",
-    secreto, permisos: new Map(), permitirTodo: false, herramientas: new Map() };
+    secreto, permisos: new Map(), permitirTodo: null, herramientas: new Map() };
   ejecuciones.set(id, ej); ocupados.add(proyecto);
   emitir(ej, { t: "inicio", id, fotoIncompleta: incompleta, imagenes: imagenes.length, memoria: memoria?.nombre || null });
   hijo.stdin.end(JSON.stringify({ type: "user", message: { role: "user", content: imagenes.length ? [{ type: "text", text: pedido }, ...imagenes] : pedido } }) + "\n");
@@ -359,7 +381,13 @@ export async function atenderPermisoInterno({ req, ruta, responder, leerCuerpo }
   const c = await leerCuerpo(req), ej = ejecuciones.get(String(c.id || ""));
   const a = Buffer.from(String(c.secreto || "")), b = Buffer.from(ej?.secreto || "-");
   if (!ej || ej.fin || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return responder(403, { decision: "negar" }), true;
-  if (ej.permitirTodo) return responder(200, { decision: "permitir" }), true;
+  // «Permitir todo en este pedido» vale como mucho 10 minutos y 20 comandos
+  if (ej.permitirTodo && Date.now() < ej.permitirTodo.hasta && ej.permitirTodo.restantes > 0) {
+    ej.permitirTodo.restantes--;
+    emitir(ej, { t: "permiso_auto", comando: String(c.comando || "").slice(0, 300), restantes: ej.permitirTodo.restantes });
+    return responder(200, { decision: "permitir" }), true;
+  }
+  ej.permitirTodo = null;
   const pid = crypto.randomBytes(6).toString("base64url");
   const respuesta = await new Promise(resolver => {
     const reloj = setTimeout(() => resolver({ decision: "negar" }), ESPERA_PERMISO - 5000);
@@ -407,7 +435,7 @@ export async function atenderClaude({ req, res, ruta, url, responder, leerCuerpo
     const p = ej.permisos.get(String(c.pid || ""));
     if (!p) return responder(404, { error: "sesion" }), true;
     const decision = c.decision === "todo" ? "permitir" : c.decision === "permitir" ? "permitir" : "negar";
-    if (c.decision === "todo") ej.permitirTodo = true;
+    if (c.decision === "todo") ej.permitirTodo = { hasta: Date.now() + 10 * 60_000, restantes: 20 };
     p.resolver({ decision, mensaje: decision === "negar" ? String(c.mensaje || "").slice(0, 500) : undefined });
     return responder(200, { ok: true }), true;
   }

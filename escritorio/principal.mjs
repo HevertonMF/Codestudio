@@ -35,15 +35,27 @@ async function asegurarAyudante() {
   catch (e) { console.error("ayudante:", e.message); return null; }
 }
 
+// ---- puente.json (tokens y carpetas vinculadas): lectura que no pierde datos y escritura atómica ----
+function leerConfigPuente() {
+  let texto; try { texto = fs.readFileSync(CONFIG_PUENTE, "utf8"); } catch { return { tokens: [], proyectos: {} }; }
+  try { return { tokens: [], proyectos: {}, ...JSON.parse(texto) }; }
+  catch { try { if (!fs.existsSync(CONFIG_PUENTE + ".corrompido")) fs.copyFileSync(CONFIG_PUENTE, CONFIG_PUENTE + ".corrompido"); } catch {} return { tokens: [], proyectos: {} }; }
+}
+function guardarConfigPuente(c) {
+  fs.mkdirSync(path.dirname(CONFIG_PUENTE), { recursive: true });
+  const tmp = `${CONFIG_PUENTE}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(c, null, 1), { mode: 0o600 });
+  fs.renameSync(tmp, CONFIG_PUENTE);
+}
+
 // ---- token de la puente: el propio programa lo crea (la persona ya eligió abrir Codestudio en su PC) ----
 let tokenPuente = null;
 function crearTokenPuente() {
   const token = crypto.randomBytes(32).toString("base64url");
   let c = { tokens: [], proyectos: {} };
-  try { c = { tokens: [], proyectos: {}, ...JSON.parse(fs.readFileSync(CONFIG_PUENTE, "utf8")) }; } catch {}
+  c = leerConfigPuente();
   c.tokens = [...(c.tokens || []).slice(-4), crypto.createHash("sha256").update(token).digest("hex")];
-  fs.mkdirSync(path.dirname(CONFIG_PUENTE), { recursive: true });
-  fs.writeFileSync(CONFIG_PUENTE, JSON.stringify(c, null, 1), { mode: 0o600 });
+  guardarConfigPuente(c);
   return token;
 }
 const delSitio = url => { try { return new URL(url).origin === ORIGEN_SITIO; } catch { return false; } };
@@ -70,11 +82,10 @@ function carpetaDeArgumentos(argv, desde = process.cwd()) {
 }
 function vincularCarpeta(ruta) {
   let c = { tokens: [], proyectos: {} };
-  try { c = { tokens: [], proyectos: {}, ...JSON.parse(fs.readFileSync(CONFIG_PUENTE, "utf8")) }; } catch {}
+  c = leerConfigPuente();
   const id = crypto.createHash("sha1").update(ruta).digest("hex").slice(0, 12);
   c.proyectos[id] = { nombre: c.proyectos[id]?.nombre || path.basename(ruta) || ruta, ruta };
-  fs.mkdirSync(path.dirname(CONFIG_PUENTE), { recursive: true });
-  fs.writeFileSync(CONFIG_PUENTE, JSON.stringify(c, null, 1), { mode: 0o600 });
+  guardarConfigPuente(c);
   return { id, nombre: c.proyectos[id].nombre, ruta };
 }
 ipcMain.handle("codestudio:carpetaPendiente", evento => {

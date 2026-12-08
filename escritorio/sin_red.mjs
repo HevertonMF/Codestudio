@@ -44,7 +44,9 @@ export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
           const cuerpo = Buffer.from(await r.arrayBuffer());
           if (cuerpo.length <= MAX_ARCHIVO) {
             const cab = {}; for (const n of CABECERAS_GUARDADAS) { const v = r.headers.get(n); if (v) cab[n] = v; }
-            fs.writeFile(base + ".cuerpo", cuerpo, () => fs.writeFile(base + ".json", JSON.stringify({ url: req.url, estado: r.status, cab, fecha: Date.now() }), () => {}));
+            // escritura atómica (temporal + rename): una copia a medias nunca se sirve sin internet
+            const atomico = (destino, datos, listo) => { const tmp = `${destino}.tmp-${process.pid}-${Date.now()}`; fs.writeFile(tmp, datos, e => (e ? listo(e) : fs.rename(tmp, destino, listo))); };
+            atomico(base + ".cuerpo", cuerpo, e => { if (!e) atomico(base + ".json", JSON.stringify({ url: req.url, estado: r.status, cab, fecha: Date.now() }), () => {}); });
           }
           return new Response(cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers });
         }
