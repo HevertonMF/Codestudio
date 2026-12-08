@@ -42,10 +42,28 @@ function guardarConfig(c) {
   fs.renameSync(tmp, CONFIG);
 }
 const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");
+// Los tokens vencen: 30 días desde que se crearon (el programa crea uno nuevo cada vez que se abre).
+// Formato { h: hash, creado: ms }; los antiguos (solo el hash) cuentan desde la primera vez que se ven y se convierten.
+const DURACION_TOKEN = 30 * 24 * 3600_000;
+export const nuevoToken = h => ({ h, creado: Date.now() });
+function tokensVigentes(c) {
+  let cambio = false;
+  const lista = (c.tokens || []).map(x => { if (typeof x === "string") { cambio = true; return nuevoToken(x); } return x; })
+    .filter(x => x && typeof x.h === "string" && Date.now() - Number(x.creado || 0) < DURACION_TOKEN);
+  if (cambio || lista.length !== (c.tokens || []).length) { c.tokens = lista; guardarConfig(c); }
+  return lista;
+}
 function tokenValido(t) {
   if (!t || typeof t !== "string" || t.length < 32) return false;
   const h = Buffer.from(hash(t));
-  return leerConfig().tokens.some(x => { const b = Buffer.from(x); return b.length === h.length && crypto.timingSafeEqual(b, h); });
+  return tokensVigentes(leerConfig()).some(x => { const b = Buffer.from(x.h); return b.length === h.length && crypto.timingSafeEqual(b, h); });
+}
+// «Desconectar»: borra este token (o todos); quien lo tenga deja de entrar y hay que volver a aprobar en el PC
+function desconectar(t, todos) {
+  const c = leerConfig(), h = hash(t);
+  c.tokens = todos ? [] : tokensVigentes(c).filter(x => x.h !== h);
+  guardarConfig(c);
+  return { ok: true, quedan: c.tokens.length };
 }
 
 // ---- utilidades ----
@@ -121,6 +139,18 @@ async function accionGit(ruta, c) {
       try { const st = fs.statSync(path.join(ruta, archivo)); if (st.size < 2_000_000) despues = fs.readFileSync(path.join(ruta, archivo), "utf8"); } catch {}
       return { antes: antes.codigo === 0 ? antes.stdout : "", despues };
     }
+    // Deshacer el último commit sin perder nada: vuelve a «cambios preparados» (reset --soft). Si ya se subió (push), no lo toca.
+    case "deshacerCommit": {
+      const head = await ejecutarArchivo("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: ruta });
+      if (head.codigo !== 0) return { codigo: 1, salida: "Ainda não há commits." };
+      const padre = await ejecutarArchivo("git", ["rev-parse", "--verify", "-q", "HEAD~1"], { cwd: ruta });
+      if (padre.codigo !== 0) return { codigo: 1, salida: "Este é o primeiro commit do projeto; não dá para desfazer assim." };
+      const remotos = await ejecutarArchivo("git", ["branch", "-r", "--contains", "HEAD"], { cwd: ruta });
+      if (remotos.stdout.trim()) return { codigo: 1, enviado: true, salida: "Esse commit já foi enviado (push). Desfazer agora mudaria o histórico de quem já baixou." };
+      const msg = (await ejecutarArchivo("git", ["log", "-1", "--pretty=%s"], { cwd: ruta })).stdout.trim();
+      const r = await ejecutarArchivo("git", ["reset", "--soft", "HEAD~1"], { cwd: ruta });
+      return { codigo: r.codigo, mensaje: msg, salida: r.codigo === 0 ? `Commit desfeito: «${msg}». As mudanças continuam preparadas para um novo commit.` : (r.stdout + r.stderr).trim() };
+    }
     case "commit": {
       const mensaje = String(c.mensaje || "").trim(), archivos = (Array.isArray(c.archivos) ? c.archivos : []).map(a => path.relative(ruta, dentro(ruta, a)));
       if (!mensaje || !archivos.length) throw Object.assign(new Error("datos"), { status: 400 });
@@ -180,6 +210,41 @@ async function accionGit(ruta, c) {
     case "terminarMerge": return { salida: await git(ruta, ["commit", "--no-edit"]) };
     default: throw Object.assign(new Error("accion"), { status: 400 });
   }
+}
+
+// ---- pytest en el PC con el resultado de cada prueba (panel Pruebas del editor) ----
+// pytest va en la carpeta de herramientas de Codestudio (no en el Python del sistema); el informe sale en JUnit XML
+const PYTEST = path.join(os.homedir(), ".local/share/codestudio-lsp/pytest");
+const desescapar = t => String(t || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#10;/g, "\n").replace(/&amp;/g, "&");
+const atributo = (etiqueta, nombre) => desescapar((etiqueta.match(new RegExp(`\\s${nombre}="([^"]*)"`)) || [])[1]);
+async function correrPytest(raiz, nodo) {
+  if (!fs.existsSync(path.join(PYTEST, "pytest"))) throw Object.assign(new Error("lenguaje"), { status: 404 });
+  const args = ["-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "junit_family=xunit1", "--tb=short"];
+  if (nodo) {
+    if (!/^[\w./\-\[\]:,]+$/.test(String(nodo))) throw Object.assign(new Error("datos"), { status: 400 });
+    dentro(raiz, String(nodo).split("::")[0]);
+    args.push(String(nodo));
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-pytest-")), xml = path.join(tmp, "informe.xml");
+  try {
+    const r = await ejecutarArchivo("python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
+      env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, process.env.PYTHONPATH].filter(Boolean).join(":"), PYTHONDONTWRITEBYTECODE: "1" } });
+    let texto = ""; try { texto = fs.readFileSync(xml, "utf8"); } catch {}
+    const resultados = [];
+    for (const m of texto.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+      const cab = m[1], cuerpo = m[2] || "";
+      const archivo = atributo(cab, "file"), nombre = atributo(cab, "name"), clase = atributo(cab, "classname");
+      const modulo = archivo.replace(/\.py$/, "").split("/").join(".");
+      const claseSola = clase.startsWith(modulo + ".") ? clase.slice(modulo.length + 1) : "";
+      const nodoId = archivo ? [archivo, claseSola, nombre].filter(Boolean).join("::") : `${clase}::${nombre}`;
+      const fallo = cuerpo.match(/<(failure|error)\b([^>]*)>([\s\S]*?)<\/\1>|<(failure|error)\b([^>]*)\/>/);
+      const omitido = /<skipped\b/.test(cuerpo);
+      resultados.push({ nombre: nodoId, nodo: nodoId, ruta: archivo, linea: Number(atributo(cab, "line")) + 1 || null,
+        ms: Math.round(Number(atributo(cab, "time") || 0) * 1000), estado: fallo ? "fallo" : omitido ? "omitido" : "ok",
+        mensaje: fallo ? desescapar(fallo[3] || atributo(fallo[2] || fallo[5] || "", "message")).slice(-3000) : "" });
+    }
+    return { resultados, codigo: r.codigo, salida: (r.stdout + r.stderr).slice(-4000) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // ---- tareas del proyecto (detectadas) ----
@@ -274,13 +339,14 @@ export async function atenderPuente(req, res, cabeceras) {
       if (!(await preguntarEnPc(`O Codestudio (${origen}) quer usar o terminal, o Git e as IAs deste computador.\n\nPermitir só se foi você que pediu agora.`)))
         return responder(403, { error: "negado" });
       const token = crypto.randomBytes(32).toString("base64url"), c = leerConfig();
-      c.tokens = [...c.tokens.slice(-4), hash(token)]; guardarConfig(c);
+      c.tokens = [...tokensVigentes(c).slice(-4), nuevoToken(hash(token))]; guardarConfig(c);
       return responder(200, { token });
     }
     if (await atenderPermisoInterno({ req, ruta, responder, leerCuerpo })) return;   // el gancho del agente Claude (con su secreto)
     const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida"].includes(ruta) ? url.searchParams.get("token") : null);
     if (!tokenValido(token)) return responder(401, { error: "token" });
 
+    if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
     if (req.method === "GET" && ruta === "/pc/estado") {
       const v = await ejecutarArchivo("git", ["--version"], { timeout: 5000 });
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
@@ -353,6 +419,7 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
     if (req.method === "POST" && ruta === "/pc/ia") {
       if (iaOcupada) return responder(409, { error: "ocupado" });

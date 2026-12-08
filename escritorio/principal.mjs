@@ -54,7 +54,8 @@ function crearTokenPuente() {
   const token = crypto.randomBytes(32).toString("base64url");
   let c = { tokens: [], proyectos: {} };
   c = leerConfigPuente();
-  c.tokens = [...(c.tokens || []).slice(-4), crypto.createHash("sha256").update(token).digest("hex")];
+  // mismo formato que la puente ({ h, creado }: vence a los 30 días); los antiguos (solo hash) los convierte la puente
+  c.tokens = [...(c.tokens || []).slice(-4), { h: crypto.createHash("sha256").update(token).digest("hex"), creado: Date.now() }];
   guardarConfigPuente(c);
   return token;
 }
