@@ -649,6 +649,49 @@
     .ide-bd-tabla-res .ide-bd-marca { width:28px; padding-right:0; }
     .ide-bd-tabla-res tr[data-fila] { cursor:pointer; }
     .ide-bd-tabla-res tr[data-fila]:hover td { background:color-mix(in srgb, var(--text) 4%, transparent); }
+    .ide-fase-dialogo.ide-copias-pc { width:min(880px, calc(100vw - 32px)); }
+    .ide-copias-pc > p { max-width:70ch; }
+    .ide-disco-columnas { display:grid; grid-template-columns:minmax(135px, 220px) minmax(0, 1fr); gap:12px; }
+    .ide-disco-columnas > * { min-width:0; }
+    .ide-copias-lista, .ide-sqlite-tablas { display:grid; align-content:start; gap:4px; max-height:60dvh; overflow:auto; padding:2px 6px 2px 2px; }
+    .ide-copias-lista h4, .ide-sqlite-tablas h4 { margin:8px 0 4px; font-size:12px; color:var(--muted); }
+    .ide-copias-lista button, .ide-sqlite-tablas button {
+      display:grid; gap:2px; justify-items:start; text-align:left; white-space:normal; overflow-wrap:anywhere; margin:0;
+    }
+    :is(.ide-copias-pc, .ide-sqlite-pc) button[aria-pressed="true"] { background:var(--surface-2); border-color:var(--primary); }
+    .ide-copias-aviso:not(:empty) { margin:8px 0; overflow-wrap:anywhere; }
+    .ide-copias-detalle { display:grid; align-content:start; gap:8px; }
+    .ide-copias-detalle > button { justify-self:start; }
+    .ide-copias-archivo { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+    /* mismo alto que el editor de código: al cambiar de pestaña (Datos, Consulta, Diagrama) el panel de abajo no salta */
+    .ide-bd.ide-sqlite-pc { height:440px; box-sizing:border-box; overflow:auto; }
+    #dialogText { white-space:pre-line; }   /* confirmaciones con varias líneas (restaurar puntos) */
+    .ide-sqlite-pc [hidden] { display:none; }
+    .ide-sqlite-pc :focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+    .ide-sqlite-ruta, .ide-sqlite-estado { overflow-wrap:anywhere; }
+    .ide-sqlite-estado:empty { display:none; }
+    .ide-sqlite-pc input:not([type="radio"]) {
+      min-width:0; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px;
+    }
+    .ide-sqlite-pc .ide-sqlite-grilla { max-height:clamp(150px, 50vh, 500px); }
+    .ide-sqlite-grilla th button { display:block; white-space:normal; text-align:left; margin:0; padding:2px 5px; font:inherit; }
+    .ide-sqlite-grilla th small { display:block; }
+    .ide-sqlite-grilla td.numero { text-align:right; font-variant-numeric:tabular-nums; }
+    .ide-sqlite-grilla td.nulo { color:var(--muted); font-style:italic; }
+    .ide-sqlite-grilla p { padding:0 8px; }
+    .ide-sqlite-editar { display:flex; align-items:center; gap:4px; }
+    .ide-sqlite-editar input { width:100%; font:inherit; }
+    .ide-sqlite-diagrama { overflow:auto; max-height:60vh; }
+    .ide-sqlite-diagrama rect { fill:var(--surface); stroke:var(--line); }
+    .ide-sqlite-diagrama line { stroke:var(--line); }
+    .ide-sqlite-diagrama text { fill:var(--text); font:12px var(--mono); }
+    .ide-sqlite-diagrama text:first-of-type, .ide-sqlite-diagrama text[font-weight="700"] { font-weight:700; }
+    .ide-sqlite-conexiones path { fill:none; stroke:var(--primary); stroke-width:1.5; }
+    .ide-sqlite-conexiones circle { fill:var(--primary); }
+    @media (max-width:620px) {
+      .ide-disco-columnas { grid-template-columns:minmax(0, 1fr); }
+      .ide-copias-lista, .ide-sqlite-tablas { max-height:180px; }
+    }
     .ide-bd-tabla-res tr.elegida td { background:color-mix(in srgb, var(--acento, var(--primary)) 14%, transparent); }
     .ide-aviso { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; background:color-mix(in srgb,var(--yellow) 10%,var(--surface)); border-bottom:1px solid var(--line); font-size:13px; }
     .ide-aviso[hidden] { display:none; }
@@ -6372,7 +6415,8 @@ json.dumps(_resultado)
             }
             return;
           }
-          if (evento.target.closest("dialog, #ideConsolasPc")) return;
+          if (evento.target.closest("dialog, #ideConsolasPc") ||
+              (evento.target.closest(".ide-sqlite-pc") && evento.target.matches("input, textarea, select, td"))) return;
           if (atenderAtajoIde(evento)) return;
           if (evento.key === "Escape" && ide.markdown && !$("#ideMarkdown").hidden && evento.target.closest("#ideMarkdown, #ideAbrirMarkdown")) {
             evento.preventDefault(); evento.stopPropagation(); cerrarMarkdownIde(); return;
@@ -6564,6 +6608,16 @@ json.dumps(_resultado)
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
         if (ide.ladoActivo === "derecha" && !ide.derecha) ide.ladoActivo = "izquierda";
+        if (a && esSqliteDiscoIde(a.ruta) && herramientasDiscoNativoIde(ide)) {
+          editor.hidden = true; vista.hidden = false;
+          mostrarSqlitePcIde(ide, vista, a.ruta);
+          if (busqueda.abierta) cerrarBusquedaIde(false);
+          pintarRodapeIde(); pintarDivisionIde(); return;
+        }
+        if (ide.visorSqlitePc) {
+          ide.visorSqlitePc.raiz.remove();
+          delete ide.visorSqlitePc;
+        }
         if (ide.pc && a?.pendientePc && !ide.sucios.has(a.ruta)) {
           if (enfocar) a.enfocarPc = true;
           editor.hidden = true; vista.hidden = false;
@@ -10029,6 +10083,10 @@ json.dumps(_resultado)
           [t("Abrir pasta"), "", pulsar("#ideSubirCarpeta")],
           [t("Baixar projeto (.zip)"), "", pulsar("#ideZip")],
           [t("Histórico do arquivo"), "", abrirHistorialIde],
+          ...(herramientasDiscoNativoIde(ide) ? [
+            [t("Pontos de restauração"), "", () => abrirCopiasPcIde()],
+            [t("Abrir banco SQLite"), "", abrirSelectorSqlitePcIde]
+          ] : []),
           ...(ide.pc ? [[t("Git: mostrar autor de cada linha"), "", alternarAutoriaGitIde]] : []),
           [t("Snippets"), "", gestionarFragmentosIde],
           ...DISPOSITIVOS_IDE.map(([modo, nombre]) => [t(nombre), "", () => elegirDispositivoIde(modo)]),
@@ -13309,6 +13367,9 @@ json.dumps(_resultado)
         }) : null;
         if (revisar) buscar("acciones").append(revisar);
         buscar("acciones").append(pull, push);
+        if (herramientasDiscoNativoIde(est)) buscar("acciones").append(
+          botonFaseIde(t("Restauração"), () => abrirCopiasPcIde(() => { if (dialogo.open) void refrescarGit(); }))
+        );
         rama.onchange = () => operar("cambiar", { rama: rama.value });
         mensaje.oninput = controles;
 
@@ -13380,6 +13441,577 @@ json.dumps(_resultado)
         }
         dialogo.showModal();
         operar();
+      }
+
+      // --- Puntos de restauración del proyecto en disco ---
+      const herramientasDiscoNativoIde = est => !!(window.codestudioNativo && est?.pc && espacioPcVivo(est) && tokenPuenteIde());
+      const esSqliteDiscoIde = ruta => /\.(db|sqlite3?)$/i.test(ruta);
+
+      function abrirCopiasPcIde(despues) {
+        const est = ide;
+        if (!herramientasDiscoNativoIde(est)) return;
+        const proyecto = est.ej.pc.id;
+        const dialogo = dialogoFaseIde(t("Pontos de restauração"), "ide-historial ide-copias-pc", "ideDialogoCopiasPc");
+        const lista = textoFaseIde("div", "", "ide-copias-lista");
+        const detalle = textoFaseIde("section", "", "ide-copias-detalle");
+        const aviso = textoFaseIde("div", "", "ide-copias-aviso");
+        aviso.setAttribute("role", "status");
+        const crear = botonFaseIde(t("Criar ponto agora"), () => operar(async () => {
+          const { punto } = await solicitarPuenteIde("/copias/ahora", { datos: { proyecto }, espera: 120000 });
+          aviso.textContent = t(punto ? "Ponto criado." : "Nada mudou desde o último ponto.");
+          if (punto) await cargarPuntos(punto);
+        }));
+        const panel = textoFaseIde("div", "", "ide-disco-columnas");
+        panel.append(lista, detalle);
+        dialogo.append(textoFaseIde("p", t("Um ponto é guardado de hora em hora e antes de cada pedido ao Claude. Fica no seu PC, fora da pasta do projeto."), "muted"),
+          crear, aviso, panel);
+        const cerrar = dialogo.querySelector(".ide-fase-cabecera button");
+        let ocupado = false, discoModificado = false;
+        dialogo.addEventListener("close", () => { if (discoModificado) despues?.(); });
+        dialogo.addEventListener("cancel", evento => { if (ocupado) evento.preventDefault(); });
+        dialogo.showModal();
+        const leer = (ruta = "", extras = {}) => solicitarPuenteIde("/copias" + ruta + "?" +
+          new URLSearchParams({ proyecto, ...extras }), { espera: 30000 });
+        const idioma = document.documentElement.lang;
+        const hora = new Intl.DateTimeFormat(idioma, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const dia = new Intl.DateTimeFormat(idioma, { dateStyle: "long" });
+        const hoy = new Date(), ayer = new Date(hoy);
+        ayer.setDate(ayer.getDate() - 1);
+
+        async function operar(accion) {
+          if (ocupado || !dialogo.open || !herramientasDiscoNativoIde(est)) return;
+          ocupado = true;
+          panel.inert = crear.disabled = cerrar.disabled = true;
+          aviso.textContent = t("Carregando…");
+          try {
+            await accion();
+            if (aviso.textContent === t("Carregando…")) aviso.textContent = "";
+          } catch (error) {
+            if (aviso.textContent === t("Carregando…")) aviso.replaceChildren();
+            aviso.append(textoFaseIde("div", mensajePuenteIde(error)));
+          } finally {
+            ocupado = false;
+            panel.inert = crear.disabled = cerrar.disabled = false;
+          }
+        }
+
+        async function cargarPuntos(elegido) {
+          const { puntos } = await leer();
+          lista.replaceChildren();
+          let anterior = "";
+          for (const punto of puntos) {
+            const fecha = new Date(punto.fecha), grupo = fecha.toDateString();
+            if (grupo !== anterior) {
+              lista.append(textoFaseIde("h4", grupo === hoy.toDateString() ? t("Hoje")
+                : grupo === ayer.toDateString() ? t("Ontem") : dia.format(fecha)));
+              anterior = grupo;
+            }
+            const prefijo = "Antes do pedido ao Claude: ";
+            const tipos = new Map([["Automático", "◷"], ["Antes de restaurar", "↶"], ["Ponto manual", "◆"]]);
+            const claude = punto.motivo.startsWith(prefijo);
+            const motivo = claude ? t("Antes do pedido ao Claude: {pedido}", { pedido: punto.motivo.slice(prefijo.length) })
+              : tipos.has(punto.motivo) ? t(punto.motivo) : punto.motivo;
+            const boton = botonFaseIde("", () => operar(() => mostrarPunto(punto)));
+            boton.dataset.punto = punto.id;
+            boton.setAttribute("aria-pressed", "false");
+            boton.append(textoFaseIde("strong", (claude ? "✦" : tipos.get(punto.motivo) || "•") + " " + hora.format(fecha)),
+              textoFaseIde("span", motivo), textoFaseIde("small", t("{n} arquivo(s)", { n: punto.archivos }), "muted"));
+            lista.append(boton);
+          }
+          if (!puntos.length) lista.textContent = t("Nenhum ponto de restauração.");
+          const punto = puntos.find(punto => punto.id === elegido) || puntos[0];
+          if (punto) await mostrarPunto(punto);
+          else detalle.replaceChildren();
+        }
+
+        async function mostrarPunto(punto) {
+          for (const boton of lista.querySelectorAll("button")) boton.setAttribute("aria-pressed", String(boton.dataset.punto === punto.id));
+          detalle.replaceChildren();
+          const { cambios } = await leer("/cambios", { id: punto.id });
+          const tipos = new Map([["nuevo", "Criado depois do ponto"], ["cambiado", "Alterado"], ["borrado", "Apagado depois do ponto"]]);
+          const diferencia = textoFaseIde("div", "");
+          if (!cambios.length) detalle.append(textoFaseIde("p", t("Nenhuma mudança desde este ponto."), "muted"));
+          for (const cambio of cambios) {
+            const fila = textoFaseIde("div", "", "ide-copias-archivo");
+            const acciones = textoFaseIde("div", "", "ide-puente-fila");
+            acciones.append(botonFaseIde(t("Ver diferença"), () => operar(async () => {
+              diferencia.replaceChildren();
+              const { antes, ahora } = await leer("/diff", { id: punto.id, ruta: cambio.ruta });
+              const mensajes = [["binario", "O arquivo é binário. A diferença não está disponível."],
+                ["grande", "O arquivo é grande demais para mostrar a diferença."]];
+              const limites = mensajes.filter(([clave]) => antes?.[clave] || ahora?.[clave]);
+              diferencia.append(textoFaseIde("strong", cambio.ruta));
+              if (limites.length) diferencia.append(...limites.map(([, mensaje]) => textoFaseIde("p", t(mensaje))));
+              else diferencia.append(crearDiffPuenteIde(antes ?? "", ahora ?? ""));
+              diferencia.scrollIntoView({ block: "nearest" });
+            })), botonFaseIde(t("Restaurar este arquivo"), () => restaurar(punto, [cambio.ruta])));
+            fila.append(textoFaseIde("code", cambio.ruta), textoFaseIde("small", t(tipos.get(cambio.tipo)), "muted"), acciones);
+            detalle.append(fila);
+          }
+          if (cambios.length) detalle.append(botonFaseIde(t("Restaurar tudo deste ponto"), () => restaurar(punto, cambios.map(cambio => cambio.ruta), true)));
+          detalle.append(diferencia);
+        }
+
+        function restaurar(punto, rutas, todas = false) {
+          const sucios = todas ? [...est.sucios] : rutas.filter(ruta => est.sucios.has(ruta));
+          const mensaje = [t("Os arquivos voltam a como estavam às {hora}. Antes disso, guardo um ponto do estado atual.", { hora: hora.format(punto.fecha) })];
+          if (!todas) mensaje.unshift(rutas[0]);
+          if (sucios.length) mensaje.push(t("Há alterações não salvas nestas abas. Os rascunhos serão mantidos no editor, mesmo que o arquivo no disco mude.") + "\n" + sucios.join("\n"));
+          confirm(t(todas ? "Restaurar tudo deste ponto?" : "Restaurar este arquivo?"), mensaje.join("\n\n"), () => void operar(async () => {
+            try {
+              const { restaurados, mantenidos } = await solicitarPuenteIde("/copias/restaurar", {
+                datos: { proyecto, id: punto.id, ...(todas ? {} : { rutas }) }, espera: 120000
+              });
+              aviso.replaceChildren(textoFaseIde("div", t("{n} arquivo(s) restaurado(s).", { n: restaurados.length })));
+              for (const ruta of mantenidos) aviso.append(textoFaseIde("div", t("{arquivo} foi criado depois e não foi apagado.", { arquivo: ruta })));
+            } finally {
+              discoModificado = true;
+              est.visorSqlitePc?.raiz.remove();
+              await refrescarDiscoClaudeIde(est);
+            }
+            await cargarPuntos(punto.id);
+          }));
+        }
+
+        void operar(() => cargarPuntos());
+      }
+
+      // --- Visor SQLite del espacio PC ---
+      function abrirSelectorSqlitePcIde() {
+        const est = ide;
+        if (!herramientasDiscoNativoIde(est)) return;
+        const dialogo = dialogoFaseIde(t("Abrir banco SQLite"));
+        const lista = textoFaseIde("div", "", "ide-fase-lista");
+        for (const { ruta } of est.archivos.filter(a => esSqliteDiscoIde(a.ruta))) {
+          lista.append(botonFaseIde(ruta, () => {
+            dialogo.close();
+            if (ide === est) abrirArchivoIde(ruta);
+          }));
+        }
+        if (!lista.children.length) lista.textContent = t("Nenhum banco SQLite no projeto.");
+        dialogo.append(lista);
+        dialogo.showModal();
+      }
+
+      function mensajeSqlitePcIde(error) {
+        if (error.message !== "sqlite") return mensajePuenteIde(error);
+        return error.detalle === "not authorized" ? t("A consulta aceita apenas SELECT.")
+          : t("Erro SQLite: {detalhe}", { detalhe: error.detalle || t("Não foi possível concluir a operação no PC.") });
+      }
+
+      function mostrarSqlitePcIde(est, vista, ruta) {
+        const previo = est.visorSqlitePc;
+        if (previo?.ruta === ruta && vista.contains(previo.raiz)) return;
+        const raiz = textoFaseIde("section", "", "ide-bd ide-sqlite-pc");
+        est.visorSqlitePc = { ruta, raiz };
+        const barra = textoFaseIde("div", "", "ide-puente-fila");
+        const estado = textoFaseIde("div", "", "ide-sqlite-estado");
+        estado.setAttribute("role", "status");
+        const lateral = textoFaseIde("nav", "", "ide-sqlite-tablas");
+        lateral.setAttribute("aria-label", t("Tabelas e vistas"));
+        const cuerpo = textoFaseIde("div", "", "ide-disco-columnas");
+        const contenido = textoFaseIde("section", "", "ide-sqlite-contenido");
+        const datos = textoFaseIde("div", "", "ide-bd");
+        const consulta = textoFaseIde("div", "", "ide-bd ide-bd-sql");
+        const diagrama = textoFaseIde("div", "", "ide-sqlite-diagrama");
+        const paneles = [[datos, t("Dados")], [consulta, t("Consulta SQL")], [diagrama, t("Diagrama")]];
+        const pestanas = paneles.map(([panel, rotulo]) => botonFaseIde(rotulo, () => elegirPanel(panel)));
+        barra.append(...pestanas);
+        contenido.append(datos, consulta, diagrama);
+        cuerpo.append(lateral, contenido);
+        raiz.append(textoFaseIde("strong", ruta, "ide-sqlite-ruta"), barra, estado, cuerpo);
+        vista.replaceChildren(raiz);
+
+        let esquema, tabla, orden, desc = false, filtro = "", desplazamiento = 0, turno = 0, escribiendo = false;
+        const limite = 100;
+        const pedir = (accion, extras = {}) => solicitarPuenteIde("/sqlite", {
+          datos: { proyecto: est.ej.pc.id, ruta, accion, ...extras }, espera: 30000
+        });
+        const vigente = () => herramientasDiscoNativoIde(est) && ide === est && est.activo === ruta && vista.contains(raiz);
+        const etiquetaTabla = ficha => ficha.total == null ? ficha.nombre : ficha.nombre + " (" + ficha.total + ")";
+        const botonesTabla = new Map();
+
+        function elegirPanel(elegido) {
+          paneles.forEach(([panel], indice) => {
+            panel.hidden = panel !== elegido;
+            pestanas[indice].setAttribute("aria-pressed", String(panel === elegido));
+          });
+        }
+
+        const sql = textoFaseIde("textarea", "");
+        sql.rows = 5;
+        sql.spellcheck = false;
+        sql.setAttribute("aria-label", t("Consulta SQL"));
+        const salidaSql = textoFaseIde("div", "", "ide-bd");
+        salidaSql.setAttribute("aria-live", "polite");
+        const ejecutar = botonFaseIde(t("Executar SQL"), async () => {
+          if (!vigente() || ejecutar.disabled || !sql.value.trim()) return;
+          ejecutar.disabled = true;
+          salidaSql.textContent = t("Carregando…");
+          try {
+            const respuesta = await pedir("consulta", { sql: sql.value });
+            salidaSql.replaceChildren(crearGrillaSqlitePcIde(respuesta.columnas, respuesta.filas));
+            if (respuesta.mas) salidaSql.append(textoFaseIde("p", t("Há mais linhas. Refine a consulta para ver o restante."), "muted"));
+          } catch (error) {
+            salidaSql.textContent = mensajeSqlitePcIde(error);
+          } finally {
+            ejecutar.disabled = false;
+          }
+        });
+        sql.onkeydown = evento => {
+          evento.stopPropagation();
+          if (evento.ctrlKey && evento.key === "Enter") { evento.preventDefault(); ejecutar.click(); }
+        };
+        consulta.append(textoFaseIde("small", t("Só leitura (SELECT)"), "muted"), sql, ejecutar, salidaSql);
+
+        const filtroCampo = textoFaseIde("input", "");
+        filtroCampo.type = "search";
+        filtroCampo.placeholder = t("Filtrar linhas");
+        filtroCampo.setAttribute("aria-label", filtroCampo.placeholder);
+        let relojFiltro;
+        filtroCampo.onkeydown = evento => evento.stopPropagation();
+        filtroCampo.oninput = () => {
+          clearTimeout(relojFiltro);
+          turno++;
+          filtro = filtroCampo.value;
+          desplazamiento = 0;
+          pagina.inert = true;
+          relojFiltro = setTimeout(cargarFilas, 250);
+        };
+        const pagina = textoFaseIde("div", "", "ide-bd");
+        datos.append(filtroCampo, pagina, textoFaseIde("small", t("As mudanças vão direto para o arquivo. Os pontos de restauração guardam versões anteriores."), "muted"));
+        elegirPanel(datos);
+
+        async function cargarEsquema() {
+          estado.textContent = t("Carregando…");
+          try {
+            esquema = await pedir("esquema");
+            if (!vigente()) return;
+            estado.textContent = "";
+            for (const [titulo, fichas] of [[t("Tabelas"), esquema.tablas], [t("Vistas"), esquema.vistas.map(nombre => ({ nombre }))]]) {
+              if (!fichas.length) continue;
+              lateral.append(textoFaseIde("h4", titulo));
+              for (const ficha of fichas) {
+                const boton = botonFaseIde(etiquetaTabla(ficha), () => seleccionarTabla(ficha));
+                botonesTabla.set(ficha, boton);
+                lateral.append(boton);
+              }
+            }
+            diagrama.replaceChildren(crearDiagramaSqlitePcIde(esquema.tablas));
+            const primera = botonesTabla.keys().next().value;
+            if (primera) seleccionarTabla(primera);
+            else { filtroCampo.hidden = true; pagina.textContent = t("Nenhuma tabela ou vista."); }
+          } catch (error) {
+            estado.replaceChildren(textoFaseIde("div", mensajeSqlitePcIde(error)),
+              botonFaseIde(t("Tentar novamente"), cargarEsquema));
+          }
+        }
+
+        function seleccionarTabla(ficha) {
+          if (escribiendo) return;
+          clearTimeout(relojFiltro);
+          tabla = ficha;
+          orden = undefined;
+          desc = false;
+          filtro = filtroCampo.value = "";
+          desplazamiento = 0;
+          for (const [opcion, boton] of botonesTabla) boton.setAttribute("aria-pressed", String(opcion === tabla));
+          elegirPanel(datos);
+          void cargarFilas();
+        }
+
+        async function cargarFilas() {
+          if (!vigente() || !tabla) return;
+          const solicitud = ++turno;
+          pagina.inert = false;
+          pagina.textContent = t("Carregando…");
+          try {
+            const respuesta = await pedir("filas", { tabla: tabla.nombre, limite, desplazamiento, orden, desc, filtro });
+            if (solicitud !== turno || !vigente()) return;
+            if (desplazamiento && desplazamiento >= respuesta.total) {
+              desplazamiento = Math.max(0, Math.floor((respuesta.total - 1) / limite) * limite);
+              return cargarFilas();
+            }
+            pintarFilas(respuesta);
+          } catch (error) {
+            if (solicitud === turno) pagina.replaceChildren(textoFaseIde("div", mensajeSqlitePcIde(error)),
+              botonFaseIde(t("Tentar novamente"), cargarFilas));
+          }
+        }
+
+        function pintarFilas({ columnas, filas, total, rowid }) {
+          // Una columna llamada rowid oculta la identidad interna que usa la API.
+          const editable = tabla.editable && rowid && !columnas.some(nombre => nombre.toLowerCase() === "rowid");
+          const metadatos = new Map(comoLista(tabla.columnas).map(columna => [columna.nombre, columna]));
+          const acciones = textoFaseIde("div", "", "ide-puente-fila");
+          const paginacion = textoFaseIde("div", "", "ide-puente-fila");
+          paginacion.append(
+            botonFaseIde(t("Página anterior"), () => { desplazamiento -= limite; void cargarFilas(); }),
+            textoFaseIde("span", t("{inicio}–{fim} de {total} linhas", { inicio: total ? desplazamiento + 1 : 0, fim: desplazamiento + filas.length, total })),
+            botonFaseIde(t("Próxima página"), () => { desplazamiento += limite; void cargarFilas(); })
+          );
+          paginacion.firstElementChild.disabled = desplazamiento === 0;
+          paginacion.lastElementChild.disabled = desplazamiento + limite >= total;
+          let idElegido;
+          const borrar = botonFaseIde(t("Apagar linha"), () => {
+            if (Number.isSafeInteger(idElegido))
+              confirm(t("Apagar linha?"), t("Apagar a linha selecionada deste banco?"), () => void escribir("borrar", { rowid: idElegido }));
+          });
+          borrar.disabled = true;
+          const cabecera = (celda, nombre) => {
+            const info = metadatos.get(nombre);
+            const claves = clavesColumnaSqliteIde(tabla, nombre);
+            const ordenar = botonFaseIde(nombre, () => {
+              desc = orden === nombre && !desc;
+              orden = nombre;
+              desplazamiento = 0;
+              void cargarFilas();
+            });
+            celda.setAttribute("aria-sort", orden === nombre ? (desc ? "descending" : "ascending") : "none");
+            const rotulo = [info?.tipo, claves].filter(Boolean).join(" ");
+            if (rotulo) ordenar.append(textoFaseIde("small", rotulo, "muted"));
+            if (orden === nombre) ordenar.append(desc ? " ↓" : " ↑");
+            celda.replaceChildren(ordenar);
+          };
+          const grilla = crearGrillaSqlitePcIde(columnas, filas.map(fila => rowid ? fila.slice(1) : fila), cabecera,
+            (celda, valor, nombre, indice) => {
+              const id = filas[indice][0];
+              if (!editable || !Number.isSafeInteger(id) || (valor !== null && typeof valor === "object")) return;
+              celda.tabIndex = 0;
+              celda.ondblclick = () => editarCeldaSqlitePcIde(celda, valor, nombre, metadatos.get(nombre), nuevo =>
+                escribir("actualizar", { rowid: id, columna: nombre, valor: nuevo }));
+              celda.onkeydown = evento => {
+                if (evento.target !== celda || evento.key !== "Enter") return;
+                evento.preventDefault();
+                evento.stopPropagation();
+                celda.ondblclick();
+              };
+            }, editable ? (celda, indice) => {
+              const id = filas[indice][0];
+              const selector = textoFaseIde("input", "");
+              selector.type = "radio";
+              selector.name = "ideFilaSqlitePc";
+              selector.disabled = !Number.isSafeInteger(id);
+              selector.setAttribute("aria-label", t("Selecionar linha {n}", { n: desplazamiento + indice + 1 }));
+              selector.onchange = () => { idElegido = id; borrar.disabled = false; };
+              celda.append(selector);
+            } : null);
+          if (editable) acciones.append(botonFaseIde(t("Nova linha"), () => {
+            if (vigente() && !escribiendo) insertarFilaSqlitePcIde(tabla, escribir);
+          }), borrar);
+          pagina.replaceChildren(acciones, grilla, paginacion);
+        }
+
+        async function escribir(accion, extras, aviso = estado) {
+          if (escribiendo || !vigente()) return false;
+          escribiendo = true;
+          lateral.inert = pagina.inert = true;
+          filtroCampo.disabled = true;
+          estado.textContent = t("Trabalhando…");
+          try {
+            const resultado = await pedir(accion, { tabla: tabla.nombre, ...extras });
+            estado.textContent = resultado.cambiadas === 0 ? t("A linha já não está disponível.") : t("Alteração gravada.");
+            if (tabla.total != null && (accion === "insertar" || (accion === "borrar" && resultado.cambiadas))) {
+              tabla.total += accion === "insertar" ? 1 : -resultado.cambiadas;
+              botonesTabla.get(tabla).textContent = etiquetaTabla(tabla);
+            }
+            await cargarFilas();
+            return true;
+          } catch (error) {
+            estado.textContent = aviso.textContent = mensajeSqlitePcIde(error);
+            return false;
+          } finally {
+            escribiendo = false;
+            lateral.inert = pagina.inert = filtroCampo.disabled = false;
+          }
+        }
+
+        void cargarEsquema();
+      }
+
+      function clavesColumnaSqliteIde(tabla, nombre) {
+        return [tabla.columnas?.some(columna => columna.nombre === nombre && columna.pk) ? "PK" : "",
+          tabla.claves?.some(clave => clave.desde === nombre) ? "FK" : ""].filter(Boolean).join(" ");
+      }
+
+      function crearGrillaSqlitePcIde(columnas, filas, cabecera, preparar, seleccionar) {
+        const marco = textoFaseIde("div", "", "ide-bd-tabla-res ide-sqlite-grilla");
+        marco.tabIndex = 0;
+        const tabla = textoFaseIde("table", "");
+        const encabezado = tabla.createTHead().insertRow();
+        if (seleccionar) {
+          const celda = textoFaseIde("th", "");
+          celda.setAttribute("aria-label", t("Selecionar linha"));
+          encabezado.append(celda);
+        }
+        for (const nombre of columnas) {
+          const celda = textoFaseIde("th", nombre);
+          celda.scope = "col";
+          cabecera?.(celda, nombre);
+          encabezado.append(celda);
+        }
+        const cuerpo = tabla.createTBody();
+        for (const [indice, valores] of filas.entries()) {
+          const fila = cuerpo.insertRow();
+          if (seleccionar) seleccionar(fila.insertCell(), indice);
+          for (const [posicion, nombre] of columnas.entries()) {
+            const valor = valores[posicion];
+            const celda = fila.insertCell();
+            celda.textContent = valor === null ? "NULL" : valor?.blob != null ? t("BLOB {n} bytes", { n: valor.blob })
+              : valor?.cortado != null ? valor.texto + "…" : String(valor ?? "");
+            celda.title = celda.textContent;
+            celda.classList.toggle("numero", typeof valor === "number");
+            celda.classList.toggle("nulo", valor === null);
+            preparar?.(celda, valor, nombre, indice);
+          }
+        }
+        marco.append(tabla);
+        if (!filas.length) marco.append(textoFaseIde("p", t("Nenhuma linha encontrada."), "muted"));
+        return marco;
+      }
+
+      function valorCampoSqliteIde(texto, columna) {
+        const numero = Number(texto);
+        const numerico = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(texto.trim());
+        const seguro = Number.isFinite(numero) && (!Number.isInteger(numero) || Number.isSafeInteger(numero));
+        const esTexto = /CHAR|CLOB|TEXT/i.test(columna?.tipo || "");
+        return numerico && seguro && !esTexto ? numero : texto;
+      }
+
+      function editarCeldaSqlitePcIde(celda, valor, nombre, columna, guardar) {
+        if (celda.querySelector("input")) return;
+        const texto = celda.textContent;
+        const campo = textoFaseIde("input", "");
+        campo.value = valor ?? "";
+        campo.setAttribute("aria-label", nombre);
+        const nulo = botonFaseIde("NULL", () => confirmar(null));
+        const cancelar = botonFaseIde(t("Cancelar"), cerrar);
+        const editor = textoFaseIde("div", "", "ide-sqlite-editar");
+        editor.append(campo, nulo, cancelar);
+        celda.replaceChildren(editor);
+        campo.focus(); campo.select();
+
+        function cerrar() {
+          celda.textContent = texto;
+          celda.focus();
+        }
+        async function confirmar(nuevo) {
+          editor.inert = true;
+          if (!await guardar(nuevo)) {
+            editor.inert = false;
+            campo.focus();
+          }
+        }
+        editor.onkeydown = evento => {
+          evento.stopPropagation();
+          if (evento.key === "Escape") { evento.preventDefault(); cerrar(); }
+          if (evento.target === campo && evento.key === "Enter" && !evento.isComposing) {
+            evento.preventDefault();
+            void confirmar(valorCampoSqliteIde(campo.value, columna));
+          }
+        };
+      }
+
+      function insertarFilaSqlitePcIde(tabla, guardar) {
+        const dialogo = dialogoFaseIde(t("Nova linha"), "ide-historial", "ideDialogoInsertarSqlite");
+        const formulario = textoFaseIde("form", "", "ide-fase-formulario");
+        const estado = textoFaseIde("p", "");
+        estado.setAttribute("role", "status");
+        const campos = tabla.columnas.map(columna => {
+          const etiqueta = textoFaseIde("label", [columna.nombre, columna.tipo].filter(Boolean).join(" "));
+          const campo = textoFaseIde("input", "");
+          const modo = textoFaseIde("select", "");
+          modo.setAttribute("aria-label", t("Valor para {coluna}", { coluna: columna.nombre }));
+          modo.append(new Option(t("Padrão da coluna"), "defecto"), new Option(t("Valor"), "valor"), new Option("NULL", "nulo"));
+          campo.disabled = true;
+          modo.onchange = () => { campo.disabled = modo.value !== "valor"; if (!campo.disabled) campo.focus(); };
+          if (columna.defecto != null) campo.placeholder = columna.defecto;
+          etiqueta.append(campo);
+          const fila = textoFaseIde("div", "", "ide-puente-fila");
+          fila.append(etiqueta, modo);
+          formulario.append(fila);
+          return { columna, campo, modo };
+        });
+        const guardarFila = botonFaseIde(t("Salvar"), null);
+        const cerrar = dialogo.querySelector(".ide-fase-cabecera button");
+        guardarFila.type = "submit";
+        formulario.append(estado, guardarFila);
+        dialogo.append(formulario);
+        dialogo.addEventListener("cancel", evento => { if (formulario.inert) evento.preventDefault(); });
+        formulario.onsubmit = async evento => {
+          evento.preventDefault();
+          if (formulario.inert) return;
+          const valores = Object.fromEntries(campos.filter(({ modo }) => modo.value !== "defecto")
+            .map(({ columna, campo, modo }) => [columna.nombre, modo.value === "nulo" ? null : valorCampoSqliteIde(campo.value, columna)]));
+          formulario.inert = cerrar.disabled = true;
+          estado.textContent = t("Trabalhando…");
+          if (await guardar("insertar", { valores }, estado)) dialogo.close();
+          else {
+            formulario.inert = cerrar.disabled = false;
+            if (estado.textContent === t("Trabalhando…")) estado.textContent = t("Não foi possível inserir a linha.");
+          }
+        };
+        dialogo.showModal();
+      }
+
+      function crearDiagramaSqlitePcIde(tablas) {
+        if (!tablas.length) return textoFaseIde("p", t("Nenhuma tabela."), "muted");
+        const nodo = (tipo, atributos = {}) => {
+          const elemento = document.createElementNS("http://www.w3.org/2000/svg", tipo);
+          for (const [nombre, valor] of Object.entries(atributos)) elemento.setAttribute(nombre, valor);
+          return elemento;
+        };
+        const svg = nodo("svg", { role: "img", "aria-label": t("Diagrama de chaves estrangeiras") });
+        const ancho = 224, separacion = 64, alturaFila = 22;
+        const columnas = Math.min(3, tablas.length);
+        const cajas = new Map();
+        let y = 16;
+        for (let inicio = 0; inicio < tablas.length; inicio += columnas) {
+          const grupo = tablas.slice(inicio, inicio + columnas);
+          grupo.forEach((tabla, columna) => cajas.set(tabla.nombre.toLowerCase(), {
+            x: 16 + columna * (ancho + separacion), y, tabla
+          }));
+          y += (Math.max(...grupo.map(tabla => tabla.columnas.length)) + 1) * alturaFila + separacion;
+        }
+        svg.setAttribute("width", columnas * (ancho + separacion));
+        svg.setAttribute("height", y - 16);
+        const conexiones = nodo("g", { class: "ide-sqlite-conexiones" });
+        svg.append(conexiones);
+        for (const caja of cajas.values()) {
+          const { x, y, tabla } = caja;
+          const altura = (tabla.columnas.length + 1) * alturaFila;
+          svg.append(nodo("rect", { x, y, width: ancho, height: altura, rx: 4 }),
+            nodo("line", { x1: x, y1: y + alturaFila, x2: x + ancho, y2: y + alturaFila }));
+          const lineas = [tabla.nombre, ...tabla.columnas.map(columna =>
+            [clavesColumnaSqliteIde(tabla, columna.nombre), columna.nombre, columna.tipo].filter(Boolean).join(" "))];
+          lineas.forEach((linea, indice) => {
+            const texto = nodo("text", { x: x + 8, y: y + 15 + indice * alturaFila, "font-weight": indice ? 400 : 700 });
+            const titulo = nodo("title");
+            titulo.textContent = linea;
+            texto.textContent = linea.length > 29 ? linea.slice(0, 28) + "…" : linea;
+            texto.append(titulo); svg.append(texto);
+          });
+          for (const clave of tabla.claves) {
+            const destino = cajas.get(clave.tabla.toLowerCase());
+            if (!destino) continue;
+            const origenY = y + (tabla.columnas.findIndex(c => c.nombre === clave.desde) + 1.5) * alturaFila;
+            const salidaX = x + ancho;
+            const destinoX = destino.x > x ? destino.x : destino.x + ancho;
+            const lateral = salidaX + 16;
+            const entrada = destinoX + (destino.x > x ? -16 : 16);
+            const destinoY = destino.y + alturaFila / 2;
+            const canal = Math.min(y, destino.y) - 8;
+            const ruta = destino.x > x && destino.y === y && destino.x === x + ancho + separacion
+              ? `M ${salidaX} ${origenY} H ${lateral} V ${destinoY} H ${destinoX}`
+              : `M ${salidaX} ${origenY} H ${lateral} V ${canal} H ${entrada} V ${destinoY} H ${destinoX}`;
+            const camino = nodo("path", { d: ruta });
+            const titulo = nodo("title");
+            titulo.textContent = tabla.nombre + "." + clave.desde + " → " + clave.tabla + (clave.hacia ? "." + clave.hacia : "");
+            camino.append(titulo);
+            conexiones.append(camino, nodo("circle", { cx: destinoX, cy: destinoY, r: 3 }));
+          }
+        }
+        return svg;
       }
 
       function abrirIaPuenteIde() {

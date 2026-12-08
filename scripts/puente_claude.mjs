@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { rutaClaude, pedirClaude, MODELO_NORMAL } from "./claude_local.mjs";
+import { crearPunto } from "./copias_local.mjs";   // punto de restauración antes de cada pedido
 
 const IGNORAR = new Set([".git", "node_modules", "venv", ".venv", "env", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build", "target", ".gradle", ".idea", ".next", ".cache"]);
 const MAX_ARCHIVO = 2_000_000, MAX_FOTO = 80_000_000, MAX_ARCHIVOS = 8000, MAX_ENVIO = 300_000;
@@ -394,6 +395,8 @@ export async function atenderClaude({ req, res, ruta, url, responder, leerCuerpo
   if (ruta === "/pc/claude/semana") return responder(200, await postSemana(proyectos?.(), c.idioma === "pt" ? "pt" : "es", Math.min(31, Math.max(1, Number(c.dias) || 7)))), true;
   if (ruta === "/pc/claude/agente") {
     const raiz = fs.realpathSync(carpetaDe(c.proyecto));
+    if (!ocupados.has(String(c.proyecto)))   // así se puede volver a como estaba antes del Claude, aunque pase el tiempo de «Desfazer»
+      await crearPunto(String(c.proyecto), raiz, "Antes do pedido ao Claude: " + String(c.mensaje || "").slice(0, 60)).catch(e => console.error("copias:", e.detalle || e.message));
     return responder(200, { id: iniciarAgente(raiz, String(c.proyecto), c) }), true;
   }
   const ej = ejecuciones.get(String(c.id || ""));

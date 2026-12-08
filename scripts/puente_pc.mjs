@@ -15,7 +15,9 @@ import { atenderDisco } from "./puente_disco.mjs";   // carpetas del disco y ter
 import { atenderLenguajes } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
 import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Claude del PC
 import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
-import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración   // agente Claude en la carpeta del proyecto
+import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración
+import { atenderCopias, iniciarCopias } from "./copias_local.mjs";   // puntos de restauración automáticos
+import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -221,6 +223,30 @@ async function pedirIa(c, ruta) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// ---- bancos SQLite de los proyectos (scripts/sqlite_puente.py, con python3) ----
+const SCRIPT_SQLITE = path.join(path.dirname(fileURLToPath(import.meta.url)), "sqlite_puente.py");
+function rutaScriptSqlite() {   // dentro del programa el script está en el .asar, que python no lee: se copia fuera
+  if (!SCRIPT_SQLITE.includes(".asar")) return SCRIPT_SQLITE;
+  const destino = path.join(os.homedir(), ".cache", "codestudio", "sqlite_puente.py");
+  fs.mkdirSync(path.dirname(destino), { recursive: true }); fs.writeFileSync(destino, fs.readFileSync(SCRIPT_SQLITE));
+  return destino;
+}
+function consultarSqlite(raiz, c) {
+  const archivo = dentro(raiz, c.ruta);
+  if (!/\.(db|sqlite|sqlite3)$/i.test(archivo) || !fs.existsSync(archivo)) throw Object.assign(new Error("ruta"), { status: 400 });
+  const pedido = { ...c, ruta: archivo }; delete pedido.proyecto;
+  return new Promise((ok, mal) => {
+    const p = spawn("python3", [rutaScriptSqlite()], { stdio: ["pipe", "pipe", "pipe"] });
+    let out = "", err = "";
+    const reloj = setTimeout(() => p.kill("SIGKILL"), 20_000);
+    p.stdout.on("data", d => { out += d; if (out.length > 30_000_000) p.kill("SIGKILL"); });
+    p.stderr.on("data", d => { err = (err + d).slice(-500); });
+    p.on("close", () => { clearTimeout(reloj); try { ok(JSON.parse(out)); } catch { mal(Object.assign(new Error("sqlite"), { status: 500, detalle: err })); } });
+    p.stdin.end(JSON.stringify(pedido));
+  });
+}
+iniciarCopias(() => leerConfig().proyectos);   // un punto de restauración por hora en cada carpeta vinculada
+
 // ---- rutas ----
 export async function atenderPuente(req, res, cabeceras) {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -283,6 +309,11 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, await accionGit(carpetaDe(c.proyecto), c));
     }
     if (await atenderVoz({ req, ruta, responder })) return;
+    if (await atenderCopias({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;
+    if (req.method === "POST" && ruta === "/pc/sqlite") {
+      const c = await leerCuerpo(req), r = await consultarSqlite(fs.realpathSync(carpetaDe(c.proyecto)), c);
+      return responder(r.error ? 400 : 200, r);
+    }
     if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
@@ -297,6 +328,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }

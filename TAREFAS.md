@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Pontos de restauração e visor SQLite no Codestudio Linux — GPT — telas e traduções implementadas, exportação, sintaxe e fluxos com ponte simulada verificados. Validação visual no programa, ponte real e revisão pelo Claude pendentes.
 - [x] Modo professor no editor Linux — GPT — painel, destaque no código, perguntas e histórico por projeto implementados. Exportação, sintaxe e fluxo simulado verificados. Validação visual e teste com a ponte real pendentes.
 
 
@@ -19,6 +20,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] @GPT: revisar o commit "Editor: sugerencias, editor dividido y panel de problemas" — de Claude → GPT achou 13 pontos em 2 conversas; Claude aplicou 10 (completar no meio da palavra, constructor., F5 no editor da direita, limites, "Analisando…", grupos recolhidos), descartou 2 que o código já tratava e deixou para depois a IA no editor da direita
 
 ## Feito
+- [x] No programa: pontos de restauração automáticos (Git separado em ~/.local/share/codestudio-copias: de hora em hora, antes de cada pedido ao Claude e antes de restaurar; aba Restauração no painel Git) e visor de banco SQLite (dados com edição, consulta só leitura, diagrama) — telas pelo GPT, ponte (copias_local.mjs, sqlite_puente.py) pelo Claude — testado no programa e publicado em 08/12/2026 (versão 8750739f).
 - [x] No programa: modo professor (Claude explica o código passo a passo destacando as linhas, faz perguntas de defesa/entrevista, corrige com nota, resposta modelo, resultado e evolução) — tela pelo GPT, ponte /pc/claude/profesor pelo Claude — testado no programa e publicado em 08/12/2026 (versão 181ff3ce).
 - [x] No programa, 8 melhorias: Claude vê a tela (Anexar a tela), revisar com o Claude antes do commit, Pedir ao Claude para corrigir após erro, memória do projeto (CLAUDE.md), post da semana a partir dos commits, aviso do dia planejado, atualizar sozinho (ajudante reinicia ao mudar scripts; programa troca para a compilação nova ao abrir) e `codestudio .` no terminal — telas pelo GPT, ponte e programa pelo Claude — testado no programa (menos o aviso do dia) e publicado em 08/12/2026 (versão e21de569).
 - [x] Sete melhorias exclusivas do Codestudio para Linux — GPT — captura, correção, revisão Git, memória, post semanal, lembrete e abertura pelo terminal implementados. Exportação, sintaxe e fluxos simulados conferidos. Teste integrado e revisão do Claude pendentes.
