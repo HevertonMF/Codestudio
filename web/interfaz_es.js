@@ -884,6 +884,8 @@ window.INTERFAZ_ES = {
  "Admin": "Admin",
  "Administração": "Administración",
  "Publicações": "Publicaciones",
+ "Ferramentas": "Herramientas",
+ "Executar no PC, depurar e perfil": "Ejecutar en el PC, depurar y perfil",
  "Restaurar tudo deste ponto?": "¿Restaurar todo desde este punto?",
  "Restaurar este arquivo?": "¿Restaurar este archivo?",
  "Apagar linha?": "¿Borrar la fila?",

@@ -174,6 +174,12 @@
     .ide-menu-lista { position:absolute; top:calc(100% + 4px); left:0; z-index:60; display:flex; flex-direction:column; gap:2px; min-width:250px; padding:6px; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--sombra-elevada, 0 10px 30px #0006); }
     .ide-menu-lista[hidden] { display:none; }
     .ide-menu-lista .btn.small { width:100%; justify-content:flex-start; text-align:left; white-space:nowrap; }
+    /* menús de la barra agrupada (programa de Linux): separador entre grupos y el perfil de ejecución dentro del menú */
+    .ide-menu-separador { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+    .ide-menu-lista .ide-menu-campo { display:grid; gap:4px; padding:4px 8px 6px; font-size:12px; color:var(--muted); }
+    .ide-menu-lista .ide-menu-campo select { width:100%; }
+    .ide-menu-grupo > summary, #ideEjecutarPcMenu > summary { list-style:none; cursor:pointer; }
+    .ide-menu-grupo > summary::-webkit-details-marker { display:none; }
     .ide-estado { font-size:12px; margin-left:auto; }
     .ide-cuerpo { position:relative; display:grid; grid-template-columns:var(--ancho-lateral, minmax(170px,240px)) minmax(0,1fr); min-height:460px; }
     .ide-tirador { position:absolute; top:0; bottom:0; width:7px; margin-left:-4px; z-index:5; cursor:col-resize; touch-action:none; }
@@ -6167,6 +6173,56 @@ json.dumps(_resultado)
         }
         return est.docs.get(ruta);
       }
+      // En el programa de Linux la barra del editor agrupa los botones por función: Ejecutar ▾, Guardar, Archivo ▾, Herramientas ▾ y Code ▾.
+      // Solo se mueven los botones (con sus ids y sus eventos); la web sigue con la barra de siempre.
+      function agruparBarraIde() {
+        const barra = $("#ide .ide-barra");
+        if (!window.codestudioNativo || !barra) return;
+        const porId = id => document.getElementById(id);
+        const separador = () => { const hr = document.createElement("hr"); hr.className = "ide-menu-separador"; return hr; };
+        const menu = (id, rotulo, piezas) => {
+          const d = document.createElement("details"); d.className = "ide-menu ide-menu-grupo"; d.id = id;
+          const s = document.createElement("summary"); s.className = "btn small ghost"; s.textContent = rotulo + " ▾";
+          const lista = document.createElement("div"); lista.className = "ide-menu-lista";
+          lista.append(...piezas.filter(Boolean));
+          d.append(s, lista);
+          return d;
+        };
+        // Ejecutar ▾: ejecutar en el PC, depurar y el perfil de ejecución
+        const ejecutar = porId("ideEjecutarPcMenu"), perfil = porId("idePerfil");
+        if (ejecutar && perfil) {
+          const etiqueta = document.createElement("label"); etiqueta.className = "ide-menu-campo";
+          etiqueta.append(textoFaseIde("span", t("Perfil de execução")), perfil);
+          ejecutar.querySelector(".ide-menu-lista").append(porId("ideDepurar"), separador(), etiqueta);
+          ejecutar.hidden = false;
+          ejecutar.querySelector("summary").setAttribute("aria-label", t("Executar no PC, depurar e perfil"));
+        }
+        // Archivo ▾: crear, abrir y exportar
+        const nuevo = porId("ideNuevo"), nuevaCarpeta = porId("ideNuevaCarpeta");
+        if (nuevo) nuevo.textContent = t("Novo arquivo");
+        if (nuevaCarpeta) nuevaCarpeta.textContent = t("Nova pasta");
+        const abrirPasta = porId("ideSubirCarpeta")?.closest("details");
+        const archivo = menu("ideMenuArchivo", t("Arquivo"), [nuevo, nuevaCarpeta, separador(), porId("ideSubir"), porId("ideSubirInput"),
+          porId("ideAbrirCarpetaPc"), porId("ideSubirCarpeta"), porId("ideSubirCarpetaInput"), separador(), porId("ideZip")]);
+        abrirPasta?.remove();
+        // Herramientas ▾
+        const puente = porId("idePuente");
+        if (puente) { puente.title = t("Conectar ao PC"); if (puente.lastChild?.nodeType === Node.TEXT_NODE) puente.lastChild.textContent = " " + t("Conectar ao PC"); }
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        porId("ideGuardar")?.after(archivo, herramientas);
+        // Code ▾: el asistente, el autocompletar, las búsquedas… y el modo profesor
+        const profesor = porId("ideAbrirProfesor"), listaCode = porId("ideMenuAsistenteLista");
+        if (profesor && listaCode) { profesor.setAttribute("role", "menuitem"); profesor.textContent = t("Modo professor"); listaCode.prepend(profesor); }
+        // un menú abierto cierra los demás; elegir una opción cierra su menú
+        barra.addEventListener("toggle", evento => {
+          if (evento.target.matches?.("details.ide-menu") && evento.target.open)
+            barra.querySelectorAll("details.ide-menu[open]").forEach(d => { if (d !== evento.target) d.open = false; });
+        }, true);
+        barra.addEventListener("click", evento => {
+          const opcion = evento.target.closest("details.ide-menu .ide-menu-lista button");
+          if (opcion) opcion.closest("details").open = false;
+        });
+      }
       function sincronizarDocs(est = ide) {   // copia el texto de los documentos a est.archivos
         for (const [ruta, d] of est.docs) { const a = est.archivos.find(x => x.ruta === ruta); if (a && !a.binario) a.contenido = d.getValue(); }
       }
@@ -6328,6 +6384,7 @@ json.dumps(_resultado)
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
             </div>
           </div>`;
+        agruparBarraIde();
         if (ide.cm2) { soltarDerechaIde(); ide.cm2 = null; }   // el editor de la derecha anterior ya no existe
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
@@ -12544,7 +12601,8 @@ json.dumps(_resultado)
         if (est.panel === "mysql" && !puenteDisponibleIde()) mostrarPanelIde("terminal");
         $("#ideGit").hidden = !puenteDisponibleIde();
         $("#ideAbrirCarpetaPc").hidden = !puenteDisponibleIde();
-        $("#ideEjecutarPcMenu").hidden = !puenteDisponibleIde();
+        // en el programa el menú también guarda Depurar y el perfil: solo se esconde «Ejecutar en el PC»
+        if (window.codestudioNativo) $("#ideEjecutarPc").hidden = !puenteDisponibleIde(); else $("#ideEjecutarPcMenu").hidden = !puenteDisponibleIde();
         if (panel.hidden) return;
         const sesiones = terminalesPcIde(est), barra = $("#idePestanasTerminalPc"), cuerpo = $("#ideConsolasPc");
         const ruta = $("#ideRutaPc");
