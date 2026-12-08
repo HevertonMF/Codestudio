@@ -329,6 +329,9 @@
     .ide-mysql-arbol ul { margin:0 0 6px; padding-left:24px; list-style:none; }
     .ide-mysql-arbol li small { display:block; color:var(--muted); }
     .ide-mysql-trabajo { min-width:0; display:grid; gap:6px; align-content:start; }
+    .ide-bancos-cabecera { padding: 8px; border-bottom: 1px solid var(--line); }
+    .ide-bancos-cabecera select { max-width: 100%; }
+    .ide-bancos-sqlite:not([hidden]) { display: grid; min-height: 0; overflow: auto; max-height: var(--alto-salida, 420px); }
     .ide-mysql .ide-mysql-editor .CodeMirror { height:128px; }
     .ide-mysql-acciones { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
     .ide-mysql-acciones button { margin:0; }
@@ -442,6 +445,8 @@
     .ide .ide-cuerpo { min-height:0; }
     .ide .ide-lateral { max-height:calc(var(--alto-editor, 440px) + 60px); }
     .ide .ide-chat { max-height:calc(var(--alto-editor, 440px) + 60px); }
+    .ide.con-alto-panel .ide-salida { min-height: var(--alto-salida); }
+    .ide.con-alto-panel :is(.ide-problemas, .ide-fase-panel, .ide-mysql) { min-height: var(--espacio-panel); }
     .ide .ide-salida { max-height:var(--alto-salida, 300px); overflow:auto; }
     .ide .ide-previa { height:var(--alto-previa, 420px); }
     .ide .ide-previa.ide-previa-servidor { height:var(--alto-previa, 540px); }
@@ -768,8 +773,13 @@
     .ide-terminal-entrada { font:inherit; color:var(--text); background:transparent; border:0; border-bottom:1px dashed var(--primary); width:40ch; max-width:100%; padding:0; caret-color:var(--primary); }
     .CodeMirror .ide-linea-error { background:rgba(255,85,85,.2); }
     .ide-fantasma { color:#b5bad2; font-style:italic; white-space:pre; pointer-events:none; }
-    .ide-cuerpo.con-chat { grid-template-columns:var(--ancho-lateral, minmax(150px,220px)) minmax(0,1fr) minmax(260px,360px); }
+    .ide-cuerpo.con-chat { grid-template-columns:var(--ancho-lateral, minmax(150px,220px)) minmax(0,1fr) var(--ancho-chat, minmax(260px,360px)); }
     .ide-chat { border-left:1px solid var(--line); background:var(--bg); display:flex; flex-direction:column; min-width:0; max-height:560px; }
+    .ide-tirador-chat { display: none; }
+    @media(min-width:1251px) {
+      .ide-tirador-chat { display: block; position: absolute; z-index: 3; left: auto; right: calc(var(--ancho-chat, 360px) - 4px); top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
+    }
+    .ide-mysql.con-alto-panel:not([hidden]) { max-height: var(--alto-salida); overflow: auto; }
     .ide-chat[hidden] { display:none; }
     .ide-chat-barra { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; }
     .ide-chat-barra .ide-mini { margin-left:auto; }
@@ -1463,6 +1473,13 @@
     :focus-visible { outline: 3px solid #f5b700 !important; outline-offset: 2px; }
     /* Inicio: la línea */
     #inicio { padding: 28px clamp(20px, 3.2vw, 40px) 0; }
+    .inicio-oficina { margin-bottom: 20px; }
+    .inicio-oficina-cabecera, .inicio-oficina-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .inicio-oficina-cabecera { justify-content: space-between; margin-bottom: 12px; }
+    .inicio-oficina-cabecera h2, .inicio-oficina-proyecto p { margin: 0; }
+    .inicio-oficina-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+    .inicio-oficina-proyecto { display: grid; align-content: start; gap: 6px; border-inline-start: 4px solid var(--linea-e); overflow-wrap: anywhere; }
+    .inicio-oficina-proyecto[data-ausente] { border-inline-start-color: var(--line); color: var(--muted); }
     .metro { padding: 6px 0 26px; max-width: 980px; }
     #inicio .inicio-destaque { grid-template-columns: minmax(0, 1fr); max-width: 760px; padding: 0; margin-top: 8px; }
     /* la línea a la izquierda y el reto de código a la derecha, alto y estrecho */
@@ -4984,6 +5001,13 @@ json.dumps(_resultado)
         if (ide && $("#ide") && !$("#" + vista)?.contains($("#ide"))) {
           if (profesorIde) cerrarProfesorIde();
           guardarSesionIde();
+          if (herramientasProyectoPcIde(ide)) {
+            document.documentElement.classList.remove("ide-bloqueo");
+            if (document.fullscreenElement && $("#ide").contains(document.fullscreenElement)) {
+              ide.pantallaNativa = false;
+              document.exitFullscreen().catch(() => {});
+            }
+          }
           programarAutoguardadoIde(ide, true);
         }
         $$(".view").forEach(v => v.classList.toggle("active", v.id === vista));
@@ -5164,12 +5188,73 @@ json.dumps(_resultado)
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
         conectarMetroInicio(); cargarLineasMetro(); encajarInicio();
+        if (window.codestudioNativo) void pintarOficinaInicio();
+      }
+
+      async function pintarOficinaInicio() {
+        const inicio = $("#inicio"), contenido = inicio.firstElementChild;
+        try {
+          await accesoNativoIde;
+          if (!tokenPuenteIde() || !contenido?.isConnected || !inicio.classList.contains("active")) return;
+          const { proyectos } = await solicitarPuenteIde("/escritorio", { espera: 60000 });
+          if (!contenido.isConnected || !inicio.classList.contains("active")) return;
+          const seccion = textoFaseIde("section", "", "inicio-oficina");
+          const cabecera = textoFaseIde("div", "", "inicio-oficina-cabecera");
+          cabecera.append(textoFaseIde("h2", t("Seu escritório")), botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde));
+          seccion.append(cabecera);
+          const hoy = fechaLocalAdmin();
+          for (const entrada of leerPlanAdmin().agenda) {
+            if (entrada?.fecha === hoy && typeof entrada.proyecto === "string")
+              seccion.append(textoFaseIde("p", t("Publicação de hoje: {projeto}", { projeto: entrada.proyecto }), "muted"));
+          }
+          const lista = textoFaseIde("div", "", "inicio-oficina-lista");
+          const actividad = proyecto => Number(proyecto.git?.ultimo?.fecha || proyecto.modificado) || 0;
+          for (const proyecto of comoLista(proyectos).slice().sort((a, b) => actividad(b) - actividad(a))) {
+            const tarjeta = textoFaseIde("article", "", "card inicio-oficina-proyecto");
+            tarjeta.append(textoFaseIde("strong", proyecto.nombre));
+            if (!proyecto.existe) {
+              tarjeta.dataset.ausente = "";
+              tarjeta.append(textoFaseIde("p", t("Pasta não encontrada")));
+            } else {
+              const git = proyecto.git;
+              if (git) {
+                tarjeta.append(textoFaseIde("code", git.rama), textoFaseIde("p", git.cambios
+                  ? t("{n} mudanças sem commit", { n: git.cambios }) : t("Tudo commitado"), "muted"));
+                if (Number.isFinite(git.ultimo?.fecha)) tarjeta.append(textoFaseIde("p", t("{quando}: {mensagem}", {
+                  quando: fechaHistorialIde(git.ultimo.fecha), mensagem: git.ultimo.mensaje
+                })));
+              }
+              const notas = comoLista(proyecto.notas).slice().sort((a, b) => b.fecha - a.fecha);
+              const pendientes = notas.reduce((total, nota) => total + (Number(nota.pendientes) || 0), 0);
+              const siguiente = notas.find(nota => nota.primerPendiente);
+              if (siguiente) tarjeta.append(textoFaseIde("p", t("Próximo: {tarefa}", { tarefa: siguiente.primerPendiente })));
+              if (notas.length) tarjeta.append(textoFaseIde("p", t("Tarefas pendentes: {n}", { n: pendientes }), "muted"));
+              const acciones = textoFaseIde("div", "", "inicio-oficina-acciones");
+              const abrir = despues => {
+                cambiarVista("editor");
+                if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
+                else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, false, null, despues);
+              };
+              acciones.append(botonFaseIde(t("Abrir no editor"), () => abrir()),
+                botonFaseIde(t("Notas"), () => abrir(abrirNotasProyectoIde)));
+              tarjeta.append(acciones);
+            }
+            lista.append(tarjeta);
+          }
+          if (lista.childElementCount) seccion.append(lista);
+          else seccion.append(textoFaseIde("p", t("Abra uma pasta do PC no Editor ou crie um projeto novo")),
+            botonFaseIde(t("Abrir pasta do PC…"), abrirCarpetasPcIde));
+          contenido.before(seccion);
+          encajarInicio();
+        } catch (_) {
+          // El Inicio de estudio sigue disponible si la puente está apagada.
+        }
       }
       // en pantallas anchas el Inicio cabe sin desplazarse: si sobra altura, se ocultan los últimos proyectos de la lista
       function encajarInicio() {
         const filas = [...document.querySelectorAll("#inicio .metro-parada")];
         filas.forEach(f => f.hidden = false);
-        if (!$("#inicio").classList.contains("active") || innerWidth < 1151) return;
+        if (!$("#inicio").classList.contains("active") || $("#inicio .inicio-oficina") || innerWidth < 1151) return;
         const sobra = () => document.scrollingElement.scrollHeight > innerHeight + 1;
         for (let i = filas.length - 1; i >= 2 && sobra(); i--) filas[i].hidden = true;
         const numeros = $("#inicio .inicio-numeros"), desafio = $("#inicio .inicio-desafio p");
@@ -6029,7 +6114,9 @@ json.dumps(_resultado)
           espacioLocal.est = ide;
           if (ide.pc) vigilarEspacioPcIde(ide);
           if (espacioLocal.primeraVez) {   // el editor ocupa toda la pantalla y las carpetas empiezan cerradas, como en el VS Code
-            espacioLocal.primeraVez = false; ide.pantallaCompleta = true; ajustarAlturasIde();
+            espacioLocal.primeraVez = false;
+            if (!herramientasProyectoPcIde(ide)) ide.pantallaCompleta = true;
+            ajustarAlturasIde();
             if (!ide.pc) setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
           return;
@@ -6268,6 +6355,19 @@ json.dumps(_resultado)
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
         ] : [];
         const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasPc, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        if (herramientasProyectoPcIde(ide)) {
+          const comandos = comandosOficinaIde();
+          const lista = herramientas.querySelector(".ide-menu-lista");
+          const botones = comandos.map(([rotulo, atajo, accion, disponible]) => {
+            const boton = botonFaseIde(rotulo, accion);
+            if (atajo) boton.title = atajo;
+            return [boton, disponible];
+          });
+          lista.prepend(...botones.map(([boton]) => boton), separador());
+          herramientas.addEventListener("toggle", () => {
+            if (herramientas.open) botones.forEach(([boton, disponible]) => { boton.hidden = !disponible(); });
+          });
+        }
         porId("ideGuardar")?.after(archivo, herramientas);
         // Code ▾: el asistente, el autocompletar, las búsquedas… y el modo profesor
         const profesor = porId("ideAbrirProfesor"), listaCode = porId("ideMenuAsistenteLista");
@@ -6509,7 +6609,7 @@ json.dumps(_resultado)
         conectarSimbolosIde(ide.cm);
         conectarFantasma(ide.cm); pintarBotonAutoIA();
         conectarVistasIde(); conectarFiltroIde(); conectarEditorIde(); conectarArrastreIde();
-        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); });
+        ide.cm.on("focus", () => { ide.ladoActivo = "izquierda"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); if (herramientasProyectoPcIde(ide) && ide.panel === "pruebas") pintarPruebasIde(); });
         conectarSugerenciasIde(ide.cm); conectarDivisionIde(); conectarBibliotecaIde(); conectarGeneradorIde();
         $("#ideTelaEditor").onclick = () => alternarTelaInteiraIde("editor"); $("#ideTelaPanel").onclick = () => alternarTelaInteiraIde("panel"); setTimeout(ofrecerBorradorIde, 0);
         document.querySelectorAll("#ide [data-panel]").forEach(b => b.onclick = () => mostrarPanelIde(b.dataset.panel));
@@ -6543,6 +6643,12 @@ json.dumps(_resultado)
           if (evento.target.closest("dialog, #ideConsolasPc") ||
               (window.codestudioNativo && evento.target.closest("#ideMysql .CodeMirror")) ||
               (evento.target.closest(".ide-sqlite-pc") && evento.target.matches("input, textarea, select, td"))) return;
+          if (evento.shiftKey && evento.altKey && !evento.ctrlKey && !evento.metaKey && evento.code === "KeyO" &&
+              evento.target.closest("#ideEditor, #ideEditor2") && archivoJavaLspIde()) {
+            evento.preventDefault(); evento.stopPropagation();
+            if (!evento.repeat) void organizarImportsJavaIde();
+            return;
+          }
           if (atenderAtajoIde(evento)) return;
           if (evento.key === "Escape" && ide.markdown && !$("#ideMarkdown").hidden && evento.target.closest("#ideMarkdown, #ideAbrirMarkdown")) {
             evento.preventDefault(); evento.stopPropagation(); cerrarMarkdownIde(); return;
@@ -6734,6 +6840,7 @@ json.dumps(_resultado)
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
         if (ide.ladoActivo === "derecha" && !ide.derecha) ide.ladoActivo = "izquierda";
+        if (herramientasProyectoPcIde(ide) && ide.panel === "pruebas") pintarPruebasIde();
         if (a && esSqliteDiscoIde(a.ruta) && herramientasDiscoNativoIde(ide)) {
           editor.hidden = true; vista.hidden = false;
           mostrarSqlitePcIde(ide, vista, a.ruta);
@@ -6879,7 +6986,14 @@ json.dumps(_resultado)
       // ---- Ancho de la lista de archivos: se arrastra el borde, como en el VS Code (se recuerda en este navegador) ----
       function aplicarAnchoLateralIde() {
         const raiz = $("#ide"), tirador = $("#ideTirador"), lateral = $(".ide-lateral"); if (!raiz || !tirador || !lateral) return;
-        let ancho = 0; try { ancho = +localStorage.getItem("ideAnchoLateral") || 0; } catch (_) {}
+        let ancho = 0;
+        if (herramientasProyectoPcIde(ide)) {
+          if (ide.anchoLateral) ancho = Math.min(ide.anchoLateral, Math.max(200, $(".ide-cuerpo").clientWidth * 0.7));
+          if (ide.anchoChat) raiz.style.setProperty("--ancho-chat", Math.min(ide.anchoChat, Math.max(260, $(".ide-cuerpo").clientWidth * 0.45)) + "px");
+          else raiz.style.removeProperty("--ancho-chat");
+        } else {
+          try { ancho = +localStorage.getItem("ideAnchoLateral") || 0; } catch (_) {}
+        }
         if (ancho) raiz.style.setProperty("--ancho-lateral", ancho + "px"); else raiz.style.removeProperty("--ancho-lateral");
         tirador.style.left = lateral.offsetWidth + "px";
       }
@@ -6887,7 +7001,8 @@ json.dumps(_resultado)
         const tirador = $("#ideTirador"), cuerpo = $(".ide-cuerpo"); if (!tirador || !cuerpo) return;
         const fijar = px => {
           const max = Math.max(200, cuerpo.clientWidth * 0.7), ancho = Math.round(Math.min(max, Math.max(140, px)));
-          try { localStorage.setItem("ideAnchoLateral", String(ancho)); } catch (_) {}
+          if (herramientasProyectoPcIde(ide)) { ide.anchoLateral = ancho; programarSesionIde(); }
+          else try { localStorage.setItem("ideAnchoLateral", String(ancho)); } catch (_) {}
           aplicarAnchoLateralIde();
         };
         tirador.onpointerdown = ev => {
@@ -6901,7 +7016,20 @@ json.dumps(_resultado)
           };
           tirador.addEventListener("pointermove", mover); tirador.addEventListener("pointerup", soltar); tirador.addEventListener("pointercancel", soltar);
         };
-        tirador.ondblclick = () => { try { localStorage.removeItem("ideAnchoLateral"); } catch (_) {} aplicarAnchoLateralIde(); if (ide && ide.cm) ide.cm.refresh(); };
+        tirador.ondblclick = () => {
+          if (herramientasProyectoPcIde(ide)) { ide.anchoLateral = undefined; programarSesionIde(); }
+          else try { localStorage.removeItem("ideAnchoLateral"); } catch (_) {}
+          aplicarAnchoLateralIde();
+          ide?.cm?.refresh();
+        };
+        if (herramientasProyectoPcIde(ide)) {
+          const est = ide, lateral = $(".ide-lateral");
+          lateral.open = !est.lateralCerrado;
+          lateral.ontoggle = () => {
+            est.lateralCerrado = !lateral.open;
+            if (ide === est) programarSesionIde(est);
+          };
+        }
         tirador.onkeydown = ev => {   // con el teclado: flechas izquierda/derecha
           if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
           ev.preventDefault(); fijar($(".ide-lateral").offsetWidth + (ev.key === "ArrowRight" ? 20 : -20)); if (ide && ide.cm) ide.cm.refresh();
@@ -7985,7 +8113,7 @@ json.dumps(_resultado)
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
         conectarSimbolosIde(ide.cm2);
         conectarSugerenciasIde(ide.cm2);
-        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); });
+        ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); if (herramientasProyectoPcIde(ide) && ide.panel === "pruebas") pintarPruebasIde(); });
       }
       function pintarDivisionIde() {
         pintarCodigoDivididoIde();
@@ -8149,7 +8277,7 @@ json.dumps(_resultado)
         $("#ideRequisiciones").hidden = cual !== "requisiciones";
         if (verFase && ide.vista === "editor") cambiarVistaIde("editor");
         $("#ideMysql").hidden = cual !== "mysql";
-        if (cual === "mysql") pintarMysqlIde();
+        if (cual === "mysql") pintarBancosIde();
         if (cual === "pruebas") pintarPruebasIde();
         if (cual === "requisiciones") pintarRequisicionesIde();
         $("#ide").classList.toggle("ver-puente", cual === "pc");
@@ -8165,7 +8293,7 @@ json.dumps(_resultado)
         ajustarAlturasIde();
       }
 
-      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaMysql" role="tab" data-panel="mysql" aria-controls="ideMysql" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>MySQL</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
+      const htmlPestanasPanelIde = nombre => `<span class="ide-panel-pestanas" role="tablist"><button class="ide-panel-pestana" role="tab" data-panel="terminal" aria-selected="true">${nombre}</button><button class="ide-panel-pestana" role="tab" data-panel="problemas" aria-selected="false" title="Ctrl+Shift+M">${t("Problemas")} <span class="ide-problemas-cuenta" id="ideProblemasCuenta"></span></button><button class="ide-panel-pestana" id="idePestanaPc" role="tab" data-panel="pc" aria-controls="ideTerminalPc" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${t("Terminal do PC")}</button><button class="ide-panel-pestana" id="idePestanaMysql" role="tab" data-panel="mysql" aria-controls="ideMysql" aria-selected="false"${puenteDisponibleIde() ? "" : " hidden"}>${herramientasProyectoPcIde(ide) ? t("Bancos de dados") : "MySQL"}</button><button class="ide-panel-pestana" id="idePestanaPruebas" role="tab" data-panel="pruebas" aria-controls="idePruebas" aria-selected="false">${t("Testes")}</button><button class="ide-panel-pestana" id="idePestanaRequisiciones" role="tab" data-panel="requisiciones" aria-controls="ideRequisiciones" aria-selected="false">${t("Requisições")}</button><button class="ide-panel-pestana" id="idePestanaDepuracion" role="tab" data-panel="depuracion" aria-controls="ideDepuracion" aria-selected="false">${t("Depuração")}</button></span>`;
 
       // ---- Buscar en mis ejercicios: encuentra código en todos tus ejercicios guardados, lo abre a la derecha (solo lectura) y lo copia al proyecto ----
       const ejerciciosCache = new Map();   // id -> { actualizado, ej }
@@ -8659,7 +8787,7 @@ json.dumps(_resultado)
         const dialogo = $("#ideGenerador"), selector = $("#ideGenDesdeBd");
         selector.replaceChildren(new Option(t("— colar CREATE TABLE —"), ""));
         for (const archivo of est.archivos) {
-          if (archivo.binario && /\.(db|sqlite3?)$/i.test(archivo.ruta)) selector.add(new Option(archivo.ruta, archivo.ruta));
+          if (esSqliteDiscoIde(archivo.ruta) && (archivo.binario || herramientasProyectoPcIde(est))) selector.add(new Option(archivo.ruta, archivo.ruta));
         }
         if (!dialogo.dataset.usado) {
           $("#ideGenSql").value = sqlProyecto;
@@ -8752,21 +8880,35 @@ json.dumps(_resultado)
       async function leerBdGeneradorIde() {
         const est = ide, selector = $("#ideGenDesdeBd"), dialogo = $("#ideGenerador");
         const sql = $("#ideGenSql"), banco = $("#ideGenBd"), vista = $("#ideGenVista");
-        const archivo = est?.archivos.find(a => a.binario && a.ruta === selector.value);
+        const nativo = herramientasProyectoPcIde(est);
+        const archivo = est?.archivos.find(a => (nativo || a.binario) && a.ruta === selector.value);
         if (!archivo) { actualizarGeneradorIde(); return; }
         const lectura = Symbol();
         selector.lectura = lectura;
         sql.disabled = banco.disabled = $("#ideGenOk").disabled = true;
         vista.textContent = t("Lendo…");
         try {
-          const respuesta = await ejecutarEnPython("bd", {
+          // La puente limita cada celda de texto: se lee el DDL por tramos y se recompone por tabla.
+          const consulta = `WITH RECURSIVE tramos(id, sql, inicio) AS (
+            SELECT rowid, sql, 1 FROM sqlite_master
+              WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_' AND sql IS NOT NULL
+            UNION ALL
+            SELECT id, sql, inicio + 1000 FROM tramos WHERE inicio + 1000 <= length(sql)
+          ) SELECT id, substr(sql, inicio, 1000) FROM tramos ORDER BY id, inicio`;
+          const respuesta = nativo ? await solicitarPuenteIde("/sqlite", {
+            datos: { proyecto: est.ej.pc.id, ruta: archivo.ruta, accion: "consulta", sql: consulta }, espera: 30000
+          }) : await ejecutarEnPython("bd", {
             ruta: archivo.ruta, contenido: archivo.contenido,
             sql: "SELECT sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY rowid;",
             guardar: false, en_vivo: false
           }, "pyBd", null);
           if (!respuesta || respuesta.error) throw new Error(respuesta?.error || t("Não consegui ler o banco de dados."));
           if (!vigente()) return;
-          const sentencias = (respuesta.resultado?.lineas || []).map(([sentencia]) => sentencia.trim().replace(/;$/, ""));
+          if (respuesta.mas) throw new Error(t("O SQLite retornou uma estrutura incompleta."));
+          const ddl = new Map();
+          if (nativo) for (const [id, tramo] of respuesta.filas) ddl.set(id, (ddl.get(id) || "") + tramo);
+          const sentencias = (nativo ? [...ddl.values()] : (respuesta.resultado?.lineas || []).map(([sentencia]) => sentencia))
+            .map(sentencia => sentencia.trim().replace(/;$/, ""));
           sql.value = sentencias.length ? sentencias.join(";\n\n") + ";" : "";
           banco.value = archivo.ruta;
           delete banco.dataset.auto;
@@ -8775,7 +8917,8 @@ json.dumps(_resultado)
           if (vigente()) {
             selector.value = "";
             actualizarGeneradorIde();
-            vista.textContent = error.message;
+            vista.textContent = nativo && ["sqlite", "conexion", "token", "timeout", "ruta", "proyecto"].includes(error.message)
+              ? mensajeSqlitePcIde(error) : error.message;
           }
         } finally {
           if (vigente()) sql.disabled = banco.disabled = false;
@@ -9278,6 +9421,7 @@ json.dumps(_resultado)
         est.cerradas = est.ej.local ? new Set(carpetas) : new Set();
         est.posiciones = new Map();
         est.posicionesDerecha = new Map();
+        if (herramientasProyectoPcIde(est)) cargarLayoutProyectoIde(est, sesion?.layout);
         if (!sesion) return;
         const archivos = new Map(est.archivos.filter(a => a.ruta.split("/").at(-1) !== ".gitkeep").map(a => [a.ruta, a]));
         est.abiertos = [...new Set(comoLista(sesion.abiertos).filter(ruta => archivos.has(ruta)))];
@@ -9306,10 +9450,46 @@ json.dumps(_resultado)
         const posicion = [...est.posiciones].filter(([ruta]) => abiertos.has(ruta));
         guardarAjusteIde(claveSesionIde(est), {
           abiertos: est.abiertos, activo: est.activo, derecha: est.derecha || null,
-          vista: est.vista || "normal", panel: est.panel || "terminal",
+          vista: (herramientasProyectoPcIde(est) && est.soloApp ? est.antesTelaApp?.vista : est.vista) || "normal",
+          panel: est.panel || "terminal",
           carpetas: [...carpetasIde(est)].filter(ruta => !est.cerradas.has(ruta)),
+          ...(herramientasProyectoPcIde(est) ? { layout: {
+            anchoLateral: est.anchoLateral, altoPanel: est.altoPanel, altoEditor: est.altoEditor,
+            fraccionEditor: est.fraccionEditor, anchoChat: est.anchoChat, modoChat: est.modoChat,
+            chatAbierto: !!est.chatAbierto, lateralCerrado: !!est.lateralCerrado,
+            pantallaCompleta: !!(est.soloApp ? est.antesTelaApp?.pantallaCompleta : est.pantallaCompleta)
+          } } : {}),
           posiciones: posicion, posicionesDerecha: [...est.posicionesDerecha].filter(([ruta]) => ruta === est.derecha)
         }, true);
+      }
+
+      function cargarLayoutProyectoIde(est, layout) {
+        const medida = (valor, minimo, maximo) => Number.isFinite(valor) && valor >= minimo && valor <= maximo ? valor : undefined;
+        est.anchoLateral = medida(layout?.anchoLateral, 140, 4000);
+        est.altoPanel = medida(layout?.altoPanel, 120, 1600);
+        est.altoEditor = medida(layout?.altoEditor, 150, 1600);
+        est.fraccionEditor = medida(layout?.fraccionEditor, 0.15, 0.9);
+        est.anchoChat = medida(layout?.anchoChat, 260, 900);
+        est.modoChat = layout?.modoChat === "rapido" ? "rapido" : "agente";
+        est.chatAbierto = layout?.chatAbierto === true;
+        est.lateralCerrado = layout?.lateralCerrado === true;
+        est.pantallaCompleta = typeof layout?.pantallaCompleta === "boolean" ? layout.pantallaCompleta : true;
+      }
+
+      function restablecerLayoutProyectoIde() {
+        if (!herramientasProyectoPcIde(ide)) return;
+        const est = ide, raiz = $("#ide");
+        if (document.fullscreenElement && raiz.contains(document.fullscreenElement)) {
+          est.pantallaNativa = false;
+          document.exitFullscreen().catch(() => {});
+        }
+        cargarLayoutProyectoIde(est);
+        est.soloApp = false;
+        est.vista = "normal";
+        $(".ide-lateral").open = true;
+        alternarChatIde(false);
+        mostrarPanelIde("terminal");
+        guardarSesionIde(est);
       }
 
       function programarSesionIde(est = ide) {
@@ -10596,6 +10776,22 @@ json.dumps(_resultado)
         panel.scrollTop = (height > clientHeight ? top / (height - clientHeight) : 0) * (panel.scrollHeight - panel.clientHeight);
       }
 
+      function comandosOficinaIde() {
+        const elegirBanco = accion => {
+          if (!destinoBancoIde()) abrirMysqlIde();
+          accion();
+        };
+        return [
+          [t("Bancos de dados"), "", abrirMysqlIde, () => true],
+          [t("Exportar .sql…"), "", () => elegirBanco(() => gestionarSqlIde("exportar")), () => true],
+          [t("Importar .sql…"), "", () => elegirBanco(() => gestionarSqlIde("importar")), () => true],
+          [t("Copiar estrutura para o Ida e volta"), "", () => elegirBanco(() => copiarEstructuraBancoIde()), () => true],
+          [t("Java: organizar imports"), "Shift+Alt+O", organizarImportsJavaIde, archivoJavaLspIde],
+          [t("Rodar testes JUnit desta classe"), "", abrirPruebasJUnitIde, () => !!archivoJUnitIde()],
+          [t("Layout: voltar ao padrão"), "", restablecerLayoutProyectoIde, () => true]
+        ];
+      }
+
       function abrirPaletaIde() {
         const dialogo = dialogoFaseIde(t("Paleta de comandos"));
         const campo = document.createElement("input"), lista = document.createElement("div");
@@ -10611,6 +10807,7 @@ json.dumps(_resultado)
         const comandos = [
           ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
             .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
+          ...(herramientasProyectoPcIde(ide) ? comandosOficinaIde().filter(([, , , disponible]) => disponible()) : []),
           [t("Depuração"), "", () => mostrarPanelIde("depuracion")],
           ...(disponibleProfesorIde() ? [[t("Modo professor: explicar e me perguntar"), "", abrirProfesorIde]] : []),
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
@@ -10643,7 +10840,8 @@ json.dumps(_resultado)
             [t("Flask no PC"), "", () => abrirClienteHttpIde("pc")],
             [t("Gerar app Flask desta base"), "", () => abrirGeneradorIde(true)]
           ] : []),
-          ...(puenteDisponibleIde() ? [[t("MySQL: conectar…"), "", abrirMysqlIde],
+          ...(puenteDisponibleIde() ? [
+            ...(!herramientasProyectoPcIde(ide) ? [[t("MySQL: conectar…"), "", abrirMysqlIde]] : []),
             ...(ext(rutaDelEditorIde(ide.ladoActivo === "derecha" ? ide.cm2 : ide.cm) || "") === "sql"
               ? [[t("Executar no MySQL"), "", ejecutarArchivoMysqlIde]] : [])] : []),
           ...(puenteDisponibleIde() ? [[t("Git: abrir painel"), "", abrirGitPuenteIde], [t("Pedir mudança a uma IA…"), "", abrirIaPuenteIde]] : []),
@@ -11037,10 +11235,27 @@ json.dumps(_resultado)
         }
       }
 
+      function archivoJUnitIde(est = ide) {
+        const ruta = est?.ladoActivo === "derecha" && !est.externo ? est.derecha : est?.activo;
+        return herramientasProyectoPcIde(est) && ext(ruta || "") === "java" ? ruta : null;
+      }
+
+      function abrirPruebasJUnitIde() {
+        if (!archivoJUnitIde()) return;
+        mostrarPanelIde("pruebas");
+        void probarProyectoPcIde();
+      }
+
       async function probarProyectoPcIde(nodo) {
         const est = ide, token = tokenPuenteIde();
         if (!est?.pc || proyectoEnPruebasIde || est.ejecutando || !token) return;
-        const pruebas = nodo ? est.pruebasIde : (est.pruebasIde = { pc: true, resultados: [] });
+        const archivo = archivoJUnitIde(est);
+        const anterior = archivo ? est.pruebasJUnit?.get(archivo) : est.pruebasIde;
+        if (nodo && !anterior) return;
+        const pruebas = nodo ? anterior : { pc: true, resultados: [] };
+        if (archivo) (est.pruebasJUnit ||= new Map()).set(archivo, pruebas);
+        else est.pruebasIde = pruebas;
+        pruebas.compilacion = "";
         proyectoEnPruebasIde = est;
         pruebas.ejecutando = true;
         pruebas.nodoActivo = nodo;
@@ -11053,21 +11268,26 @@ json.dumps(_resultado)
             pruebas.error = t("Salve as alterações antes de rodar os testes.");
             return;
           }
-          const respuesta = await solicitarPuenteIde("/pytest", {
-            token, datos: { proyecto: est.ej.pc.id, ...(nodo ? { nodo } : {}) }, espera: 310000
+          const datos = archivo ? { archivo, ...(nodo ? { metodo: nodo } : {}) } : (nodo ? { nodo } : {});
+          const respuesta = await solicitarPuenteIde(archivo ? "/junit" : "/pytest", {
+            token, datos: { proyecto: est.ej.pc.id, ...datos }, espera: 310000
           });
+          pruebas.compilacion = respuesta.compilacion;
+          if (pruebas.compilacion) { pruebas.resultados = []; return; }
           const resultados = comoLista(respuesta.resultados);
           pruebas.salida = respuesta.salida;
           if (nodo) {
             const actualizado = resultados.find(resultado => resultado.nodo === nodo);
             if (actualizado) pruebas.resultados = pruebas.resultados.map(resultado => resultado.nodo === nodo ? actualizado : resultado);
-            else pruebas.error = t("O pytest não retornou um resultado para este teste.");
+            else pruebas.error = archivo ? t("O JUnit não retornou um resultado para este teste.") : t("O pytest não retornou um resultado para este teste.");
           } else {
             pruebas.resultados = resultados;
-            if (respuesta.codigo && respuesta.codigo !== 5 && !resultados.length) pruebas.error = t("O pytest terminou com erro. Confira a saída.");
+            if (respuesta.codigo && respuesta.codigo !== 5 && !resultados.length) pruebas.error = archivo ? t("O JUnit terminou com erro. Confira a saída.") : t("O pytest terminou com erro. Confira a saída.");
           }
         } catch (error) {
-          pruebas.error = error.message === "lenguaje" ? t("O pytest não está instalado nas ferramentas do Codestudio.") : mensajePuenteIde(error);
+          pruebas.error = error.message === "lenguaje"
+            ? (archivo ? t("O JUnit não está instalado nas ferramentas do Codestudio.") : t("O pytest não está instalado nas ferramentas do Codestudio."))
+            : mensajePuenteIde(error);
         } finally {
           pruebas.ejecutando = false;
           pruebas.nodoActivo = null;
@@ -11077,14 +11297,15 @@ json.dumps(_resultado)
       }
 
       function pintarPruebasIde(nodo) {
-        const caja = $("#idePruebas"), est = ide, pruebas = est.pruebasIde;
+        const caja = $("#idePruebas"), est = ide, archivo = archivoJUnitIde(est);
+        const pruebas = archivo ? est.pruebasJUnit?.get(archivo) : est.pruebasIde;
         const conectadoPc = est.pc && !!tokenPuenteIde();
-        const parcial = !!nodo && conectadoPc && caja.pruebasPintadas === pruebas;
+        const parcial = !archivo && !!nodo && conectadoPc && caja.pruebasPintadas === pruebas;
         const acciones = textoFaseIde("div", "", "ide-puente-fila");
-        const rodar = botonFaseIde(conectadoPc ? t("Rodar todos no PC") :
+        const rodar = botonFaseIde(archivo ? t("Rodar testes JUnit desta classe") : conectadoPc ? t("Rodar todos no PC") :
           pruebas ? t("Rodar de novo") : t("Testes: rodar todos"), conectadoPc
-            ? () => probarProyectoPcIde() : () => probarProyectoIde(pruebas?.soloArchivo));
-        rodar.disabled = !!proyectoEnPruebasIde || est.ejecutando;
+            || archivo ? () => probarProyectoPcIde() : () => probarProyectoIde(pruebas?.soloArchivo));
+        rodar.disabled = !!proyectoEnPruebasIde || est.ejecutando || (!!archivo && !conectadoPc);
         acciones.append(rodar);
         if (!est.pc && tokenPuenteIde() && vinculoPuenteIde(est)) {
           acciones.append(botonFaseIde(t("Rodar no PC"), () => ejecutarPuenteIde("python3 -m pytest -q")));
@@ -11103,6 +11324,18 @@ json.dumps(_resultado)
         }
         if (!pruebas || (pruebas.ejecutando && !pruebas.nodoActivo)) {
           estado.textContent = pruebas ? t("Executando testes...") : t("Nenhum teste executado.");
+          return;
+        }
+        if (archivo && pruebas.compilacion) {
+          estado.textContent = t("A compilação Java falhou.");
+          const errores = textoFaseIde("pre", "", "ide-fase-texto");
+          for (const linea of pruebas.compilacion.split("\n")) {
+            const destino = /^(.*\.java):(\d+):/.exec(linea);
+            if (destino && est.archivos.some(a => a.ruta === destino[1]))
+              errores.append(botonFaseIde(linea, () => irALineaIde(destino[1], Number(destino[2]))), "\n");
+            else errores.append(linea + "\n");
+          }
+          caja.append(errores);
           return;
         }
         estado.textContent = pruebas.resultados.length
@@ -11154,7 +11387,7 @@ json.dumps(_resultado)
         if (pruebas.pc && pruebas.salida) {
           const salida = textoFaseIde("details", "", "ide-fase-registro ide-salida-pytest");
           salida.open = !!salidaAnterior?.open;
-          salida.append(textoFaseIde("summary", t("Saída do pytest")), textoFaseIde("pre", pruebas.salida, "ide-fase-texto"));
+          salida.append(textoFaseIde("summary", (archivo ? t("Saída do JUnit") : t("Saída do pytest"))), textoFaseIde("pre", pruebas.salida, "ide-fase-texto"));
           caja.append(salida);
         }
       }
@@ -12098,7 +12331,35 @@ json.dumps(_resultado)
             for (const documento of sesion.documentos.values()) cambiarDocumentoLspIde(sesion, documento);
             await pedirLspIde(sesion, "workspace/executeCommand", { command: comando.command, arguments: comando.arguments });
           }
+          return true;
         } catch (_) { if (ide === consulta.est) estadoIde(errorEdicionLspIde()); }
+      }
+
+      function archivoJavaLspIde(cm = editorActivoLspIde()) {
+        return herramientasProyectoPcIde(ide) && ext(rutaDelEditorIde(cm) || "") === "java";
+      }
+
+      async function organizarImportsJavaIde() {
+        const cm = editorActivoLspIde();
+        if (!archivoJavaLspIde(cm)) return;
+        const consulta = consultaLspIde(cm, cm.getCursor());
+        if (!consulta?.sesion.capacidades.codeActionProvider) {
+          estadoIde(t("O servidor de linguagem Java não está disponível."));
+          return;
+        }
+        const original = cm.getValue(), ultima = cm.lastLine();
+        try {
+          const lista = await consulta.pedir("codeAction", {
+            range: { start: { line: cm.firstLine(), character: 0 }, end: { line: ultima, character: cm.getLine(ultima).length } },
+            context: { diagnostics: [], only: ["source.organizeImports"], triggerKind: 1 }
+          }, false);
+          if (!consulta.vigente()) return;
+          const accion = comoLista(lista).find(a => !a.disabled && (!a.kind || a.kind === "source.organizeImports"));
+          if (accion && !await aplicarAccionLspIde(consulta, accion, consulta.vigente)) return;
+          if (ide === consulta.est && cm.getValue() === original) estadoIde(t("Imports já organizados"));
+        } catch (_) {
+          if (consulta.vigente()) estadoIde(errorEdicionLspIde());
+        }
       }
 
       function conectarAccionesLspIde(cm) {
@@ -12366,6 +12627,127 @@ json.dumps(_resultado)
         mostrarPanelIde("mysql");
       }
 
+      function pintarBancosIde() {
+        const est = ide, panel = $("#ideMysql");
+        if (!herramientasProyectoPcIde(est)) { pintarMysqlIde(); return; }
+        if (!panel.bancos) {
+          const cabecera = textoFaseIde("div", "", "ide-puente-fila ide-bancos-cabecera");
+          const selector = document.createElement("select");
+          selector.setAttribute("aria-label", t("Bancos de dados"));
+          const visor = textoFaseIde("div", "", "ide-bancos-sqlite");
+          cabecera.append(selector);
+          panel.prepend(cabecera, visor);
+          panel.bancos = { selector, visor };
+          selector.onchange = () => {
+            est.bancoPanelIde = selector.value;
+            pintarBancosIde();
+          };
+        }
+        const { selector, visor } = panel.bancos;
+        const rutas = est.archivos.filter(a => !a.faltaPc && esSqliteDiscoIde(a.ruta))
+          .map(a => a.ruta).sort((a, b) => a.localeCompare(b));
+        if (rutas.join("\0") !== selector.rutas || !selector.options.length) {
+          selector.replaceChildren(new Option(t("MySQL (servidor)"), ""), ...rutas.map(ruta => new Option(ruta, ruta)));
+          selector.rutas = rutas.join("\0");
+        }
+        const ruta = rutas.includes(est.bancoPanelIde) ? est.bancoPanelIde : "";
+        selector.value = ruta;
+        visor.hidden = !ruta;
+        if (ruta) mostrarSqlitePcIde(est, visor, ruta, true);
+        else pintarMysqlIde();
+        for (const hijo of panel.children) {
+          if (hijo.matches(".ide-mysql-conexion, .ide-mysql-cuerpo")) hijo.hidden = !!ruta;
+        }
+      }
+
+      function destinoBancoIde() {
+        if (!herramientasProyectoPcIde(ide)) return null;
+        if (ide.panel === "mysql") return $("#ideMysql")?.bancos?.selector.value || "mysql";
+        return esSqliteDiscoIde(ide.activo || "") ? ide.activo : null;
+      }
+
+      function accionesBancoIde(destino, estado) {
+        return [
+          botonFaseIde(t("Exportar .sql…"), () => gestionarSqlIde("exportar", destino, estado)),
+          botonFaseIde(t("Importar .sql…"), () => gestionarSqlIde("importar", destino, estado)),
+          botonFaseIde(t("Copiar estrutura para o Ida e volta"), () => copiarEstructuraBancoIde(destino, estado))
+        ];
+      }
+
+      async function gestionarSqlIde(accion, destino = destinoBancoIde(), aviso = null) {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est) || !destino || est.operacionSqlIde) return;
+        const mysql = destino === "mysql", conexion = conexionMysqlIde, base = conexion?.base;
+        const informar = texto => { if (aviso?.isConnected) aviso.textContent = texto; else estadoIde(texto); };
+        if (mysql && !base) { informar(t("Conecte-se ao MySQL e selecione um banco.")); return; }
+        if (mysql && consultaActivaMysqlIde) { informar(t("Já há uma operação em andamento no PC.")); return; }
+        const proyecto = est.ej.pc.id;
+        const datos = mysql ? { ...datosMysqlIde(conexion), proyecto } : { proyecto, ruta: destino, accion };
+        const endpoint = mysql ? "/mysql/" + accion : "/sqlite";
+        const vigente = () => espacioPcVisible(est) && (!mysql || (conexion === conexionMysqlIde && conexion.base === base));
+        const exportar = accion === "exportar";
+        const ejecutar = async extras => {
+          if (!vigente() || est.operacionSqlIde) return;
+          est.operacionSqlIde = true;
+          informar(t("Trabalhando…"));
+          try {
+            await solicitarPuenteIde(endpoint, { datos: { ...datos, ...extras }, espera: 120000 });
+            await actualizarArbolPcIde(est).catch(() => {});
+            if (!espacioPcVisible(est)) return;
+            if (mysql && vigente() && $("#ideMysql")?.mysql) await seleccionarBaseMysqlIde($("#ideMysql"));
+            else if (!mysql) {
+              await Promise.all([est.visorSqlitePc, est.visorSqlitePanelPc]
+                .filter(visor => visor?.ruta === destino).map(visor => visor.recargar()));
+            }
+            if (vigente()) informar(exportar ? t("Arquivo SQL exportado.") : t("Arquivo SQL importado."));
+          } catch (error) {
+            if (!vigente()) return;
+            if (exportar && error.message === "existe" && !extras.sobrescribir) {
+              informar(t("O arquivo SQL já existe."));
+              confirm(t("Sobrescrever arquivo SQL?"), t("Substituir {arquivo} pelo novo arquivo SQL?", { arquivo: extras.destino }),
+                () => void ejecutar({ ...extras, sobrescribir: true }));
+            } else informar(mysql ? error.detalle || mensajePuenteIde(error) : mensajeSqlitePcIde(error));
+          } finally {
+            est.operacionSqlIde = false;
+          }
+        };
+        if (exportar) {
+          const nombre = mysql ? base.replace(/[^\p{L}\p{N}_.-]/gu, "_") : destino.split("/").at(-1).replace(/\.[^.]+$/, "");
+          const ruta = (await pedirTextoIde(t("Nome do arquivo SQL no projeto"), nombre + "-" + fechaLocalAdmin() + ".sql"))?.trim();
+          if (!ruta || !vigente()) return;
+          if (!rutaValida(ruta) || !/\.sql$/i.test(ruta)) { informar(t("Informe um caminho relativo terminado em .sql.")); return; }
+          void ejecutar({ destino: ruta });
+          return;
+        }
+        const dialogo = dialogoFaseIde(t("Importar .sql…"));
+        const lista = textoFaseIde("div", "", "ide-fase-lista");
+        for (const { ruta } of est.archivos.filter(a => !a.faltaPc && /\.sql$/i.test(a.ruta))) {
+          lista.append(botonFaseIde(ruta, () => {
+            dialogo.close();
+            if (vigente()) confirm(t("Importar arquivo SQL?"),
+              t("Importar {arquivo} vai alterar o banco {banco}.", { arquivo: ruta, banco: mysql ? base : destino }),
+              () => void ejecutar({ origen: ruta }));
+          }));
+        }
+        if (!lista.childElementCount) lista.textContent = t("Nenhum arquivo .sql no projeto.");
+        dialogo.append(lista);
+        dialogo.showModal();
+      }
+
+      function copiarEstructuraBancoIde(destino = destinoBancoIde(), aviso = null) {
+        if (!herramientasProyectoPcIde(ide) || !destino) return;
+        if (destino === "mysql") {
+          if (conexionMysqlIde?.base) abrirGeneradorIde(true, conexionMysqlIde.base);
+          else if (aviso) aviso.textContent = t("Conecte-se ao MySQL e selecione um banco.");
+          else estadoIde(t("Conecte-se ao MySQL e selecione um banco."));
+          return;
+        }
+        abrirGeneradorIde();
+        const selector = $("#ideGenDesdeBd");
+        selector.value = destino;
+        void leerBdGeneradorIde();
+      }
+
       function pintarMysqlIde() {
         const panel = $("#ideMysql");
         if (!panel.mysql) {
@@ -12419,11 +12801,7 @@ json.dumps(_resultado)
           copiar.disabled = true;
           barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar, estado);
           if (herramientasProyectoPcIde(ide)) {
-            const generar = botonFaseIde(t("Gerar app Flask desta base"), () => {
-              if (base.value && conexionMysqlIde) abrirGeneradorIde(true, base.value);
-              else estado.textContent = t("Conecte-se ao MySQL e selecione um banco.");
-            });
-            barra.insertBefore(generar, estado);
+            barra.append(...accionesBancoIde("mysql", estado), estado);
           }
           const editor = CodeMirror(cajaSql, { mode: "text/x-mysql", theme: "dracula", lineNumbers: true,
             ariaLabel: t("Consulta SQL"), extraKeys: {
@@ -12748,6 +13126,7 @@ json.dumps(_resultado)
         const cm = ide?.ladoActivo === "derecha" ? ide.cm2 : ide?.cm, ruta = rutaDelEditorIde(cm);
         if (!cm || ext(ruta || "") !== "sql" || !docVigenteIde(cm, ruta, cm.getDoc())) return;
         const sql = cm.getSelection() || cm.getValue();
+        if (herramientasProyectoPcIde(ide)) ide.bancoPanelIde = "";
         abrirMysqlIde();
         ejecutarMysqlIde(sql);
       }
@@ -13076,13 +13455,13 @@ json.dumps(_resultado)
         }).catch(error => { aviso.textContent = mensajePuenteIde(error); });
       }
 
-      async function abrirEspacioPcIde(vinculo, forzar = false, reapertura = null) {
+      async function abrirEspacioPcIde(vinculo, forzar = false, reapertura = null, despues = null) {
         intentoReaperturaPcIde = true;
         if (!reapertura) cancelarReaperturaPcIde();
         const anterior = espacioLocal;
         if (!forzar && anterior?.est?.sucios.size) {
           confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: anterior.e.titulo }),
-            () => abrirEspacioPcIde(vinculo, true));
+            () => abrirEspacioPcIde(vinculo, true, null, despues));
           return;
         }
         const turno = ++aperturaEspacioPc;
@@ -13101,6 +13480,7 @@ json.dumps(_resultado)
           cambiarVista("editor");
           if (window.codestudioNativo && vinculo.principal && e.archivo_principal && ide?.ej === e) abrirArchivoIde(e.archivo_principal);
           cargarTextosPcIde(ide);
+          if (ide?.ej === e) despues?.();
         } catch (error) {
           if (turno !== aperturaEspacioPc) return;
           estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
@@ -13490,6 +13870,7 @@ json.dumps(_resultado)
         if (!espacioPcVisible(est)) return;
         pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(false); estadoIde();
         if (est.filtro) pintarBusquedaContenidoIde();
+        if (herramientasProyectoPcIde(est) && est.panel === "mysql") pintarBancosIde();
       }
 
       async function actualizarArbolPcIde(est) {
@@ -14905,11 +15286,12 @@ json.dumps(_resultado)
           : t("Erro SQLite: {detalhe}", { detalhe: error.detalle || t("Não foi possível concluir a operação no PC.") });
       }
 
-      function mostrarSqlitePcIde(est, vista, ruta) {
-        const previo = est.visorSqlitePc;
+      function mostrarSqlitePcIde(est, vista, ruta, integrado = false) {
+        const clave = integrado ? "visorSqlitePanelPc" : "visorSqlitePc";
+        const previo = est[clave];
         if (previo?.ruta === ruta && vista.contains(previo.raiz)) return;
         const raiz = textoFaseIde("section", "", "ide-bd ide-sqlite-pc");
-        est.visorSqlitePc = { ruta, raiz };
+        est[clave] = { ruta, raiz, recargar: cargarEsquema };
         const barra = textoFaseIde("div", "", "ide-puente-fila");
         const estado = textoFaseIde("div", "", "ide-sqlite-estado");
         estado.setAttribute("role", "status");
@@ -14923,17 +15305,18 @@ json.dumps(_resultado)
         const paneles = [[datos, t("Dados")], [consulta, t("Consulta SQL")], [diagrama, t("Diagrama")]];
         const pestanas = paneles.map(([panel, rotulo]) => botonFaseIde(rotulo, () => elegirPanel(panel)));
         barra.append(...pestanas);
+        if (herramientasProyectoPcIde(est)) barra.append(...accionesBancoIde(ruta, estado));
         contenido.append(datos, consulta, diagrama);
         cuerpo.append(lateral, contenido);
         raiz.append(textoFaseIde("strong", ruta, "ide-sqlite-ruta"), barra, estado, cuerpo);
         vista.replaceChildren(raiz);
 
-        let esquema, tabla, orden, desc = false, filtro = "", desplazamiento = 0, turno = 0, escribiendo = false;
+        let esquema, tabla, orden, desc = false, filtro = "", desplazamiento = 0, turno = 0, turnoEsquema = 0, escribiendo = false;
         const limite = 100;
         const pedir = (accion, extras = {}) => solicitarPuenteIde("/sqlite", {
           datos: { proyecto: est.ej.pc.id, ruta, accion, ...extras }, espera: 30000
         });
-        const vigente = () => herramientasDiscoNativoIde(est) && ide === est && est.activo === ruta && vista.contains(raiz);
+        const vigente = () => herramientasDiscoNativoIde(est) && ide === est && (integrado ? est.bancoPanelIde === ruta : est.activo === ruta) && vista.isConnected && vista.contains(raiz);
         const etiquetaTabla = ficha => ficha.total == null ? ficha.nombre : ficha.nombre + " (" + ficha.total + ")";
         const botonesTabla = new Map();
 
@@ -15003,11 +15386,17 @@ json.dumps(_resultado)
         elegirPanel(datos);
 
         async function cargarEsquema() {
+          const actual = ++turnoEsquema;
+          ++turno;
           estado.textContent = t("Carregando…");
           try {
-            esquema = await pedir("esquema");
-            if (!vigente()) return;
+            const respuesta = await pedir("esquema");
+            if (!vigente() || actual !== turnoEsquema) return;
+            esquema = respuesta;
             estado.textContent = "";
+            lateral.replaceChildren();
+            botonesTabla.clear();
+            filtroCampo.hidden = false;
             for (const [titulo, fichas] of [[t("Tabelas"), esquema.tablas], [t("Vistas"), esquema.vistas.map(nombre => ({ nombre }))]]) {
               if (!fichas.length) continue;
               lateral.append(textoFaseIde("h4", titulo));
@@ -15022,6 +15411,7 @@ json.dumps(_resultado)
             if (primera) seleccionarTabla(primera);
             else { filtroCampo.hidden = true; pagina.textContent = t("Nenhuma tabela ou vista."); }
           } catch (error) {
+            if (!vigente() || actual !== turnoEsquema) return;
             estado.replaceChildren(textoFaseIde("div", mensajeSqlitePcIde(error)),
               botonFaseIde(t("Tentar novamente"), cargarEsquema));
           }
@@ -15110,7 +15500,7 @@ json.dumps(_resultado)
               const id = filas[indice][0];
               const selector = textoFaseIde("input", "");
               selector.type = "radio";
-              selector.name = "ideFilaSqlitePc";
+              selector.name = integrado ? "ideFilaSqlitePanelPc" : "ideFilaSqlitePc";
               selector.disabled = !Number.isSafeInteger(id);
               selector.setAttribute("aria-label", t("Selecionar linha {n}", { n: desplazamiento + indice + 1 }));
               selector.onchange = () => { idElegido = id; borrar.disabled = false; };
@@ -15608,7 +15998,7 @@ json.dumps(_resultado)
       document.addEventListener("fullscreenchange", () => {
         if (!ide || !$("#ide")) return;
         const el = document.fullscreenElement;
-        if (!el && ide.pantallaNativa) { ide.pantallaNativa = false; if (ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } }   // Esc del navegador
+        if (!el && ide.pantallaNativa) { ide.pantallaNativa = false; if (ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); if (herramientasProyectoPcIde(ide)) programarSesionIde(); } }   // Esc del navegador
         else if (el === $("#ide")) ajustarAlturasIde();
         for (const [id, sel, texto] of [["#ideTelaEditor", "#ide", "Janela inteira do editor na tela cheia (Esc sai)"], ["#ideTelaPanel", ".ide-panel", "Terminal na tela inteira (Esc sai)"]]) {
           const b = $(id); if (!b) continue;
@@ -15640,25 +16030,34 @@ json.dumps(_resultado)
         raiz.classList.toggle("solo-panel", vista === "panel");
         if (vista !== "panel" || !lleno) ide.soloApp = false;
         raiz.classList.toggle("solo-app", !!ide.soloApp && !!$("#idePrevia") && !$("#idePrevia").hidden);
-        document.documentElement.classList.toggle("ide-bloqueo", lleno);
+        document.documentElement.classList.toggle("ide-bloqueo", lleno &&
+          (!herramientasProyectoPcIde(ide) || !!raiz.closest(".view.active")));
         let editor, panel = null;
         if (lleno) {
           const libre = espacioLibreIde();
           if (vista === "editor") editor = libre;
           else if (vista === "panel") { editor = 0; panel = libre + ($("#idePestanas") ? $("#idePestanas").offsetHeight : 36); }
-          else { editor = Math.round(libre * (ide.fraccionEditor || fraccionEditorGuardada())); panel = libre - editor; }
+          else { editor = Math.round(libre * (ide.fraccionEditor || (herramientasProyectoPcIde(ide) ? FRACCION_EDITOR_DEFECTO : fraccionEditorGuardada()))); panel = libre - editor; }
         } else {
           editor = ide.altoEditor || altoEditorPorDefecto();
           if (vista === "editor") editor = Math.max(editor, innerHeight - 240);
           if (vista === "panel") panel = Math.max(420, innerHeight - 240);
+          else if (herramientasProyectoPcIde(ide) && vista === "normal") panel = ide.altoPanel ?? null;
         }
         raiz.style.setProperty("--alto-editor", Math.max(120, editor) + "px");
-        if (panel == null) { raiz.style.removeProperty("--alto-salida"); raiz.style.removeProperty("--alto-previa"); }
+        if (herramientasProyectoPcIde(ide)) {
+          raiz.classList.toggle("con-alto-panel", !!ide.altoPanel && !lleno && vista === "normal");
+          $("#ideMysql")?.classList.toggle("con-alto-panel", panel != null);
+        }
+        if (panel == null) { raiz.style.removeProperty("--alto-salida"); raiz.style.removeProperty("--alto-previa"); raiz.style.removeProperty("--espacio-panel"); }
         else {
           const conPrevia = ide.panel === "terminal" && $("#idePrevia") && !$("#idePrevia").hidden, nav = conPrevia && $("#ideNav") && !$("#ideNav").hidden ? $("#ideNav").offsetHeight : 0;
           const salida = conPrevia ? Math.min(160, Math.round(panel * 0.3)) : panel;
           raiz.style.setProperty("--alto-salida", Math.max(60, salida) + "px");
           raiz.style.setProperty("--alto-previa", Math.max(120, panel - (conPrevia ? salida + nav + 16 : 0)) + "px");
+          if (herramientasProyectoPcIde(ide) && ide.altoPanel && !lleno && vista === "normal") {
+            raiz.style.setProperty("--espacio-panel", panel + "px");
+          } else raiz.style.removeProperty("--espacio-panel");
         }
         $("#idePantalla").setAttribute("aria-pressed", String(lleno));
         $("#idePantalla").innerHTML = ico("pantalla") + (lleno ? t("Sair da tela cheia") : t("Tela cheia"));
@@ -15705,20 +16104,32 @@ json.dumps(_resultado)
       function alternarPantallaIde(valor) {
         if (!ide) return;
         ide.pantallaCompleta = valor == null ? !ide.pantallaCompleta : valor;
+        if (herramientasProyectoPcIde(ide)) programarSesionIde();
         ajustarAlturasIde(); if (ide.cm) ide.cm.focus();
         // además, pantalla entera de verdad (como F11) para toda la ventana del editor, si el navegador deja
         const raiz = $("#ide");
-        if (ide.pantallaCompleta && raiz && raiz.requestFullscreen && !document.fullscreenElement) raiz.requestFullscreen().then(() => { if (ide) ide.pantallaNativa = true; }, () => {});
+        const est = ide;
+        if (ide.pantallaCompleta && raiz && raiz.requestFullscreen && !document.fullscreenElement) raiz.requestFullscreen().then(() => { if (ide === est && raiz.isConnected && document.fullscreenElement === raiz) est.pantallaNativa = true; }, () => {});
         else if (!ide.pantallaCompleta && document.fullscreenElement && document.fullscreenElement === raiz) document.exitFullscreen().catch(() => {});
       }
-      function cambiarAltoEditorIde(px) {
+      function cambiarAltoEditorIde(px, panel) {
         if (!ide) return;
+        if (herramientasProyectoPcIde(ide)) {
+          if (ide.pantallaCompleta) ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde())));
+          else {
+            ide.altoEditor = Math.min(1600, Math.max(150, Math.round(px)));
+            if (Number.isFinite(panel)) ide.altoPanel = Math.min(1600, Math.max(120, Math.round(panel)));
+          }
+          ajustarAlturasIde();
+          programarSesionIde();
+          return;
+        }
         if (ide.pantallaCompleta) { ide.fraccionEditor = Math.min(0.9, Math.max(0.15, px / Math.max(1, espacioLibreIde()))); try { localStorage.setItem("ideFraccionEditor", String(ide.fraccionEditor)); } catch (_) {} }
         else { ide.altoEditor = Math.min(1600, Math.max(150, Math.round(px))); try { localStorage.setItem("ideAltoEditor", String(ide.altoEditor)); } catch (_) {} }
         ajustarAlturasIde();
       }
       function conectarVistasIde() {
-        if (!ide.altoEditor) { try { ide.altoEditor = Number(localStorage.getItem("ideAltoEditor")) || 0; } catch (_) {} }
+        if (!herramientasProyectoPcIde(ide) && !ide.altoEditor) { try { ide.altoEditor = Number(localStorage.getItem("ideAltoEditor")) || 0; } catch (_) {} }
         $("#idePantalla").onclick = () => alternarPantallaIde();
         document.querySelectorAll("#ide [data-modo-ide]").forEach(b => b.onclick = () => ponerModoIde(b.dataset.modoIde));
         $("#ideFranjaVolver").onclick = () => ponerModoIde("normal");
@@ -15727,14 +16138,15 @@ json.dumps(_resultado)
         $("#idePestanas").ondblclick = ev => { if (ev.target === $("#idePestanas")) cambiarVistaIde("editor"); };
         $(".ide-panel-barra").ondblclick = ev => { if (!ev.target.closest("button")) cambiarVistaIde("panel"); };
         const divisor = $("#ideDivisor"), altoActual = () => parseInt(getComputedStyle($("#ide")).getPropertyValue("--alto-editor"), 10) || altoEditorPorDefecto();
+        const altoPanelActual = () => ide.altoPanel || Math.max(120, $(".ide-panel").offsetHeight - $(".ide-panel-barra").offsetHeight);
         divisor.onpointerdown = ev => {
           ev.preventDefault(); divisor.setPointerCapture(ev.pointerId);
-          const y0 = ev.clientY, alto0 = altoActual();
-          divisor.onpointermove = m => cambiarAltoEditorIde(alto0 + m.clientY - y0);
+          const y0 = ev.clientY, alto0 = altoActual(), panel0 = altoPanelActual();
+          divisor.onpointermove = m => cambiarAltoEditorIde(alto0 + m.clientY - y0, panel0 - (m.clientY - y0));
           divisor.onpointerup = divisor.onpointercancel = () => { divisor.onpointermove = divisor.onpointerup = divisor.onpointercancel = null; };
         };
         divisor.onkeydown = ev => {
-          if (ev.key === "ArrowUp" || ev.key === "ArrowDown") { ev.preventDefault(); cambiarAltoEditorIde(altoActual() + (ev.key === "ArrowUp" ? -40 : 40)); }
+          if (ev.key === "ArrowUp" || ev.key === "ArrowDown") { ev.preventDefault(); const delta = ev.key === "ArrowUp" ? -40 : 40; cambiarAltoEditorIde(altoActual() + delta, altoPanelActual() - delta); }
         };
         divisor.ondblclick = () => ponerModoIde("editor");   // doble clic: solo el código
         ajustarAlturasIde();
@@ -16067,7 +16479,7 @@ json.dumps(_resultado)
       }
 
       function modoClaudeIde(est = ide) {
-        return disponibleClaudeIde(est) && leerAjusteIde(CLAVE_MODO_CLAUDE_IDE, "agente") !== "rapido";
+        return disponibleClaudeIde(est) && (herramientasProyectoPcIde(est) ? est.modoChat : leerAjusteIde(CLAVE_MODO_CLAUDE_IDE, "agente")) !== "rapido";
       }
 
       async function comprobarClaudeIde(est) {
@@ -16093,7 +16505,8 @@ json.dumps(_resultado)
         const est = ide;
         if (!disponibleClaudeIde(est)) await comprobarClaudeIde(est);
         if (ide !== est || !disponibleClaudeIde(est)) return;
-        guardarAjusteIde(CLAVE_MODO_CLAUDE_IDE, "agente");
+        if (herramientasProyectoPcIde(est)) est.modoChat = "agente";
+        else guardarAjusteIde(CLAVE_MODO_CLAUDE_IDE, "agente");
         alternarChatIde(true);
       }
 
@@ -17111,7 +17524,8 @@ json.dumps(_resultado)
           enviarChatIde(mensaje);
         };
         $("#ideClaudeModo").onchange = evento => {
-          guardarAjusteIde(CLAVE_MODO_CLAUDE_IDE, evento.target.value);
+          if (herramientasProyectoPcIde(ide)) { ide.modoChat = evento.target.value; programarSesionIde(); }
+          else guardarAjusteIde(CLAVE_MODO_CLAUDE_IDE, evento.target.value);
           pintarControlesClaudeIde(ide);
           pintarChatIde();
           $("#ideChatTexto").focus();
@@ -17128,12 +17542,44 @@ json.dumps(_resultado)
             ? "Veja a última saída, encontre a causa do erro e corrija os arquivos necessários."
             : ACCIONES_IA[b.dataset.iaAccion][1])));
         pintarControlesClaudeIde(ide);
-        if (ide.chatAbierto) alternarChatIde(true);
+        if (herramientasProyectoPcIde(ide)) conectarAnchoChatIde();
+        if (ide.chatAbierto) alternarChatIde(true, !herramientasProyectoPcIde(ide));
         else comprobarClaudeIde(ide);
       }
-      function alternarChatIde(abrir) {
+      function conectarAnchoChatIde() {
+        const est = ide, chat = $("#ideChat"), cuerpo = $(".ide-cuerpo");
+        const tirador = textoFaseIde("div", "", "ide-tirador ide-tirador-chat");
+        tirador.tabIndex = 0;
+        tirador.setAttribute("role", "separator");
+        tirador.setAttribute("aria-orientation", "vertical");
+        tirador.setAttribute("aria-controls", "ideChat");
+        tirador.setAttribute("aria-label", t("Largura do painel Code"));
+        chat.prepend(tirador);
+        const fijar = px => {
+          est.anchoChat = Math.round(Math.max(260, Math.min(900, cuerpo.clientWidth * 0.45, px)));
+          aplicarAnchoLateralIde();
+          est.cm?.refresh();
+          est.cm2?.refresh();
+          programarSesionIde(est);
+        };
+        tirador.onpointerdown = evento => {
+          evento.preventDefault();
+          tirador.setPointerCapture(evento.pointerId);
+          const x = evento.clientX, ancho = chat.offsetWidth;
+          tirador.onpointermove = mover => fijar(ancho + x - mover.clientX);
+        };
+        tirador.onlostpointercapture = () => { tirador.onpointermove = null; };
+        tirador.onkeydown = evento => {
+          if (!["ArrowLeft", "ArrowRight"].includes(evento.key)) return;
+          evento.preventDefault();
+          fijar(chat.offsetWidth + (evento.key === "ArrowLeft" ? 20 : -20));
+        };
+      }
+
+      function alternarChatIde(abrir, enfocar = true) {
         const chat = $("#ideChat"); if (!chat || !ide) return;
         ide.chatAbierto = abrir == null ? chat.hidden : abrir;
+        if (herramientasProyectoPcIde(ide)) programarSesionIde();
         if (ide.chatAbierto && profesorIde) cerrarProfesorIde();
         chat.hidden = !ide.chatAbierto;
         $(".ide-cuerpo").classList.toggle("con-chat", ide.chatAbierto); aplicarAnchoLateralIde();
@@ -17141,7 +17587,7 @@ json.dumps(_resultado)
         if (ide.chatAbierto) {
           pintarControlesClaudeIde(ide);
           pintarChatIde();
-          $("#ideChatTexto").focus();
+          if (enfocar) $("#ideChatTexto").focus();
           comprobarClaudeIde(ide);
         }
         if (ide.cm) ide.cm.refresh();

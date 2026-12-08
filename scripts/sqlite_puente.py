@@ -56,10 +56,18 @@ def valor(v):  # lo que llega del editor: número, texto o null (sin BLOB)
     raise ValueError("valor")
 
 
+def exportar_importar(con, accion, pedido):
+    if accion == "exportar":   # volcado .sql (CREATE + INSERT) de toda la base
+        return {"sql": "\n".join(con.iterdump()) + "\n"}
+    con.executescript(str(pedido.get("sql", "")))   # importar: ejecuta el .sql del proyecto en esta base
+    con.commit()
+    return {"ok": True, "tablas": [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]}
+
+
 def main():
     pedido = json.load(sys.stdin)
     ruta, accion = pedido["ruta"], pedido.get("accion")
-    solo_lectura = accion in ("esquema", "filas", "consulta")
+    solo_lectura = accion in ("esquema", "filas", "consulta", "exportar")
     con = sqlite3.connect(pathlib.Path(ruta).as_uri() + ("?mode=ro" if solo_lectura else "?mode=rw"), uri=True, timeout=5)
     try:
         if accion == "esquema":
@@ -72,6 +80,8 @@ def main():
             nombres = [d[0] for d in cur.description or []]
             filas = [[celda(v) for v in f] for f in cur.fetchmany(MAX_CONSULTA)]
             return {"columnas": nombres, "filas": filas, "mas": cur.fetchone() is not None}
+        if accion in ("exportar", "importar"):
+            return exportar_importar(con, accion, pedido)
         tabla = str(pedido.get("tabla", ""))
         cols = columnas_de(con, tabla)
         if accion == "filas":

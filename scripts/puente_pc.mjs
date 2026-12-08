@@ -19,6 +19,7 @@ import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la nar
 import { atenderCopias, iniciarCopias } from "./copias_local.mjs";   // puntos de restauración automáticos
 import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo projeto»
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
+import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas JUnit de una clase Java
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
@@ -273,6 +274,36 @@ async function peticionLocal(c) {
     cabeceras: [...r.headers].slice(0, 60), texto: binario ? null : buf.subarray(0, 2_000_000).toString("utf8") };
 }
 
+// ---- resumen de las carpetas vinculadas para el Inicio del programa («Painel do escritório») ----
+async function resumenProyecto(id, p) {
+  const r = { id, nombre: p.nombre, ruta: p.ruta, existe: fs.existsSync(p.ruta) };
+  if (!r.existe) return r;
+  const g = (args) => ejecutarArchivo("git", ["-C", p.ruta, ...args], { timeout: 8000 });
+  const rama = await g(["rev-parse", "--abbrev-ref", "HEAD"]);
+  if (rama.codigo === 0) {
+    const estado = await g(["status", "--porcelain"]), ultimo = await g(["log", "-1", "--pretty=%s%x00%ct"]);
+    const [mensaje, ct] = ultimo.stdout.trim().split("\0");
+    r.git = { rama: rama.stdout.trim(), cambios: estado.stdout.split("\n").filter(Boolean).length, ultimo: ct ? { mensaje, fecha: Number(ct) * 1000 } : null };
+  }
+  // notas del proyecto (notas/*.md): título, fecha y la primera tarea sin hacer
+  const dirNotas = path.join(p.ruta, "notas"), notas = [];
+  try {
+    for (const n of fs.readdirSync(dirNotas).filter(x => x.endsWith(".md")).sort().reverse().slice(0, 5)) {
+      const texto = fs.readFileSync(path.join(dirNotas, n), "utf8").slice(0, 50_000);
+      const pendientes = [...texto.matchAll(/^\s*[-*] \[ \] (.+)$/gm)].map(m => m[1].trim()).filter(Boolean);
+      notas.push({ archivo: "notas/" + n, titulo: (texto.match(/^#\s+(.+)$/m) || [])[1]?.trim() || n, fecha: fs.statSync(path.join(dirNotas, n)).mtimeMs,
+        pendientes: pendientes.length, primerPendiente: pendientes[0] || "" });
+    }
+  } catch {}
+  r.notas = notas;
+  try { r.modificado = fs.statSync(p.ruta).mtimeMs; } catch {}
+  return r;
+}
+async function resumenEscritorio() {
+  const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
+  return { proyectos: await Promise.all(lista.map(([id, p]) => resumenProyecto(id, p).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false })))) };
+}
+
 // ---- tareas del proyecto (detectadas) ----
 function tareasDe(ruta) {
   const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
@@ -337,6 +368,12 @@ function rutaScriptSqlite() {   // dentro del programa el script está en el .as
 }
 function consultarSqlite(raiz, c) {
   const archivo = dentro(raiz, c.ruta);
+  // importar: el .sql del proyecto se lee aquí y va como texto al script (que lo ejecuta en el .db)
+  if (c.accion === "importar") {
+    const origen = dentroReal(raiz, String(c.origen || ""), { debeExistir: true });
+    if (!/\.sql$/i.test(origen) || fs.statSync(origen).size > 20_000_000) throw Object.assign(new Error("datos"), { status: 400 });
+    c = { ...c, sql: fs.readFileSync(origen, "utf8") };
+  }
   if (!/\.(db|sqlite|sqlite3)$/i.test(archivo) || !fs.existsSync(archivo)) throw Object.assign(new Error("ruta"), { status: 400 });
   const pedido = { ...c, ruta: archivo }; delete pedido.proyecto;
   return new Promise((ok, mal) => {
@@ -345,7 +382,20 @@ function consultarSqlite(raiz, c) {
     const reloj = setTimeout(() => p.kill("SIGKILL"), 20_000);
     p.stdout.on("data", d => { out += d; if (out.length > 30_000_000) p.kill("SIGKILL"); });
     p.stderr.on("data", d => { err = (err + d).slice(-500); });
-    p.on("close", () => { clearTimeout(reloj); try { ok(JSON.parse(out)); } catch { mal(Object.assign(new Error("sqlite"), { status: 500, detalle: err })); } });
+    p.on("close", () => {
+      clearTimeout(reloj);
+      let r; try { r = JSON.parse(out); } catch { return mal(Object.assign(new Error("sqlite"), { status: 500, detalle: err })); }
+      // exportar: el volcado se guarda como .sql dentro del proyecto (sin pisar otro archivo, salvo que se pida)
+      if (c.accion === "exportar" && typeof r.sql === "string") {
+        try {
+          const destino = dentroReal(raiz, String(c.destino || ""));
+          if (!/\.sql$/i.test(destino)) throw Object.assign(new Error("datos"), { status: 400 });
+          fs.writeFileSync(destino, r.sql, { flag: c.sobrescribir ? "w" : "wx" });
+          r = { archivo: path.relative(raiz, destino).split(path.sep).join("/"), tamano: Buffer.byteLength(r.sql) };
+        } catch (e) { return mal(e.code === "EEXIST" ? Object.assign(new Error("existe"), { status: 409 }) : e); }
+      }
+      ok(r);
+    });
     p.stdin.end(JSON.stringify(pedido));
   });
 }
@@ -445,6 +495,11 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (req.method === "GET" && ruta === "/pc/escritorio") return responder(200, await resumenEscritorio());
+    if (req.method === "POST" && ruta === "/pc/junit") {
+      const c = await leerCuerpo(req);
+      return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null));
+    }
     if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
     if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });

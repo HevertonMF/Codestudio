@@ -75,6 +75,19 @@ function enviarLsp(id, mensaje) {
     mensaje.params ||= {}; const op = (mensaje.params.initializationOptions ||= {});
     op.bundles = [...new Set([...(op.bundles || []), PLUGIN_DEPURAR_JAVA])];
   }
+  // Java sin Maven/Gradle/Eclipse (los proyectos de clase): decirle al JDT LS dónde está el código (src/…) y qué .jar usar
+  // (los de lib/ y el JUnit de las herramientas), para que no marque «package no coincide» ni los imports de JUnit como error
+  if (s.lenguaje === "java" && mensaje?.method === "initialize") {
+    const r = s.raiz, hay = (...p) => fs.existsSync(path.join(r, ...p));
+    if (!hay("pom.xml") && !hay("build.gradle") && !hay("build.gradle.kts") && !hay(".classpath")) {
+      const fuentes = ["src/main/java", "src/test/java", "src", "test"].filter(d => hay(d) && !(d === "src" && hay("src/main/java")));
+      const op = ((mensaje.params ||= {}).initializationOptions ||= {});
+      const java = (((op.settings ||= {}).java ||= {}).project ||= {});
+      if (fuentes.length) java.sourcePaths = fuentes;
+      java.referencedLibraries = [...new Set([...(java.referencedLibraries || []), "lib/**/*.jar", "libs/**/*.jar",
+        path.join(os.homedir(), ".local/share/codestudio-lsp/junit/junit-standalone.jar")])];
+    }
+  }
   const texto = JSON.stringify(mensaje); s.hijo.stdin.write(`Content-Length: ${Buffer.byteLength(texto, "utf8")}\r\n\r\n${texto}`);
   return { ok: true };
 }
@@ -225,6 +238,32 @@ async function ddlMysql(c) {
   return { sql: sentencias.join("\n\n"), tablas: sentencias.length };
 }
 
+// Exportar una base MySQL a un .sql del proyecto (mysqldump) e importar un .sql del proyecto (cliente mysql).
+// La contraseña va solo en MYSQL_PWD, como en las demás llamadas.
+function validarConexion(c) {
+  if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || !/^[\w$-]{1,64}$/.test(String(c.base || "")))
+    throw error("datos", 400);
+}
+async function exportarMysql(raiz, c) {
+  validarConexion(c);
+  const destino = dentroReal(raiz, String(c.destino || ""));
+  if (!/\.sql$/i.test(destino)) throw error("datos", 400);
+  if (fs.existsSync(destino) && !c.sobrescribir) throw error("existe", 409);
+  const args = ["--no-tablespaces", "--single-transaction", "--skip-comments", "--default-character-set=utf8mb4",
+    "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root"), "--databases", String(c.base)];
+  const sql = await new Promise((ok, mal) => execFile("mysqldump", args, { timeout: 120_000, maxBuffer: 200_000_000, env: { ...process.env, MYSQL_PWD: String(c.clave ?? "") } },
+    (e, out, err) => (e ? mal(error("mysql", 422, String(err || e.message).replace(/^mysqldump: \[Warning\].*\n?/m, "").trim().slice(0, 1000))) : ok(out))));
+  fs.writeFileSync(destino, sql);
+  return { archivo: path.relative(raiz, destino).split(path.sep).join("/"), tamano: Buffer.byteLength(sql) };
+}
+async function importarMysql(raiz, c) {
+  validarConexion(c);
+  const origen = dentroReal(raiz, String(c.origen || ""), { debeExistir: true });
+  if (!/\.sql$/i.test(origen) || fs.statSync(origen).size > 50_000_000) throw error("datos", 400);
+  await ejecutarMysql(c, fs.readFileSync(origen, "utf8"));
+  return { ok: true };
+}
+
 // ---- rutas /pc/lsp/… y /pc/mysql/… ----
 export async function atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras }) {
   if (!ruta.startsWith("/pc/lsp/") && !ruta.startsWith("/pc/mysql/") && !ruta.startsWith("/pc/dap/")) return false;
@@ -255,6 +294,8 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/mysql/consulta": return responder(200, await consultaMysql(c)), true;
     case "/pc/mysql/esquema": return responder(200, await esquemaMysql(c)), true;
     case "/pc/mysql/ddl": return responder(200, await ddlMysql(c)), true;
+    case "/pc/mysql/exportar": return responder(200, await exportarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
+    case "/pc/mysql/importar": return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
   }
   return false;
 }
