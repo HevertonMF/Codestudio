@@ -1,0 +1,106 @@
+// «Publicar site»: sube un sitio estático (HTML/CSS/JS, PWA o el dist/ de Vite) a Cloudflare Pages con el wrangler del PC,
+// que ya tiene la sesión de la persona. Solo se publica cuando la persona pulsa el botón (nunca solo).
+// Cada publicación deja una copia en ~/.local/share/codestudio-publicaciones/<proyecto>/<fecha>/ para poder volver a ella,
+// y una línea en .codestudio/publicaciones.json del proyecto (fecha, dirección, commit).
+//  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler }
+//  - POST /pc/publicar {proyecto, carpeta?, nombre?, construir?} -> { url, registro, salida }
+//  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { dentroReal } from "./puente_disco.mjs";
+
+const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+// lo que nunca sube a la web (código del servidor, notas, secretos, bases de datos y dependencias)
+const NO_SUBIR_DIR = new Set([".git", "node_modules", ".codestudio", "venv", ".venv", "__pycache__", ".idea", ".vscode"]);
+const NO_SUBIR = /(\.md|\.py|\.pyc|\.db|\.sqlite3?|\.sql|\.env|\.log|^\.gitignore|^package(-lock)?\.json|^vite\.config\.js)$/i;
+const MAX_ARCHIVOS = 5000;
+let publicando = false;
+
+const ejecutar = (exe, args, cwd, max = 600_000) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" } },
+  (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, salida: (String(out || "") + String(err || "")).slice(-6000) })));
+const nombreCf = n => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "sitio";
+
+function leerHistorial(raiz) { try { return JSON.parse(fs.readFileSync(path.join(raiz, ".codestudio", "publicaciones.json"), "utf8")); } catch { return []; } }
+function guardarHistorial(raiz, h) {
+  fs.mkdirSync(path.join(raiz, ".codestudio"), { recursive: true });
+  const destino = path.join(raiz, ".codestudio", "publicaciones.json"), tmp = destino + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(h.slice(-50), null, 2)); fs.renameSync(tmp, destino);
+}
+function info(raiz, nombreProyecto) {
+  let pkg = null; try { pkg = JSON.parse(fs.readFileSync(path.join(raiz, "package.json"), "utf8")); } catch {}
+  const construir = !!pkg?.scripts?.build;
+  const flask = !construir && fs.existsSync(path.join(raiz, "app.py")) && /from\s+flask\s+import|import\s+flask/.test(fs.readFileSync(path.join(raiz, "app.py"), "utf8"));
+  const historial = leerHistorial(raiz);
+  return { carpeta: construir ? "dist" : ".", nombre: historial.at(-1)?.nombre || nombreCf(nombreProyecto || path.basename(raiz)), construir, flask, historial };
+}
+// copia lo que se publica (sin lo de NO_SUBIR) a la carpeta del historial
+function copiarSitio(origen, destino) {
+  let n = 0;
+  const ir = (de, a) => {
+    for (const e of fs.readdirSync(de, { withFileTypes: true })) {
+      if (e.isSymbolicLink()) continue;
+      const o = path.join(de, e.name), d = path.join(a, e.name);
+      if (e.isDirectory()) { if (!NO_SUBIR_DIR.has(e.name)) { fs.mkdirSync(d, { recursive: true }); ir(o, d); } continue; }
+      if (!e.isFile() || NO_SUBIR.test(e.name)) continue;
+      if (++n > MAX_ARCHIVOS) throw Object.assign(new Error("grande"), { status: 413 });
+      fs.copyFileSync(o, d);
+    }
+  };
+  fs.mkdirSync(destino, { recursive: true });
+  ir(origen, destino);
+  if (!fs.existsSync(path.join(destino, "index.html"))) throw Object.assign(new Error("sin_index"), { status: 400 });
+  return n;
+}
+async function desplegar(carpeta, nombre) {
+  await ejecutar("wrangler", ["pages", "project", "create", nombre, "--production-branch", "main"], carpeta, 120_000);   // si ya existe, da error y sigue
+  const r = await ejecutar("wrangler", ["pages", "deploy", carpeta, "--project-name", nombre, "--branch", "main", "--commit-dirty=true"], carpeta);
+  const url = (r.salida.match(/https:\/\/[a-z0-9.-]+\.pages\.dev/gi) || []).pop();
+  if (r.codigo !== 0 || !url) throw Object.assign(new Error("publicar"), { status: 502, detalle: r.salida.slice(-1500) });
+  return { url, salida: r.salida.slice(-1500) };
+}
+
+async function publicar(id, raiz, c) {
+  const i = info(raiz);
+  if (i.flask) throw Object.assign(new Error("flask"), { status: 400 });   // un servidor Flask no corre en Cloudflare Pages
+  const nombre = nombreCf(c.nombre || i.nombre);
+  let salidaBuild = "";
+  if (c.construir ?? i.construir) {
+    const b = await ejecutar("npm", ["run", "build"], raiz);
+    salidaBuild = b.salida;
+    if (b.codigo !== 0) throw Object.assign(new Error("build"), { status: 502, detalle: b.salida.slice(-1500) });
+  }
+  const origen = dentroReal(raiz, c.carpeta || i.carpeta, { debeExistir: true });
+  const fecha = new Date().toISOString().replace(/[:.]/g, "-");
+  const copia = path.join(ARCHIVO, String(id).replace(/[^\w-]/g, ""), fecha);
+  const archivos = copiarSitio(origen, copia);
+  const { url, salida } = await desplegar(copia, nombre);
+  const commit = (await ejecutar("git", ["rev-parse", "--short", "HEAD"], raiz, 10_000)).salida.trim().split("\n")[0];
+  const registro = { fecha: Date.now(), url, nombre, archivos, commit: /^[0-9a-f]{4,}$/.test(commit) ? commit : "", copia };
+  const historial = leerHistorial(raiz); historial.push(registro); guardarHistorial(raiz, historial);
+  return { url, registro, salida: (salidaBuild ? salidaBuild.slice(-1500) + "\n" : "") + salida };
+}
+async function volver(raiz, indice) {
+  const historial = leerHistorial(raiz), v = historial[Number(indice)];
+  if (!v || !v.copia || !fs.existsSync(v.copia) || !v.copia.startsWith(ARCHIVO + path.sep)) throw Object.assign(new Error("sesion"), { status: 404 });
+  const { url, salida } = await desplegar(v.copia, v.nombre);
+  const registro = { ...v, fecha: Date.now(), url, volverA: v.fecha };
+  historial.push(registro); guardarHistorial(raiz, historial);
+  return { url, registro, salida };
+}
+
+export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpetaDe }) {
+  if (req.method !== "POST" || !ruta.startsWith("/pc/publicar")) return false;
+  const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
+  if (ruta === "/pc/publicar/info") {
+    const r = await ejecutar("wrangler", ["--version"], raiz, 20_000);
+    return responder(200, { ...info(raiz, c.nombreProyecto), wrangler: r.codigo === 0 }), true;
+  }
+  if (ruta !== "/pc/publicar" && ruta !== "/pc/publicar/volver") return false;
+  if (publicando) return responder(409, { error: "ocupado" }), true;
+  publicando = true;
+  try { return responder(200, ruta === "/pc/publicar" ? await publicar(id, raiz, c) : await volver(raiz, c.indice)), true; }
+  finally { publicando = false; }
+}

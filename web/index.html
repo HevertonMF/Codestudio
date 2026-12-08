@@ -223,6 +223,21 @@
       padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text);
       box-shadow:none;
     }
+    .ide-fase-dialogo.ide-oficina { width:min(660px, calc(100vw - 32px)); }
+    .ide-plantillas, .ide-publicacion-acciones { padding:0; border:0; min-width:0; margin:0; }
+    .ide-plantillas { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:8px; }
+    .ide-plantillas legend { margin-bottom:8px; }
+    .ide-plantilla { display:flex; align-items:flex-start; gap:9px; padding:10px; background:var(--surface); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+    .ide-oficina .ide-plantilla input { width:auto; margin:4px 0 0; accent-color:var(--primary); }
+    .ide-plantilla:has(:checked) { border-color:var(--primary); background:var(--acento-suave); }
+    .ide-plantilla small, .ide-publicacion-historial li :is(strong, a, code, small) { display:block; }
+    .ide-publicacion-historial { list-style:none; padding:0; overflow-wrap:anywhere; }
+    .ide-publicacion-historial li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--line); }
+    .ide-publicacion-resultado { overflow-wrap:anywhere; }
+    .ide-publicacion-resultado pre { white-space:pre-wrap; max-height:220px; overflow:auto; }
+    .ide-bd-sql .CodeMirror { height:128px; }
+    .ide-sql-explicacion { display:grid; justify-items:start; gap:6px; margin-block:8px; }
+    .ide-sql-explicacion pre { white-space:pre-wrap; overflow-wrap:anywhere; }
     .ide-fase-dialogo::backdrop { background:rgb(0 0 0 / 38%); }
     .ide-fase-dialogo.ide-historial { margin:16px 16px 16px auto; max-height:calc(100dvh - 32px); height:100%; }
     .ide-fase-cabecera, .ide-fase-acciones { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -672,6 +687,10 @@
     .ide-copias-archivo { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
     /* mismo alto que el editor de código: al cambiar de pestaña (Datos, Consulta, Diagrama) el panel de abajo no salta */
     .ide-bd.ide-sqlite-pc { height:440px; box-sizing:border-box; overflow:auto; }
+    /* consola SQL: los botones (Ejecutar, Rodar selección, Explicar…) en fila y del tamaño de su texto; lo demás ocupa la línea entera */
+    .ide-sqlite-pc .ide-bd-sql { flex-direction:row; flex-wrap:wrap; align-items:flex-start; }
+    .ide-sqlite-pc .ide-bd-sql > :not(button) { flex-basis:100%; min-width:0; }
+    .ide-sqlite-pc .ide-bd-sql > button { width:auto; flex:0 0 auto; }
     #dialogText { white-space:pre-line; }   /* confirmaciones con varias líneas (restaurar puntos) */
     .ide-sqlite-pc [hidden] { display:none; }
     .ide-sqlite-pc :focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
@@ -6212,13 +6231,15 @@ json.dumps(_resultado)
         if (nuevo) nuevo.textContent = t("Novo arquivo");
         if (nuevaCarpeta) nuevaCarpeta.textContent = t("Nova pasta");
         const abrirPasta = porId("ideSubirCarpeta")?.closest("details");
-        const archivo = menu("ideMenuArchivo", t("Arquivo"), [nuevo, nuevaCarpeta, separador(), porId("ideSubir"), porId("ideSubirInput"),
+        const nuevoProyecto = botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde);
+        const publicar = ide?.pc ? botonFaseIde(t("Publicar site…"), abrirPublicarSitioIde) : null;
+        const archivo = menu("ideMenuArchivo", t("Arquivo"), [nuevoProyecto, separador(), nuevo, nuevaCarpeta, separador(), porId("ideSubir"), porId("ideSubirInput"),
           porId("ideAbrirCarpetaPc"), porId("ideSubirCarpeta"), porId("ideSubirCarpetaInput"), separador(), porId("ideZip")]);
         abrirPasta?.remove();
         // Herramientas ▾
         const puente = porId("idePuente");
         if (puente) { puente.title = t("Conectar ao PC"); if (puente.lastChild?.nodeType === Node.TEXT_NODE) puente.lastChild.textContent = " " + t("Conectar ao PC"); }
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
         porId("ideGuardar")?.after(archivo, herramientas);
         // Code ▾: el asistente, el autocompletar, las búsquedas… y el modo profesor
         const profesor = porId("ideAbrirProfesor"), listaCode = porId("ideMenuAsistenteLista");
@@ -6492,6 +6513,7 @@ json.dumps(_resultado)
             return;
           }
           if (evento.target.closest("dialog, #ideConsolasPc") ||
+              (window.codestudioNativo && evento.target.closest("#ideMysql .CodeMirror")) ||
               (evento.target.closest(".ide-sqlite-pc") && evento.target.matches("input, textarea, select, td"))) return;
           if (atenderAtajoIde(evento)) return;
           if (evento.key === "Escape" && ide.markdown && !$("#ideMarkdown").hidden && evento.target.closest("#ideMarkdown, #ideAbrirMarkdown")) {
@@ -9162,7 +9184,8 @@ json.dumps(_resultado)
       // --- Motor DAP para carpetas del PC ---
       const esJavaPcIde = (est, ruta) => !!est?.pc && ext(ruta || "") === "java";
       const esNodePcIde = (est, ruta) => !!est?.pc && /^(js|mjs|cjs)$/.test(ext(ruta || ""));
-      const esDapPcIde = (est, ruta) => esJavaPcIde(est, ruta) || esNodePcIde(est, ruta);
+      const esPythonNativoIde = (est, ruta) => !!(window.codestudioNativo && est?.pc && ruta?.endsWith(".py"));
+      const esDapPcIde = (est, ruta) => esJavaPcIde(est, ruta) || esNodePcIde(est, ruta) || esPythonNativoIde(est, ruta);
       const normalizarRutaDapIde = ruta => {
         if (ruta.startsWith("file://")) ruta = decodeURIComponent(ruta.slice(7));
         ruta = ruta.replaceAll("\\", "/").replace(/^\/(?=[A-Za-z]:\/)/, "");
@@ -9260,7 +9283,9 @@ json.dumps(_resultado)
 
       function actualizarPuntosDapIde(est, ruta) {
         const sesion = sesionDepuracionIde;
-        if (sesion?.est !== est || !sesion.dap || sesion.cerrando || !(sesion.dap === "node" ? esNodePcIde(est, ruta) : esJavaPcIde(est, ruta))) return;
+        if (sesion?.est !== est || !sesion.dap || sesion.cerrando) return;
+        const admite = { node: esNodePcIde, java: esJavaPcIde, python: esPythonNativoIde }[sesion.dap];
+        if (!admite(est, ruta)) return;
         sesion.puntosPendientes.add(ruta);
         if (!sesion.configurada) return;
         sesion.enviosPuntos = sesion.enviosPuntos.then(async () => {
@@ -9358,6 +9383,120 @@ json.dumps(_resultado)
         flujo.onmessage = ({ data }) => recibirDapIde(canal, data);
         flujo.onerror = alFallar;
         return true;
+      }
+
+      async function iniciarPythonNativoIde(est, ruta, perfil) {
+        const token = tokenPuenteIde(), vinculo = vinculoPuenteIde(est);
+        const sesion = { est, dap: "python", token, secuencia: 0, peticiones: new Map(),
+          puntosPendientes: new Set(), enviosPuntos: Promise.resolve(), expresion: "",
+          preparacion: t("Preparando a depuração Python…") };
+        sesionDepuracionIde = sesion;
+        pintarBarraDepuracionIde();
+        estadoIde(sesion.preparacion);
+        const vigente = () => sesionDepuracionIde === sesion && !sesion.cerrando && ide === est;
+        const fallar = error => { if (vigente()) void cerrarPythonNativoIde(sesion, error); };
+        try {
+          if (est.sucios.size) await guardarEspacioPcIde(est);
+          if (!vigente()) return;
+          if (est.sucios.size) throw new Error(t("Salve as alterações antes de depurar Python."));
+          const { lenguajes } = await solicitarPuenteIde("/lsp/lenguajes", { token });
+          if (!vigente()) return;
+          if (!lenguajes?.depurarPython) throw new Error(t("O depurador Python não está disponível no ajudante do PC."));
+          const archivo = est.archivos.find(a => a.ruta === ruta);
+          if (archivo.pendientePc) await leerArchivoPcIde(est, archivo);
+          if (!vigente()) return;
+          const fuente = est.docs.get(ruta)?.getValue() ?? archivo.contenido ?? "";
+          const flask = /^\s*(?:from\s+flask\s+import\b|import\s+flask\b)|\bFlask\s*\(\s*__name__\b/m.test(fuente);
+          sesion.carpeta = normalizarRutaDapIde(vinculo.ruta);
+          const { puerto, puertoApp, configuracion } = await solicitarPuenteIde("/dap/python", {
+            token, espera: 20000, datos: { proyecto: vinculo.id, archivo: ruta, flask,
+              ...(perfil?.argumentos ? { args: perfil.argumentos.split(/\r?\n/) } : {}) }
+          });
+          if (!vigente()) {
+            await solicitarPuenteIde("/dap/python/cerrar", { token, datos: { puerto } });
+            return;
+          }
+          sesion.puerto = puerto;
+          if (!await conectarCanalDapIde(sesion, puerto, vigente, () =>
+            fallar(new Error(t("A conexão com o depurador Python foi interrompida."))))) return;
+          await pedirDapIde(sesion, "initialize", {
+            adapterID: "debugpy", linesStartAt1: true, columnsStartAt1: true, pathFormat: "path", supportsVariableType: true
+          });
+          if (!vigente()) return;
+          if (flask && Number.isInteger(puertoApp) && puertoApp > 0 && puertoApp < 65536) {
+            sesion.urlFlask = "http://127.0.0.1:" + puertoApp;
+          }
+          mostrarPanelIde("depuracion");
+          sesion.alInicializar = async () => {
+            try {
+              for (const ruta of Object.keys(puntosProyectoIde(est))) {
+                if (!vigente()) return;
+                sesion.puntosPendientes.delete(ruta);
+                await enviarPuntosDapIde(sesion, ruta);
+              }
+              if (!vigente()) return;
+              await pedirDapIde(sesion, "configurationDone");
+              if (!vigente()) return;
+              clearTimeout(sesion.reloj);
+              sesion.configurada = true;
+              sesion.preparacion = "";
+              for (const pendiente of sesion.puntosPendientes) actualizarPuntosDapIde(est, pendiente);
+              pintarBarraDepuracionIde();
+              if (!sesion.parada) {
+                estadoIde(t("Executando…"));
+                if (sesion.urlFlask) {
+                  if (sesion.flaskListo) abrirPreviaFlaskDapIde(sesion);
+                  else sesion.relojPrevia = setTimeout(() => {
+                    if (vigente() && !sesion.parada) {
+                      sesion.previaAnticipada = true;
+                      abrirPreviaFlaskDapIde(sesion);
+                    }
+                  }, 5000);
+                }
+              }
+            } catch (error) { fallar(error); }
+          };
+          sesion.reloj = setTimeout(() => fallar(new Error(t("O depurador Python não ficou pronto a tempo."))), 60000);
+          void pedirDapIde(sesion, "launch", configuracion, 60000).catch(fallar);
+        } catch (error) { fallar(error); }
+        finally {
+          if (!vigente() && !sesion.cerrando) void cerrarPythonNativoIde(sesion);
+        }
+      }
+
+      function abrirPreviaFlaskDapIde(sesion, recargar = false) {
+        if (ide !== sesion.est || sesion.cerrando || !sesion.urlFlask) return;
+        clearTimeout(sesion.relojPrevia);
+        mostrarPanelIde("terminal");
+        const previa = $("#idePrevia");
+        previa.removeAttribute("srcdoc");
+        if (recargar || previa.src !== sesion.urlFlask + "/") previa.src = sesion.urlFlask;
+        if (sesion.flaskListo) sesion.previaAnticipada = false;
+        mostrarNavegadorIde(true, false);
+        ajustarPreviaFaseIde();
+      }
+
+      async function cerrarPythonNativoIde(sesion, error) {
+        if (sesion.cerrando) return;
+        sesion.cerrando = true;
+        clearTimeout(sesion.reloj);
+        clearTimeout(sesion.relojPrevia);
+        if (sesion.id && !sesion.fin) await pedirDapIde(sesion, "disconnect", { terminateDebuggee: true }, 2000).catch(() => {});
+        await cerrarCanalDapIde(sesion);
+        if (sesion.puerto) await solicitarPuenteIde("/dap/python/cerrar", {
+          token: sesion.token, datos: { puerto: sesion.puerto }
+        }).catch(() => {});
+        const previa = $("#idePrevia");
+        if (sesion.urlFlask && previa?.src === sesion.urlFlask + "/") {
+          if (!previa.hasAttribute("srcdoc")) mostrarNavegadorIde(false);
+          previa.removeAttribute("src");
+        }
+        finalizarDepuracionIde(sesion);
+        if (error) {
+          const texto = error.detalle || error.message;
+          terminalEscribir(sesion.est, texto + "\n", "ide-terminal-info");
+          if (ide === sesion.est) estadoIde(texto);
+        }
       }
 
       const inicializarNodeIde = canal => pedirDapIde(canal, "initialize", {
@@ -9469,7 +9608,11 @@ json.dumps(_resultado)
       function recibirDapIde(canal, datos) {
         if (canal.cerrada) return;
         const sesion = canal.propietaria || canal;
-        const terminar = error => sesion.dap === "node" ? void cerrarNodeIde(sesion, error) : cerrarJavaIde(sesion, false, error);
+        const terminar = error => {
+          if (sesion.dap === "python") void cerrarPythonNativoIde(sesion, error);
+          else if (sesion.dap === "node") void cerrarNodeIde(sesion, error);
+          else cerrarJavaIde(sesion, false, error);
+        };
         let paquete;
         try { paquete = JSON.parse(datos); } catch (_) { return; }
         if (paquete.t === "fin") {
@@ -9483,7 +9626,8 @@ json.dumps(_resultado)
         const mensaje = paquete.m;
         if (mensaje.type === "response") {
           canal.peticiones.get(mensaje.request_seq)?.(mensaje.success ? null : new Error(mensaje.message ||
-            (sesion.dap === "node" ? t("O depurador Node recusou a operação.") : t("O depurador Java recusou a operação."))), mensaje.body || {});
+            (sesion.dap === "python" ? t("O depurador Python recusou a operação.") :
+              sesion.dap === "node" ? t("O depurador Node recusou a operação.") : t("O depurador Java recusou a operação."))), mensaje.body || {});
           return;
         }
         if (mensaje.type === "request") {
@@ -9500,6 +9644,10 @@ json.dumps(_resultado)
             break;
           }
           case "output": if (cuerpo.category === "telemetry") break;   // mensajes internos del adaptador (js-debug), no son del programa
+            if (sesion.urlFlask && /Running on http:\/\//.test(cuerpo.output || "")) {
+              sesion.flaskListo = true;
+              if (sesion.configurada && ide === sesion.est && !sesion.parada) abrirPreviaFlaskDapIde(sesion, sesion.previaAnticipada);
+            }
             terminalEscribir(sesion.est, String(cuerpo.output ?? ""), cuerpo.category === "stderr" ? "ide-terminal-info" : undefined); break;
           case "stopped": if (canal === sesion) void pausarDapIde(sesion, cuerpo.threadId); break;
           case "continued": if (canal === sesion) { sesion.parada = null; limpiarPausaIde(sesion); } break;
@@ -9698,6 +9846,11 @@ json.dumps(_resultado)
           return;
         }
         if (esJavaPcIde(est, rutaDap)) { await iniciarJavaIde(est, rutaDap, perfilDap); return; }
+        if (window.codestudioNativo && est.pc) {
+          if (est.archivos.some(a => a.ruta === rutaDap && PYTHON_IDE(a))) await iniciarPythonNativoIde(est, rutaDap, perfilDap);
+          else estadoIde(t("Abra um arquivo Python ou selecione um perfil Python para depurar."));
+          return;
+        }
         if (!TERMINAL_EN_VIVO) { estadoIde(t("A depuração precisa de um navegador com memória compartilhada habilitada.")); return; }
         if (!est.archivos.some(a => a.ruta === ruta && PYTHON_IDE(a))) {
           estadoIde(t("Abra um arquivo Python ou selecione um perfil Python para depurar."));
@@ -9837,6 +9990,7 @@ json.dumps(_resultado)
       }
 
       function detenerDepuracionIde(sesion) {
+        if (sesion.dap === "python") { void cerrarPythonNativoIde(sesion); return; }
         if (sesion.dap === "node") { void cerrarNodeIde(sesion); return; }
         if (sesion.dap === "java") { cerrarJavaIde(sesion, true); return; }
         if (servidorIde?.depuracion === sesion) void detenerServidorIde();
@@ -9885,6 +10039,11 @@ json.dumps(_resultado)
         const sesion = sesionDepuracionIde;
         const pausa = sesion?.est === ide && sesion.pausa;
         caja.replaceChildren();
+        if (sesion?.est === ide && sesion.urlFlask) {
+          caja.append(textoFaseIde("p", t("Flask rodando em {url}", { url: sesion.urlFlask })),
+            textoFaseIde("small", t("Enquanto a execução está pausada, o site fica esperando."), "muted"),
+            botonFaseIde(t("Abrir prévia do Flask"), () => abrirPreviaFlaskDapIde(sesion)));
+        }
         if (!pausa) {
           caja.append(textoFaseIde("p", t("Aguardando uma pausa no programa."), "muted"));
           return;
@@ -10156,6 +10315,7 @@ json.dumps(_resultado)
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
             .map(([orden, texto, tecla]) => [texto, tecla, () => mandarOrdenDepuracionIde(sesionDepuracionIde, orden)]) : []),
           [t("Tela cheia"), ide.pantallaCompleta ? "Esc" : "", () => alternarPantallaIde()],
+          ...(window.codestudioNativo ? [[t("Novo projeto…"), "", abrirNuevoProyectoIde]] : []),
           [t("Novo arquivo"), "", pulsar("#ideNuevo")],
           [t("Nova pasta"), "", pulsar("#ideNuevaCarpeta")],
           [t("Abrir arquivos"), "", pulsar("#ideSubir")],
@@ -10164,7 +10324,8 @@ json.dumps(_resultado)
           [t("Histórico do arquivo"), "", abrirHistorialIde],
           ...(herramientasDiscoNativoIde(ide) ? [
             [t("Pontos de restauração"), "", () => abrirCopiasPcIde()],
-            [t("Abrir banco SQLite"), "", abrirSelectorSqlitePcIde]
+            [t("Abrir banco SQLite"), "", abrirSelectorSqlitePcIde],
+            [t("Publicar site…"), "", abrirPublicarSitioIde]
           ] : []),
           ...(ide.pc ? [[t("Git: mostrar autor de cada linha"), "", alternarAutoriaGitIde]] : []),
           [t("Snippets"), "", gestionarFragmentosIde],
@@ -11625,8 +11786,11 @@ json.dumps(_resultado)
           const cuerpo = textoFaseIde("div", "", "ide-mysql-cuerpo");
           trabajo.append(cajaSql, barra, resultado); cuerpo.append(lateral, trabajo);
           panel.append(formulario, cuerpo);
-          const ejecutar = botonFaseIde(t("Executar"), () => ejecutarMysqlIde(editor.getSelection() || editor.getValue()));
-          ejecutar.title = "Ctrl+Enter";
+          const nativo = !!window.codestudioNativo;
+          const ejecutar = botonFaseIde(t("Executar"), () => ejecutarMysqlIde(nativo ? editor.getValue() : editor.getSelection() || editor.getValue()));
+          const seleccion = nativo ? botonFaseIde(t("Rodar seleção"), () => ejecutarMysqlIde(editor.getSelection())) : null;
+          if (seleccion) seleccion.title = "Ctrl+Enter";
+          if (!nativo) ejecutar.title = "Ctrl+Enter";
           const copiar = botonFaseIde(t("Copiar como CSV"), async () => {
             if (!panel.mysql.resultado) return;
             try {
@@ -11635,14 +11799,18 @@ json.dumps(_resultado)
             } catch (_) { estado.textContent = t("Não foi possível copiar o CSV."); }
           });
           copiar.disabled = true;
-          barra.append(ejecutar, copiar, estado);
+          barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar, estado);
           const editor = CodeMirror(cajaSql, { mode: "text/x-mysql", theme: "dracula", lineNumbers: true,
             ariaLabel: t("Consulta SQL"), extraKeys: {
               "Ctrl-Enter": () => ejecutar.click(), "Cmd-Enter": () => ejecutar.click(),
               "Ctrl-Space": cm => cm.showHint({ hint: sugerenciasMysqlIde, completeSingle: false,
                 container: document.fullscreenElement || undefined })
             } });
-          panel.mysql = { base, arbol, estado, resultadoCaja: resultado, ejecutar, copiar, editor };
+          panel.mysql = { base, arbol, estado, resultadoCaja: resultado, ejecutar, copiar, editor, seleccion };
+          if (nativo) {
+            configurarSqlNativoIde(editor, "mysql", () => conexionMysqlIde?.tablas || {}, ejecutarMysqlIde);
+            editor.on("cursorActivity", () => actualizarSeleccionMysqlIde(panel.mysql));
+          }
           const opciones = (bases, seleccion) => {
             const crearOpcion = (nombre, valor) => {
               const opcion = textoFaseIde("option", nombre);
@@ -11725,7 +11893,12 @@ json.dumps(_resultado)
         return { host, puerto, usuario, clave, ...(base ? { base } : {}) };
       }
 
+      function actualizarSeleccionMysqlIde(vista) {
+        if (vista.seleccion) vista.seleccion.disabled = !conexionMysqlIde || !!consultaActivaMysqlIde || !vista.editor.somethingSelected();
+      }
+
       function actualizarMysqlIde(panel) {
+        actualizarSeleccionMysqlIde(panel.mysql);
         const { arbol, ejecutar, editor } = panel.mysql, conexion = conexionMysqlIde;
         ejecutar.disabled = !conexion || !!consultaActivaMysqlIde;
         const abiertos = new Set([...arbol.querySelectorAll("details[open]")].map(grupo => grupo.dataset.tabla));
@@ -11764,6 +11937,77 @@ json.dumps(_resultado)
           }
           grupo.append(lista); fila.append(grupo, tabla); arbol.append(fila);
         }
+      }
+
+      function sugerenciasSqlNativoIde(cm, tablas, motor) {
+        const cur = cm.getCursor(), linea = cm.getLine(cur.line);
+        const anterior = linea.slice(0, cur.ch);
+        const palabra = /[\p{L}\p{N}_$]*$/u.exec(anterior)[0];
+        const antes = anterior.slice(0, anterior.length - palabra.length);
+        const calificador = /(?:"((?:[^"]|"")*)"|\x60((?:[^\x60]|\x60\x60)*)\x60|([\p{L}\p{N}_$]+))\s*\.\s*$/u.exec(antes);
+        const candidatos = new Map();
+        const citar = nombre => {
+          if (/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(nombre) && !(CLAVES_IDE.sql || []).some(clave => clave.toLowerCase() === nombre.toLowerCase())) return nombre;
+          const comilla = motor === "mysql" ? String.fromCharCode(96) : '"';
+          return comilla + nombre.replaceAll(comilla, comilla + comilla) + comilla;
+        };
+        const agregar = nombre => {
+          if (nombre.toLowerCase().startsWith(palabra.toLowerCase())) candidatos.set(citar(nombre), "d");
+        };
+        if (calificador) {
+          const nombre = (calificador[1] ?? calificador[2] ?? calificador[3]).replace(/""|\x60\x60/g, texto => texto[0]);
+          const ficha = Object.entries(tablas).find(([tabla]) => tabla.toLowerCase() === nombre.toLowerCase());
+          for (const columna of ficha?.[1] || []) agregar(columna.nombre);
+        } else {
+          for (const clave of CLAVES_IDE.sql || []) candidatos.set(clave, "k");
+          for (const [tabla, columnas] of Object.entries(tablas)) {
+            agregar(tabla);
+            for (const columna of columnas) agregar(columna.nombre);
+          }
+        }
+        const resto = /^[\p{L}\p{N}_$]*/u.exec(linea.slice(cur.ch))[0];
+        return terminarSugerenciasIde(candidatos, palabra, CodeMirror.Pos(cur.line, cur.ch - palabra.length),
+          CodeMirror.Pos(cur.line, cur.ch + resto.length));
+      }
+
+      function configurarSqlNativoIde(editor, motor, tablas, ejecutar) {
+        const sugerir = cm => cm.showHint?.({
+          hint: () => sugerenciasSqlNativoIde(cm, tablas(), motor), completeSingle: false,
+          container: document.fullscreenElement || undefined
+        });
+        editor.addKeyMap({
+          "Ctrl-Space": sugerir,
+          "Ctrl-Enter": () => ejecutar(editor.getSelection() || editor.getValue()),
+          "Cmd-Enter": () => ejecutar(editor.getSelection() || editor.getValue())
+        });
+        editor.on("inputRead", (cm, cambio) => {
+          if (cambio.origin === "+input" && /^[\p{L}\p{N}_$.]+$/u.test(cambio.text.join("")) && !cm.state.completionActive) sugerir(cm);
+        });
+      }
+
+      function agregarExplicacionSqlIde(destino, motor, sql, error, tablas, usar) {
+        const esquema = Object.entries(tablas).map(([tabla, columnas]) =>
+          tabla + "(" + columnas.map(columna => columna.nombre).join(", ") + ")").join("\n").slice(0, 8000);
+        const caja = textoFaseIde("div", "", "ide-sql-explicacion");
+        const salida = textoFaseIde("div", "");
+        salida.setAttribute("role", "status");
+        const explicar = botonFaseIde(t("Explicar o erro"), async () => {
+          explicar.disabled = true;
+          salida.textContent = t("Carregando…");
+          try {
+            const { explicacion, correccion } = await solicitarPuenteIde("/claude/sql", { datos: { motor, sql, error, esquema }, espera: 120000 });
+            salida.replaceChildren(textoFaseIde("p", explicacion));
+            if (correccion) {
+              salida.append(textoFaseIde("pre", correccion),
+                botonFaseIde(t("Usar esta consulta"), () => usar(correccion)));
+            }
+          } catch (fallo) {
+            salida.textContent = mensajePuenteIde(fallo);
+            explicar.disabled = false;
+          }
+        });
+        caja.append(explicar, salida);
+        destino.append(caja);
       }
 
       function sugerenciasMysqlIde(cm) {
@@ -11818,6 +12062,7 @@ json.dumps(_resultado)
           return;
         }
         consultaActivaMysqlIde = panel;
+        actualizarSeleccionMysqlIde(vista);
         const baseDesactivada = vista.base.disabled;
         vista.ejecutar.disabled = vista.copiar.disabled = vista.base.disabled = true;
         vista.resultado = null; vista.resultadoCaja.replaceChildren();
@@ -11825,12 +12070,24 @@ json.dumps(_resultado)
         try {
           const resultado = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql }, espera: 35000 });
           if (panel.isConnected) pintarResultadoMysqlIde(vista, resultado);
-        } catch (error) { if (panel.isConnected) mostrarErrorMysqlIde(vista.estado, error); }
+        } catch (error) {
+          if (panel.isConnected) {
+            mostrarErrorMysqlIde(vista.estado, error);
+            if (window.codestudioNativo) agregarExplicacionSqlIde(vista.resultadoCaja, "mysql", sql,
+              error.detalle || vista.estado.textContent, conexion.tablas || {}, correccion => {
+                vista.editor.setValue(correccion);
+                vista.editor.focus();
+              });
+          }
+        }
         finally {
           consultaActivaMysqlIde = null;
           vista.base.disabled = baseDesactivada;
           const actual = $("#ideMysql")?.mysql;
-          if (actual) actual.ejecutar.disabled = !conexionMysqlIde;
+          if (actual) {
+            actual.ejecutar.disabled = !conexionMysqlIde;
+            actualizarSeleccionMysqlIde(actual);
+          }
         }
       }
 
@@ -12177,18 +12434,226 @@ json.dumps(_resultado)
           if (turno !== aperturaEspacioPc || anterior !== espacioLocal || (reapertura && reaperturaPcIde !== reapertura)) return;
           const archivos = arbol.archivos.filter(a => rutaValida(a.ruta)).map(prepararArchivoPcIde);
           const e = { id: "pc:" + vinculo.id, titulo: vinculo.nombre, local: true, pc: vinculo, archivos,
-            archivo_principal: archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
+            archivo_principal: (window.codestudioNativo && archivos.find(a => !a.binario && a.ruta === vinculo.principal)?.ruta) ||
+              archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
           if (anterior?.est) guardarSesionIde(anterior.est);
           if (anterior?.e.pc) liberarEspacioPcIde(anterior.est);
           estadosIde.delete(e.id);
           espacioLocal = { e, primeraVez: true, carpetasPc: new Set(arbol.carpetas.filter(rutaValida)), omitidos: arbol.omitidos };
           guardarAjusteIde(CLAVE_ESPACIO_PC, vinculo);
           cambiarVista("editor");
+          if (window.codestudioNativo && vinculo.principal && e.archivo_principal && ide?.ej === e) abrirArchivoIde(e.archivo_principal);
           cargarTextosPcIde(ide);
         } catch (error) {
           if (turno !== aperturaEspacioPc) return;
           estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
         }
+      }
+
+      const DESCRIPCIONES_PLANTILLAS_IDE = {
+        "flask-sqlite": "app.py, templates, CSS, esquema.sql e tarefa para executar.",
+        "flask-mysql": "app.py, templates, CSS e esquema SQL para MySQL.",
+        sitio: "Página inicial, CSS e JavaScript para um site estático.",
+        api: "API REST em Flask com rotas de exemplo.",
+        "vite-react": "Componentes React, estilos e scripts do Vite.",
+        pwa: "Site instalável com manifesto e service worker."
+      };
+
+      async function abrirNuevoProyectoIde() {
+        if (!window.codestudioNativo || nuevoProyectoIdeEnCurso) return;
+        const dialogo = dialogoFaseIde(t("Novo projeto…"), "ide-oficina", "ideDialogoNuevoProyecto");
+        const formulario = document.createElement("form");
+        const modelos = textoFaseIde("fieldset", "", "ide-plantillas");
+        modelos.append(textoFaseIde("legend", t("Modelo do projeto")));
+        const nombre = document.createElement("input");
+        nombre.required = true;
+        const etiqueta = textoFaseIde("label", t("Nome"), "campo");
+        etiqueta.append(nombre);
+        const cerrar = dialogo.querySelector(".ide-fase-cabecera button");
+        dialogo.addEventListener("cancel", evento => { if (nuevoProyectoIdeEnCurso) evento.preventDefault(); });
+        const crear = botonFaseIde(t("Criar e escolher onde salvar…"), null);
+        crear.className = "btn small primary";
+        crear.type = "submit";
+        crear.disabled = true;
+        const estado = textoFaseIde("p", t("Carregando…"));
+        estado.setAttribute("role", "status");
+        formulario.append(modelos, etiqueta,
+          textoFaseIde("p", t("Vai abrir a janela do PC para escolher a pasta"), "muted"), crear, estado);
+        dialogo.append(formulario);
+        dialogo.showModal();
+        try {
+          await accesoNativoIde;
+          const { plantillas } = await solicitarPuenteIde("/plantillas");
+          if (!dialogo.open) return;
+          for (const [indice, ficha] of plantillas.entries()) {
+            const opcion = document.createElement("input");
+            opcion.type = "radio";
+            opcion.name = "plantilla";
+            opcion.value = ficha.id;
+            opcion.checked = indice === 0;
+            const tarjeta = textoFaseIde("label", "", "ide-plantilla");
+            const texto = textoFaseIde("span", "");
+            texto.append(textoFaseIde("strong", t(ficha.nombre)));
+            if (Object.hasOwn(DESCRIPCIONES_PLANTILLAS_IDE, ficha.id)) {
+              texto.append(textoFaseIde("small", t(DESCRIPCIONES_PLANTILLAS_IDE[ficha.id]), "muted"));
+            }
+            tarjeta.append(opcion, texto);
+            modelos.append(tarjeta);
+          }
+          crear.disabled = !plantillas.length;
+          estado.textContent = plantillas.length ? "" : t("Nenhum modelo disponível.");
+        } catch (error) { estado.textContent = mensajePuenteIde(error); }
+        formulario.onsubmit = async evento => {
+          evento.preventDefault();
+          const plantilla = new FormData(formulario).get("plantilla");
+          if (nuevoProyectoIdeEnCurso || !plantilla || !nombre.value.trim()) return;
+          nuevoProyectoIdeEnCurso = crear.disabled = modelos.disabled = nombre.disabled = cerrar.disabled = true;
+          estado.textContent = t("Aguardando a escolha da pasta…");
+          try {
+            const vinculo = await solicitarPuenteIde("/proyectos/nuevo", {
+              datos: { plantilla, nombre: nombre.value.trim() }, espera: 125000
+            });
+            if (dialogo.open) dialogo.close();
+            await abrirEspacioPcIde(vinculo);
+          } catch (error) {
+            estado.textContent = error.message === "cancelado" ? t("Escolha da pasta cancelada.") :
+              error.message === "existe" ? t("Já existe uma pasta com esse nome no local escolhido.") :
+              error.message === "datos" ? t("Confira o nome e o modelo do projeto.") : mensajePuenteIde(error);
+          } finally {
+            nuevoProyectoIdeEnCurso = crear.disabled = modelos.disabled = nombre.disabled = cerrar.disabled = false;
+          }
+        };
+      }
+      let nuevoProyectoIdeEnCurso = false;
+      let publicacionIdeEnCurso = false;
+
+      function enlacePublicacionIde(direccion) {
+        try {
+          const url = new URL(direccion);
+          if (!["http:", "https:"].includes(url.protocol)) return textoFaseIde("span", direccion);
+          const enlace = textoFaseIde("a", direccion);
+          enlace.href = url.href;
+          enlace.target = "_blank";
+          enlace.rel = "noopener noreferrer";
+          return enlace;
+        } catch (_) { return textoFaseIde("span", direccion); }
+      }
+
+      function mensajePublicacionIde(error) {
+        switch (error.message) {
+          case "flask": return t("Um app Flask precisa de servidor e não roda no Cloudflare Pages. Publique só a parte estática ou use outro serviço.");
+          case "build": return t("O comando npm run build falhou.");
+          case "sin_index": return t("A pasta escolhida não contém index.html.");
+          case "publicar": return t("O Wrangler não conseguiu publicar o site.");
+          case "ocupado": return t("Já há uma publicação em andamento.");
+          default: return mensajePuenteIde(error);
+        }
+      }
+
+      async function abrirPublicarSitioIde() {
+        const est = ide;
+        if (!window.codestudioNativo || !est?.pc) return;
+        if (!herramientasDiscoNativoIde(est)) { estadoIde(mensajePuenteIde(new Error("token"))); return; }
+        if (publicacionIdeEnCurso) { estadoIde(t("Já há uma publicação em andamento.")); return; }
+        const proyecto = est.ej.pc.id, nombreProyecto = est.ej.pc.nombre;
+        const dialogo = dialogoFaseIde(t("Publicar site…"), "ide-oficina", "ideDialogoPublicarSitio");
+        const estado = textoFaseIde("p", t("Carregando…"));
+        estado.setAttribute("role", "status");
+        const acciones = document.createElement("fieldset");
+        acciones.className = "ide-publicacion-acciones";
+        const resultado = textoFaseIde("div", "", "ide-publicacion-resultado");
+        const historial = textoFaseIde("ol", "", "ide-publicacion-historial");
+        dialogo.append(acciones, estado, resultado, historial);
+        dialogo.addEventListener("cancel", evento => { if (publicacionIdeEnCurso) evento.preventDefault(); });
+        dialogo.showModal();
+
+        let info;
+        try {
+          info = await solicitarPuenteIde("/publicar/info", { datos: { proyecto, nombreProyecto }, espera: 30000 });
+        } catch (error) { estado.textContent = mensajePublicacionIde(error); return; }
+        if (!dialogo.open) return;
+        const fecha = valor => new Date(valor).toLocaleString(idiomaActual === "es" ? "es" : "pt-BR");
+        const agregarSalida = (destino, salida) => {
+          if (!salida) return;
+          const detalles = document.createElement("details");
+          detalles.append(textoFaseIde("summary", t("Saída do comando")), textoFaseIde("pre", salida));
+          destino.append(detalles);
+        };
+        const registros = info.historial || [];
+        const historialCampo = textoFaseIde("h4", t("Histórico de publicações"));
+        historial.before(historialCampo);
+        const cerrar = dialogo.querySelector(".ide-fase-cabecera button");
+
+        function pintarHistorial() {
+          historialCampo.hidden = !registros.length;
+          historial.replaceChildren();
+          for (const [indice, version] of [...registros.entries()].reverse()) {
+            const elemento = document.createElement("li"), datos = document.createElement("div");
+            datos.append(textoFaseIde("strong", fecha(version.fecha)), enlacePublicacionIde(version.url));
+            if (version.commit) datos.append(textoFaseIde("code", "Git " + version.commit));
+            if (version.volverA) datos.append(textoFaseIde("small", t("Volta à versão de {data}", { data: fecha(version.volverA) }), "muted"));
+            elemento.append(datos);
+            if (!info.flask && info.wrangler) {
+              elemento.append(botonFaseIde(t("Voltar para esta versão"), () => confirm(
+                t("Voltar para esta versão?"),
+                t("Esta cópia será publicada novamente na sua conta da Cloudflare."),
+                () => publicar("/publicar/volver", { indice })
+              )));
+            }
+            historial.append(elemento);
+          }
+        }
+
+        async function publicar(ruta, extras) {
+          if (!dialogo.open || ide !== est || publicacionIdeEnCurso || !herramientasDiscoNativoIde(est)) return;
+          publicacionIdeEnCurso = acciones.disabled = historial.inert = cerrar.disabled = true;
+          estado.textContent = t("Publicando… (pode levar até 2 minutos)");
+          resultado.replaceChildren();
+          try {
+            const { url, registro, salida } = await solicitarPuenteIde(ruta, { datos: { proyecto, ...extras }, espera: 150000 });
+            estado.textContent = t("Site publicado.");
+            resultado.append(enlacePublicacionIde(url));
+            agregarSalida(resultado, salida);
+            if (registro) {
+              registros.push(registro);
+              if (registros.length > 50) registros.shift();
+              pintarHistorial();
+            }
+          } catch (error) {
+            estado.textContent = mensajePublicacionIde(error);
+            agregarSalida(resultado, error.detalle);
+          } finally {
+            publicacionIdeEnCurso = acciones.disabled = historial.inert = cerrar.disabled = false;
+          }
+        }
+        pintarHistorial();
+        estado.textContent = info.flask ? mensajePublicacionIde(new Error("flask")) :
+          info.wrangler ? "" : t("O Wrangler não está disponível no PC.");
+        if (info.flask) return;
+        const form = document.createElement("form");
+        const campo = (rotulo, valor) => {
+          const etiqueta = textoFaseIde("label", rotulo, "campo");
+          const entrada = document.createElement("input");
+          entrada.value = valor;
+          entrada.required = true;
+          etiqueta.append(entrada);
+          form.append(etiqueta);
+          return entrada;
+        };
+        const nombre = campo(t("Nome do site"), info.nombre);
+        const carpeta = campo(t("Pasta para publicar"), info.carpeta);
+        const lanzar = botonFaseIde(t("Publicar agora"), null);
+        lanzar.className = "btn small primary";
+        lanzar.disabled = !info.wrangler;
+        if (info.construir) form.append(textoFaseIde("p", t("Executa npm run build antes de publicar."), "muted"));
+        form.append(textoFaseIde("p", t("Isto publica o site na internet, na sua conta da Cloudflare.")), lanzar);
+        form.onsubmit = evento => evento.preventDefault();
+        lanzar.onclick = () => {
+          if (!lanzar.disabled && form.reportValidity() && nombre.value.trim() && carpeta.value.trim()) {
+            void publicar("/publicar", { nombre: nombre.value.trim(), carpeta: carpeta.value.trim(), construir: info.construir });
+          }
+        };
+        acciones.append(form);
       }
 
       function conectarCarpetasNativasIde() {
@@ -13716,33 +14181,47 @@ json.dumps(_resultado)
             panel.hidden = panel !== elegido;
             pestanas[indice].setAttribute("aria-pressed", String(panel === elegido));
           });
+          if (elegido === consulta) editorSql.refresh();
         }
 
-        const sql = textoFaseIde("textarea", "");
-        sql.rows = 5;
-        sql.spellcheck = false;
-        sql.setAttribute("aria-label", t("Consulta SQL"));
+        const cajaSql = textoFaseIde("div", "");
+        cajaSql.onkeydown = evento => evento.stopPropagation();
+        const editorSql = CodeMirror(cajaSql, { mode: "text/x-sql", theme: "dracula", lineNumbers: true, ariaLabel: t("Consulta SQL") });
+        const tablasSql = () => Object.fromEntries((esquema?.tablas || []).map(ficha => [ficha.nombre, ficha.columnas]));
+        const seleccion = botonFaseIde(t("Rodar seleção"), () => ejecutarConsulta(editorSql.getSelection()));
+        seleccion.title = "Ctrl+Enter";
+        seleccion.disabled = true;
+        const ejecutar = botonFaseIde(t("Executar SQL"), () => ejecutarConsulta(editorSql.getValue()));
         const salidaSql = textoFaseIde("div", "", "ide-bd");
         salidaSql.setAttribute("aria-live", "polite");
-        const ejecutar = botonFaseIde(t("Executar SQL"), async () => {
-          if (!vigente() || ejecutar.disabled || !sql.value.trim()) return;
+        const actualizarSeleccion = () => { seleccion.disabled = ejecutar.disabled || !editorSql.somethingSelected(); };
+        editorSql.on("cursorActivity", actualizarSeleccion);
+        configurarSqlNativoIde(editorSql, "sqlite", tablasSql, ejecutarConsulta);
+
+        async function ejecutarConsulta(sql) {
+          if (!vigente() || ejecutar.disabled || !sql.trim()) return;
           ejecutar.disabled = true;
+          actualizarSeleccion();
           salidaSql.textContent = t("Carregando…");
           try {
-            const respuesta = await pedir("consulta", { sql: sql.value });
+            const respuesta = await pedir("consulta", { sql });
+            if (!vigente()) return;
             salidaSql.replaceChildren(crearGrillaSqlitePcIde(respuesta.columnas, respuesta.filas));
             if (respuesta.mas) salidaSql.append(textoFaseIde("p", t("Há mais linhas. Refine a consulta para ver o restante."), "muted"));
           } catch (error) {
+            if (!vigente()) return;
             salidaSql.textContent = mensajeSqlitePcIde(error);
+            agregarExplicacionSqlIde(salidaSql, "sqlite", sql, error.detalle || salidaSql.textContent, tablasSql(), correccion => {
+              editorSql.setValue(correccion);
+              editorSql.focus();
+            });
           } finally {
             ejecutar.disabled = false;
+            actualizarSeleccion();
           }
-        });
-        sql.onkeydown = evento => {
-          evento.stopPropagation();
-          if (evento.ctrlKey && evento.key === "Enter") { evento.preventDefault(); ejecutar.click(); }
-        };
-        consulta.append(textoFaseIde("small", t("Só leitura (SELECT)"), "muted"), sql, ejecutar, salidaSql);
+        }
+        consulta.append(textoFaseIde("small", t("Só leitura (SELECT)"), "muted"), cajaSql,
+          ejecutar, seleccion, salidaSql);
 
         const filtroCampo = textoFaseIde("input", "");
         filtroCampo.type = "search";

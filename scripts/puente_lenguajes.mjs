@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { dentroReal } from "./puente_disco.mjs";
 
 const BIN_LSP = path.join(os.homedir(), ".local/share/codestudio-lsp/node_modules/.bin");
 const error = (codigo, status, detalle) => Object.assign(new Error(codigo), { status, detalle });
@@ -36,6 +37,7 @@ function lenguajesDisponibles() {
   const r = {};
   for (const l of ["python", "javascript", "typescript", "html", "css", "json", "java"]) { const c = comandoLsp(l, "/"); r[l] = !!c && existe(c[0]); }
   r.depurarNode = fs.existsSync(JS_DEBUG);
+  r.depurarPython = fs.existsSync(path.join(DEBUGPY, "debugpy"));
   return r;
 }
 
@@ -123,6 +125,45 @@ function iniciarServidorNode(raiz) {
     hijo.on("error", e => { clearTimeout(reloj); mal(error("dap", 502, e.message)); });
   });
 }
+// Python (y Flask): el adaptador DAP de debugpy en un puerto propio. Devuelve también la configuración de «launch»:
+// Flask arranca con «flask --app <archivo> run» en otro puerto libre (sin recarga ni depurador de Werkzeug) para poder parar en las rutas.
+const DEBUGPY = path.join(os.homedir(), ".local/share/codestudio-lsp/debugpy");
+const servidoresPython = new Map();
+const puertoLibre = () => new Promise((ok, mal) => { const s = net.createServer(); s.on("error", mal); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
+async function iniciarServidorPython(raiz, c) {
+  if (!fs.existsSync(path.join(DEBUGPY, "debugpy"))) throw error("lenguaje", 404);
+  for (const [k, v] of servidoresPython) if (Date.now() - v.inicio > 2 * 3600_000) { v.hijo.kill(); servidoresPython.delete(k); }
+  if (servidoresPython.size >= 3) {
+    const viejo = [...servidoresPython].sort((a, b) => a[1].inicio - b[1].inicio).find(([, v]) => Date.now() - v.inicio > 10 * 60_000);
+    if (!viejo) throw error("ocupado", 409);
+    viejo[1].hijo.kill(); servidoresPython.delete(viejo[0]);
+  }
+  const archivo = dentroReal(raiz, c.archivo, { debeExistir: true });
+  const relativo = path.relative(raiz, archivo).split(path.sep).join("/");
+  const carpeta = path.dirname(archivo);
+  const flask = !!c.flask, puerto = await puertoLibre(), puertoApp = flask ? await puertoLibre() : null;
+  const args = Array.isArray(c.args) ? c.args.map(String).slice(0, 30) : [];
+  const configuracion = flask
+    ? { type: "python", request: "launch", module: "flask", args: ["--app", path.basename(archivo), "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
+        cwd: carpeta, jinja: true, justMyCode: true, console: "internalConsole", python: ["python3"], env: { PYTHONUNBUFFERED: "1" } }
+    : { type: "python", request: "launch", program: archivo, args, cwd: carpeta, justMyCode: true, console: "internalConsole", python: ["python3"], env: { PYTHONUNBUFFERED: "1" } };
+  const hijo = spawn("python3", ["-m", "debugpy.adapter", "--host", "127.0.0.1", "--port", String(puerto)],
+    { cwd: carpeta, env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: DEBUGPY }, stdio: ["ignore", "pipe", "pipe"] });
+  servidoresPython.set(String(puerto), { hijo, inicio: Date.now() });
+  hijo.on("exit", () => servidoresPython.delete(String(puerto)));
+  // espera a que el adaptador escuche (hasta 10 s). Sin conectarse: debugpy acepta un solo cliente y se cierra si ese se va,
+  // así que se mira la lista de puertos en escucha del sistema (ss)
+  const escuchando = () => new Promise(ok => execFile("ss", ["-ltnH", `sport = :${puerto}`], { timeout: 3000 }, (e, out) => ok(!e && String(out).trim().length > 0)));
+  for (let i = 0; i < 50; i++) {
+    const listo = await escuchando();
+    if (listo) return { puerto, puertoApp, archivo: relativo, configuracion };
+    if (hijo.exitCode != null) break;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  hijo.kill(); servidoresPython.delete(String(puerto));
+  throw error("dap", 504);
+}
+function cerrarServidorPython(puerto) { const v = servidoresPython.get(String(puerto)); if (v) { v.hijo.kill(); servidoresPython.delete(String(puerto)); } return { ok: true }; }
 function cerrarServidorNode(puerto) { const v = servidoresNode.get(String(puerto)); if (v) { v.hijo.kill(); servidoresNode.delete(String(puerto)); } return { ok: true }; }
 function enviarDap(id, mensaje) {
   const d = depuraciones.get(String(id || "")); if (!d || d.fin) throw error("sesion", 404);
@@ -192,6 +233,8 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/lsp/cerrar": { const s = sesiones.get(String(c.id || "")); if (s && !s.fin) s.hijo.kill("SIGTERM"); return responder(200, { ok: true }), true; }
     case "/pc/dap/node": return responder(200, await iniciarServidorNode(fs.realpathSync(carpetaDe(c.proyecto)))), true;
     case "/pc/dap/node/cerrar": return responder(200, cerrarServidorNode(c.puerto)), true;
+    case "/pc/dap/python": return responder(200, await iniciarServidorPython(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
+    case "/pc/dap/python/cerrar": return responder(200, cerrarServidorPython(c.puerto)), true;
     case "/pc/dap/conectar": return responder(200, await conectarDap(c.puerto)), true;
     case "/pc/dap/enviar": return responder(200, enviarDap(c.id, c.mensaje)), true;
     case "/pc/dap/cerrar": { const d = depuraciones.get(String(c.id || "")); if (d && !d.fin) d.sock.end(); return responder(200, { ok: true }), true; }

@@ -17,6 +17,8 @@ import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Clau
 import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
 import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración
 import { atenderCopias, iniciarCopias } from "./copias_local.mjs";   // puntos de restauración automáticos
+import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo projeto»
+import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
@@ -286,6 +288,29 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (req.method === "GET" && ruta === "/pc/proyectos")
       return responder(200, { proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })) });
+    // ---- «Novo projeto»: la persona elige en su PC dónde crearlo; se crea la carpeta con el modelo, git init y queda vinculada ----
+    if (req.method === "GET" && ruta === "/pc/plantillas") return responder(200, { plantillas: listaPlantillas() });
+    if (req.method === "POST" && ruta === "/pc/proyectos/nuevo") {
+      const c = await leerCuerpo(req), nombre = String(c.nombre || "").trim().slice(0, 80);
+      const carpetaNombre = nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "-").replace(/^[-.]+|-+$/g, "").slice(0, 60);
+      if (!carpetaNombre) return responder(400, { error: "datos" });
+      const { archivos, principal } = crearPlantilla(String(c.plantilla || ""), nombre);
+      const padre = await elegirCarpetaEnPc(`onde criar «${nombre}»`);
+      if (!padre) return responder(400, { error: "cancelado" });
+      const destino = path.join(padre, carpetaNombre);
+      if (fs.existsSync(destino)) return responder(409, { error: "existe" });
+      fs.mkdirSync(destino);
+      for (const [rel, contenido] of Object.entries(archivos)) {
+        const abs = dentroReal(destino, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, contenido, { flag: "wx" });
+      }
+      await git(destino, ["init", "-q"]).catch(() => {});
+      const real = fs.realpathSync(destino), id = crypto.createHash("sha1").update(real).digest("hex").slice(0, 12), conf = leerConfig();
+      conf.proyectos[id] = { nombre, ruta: real }; guardarConfig(conf);
+      return responder(200, { id, nombre, ruta: real, principal });
+    }
+    if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
       if (!carpeta) return responder(400, { error: "cancelado" });
@@ -339,6 +364,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
