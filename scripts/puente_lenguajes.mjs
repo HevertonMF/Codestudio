@@ -42,14 +42,60 @@ function lenguajesDisponibles() {
   return r;
 }
 
+// ---- Python (Pyright): abrir un .py nunca ejecuta un intérprete del proyecto ----
+// El Pyright ejecuta un python para saber sus rutas de búsqueda: el de «python.pythonPath» de la configuración del cliente o,
+// sin él, «python3» del PATH. Un proyecto bajado puede traer .venv/bin/python, pyrightconfig.json o [tool.pyright] con
+// venvPath/venv. Por eso:
+//  - la puente contesta ella misma «workspace/configuration» con python.pythonPath = el python3 del sistema (ruta absoluta,
+//    buscada solo en carpetas del sistema; el Pyright ignora «python3» sin ruta) y sin venvPath; el editor no lo puede cambiar.
+//    Esta opción del cliente gana a los archivos del proyecto (pyrightconfig.json/pyproject.toml no tienen pythonPath; su
+//    venvPath/venv solo hace que el Pyright LEA la carpeta site-packages de ese venv, nunca ejecuta su bin/python).
+//  - los paquetes del .venv del proyecto entran como extraPaths: solo la ruta de su site-packages, leída como carpeta.
+//  - el proceso del Pyright corre sin VIRTUAL_ENV/PYTHONPATH/PYTHONHOME y con PYTHONSAFEPATH=1 (el python3 del sistema no
+//    importa nada de la carpeta del proyecto, que es su cwd).
+const PYTHON_SISTEMA = ["/usr/bin/python3", "/usr/local/bin/python3", "/bin/python3"].find(existe) || null;
+function entornoPyright() {
+  const entorno = { ...process.env, PATH: PATH_COMPLETO, PYTHONSAFEPATH: "1", PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" };
+  for (const v of ["VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONEXECUTABLE", "PYTHONUSERBASE"]) delete entorno[v];
+  return entorno;
+}
+// carpetas site-packages del .venv del proyecto (.venv/lib*/python3.*/site-packages), solo si quedan dentro del proyecto
+function sitiosDelVenv(raiz) {
+  const sitios = new Set();
+  for (const lib of ["lib", "lib64"]) {
+    const base = path.join(raiz, ".venv", lib);
+    let entradas = []; try { entradas = fs.readdirSync(base, { withFileTypes: true }); } catch { continue; }
+    for (const e of entradas) {
+      if (!/^python3\.\d+$/.test(e.name)) continue;
+      try {
+        const real = fs.realpathSync(path.join(base, e.name, "site-packages"));
+        if ((real + path.sep).startsWith(raiz + path.sep) && fs.statSync(real).isDirectory()) sitios.add(real);
+      } catch {}
+    }
+  }
+  return [...sitios];
+}
+function configuracionPyright(raiz, items) {
+  return (Array.isArray(items) ? items : []).map(item => {
+    const seccion = String(item?.section || "");
+    const analisis = { autoSearchPaths: true, extraPaths: sitiosDelVenv(raiz) };
+    if (seccion === "python") return { pythonPath: PYTHON_SISTEMA, analysis: analisis };
+    if (seccion === "python.analysis") return analisis;
+    return null;
+  });
+}
+
 // ---- sesiones LSP: mensajes con cabecera Content-Length en los dos sentidos ----
 const sesiones = new Map(); let siguiente = 1;
 function abrirLsp(raiz, lenguaje) {
   const c = comandoLsp(String(lenguaje), raiz);
   if (!c || !existe(c[0])) throw error("lenguaje", 404);
   if ([...sesiones.values()].filter(s => !s.fin).length >= 8) throw error("ocupado", 409);
-  const hijo = spawn(c[0], c[1], { cwd: raiz, env: { ...process.env, PATH: PATH_COMPLETO } });
+  const python = String(lenguaje) === "python";
+  if (python && !PYTHON_SISTEMA) throw error("python3", 404);
+  const hijo = spawn(c[0], c[1], { cwd: raiz, env: python ? entornoPyright() : { ...process.env, PATH: PATH_COMPLETO } });
   const id = String(siguiente++), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz, lenguaje: String(lenguaje) };
+  const escribir = m => { const t = JSON.stringify(m); hijo.stdin.write(`Content-Length: ${Buffer.byteLength(t, "utf8")}\r\n\r\n${t}`); };
   const emitir = ev => { s.cola.push(ev); if (s.cola.length > 2000) s.cola.splice(0, 500); for (const o of s.oyentes) o(ev); };
   hijo.stdout.on("data", d => {
     s.buf = Buffer.concat([s.buf, d]);
@@ -59,7 +105,10 @@ function abrirLsp(raiz, lenguaje) {
       if (!m) { s.buf = s.buf.subarray(fin + 4); continue; }
       const largo = Number(m[1]); if (s.buf.length < fin + 4 + largo) break;
       const cuerpo = s.buf.subarray(fin + 4, fin + 4 + largo).toString("utf8"); s.buf = s.buf.subarray(fin + 4 + largo);
-      try { emitir({ t: "msg", m: JSON.parse(cuerpo) }); } catch {}
+      let msg; try { msg = JSON.parse(cuerpo); } catch { continue; }
+      // Python: la configuración la contesta la puente (python3 del sistema), no el editor; ver configuracionPyright
+      if (python && msg?.method === "workspace/configuration" && msg.id != null) { escribir({ jsonrpc: "2.0", id: msg.id, result: configuracionPyright(raiz, msg.params?.items) }); continue; }
+      emitir({ t: "msg", m: msg });
     }
   });
   hijo.stderr.on("data", d => emitir({ t: "log", d: d.toString("utf8").slice(0, 2000) }));
@@ -88,6 +137,11 @@ function enviarLsp(id, mensaje) {
       java.referencedLibraries = [...new Set([...(java.referencedLibraries || []), "lib/**/*.jar", "libs/**/*.jar",
         path.join(os.homedir(), ".local/share/codestudio-lsp/junit/junit-standalone.jar")])];
     }
+  }
+  // Python: el Pyright debe pedir la configuración (workspace/configuration), que contesta la puente con el python3 del sistema
+  if (s.lenguaje === "python" && mensaje?.method === "initialize") {
+    const cap = ((mensaje.params ||= {}).capabilities ||= {});
+    (cap.workspace ||= {}).configuration = true;
   }
   const texto = JSON.stringify(mensaje); s.hijo.stdin.write(`Content-Length: ${Buffer.byteLength(texto, "utf8")}\r\n\r\n${texto}`);
   return { ok: true };

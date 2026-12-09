@@ -353,13 +353,15 @@ function tareasDe(ruta) {
 }
 // «Confiar neste projeto»: las tareas detectadas no se ejecutan hasta que la persona confía en esa lista exacta.
 // huella = sha256 de los pares nombre+comando en orden y también del cuerpo de lo que ejecutan: el objeto «scripts» entero
-// del package.json, el Makefile y .codestudio/tareas.json. Si cambia el nombre, el comando o lo que hace, hay que volver a confiar.
+// del package.json, el Makefile, .codestudio/tareas.json, el requirements.txt (lo que instala «pip: instalar dependências»)
+// y el wrangler.toml (lo que corre «wrangler: testar local»). Si cambia el nombre, el comando o lo que hace, hay que volver a confiar.
 function cuerposTareas(ruta) {
   const leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
   let scripts = null;
   const pkg = leer("package.json");
   if (pkg != null) { try { scripts = JSON.parse(pkg).scripts ?? null; } catch { scripts = { "(package.json inválido)": pkg }; } }
-  return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json") };
+  return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json"),
+    requirements: leer("requirements.txt"), wrangler: leer("wrangler.toml") };
 }
 const huellaTareas = (tareas, cuerpos) => crypto.createHash("sha256")
   .update(JSON.stringify({ tareas: tareas.map(t => [t.nombre, t.comando]), ...cuerpos })).digest("hex");
