@@ -17746,10 +17746,19 @@ self.addEventListener("fetch", evento => {
         nivel.max = 1; nivel.hidden = true; nivel.setAttribute("aria-label", t("Nível do microfone"));
         const aviso = textoFaseIde("p", "", "muted"); aviso.setAttribute("role", "status");
         const iniciar = botonFaseIde(t("Iniciar gravação"), () => void capturar());
-        iniciar.classList.add("primary"); iniciar.disabled = true;
-        dialogo.append(fuentes, filaVideoIde(campoVideoIde(t("Microfone"), micros), nivel), aviso, iniciar);
+        iniciar.classList.add("primary");
+        const elegir = botonFaseIde(t("Escolher janela ou tela…"), () => void consultarFuentes());
+        const avisoFuentes = textoFaseIde("p", "", "muted"); avisoFuentes.setAttribute("role", "status");
+        const atajos = textoFaseIde("p", t("Ctrl+Alt+R para parar, Ctrl+Alt+P para pausar ou continuar e Ctrl+Alt+M para marcar."), "muted");
+        dialogo.append(fuentes, filaVideoIde(elegir), avisoFuentes,
+          filaVideoIde(campoVideoIde(t("Microfone"), micros), nivel), aviso, atajos, iniciar);
         dialogo.showModal();
-        let fuente, micro, sonido, analizador, animacion, turno = 0, ocupada = false, audioSistema = false;
+        let fuente, micro, sonido, analizador, animacion, turno = 0;
+        let ocupada = false, consultando = false, preparandoMicro = false, audioSistema = false;
+        let fuentePortal;
+        function actualizarInicio() {
+          iniciar.disabled = ocupada || consultando || preparandoMicro;
+        }
         function limpiarMicro() {
           ++turno;
           cancelAnimationFrame(animacion);
@@ -17774,7 +17783,37 @@ self.addEventListener("fetch", evento => {
             fuentes.append(boton);
           }
           fuentes.firstElementChild.click();
-          iniciar.disabled = false;
+        }
+        async function consultarFuentes() {
+          consultando = elegir.disabled = true;
+          actualizarInicio();
+          avisoFuentes.textContent = "";
+          try {
+            const respuesta = await nativo.fuentesGrabacion();
+            if (!dialogo.open) return;
+            audioSistema = !!respuesta?.audioSistema;
+            const lista = respuesta?.fuentes || [];
+            if (respuesta?.wayland) {
+              fuentePortal = lista[0]?.id;
+              avisoFuentes.textContent = t("No Wayland o sistema abre a própria janela para escolher.");
+              dibujarFuentes([{ id: "sistema", nombre: t("Fonte escolhida pelo sistema") }]);
+              fuentes.lastElementChild.click();
+            } else {
+              const pantallas = lista.filter(dato => dato.tipo === "pantalla").length;
+              let numeroPantalla = 0;
+              dibujarFuentes(lista.map(dato => dato.tipo !== "pantalla" ? dato : {
+                ...dato, nombre: pantallas === 1 ? t("Tela inteira") : t("Tela {n}", { n: ++numeroPantalla })
+              }));
+              if (!lista.length || respuesta.error) {
+                avisoFuentes.textContent = t("A lista de fontes está indisponível. Você pode gravar a janela do Codestudio.");
+              }
+            }
+          } catch (error) {
+            if (dialogo.open) avisoFuentes.textContent = errorVideoIde(error);
+          } finally {
+            consultando = elegir.disabled = false;
+            actualizarInicio();
+          }
         }
         async function enumerarMicros() {
           const lista = await navigator.mediaDevices.enumerateDevices();
@@ -17788,9 +17827,10 @@ self.addEventListener("fetch", evento => {
         micros.onchange = async () => {
           limpiarMicro();
           aviso.textContent = "";
-          if (!micros.value) return;
+          preparandoMicro = !!micros.value;
+          actualizarInicio();
+          if (!preparandoMicro) return;
           const solicitud = turno;
-          iniciar.disabled = true;
           try {
             const flujo = await navigator.mediaDevices.getUserMedia({ audio: micros.value === "default" ? true : { deviceId: { exact: micros.value } } });
             if (solicitud !== turno || !dialogo.open) { flujo.getTracks().forEach(pista => pista.stop()); return; }
@@ -17811,30 +17851,34 @@ self.addEventListener("fetch", evento => {
               limpiarMicro(); micros.value = "";
               aviso.textContent = t("Não foi possível acessar o microfone.");
             }
-          } finally { if (dialogo.open && (solicitud === turno || !micros.value)) iniciar.disabled = fuente === undefined; }
+          } finally {
+            if (dialogo.open && (solicitud === turno || !micros.value)) {
+              preparandoMicro = false;
+              actualizarInicio();
+            }
+          }
         };
         dibujarFuentes([]);
-        try {
-          const respuesta = await nativo.fuentesGrabacion();
-          if (!dialogo.open || ocupada) return;
-          audioSistema = !!respuesta?.audioSistema;
-          dibujarFuentes(respuesta?.fuentes || []);
-          if (respuesta?.error) aviso.textContent = t("A lista de fontes está indisponível. Você pode gravar a janela do Codestudio.");
-          await enumerarMicros();
-        } catch (error) { aviso.textContent = errorVideoIde(error); }
+        void enumerarMicros().catch(() => {});
 
         async function capturar() {
-          if (ocupada || fuente === undefined || !espacioPcVisible(est)) return;
-          ocupada = true; iniciar.disabled = micros.disabled = true;
+          if (iniciar.disabled || !espacioPcVisible(est)) return;
+          ocupada = micros.disabled = elegir.disabled = true;
+          actualizarInicio();
+          aviso.textContent = "";
           let pantalla, mezcla, flujoMicro, contexto;
           let sesion;
           const selectorFuente = fuente;
           for (const boton of fuentes.children) boton.disabled = true;
           try {
-            const aceptada = await nativo.elegirFuente(selectorFuente);
+            let aceptada = await nativo.elegirFuente(selectorFuente);
+            if (aceptada === false && selectorFuente === "sistema" && fuentePortal && dialogo.open) {
+              // Las versiones anteriores de la puente esperan el identificador que devolvió el portal.
+              aceptada = await nativo.elegirFuente(fuentePortal);
+            }
             if (aceptada === false) throw new Error("cancelado");
             if (!dialogo.open) return;
-            pantalla = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: audioSistema });
+            pantalla = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: selectorFuente !== null && audioSistema });
             if (!dialogo.open || !espacioPcVisible(est)) return;
             flujoMicro = micro; contexto = sonido; micro = sonido = null;
             cancelAnimationFrame(animacion);
@@ -17853,7 +17897,8 @@ self.addEventListener("fetch", evento => {
             });
             dialogo.close();
             sesion = {
-              est, grabador, marcas: [], acumulado: 0, desde: null, trozos: Promise.resolve(), indice: 0,
+              est, grabador, propia: selectorFuente === null, marcas: [], acumulado: 0, desde: null,
+              trozos: Promise.resolve(), indice: 0,
               limpiar() {
                 for (const flujo of [pantalla, flujoMicro, mezcla?.stream]) flujo?.getTracks().forEach(pista => pista.stop());
                 contexto?.close().catch(() => {});
@@ -17871,8 +17916,8 @@ self.addEventListener("fetch", evento => {
               flujoMicro?.getTracks().forEach(pista => pista.stop());
               contexto?.close().catch(() => {});
             }
-            ocupada = false;
-            iniciar.disabled = micros.disabled = false;
+            ocupada = micros.disabled = elegir.disabled = false;
+            actualizarInicio();
             for (const boton of fuentes.children) boton.disabled = false;
           }
         }
@@ -17902,7 +17947,8 @@ self.addEventListener("fetch", evento => {
         const reloj = textoFaseIde("time", "0:00");
         const estado = sesion.estado = textoFaseIde("span", "", "muted");
         estado.setAttribute("role", "status");
-        const pausar = botonFaseIde(t("Pausar"), () => {
+        sesion.pausar = () => {
+          if (!sesion.iniciada || sesion.terminando) return;
           if (grabador.state === "recording") {
             sesion.acumulado = tiempoGrabacionIde(sesion) * 1000;
             sesion.desde = null;
@@ -17915,7 +17961,9 @@ self.addEventListener("fetch", evento => {
             pausar.textContent = t("Pausar");
             delete barra.dataset.pausa;
           }
-        });
+        };
+        const pausar = botonFaseIde(t("Pausar"), sesion.pausar);
+        pausar.title = "Ctrl+Alt+P";
         const marcar = botonFaseIde(t("Marcar momento"), () => marcarGrabacionIde(sesion));
         marcar.title = "Ctrl+Alt+M";
         const parar = botonFaseIde(t("Parar"), () => detenerVideoIde(sesion));
@@ -17931,8 +17979,7 @@ self.addEventListener("fetch", evento => {
           sesion.limpiar(); barra.remove(); grabacionVideoIde = null; return;
         }
         estado.textContent = t("Salvando…");
-        const nombre = "gravacion-" + new Date().toISOString().replace(/[:.]/g, "-");
-        const inicio = await videoPcIde(est, "guardar-inicio", { nombre, mime: grabador.mimeType });
+        const inicio = await videoPcIde(est, "guardar-inicio", { nombre: "gravacao", mime: grabador.mimeType });
         const { id } = inicio;
         let relojIntervalo, errorGrabacion;
         const finalizar = async () => {
@@ -17964,6 +18011,7 @@ self.addEventListener("fetch", evento => {
         };
         grabador.onerror = () => { errorGrabacion ||= new Error("grabacion"); detenerVideoIde(sesion); };
         grabador.onstop = () => void finalizar();
+        if (sesion.propia) barra.remove();
         try { grabador.start(5000); }
         catch (error) {
           await videoPcIde(est, "guardar-cancelar", { id }).catch(() => {});
@@ -18519,6 +18567,8 @@ self.addEventListener("fetch", evento => {
         const codigo = evento.code;
         if (codigo === "KeyM" && grabacionVideoIde) {
           evento.preventDefault(); evento.stopPropagation(); marcarGrabacionIde(grabacionVideoIde);
+        } else if (codigo === "KeyP" && grabacionVideoIde) {
+          evento.preventDefault(); evento.stopPropagation(); grabacionVideoIde.pausar();
         } else if (codigo === "KeyR" && (grabacionVideoIde || (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide)))) {
           evento.preventDefault(); evento.stopPropagation(); void abrirGrabacionVideoIde();
         }
