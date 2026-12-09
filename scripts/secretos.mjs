@@ -3,6 +3,7 @@
 const PATRONES = [
   ["groq", /gsk_[A-Za-z0-9]{20,}/], ["openai_anthropic", /sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/], ["aws", /AKIA[0-9A-Z]{16}/],
   ["github", /ghp_[A-Za-z0-9]{30,}/], ["google", /AIza[0-9A-Za-z_-]{30,}/], ["llave_privada", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["stripe", /\b[sr]k_live_[A-Za-z0-9]{20,}/], ["slack", /\bxox[abpr]-[A-Za-z0-9-]{10,}/],
   ["contrasena", /\b(?:password|passwd|contrase(?:ñ|n)a|senha|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i],
 ];
 export const PATRONES_SECRETO = PATRONES.map(([, p]) => p);
