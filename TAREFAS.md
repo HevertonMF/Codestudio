@@ -9,6 +9,49 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
+### Revisão Muse 2 — 08/12/2026 — novidades pós-revisão 1 (commits efe8984 até 9e61d2d); só publicar depois de fechar Segurança 1-10 e os itens "Ainda aberto" abaixo
+#### Ainda aberto da revisão 1 — completar ou confirmar (verificação com o zip novo: PASSA 7, FALHA parcial 8, NÃO APLICADO 6; worker.js sem diff)
+- [ ] Reabrir S2 — tirar o token da query string dos SSE e do `localStorage` (prazo de 30 dias e `/pc/desconectar` já passam) — Claude — scripts/puente_pc.mjs:422, web/index.html:12927,14292; revisão pelo GPT
+- [ ] Reabrir S4 — tirar o segredo do gancho da variável de ambiente do processo do agente (gancho em Write/Edit e "permitir tudo" 10 min/20 comandos já passam) — Claude — scripts/puente_claude.mjs:176; revisão pelo GPT → depois (o gancho roda com o mesmo usuário; tirar do ambiente não impede ler)
+- [ ] Reabrir S7 — "confiar neste projeto" antes de rodar tarefas detectadas (validação `^[\w:.-]{1,80}$` já passa) — Claude — scripts/puente_pc.mjs:311,314; revisão pelo GPT → depois
+- [ ] Reabrir S10 — assinatura do auto-update (SHA-256 + Ed25519/GPG, chave pública embutida); a trava `.actualizando` já passa — Claude — escritorio/actualizar.mjs:10,21-26; revisão pelo GPT → NÃO PROCEDE (Claude, 09/12): a atualização copia o programa gerado no próprio PC, não baixa nada
+- [ ] Reabrir B6 — `fs.watch` no Linux: testar em runtime se `recursive:true` funciona; a documentação do Node diz que `recursive` só é suportado em macOS e Windows — Claude — scripts/puente_disco.mjs:95; revisão pelo GPT → NÃO PROCEDE (Claude, 09/12): testado no PC, fs.watch recursive funciona no Linux com Node 22
+- [ ] Reabrir B8 — cache offline: tornar o par `.cuerpo`+`.json` atômico (cada arquivo já é atômico, o par não é) — Claude — escritorio/sin_red.mjs:62-63; revisão pelo GPT → depois
+- [ ] Reabrir B9 — js-debug: despejar por atividade/sessão ativa, não por idade desde o início (409 quando todos recentes já passa) — Claude — scripts/puente_lenguajes.mjs:127-131; revisão pelo GPT → depois
+- [ ] Reabrir B10 — modo professor: buscar o conteúdo do arquivo citado sob demanda (persistir `adm.sel` já passa) — GPT — web/index.html:18190,18224-18243; revisão pelo Claude → depois
+- [ ] Bug 11 — Publicações: não redesenhar `#admin` quando o foco está dentro dele (o item nem estava no TAREFAS.md que o Claude recebeu) — GPT — web/index.html:19705; revisão pelo Claude
+- [ ] Decisão do usuário — confirmar as 5 decisões de NÃO aplicar: S1 (Worker preparar/resposta local), S5 (MySQL cliente completo), S6 (`/pulir` sem token), S8 (`capturePage` sem consentimento) e S9 (admin sem senha no programa) — usuário — ver avaliação na revisão 2: S1 não procede para `/api/entrevistador` (sem sessão), S5/S6/S8/S9 procedem como decisão de produto, com risco residual
+#### Bugs da revisão 2
+- [ ] Bug R2-1 — Depurar o modelo Flask+SQLite quebra na primeira requisição: `crear_tablas()` só corre em `__main__`, mas a depuração usa `module: "flask"` — Claude — scripts/plantillas.mjs:59, scripts/puente_lenguajes.mjs:160; revisão pelo GPT
+- [ ] Bug R2-2 — Depurar Python usa como `cwd` a pasta do arquivo, não a raiz do projeto (o DAP de Node usa `cwd: raiz`) — Claude — scripts/puente_lenguajes.mjs:161-164; revisão pelo GPT → NÃO APLICAR (Claude, 09/12): a raiz como cwd quebra o --app do Flask
+- [ ] Bug R2-3 — O `.env` do perfil é ignorado na depuração (só é carregado na execução pelo terminal) — GPT — web/index.html:9907,15455-15466,15494; revisão pelo Claude
+- [ ] Bug R2-4 — Publicar site sobe `.env.local`, `.env.production` e afins (o filtro só exclui `.env` no fim do nome) — Claude — scripts/publicar_web.mjs:18; revisão pelo GPT
+- [ ] Bug R2-5 — Um `<testcase>` sem `file`/`classname` derruba o resultado inteiro do pytest (`TypeError` em `archivo.replace`) — Claude — scripts/puente_pc.mjs:237-238; revisão pelo GPT → NÃO PROCEDE (Claude, 09/12): atributo() devolve texto vazio quando falta, não há TypeError
+- [ ] Bug R2-6 — Rodar o JUnit de uma classe compila todos os `.java` do projeto (até 3000) e nenhum teste roda se outro arquivo estiver quebrado — Claude — scripts/java_pruebas.mjs:42,48; revisão pelo GPT
+- [ ] Bug R2-7 — Duas notas com o mesmo título no mesmo dia não podem ser criadas (caminho determinístico + 409 sem sufixo) — GPT — web/index.html:10781, scripts/puente_disco.mjs:64; revisão pelo Claude
+- [ ] Bug R2-8 — As portas do debugpy/Flask são reservadas e logo libertadas; outro processo pode roubá-las antes do `bind` — Claude — scripts/puente_lenguajes.mjs:145,157; revisão pelo GPT → depois (corrida teórica)
+#### Segurança da revisão 2
+- [ ] Segurança R2-1 — `/pc/http`: allowlist de portas (só a porta do Flask do projeto em execução); bloquear `userinfo` na URL e os cabeçalhos `Authorization`, `Host` e `Cookie`; não devolver corpo fora da allowlist — Claude — scripts/puente_pc.mjs:254-277,503; revisão pelo GPT → depois
+- [ ] Segurança R2-2 — Importar `.sql` no SQLite: aplicar o mesmo authorizer da consulta (negar `ATTACH`, `PRAGMA`, `VACUUM`, `DETACH`) e/ou importar numa cópia temporária, nunca no original — Claude — scripts/sqlite_puente.py:62,74; revisão pelo GPT
+- [ ] Segurança R2-3 — Restaurar versão (`volver`): `realpath` + `dentroReal` em `v.copia` e aplicar `nombreCf(v.nombre)` — Claude — scripts/publicar_web.mjs:87,57-63,68; revisão pelo GPT
+- [ ] Segurança R2-4 — Token da ponte no `localStorage` por 30 dias: guardar só em memória da página e pedir um novo por IPC a cada abertura — GPT — web/index.html:12927,14292; revisão pelo Claude
+- [ ] Segurança R2-5 — Publicar: denylist por caminho relativo completo (`.env.*`, `*.pem`, `*.key`, `.npmrc`, `.aws`, `.ssh`, `*.csv`, `*-wal`/`-shm`/`-journal`, `credentials*`) e mostrar a lista de arquivos antes de publicar — Claude — scripts/publicar_web.mjs:17-18; revisão pelo GPT
+- [ ] Segurança R2-6 — O `.env` é executado como script bash ao rodar um perfil: interpretar só como dados `NOME=valor` (rejeitar `;`, `$()`, backticks) ou carregar com parser em Node e passar como `env` — Claude — web/index.html:15455-15465, scripts/puente_pc.mjs:129-133; revisão pelo GPT → depois (o .env é do próprio projeto)
+- [ ] Segurança R2-7 — Importar `.sql` no MySQL: confirmação explícita, usuário de privilégios mínimos, host restrito a localhost salvo escolha explícita, senha por arquivo `0600` — Claude — scripts/puente_lenguajes.mjs:259-266,189-246,130-137; revisão pelo GPT → PARCIAL (Claude, 09/12): a senha já vai por MYSQL_PWD; falta só confirmação e host
+- [ ] Segurança R2-8 — `javac` sem `-proc:none` executa annotation processor de jar do projeto ao rodar testes — Claude — scripts/java_pruebas.mjs:48; revisão pelo GPT
+- [ ] Segurança R2-9 — `npm run build` na publicação: avisar antes que executa código do projeto, varrer o `dist/` por segredos e oferecer publicar sem build — GPT — scripts/publicar_web.mjs:71; revisão pelo Claude → depois
+- [ ] Segurança R2-10 — Sanitizador de componentes: remover também `<style>` e atributos `style` (ou `style-src 'none'`) — GPT — web/index.html:11816-11831,11843; revisão pelo Claude → depois
+#### Ideias da revisão 2 (ordem de valor para DAM: Python/Flask, Java, JS, MySQL/SQLite)
+- [ ] Ideia R2-1 — Coleção de testes de rotas Flask salva por projeto, com "rodar todas" verde/vermelho por rota — Claude — aproveitar `/pc/http` e o painel de testes; revisão pelo GPT
+- [ ] Ideia R2-2 — Migrações do banco versionadas: `.sql` numerados (up/down) por projeto, aplicados na ordem, mais um `seed.sql` — Claude — aproveitar o painel de bancos unidos e o gerador ida e volta; revisão pelo GPT
+- [ ] Ideia R2-3 — Ambiente virtual Python por projeto: criar e ativar `.venv` com um clique, instalar o `requirements.txt` nele e fixar o Python no perfil — Claude — os modelos hoje usam o `python3` do sistema (scripts/plantillas.mjs:66-68); revisão pelo GPT
+- [ ] Ideia R2-4 — "Tornar PWA" em projeto web já existente: gerar manifesto, `sw.js` e ícones a partir do projeto, com teste offline — GPT — aproveitar o gerador de ícones, `sin_red.mjs` e "Preparar para o exame"; revisão pelo Claude
+- [ ] Ideia R2-5 — Publicar com variáveis e segredos por projeto: configurar as variáveis do Cloudflare Pages/Worker no diálogo de publicação, sem nunca subir o `.env` — Claude — aproveitar os perfis com `.env` e o `wrangler` já usado; revisão pelo GPT
+- [ ] Ideia R2-6 — Portão pré-publicação: rodar pytest/JUnit, o scanner de segredos e a lista de exclusão antes de publicar e bloquear se algo falhar — Claude — juntar o scanner de `puente_claude.mjs`, os testes e `publicar_web.mjs`; revisão pelo GPT
+- [ ] Ideia R2-7 — Testar o app mobile no emulador Android pelo PC: instalar o APK de depuração via `adb`, ver o `logcat` no terminal e recarregar sem reinstalar — Claude — aproveitar a ponte (`/pc/ejecutar`) e os modelos Capacitor; revisão pelo GPT
+- [ ] Ideia R2-8 — Tempo por projeto e relatório semanal do escritório: timer por projeto, horas por semana, commits e tarefas concluídas, exportável em Markdown — GPT — aproveitar `/pc/escritorio` (Git e notas por pasta); revisão pelo Claude
+
+
 ### Revisão Muse 08/12/2026 — segurança primeiro, depois bugs de perda de dados (não publicar sem testar no programa com a ponte real)
 - [x] Bug 2 — GPT — corrigido: recarga confere espaço, arquivo, sujeira e geração após cada espera (web/index.html:6114). Fluxo simulado verificado; revisão pelo Claude e teste com a ponte real pendentes.
 - [x] Bug 3 — GPT — corrigido: replay preserva passos, texto e o cartão de permissão por PID (web/index.html:15097). Fluxo simulado verificado; revisão pelo Claude e teste com a ponte real pendentes.
