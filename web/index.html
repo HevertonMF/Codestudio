@@ -404,6 +404,9 @@
     .ide-fase-registro > strong { display:block; margin-top:8px; }
     pre.ide-fase-texto { flex-basis:100%; margin:4px 0; padding:6px 8px; max-height:16rem; overflow:auto;
       white-space:pre-wrap; overflow-wrap:anywhere; background:var(--surface-2); font:12px/1.5 var(--mono); }
+    .ide-publicacion-archivos { margin:12px 0; overflow-wrap:anywhere; }
+    .ide-publicacion-rutas { margin:4px 0; padding:6px 8px; max-height:min(16rem, 30dvh); overflow:auto;
+      list-style:none; background:var(--surface-2); font:12px/1.5 var(--mono); white-space:pre-wrap; }
     .ide-estado-ok { color:var(--green); }
     .ide-estado-fallo { color:var(--red); }
     .ide-estado-omitido { color:var(--yellow); }
@@ -9832,6 +9835,28 @@ json.dumps(_resultado)
         return true;
       }
 
+      async function leerEntornoPythonIde(est, ruta, perfil) {
+        const variables = Object.create(null);
+        if (!perfil?.cargarEnv) return variables;
+        const rutaEnv = ruta.slice(0, ruta.lastIndexOf("/") + 1) + ".env";
+        let lectura;
+        try { lectura = await discoPcIde(est, "leer", { ruta: rutaEnv }); }
+        catch (error) {
+          if (error.message === "no_existe") return variables;
+          throw error;
+        }
+        if (typeof lectura.texto !== "string") return variables;
+        for (const linea of lectura.texto.split(/\r?\n/)) {
+          const dato = /^([A-Za-z_][A-Za-z0-9_]*)=([^\x00]*)$/.exec(linea.trim());
+          if (!dato) continue;
+          const valor = dato[2].trim();
+          const entreComillas = /^(?:"([^"]*)"|'([^']*)')\s*(?:#.*)?$/.exec(valor);
+          if (entreComillas) variables[dato[1]] = entreComillas[1] ?? entreComillas[2];
+          else if (!/^["']/.test(valor)) variables[dato[1]] = valor.split("#", 1)[0].trimEnd();
+        }
+        return variables;
+      }
+
       async function iniciarPythonNativoIde(est, ruta, perfil) {
         const token = tokenPuenteIde(), vinculo = vinculoPuenteIde(est);
         const sesion = { est, dap: "python", token, secuencia: 0, peticiones: new Map(),
@@ -9854,6 +9879,9 @@ json.dumps(_resultado)
           if (!vigente()) return;
           const fuente = est.docs.get(ruta)?.getValue() ?? archivo.contenido ?? "";
           const flask = /^\s*(?:from\s+flask\s+import\b|import\s+flask\b)|\bFlask\s*\(\s*__name__\b/m.test(fuente);
+          const entornoArchivo = await leerEntornoPythonIde(est, ruta, perfil);
+          if (!vigente()) return;
+          const entornoPerfil = variablesPerfilIde(perfil);
           sesion.carpeta = normalizarRutaDapIde(vinculo.ruta);
           const { puerto, puertoApp, configuracion } = await solicitarPuenteIde("/dap/python", {
             token, espera: 20000, datos: { proyecto: vinculo.id, archivo: ruta, flask,
@@ -9904,7 +9932,7 @@ json.dumps(_resultado)
             } catch (error) { fallar(error); }
           };
           sesion.reloj = setTimeout(() => fallar(new Error(t("O depurador Python não ficou pronto a tempo."))), 60000);
-          configuracion.env = { ...configuracion.env, ...variablesPerfilIde(perfil) };
+          configuracion.env = { ...configuracion.env, ...entornoArchivo, ...entornoPerfil };
           void pedirDapIde(sesion, "launch", configuracion, 60000).catch(fallar);
         } catch (error) { fallar(error); }
         finally {
@@ -10778,10 +10806,18 @@ json.dumps(_resultado)
           const fecha = [ahora.getFullYear(), String(ahora.getMonth() + 1).padStart(2, "0"), String(ahora.getDate()).padStart(2, "0")].join("-");
           const guion = nombre.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")
             .slice(0, 100).replace(/^-|-$/g, "") || "nota";
-          const ruta = "notas/" + fecha + "-" + guion + ".md";
+          const base = "notas/" + fecha + "-" + guion;
           nueva.disabled = true;
           try {
-            await discoPcIde(est, "crear", { ruta });
+            let ruta = base + ".md", numero = 2;
+            while (true) {
+              if (!dialogo.open || !espacioPcVisible(est)) return;
+              try { await discoPcIde(est, "crear", { ruta }); break; }
+              catch (error) {
+                if (error.message !== "existe") throw error;
+                ruta = base + "-" + numero++ + ".md";
+              }
+            }
             const lectura = await discoPcIde(est, "leer", { ruta });
             if (lectura.tam) throw new Error("existe");
             await discoPcIde(est, "escribir", { ruta, mtimeEsperado: lectura.mtime,
@@ -12916,7 +12952,12 @@ json.dumps(_resultado)
 
       // --- Puente con el ayudante del PC ---
       const CLAVE_TOKEN_PUENTE = "codestudioPuenteToken";
+      let tokenPuenteNativoIde = "";
+      if (window.codestudioNativo) {
+        try { localStorage.removeItem(CLAVE_TOKEN_PUENTE); } catch (_) {}
+      }
       const tokenPuenteIde = () => {
+        if (window.codestudioNativo) return tokenPuenteNativoIde;
         try { return localStorage.getItem(CLAVE_TOKEN_PUENTE) || ""; } catch (_) { return ""; }
       };
       // la puente con el PC solo aparece en Codestudio para Linux o si ya la conectaste: en la web de los demás no se intenta hablar con su ordenador
@@ -12924,7 +12965,7 @@ json.dumps(_resultado)
       // El programa concede el acceso sin la ventana de aprobación.
       const accesoNativoIde = window.codestudioNativo?.obtenerToken?.().then(token => {
           if (!token) return;
-          try { localStorage.setItem(CLAVE_TOKEN_PUENTE, token); } catch (_) {}
+          tokenPuenteNativoIde = token;
           const profesor = $("#ideAbrirProfesor");
           if (profesor) profesor.hidden = !tokenPuenteIde();
           reabrirUltimoPcIde();
@@ -14175,7 +14216,8 @@ json.dumps(_resultado)
 
       function olvidarPuenteIde(token) {
         if (!token || tokenPuenteIde() !== token) return;
-        localStorage.removeItem(CLAVE_TOKEN_PUENTE);
+        if (window.codestudioNativo) tokenPuenteNativoIde = "";
+        else localStorage.removeItem(CLAVE_TOKEN_PUENTE);
         const profesor = $("#ideAbrirProfesor");
         if (profesor) profesor.hidden = true;
         const estPc = espacioLocal?.est;
@@ -14289,7 +14331,8 @@ json.dumps(_resultado)
               try {
                 const { token } = await solicitarPuenteIde("/emparejar", { publico: true, datos: {}, espera: 65000 });
                 if (!token) throw new Error("operacion");
-                localStorage.setItem(CLAVE_TOKEN_PUENTE, token);
+                if (window.codestudioNativo) tokenPuenteNativoIde = token;
+                else localStorage.setItem(CLAVE_TOKEN_PUENTE, token);
                 const profesor = $("#ideAbrirProfesor");
                 if (profesor) profesor.hidden = false;
                 ajustarDocumentosLspIde();
@@ -14767,6 +14810,28 @@ json.dumps(_resultado)
         lanzar.className = "btn small primary";
         lanzar.disabled = !info.wrangler;
         if (info.construir) form.append(textoFaseIde("p", t("Executa npm run build antes de publicar."), "muted"));
+        const vistaArchivos = textoFaseIde("div", "", "ide-publicacion-archivos");
+        if (Array.isArray(info.archivos)) {
+          const archivos = info.archivos.filter(ruta => typeof ruta === "string").slice(0, 500);
+          const rotulo = Number.isSafeInteger(info.totalArchivos) && info.totalArchivos >= 0
+            ? t("Arquivos a publicar ({total})", { total: info.totalArchivos })
+            : t("Arquivos a publicar");
+          const lista = textoFaseIde("ul", "", "ide-publicacion-rutas");
+          lista.tabIndex = 0;
+          lista.setAttribute("aria-label", rotulo);
+          lista.append(...archivos.map(ruta => textoFaseIde("li", ruta)));
+          vistaArchivos.append(textoFaseIde("strong", rotulo));
+          if (archivos.length) vistaArchivos.append(lista);
+        }
+        if (Array.isArray(info.excluidos)) {
+          const excluidos = info.excluidos.filter(ruta => typeof ruta === "string");
+          if (excluidos.length) vistaArchivos.append(textoFaseIde("p",
+            t("Ficam de fora por segurança: {arquivos}", { arquivos: excluidos.join(", ") }), "muted"));
+        }
+        if (vistaArchivos.childElementCount) {
+          carpeta.addEventListener("input", () => { vistaArchivos.hidden = carpeta.value.trim() !== info.carpeta; });
+          form.append(vistaArchivos);
+        }
         form.append(textoFaseIde("p", t("Isto publica o site na internet, na sua conta da Cloudflare.")), lanzar);
         form.onsubmit = evento => evento.preventDefault();
         lanzar.onclick = () => {
@@ -19692,12 +19757,38 @@ json.dumps(_resultado)
       function pieVideoAdmin() { return leerTextoVideo("adminVideoPie").trim() || (adm.idioma === "pt" ? "Link na bio" : "Enlace en la bio"); }
       function textoAdmin() { const c = $("#admTexto"); return c ? c.value : (adm.sel ? borradorAdmin(adm.sel) : ""); }
 
+      let redibujoAdminPendiente = false;
+
+      function aplazarRedibujoAdmin(caja) {
+        const foco = document.activeElement;
+        // solo se espera si hay texto escrito y aún no guardado (tras Enter en un formulario el campo ya se vació y se redibuja enseguida)
+        if (!caja.contains(foco) || !foco.matches("input, textarea") || foco.value === foco.defaultValue) {
+          redibujoAdminPendiente = false;
+          return false;
+        }
+        redibujoAdminPendiente = true;
+        return true;
+      }
+
+      $("#admin").addEventListener("focusout", () => {
+        if (!redibujoAdminPendiente) return;
+        setTimeout(() => {
+          const caja = $("#admin");
+          if (redibujoAdminPendiente && !caja.contains(document.activeElement)) void mostrarAdmin();
+        }, 0);
+      });
+
       async function mostrarAdmin() {
         const caja = $("#admin");
+        if (aplazarRedibujoAdmin(caja)) return;
         if (adm.estado === null) { caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando…")}</p>`; await consultarAdmin(); }
-        if (!adm.estado) { caja.innerHTML = htmlEntrarAdmin(); conectarEntrarAdmin(); return; }
+        if (aplazarRedibujoAdmin(caja)) return;
+        if (!adm.estado) {
+          if (!$("#admEntrarForm")) { caja.innerHTML = htmlEntrarAdmin(); conectarEntrarAdmin(); }
+          return;
+        }
         if (cuenta && !adm.proyectos) {
-          caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando seus projetos…")}</p>`;
+          if (!caja.querySelector(".adm")) caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando seus projetos…")}</p>`;
           try { adm.proyectos = comoLista((await api("/api/ejercicios")).ejercicios); } catch (e) { adm.proyectos = []; adm.aviso = errorApi(e); }
         }
         // carpetas del ordenador: las recientes del Editor, la que está abierta ahora y las que elegiste aquí
@@ -19708,7 +19799,18 @@ json.dumps(_resultado)
           adm.locales.unshift({ clave: "abierta", nombre: espacioLocal.e.titulo, lectura: { archivos: espacioLocal.e.archivos, fechas: new Map(), omitidos: espacioLocal.omitidos || {}, ignoradas: [] } });
         const ocultas = carpetasOcultasAdmin();   // las que quitaste de esta lista (siguen en el disco y en el Editor)
         adm.locales = adm.locales.filter(x => !ocultas.includes(x.nombre));
-        caja.innerHTML = htmlAdmin(); conectarAdmin(); pintarPreviaAdmin();
+        if (aplazarRedibujoAdmin(caja)) return;
+        const camposPlan = ["#admTareaForm input", "#admFechaForm input"];
+        const borradoresPlan = camposPlan.map(selector => {
+          const campo = $(selector);
+          return campo && campo.value !== campo.defaultValue ? campo.value : undefined;
+        });
+        caja.innerHTML = htmlAdmin();
+        camposPlan.forEach((selector, indice) => {
+          const campo = $(selector);
+          if (campo && borradoresPlan[indice] !== undefined) campo.value = borradoresPlan[indice];
+        });
+        conectarAdmin(); pintarPreviaAdmin();
       }
 
       function htmlEntrarAdmin() {
@@ -19857,12 +19959,11 @@ json.dumps(_resultado)
         });
       }
 
-      function htmlAdmin() {
+      function htmlListaProyectosAdmin() {
         const sinAcento = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const pasa = titulo => !adm.filtro || sinAcento(titulo).includes(sinAcento(adm.filtro));
         const locales = adm.locales.filter(x => pasa(x.nombre) || "l:" + x.clave === adm.sel), cuentaLista = (adm.proyectos || []).filter(p => pasa(p.titulo) || p.id === adm.sel);
         const deRaiz = adm.raiz ? adm.raiz.proyectos.filter(p => pasa(p.ruta) || "r:" + p.ruta === adm.sel) : [];
-        const lista = [...deRaiz, ...locales, ...cuentaLista];
         // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
         const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
         const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">×</button>` : ""}</p>${html}</div>` : "";
@@ -19870,6 +19971,11 @@ json.dumps(_resultado)
           + grupo(t("Pastas do computador (Editor)"), locales.map(x => `<div class="adm-item-fila">${item("l:" + x.clave, x.nombre)}<button type="button" class="adm-quitar" data-ocultar="${escaparHtml(x.nombre)}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar {nome} da lista", { nome: x.nombre }))}">×</button></div>`).join(""), locales.length ? "locales" : "")
           + (carpetasOcultasAdmin().length ? `<p class="adm-ocultas"><button type="button" class="btn ghost small" data-mostrar-ocultas>${t("Mostrar as pastas tiradas ({n})", { n: carpetasOcultasAdmin().length })}</button></p>` : "")
           + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
+        return deRaiz.length || locales.length || cuentaLista.length || adm.raiz ? opciones :
+          `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`;
+      }
+
+      function htmlAdmin() {
         const elegido = itemAdmin();
         const sinCuenta = !cuenta ? `<p class="adm-alerta">${t("Entre também na sua conta normal para ver os seus projetos.")}</p>` : "";
         const v = adm.video, g = adm.grabacion;
@@ -19899,13 +20005,13 @@ json.dumps(_resultado)
           <div class="adm-cuerpo">
               <section class="adm-paso adm-proyecto">
                 <h2 id="admPaso0" tabindex="-1">${t(pasos[0])}</h2>
-                <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off">${adm.filtro ? `<button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}">×</button>` : ""}</span></label>
+                <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"><button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}"${adm.filtro ? "" : " hidden"}>×</button></span></label>
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Um projeto (uma pasta)…")}</button>
                   <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${t("Pasta com vários projetos…")}</button>
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
                 <p class="muted adm-pista">${t("Para a pasta Claude, use «Pasta com vários projetos»: cada projeto dela aparece separado na lista.")}</p>
                 <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">×</button>` : t("Escolha um projeto na lista.")}</p>
-                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${lista.length || adm.raiz ? opciones : `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`}</div>
+                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${htmlListaProyectosAdmin()}</div>
                 <div class="adm-auto">
                   <p id="admAutoAyuda" class="muted">${t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
                   <p class="adm-estado" role="status" id="admAutoEstado">${adm.estadoAuto ? escaparHtml(adm.estadoAuto) : ""}</p>
@@ -20566,9 +20672,18 @@ json.dumps(_resultado)
         if ($("#admCarpetaInput")) $("#admCarpetaInput").onchange = ev => leerEntradaCarpetaAdmin([...ev.target.files]);
         $("#admElegirRaiz").onclick = async () => elegirRaizAdmin(PUEDE_DISCO ? await raizGuardadaAdmin() : null);
         if ($("#admRaizInput")) $("#admRaizInput").onchange = ev => { $("#admAutoEstado").textContent = t("Procurando projetos…"); setTimeout(() => raizDesdeArchivosAdmin([...ev.target.files]), 30); };
-        if ($("#admFiltroLimpar")) $("#admFiltroLimpar").onclick = () => { adm.filtro = ""; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) f.focus(); }); };
-        const filtro = $("#admFiltro");
-        filtro.oninput = () => { adm.filtro = filtro.value; adm.listaScroll = 0; const pos = filtro.selectionStart; mostrarAdmin().then(() => { const f = $("#admFiltro"); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }); };
+        const filtro = $("#admFiltro"), limpiarFiltro = $("#admFiltroLimpar");
+        filtro.oninput = () => {
+          adm.filtro = filtro.value;
+          adm.listaScroll = listaEl.scrollTop = 0;
+          listaEl.innerHTML = htmlListaProyectosAdmin();
+          limpiarFiltro.hidden = !adm.filtro;
+        };
+        limpiarFiltro.onclick = () => {
+          filtro.value = "";
+          filtro.focus();
+          filtro.oninput();
+        };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
         $("#admAuto").onclick = prepararTodoAdmin;
