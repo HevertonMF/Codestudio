@@ -6439,7 +6439,8 @@ json.dumps(_resultado)
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
         ] : [];
         const diseno = comandosDisenoIde().map(([rotulo, , accion]) => botonFaseIde(rotulo, accion));
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...diseno, ...herramientasPc, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const requisitos = botonFaseIde(t("Pré-requisitos do PC…"), abrirRequisitosPcIde);
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
         if (herramientasProyectoPcIde(ide)) {
           const comandos = comandosOficinaIde();
           const lista = herramientas.querySelector(".ide-menu-lista");
@@ -9171,7 +9172,8 @@ json.dumps(_resultado)
           } else dialogo.remove();
         });
         let resultado;
-        dialogo.append(lista, resumen, volver);
+        const requisitos = botonFaseIde(t("Pré-requisitos do PC…"), abrirRequisitosPcIde);
+        dialogo.append(lista, resumen, volver, requisitos);
         dialogo.showModal();
         await comprobar();
 
@@ -9867,7 +9869,7 @@ json.dumps(_resultado)
           const dato = /^(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=([^\x00]*)$/.exec(linea.trim());
           if (!dato) continue;
           const valor = dato[2].trim();
-          const entreComillas = /^(?:"([^"]*)"|'([^']*)')(?:[ \t]+#.*)?$/.exec(valor);
+          const entreComillas = /^(?:"([^"]*)"|'([^']*)')(?:[ \t]*#.*)?$/.exec(valor);
           if (entreComillas) variables[dato[1]] = entreComillas[1] ?? entreComillas[2];
           else if (!/^["']/.test(valor)) variables[dato[1]] = dato[2].replace(/[ \t]+#.*$/, "").trim();
         }
@@ -10959,6 +10961,7 @@ json.dumps(_resultado)
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
           [t("Nova requisição"), "", abrirClienteHttpIde],
+          ...(window.codestudioNativo ? [[t("Pré-requisitos do PC…"), "", abrirRequisitosPcIde]] : []),
           ...(herramientasProyectoPcIde(ide) ? [
             [t("Preparar para o exame…"), "", abrirPreparacionExamenIde],
             [t("Notas do projeto…"), "", abrirNotasProyectoIde],
@@ -14819,6 +14822,44 @@ json.dumps(_resultado)
         }
       }
 
+      function abrirRequisitosPcIde() {
+        if (!window.codestudioNativo) return;
+        const dialogo = dialogoFaseIde(t("Pré-requisitos do PC…"), "ide-herramienta-pc", "ideRequisitosPc");
+        const estado = estadoHerramientaPcIde();
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const volver = botonFaseIde(t("Checar de novo"), comprobar);
+        dialogo.append(estado, lista, volver);
+        dialogo.showModal();
+        void comprobar();
+
+        async function comprobar() {
+          volver.disabled = true;
+          estado.textContent = t("Checando…");
+          lista.replaceChildren();
+          try {
+            const { items } = await solicitarPuenteIde("/requisitos", { espera: 60000 });
+            if (!dialogo.open) return;
+            for (const { nombre, ok, version, detalle, instalar } of comoLista(items)) {
+              const fila = textoFaseIde("li", "");
+              const titulo = [nombre, version].filter(Boolean).join(" ");
+              fila.append(textoFaseIde("strong", (ok ? "✓ " : "✗ ") + titulo,
+                ok ? "ide-estado-ok" : "ide-estado-fallo"));
+              if (detalle) fila.append(textoFaseIde("p", detalle, "muted"));
+              if (!ok && instalar) {
+                const comando = textoFaseIde("pre", instalar, "ide-fase-texto");
+                fila.append(comando, copiaDisenoIde(t("Copiar"), () => instalar));
+              }
+              lista.append(fila);
+            }
+            estado.textContent = lista.childElementCount ? "" : t("Nenhum pré-requisito retornado.");
+          } catch (error) {
+            estado.textContent = error.estado === 404 ? t("Atualize o programa") : mensajeHerramientaPcIde(error);
+          } finally {
+            volver.disabled = false;
+          }
+        }
+      }
+
       function consultarVenvIde(est, accion = "estado", extras = {}, esperaEstado = 75000) {
         return solicitarPuenteIde("/venv", { datos: { proyecto: est.ej.pc.id, accion, ...extras },
           espera: accion === "instalar" ? 610000 : accion === "crear" ? 190000 : esperaEstado });
@@ -14828,34 +14869,31 @@ json.dumps(_resultado)
         const est = ide;
         if (!herramientasProyectoPcIde(est)) return;
         const vista = abrirHerramientaPcIde(t("Ambiente Python (.venv)…"), "ideVenv");
-        const mostrarRoto = () => {
-          vista.estado.textContent = t("O .venv está quebrado");
-          vista.estado.classList.add("ide-estado-fallo");
-          vista.salida.hidden = crear.disabled = instalar.disabled = true;
-          recrear.hidden = false;
-        };
         const ejecutar = (accion, extras) => operarHerramientaPcIde(est, vista, async () => {
-          let resultado;
-          try { resultado = await consultarVenvIde(est, accion, extras); }
-          catch (error) {
-            if (accion === "instalar" && error.estado === 409 && error.message === "venv_roto") return mostrarRoto();
-            throw error;
+          let resultado, datos;
+          try {
+            resultado = await consultarVenvIde(est, accion, extras);
+            datos = accion === "estado" ? resultado : await consultarVenvIde(est);
+          } catch (error) {
+            if (accion !== "instalar" || error.estado !== 409 || error.message !== "venv_roto") throw error;
+            resultado = { salida: error.detalle };
+            datos = { existe: true, pythonVenv: false };
           }
-          const datos = accion === "estado" ? resultado : await consultarVenvIde(est);
-          vista.estado.classList.remove("ide-estado-fallo");
-          recrear.hidden = true;
+          const roto = !!datos.existe && !datos.pythonVenv;
+          const disponible = !!(datos.existe || datos.pythonVenv);
           if (accion !== "estado" && resultado.ok === false && !resultado.salida)
             resultado.salida = t("Não foi possível concluir a operação no PC.");
-          vista.estado.textContent = datos.existe || datos.pythonVenv
-            ? t("Ambiente virtual disponível.") : t("Este projeto ainda não tem .venv.");
-          crear.disabled = !!(datos.existe || datos.pythonVenv);
-          instalar.disabled = !crear.disabled || datos.requirements === false;
+          vista.estado.classList.toggle("ide-estado-fallo", roto);
+          vista.estado.textContent = roto ? t("O .venv está quebrado")
+            : disponible ? t("Ambiente virtual disponível.") : t("Este projeto ainda não tem .venv.");
+          recrear.hidden = !roto;
+          crear.disabled = roto || disponible;
+          instalar.disabled = roto || !disponible || datos.requirements === false;
           const paquetes = comoLista(datos.paquetes);
           vista.salida.textContent = [resultado.salida, datos.python ? "Python " + datos.python : "",
             ...paquetes.map(paquete => paquete.nombre + " " + paquete.version),
             datos.existe && !paquetes.length ? t("Nenhum pacote instalado ainda") : ""]
             .filter(Boolean).join("\n");
-          if (datos.existe && !datos.pythonVenv) mostrarRoto();
           vista.salida.hidden = !vista.salida.textContent;
         });
         const crear = botonFaseIde(t("Criar .venv"), () => ejecutar("crear"));
@@ -15069,21 +15107,41 @@ json.dumps(_resultado)
         } catch (error) { return { ok: false, texto: mensajeHerramientaPcIde(error) }; }
       }
 
+      async function sondearOrigenesHttpIde(est, entradas) {
+        const origenes = new Map(), rutas = new Map();
+        for (const entrada of entradas) {
+          let origen;
+          try { origen = urlColeccionHttpIde(entrada.url).origin; }
+          catch (error) { rutas.set(entrada, { error }); continue; }
+          rutas.set(entrada, { origen });
+          if (!origenes.has(origen)) {
+            const sonda = solicitarPuenteIde("/http", { datos: {
+              proyecto: est.ej.pc.id, metodo: "HEAD", url: origen + "/"
+            }, espera: 35000 });
+            // Cualquier estado HTTP confirma que el servidor está activo.
+            origenes.set(origen, sonda.then(respuesta => Number.isInteger(respuesta.estado), () => false));
+          }
+        }
+        await Promise.all(origenes.values());
+        return async entrada => {
+          const { origen, error } = rutas.get(entrada);
+          if (error) return { ok: false, texto: mensajeHerramientaPcIde(error) };
+          if (!(await origenes.get(origen))) return { ok: false,
+            texto: t("não rodou: servidor parado em {origem}", { origem: origen }) };
+          return probarRutaHttpIde(est, entrada);
+        };
+      }
+
       async function verificarColeccionHttpIde(est, vigente) {
         const pruebas = [];
         try {
           const { rutas } = await leerColeccionHttpIde(est);
+          if (!vigente()) return { pruebas };
           const entradas = rutas.filter(ruta => ruta?.id);
-          if (!entradas.length || !vigente()) return { pruebas };
-          const base = urlColeccionHttpIde(entradas[0].url).origin;
-          const respuesta = await solicitarPuenteIde("/http", { datos: {
-            proyecto: est.ej.pc.id, metodo: "HEAD", url: base + "/"
-          }, espera: 35000 });
-          // Una respuesta HTTP, incluso un 404 de Flask, confirma que el servidor está activo.
-          if (!Number.isInteger(respuesta.estado)) return { pruebas, sinFlask: true };
+          const probar = await sondearOrigenesHttpIde(est, entradas);
           for (const entrada of entradas) {
             if (!vigente()) break;
-            const resultado = await probarRutaHttpIde(est, entrada);
+            const resultado = await probar(entrada);
             pruebas.push({ ok: resultado.ok, nombre: entrada.metodo + " " + entrada.url, resumen: resultado.texto });
           }
         } catch (error) {
@@ -15103,9 +15161,12 @@ json.dumps(_resultado)
           const { rutas } = await leerColeccionHttpIde(est);
           resultados.clear();
           pintar(rutas);
-          for (const entrada of rutas.filter(r => r?.id)) {
+          const entradas = rutas.filter(ruta => ruta?.id);
+          if (!vista.dialogo.open || !espacioPcVisible(est)) return;
+          const probar = await sondearOrigenesHttpIde(est, entradas);
+          for (const entrada of entradas) {
             if (!vista.dialogo.open || !espacioPcVisible(est)) return;
-            resultados.set(entrada.id, await probarRutaHttpIde(est, entrada));
+            resultados.set(entrada.id, await probar(entrada));
             pintar(rutas);
           }
         }));
@@ -15165,6 +15226,8 @@ self.addEventListener("activate", evento => {
 
 const ALCANCE = new URL(self.registration.scope);
 const enAlcance = url => url.origin === ALCANCE.origin && url.href.startsWith(ALCANCE.href);
+const esJson = url => /\.json$/i.test(url.pathname);
+const admiteCache = url => !esJson(url) && !url.href.split("#", 1)[0].includes("?");
 const esEstatico = /\.(html?|css|m?js|webmanifest|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|wasm|mp[34]|webm)$/i;
 
 self.addEventListener("fetch", evento => {
@@ -15172,7 +15235,7 @@ self.addEventListener("fetch", evento => {
   const url = new URL(solicitud.url);
   if (solicitud.method !== "GET" || !enAlcance(url)) return;
   const navegacion = solicitud.mode === "navigate";
-  const primeroRed = navegacion || /\.(html?|json)$/i.test(url.pathname);
+  const primeroRed = navegacion || esJson(url) || /\.html?$/i.test(url.pathname);
   if (!primeroRed && !esEstatico.test(url.pathname)) return;
   evento.respondWith(caches.open(CACHE).then(async cache => {
     if (!primeroRed) {
@@ -15181,9 +15244,12 @@ self.addEventListener("fetch", evento => {
     }
     try {
       const respuesta = await fetch(solicitud, primeroRed ? { cache: "no-cache" } : undefined);
-      if (respuesta.ok && respuesta.status !== 206 && respuesta.url && enAlcance(new URL(respuesta.url)) &&
+      if (admiteCache(url) && respuesta.ok && respuesta.status !== 206 && respuesta.url &&
           !/\b(no-store|private)\b/i.test(respuesta.headers.get("cache-control") || "")) {
-        await cache.put(solicitud, respuesta.clone()).catch(() => {});
+        const destino = new URL(respuesta.url);
+        if (enAlcance(destino) && admiteCache(destino)) {
+          await cache.put(solicitud, respuesta.clone()).catch(() => {});
+        }
       }
       return respuesta;
     } catch (error) {
@@ -15378,8 +15444,6 @@ self.addEventListener("fetch", evento => {
         caja.replaceChildren();
         elementos(t("Testes"), pruebas, prueba => (fallo(prueba) ? "✗ " : "✓ ") +
           [prueba.nombre ?? prueba.tipo, prueba.resumen ?? prueba.salida].filter(Boolean).join(" · "));
-        if (coleccion.sinFlask) caja.append(textoFaseIde("p",
-          t("Coleção de rotas não rodou: o Flask não está rodando"), "muted"));
         elementos(t("Segredos encontrados"), hallazgos, item => typeof item === "string" ? item
           : [item.archivo ?? item.arquivo, item.linea ?? item.linha, item.tipo].filter(Boolean).join(" · "));
         elementos(t("Arquivos excluídos"), excluidos, item => item);
@@ -15627,9 +15691,29 @@ self.addEventListener("fetch", evento => {
             publicacionIdeEnCurso = acciones.disabled = historial.inert = cerrar.disabled = false;
           }
         }
+        async function verificar(datos, caja) {
+          const vigente = () => dialogo.open && espacioPcVisible(est);
+          const revision = await solicitarPuenteIde("/publicar/verificar", { datos: { proyecto, ...datos }, espera: 150000 });
+          if (!vigente()) return;
+          const coleccion = await verificarColeccionHttpIde(est, vigente);
+          if (!vigente()) return;
+          const bloqueo = pintarVerificacionPublicacionIde(caja, revision, coleccion);
+          return { bloqueo, secretos: comoLista(revision.secretos).length > 0 };
+        }
+
         pintarHistorial();
-        const avisoPublicacion = info.flask ? mensajePublicacionIde(new Error("flask")) : avisoWrangler;
-        const puedePublicar = wranglerDisponible && !info.flask;
+        if (info.flask) {
+          estado.textContent = mensajePublicacionIde(new Error("flask"));
+          const avance = estadoHerramientaPcIde();
+          const conferir = botonFaseIde(t("Rodar conferência"), () =>
+            operarHerramientaPcIde(est, { dialogo, acciones, estado: avance }, async () => {
+              if (await verificar({}, resultado)) avance.textContent = t("Verificação concluída.");
+            }));
+          acciones.append(conferir, avance);
+          return;
+        }
+        const avisoPublicacion = avisoWrangler;
+        const puedePublicar = wranglerDisponible;
         estado.textContent = avisoPublicacion;
         const form = document.createElement("form");
         const campo = (rotulo, valor) => {
@@ -15674,7 +15758,7 @@ self.addEventListener("fetch", evento => {
           carpeta.addEventListener("input", () => { vistaArchivos.hidden = carpeta.value.trim() !== info.carpeta; });
           form.append(vistaArchivos);
         }
-        if (!info.flask) form.append(textoFaseIde("p", t("Isto publica o site na internet, na sua conta da Cloudflare.")));
+        form.append(textoFaseIde("p", t("Isto publica o site na internet, na sua conta da Cloudflare.")));
         form.append(lanzar);
         form.onsubmit = evento => evento.preventDefault();
         const verificacion = textoFaseIde("section", "", "ide-herramienta-pc");
@@ -15709,14 +15793,10 @@ self.addEventListener("fetch", evento => {
             return;
           }
           await operarHerramientaPcIde(est, { dialogo, acciones, estado }, async () => {
-            const datosRevision = await solicitarPuenteIde("/publicar/verificar", { datos: { proyecto, ...datos }, espera: 150000 });
-            const vigente = () => dialogo.open && espacioPcVisible(est);
-            if (!vigente()) return;
-            const coleccion = await verificarColeccionHttpIde(est, vigente);
-            if (!vigente()) return;
-            const bloqueo = pintarVerificacionPublicacionIde(verificacion, datosRevision, coleccion);
-            revision = { firma, bloqueo, secretos: comoLista(datosRevision.secretos).length > 0 };
-            if (puedePublicar) lanzar.textContent = bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
+            const resultadoRevision = await verificar(datos, verificacion);
+            if (!resultadoRevision) return;
+            revision = { firma, ...resultadoRevision };
+            if (puedePublicar) lanzar.textContent = revision.bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
             estado.textContent = [t("Verificação concluída."), avisoPublicacion].filter(Boolean).join(" ");
           });
         };
@@ -16497,6 +16577,32 @@ self.addEventListener("fetch", evento => {
 
       const consultarTareasPuenteIde = proyecto => solicitarPuenteIde("/tareas?" + new URLSearchParams({ proyecto }));
 
+      async function leerCuerposTareasIde(proyecto) {
+        const rutas = ["package.json", "Makefile", ".codestudio/tareas.json", "requirements.txt", "wrangler.toml"];
+        const cuerpos = await Promise.all(rutas.map(async ruta => {
+          let lectura;
+          try { lectura = await solicitarPuenteIde("/fs/leer", { datos: { proyecto, ruta } }); }
+          catch (error) {
+            if (error.estado === 404 && error.message === "no_existe") return null;
+            throw error;
+          }
+          let texto = lectura.texto;
+          if (typeof texto !== "string") throw new Error("operacion");
+          let titulo = ruta;
+          if (ruta === "package.json") {
+            try {
+              texto = JSON.stringify(JSON.parse(texto)?.scripts ?? null, null, 2);
+              titulo += " (scripts)";
+            } catch (_) {
+              // Si el JSON no es válido, la huella cubre el archivo entero.
+            }
+          }
+          if (texto.length > 4000) texto = texto.slice(0, 4000) + "\n" + t("… (cortado)");
+          return titulo + "\n" + texto;
+        }));
+        return cuerpos.filter(Boolean);
+      }
+
       async function ejecutarTareaPuenteIde(est, elegida, volverAConfirmar = false) {
         const proyecto = vinculoPuenteIde(est)?.id;
         const vigente = () => ide === est && vinculoPuenteIde(est)?.id === proyecto;
@@ -16514,9 +16620,12 @@ self.addEventListener("fetch", evento => {
             return;
           }
           if (!huella) throw new Error("operacion");
+          const cuerpos = window.codestudioNativo ? await leerCuerposTareasIde(proyecto) : [];
+          if (!vigente()) return;
+          const comandos = lista.map(({ comando }) => comando).join("\n");
           confirm(t("Confiar neste projeto?"), {
             aviso: t("O projeto define os comandos abaixo. Eles rodam no seu PC."),
-            lista: lista.map(({ comando }) => comando).join("\n")
+            lista: cuerpos.length ? comandos + "\n\n" + t("Arquivos cobertos pela confiança") + "\n\n" + cuerpos.join("\n\n") : comandos
           }, async () => {
             if (!vigente()) return;
             try {

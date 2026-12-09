@@ -1932,5 +1932,10 @@
  "Atenção: este servidor MySQL é remoto.": "Atención: este servidor MySQL es remoto.",
  "Aplicar migrações pendentes?": "¿Aplicar las migraciones pendientes?",
  "As migrações vão alterar o banco selecionado.": "Las migraciones modificarán la base de datos seleccionada.",
- "Coleção de rotas não rodou: o Flask não está rodando": "La colección de rutas no se ejecutó: Flask no está en marcha"
+ "Pré-requisitos do PC…": "Requisitos del PC…",
+ "Nenhum pré-requisito retornado.": "No se recibieron requisitos.",
+ "não rodou: servidor parado em {origem}": "no se ejecutó: servidor detenido en {origem}",
+ "Rodar conferência": "Ejecutar comprobación",
+ "Arquivos cobertos pela confiança": "Archivos incluidos en la autorización",
+ "… (cortado)": "… (recortado)"
 }
