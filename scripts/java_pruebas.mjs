@@ -45,7 +45,8 @@ export async function correrJunit(raiz, archivo, metodo) {
     const salidaClases = path.join(tmp, "clases"), informes = path.join(tmp, "informes"), lista = path.join(tmp, "archivos.txt");
     fs.writeFileSync(lista, java.map(f => `"${f.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join("\n"));
     const cp = [JAR, ...jars].join(":");
-    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", cp, "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
+    // -proc:none: no ejecutar annotation processors que vengan en los .jar del proyecto
+    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", cp, "-proc:none", "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
     if (comp.codigo !== 0) return { resultados: [], compilacion: comp.salida.replaceAll(raiz + "/", ""), codigo: comp.codigo };
     const seleccion = metodo ? ["--select-method", `${clase}#${metodo}`] : ["--select-class", clase];
     const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,

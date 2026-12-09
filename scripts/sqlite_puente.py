@@ -4,6 +4,7 @@
 #   esquema                      -> tablas (columnas, claves, filas) y vistas
 #   filas {tabla, limite, desplazamiento, orden, desc, filtro}
 #   consulta {sql}               -> solo lectura (la conexión se abre en modo ro)
+#   exportar · importar {sql}   -> importar sin ATTACH/DETACH ni PRAGMA que cambien la base (salvo foreign_keys y afines)
 #   actualizar {tabla, rowid, columna, valor} · insertar {tabla, valores} · borrar {tabla, rowid}
 import json, pathlib, sqlite3, sys
 
@@ -56,10 +57,34 @@ def valor(v):  # lo que llega del editor: número, texto o null (sin BLOB)
     raise ValueError("valor")
 
 
+# PRAGMA que se pueden cambiar al importar (los volcados los usan) y los de consulta que llevan argumento
+PRAGMA_PERMITIDOS = {"foreign_keys", "defer_foreign_keys", "user_version", "application_id",
+                     "table_info", "table_xinfo", "index_list", "index_info", "index_xinfo", "foreign_key_list",
+                     "foreign_key_check", "integrity_check", "quick_check"}
+
+
+def autorizar_importar(accion_sql, arg1, arg2, *_):
+    if accion_sql in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):
+        return sqlite3.SQLITE_DENY
+    if accion_sql == sqlite3.SQLITE_PRAGMA:   # leer un PRAGMA vale; cambiarlo, solo los de la lista
+        return sqlite3.SQLITE_OK if arg2 is None or str(arg1).lower() in PRAGMA_PERMITIDOS else sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK
+
+
 def exportar_importar(con, accion, pedido):
     if accion == "exportar":   # volcado .sql (CREATE + INSERT) de toda la base
         return {"sql": "\n".join(con.iterdump()) + "\n"}
-    con.executescript(str(pedido.get("sql", "")))   # importar: ejecuta el .sql del proyecto en esta base
+    # importar: ejecuta el .sql del proyecto en esta base, pero sin abrir ni crear otros archivos (ATTACH, DETACH y
+    # VACUUM INTO, que pasa por ATTACH) ni cambiar PRAGMA peligrosos; los volcados del propio editor siguen entrando
+    con.set_authorizer(autorizar_importar)
+    try:
+        con.executescript(str(pedido.get("sql", "")))
+    except sqlite3.DatabaseError as e:
+        if "not authorized" in str(e) or "authorization denied" in str(e):
+            raise ValueError("El .sql usa ATTACH, DETACH, VACUUM INTO o un PRAGMA que no se permite al importar") from e
+        raise
+    finally:
+        con.set_authorizer(None)
     con.commit()
     return {"ok": True, "tablas": [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]}
 

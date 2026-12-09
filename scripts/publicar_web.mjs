@@ -2,7 +2,8 @@
 // que ya tiene la sesión de la persona. Solo se publica cuando la persona pulsa el botón (nunca solo).
 // Cada publicación deja una copia en ~/.local/share/codestudio-publicaciones/<proyecto>/<fecha>/ para poder volver a ella,
 // y una línea en .codestudio/publicaciones.json del proyecto (fecha, dirección, commit).
-//  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler }
+//  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler,
+//                                                       archivos (hasta 500, ordenados), totalArchivos, excluidos (hasta 50 sensibles) }
 //  - POST /pc/publicar {proyecto, carpeta?, nombre?, construir?} -> { url, registro, salida }
 //  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
 import { execFile } from "node:child_process";
@@ -16,7 +17,12 @@ const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", 
 // lo que nunca sube a la web (código del servidor, notas, secretos, bases de datos y dependencias)
 const NO_SUBIR_DIR = new Set([".git", "node_modules", ".codestudio", "venv", ".venv", "__pycache__", ".idea", ".vscode"]);
 const NO_SUBIR = /(\.md|\.py|\.pyc|\.db|\.sqlite3?|\.sql|\.env|\.log|^\.gitignore|^package(-lock)?\.json|^vite\.config\.js)$/i;
-const MAX_ARCHIVOS = 5000;
+// secretos y datos que nunca suben, se miran en cada parte del camino relativo (carpeta o archivo): .env y .env.*, llaves,
+// configuración con tokens, carpetas de credenciales, CSV y los archivos auxiliares de SQLite
+const SENSIBLE_DIR = new Set([".aws", ".ssh", ".gnupg"]);
+const SENSIBLE = /^(\.env(\..*)?|\.npmrc|\.pypirc|credentials.*|secrets.*|.*\.(pem|key|p12|pfx|csv)|.*-(wal|shm|journal))$/i;
+const esSensible = rel => rel.split("/").some(p => SENSIBLE_DIR.has(p.toLowerCase()) || SENSIBLE.test(p));
+const MAX_ARCHIVOS = 5000, MAX_LISTA = 500, MAX_EXCLUIDOS = 50;
 let publicando = false;
 
 const ejecutar = (exe, args, cwd, max = 600_000) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" } },
@@ -36,23 +42,45 @@ function info(raiz, nombreProyecto) {
   const historial = leerHistorial(raiz);
   return { carpeta: construir ? "dist" : ".", nombre: historial.at(-1)?.nombre || nombreCf(nombreProyecto || path.basename(raiz)), construir, flask, historial };
 }
-// copia lo que se publica (sin lo de NO_SUBIR) a la carpeta del historial
-function copiarSitio(origen, destino) {
-  let n = 0;
-  const ir = (de, a) => {
-    for (const e of fs.readdirSync(de, { withFileTypes: true })) {
+// lo que se publicaría de esa carpeta: { archivos: [caminos relativos con «/»], excluidos: [sensibles que se quedan fuera] }
+export function listarSitio(origen) {
+  const archivos = [], excluidos = [];
+  const ir = rel => {
+    for (const e of fs.readdirSync(path.join(origen, rel), { withFileTypes: true })) {
       if (e.isSymbolicLink()) continue;
-      const o = path.join(de, e.name), d = path.join(a, e.name);
-      if (e.isDirectory()) { if (!NO_SUBIR_DIR.has(e.name)) { fs.mkdirSync(d, { recursive: true }); ir(o, d); } continue; }
+      const r = rel ? rel + "/" + e.name : e.name;
+      if (e.isDirectory() && NO_SUBIR_DIR.has(e.name)) continue;
+      if (esSensible(r)) { excluidos.push(r); continue; }
+      if (e.isDirectory()) { ir(r); continue; }
       if (!e.isFile() || NO_SUBIR.test(e.name)) continue;
-      if (++n > MAX_ARCHIVOS) throw Object.assign(new Error("grande"), { status: 413 });
-      fs.copyFileSync(o, d);
+      archivos.push(r);
+      if (archivos.length > MAX_ARCHIVOS) throw Object.assign(new Error("grande"), { status: 413 });
     }
   };
-  fs.mkdirSync(destino, { recursive: true });
-  ir(origen, destino);
-  if (!fs.existsSync(path.join(destino, "index.html"))) throw Object.assign(new Error("sin_index"), { status: 400 });
-  return n;
+  ir("");
+  archivos.sort(); excluidos.sort();
+  return { archivos, excluidos };
+}
+// copia lo que se publica (sin lo de NO_SUBIR ni lo sensible) a la carpeta del historial
+function copiarSitio(origen, destino) {
+  const { archivos } = listarSitio(origen);
+  if (!archivos.includes("index.html")) throw Object.assign(new Error("sin_index"), { status: 400 });
+  for (const r of archivos) {
+    const d = path.join(destino, ...r.split("/"));
+    fs.mkdirSync(path.dirname(d), { recursive: true });
+    fs.copyFileSync(path.join(origen, ...r.split("/")), d);
+  }
+  return archivos.length;
+}
+// resumen para la pantalla antes de publicar (si la carpeta aún no existe, p. ej. dist/ sin construir, va vacío)
+function resumenArchivos(raiz, carpeta) {
+  try {
+    const { archivos, excluidos } = listarSitio(dentroReal(raiz, carpeta, { debeExistir: true }));
+    return { archivos: archivos.slice(0, MAX_LISTA), totalArchivos: archivos.length, excluidos: excluidos.slice(0, MAX_EXCLUIDOS) };
+  } catch (e) {
+    if (e.status === 413) return { archivos: [], totalArchivos: MAX_ARCHIVOS + 1, excluidos: [] };
+    return { archivos: [], totalArchivos: 0, excluidos: [] };
+  }
 }
 async function desplegar(carpeta, nombre) {
   await ejecutar("wrangler", ["pages", "project", "create", nombre, "--production-branch", "main"], carpeta, 120_000);   // si ya existe, da error y sigue
@@ -84,9 +112,15 @@ async function publicar(id, raiz, c) {
 }
 async function volver(raiz, indice) {
   const historial = leerHistorial(raiz), v = historial[Number(indice)];
-  if (!v || !v.copia || !fs.existsSync(v.copia) || !v.copia.startsWith(ARCHIVO + path.sep)) throw Object.assign(new Error("sesion"), { status: 404 });
-  const { url, salida } = await desplegar(v.copia, v.nombre);
-  const registro = { ...v, fecha: Date.now(), url, volverA: v.fecha };
+  if (!v || typeof v.copia !== "string" || !v.copia) throw Object.assign(new Error("sesion"), { status: 404 });
+  // el historial vive en el proyecto y se puede editar: la copia tiene que estar de verdad (siguiendo enlaces) dentro de ARCHIVO
+  let copia;
+  try { fs.mkdirSync(ARCHIVO, { recursive: true }); copia = dentroReal(ARCHIVO, path.resolve(v.copia), { debeExistir: true }); }
+  catch { throw Object.assign(new Error("sesion"), { status: 404 }); }
+  if (copia === fs.realpathSync(ARCHIVO) || !fs.statSync(copia).isDirectory()) throw Object.assign(new Error("sesion"), { status: 404 });
+  const nombre = nombreCf(v.nombre || "");
+  const { url, salida } = await desplegar(copia, nombre);
+  const registro = { ...v, nombre, copia, fecha: Date.now(), url, volverA: v.fecha };
   historial.push(registro); guardarHistorial(raiz, historial);
   return { url, registro, salida };
 }
@@ -96,7 +130,8 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
   const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
   if (ruta === "/pc/publicar/info") {
     const r = await ejecutar("wrangler", ["--version"], raiz, 20_000);
-    return responder(200, { ...info(raiz, c.nombreProyecto), wrangler: r.codigo === 0 }), true;
+    const i = info(raiz, c.nombreProyecto);
+    return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.codigo === 0 }), true;
   }
   if (ruta !== "/pc/publicar" && ruta !== "/pc/publicar/volver") return false;
   if (publicando) return responder(409, { error: "ocupado" }), true;

@@ -31,6 +31,10 @@ def crear_tablas():
         conexion.executescript(f.read())
 
 
+# las tablas se crean al cargar el módulo: así existen también con «flask run» y en la depuración, no solo con «python app.py»
+crear_tablas()
+
+
 @app.route("/")
 def inicio():
     with conectar() as conexion:
@@ -56,7 +60,6 @@ def borrar(id_elemento):
 
 
 if __name__ == "__main__":
-    crear_tablas()
     app.run(debug=True)
 `,
       "esquema.sql": `CREATE TABLE IF NOT EXISTS elementos (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    nombre TEXT NOT NULL,\n    descripcion TEXT\n);\n`,
