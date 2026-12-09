@@ -2390,6 +2390,12 @@
     .adm-zona-demo { position: fixed; inset: 0; z-index: 2147483639; background: var(--surface); }
     .adm-zona-demo iframe { display: block; width: 100%; height: 100%; border: 0; }
     .adm-zona-demo > button { position: absolute; top: 8px; right: 8px; color: var(--text); background: var(--surface); }
+    .adm-zona-demo.con-eleccion { display: flex; flex-direction: column; }
+    .adm-zona-demo.con-eleccion iframe { flex: 1; min-height: 0; }
+    .adm-eleccion-demo { padding: 8px 12px; border-bottom: 1px solid var(--control-line); }
+    .adm-eleccion-demo p { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; unicode-bidi: plaintext; }
+    .adm-eleccion-demo .adm-fila { margin: 0; }
+    .adm-eleccion-demo code { font-family: var(--mono); }
     .adm-post + .adm-post { margin-top: 12px; }
     .adm-post-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 16px 8px; }
     .adm-post-cabecera h3 { margin: 0; font-size: 15px; }
@@ -10253,7 +10259,9 @@ json.dumps(_resultado)
           await cerrarCanalDapIde(canal);
           return false;
         }
-        const flujo = canal.flujo = flujoPcIde("/dap/salida", { id }, canal.token);
+        const flujo = await flujoPcIde("/dap/salida", { id }, canal.token);
+        if (!vigente()) { flujo.close(); await cerrarCanalDapIde(canal); return false; }
+        canal.flujo = flujo;
         flujo.onmessage = ({ data }) => recibirDapIde(canal, data);
         flujo.onerror = alFallar;
         return true;
@@ -13220,7 +13228,7 @@ json.dumps(_resultado)
         const desplazamiento = caja.scrollTop;
         caja.replaceChildren(botonFaseIde(t("Nova requisição"), abrirClienteHttpIde));
         if (herramientasProyectoPcIde(est)) caja.append(botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
-          botonFaseIde(t("Coleção de testes de rotas"), abrirColeccionHttpIde));
+          botonFaseIde(t("Coleção de testes de rotas"), abrirColeccionHttpIde), listaPuertosHttpIde(est));
         const registro = est.requisicionesIde || [];
         if (!registro.length) caja.append(textoFaseIde("div", t("Nenhuma requisição registrada."), "muted"));
         for (const r of registro) {
@@ -13241,6 +13249,61 @@ json.dumps(_resultado)
           caja.append(detalle);
         }
         caja.scrollTop = desplazamiento;
+      }
+
+      const puertoHttpValidoIde = puerto => Number.isInteger(puerto) && puerto >= 1 && puerto <= 65535;
+
+      function listaPuertosHttpIde(est) {
+        const proyecto = est.ej.pc.id;
+        const seccion = textoFaseIde("section", "", "ide-herramienta-pc");
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const aviso = textoFaseIde("p", t("Carregando…"), "muted");
+        aviso.setAttribute("role", "status");
+        seccion.append(textoFaseIde("strong", t("Portas permitidas")), lista, aviso);
+        async function cargar() {
+          try {
+            const { portas } = await solicitarPuenteIde("/http/portas?" + new URLSearchParams({ proyecto }));
+            if (!seccion.isConnected || ide !== est) return;
+            lista.replaceChildren(...comoLista(portas).filter(puertoHttpValidoIde).map(puerto => {
+              const fila = textoFaseIde("li", "", "ide-herramienta-fila");
+              const quitar = botonFaseIde(t("Remover"), async () => {
+                quitar.disabled = true;
+                try {
+                  await solicitarPuenteIde("/http/portas", { datos: { proyecto, puerto, accion: "remover" } });
+                  await cargar();
+                } catch (error) {
+                  aviso.textContent = mensajePuenteIde(error);
+                } finally { quitar.disabled = false; }
+              });
+              quitar.setAttribute("aria-label", t("Remover a porta {porta}", { porta: puerto }));
+              fila.append(textoFaseIde("code", String(puerto)), quitar);
+              return fila;
+            }));
+            aviso.textContent = lista.childElementCount ? "" : t("Nenhuma porta permitida.");
+          } catch (error) {
+            aviso.textContent = mensajePuenteIde(error);
+          }
+        }
+        void cargar();
+        return seccion;
+      }
+
+      async function solicitarHttpProyectoIde(datos, vigente) {
+        const enviar = () => solicitarPuenteIde("/http", { datos, espera: 35000 });
+        try { return await enviar(); }
+        catch (error) {
+          if (!vigente?.() || error.estado !== 403 || error.message !== "puerto_no_permitido") throw error;
+          const url = new URL(datos.url);
+          const puerto = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+          if (!puertoHttpValidoIde(puerto)) throw error;
+          const aprobado = await confirmarDisenoIde(t("Permitir a porta {porta} para este projeto?", { porta: puerto }),
+            t("O Codestudio poderá enviar requisições para esta porta do seu PC."));
+          if (!aprobado || !vigente()) return null;
+          await solicitarPuenteIde("/http/portas", { datos: { proyecto: datos.proyecto, puerto, accion: "permitir" } });
+          if (ide?.ej.pc?.id === datos.proyecto && ide.panel === "requisiciones") pintarRequisicionesIde();
+          if (!vigente()) return null;
+          return enviar();
+        }
       }
 
       function selectorDestinoHttpIde(destino) {
@@ -13482,10 +13545,12 @@ json.dumps(_resultado)
           const grabado = guardarAjusteIde(clave, [entrada, ...comoLista(leerAjusteIde(clave, []))].slice(0, 30), true);
           pintarHistorial();
           try {
-            const r = await solicitarPuenteIde("/http", { datos: {
-              metodo: entrada.metodo, url: entrada.url, cabeceras: entrada.cabeceras, cuerpo: entrada.cuerpo
-            }, espera: 35000 });
+            const r = await solicitarHttpProyectoIde({
+              proyecto: est.ej.pc.id, metodo: entrada.metodo, url: entrada.url,
+              cabeceras: entrada.cabeceras, cuerpo: entrada.cuerpo
+            }, () => dialogo.open && ide === est);
             if (!dialogo.open) return;
+            if (!r) { aviso.textContent = ""; return; }
             if (r.error) { aviso.textContent = r.mensaje || t("Sem resposta"); return; }
             aviso.textContent = grabado ? "" : t("Não foi possível gravar no navegador.");
             pintarRespuestaHttpPcIde(respuesta, r);
@@ -13514,20 +13579,15 @@ json.dumps(_resultado)
 
       // --- Puente con el ayudante del PC ---
       const CLAVE_TOKEN_PUENTE = "codestudioPuenteToken";
-      let tokenPuenteNativoIde = "";
-      if (window.codestudioNativo) {
-        try { localStorage.removeItem(CLAVE_TOKEN_PUENTE); } catch (_) {}
-      }
-      const tokenPuenteIde = () => {
-        if (window.codestudioNativo) return tokenPuenteNativoIde;
-        try { return localStorage.getItem(CLAVE_TOKEN_PUENTE) || ""; } catch (_) { return ""; }
-      };
+      let tokenPuenteActualIde = "";
+      try { localStorage.removeItem(CLAVE_TOKEN_PUENTE); } catch (_) {}
+      const tokenPuenteIde = () => tokenPuenteActualIde;
       // la puente con el PC solo aparece en Codestudio para Linux o si ya la conectaste: en la web de los demás no se intenta hablar con su ordenador
       function puenteDisponibleIde() { return !!window.codestudioNativo || !!tokenPuenteIde(); }
       // El programa concede el acceso sin la ventana de aprobación.
       const accesoNativoIde = window.codestudioNativo?.obtenerToken?.().then(token => {
           if (!token) return;
-          tokenPuenteNativoIde = token;
+          tokenPuenteActualIde = token;
           const profesor = $("#ideAbrirProfesor");
           if (profesor) profesor.hidden = !tokenPuenteIde();
           reabrirUltimoPcIde();
@@ -13696,7 +13756,9 @@ json.dumps(_resultado)
           sesion.id = id;
           sesion.raiz = encodeURI(raiz === "file:///" ? raiz : raiz.replace(/\/+$/, "")).replace(/[?#]/g, c => encodeURIComponent(c));
           sesion.carpetas = [{ uri: sesion.raiz, name: est.ej.titulo }];
-          sesion.flujo = new EventSource(AYUDANTE + "/pc/lsp/salida?" + new URLSearchParams({ id, token: sesion.token }));
+          const flujo = await flujoPcIde("/lsp/salida", { id }, sesion.token);
+          if (sesion.cerrada) { flujo.close(); return; }
+          sesion.flujo = flujo;
           sesion.flujo.onmessage = evento => recibirLspIde(est, sesion, evento);
           // La salida repite su historial al reconectar: se descarta la sesión interrumpida.
           sesion.flujo.onerror = () => cerrarLspIde(est, sesion);
@@ -14445,7 +14507,7 @@ json.dumps(_resultado)
               informar(t("O arquivo SQL já existe."));
               confirm(t("Sobrescrever arquivo SQL?"), t("Substituir {arquivo} pelo novo arquivo SQL?", { arquivo: extras.destino }),
                 () => void ejecutar({ ...extras, sobrescribir: true }));
-            } else if (mysql && !exportar && error.estado === 428 && error.message === "confirmar") {
+            } else if (!exportar && !extras.confirmado && error.estado === 428 && error.message === "confirmar") {
               informar("");
               confirmarImportacion(extras.origen, error.local);
             } else informar(mysql ? error.detalle || mensajePuenteIde(error) : mensajeSqlitePcIde(error));
@@ -14468,7 +14530,7 @@ json.dumps(_resultado)
               () => void ejecutar({ origen: ruta, confirmado: true }), t("Importar {arquivo}", { arquivo: ruta }));
           } else {
             confirm(titulo, t("Importar {arquivo} vai alterar o banco {banco}.", { arquivo: ruta, banco: destino }),
-              () => void ejecutar({ origen: ruta }));
+              () => void ejecutar({ origen: ruta, confirmado: true }));
           }
         }
         const dialogo = dialogoFaseIde(t("Importar .sql…"));
@@ -14549,7 +14611,10 @@ json.dumps(_resultado)
             } catch (_) { estado.textContent = t("Não foi possível copiar o CSV."); }
           });
           copiar.disabled = true;
-          barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar, estado);
+          const soloLectura = document.createElement("input");
+          soloLectura.type = "checkbox"; soloLectura.checked = true;
+          barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar,
+            etiquetaControlIde(t("Somente leitura"), soloLectura), estado);
           if (herramientasProyectoPcIde(ide)) {
             const est = ide;
             barra.append(botonFaseIde(t("Montar consulta"), () => {
@@ -14570,7 +14635,7 @@ json.dumps(_resultado)
               "Ctrl-Space": cm => cm.showHint({ hint: sugerenciasMysqlIde, completeSingle: false,
                 container: document.fullscreenElement || undefined })
             } });
-          panel.mysql = { base, arbol, estado, resultadoCaja: resultado, ejecutar, copiar, editor, seleccion };
+          panel.mysql = { base, arbol, estado, resultadoCaja: resultado, ejecutar, copiar, editor, seleccion, soloLectura };
           if (nativo) {
             configurarSqlNativoIde(editor, "mysql", () => conexionMysqlIde?.tablas || {}, ejecutarMysqlIde);
             editor.on("cursorActivity", () => actualizarSeleccionMysqlIde(panel.mysql));
@@ -14642,7 +14707,7 @@ json.dumps(_resultado)
           if (consultaActivaMysqlIde !== panel) estado.textContent = t("Conexão MySQL aberta.");
           const sql = "SELECT DISTINCT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE"
             + " WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL";
-          const foraneas = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql }, espera: 35000 }).catch(() => null);
+          const foraneas = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql, soloLectura: true }, espera: 35000 }).catch(() => null);
           if (!vigente() || !foraneas?.filas.length) return;
           for (const [tabla, columna] of foraneas.filas) {
             if (!conexion.foraneas.has(tabla)) conexion.foraneas.set(tabla, new Set());
@@ -14961,11 +15026,14 @@ json.dumps(_resultado)
           return;
         }
         const datos = datosMysqlIde(conexion);
-        if (!confirmado && necesitaConfirmarMysqlIde(sql)) {
-          confirmarMysqlIde(t("Executar consulta destrutiva?"), { host: datos.host, base: datos.base, local: conexion.local },
+        const soloLectura = vista.soloLectura.checked;
+        if (!soloLectura && !confirmado) {
+          confirmarMysqlIde(t("Executar consulta com permissão de escrita?"), { host: datos.host, base: datos.base, local: conexion.local },
             () => {
               if (panel.isConnected && conexionMysqlIde === conexion && conexion.base === (datos.base || "")) ejecutarMysqlIde(sql, true);
-            }, t("A consulta contém DROP, TRUNCATE, DELETE ou UPDATE sem WHERE. Os dados podem ser apagados ou alterados."));
+            }, necesitaConfirmarMysqlIde(sql)
+              ? t("A consulta contém DROP, TRUNCATE, DELETE ou UPDATE sem WHERE. Os dados podem ser apagados ou alterados.")
+              : t("A consulta pode alterar os dados do banco."));
           return;
         }
         consultaActivaMysqlIde = panel;
@@ -14975,7 +15043,7 @@ json.dumps(_resultado)
         vista.resultado = null; vista.resultadoCaja.replaceChildren();
         vista.estado.classList.remove("con-errores"); vista.estado.textContent = t("Executando consulta…");
         try {
-          const resultado = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql }, espera: 35000 });
+          const resultado = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql, soloLectura }, espera: 35000 });
           if (panel.isConnected) pintarResultadoMysqlIde(vista, resultado);
         } catch (error) {
           if (panel.isConnected) {
@@ -15037,8 +15105,7 @@ json.dumps(_resultado)
 
       function olvidarPuenteIde(token) {
         if (!token || tokenPuenteIde() !== token) return;
-        if (window.codestudioNativo) tokenPuenteNativoIde = "";
-        else localStorage.removeItem(CLAVE_TOKEN_PUENTE);
+        tokenPuenteActualIde = "";
         const profesor = $("#ideAbrirProfesor");
         if (profesor) profesor.hidden = true;
         const estPc = espacioLocal?.est;
@@ -15158,8 +15225,7 @@ json.dumps(_resultado)
               try {
                 const { token } = await solicitarPuenteIde("/emparejar", { publico: true, datos: {}, espera: 65000 });
                 if (!token) throw new Error("operacion");
-                if (window.codestudioNativo) tokenPuenteNativoIde = token;
-                else localStorage.setItem(CLAVE_TOKEN_PUENTE, token);
+                tokenPuenteActualIde = token;
                 const profesor = $("#ideAbrirProfesor");
                 if (profesor) profesor.hidden = false;
                 ajustarDocumentosLspIde();
@@ -15335,8 +15401,11 @@ json.dumps(_resultado)
         datos: { proyecto: est.ej.pc.id, ...datos }
       });
       const arbolPcIde = proyecto => solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto }), { espera: 30000 });
-      const flujoPcIde = (ruta, parametros, token = tokenPuenteIde()) =>
-        new EventSource(AYUDANTE + "/pc" + ruta + "?" + new URLSearchParams({ ...parametros, token }));
+      async function flujoPcIde(ruta, parametros, token = tokenPuenteIde()) {
+        const { bilhete } = await solicitarPuenteIde("/bilhete", { datos: { canal: "/pc" + ruta }, token });
+        if (typeof bilhete !== "string" || !bilhete || token !== tokenPuenteIde()) throw new Error("token");
+        return new EventSource(AYUDANTE + "/pc" + ruta + "?" + new URLSearchParams({ ...parametros, bilhete }));
+      }
       const espacioPcVivo = est => espacioLocal?.est === est;
       const espacioPcVisible = est => espacioPcVivo(est) && ide === est && $("#editor").classList.contains("active") && $("#editor").contains($("#ide"));
       const lecturasPcIde = new WeakMap();
@@ -15743,7 +15812,7 @@ json.dumps(_resultado)
           try {
             resultado = await consultar(accion, confirmado);
           } catch (error) {
-            if (mysql && accion !== "estado" && error.estado === 428 && error.message === "confirmar") {
+            if (!confirmado && accion !== "estado" && error.estado === 428 && error.message === "confirmar") {
               vista.estado.textContent = "";
               confirmarOperacion(accion, error.local);
               return;
@@ -15765,7 +15834,7 @@ json.dumps(_resultado)
             seed: [t("Rodar seed.sql?"), t("O script vai alterar o banco selecionado.")]
           }[accion];
           if (mysql) confirmarMysqlIde(titulo, { host: datos.host, base: datos.base, local }, () => ejecutar(accion, true));
-          else confirm(titulo, aviso, () => ejecutar(accion));
+          else confirm(titulo, aviso, () => ejecutar(accion, true));
         }
         const aplicar = botonFaseIde(t("Aplicar pendentes"), () => confirmarOperacion("aplicar"));
         const revertir = botonFaseIde(t("Reverter a última"), () => confirmarOperacion("revertir"));
@@ -15914,27 +15983,37 @@ json.dumps(_resultado)
         } catch (error) { return { ok: false, texto: mensajeHerramientaPcIde(error) }; }
       }
 
-      async function sondearOrigenesHttpIde(est, entradas) {
+      async function sondearOrigenesHttpIde(est, entradas, vigente) {
         const origenes = new Map(), rutas = new Map();
+        const leerEstado = respuesta => Number.isInteger(respuesta?.estado);
         for (const entrada of entradas) {
           let origen;
           try { origen = urlColeccionHttpIde(entrada.url).origin; }
           catch (error) { rutas.set(entrada, { error }); continue; }
           rutas.set(entrada, { origen });
           if (!origenes.has(origen)) {
-            const sonda = solicitarPuenteIde("/http", { datos: {
-              proyecto: est.ej.pc.id, metodo: "HEAD", url: origen + "/"
-            }, espera: 35000 });
-            // Cualquier estado HTTP confirma que el servidor está activo.
-            origenes.set(origen, sonda.then(respuesta => Number.isInteger(respuesta.estado), () => false));
+            const datos = { proyecto: est.ej.pc.id, metodo: "HEAD", url: origen + "/" };
+            const sonda = solicitarPuenteIde("/http", { datos, espera: 35000 });
+            origenes.set(origen, sonda.then(respuesta => ({ activo: leerEstado(respuesta) }), error => ({
+              activo: false, pedirPuerto: error.estado === 403 && error.message === "puerto_no_permitido", datos
+            })));
           }
         }
         await Promise.all(origenes.values());
         return async entrada => {
           const { origen, error } = rutas.get(entrada);
           if (error) return { ok: false, texto: mensajeHerramientaPcIde(error) };
-          if (!(await origenes.get(origen))) return { ok: false,
-            texto: t("não rodou: servidor parado em {origem}", { origem: origen }) };
+          let { activo, pedirPuerto, datos } = await origenes.get(origen);
+          if (pedirPuerto && vigente()) {
+            const permiso = solicitarHttpProyectoIde(datos, vigente).then(respuesta => ({ activo: leerEstado(respuesta) }));
+            origenes.set(origen, permiso.catch(() => ({ activo: false })));
+            try { ({ activo } = await permiso); }
+            catch (errorPermiso) { return { ok: false, texto: mensajeHerramientaPcIde(errorPermiso) }; }
+          }
+          if (!vigente()) return { ok: false, texto: t("Cancelado.") };
+          if (!activo) return { ok: false, texto: pedirPuerto
+            ? t("A porta do servidor precisa estar permitida e ativa.")
+            : t("não rodou: servidor parado em {origem}", { origem: origen }) };
           return probarRutaHttpIde(est, entrada);
         };
       }
@@ -15945,7 +16024,7 @@ json.dumps(_resultado)
           const { rutas } = await leerColeccionHttpIde(est);
           if (!vigente()) return { pruebas };
           const entradas = rutas.filter(ruta => ruta?.id);
-          const probar = await sondearOrigenesHttpIde(est, entradas);
+          const probar = await sondearOrigenesHttpIde(est, entradas, vigente);
           for (const entrada of entradas) {
             if (!vigente()) break;
             const resultado = await probar(entrada);
@@ -15969,10 +16048,11 @@ json.dumps(_resultado)
           resultados.clear();
           pintar(rutas);
           const entradas = rutas.filter(ruta => ruta?.id);
-          if (!vista.dialogo.open || !espacioPcVisible(est)) return;
-          const probar = await sondearOrigenesHttpIde(est, entradas);
+          const vigente = () => vista.dialogo.open && espacioPcVisible(est);
+          if (!vigente()) return;
+          const probar = await sondearOrigenesHttpIde(est, entradas, vigente);
           for (const entrada of entradas) {
-            if (!vista.dialogo.open || !espacioPcVisible(est)) return;
+            if (!vigente()) return;
             resultados.set(entrada.id, await probar(entrada));
             pintar(rutas);
           }
@@ -16254,7 +16334,7 @@ self.addEventListener("fetch", evento => {
         elementos(t("Segredos encontrados"), hallazgos, item => typeof item === "string" ? item
           : [item.archivo ?? item.arquivo, item.linea ?? item.linha, item.tipo].filter(Boolean).join(" · "));
         elementos(t("Arquivos excluídos"), excluidos, item => item);
-        return !pruebas.length || pruebas.some(fallo) || hallazgos.length > 0;
+        return { pruebasPendientes: !pruebas.length || pruebas.some(fallo), secretos: hallazgos.length > 0 };
       }
 
       let tramoTiempoProyectoIde = null;
@@ -16486,8 +16566,8 @@ self.addEventListener("fetch", evento => {
               }
               if (lista.childElementCount) resultado.append(lista);
               resultado.append(botonFaseIde(t("Publicar mesmo assim"), () => confirm(
-                t("Publicar mesmo assim?"),
-                t("Os arquivos apontados podem ficar acessíveis na internet."),
+                t("Publicar com possíveis segredos?"),
+                { aviso: t("Os arquivos apontados podem ficar acessíveis na internet."), aceptar: t("Publicar mesmo assim") },
                 () => publicar(ruta, { ...extras, ignorarSegredos: true })
               )));
             } else {
@@ -16504,8 +16584,7 @@ self.addEventListener("fetch", evento => {
           if (!vigente()) return;
           const coleccion = await verificarColeccionHttpIde(est, vigente);
           if (!vigente()) return;
-          const bloqueo = pintarVerificacionPublicacionIde(caja, revision, coleccion);
-          return { bloqueo, secretos: comoLista(revision.secretos).length > 0 };
+          return pintarVerificacionPublicacionIde(caja, revision, coleccion);
         }
 
         pintarHistorial();
@@ -16588,22 +16667,24 @@ self.addEventListener("fetch", evento => {
           };
           const firma = JSON.stringify(datos);
           if (revision?.firma === firma && puedePublicar) {
-            const publicarVerificado = () => {
-              if (revision?.firma !== firma) return;
-              const ignorarSegredos = revision.secretos && !datos.construir;
-              invalidar();
-              void publicar("/publicar", { ...datos, ...(ignorarSegredos ? { ignorarSegredos: true } : {}) });
-            };
-            if (revision.bloqueo) confirm(t("Publicar mesmo assim?"),
-              t("A verificação encontrou falhas nos testes ou possíveis segredos. Confirma a publicação?"), publicarVerificado);
-            else publicarVerificado();
+            const actual = revision;
+            const vigente = () => dialogo.open && espacioPcVisible(est) && revision === actual;
+            const aceptar = (titulo, aviso) => confirmarDisenoIde(titulo, { aviso, aceptar: t("Publicar mesmo assim") });
+            if (actual.pruebasPendientes && !await aceptar(t("Publicar sem testes aprovados?"),
+              t("A verificação encontrou testes com falha ou não encontrou testes executados."))) return;
+            if (!vigente()) return;
+            if (actual.secretos && !await aceptar(t("Publicar com possíveis segredos?"),
+              t("Os arquivos apontados podem ficar acessíveis na internet."))) return;
+            if (!vigente()) return;
+            invalidar();
+            void publicar("/publicar", { ...datos, ...(actual.secretos && !datos.construir ? { ignorarSegredos: true } : {}) });
             return;
           }
           await operarHerramientaPcIde(est, { dialogo, acciones, estado }, async () => {
             const resultadoRevision = await verificar(datos, verificacion);
             if (!resultadoRevision) return;
             revision = { firma, ...resultadoRevision };
-            if (puedePublicar) lanzar.textContent = revision.bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
+            if (puedePublicar) lanzar.textContent = (revision.pruebasPendientes || revision.secretos) ? t("Publicar mesmo assim") : t("Publicar agora");
             estado.textContent = [t("Verificação concluída."), avisoPublicacion].filter(Boolean).join(" ");
           });
         };
@@ -16809,9 +16890,29 @@ self.addEventListener("fetch", evento => {
         return propagar ? promesa : est.pc.cola;
       }
 
-      function vigilarEspacioPcIde(est) {
+      async function vigilarEspacioPcIde(est) {
         if (!est?.pc || est.pc.flujo || !tokenPuenteIde()) return;
-        const flujo = est.pc.flujo = flujoPcIde("/fs/vigilar", { proyecto: est.ej.pc.id });
+        const pc = est.pc;
+        const solicitud = { close() {} };
+        pc.flujo = solicitud;
+        let flujo;
+        try {
+          flujo = await flujoPcIde("/fs/vigilar", { proyecto: est.ej.pc.id });
+        } catch (error) {
+          if (pc.flujo === solicitud) pc.flujo = null;
+          if (espacioPcVisible(est)) estadoIde(mensajePuenteIde(error));
+          return;
+        }
+        if (pc.flujo !== solicitud || !espacioPcVivo(est)) { flujo.close(); return; }
+        pc.flujo = flujo;
+        flujo.onerror = () => {
+          flujo.close();
+          setTimeout(() => {
+            if (pc.flujo !== flujo || !espacioPcVivo(est)) return;
+            pc.flujo = null;
+            void vigilarEspacioPcIde(est);
+          }, 1000);
+        };
         const actualizar = () => {
           clearTimeout(est.pc.relojArbol);
           programarMergeGitIde(est);
@@ -17102,7 +17203,9 @@ self.addEventListener("fetch", evento => {
             });
             sesion.id = id;
             if (sesion.cerrado) { cerrarPtyPcIde(sesion); return null; }
-            const flujo = sesion.flujo = flujoPcIde("/pty/salida", { id }, token);
+            const flujo = await flujoPcIde("/pty/salida", { id }, token);
+            if (sesion.cerrado) { flujo.close(); return null; }
+            sesion.flujo = flujo;
             flujo.onmessage = ({ data }) => {
               if (sesion.cerrado || sesion.fin) return;
               try {
@@ -17137,6 +17240,7 @@ self.addEventListener("fetch", evento => {
             return sesion;
           } catch (error) {
             sesion.fin = true;
+            cerrarPtyPcIde(sesion);
             if (!sesion.cerrado) {
               sesion.terminal?.dispose(); sesion.terminal = null;
               caja.textContent = error.message === "cdn" ? t("Não foi possível carregar o terminal.") : mensajePuenteIde(error);
@@ -20970,7 +21074,7 @@ self.addEventListener("fetch", evento => {
           } });
           trabajo.id = id;
           pintarControlesClaudeIde(est);
-          escucharClaudeIde(est, agente, trabajo);
+          await escucharClaudeIde(est, agente, trabajo);
         } catch (error) {
           if (trabajo.enviado) terminarClaudeIde(est, agente, trabajo, null, mensajeClaudeIde(error));
           else if (espacioPcVisible(est)) estadoIde(mensajePuenteIde(error));
@@ -20982,8 +21086,9 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      function escucharClaudeIde(est, agente, trabajo) {
-        const flujo = flujoPcIde("/claude/salida", { id: trabajo.id }, trabajo.token);
+      async function escucharClaudeIde(est, agente, trabajo) {
+        const flujo = await flujoPcIde("/claude/salida", { id: trabajo.id }, trabajo.token);
+        if (agente.trabajo !== trabajo) { flujo.close(); return; }
         const recibidos = trabajo.eventosRecibidos ||= [];
         const limiteRepeticion = trabajo.reintento ? recibidos.length : 0;
         // El puente recorta el principio del búfer en tandas de 1000 eventos.
@@ -21061,7 +21166,11 @@ self.addEventListener("fetch", evento => {
           if (agente.trabajo !== trabajo) return;
           if (!trabajo.reintento) {
             trabajo.reintento = true;
-            setTimeout(() => escucharClaudeIde(est, agente, trabajo), 350);
+            setTimeout(() => {
+              if (agente.trabajo === trabajo) escucharClaudeIde(est, agente, trabajo).catch(error => {
+                if (agente.trabajo === trabajo) terminarClaudeIde(est, agente, trabajo, null, mensajeClaudeIde(error));
+              });
+            }, 350);
           } else terminarClaudeIde(est, agente, trabajo, null, t("A conexão com o Claude caiu. Confira as mudanças no projeto antes de reenviar."));
         };
       }
@@ -22728,7 +22837,10 @@ self.addEventListener("fetch", evento => {
         lista.hidden = !lista.textContent;
         const d = $("#confirmDialog");
         d.showModal();
-        $("#dialogCancel").onclick=()=>d.close();$("#dialogConfirm").onclick=()=>{d.close();fn()};
+        $("#dialogCancel").onclick = () => d.close();
+        const aceptar = $("#dialogConfirm");
+        aceptar.textContent = typeof text === "string" ? t("Confirmar") : text.aceptar || t("Confirmar");
+        aceptar.onclick = () => { d.close(); fn(); };
       }
       function cambiarTema(claro) {
         document.documentElement.dataset.theme = claro ? "light" : "dark";
@@ -24010,12 +24122,9 @@ self.addEventListener("fetch", evento => {
           if (!huella) throw error;
           const cuerpos = await leerCuerposTareasIde(proyecto);
           const comandos = comoLista(tareas).map(({ comando }) => comando).join("\n");
-          const aceptado = await new Promise(resolver => {
-            confirm(t("Confiar neste projeto?"), {
-              aviso: t("O projeto define os comandos abaixo. Eles rodam no seu PC."),
-              lista: [comandos, t("Arquivos cobertos pela confiança"), ...cuerpos].filter(Boolean).join("\n\n")
-            }, () => resolver(true));
-            $("#confirmDialog").addEventListener("close", () => resolver(false), { once: true });
+          const aceptado = await confirmarDisenoIde(t("Confiar neste projeto?"), {
+            aviso: t("A demonstração executa código deste projeto no seu PC."),
+            lista: [comandos, ...(cuerpos.length ? [t("Arquivos cobertos pela confiança"), ...cuerpos] : [])].filter(Boolean).join("\n\n")
           });
           if (!aceptado) return null;
           await solicitarPuenteIde("/tareas/confiar", { datos: { proyecto, huella } });
@@ -24048,7 +24157,7 @@ self.addEventListener("fetch", evento => {
         marco.referrerPolicy = "no-referrer";
         zona.append(marco);
         document.body.append(zona);
-        let cancelarCarga, siguiente = 0;
+        let cancelarCarga;
         const pendientes = new Map();
         const recibir = evento => {
           if (evento.origin !== origen || evento.source !== marco.contentWindow) return;
@@ -24057,14 +24166,31 @@ self.addEventListener("fetch", evento => {
         };
         window.addEventListener("message", recibir);
         const pedir = (accion, datos = {}, espera = 10000) => new Promise((resolver, rechazar) => {
-          const id = String(++siguiente);
+          const id = crypto.randomUUID();
           const terminar = respuesta => {
             clearTimeout(reloj);
             pendientes.delete(id);
-            if (respuesta.error) {
+            if (respuesta.ok !== true || respuesta.error !== undefined) {
               const codigo = ["bloqueado", "timeout", "cancelado"].includes(respuesta.error) ? respuesta.error : "paso_demo";
               rechazar(new Error(codigo));
-            } else resolver(respuesta);
+              return;
+            }
+            if (accion === "rect") {
+              const { x, y, ancho, alto } = respuesta;
+              const limite = 100000;
+              if (![x, y, ancho, alto].every(n => Number.isFinite(n) && Math.abs(n) <= limite) || ancho <= 0 || alto <= 0) {
+                rechazar(new Error("paso_demo"));
+                return;
+              }
+              resolver({ x, y, ancho, alto });
+            } else if (accion === "elegir") {
+              const { selector, texto } = respuesta;
+              if (typeof selector !== "string" || typeof texto !== "string" || texto.length > 120) {
+                rechazar(new Error("paso_demo"));
+                return;
+              }
+              resolver({ selector, texto: texto.replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ") });
+            } else resolver();
           };
           const reloj = setTimeout(() => terminar({ error: "timeout" }), espera);
           pendientes.set(id, terminar);
@@ -24095,12 +24221,46 @@ self.addEventListener("fetch", evento => {
         const cancelado = new Promise(resolver => { cancelar = () => resolver(null); });
         const cerrar = botonFaseIde(t("Voltar ao roteiro"), cancelar);
         const escapar = evento => { if (evento.key === "Escape") cancelar(); };
+        const ficha = textoFaseIde("section", "", "adm-eleccion-demo");
+        const mensaje = textoFaseIde("p", "");
+        mensaje.setAttribute("role", "status");
+        const acciones = textoFaseIde("div", "", "adm-fila");
+        ficha.append(mensaje, acciones);
+        ficha.hidden = true;
+        vista.zona.prepend(ficha);
         vista.zona.append(cerrar);
         window.addEventListener("keydown", escapar);
         cerrar.focus();
         try {
           if (!await Promise.race([vista.carga.then(() => true), cancelado])) return null;
-          return await Promise.race([vista.pedir("elegir", { tipo }, 120000), cancelado]);
+          for (;;) {
+            ficha.hidden = true;
+            vista.zona.classList.remove("con-eleccion");
+            vista.zona.append(cerrar);
+            cerrar.focus();
+            const elegido = await Promise.race([vista.pedir("elegir", { tipo }, 120000), cancelado]);
+            if (!elegido) return null;
+            const selector = elegido.selector;
+            const valido = selector.length <= 200 && selector.trim() === selector &&
+              /^[\p{L}\p{M}\p{N} #._:>+~*\[\]="'()\\|^$,%-]+$/u.test(selector);
+            if (valido) {
+              const texto = elegido.texto || t("Sem texto visível");
+              const [antes, despues] = t("Elemento escolhido: {texto} ({seletor})", { texto, seletor: "\u0000" }).split("\u0000");
+              mensaje.replaceChildren(antes, textoFaseIde("code", selector), despues);
+            } else mensaje.textContent = t("Esse elemento não tem um seletor estável.");
+            const decision = new Promise(resolver => {
+              const repetir = botonFaseIde(t("Escolher de novo"), () => resolver(false));
+              const usar = botonFaseIde(t("Usar este elemento"), () => resolver(true));
+              usar.classList.add("primary");
+              acciones.replaceChildren(...(valido ? [usar, repetir] : [repetir]), cerrar);
+              ficha.hidden = false;
+              vista.zona.classList.add("con-eleccion");
+              repetir.focus();
+            });
+            const aprobado = await Promise.race([decision, cancelado]);
+            if (aprobado === null) return null;
+            if (aprobado) return elegido;
+          }
         } catch (error) {
           if (error.message !== "cancelado") throw error;
           return null;
@@ -24172,9 +24332,6 @@ self.addEventListener("fetch", evento => {
                     const elegido = await elegirElementoGuionAdmin(demo, campoRuta.value, paso.tipo);
                     if (elegido?.selector) {
                       paso.selector = selector.value = elegido.selector;
-                      aviso.textContent = t("Elemento escolhido: {texto}", { texto: elegido.texto || elegido.selector });
-                    } else if (elegido && !elegido.cancelado) {
-                      aviso.textContent = t("Esse elemento não tem um seletor estável.");
                     }
                   } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
                   finally { dialogo.showModal(); dialogo.conservadoIde = false; selector.focus(); }
@@ -24261,12 +24418,13 @@ self.addEventListener("fetch", evento => {
               await vista.pedir("rolar", { selector });
               await esperar(350);
               if (!vivo()) return;
-              const respuesta = await vista.pedir("rect", { selector });
-              const { x, y, ancho, alto } = respuesta.rect ?? respuesta;
-              if (![x, y, ancho, alto].every(Number.isFinite)) throw new Error("paso_demo");
+              const { x, y, ancho, alto } = await vista.pedir("rect", { selector });
               if (!vivo()) return;
               const marco = vista.marco.getBoundingClientRect();
-              await moverDemo(marco.left + x + ancho / 2, marco.top + y + alto / 2, paso.tipo === "clic");
+              const izquierda = Math.max(0, x), derecha = Math.min(marco.width, x + ancho);
+              const arriba = Math.max(0, y), abajo = Math.min(marco.height, y + alto);
+              if (izquierda >= derecha || arriba >= abajo) throw new Error("paso_demo");
+              await moverDemo(marco.left + (izquierda + derecha) / 2, marco.top + (arriba + abajo) / 2, paso.tipo === "clic");
               if (!vivo()) return;
               await vista.pedir(paso.tipo, paso.tipo === "clic" ? { selector } : { selector, texto: paso.texto });
               await esperar(1100);

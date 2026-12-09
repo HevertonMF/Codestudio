@@ -9,6 +9,14 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
+### Revisão Muse 5 — 09/12/2026
+- [x] R5-3 — confirmação de elemento e validação da prévia — GPT worker → (GPT worker) Escolha explícita, seletor limitado a 200 caracteres e respostas da prévia validadas. Brave confirmou rejeição de seletor, retângulo e clique inválidos e renderização literal do texto.
+- [x] R5-1 — confiança na demo Flask — GPT worker → (GPT worker) Confirmar aprova a huella do projeto e tenta iniciar novamente. Confirmado no Brave com ponte simulada e na ponte real com um projeto Flask sem tarefas.
+- [x] R4-6 / S2 — bilhetes SSE e token em memória — GPT worker → (GPT worker) Os cinco canais SSE usam bilhetes. O token fica em memória e o valor antigo do localStorage é removido. URL verificada com ponte simulada.
+- [x] R4-7 — permissões de porta em Requisições — GPT worker → (GPT worker) Pedido de permissão no 403, repetição da requisição e lista com remoção por projeto. Fluxo de permissão verificado com ponte simulada.
+- [x] R4-10 — confirmações separadas na publicação — GPT worker → (GPT worker) Testes e possíveis segredos têm confirmações próprias. A varredura continua ativa para o resultado de um novo build.
+- [x] R4-4 — confirmação no SQLite e modo de leitura no MySQL — GPT worker → (GPT worker) Importação e migrações enviam confirmado após aceite e tratam o 428. O console MySQL abre em somente leitura e confirma consultas com permissão de escrita.
+
 ### Ideias do IDE — leva 4 (09/12/2026)
 - [x] Ponte: Git por trecho e por linha — Claude worker → (Claude worker) `POST /pc/git` ganhou `hunks` {archivo, preparado?} → {hunks:[{id, cabecera, lineas:[{tipo, texto, nuevo?, viejo?, sinFinDeLinea?}]}], preparado, huella, binario, nuevo}; `prepararParcial`/`despreparar` {archivo, hunks, lineas?:{idHunk:[índices]}, huella?} montam o patch só com o escolhido e aplicam com `git apply --cached --recount` (stdin; `despreparar` com `--reverse`); `descartarParcial` igual no working tree e só com `confirmado:true` (senão 428 `confirmar`). Mandar a `huella` que veio de `hunks`: se o arquivo mudou, 409 `cambiado`. Arquivo sem controle do Git também pode ser preparado por linha. Testado em /tmp (2 commits, trecho, linha, índice, sem `\n` no fim, ruta fora → 400).
 - [x] Ponte: conflitos — Claude worker → (Claude worker) `conflictos` → {archivos, enMerge, enRebase} (agora vale também em worktree); `versiones` {archivo} → {base, nuestra, suya, actual} (null quando a etapa não existe); `resolver` {archivo, texto?} grava o texto e faz `git add`; `abortarMerge` e o novo `abortarRebase` **exigem `confirmado:true`** (a tela atual chama `abortarMerge` sem isso: o Codex precisa mandar `confirmado:true` depois do confirm). Testado com merge e rebase com conflito em /tmp.
