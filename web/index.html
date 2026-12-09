@@ -13798,8 +13798,13 @@ json.dumps(_resultado)
 
       function confirmarMysqlIde(titulo, conexion, ejecutar, contexto = "") {
         const { base, host, local } = conexion;
-        const destino = t("Isto roda o SQL em {base} no servidor {host}", { base, host });
-        const remoto = local === false || (local !== true && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(host.toLowerCase()));
+        const servidor = typeof host === "string" ? host.trim() : "";
+        const destino = t("Isto roda o SQL em {base} no servidor {host}", {
+          base: typeof base === "string" && base.trim() ? base : t("base não informada"),
+          host: servidor || t("servidor não informado")
+        });
+        const remoto = local === false || (local !== true && !!servidor &&
+          !["localhost", "127.0.0.1", "::1", "[::1]"].includes(servidor.toLowerCase()));
         const aviso = [contexto, destino].filter(Boolean).join("\n");
         confirm(titulo, { aviso, destaque: remoto ? t("Atenção: este servidor MySQL é remoto.") : "" }, ejecutar);
       }
@@ -13854,10 +13859,13 @@ json.dumps(_resultado)
         }
         function confirmarImportacion(ruta, local = conexion?.local) {
           const titulo = t("Importar arquivo SQL?");
-          const contexto = t("Importar {arquivo} vai alterar o banco {banco}.", { arquivo: ruta, banco: mysql ? base : destino });
-          if (mysql) confirmarMysqlIde(titulo, { ...datos, local },
-            () => void ejecutar({ origen: ruta, confirmado: true }), contexto);
-          else confirm(titulo, contexto, () => void ejecutar({ origen: ruta }));
+          if (mysql) {
+            confirmarMysqlIde(titulo, { host: datos.host, base: datos.base, local },
+              () => void ejecutar({ origen: ruta, confirmado: true }), t("Importar {arquivo}", { arquivo: ruta }));
+          } else {
+            confirm(titulo, t("Importar {arquivo} vai alterar o banco {banco}.", { arquivo: ruta, banco: destino }),
+              () => void ejecutar({ origen: ruta }));
+          }
         }
         const dialogo = dialogoFaseIde(t("Importar .sql…"));
         const lista = textoFaseIde("div", "", "ide-fase-lista");
@@ -14196,11 +14204,10 @@ json.dumps(_resultado)
         }
         const datos = datosMysqlIde(conexion);
         if (!confirmado && necesitaConfirmarMysqlIde(sql)) {
-          confirm(t("Executar consulta destrutiva?"),
-            t("A consulta contém DROP, TRUNCATE, DELETE ou UPDATE sem WHERE. Os dados podem ser apagados ou alterados."),
+          confirmarMysqlIde(t("Executar consulta destrutiva?"), { host: datos.host, base: datos.base, local: conexion.local },
             () => {
               if (panel.isConnected && conexionMysqlIde === conexion && conexion.base === (datos.base || "")) ejecutarMysqlIde(sql, true);
-            });
+            }, t("A consulta contém DROP, TRUNCATE, DELETE ou UPDATE sem WHERE. Os dados podem ser apagados ou alterados."));
           return;
         }
         consultaActivaMysqlIde = panel;
@@ -14912,7 +14919,7 @@ json.dumps(_resultado)
             revertir: [t("Reverter a última migração?"), t("O script de reversão vai alterar o banco selecionado.")],
             seed: [t("Rodar seed.sql?"), t("O script vai alterar o banco selecionado.")]
           }[accion];
-          if (mysql) confirmarMysqlIde(titulo, { ...datos, local }, () => ejecutar(accion, true));
+          if (mysql) confirmarMysqlIde(titulo, { host: datos.host, base: datos.base, local }, () => ejecutar(accion, true));
           else confirm(titulo, aviso, () => ejecutar(accion));
         }
         const aplicar = botonFaseIde(t("Aplicar pendentes"), () => confirmarOperacion("aplicar"));
@@ -20517,12 +20524,12 @@ self.addEventListener("fetch", evento => {
 
       function confirm(title,text,fn) {
         $("#dialogTitle").textContent = title;
-        $("#dialogText").textContent = typeof text === "string" ? text : text.aviso;
+        $("#dialogText").textContent = typeof text === "string" ? text : text.aviso || "";
         const destacado = $("#dialogAvisoDestacado");
         destacado.textContent = typeof text === "string" ? "" : text.destaque || "";
         destacado.hidden = !destacado.textContent;
         const lista = $("#dialogTextoLista");
-        lista.textContent = typeof text === "string" ? "" : text.lista;
+        lista.textContent = typeof text === "string" ? "" : text.lista || "";
         lista.hidden = !lista.textContent;
         const d = $("#confirmDialog");
         d.showModal();

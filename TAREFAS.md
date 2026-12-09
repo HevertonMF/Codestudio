@@ -9,6 +9,9 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
+### Revisão Muse 4 — 09/12/2026
+- [ ] Bug R4-1 — diálogos do MySQL mostram undefined — GPT → (GPT worker) confirmações usam host e base da requisição MySQL, com mensagens para campos ausentes. Publicação, volta de versão, .venv e PWA conferidos. Exportação, sintaxe e diálogo com DOM simulado verificados. Revisão pelo Claude pendente.
+
 ### Revisão Muse 3 — 09/12/2026 — novidades pós-revisão 2 (commits 558c9a3 até o último); só publicar depois de fechar Segurança 1-10 e os itens "Ainda aberto" abaixo
 #### Ainda aberto — da revisão 2 e anteriores (verificação com o zip de 09/12: PASSA 26, FALHA parcial 3, NÃO APLICADO 4, NÃO PROCEDE 2)
 - [ ] Reabrir S2 — tirar o token da query string dos SSE (6 canais) e do `localStorage` na web (no programa já está só em memória) — Claude — scripts/puente_pc.mjs:470, web/index.html:14379,12999; revisão pelo GPT → depois (web e SSE; no programa já está em memória)
