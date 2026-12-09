@@ -25,6 +25,7 @@ import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de
 import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
 import { formatear } from "./formatear.mjs";   // «Formatar documento» de Python (black) y Java (google-java-format)
+import { atenderVideo } from "./video_local.mjs";   // grabar y editar vídeo (ffmpeg): /pc/video/*
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -523,7 +524,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { token });
     }
     if (await atenderPermisoInterno({ req, ruta, responder, leerCuerpo })) return;   // el gancho del agente Claude (con su secreto)
-    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida"].includes(ruta) ? url.searchParams.get("token") : null);
+    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida", "/pc/video/trabajo"].includes(ruta) ? url.searchParams.get("token") : null);
     if (!tokenValido(token)) return responder(401, { error: "token" });
 
     if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
@@ -592,6 +593,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, await accionGit(carpetaDe(c.proyecto), c));
     }
     if (await atenderVoz({ req, ruta, responder })) return;
+    if (await atenderVideo({ req, res, ruta, url, responder, carpetaDe, cabeceras })) return;
     if (await atenderCopias({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;
     if (req.method === "POST" && ruta === "/pc/sqlite") {
       const c = await leerCuerpo(req), r = await consultarSqlite(fs.realpathSync(carpetaDe(c.proyecto)), c);

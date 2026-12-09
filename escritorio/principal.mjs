@@ -1,6 +1,6 @@
 // Codestudio para Linux: una ventana propia con el sitio publicado y el ayudante del PC (vídeos, terminal, Git, IAs) incluido.
 // El sitio se carga desde internet (siempre la última versión); lo que necesita el PC corre aquí dentro.
-import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, webContents } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -75,6 +75,44 @@ ipcMain.handle("codestudio:capturar", async (evento, rect) => {
   return { tipo: "image/jpeg", datos: img.toJPEG(82).toString("base64") };
 });
 
+// ---- «Gravar tela»: la página pide las ventanas y pantallas del PC y elige una para su PRÓXIMO getDisplayMedia ----
+// Sin elección (o si caducó), getDisplayMedia sigue entregando el marco del propio sitio (el vídeo automático).
+// Audio del sistema solo donde Electron lo permite (Windows, «loopback»); el micrófono lo pide la página con getUserMedia.
+// Wayland: Chromium no puede listar ventanas; getSources abre el selector del sistema (portal de xdg-desktop-portal/PipeWire)
+// y devuelve solo lo que la persona eligió allí, o nada si cancela, si no hay portal o si el programa corre en XWayland
+// (allí solo se ven ventanas X11). Lista vacía → la página graba el marco del propio programa, como antes.
+const WAYLAND = process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY);
+let fuentesListadas = new Map();   // id → DesktopCapturerSource de la última lista (solo se puede elegir de ahí)
+let fuenteElegida = null;          // { fuente, contenidos, expira }
+const quien = marco => { try { return webContents.fromFrame(marco)?.id ?? null; } catch { return null; } };
+ipcMain.handle("codestudio:fuentesGrabacion", async evento => {
+  if (!delSitio(evento.senderFrame?.url)) return null;
+  let lista = [], error = null;
+  try {
+    // en Wayland el selector del sistema espera a la persona: se le da un minuto
+    lista = await Promise.race([
+      desktopCapturer.getSources({ types: ["window", "screen"], thumbnailSize: { width: 240, height: 135 }, fetchWindowIcons: false }),
+      new Promise((_, mal) => setTimeout(() => mal(new Error("tempo esgotado")), 60_000)),
+    ]);
+  } catch (e) { error = String(e?.message || e); }
+  const propia = ventana?.getMediaSourceId?.();   // la ventana del propio programa no se ofrece (se grabaría a sí misma en espejo)
+  lista = lista.filter(f => f.id !== propia);
+  fuentesListadas = new Map(lista.map(f => [f.id, f]));
+  return {
+    wayland: WAYLAND, audioSistema: process.platform === "win32", error,
+    fuentes: lista.map(f => ({ id: f.id, nombre: f.name, tipo: f.id.startsWith("screen:") ? "pantalla" : "ventana",
+      miniatura: f.thumbnail && !f.thumbnail.isEmpty() ? f.thumbnail.toPNG().toString("base64") : null })),
+  };
+});
+ipcMain.handle("codestudio:elegirFuente", (evento, id) => {
+  if (!delSitio(evento.senderFrame?.url)) return false;
+  if (id === null || id === undefined || id === "") { fuenteElegida = null; return true; }   // volver al marco del programa
+  const fuente = fuentesListadas.get(String(id));
+  if (!fuente) return false;
+  fuenteElegida = { fuente, contenidos: evento.sender.id, expira: Date.now() + 2 * 60_000 };
+  return true;
+});
+
 // ---- abrir una carpeta desde el terminal («codestudio .», como «code .») ----
 // La persona la eligió en su propio PC, así que se vincula a la puente directamente (mismo id que /pc/vincular)
 let carpetaPendiente = null;
@@ -120,8 +158,16 @@ app.whenReady().then(async () => {
   s.setPermissionCheckHandler((wc, permiso, origen) => permitidos.has(permiso) && delSitio(origen || wc?.getURL()));
   // el vídeo automático graba la propia página (getDisplayMedia), sin preguntar qué pantalla:
   // se captura el marco del sitio directamente, así funciona igual en Wayland, X11 o sin pantalla
+  // con «Gravar tela», el próximo getDisplayMedia de esa misma página recibe la fuente elegida (una sola vez)
   s.setDisplayMediaRequestHandler((peticion, responder) => {
     if (!peticion.frame || !delSitio(peticion.frame.url || peticion.securityOrigin)) return responder({});
+    const elegida = fuenteElegida;
+    if (elegida && elegida.expira > Date.now() && elegida.contenidos === quien(peticion.frame)) {
+      fuenteElegida = null;
+      const r = { video: elegida.fuente };
+      if (peticion.audioRequested && process.platform === "win32") r.audio = "loopback";
+      return responder(r);
+    }
     responder({ video: peticion.frame });
   });
   // sin internet: copia de lo público del sitio; el service worker de la web no se usa en el programa

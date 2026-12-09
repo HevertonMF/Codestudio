@@ -86,6 +86,7 @@ export async function requisitosPc() {
     programa("pip", "pip", "python3", ["-I", "-m", "pip", "--version"], "sudo apt install python3-pip"),
     programa("mysql", "Cliente MySQL", "mysql", ["--version"], "sudo apt install mysql-client"),
     programa("sqlite3", "SQLite (sqlite3)", "sqlite3", ["--version"], "sudo apt install sqlite3"),
+    programa("ffmpeg", "ffmpeg e ffprobe (vídeo)", "ffmpeg", ["-hide_banner", "-version"], "sudo apt install ffmpeg"),
     java(),
     programa("javac", "Compilador Java (javac)", "javac", ["-version"], "sudo apt install openjdk-21-jdk"),
     programa("node", "Node.js", "node", ["--version"], "sudo apt install nodejs (ou a versão LTS pelo nvm: nvm install --lts)"),
