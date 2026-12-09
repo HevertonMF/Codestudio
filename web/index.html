@@ -2360,6 +2360,15 @@
       --texto-pequeno: 12px; --texto-base: 14px; --texto-medio: 16px;
       --texto-grande: 20px; --texto-titulo: 28px;
     }
+    .ide-herramienta-pc { font-size:var(--texto-base); border-radius:var(--radio-panel); }
+    .ide-herramienta-pc .ide-fase-cabecera h3 { font-size:var(--texto-grande); }
+    .ide-herramienta-acciones { display:flex; flex-wrap:wrap; gap:var(--espacio-2); align-items:start; border:0; padding:0; margin:0; min-width:0; }
+    .ide-herramienta-acciones > :is(form, ul, .ide-fase-formulario) { flex:0 1 100%; min-width:0; }
+    .ide-herramienta-lista { list-style:none; margin:var(--espacio-2) 0; padding:0; }
+    .ide-herramienta-lista > li { padding:var(--espacio-2) 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+    .ide-herramienta-fila { display:flex; flex-wrap:wrap; align-items:center; gap:var(--espacio-2); }
+    .ide-herramienta-fila > code { flex:1 1 14em; min-width:0; overflow-wrap:anywhere; }
+    .ide-herramienta-pc pre { white-space:pre-wrap; overflow-wrap:anywhere; }
     .ide-diseno { width:min(950px, calc(100vw - var(--espacio-5))); font-size:var(--texto-base); border-radius:var(--radio-panel); }
     .ide-diseno .ide-fase-cabecera h3 { font-size:var(--texto-grande); }
     .ide-diseno { padding:var(--espacio-4); }
@@ -5066,7 +5075,10 @@ json.dumps(_resultado)
       }
 
       function cambiarVista(vista) {
-        if (vista !== "editor") cancelarReaperturaPcIde();
+        if (vista !== "editor") {
+          cancelarReaperturaPcIde();
+          if (window.codestudioNativo) detenerTiempoProyectoIde();
+        }
         if (ide && $("#ide") && !$("#" + vista)?.contains($("#ide"))) {
           if (profesorIde) cerrarProfesorIde();
           guardarSesionIde();
@@ -5281,6 +5293,7 @@ json.dumps(_resultado)
           for (const proyecto of comoLista(proyectos).slice().sort((a, b) => actividad(b) - actividad(a))) {
             const tarjeta = textoFaseIde("article", "", "card inicio-oficina-proyecto");
             tarjeta.append(textoFaseIde("strong", proyecto.nombre));
+            if (proyecto.existe) tarjeta.append(textoFaseIde("p", resumenTiempoProyectoIde(proyecto.id), "muted"));
             if (!proyecto.existe) {
               tarjeta.dataset.ausente = "";
               tarjeta.append(textoFaseIde("p", t("Pasta não encontrada")));
@@ -5305,7 +5318,8 @@ json.dumps(_resultado)
                 else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, false, null, despues);
               };
               acciones.append(botonFaseIde(t("Abrir no editor"), () => abrir()),
-                botonFaseIde(t("Notas"), () => abrir(abrirNotasProyectoIde)));
+                botonFaseIde(t("Notas"), () => abrir(abrirNotasProyectoIde)),
+                botonFaseIde(t("Relatório da semana…"), () => abrir(abrirInformeSemanaIde)));
               tarjeta.append(acciones);
             }
             lista.append(tarjeta);
@@ -9934,6 +9948,7 @@ json.dumps(_resultado)
             } catch (error) { fallar(error); }
           };
           sesion.reloj = setTimeout(() => fallar(new Error(t("O depurador Python não ficou pronto a tempo."))), 60000);
+          if (herramientasProyectoPcIde(est) && perfil?.ruta === ruta && perfil.sinVenv) configuracion.python = ["python3"];
           configuracion.env = { ...configuracion.env, ...entornoArchivo, ...entornoPerfil };
           void pedirDapIde(sesion, "launch", configuracion, 60000).catch(fallar);
         } catch (error) { fallar(error); }
@@ -10886,6 +10901,11 @@ json.dumps(_resultado)
         };
         return [
           [t("Bancos de dados"), "", abrirMysqlIde, () => true],
+          [t("Ambiente Python (.venv)…"), "", abrirVenvIde, () => true],
+          [t("Migrações…"), "", () => elegirBanco(abrirMigracionesIde), () => true],
+          [t("Coleção de testes de rotas"), "", abrirColeccionHttpIde, () => true],
+          [t("Tornar PWA…"), "", abrirPwaIde, () => true],
+          [t("Relatório da semana…"), "", abrirInformeSemanaIde, () => true],
           [t("Exportar .sql…"), "", () => elegirBanco(() => gestionarSqlIde("exportar")), () => true],
           [t("Importar .sql…"), "", () => elegirBanco(() => gestionarSqlIde("importar")), () => true],
           [t("Copiar estrutura para o Ida e volta"), "", () => elegirBanco(() => copiarEstructuraBancoIde()), () => true],
@@ -11228,7 +11248,8 @@ json.dumps(_resultado)
             [["", t("Selecione um arquivo")], ...archivos.map(archivo => [archivo.ruta, archivo.ruta])], true],
             ["argumentos", t("Argumentos (um por linha)"), "textarea"], ["entrada", t("Respostas para input() (uma por linha)"), "textarea"],
             ["variables", t("Variáveis de ambiente"), "textarea"],
-            ["cargarEnv", t("Carregar o .env da pasta do arquivo"), "checkbox"]],
+            ["cargarEnv", t("Carregar o .env da pasta do arquivo"), "checkbox"],
+            ...(herramientasProyectoPcIde(ide) ? [["sinVenv", t("Usar o Python do sistema neste perfil"), "checkbox"]] : [])],
           nota: t("Não coloque senhas aqui se for compartilhar o projeto; prefira o .env (que fica fora do Git e nunca é publicado)."),
           alGuardar: (anterior, actual) => {
             const activa = clave + ":activo";
@@ -12673,7 +12694,8 @@ json.dumps(_resultado)
         const abiertas = new Set([...caja.querySelectorAll("details[open]")].map(d => d.peticionIde));
         const desplazamiento = caja.scrollTop;
         caja.replaceChildren(botonFaseIde(t("Nova requisição"), abrirClienteHttpIde));
-        if (herramientasProyectoPcIde(est)) caja.append(botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")));
+        if (herramientasProyectoPcIde(est)) caja.append(botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
+          botonFaseIde(t("Coleção de testes de rotas"), abrirColeccionHttpIde));
         const registro = est.requisicionesIde || [];
         if (!registro.length) caja.append(textoFaseIde("div", t("Nenhuma requisição registrada."), "muted"));
         for (const r of registro) {
@@ -12791,7 +12813,7 @@ json.dumps(_resultado)
         ruta.focus();
       }
 
-      function abrirClienteHttpPcIde() {
+      function abrirClienteHttpPcIde(alGuardarColeccion = null) {
         const est = ide;
         if (!herramientasProyectoPcIde(est)) return;
         const clave = "codestudioClienteHttpPc:" + est.ej.pc.id;
@@ -12837,7 +12859,14 @@ json.dumps(_resultado)
         const enviar = textoFaseIde("button", t("Enviar"), "btn small primary");
         enviar.type = "submit";
         const acciones = textoFaseIde("div", "", "ide-puente-fila");
-        acciones.append(enviar, formatear);
+        acciones.append(enviar, formatear, botonFaseIde(t("Salvar na coleção"), () => {
+          if (!formulario.reportValidity()) return;
+          const entrada = capturarPeticion();
+          if (entrada) editarColeccionHttpIde(est, {}, entrada, () => {
+            aviso.textContent = t("Requisição salva na coleção.");
+            alGuardarColeccion?.();
+          });
+        }));
         formulario.append(acciones, aviso);
         formulario.onsubmit = enviarPeticion;
         dialogo.append(formulario, respuesta, historial);
@@ -12895,9 +12924,7 @@ json.dumps(_resultado)
           }
         }
 
-        async function enviarPeticion(evento) {
-          evento.preventDefault();
-          if (enviar.disabled || ide !== est) return;
+        function capturarPeticion() {
           let url;
           try {
             const origen = new URL(base.value.trim());
@@ -12916,8 +12943,15 @@ json.dumps(_resultado)
             aviso.textContent = t("Confira os nomes dos cabeçalhos.");
             return;
           }
-          const entrada = { metodo: metodo.value, url: url.href, base: base.value.trim(), ruta: ruta.value.trim(),
+          return { metodo: metodo.value, url: url.href, base: base.value.trim(), ruta: ruta.value.trim(),
             cabeceras: pares, cuerpo: cuerpo.value.slice(0, 20000) };
+        }
+
+        async function enviarPeticion(evento) {
+          evento.preventDefault();
+          if (enviar.disabled || ide !== est) return;
+          const entrada = capturarPeticion();
+          if (!entrada) return;
           enviar.disabled = true;
           aviso.textContent = t("Enviando…");
           respuesta.replaceChildren();
@@ -13755,6 +13789,7 @@ json.dumps(_resultado)
 
       function accionesBancoIde(destino, estado) {
         return [
+          botonFaseIde(t("Migrações…"), () => abrirMigracionesIde(destino)),
           botonFaseIde(t("Exportar .sql…"), () => gestionarSqlIde("exportar", destino, estado)),
           botonFaseIde(t("Importar .sql…"), () => gestionarSqlIde("importar", destino, estado)),
           botonFaseIde(t("Copiar estrutura para o Ida e volta"), () => copiarEstructuraBancoIde(destino, estado))
@@ -14252,7 +14287,8 @@ json.dumps(_resultado)
           throw Object.assign(new Error(codigo), {
             estado: respuesta.status,
             detalle: typeof resultado.detalle === "string" ? resultado.detalle : "",
-            achados: resultado.achados
+            achados: resultado.achados,
+            id: typeof resultado.id === "string" ? resultado.id : ""
           });
         } catch (error) {
           if (control.signal.aborted) throw new Error("timeout");
@@ -14718,6 +14754,657 @@ json.dumps(_resultado)
         }
       }
 
+      // --- Herramientas de proyectos del programa ---
+      function mensajeHerramientaPcIde(error) {
+        if (error.estado === 404) return t("Atualize o programa");
+        const mensaje = error.detalle || (error.message === "sin_down" ? t("A última migração não tem arquivo de reversão.")
+          : error.estado || ["token", "conexion", "timeout", "edicion"].includes(error.message) ? mensajePuenteIde(error) : error.message);
+        return [error.id, mensaje].filter(Boolean).join(" · ");
+      }
+
+      function estadoHerramientaPcIde() {
+        const estado = textoFaseIde("p", "", "muted");
+        estado.setAttribute("role", "status");
+        return estado;
+      }
+
+      function abrirHerramientaPcIde(titulo, id) {
+        const dialogo = dialogoFaseIde(titulo, "ide-herramienta-pc", id);
+        const acciones = document.createElement("fieldset");
+        acciones.className = "ide-herramienta-acciones";
+        const estado = estadoHerramientaPcIde();
+        const salida = textoFaseIde("pre", "", "ide-fase-texto");
+        salida.hidden = true;
+        dialogo.append(acciones, estado, salida);
+        dialogo.showModal();
+        return { dialogo, acciones, estado, salida };
+      }
+
+      async function operarHerramientaPcIde(est, vista, operacion) {
+        if (!espacioPcVisible(est) || !vista.dialogo.open || vista.acciones.disabled) return false;
+        vista.acciones.disabled = true;
+        vista.estado.textContent = t("Trabalhando…");
+        try {
+          return (await operacion()) ?? true;
+        } catch (error) {
+          vista.estado.textContent = mensajeHerramientaPcIde(error);
+          return false;
+        } finally {
+          vista.acciones.disabled = false;
+        }
+      }
+
+      function consultarVenvIde(est, accion = "estado") {
+        return solicitarPuenteIde("/venv", { datos: { proyecto: est.ej.pc.id, accion },
+          espera: accion === "instalar" ? 610000 : accion === "crear" ? 190000 : 75000 });
+      }
+
+      function abrirVenvIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const vista = abrirHerramientaPcIde(t("Ambiente Python (.venv)…"), "ideVenv");
+        const ejecutar = accion => operarHerramientaPcIde(est, vista, async () => {
+          const resultado = await consultarVenvIde(est, accion);
+          const datos = accion === "estado" ? resultado : await consultarVenvIde(est);
+          if (accion !== "estado" && resultado.ok === false && !resultado.salida)
+            resultado.salida = t("Não foi possível concluir a operação no PC.");
+          vista.estado.textContent = datos.existe || datos.pythonVenv
+            ? t("Ambiente virtual disponível.") : t("Este projeto ainda não tem .venv.");
+          crear.disabled = !!(datos.existe || datos.pythonVenv);
+          instalar.disabled = !crear.disabled || datos.requirements === false;
+          vista.salida.textContent = [resultado.salida, datos.python ? "Python " + datos.python : "",
+            ...comoLista(datos.paquetes).map(p => p.nombre + " " + p.version)]
+            .filter(Boolean).join("\n");
+          vista.salida.hidden = !vista.salida.textContent;
+        });
+        const crear = botonFaseIde(t("Criar .venv"), () => ejecutar("crear"));
+        const instalar = botonFaseIde(t("Instalar requirements.txt"), () => ejecutar("instalar"));
+        crear.disabled = instalar.disabled = true;
+        vista.acciones.append(crear, instalar);
+        void ejecutar("estado");
+      }
+
+      function abrirMigracionesIde(destino = destinoBancoIde()) {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est) || !destino) return;
+        const mysql = destino === "mysql", conexion = conexionMysqlIde;
+        if (mysql && !conexion?.base) return estadoIde(t("Conecte-se ao MySQL e selecione um banco."));
+        const datos = { proyecto: est.ej.pc.id, motor: mysql ? "mysql" : "sqlite",
+          ...(mysql ? datosMysqlIde(conexion) : { ruta: destino }) };
+        const vista = abrirHerramientaPcIde(t("Migrações…"), "ideMigraciones");
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        vista.acciones.before(textoFaseIde("p", mysql ? conexion.base : destino), lista);
+        const consultar = accion => solicitarPuenteIde("/migraciones", { datos: { ...datos, accion }, espera: 60000 });
+        function pintar(respuesta) {
+          const migraciones = comoLista(respuesta.migraciones);
+          lista.replaceChildren(...migraciones.map(m => {
+            const aplicada = m.aplicada === true;
+            return textoFaseIde("li", (aplicada ? "✓ " : "") + m.id + " · " +
+              (aplicada ? t("Aplicada") : t("Pendente")), aplicada ? "ide-estado-ok" : "");
+          }));
+          aplicar.disabled = !migraciones.some(m => !m.aplicada);
+          revertir.disabled = !migraciones.some(m => m.aplicada);
+          semilla.disabled = respuesta.seed === false || respuesta.haySeed === false;
+          nueva.disabled = false;
+        }
+        const ejecutar = accion => operarHerramientaPcIde(est, vista, async () => {
+          let resultado;
+          try {
+            resultado = await consultar(accion);
+          } catch (error) {
+            if (error.estado === 422) {
+              try { pintar(await consultar("estado")); } catch (_) {}
+            }
+            throw error;
+          }
+          pintar(accion === "estado" ? resultado : await consultar("estado"));
+          vista.estado.textContent = lista.childElementCount ? "" : t("Nenhuma migração encontrada.");
+          vista.salida.textContent = resultado.salida || "";
+          vista.salida.hidden = !vista.salida.textContent;
+        });
+        const aplicar = botonFaseIde(t("Aplicar pendentes"), () => ejecutar("aplicar"));
+        const revertir = botonFaseIde(t("Reverter a última"), () => confirm(t("Reverter a última migração?"),
+          t("O script de reversão vai alterar o banco selecionado."), () => ejecutar("revertir")));
+        const semilla = botonFaseIde(t("Rodar seed.sql"), () => confirm(t("Rodar seed.sql?"),
+          t("O script vai alterar o banco selecionado."), () => ejecutar("seed")));
+        const nueva = botonFaseIde(t("Nova migração…"), () => {
+          const dialogo = dialogoFaseIde(t("Nova migração…"), "ide-herramienta-pc", "ideNuevaMigracion");
+          const formulario = textoFaseIde("form", "", "ide-fase-formulario");
+          const nombre = campoFaseIde(formulario, t("Nome"), "input", "");
+          nombre.required = true;
+          nombre.maxLength = 80;
+          const crear = textoFaseIde("button", t("Criar arquivos"), "btn small primary");
+          formulario.append(crear);
+          formulario.onsubmit = evento => {
+            evento.preventDefault();
+            const corto = nombre.value.trim().normalize("NFD").replace(/\p{M}/gu, "")
+              .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+            if (!corto) { nombre.setCustomValidity(t("Informe um nome.")); nombre.reportValidity(); return; }
+            dialogo.close();
+            void operarHerramientaPcIde(est, vista, async () => {
+              let rutas;
+              await encolarDiscoPcIde(est, async () => {
+                const { archivos } = await arbolPcIde(est.ej.pc.id);
+                const mayor = comoLista(archivos).reduce((maximo, a) => Math.max(maximo,
+                  Number(/^migraciones\/(\d+)_.*\.(?:up|down)\.sql$/.exec(a.ruta)?.[1]) || 0), 0);
+                if (mayor >= 999) throw new Error(t("O projeto atingiu o limite de 999 migrações."));
+                const prefijo = "migraciones/" + String(mayor + 1).padStart(3, "0") + "_" + corto;
+                rutas = [prefijo + ".up.sql", prefijo + ".down.sql"];
+                try {
+                  for (const ruta of rutas) await discoPcIde(est, "crear", { ruta });
+                } finally { await actualizarArbolPcIde(est); }
+              }, true);
+              if (!espacioPcVisible(est)) return;
+              est.cerradas.delete("migraciones");
+              rutas.forEach(ruta => abrirArchivoIde(ruta, false));
+              vista.dialogo.close();
+            });
+          };
+          nombre.oninput = () => nombre.setCustomValidity("");
+          dialogo.append(formulario);
+          dialogo.showModal();
+        });
+        for (const boton of [aplicar, revertir, semilla, nueva]) boton.disabled = true;
+        vista.acciones.append(aplicar, revertir, semilla, nueva);
+        void ejecutar("estado");
+      }
+
+      const RUTA_COLECCION_IDE = ".codestudio/rotas.json";
+
+      async function leerOpcionalPcIde(est, ruta) {
+        try {
+          return await discoPcIde(est, "leer", { ruta });
+        } catch (error) {
+          if (error.estado === 404 && error.message === "no_existe") return null;
+          throw error;
+        }
+      }
+
+      async function leerColeccionHttpIde(est) {
+        const lectura = await leerOpcionalPcIde(est, RUTA_COLECCION_IDE);
+        const rutas = lectura ? JSON.parse(lectura.texto) : [];
+        if (!Array.isArray(rutas)) throw new Error(t("A coleção precisa ser uma lista JSON."));
+        return { rutas, mtime: lectura?.mtime };
+      }
+
+      function cambiarColeccionHttpIde(est, actualizar) {
+        return encolarDiscoPcIde(est, async () => {
+          const { rutas, mtime } = await leerColeccionHttpIde(est);
+          await escribirDisenoIde(est, RUTA_COLECCION_IDE, { texto: JSON.stringify(actualizar(rutas), null, 2) + "\n" }, mtime);
+        }, true);
+      }
+
+      function editarColeccionHttpIde(est, entrada, capturar = null, alGuardar = null) {
+        const dialogo = dialogoFaseIde(t(entrada.id ? "Editar teste de rota" : "Salvar na coleção"),
+          "ide-herramienta-pc", "ideEditarColeccion");
+        const form = textoFaseIde("form", "", "ide-fase-formulario");
+        const solicitud = capturar || entrada;
+        const metodo = campoFaseIde(form, t("Método"), "select", solicitud.metodo,
+          ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map(m => [m, m]));
+        const url = campoFaseIde(form, t("Endereço"), "input", solicitud.url);
+        const cuerpo = campoFaseIde(form, t("Corpo"), "textarea", solicitud.cuerpo);
+        const esperado = campoFaseIde(form, t("Status esperado"), "input", entrada.esperado ?? 200);
+        esperado.type = "number";
+        esperado.min = "100";
+        esperado.max = "599";
+        esperado.required = url.required = true;
+        const contiene = campoFaseIde(form, t("A resposta deve conter (opcional)"), "input", entrada.contiene || "");
+        const cabeceras = campoFaseIde(form, t("Cabeçalhos da requisição"), "textarea",
+          comoLista(solicitud.cabeceras).map(([nombre, valor]) => nombre + ": " + valor).join("\n"));
+        cuerpo.maxLength = 20000;
+        if (capturar) metodo.disabled = url.readOnly = cuerpo.readOnly = cabeceras.readOnly = true;
+        const estado = estadoHerramientaPcIde();
+        const guardar = textoFaseIde("button", t("Salvar"), "btn small primary");
+        form.append(guardar, estado);
+        form.onsubmit = async evento => {
+          evento.preventDefault();
+          if (guardar.disabled || !espacioPcVisible(est)) return;
+          const datos = { id: solicitud.id, metodo: metodo.value, url: url.value, cabeceras: comoLista(solicitud.cabeceras),
+            cuerpo: cuerpo.value, esperado: esperado.valueAsNumber, contiene: contiene.value };
+          try { datos.url = urlColeccionHttpIde(datos.url).href; }
+          catch (error) { estado.textContent = error.message; return; }
+          if (!capturar) datos.cabeceras = cabeceras.value.split(/\r?\n/).filter(linea => linea.trim())
+            .map(linea => /^([^:]+):[ \t]*(.*)$/.exec(linea)?.slice(1) || [""]);
+          if (datos.cabeceras.length > 40 || datos.cabeceras.some(([nombre, valor]) => valor?.length > 4000 || !/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(nombre))) {
+            estado.textContent = t("Confira os nomes dos cabeçalhos.");
+            return;
+          }
+          if (datos.cabeceras.some(([nombre]) => /^(authorization|cookie|proxy-authorization|x-api-key|x-codestudio-token)$/i.test(nombre))) {
+            estado.textContent = t("Remova os cabeçalhos de credenciais antes de salvar a requisição.");
+            return;
+          }
+          guardar.disabled = true;
+          datos.id ||= crypto.randomUUID();
+          try {
+            await cambiarColeccionHttpIde(est, rutas => entrada.id
+              ? rutas.map(r => r?.id === entrada.id ? datos : r) : [...rutas, datos]);
+            if (dialogo.open) dialogo.close();
+            alGuardar?.();
+          } catch (error) {
+            estado.textContent = mensajeHerramientaPcIde(error);
+          } finally { guardar.disabled = false; }
+        };
+        dialogo.append(form);
+        dialogo.showModal();
+        esperado.focus();
+      }
+
+      function urlColeccionHttpIde(direccion) {
+        try {
+          const url = new URL(direccion);
+          if (/^https?:$/.test(url.protocol) && ["localhost", "127.0.0.1"].includes(url.hostname)
+              && !url.username && !url.password) return url;
+        } catch (_) {}
+        throw new Error(t("Use um endereço HTTP ou HTTPS de localhost ou 127.0.0.1."));
+      }
+
+      function abrirColeccionHttpIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const vista = abrirHerramientaPcIde(t("Coleção de testes de rotas"), "ideColeccionHttp");
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const resultados = new Map();
+        const nuevo = botonFaseIde(t("Nova requisição"), () => abrirClienteHttpPcIde(cargar));
+        const rodar = botonFaseIde(t("Rodar todas"), () => operarHerramientaPcIde(est, vista, async () => {
+          const { rutas } = await leerColeccionHttpIde(est);
+          resultados.clear();
+          pintar(rutas);
+          for (const entrada of rutas.filter(r => r?.id)) {
+            if (!vista.dialogo.open || !espacioPcVisible(est)) return;
+            let resultado;
+            try {
+              const { metodo, url, cabeceras, cuerpo } = entrada;
+              const respuesta = await solicitarPuenteIde("/http", { datos: {
+                proyecto: est.ej.pc.id, metodo, url: urlColeccionHttpIde(url).href, cabeceras, cuerpo
+              }, espera: 35000 });
+              const ok = respuesta.estado === entrada.esperado &&
+                (!entrada.contiene || (typeof respuesta.texto === "string" && respuesta.texto.includes(entrada.contiene)));
+              resultado = { ok, texto: [respuesta.estado || respuesta.mensaje || t("Sem resposta"),
+                Number.isFinite(respuesta.ms) ? respuesta.ms + " ms" : ""].filter(Boolean).join(" · ") };
+            } catch (error) { resultado = { ok: false, texto: mensajeHerramientaPcIde(error) }; }
+            resultados.set(entrada.id, resultado);
+            pintar(rutas);
+          }
+        }));
+        rodar.disabled = true;
+        vista.acciones.append(nuevo, rodar, lista);
+        lista.setAttribute("aria-live", "polite");
+        async function cargar() {
+          await operarHerramientaPcIde(est, vista, async () => pintar((await leerColeccionHttpIde(est)).rutas));
+        }
+        function pintar(rutas) {
+          lista.replaceChildren();
+          for (const entrada of rutas.filter(r => r?.id)) {
+            const fila = textoFaseIde("li", "", "ide-herramienta-fila");
+            const resultado = resultados.get(entrada.id);
+            fila.append(textoFaseIde("code", entrada.metodo + " " + entrada.url));
+            if (resultado) fila.append(textoFaseIde("strong", (resultado.ok ? "✓ " : "✗ ") + resultado.texto,
+              resultado.ok ? "ide-estado-ok" : "ide-estado-fallo"));
+            fila.append(botonFaseIde(t("Editar"), () => editarColeccionHttpIde(est, entrada, null, () => {
+              resultados.delete(entrada.id);
+              void cargar();
+            })), botonFaseIde(t("Apagar"), () => confirm(t("Apagar teste de rota?"), entrada.metodo + " " + entrada.url,
+              () => operarHerramientaPcIde(est, vista, async () => {
+                await cambiarColeccionHttpIde(est, actuales => actuales.filter(r => r?.id !== entrada.id));
+                resultados.delete(entrada.id);
+                pintar((await leerColeccionHttpIde(est)).rutas);
+              }))));
+            lista.append(fila);
+          }
+          rodar.disabled = !lista.childElementCount;
+          vista.estado.textContent = lista.childElementCount ? "" : t("Nenhum teste de rota salvo.");
+        }
+        void cargar();
+      }
+
+      function rutasIconosPwaIde(archivos) {
+        const existen = new Set(archivos.map(a => a.ruta));
+        return ["", "icones/"].map(carpeta => [192, 512].map(tamano => ({
+          src: carpeta + "icono-" + tamano + ".png", sizes: tamano + "x" + tamano, type: "image/png"
+        }))).find(iconos => iconos.every(icono => existen.has(icono.src))) || [];
+      }
+
+      function codigoServicioPwaIde(proyecto, archivos) {
+        const prefijo = "codestudio-pwa-" + proyecto + "-";
+        return `const PREFIJO = ${JSON.stringify(prefijo)};
+const CACHE = PREFIJO + ${JSON.stringify(Date.now().toString(36))};
+const ARCHIVOS = ${JSON.stringify(archivos, null, 2)};
+
+self.addEventListener("install", evento => {
+  evento.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", evento => {
+  evento.waitUntil(caches.keys().then(claves => Promise.all(claves
+    .filter(clave => clave.startsWith(PREFIJO) && clave !== CACHE)
+    .map(clave => caches.delete(clave)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", evento => {
+  const { request } = evento;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  evento.respondWith(caches.open(CACHE).then(async cache => {
+    const guardado = await cache.match(request);
+    if (guardado) return guardado;
+    try { return await fetch(request); }
+    catch (error) {
+      if (request.mode === "navigate") return (await cache.match("./index.html")) || Response.error();
+      throw error;
+    }
+  }));
+});
+`;
+      }
+
+      function abrirPwaIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const vista = abrirHerramientaPcIde(t("Tornar PWA…"), "idePwa");
+        const form = textoFaseIde("form", "", "ide-fase-formulario");
+        const nombre = campoFaseIde(form, t("Nome"), "input", est.ej.pc.nombre);
+        const corto = campoFaseIde(form, t("Nome curto"), "input", est.ej.pc.nombre.slice(0, 24));
+        nombre.required = corto.required = true;
+        corto.maxLength = 24;
+        const tema = campoFaseIde(form, t("Cor do tema"), "input", "");
+        const fondo = campoFaseIde(form, t("Cor de fundo"), "input", "");
+        tema.type = fondo.type = "color";
+        tema.value = "#182235";
+        fondo.value = "#ffffff";
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const generar = botonFaseIde(t("Gerar PWA"), () => void actualizar(true));
+        const iconos = botonFaseIde(t("Ícones do app…"), () => {
+          abrirIconosIde();
+          $("#ideIconos")?.addEventListener("close", () => void actualizar(false), { once: true });
+        });
+        vista.acciones.append(form, generar, iconos, botonFaseIde(t("Atualizar checklist"), () => void actualizar(false)));
+        vista.estado.after(lista, textoFaseIde("p", t("Para testar a prévia offline, rode o comando abaixo no terminal do projeto e abra http://127.0.0.1:8000 no navegador. Depois que o service worker ativar, marque Offline nas ferramentas do navegador e recarregue."), "muted"),
+          textoFaseIde("pre", "python3 -m http.server 8000 --bind 127.0.0.1", "ide-fase-texto"));
+        form.onsubmit = evento => { evento.preventDefault(); generar.click(); };
+        let inicializado = false;
+        const registrado = texto => /serviceWorker(?:\s*\?\.)?\s*\.?\s*register\s*\(/.test(texto);
+        const actualizar = guardar => operarHerramientaPcIde(est, vista, async () => {
+          const [{ archivos }, indice, manifiesto, servicio] = await Promise.all([
+            arbolPcIde(est.ej.pc.id), ...["index.html", "manifest.webmanifest", "sw.js"].map(ruta => leerOpcionalPcIde(est, ruta))
+          ]);
+          generar.disabled = typeof indice?.texto !== "string";
+          if (generar.disabled) { vista.estado.textContent = t("O projeto precisa de um index.html na raiz."); return; }
+          const iconos = rutasIconosPwaIde(archivos);
+          const documento = new DOMParser().parseFromString(indice.texto, "text/html");
+          let registro = registrado(indice.texto);
+          if (!registro) {
+            for (const script of documento.querySelectorAll("script[src]")) {
+              const origen = new URL(script.getAttribute("src"), "https://pwa.invalid/");
+              const ruta = decodeURIComponent(origen.pathname.slice(1));
+              if (origen.origin !== "https://pwa.invalid" || !archivos.some(a => a.ruta === ruta)) continue;
+              const lectura = await leerOpcionalPcIde(est, ruta);
+              if (registrado(lectura?.texto ?? "")) { registro = true; break; }
+            }
+          }
+          let anterior = {};
+          try {
+            const datos = JSON.parse(manifiesto?.texto);
+            if (datos && typeof datos === "object" && !Array.isArray(datos)) anterior = datos;
+          } catch (_) {}
+          if (!inicializado) {
+            inicializado = true;
+            if (typeof anterior.name === "string") nombre.value = anterior.name;
+            if (typeof anterior.short_name === "string") corto.value = anterior.short_name;
+            if (/^#[0-9a-f]{6}$/i.test(anterior.theme_color)) tema.value = anterior.theme_color;
+            if (/^#[0-9a-f]{6}$/i.test(anterior.background_color)) fondo.value = anterior.background_color;
+          }
+          lista.replaceChildren(...[
+            [!!manifiesto, t("Manifesto")], [iconos.length === 2, t("Ícones 192/512")],
+            [!!servicio, t("Service worker")], [registro, t("Registrado no index.html")]
+          ].map(([ok, rotulo]) => textoFaseIde("li", (ok ? "✓ " : "✗ ") + rotulo, ok ? "ide-estado-ok" : "muted")));
+          vista.estado.textContent = "";
+          if (!guardar || !form.reportValidity() || !nombre.value.trim() || !corto.value.trim()) return;
+          const salto = indice.texto.includes("\r\n") ? "\r\n" : "\n";
+          let html = indice.texto;
+          const enlace = '<link rel="manifest" href="./manifest.webmanifest">';
+          const manifiestoHtml = documento.querySelector('link[rel~="manifest" i]');
+          if (manifiestoHtml) {
+            html = html.replace(/<link\b[^>]*>/gi, etiqueta =>
+              new DOMParser().parseFromString(etiqueta, "text/html").querySelector('link[rel~="manifest" i]') ? enlace : etiqueta);
+          } else {
+            if (/<\/head\s*>/i.test(html)) html = html.replace(/<\/head\s*>/i, cierre => enlace + salto + cierre);
+            else html = html.replace(/^(?:\s*<!doctype[^>]*>)?/i, inicio => inicio + salto + enlace + salto);
+          }
+          if (!registro) {
+            const codigo = '<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.error);<\/script>';
+            html = /<\/body\s*>/i.test(html) ? html.replace(/<\/body\s*>/i, cierre => codigo + salto + cierre)
+              : html + salto + codigo + salto;
+          }
+          const recursos = archivos.map(a => a.ruta).filter(ruta =>
+            !/(^|\/)(\.|node_modules\/|venv\/)/.test(ruta) && ruta !== "sw.js" &&
+            /\.(html?|css|m?js|webmanifest|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|wasm|mp[34]|webm)$/i.test(ruta) &&
+            !/(^|\/)(?:package(?:-lock)?\.json|credentials[^/]*|secrets[^/]*)$/i.test(ruta));
+          const cache = [...new Set(["./", "./index.html", "./manifest.webmanifest",
+            ...recursos.map(ruta => "./" + ruta.split("/").map(encodeURIComponent).join("/"))])];
+          const datos = { ...anterior, name: nombre.value.trim(), short_name: corto.value.trim(),
+            start_url: ".", display: "standalone", theme_color: tema.value, background_color: fondo.value };
+          if (iconos.length) datos.icons = iconos;
+          const cambios = [
+            ["manifest.webmanifest", JSON.stringify(datos, null, 2) + "\n", manifiesto],
+            ["sw.js", codigoServicioPwaIde(est.ej.pc.id, cache), servicio],
+            ...(html === indice.texto ? [] : [["index.html", html, indice]])
+          ];
+          const grabar = () => operarHerramientaPcIde(est, vista, async () => {
+            await encolarDiscoPcIde(est, async () => {
+              for (const [ruta] of cambios) {
+                if (est.sucios.has(ruta)) throw new Error(t("Salve as alterações do arquivo e tente novamente."));
+              }
+              try {
+                for (const [ruta, texto, lectura] of cambios) await escribirDisenoIde(est, ruta, { texto }, lectura?.mtime);
+              } finally { await actualizarArbolPcIde(est); }
+            }, true);
+          }).then(ok => { if (ok) void actualizar(false); });
+          const sobrescritos = cambios.filter(([, , lectura]) => lectura).map(([ruta]) => ruta);
+          if (sobrescritos.length) confirm(t("Sobrescrever arquivos da PWA?"), sobrescritos.join("\n"), grabar);
+          else return grabar;
+        }).then(grabar => { if (typeof grabar === "function") void grabar(); });
+        void actualizar(false);
+      }
+
+      function variablesSitioIde(est, nombreSitio) {
+        const seccion = textoFaseIde("section", "", "ide-herramienta-pc");
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const acciones = document.createElement("fieldset");
+        acciones.className = "ide-herramienta-acciones";
+        const campos = textoFaseIde("div", "", "ide-fase-formulario");
+        const clave = campoFaseIde(campos, t("Nome"), "input", "");
+        const valor = campoFaseIde(campos, t("Valor"), "input", "");
+        clave.required = valor.required = true;
+        clave.maxLength = 64;
+        clave.pattern = "[A-Z_][A-Z0-9_]*";
+        valor.maxLength = 5000;
+        valor.type = "password";
+        valor.autocomplete = "new-password";
+        const estado = estadoHerramientaPcIde();
+        const dialogo = $("#ideDialogoPublicarSitio");
+        const sitio = textoFaseIde("code", nombreSitio);
+        const vista = { dialogo, acciones, estado };
+        async function consultar(accion, extras = {}) {
+          await operarHerramientaPcIde(est, vista, async () => {
+            const solicitar = (paso, datos) => solicitarPuenteIde("/publicar/variables", {
+              datos: { proyecto: est.ej.pc.id, accion: paso, ...datos }, espera: 130000
+            });
+            try {
+              if (accion !== "listar") await solicitar(accion, extras);
+              const datos = await solicitar("listar");
+              if (datos.proyecto) sitio.textContent = datos.proyecto;
+              lista.replaceChildren(...comoLista(datos.nombres).map(nombre => {
+                const fila = textoFaseIde("li", "", "ide-herramienta-fila");
+                fila.append(textoFaseIde("code", nombre), botonFaseIde(t("Apagar"), () =>
+                  confirm(t("Apagar variável do site?"), nombre, () => consultar("borrar", { nombre }))));
+                return fila;
+              }));
+              estado.textContent = lista.childElementCount ? "" : t("Nenhuma variável cadastrada.");
+            } catch (error) {
+              lista.replaceChildren();
+              estado.textContent = error.estado === 404 ? t("Atualize o programa") : t("Não foi possível gerenciar as variáveis do site.");
+            }
+          });
+        }
+        acciones.append(lista, campos, botonFaseIde(t("Adicionar"), () => {
+          if (!clave.reportValidity() || !valor.reportValidity()) return;
+          const datos = { nombre: clave.value, valor: valor.value };
+          valor.value = "";
+          void consultar("definir", datos);
+        }), botonFaseIde(t("Atualizar lista"), () => consultar("listar")));
+        seccion.append(textoFaseIde("h4", t("Variáveis do site (Cloudflare)")), sitio,
+          textoFaseIde("p", t("Só funções do Cloudflare Pages leem estas variáveis; um site só com HTML/JS não lê."), "muted"),
+          acciones, estado);
+        void consultar("listar");
+        return seccion;
+      }
+
+      function pintarVerificacionPublicacionIde(caja, revision) {
+        const pruebas = [revision.pruebas].filter(Boolean);
+        const hallazgos = comoLista(revision.secretos);
+        const excluidos = comoLista(revision.excluidos);
+        const fallo = prueba => prueba.ok !== true;
+        const elementos = (rotulo, entradas, formatear) => {
+          const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+          lista.append(...entradas.map(item => textoFaseIde("li", formatear(item))));
+          caja.append(textoFaseIde("strong", rotulo), lista);
+          if (!entradas.length) lista.append(textoFaseIde("li", t("Nenhum."), "muted"));
+        };
+        caja.replaceChildren();
+        elementos(t("Testes"), pruebas, prueba => (fallo(prueba) ? "✗ " : "✓ ") +
+          [prueba.nombre ?? prueba.tipo, prueba.resumen ?? prueba.salida].filter(Boolean).join(" · "));
+        elementos(t("Segredos encontrados"), hallazgos, item => typeof item === "string" ? item
+          : [item.archivo ?? item.arquivo, item.linea ?? item.linha, item.tipo].filter(Boolean).join(" · "));
+        elementos(t("Arquivos excluídos"), excluidos, item => item);
+        return !pruebas.length || pruebas.some(fallo) || hallazgos.length > 0;
+      }
+
+      let tramoTiempoProyectoIde = null;
+      const PAUSA_TIEMPO_PROYECTO_IDE = 5 * 60 * 1000;
+
+      function acumularTiempoProyectoIde(ahora = Date.now()) {
+        const tramo = tramoTiempoProyectoIde;
+        if (!tramo) return;
+        const fin = Math.min(ahora, tramo.actividad + PAUSA_TIEMPO_PROYECTO_IDE);
+        for (let desde = tramo.desde; desde < fin;) {
+          const siguiente = new Date(desde);
+          siguiente.setHours(24, 0, 0, 0);
+          const hasta = Math.min(fin, +siguiente);
+          const clave = claveTiempoProyectoIde(tramo.proyecto, new Date(desde));
+          try { localStorage.setItem(clave, String((Number(localStorage.getItem(clave)) || 0) + hasta - desde)); }
+          catch (_) {}
+          desde = hasta;
+        }
+        if (ahora >= tramo.actividad + PAUSA_TIEMPO_PROYECTO_IDE) tramoTiempoProyectoIde = null;
+        else tramo.desde = ahora;
+      }
+
+      function claveTiempoProyectoIde(proyecto, fecha) {
+        return "codestudioTiempo:" + proyecto + ":" + fechaLocalAdmin(fecha);
+      }
+
+      function detenerTiempoProyectoIde() {
+        acumularTiempoProyectoIde();
+        tramoTiempoProyectoIde = null;
+      }
+
+      function conectarTiempoProyectoIde() {
+        const detener = detenerTiempoProyectoIde;
+        const actividad = evento => {
+          if (!evento.isTrusted || document.hidden || !herramientasProyectoPcIde(ide) || !espacioPcVisible(ide)) return;
+          const ahora = Date.now(), proyecto = ide.ej.pc.id;
+          if (tramoTiempoProyectoIde?.proyecto !== proyecto) detener();
+          if (tramoTiempoProyectoIde && ahora - tramoTiempoProyectoIde.desde >= 10000) acumularTiempoProyectoIde(ahora);
+          if (tramoTiempoProyectoIde) tramoTiempoProyectoIde.actividad = ahora;
+          else tramoTiempoProyectoIde = { proyecto, desde: ahora, actividad: ahora };
+        };
+        for (const evento of ["keydown", "pointerdown", "pointermove", "wheel"]) {
+          document.addEventListener(evento, actividad, { capture: true, passive: true });
+        }
+        document.addEventListener("visibilitychange", detener);
+        addEventListener("pagehide", detener);
+        setInterval(() => {
+          if (!tramoTiempoProyectoIde) return;
+          if (document.hidden || !espacioPcVisible(ide) || tramoTiempoProyectoIde.proyecto !== ide.ej.pc.id) detener();
+          else acumularTiempoProyectoIde();
+        }, 10000);
+      }
+
+      function semanaTiempoProyectoIde(proyecto) {
+        acumularTiempoProyectoIde();
+        const hoy = new Date(), lunes = new Date(hoy);
+        lunes.setDate(hoy.getDate() - (hoy.getDay() + 6) % 7);
+        const leer = fecha => {
+          try { return Number(localStorage.getItem(claveTiempoProyectoIde(proyecto, fecha))) || 0; }
+          catch (_) { return 0; }
+        };
+        const dias = Array.from({ length: 7 }, (_, indice) => {
+          const fecha = new Date(lunes);
+          fecha.setDate(lunes.getDate() + indice);
+          return { fecha: fechaLocalAdmin(fecha), tiempo: leer(fecha) };
+        });
+        return { dias, hoy: leer(hoy), semana: dias.reduce((total, dia) => total + dia.tiempo, 0) };
+      }
+
+      function duracionProyectoIde(ms) {
+        const minutos = Math.floor(ms / 60000), horas = Math.floor(minutos / 60), resto = minutos % 60;
+        return [horas ? horas + " h" : "", resto || !horas ? resto + " min" : ""].filter(Boolean).join(" ");
+      }
+
+      function resumenTiempoProyectoIde(proyecto) {
+        const { hoy, semana } = semanaTiempoProyectoIde(proyecto);
+        return t("Hoje: {hoje} · Semana: {semana}", { hoje: duracionProyectoIde(hoy), semana: duracionProyectoIde(semana) });
+      }
+
+      function abrirInformeSemanaIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const vista = abrirHerramientaPcIde(t("Relatório da semana…"), "ideInformeSemana");
+        const proyecto = est.ej.pc.id;
+        const ruta = "notas/" + fechaLocalAdmin() + "-relatorio-semana.md";
+        const copia = copiaDisenoIde(t("Copiar"), () => vista.salida.textContent);
+        const guardar = botonFaseIde(t("Salvar em notas/"), () => operarHerramientaPcIde(est, vista, async () => {
+          const previa = await leerOpcionalPcIde(est, ruta);
+          const grabar = () => operarHerramientaPcIde(est, vista, async () => {
+            await encolarDiscoPcIde(est, async () => {
+              await escribirDisenoIde(est, ruta, { texto: vista.salida.textContent }, previa?.mtime);
+              await actualizarArbolPcIde(est);
+            }, true);
+            vista.estado.textContent = t("Relatório salvo em {arquivo}.", { arquivo: ruta });
+          });
+          if (previa) {
+            vista.estado.textContent = "";
+            confirm(t("Sobrescrever relatório?"), ruta, grabar);
+          } else {
+            await encolarDiscoPcIde(est, async () => {
+              await escribirDisenoIde(est, ruta, { texto: vista.salida.textContent });
+              await actualizarArbolPcIde(est);
+            }, true);
+            vista.estado.textContent = t("Relatório salvo em {arquivo}.", { arquivo: ruta });
+          }
+        }));
+        copia.disabled = guardar.disabled = true;
+        vista.acciones.append(copia, guardar);
+        void operarHerramientaPcIde(est, vista, async () => {
+          const semana = await solicitarPuenteIde("/escritorio/semana", { espera: 60000 });
+          const datos = comoLista(semana.proyectos).find(item => item.id === proyecto) || {};
+          const { dias } = semanaTiempoProyectoIde(proyecto);
+          const linea = texto => String(texto ?? "").replace(/[\r\n]+/g, " ").replace(/[\\<>&`*_\[\]#]/g, "\\$&");
+          const seccion = (titulo, items) => ["## " + titulo, "", ...(items.length ? items : ["- " + t("Nenhum.")]), ""];
+          const registro = (item, texto) => typeof item === "string" ? "- " + linea(item)
+            : "- " + [item.fecha, item.hash, texto].filter(Boolean).map(linea).join(" · ");
+          vista.salida.textContent = [
+            "# " + t("Relatório da semana") + " · " + linea(est.ej.pc.nombre), "",
+            resumenTiempoProyectoIde(proyecto), "",
+            t("Commits e tarefas dos últimos sete dias."), "",
+            ...seccion(t("Tempo no editor"), dias.map(dia => "- " + dia.fecha + " · " + duracionProyectoIde(dia.tiempo))),
+            ...seccion(t("Commits"), comoLista(datos.commits).map(item => registro(item, item?.mensaje))),
+            ...seccion(t("Tarefas concluídas"), comoLista(datos.tareasHechas).map(item => registro(item)))
+          ].join("\n");
+          vista.salida.hidden = copia.disabled = guardar.disabled = false;
+          vista.estado.textContent = "";
+        });
+      }
+
       async function abrirPublicarSitioIde() {
         const est = ide;
         if (!window.codestudioNativo || !est?.pc) return;
@@ -14869,16 +15556,47 @@ json.dumps(_resultado)
         }
         form.append(textoFaseIde("p", t("Isto publica o site na internet, na sua conta da Cloudflare.")), lanzar);
         form.onsubmit = evento => evento.preventDefault();
-        lanzar.onclick = () => {
-          if (!lanzar.disabled && form.reportValidity() && nombre.value.trim() && carpeta.value.trim()) {
-            void publicar("/publicar", {
-              nombre: nombre.value.trim(), carpeta: carpeta.value.trim(),
-              construir: info.construir && !sinConstruir.checked,
-              ...(sinConstruir.checked ? { sinConstruir: true } : {})
-            });
-          }
+        const verificacion = textoFaseIde("section", "", "ide-herramienta-pc");
+        verificacion.setAttribute("aria-live", "polite");
+        let revision = null;
+        const invalidar = () => {
+          revision = null;
+          verificacion.replaceChildren();
+          lanzar.textContent = t("Verificar antes de publicar");
         };
-        acciones.append(form);
+        invalidar();
+        form.addEventListener("input", invalidar);
+        lanzar.onclick = async () => {
+          if (acciones.disabled || !espacioPcVisible(est) || !form.reportValidity() ||
+              !nombre.value.trim() || !carpeta.value.trim()) return;
+          const datos = {
+            nombre: nombre.value.trim(), carpeta: carpeta.value.trim(),
+            construir: info.construir && !sinConstruir.checked,
+            ...(sinConstruir.checked ? { sinConstruir: true } : {})
+          };
+          const firma = JSON.stringify(datos);
+          if (revision?.firma === firma) {
+            const publicarVerificado = () => {
+              if (revision?.firma !== firma) return;
+              const ignorarSegredos = revision.secretos && !datos.construir;
+              invalidar();
+              void publicar("/publicar", { ...datos, ...(ignorarSegredos ? { ignorarSegredos: true } : {}) });
+            };
+            if (revision.bloqueo) confirm(t("Publicar mesmo assim?"),
+              t("A verificação encontrou falhas nos testes ou possíveis segredos. Confirma a publicação?"), publicarVerificado);
+            else publicarVerificado();
+            return;
+          }
+          await operarHerramientaPcIde(est, { dialogo, acciones, estado }, async () => {
+            const datosRevision = await solicitarPuenteIde("/publicar/verificar", { datos: { proyecto, ...datos }, espera: 150000 });
+            const bloqueo = pintarVerificacionPublicacionIde(verificacion, datosRevision);
+            revision = { firma, bloqueo, secretos: comoLista(datosRevision.secretos).length > 0 };
+            lanzar.textContent = bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
+            estado.textContent = t("Verificação concluída.");
+          });
+        };
+        acciones.append(form, verificacion);
+        acciones.append(variablesSitioIde(est, info.nombre));
       }
 
       function conectarCarpetasNativasIde() {
@@ -15112,6 +15830,7 @@ json.dumps(_resultado)
 
       function liberarEspacioPcIde(est) {
         if (!est?.pc) return;
+        if (tramoTiempoProyectoIde?.proyecto === est.ej.pc.id) detenerTiempoProyectoIde();
         clearTimeout(est.pc.relojMergeGit);
         clearTimeout(est.pc.relojBloquesMerge);
         if (sesionDepuracionIde?.est === est && sesionDepuracionIde.dap) detenerDepuracionIde(sesionDepuracionIde);
@@ -15584,6 +16303,17 @@ json.dumps(_resultado)
         const archivo = citarBashIde("./" + ruta);
         const ejecutores = { py: "python3", js: "node", sh: "bash", ...(window.codestudioNativo && est.pc ? { mjs: "node", cjs: "node" } : {}) };
         const extension = ext(ruta);
+        if (extension === "py" && herramientasProyectoPcIde(est) && !(perfil?.ruta === ruta && perfil.sinVenv)) {
+          try {
+            const { pythonVenv } = await consultarVenvIde(est);
+            if (pythonVenv === ".venv/bin/python") ejecutores.py = citarBashIde("./" + pythonVenv);
+          } catch (error) {
+            if (ide !== est) return;
+            estadoIde(mensajeHerramientaPcIde(error));
+            return;
+          }
+          if (ide !== est) return;
+        }
         let comando;
         if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
         else if (extension === "java") {
@@ -19689,6 +20419,7 @@ json.dumps(_resultado)
         boton.setAttribute("aria-label", etiqueta);
         try { localStorage.setItem("entrenamiento-tema", claro ? "light" : "dark"); } catch (_) {}
       }
+      if (window.codestudioNativo) conectarTiempoProyectoIde();
       $("#themeBtn").onclick=()=>cambiarTema(document.documentElement.dataset.theme!=="light");
       $("#langBtn").onclick=()=>cambiarIdioma(idiomaActual==="es"?"pt":"es");
       $("#cuentaBtn").onclick=()=>{ if (cuenta) cambiarVista("cuenta"); else abrirCuenta(); };
