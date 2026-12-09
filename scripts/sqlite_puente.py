@@ -6,7 +6,8 @@
 #   consulta {sql}               -> solo lectura (la conexión se abre en modo ro)
 #   exportar · importar {sql}   -> importar sin ATTACH/DETACH ni PRAGMA que cambien la base (salvo foreign_keys y afines)
 #   migrar {paso, migraciones:[{id, up, down}], seed} -> estado · aplicar · revertir · seed (tabla _migraciones; mismo
-#                                 autorizador que importar: sin ATTACH/DETACH; cada migración en su propia transacción)
+#                                 autorizador que importar: sin ATTACH/DETACH; cada migración en su propia transacción;
+#                                 el BEGIN/COMMIT del comienzo y del final del .sql se quita, y uno en el medio se rechaza)
 #   actualizar {tabla, rowid, columna, valor} · insertar {tabla, valores} · borrar {tabla, rowid}
 import datetime, json, pathlib, re, sqlite3, sys
 
@@ -104,20 +105,121 @@ def aplicadas(con):
     return {i: f for i, f in con.execute("SELECT id, fecha FROM _migraciones")}
 
 
+def sentencias(sql):
+    """parte el .sql en sentencias completas: los «;» dentro de textos, comentarios o del cuerpo de un TRIGGER no cortan"""
+    partes, inicio, i, n = [], 0, 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch in "'\"`[":
+            fin = "]" if ch == "[" else ch
+            i += 1
+            while i < n:
+                if sql[i] == fin:
+                    if fin != "]" and i + 1 < n and sql[i + 1] == fin:   # comilla doble dentro del texto
+                        i += 2
+                        continue
+                    break
+                i += 1
+        elif sql.startswith("--", i):
+            j = sql.find("\n", i)
+            i = n if j < 0 else j
+        elif sql.startswith("/*", i):
+            j = sql.find("*/", i + 2)
+            i = n if j < 0 else j + 1
+        elif ch == ";" and sqlite3.complete_statement(sql[inicio:i + 1]):
+            partes.append(sql[inicio:i + 1])
+            inicio = i + 1
+        i += 1
+    if sql[inicio:].strip():
+        partes.append(sql[inicio:])
+    return partes
+
+
+def sin_comentarios(sentencia):
+    """el comienzo de la sentencia sin espacios ni comentarios delante (para saber qué es)"""
+    t = sentencia
+    while True:
+        t = t.lstrip()
+        if t.startswith("--"):
+            j = t.find("\n")
+            t = "" if j < 0 else t[j:]
+        elif t.startswith("/*"):
+            j = t.find("*/")
+            t = "" if j < 0 else t[j + 2:]
+        else:
+            return t
+
+
+CONTROL = re.compile(r"(BEGIN|COMMIT|END|ROLLBACK)\b(?!\s+TO\b)", re.I)   # ROLLBACK TO <savepoint> no cierra la transacción
+
+
+def tipo_sentencia(sentencia):
+    t = sin_comentarios(sentencia)
+    if not t or t == ";":
+        return "vacia"
+    m = CONTROL.match(t)
+    if m:
+        return "abrir" if m.group(1).upper() == "BEGIN" else "rollback" if m.group(1).upper() == "ROLLBACK" else "cerrar"
+    return "pragma" if re.match(r"PRAGMA\b", t, re.I) else "otra"
+
+
+def quitar_control(sql):
+    """devuelve las sentencias del .sql para ejecutar una a una. Quita el BEGIN del comienzo (antes solo puede haber PRAGMA, como en el volcado del exportar) y el COMMIT/END del final;
+    BEGIN, COMMIT, END o ROLLBACK en cualquier otro sitio partirían la transacción de la migración: error claro y no se aplica nada"""
+    partes = sentencias(sql)
+    tipos = [tipo_sentencia(p) for p in partes]
+    reales = [i for i, t in enumerate(tipos) if t in ("otra", "pragma")]
+    primera_otra = next((i for i, t in enumerate(tipos) if t == "otra"), len(partes))
+    ultima_real = reales[-1] if reales else -1
+    quitar = set()
+    abrir = next((i for i, t in enumerate(tipos) if t == "abrir" and i < primera_otra), None)   # el primero, antes de todo
+    cerrar = next((i for i in range(len(tipos) - 1, ultima_real, -1) if tipos[i] == "cerrar"), None)   # el último, después de todo
+    quitar.update(i for i in (abrir, cerrar) if i is not None)
+    for i, t in enumerate(tipos):
+        if t in ("abrir", "cerrar", "rollback") and i not in quitar:
+            orden = sin_comentarios(partes[i]).split(None, 1)[0].rstrip(";").upper()
+            raise ValueError(f"O .sql tem {orden} no meio (sentença {i + 1}): a migração já roda numa transação só; "
+                             "tire o BEGIN/COMMIT/ROLLBACK do meio do arquivo")
+    return [p for i, p in enumerate(partes) if i not in quitar and tipos[i] != "vacia"]
+
+
 def en_transaccion(con, id_, sql, despues):
-    """ejecuta el .sql y la anotación en _migraciones en una sola transacción; si algo falla, ROLLBACK"""
-    con.set_authorizer(autorizar_importar)
+    """ejecuta el .sql y la anotación en _migraciones en una sola transacción; si algo falla, ROLLBACK.
+    El BEGIN/COMMIT que ya traiga el .sql (p. ej. el volcado del exportar) se quita; uno en el medio se rechaza sin aplicar nada"""
     try:
-        con.executescript("BEGIN;\n" + sql + "\n;\n" + despues + "\nCOMMIT;")
+        cuerpo = quitar_control(sql)
+    except ValueError as e:
+        raise ErrorMigracion(id_, str(e)) from e
+    negado = []
+
+    def autorizar(accion_sql, *args):
+        # además del texto, el autorizador corta cualquier BEGIN/COMMIT/ROLLBACK que se escape (la transacción es de este script)
+        if accion_sql == sqlite3.SQLITE_TRANSACTION:
+            negado.append("transaccion")
+            return sqlite3.SQLITE_DENY
+        r = autorizar_importar(accion_sql, *args)
+        if r == sqlite3.SQLITE_DENY:
+            negado.append("importar")
+        return r
+
+    # una a una con execute: executescript confirma antes la transacción abierta (también con isolation_level None)
+    con.execute("BEGIN")
+    try:
+        con.set_authorizer(autorizar)
+        try:
+            for sentencia in cuerpo + ([despues] if despues.strip() else []):
+                con.execute(sentencia)
+        finally:
+            con.set_authorizer(None)
+        con.execute("COMMIT")
     except sqlite3.DatabaseError as e:
         if con.in_transaction:
             con.execute("ROLLBACK")
         texto = str(e)
         if "not authorized" in texto or "authorization denied" in texto:
-            texto = "O .sql usa ATTACH, DETACH, VACUUM INTO ou um PRAGMA que não é permitido"
+            texto = ("O .sql tem BEGIN/COMMIT/ROLLBACK no meio: a migração já roda numa transação só" if negado and negado[-1] == "transaccion"
+                     else "O .sql usa ATTACH, DETACH, VACUUM INTO ou um PRAGMA que não é permitido")
         raise ErrorMigracion(id_, texto[:1000]) from e
-    finally:
-        con.set_authorizer(None)
 
 
 def migrar(con, pedido):

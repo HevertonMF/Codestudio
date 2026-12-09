@@ -152,6 +152,8 @@ function iniciarServidorNode(raiz) {
 }
 // Python (y Flask): el adaptador DAP de debugpy en un puerto propio. Devuelve también la configuración de «launch»:
 // Flask arranca con «flask --app <archivo> run» en otro puerto libre (sin recarga ni depurador de Werkzeug) para poder parar en las rutas.
+// En los dos casos el cwd es la raíz del proyecto (como en Node): los open("datos/x.txt") del código se leen desde ahí;
+// con Flask, --app lleva el camino del archivo desde la raíz (src/app.py) y Flask pone esa carpeta en sys.path para importarlo.
 const DEBUGPY = path.join(os.homedir(), ".local/share/codestudio-lsp/debugpy");
 const servidoresPython = new Map();
 const puertoLibre = () => new Promise((ok, mal) => { const s = net.createServer(); s.on("error", mal); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
@@ -161,13 +163,12 @@ async function iniciarServidorPython(raiz, c) {
   despejar(servidoresPython);
   const archivo = dentroReal(raiz, c.archivo, { debeExistir: true });
   const relativo = path.relative(raiz, archivo).split(path.sep).join("/");
-  const carpeta = path.dirname(archivo);
   const flask = !!c.flask, args = Array.isArray(c.args) ? c.args.map(String).slice(0, 30) : [];
   // el puerto libre se reserva y se suelta antes de usarlo: otro proceso puede tomarlo en ese instante.
   // Si el adaptador no llega a escuchar (sale antes o no abre el puerto a tiempo), se prueba otra vez con otros puertos (hasta 3 veces)
   for (let intento = 1; intento <= 3; intento++) {
     const puerto = await puertoLibre();
-    if (!(await arrancarAdaptadorPython(puerto, carpeta, intento === 3 ? 10_000 : 8_000))) continue;
+    if (!(await arrancarAdaptadorPython(puerto, raiz, intento === 3 ? 10_000 : 8_000))) continue;
     // el puerto de Flask se elige con el adaptador ya escuchando (no pueden coincidir) y se comprueba que siga libre
     let puertoApp = null;
     if (flask) for (let i = 0; i < 3 && !puertoApp; i++) { const p = await puertoLibre(); if (p !== puerto && await puertoSigueLibre(p)) puertoApp = p; }
@@ -175,9 +176,9 @@ async function iniciarServidorPython(raiz, c) {
     // el programa corre con el python del .venv del proyecto si existe (sus paquetes); el adaptador sigue con el python3 que tiene debugpy
     const python = pythonDelProyecto(raiz) || "python3";
     const configuracion = flask
-      ? { type: "python", request: "launch", module: "flask", args: ["--app", path.basename(archivo), "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
-          cwd: carpeta, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } }
-      : { type: "python", request: "launch", program: archivo, args, cwd: carpeta, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } };
+      ? { type: "python", request: "launch", module: "flask", args: ["--app", relativo, "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
+          cwd: raiz, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } }
+      : { type: "python", request: "launch", program: archivo, args, cwd: raiz, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } };
     return { puerto, puertoApp, archivo: relativo, configuracion, pythonVenv: python !== "python3" };
   }
   throw error("dap", 504);
@@ -214,8 +215,10 @@ function enviarDap(id, mensaje) {
 
 // ---- MySQL ----
 // crudo: false deja que el cliente escape \n y \t dentro de los valores (lo necesita SHOW CREATE TABLE, que tiene varias líneas)
+// --binary-mode: el SQL llega de archivos y de la pantalla, así que se apagan los comandos del cliente (\! / system, source,
+// tee, pager…) que ejecutarían cosas en el PC; DELIMITER y charset siguen funcionando
 export function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
-  const args = ["--batch", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
+  const args = ["--batch", "--binary-mode", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root")];
   if (c.base) args.push("-D", String(c.base));
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || (c.base && !/^[\w$-]{1,64}$/.test(String(c.base))))
@@ -247,10 +250,11 @@ async function esquemaMysql(c) {
     ? `SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLUMN_KEY FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION;`
     : `SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('information_schema','performance_schema','mysql','sys') ORDER BY 1;`;
   const { filas } = leerTsv(await ejecutarMysql(c, sql));
-  if (!c.base) return { bases: filas.map(f => f[0]) };
+  const local = esHostLocal(c.host);   // la pantalla avisa cuando la base no está en este PC
+  if (!c.base) return { bases: filas.map(f => f[0]), local };
   const tablas = {};
   for (const [tabla, col, tipo, clave] of filas) (tablas[tabla] ||= []).push({ nombre: col, tipo, clave });
-  return { tablas };
+  return { tablas, local };
 }
 
 // Estructura de una base MySQL como CREATE TABLE (para el generador «Ida e volta»): SHOW CREATE TABLE de cada tabla
@@ -268,6 +272,11 @@ async function ddlMysql(c) {
 
 // Exportar una base MySQL a un .sql del proyecto (mysqldump) e importar un .sql del proyecto (cliente mysql).
 // La contraseña va solo en MYSQL_PWD, como en las demás llamadas.
+export const esHostLocal = host => ["localhost", "127.0.0.1", "::1"].includes(String(host || "127.0.0.1").toLowerCase());
+// importar y migraciones cambian la base: la persona tiene que confirmarlo (confirmado: true) viendo a qué host y base va
+export function exigirConfirmacion(c) {
+  if (c.confirmado !== true) throw Object.assign(new Error("confirmar"), { status: 428, host: String(c.host || "127.0.0.1"), base: String(c.base || ""), local: esHostLocal(c.host) });
+}
 export function validarConexion(c) {
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || !/^[\w$-]{1,64}$/.test(String(c.base || "")))
     throw error("datos", 400);
@@ -286,6 +295,7 @@ async function exportarMysql(raiz, c) {
 }
 async function importarMysql(raiz, c) {
   validarConexion(c);
+  exigirConfirmacion(c);
   const origen = dentroReal(raiz, String(c.origen || ""), { debeExistir: true });
   if (!/\.sql$/i.test(origen) || fs.statSync(origen).size > 50_000_000) throw error("datos", 400);
   await ejecutarMysql(c, fs.readFileSync(origen, "utf8"));
@@ -324,7 +334,9 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/mysql/esquema": return responder(200, await esquemaMysql(c)), true;
     case "/pc/mysql/ddl": return responder(200, await ddlMysql(c)), true;
     case "/pc/mysql/exportar": return responder(200, await exportarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
-    case "/pc/mysql/importar": return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
+    case "/pc/mysql/importar":
+      try { return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true; }
+      catch (e) { if (e.message === "confirmar") return responder(428, { error: "confirmar", host: e.host, base: e.base, local: e.local }), true; throw e; }
   }
   return false;
 }

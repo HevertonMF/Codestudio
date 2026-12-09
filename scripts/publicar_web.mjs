@@ -8,7 +8,9 @@
 //      sinConstruir: no ejecuta «npm run build» (que corre código del proyecto) y publica la carpeta como está
 //      antes de subir se buscan claves en los archivos de texto copiados: si hay, 422 { error: "segredos", achados: [{archivo, linea, tipo}] }
 //      y no se publica, salvo con ignorarSegredos: true
-//  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
+//  - POST /pc/publicar/volver {proyecto, indice, ignorarSegredos?} -> publica otra vez la copia guardada de esa versión
+//      la copia tiene que estar en la carpeta de historial de ESTE proyecto (la misma que usa publicar) y pasa por la misma
+//      búsqueda de claves: si hay, 422 { error: "segredos", achados } y no se publica, salvo con ignorarSegredos: true
 //  - POST /pc/publicar/verificar {proyecto, carpeta?} -> portão antes de publicar (no publica nada):
 //      { pruebas: { tipo: "pytest"|"junit"|null, ok, total, fallos, resumen }, secretos: [{archivo, linea, tipo}], excluidos: [...] }
 //  - POST /pc/publicar/variables {proyecto, accion: "listar"}                -> { proyecto, nombres: [...] }  ({ nombres: [], sinProyecto: true } si aún no existe)
@@ -120,6 +122,12 @@ async function desplegar(carpeta, nombre) {
   return { url, salida: r.salida.slice(-1500) };
 }
 
+// carpeta del historial de publicaciones de un proyecto (la usan publicar y volver)
+function carpetaHistorial(id) {
+  const limpio = String(id).replace(/[^\w-]/g, "");
+  if (!limpio) throw Object.assign(new Error("datos"), { status: 400 });
+  return path.join(ARCHIVO, limpio);
+}
 async function publicar(id, raiz, c) {
   const i = info(raiz);
   if (i.flask) throw Object.assign(new Error("flask"), { status: 400 });   // un servidor Flask no corre en Cloudflare Pages
@@ -134,7 +142,7 @@ async function publicar(id, raiz, c) {
   try { origen = dentroReal(raiz, c.carpeta || i.carpeta, { debeExistir: true }); }
   catch (e) { if (c.sinConstruir && e.status === 404) throw Object.assign(new Error("sin_index"), { status: 400 }); throw e; }   // dist/ aún sin construir
   const fecha = new Date().toISOString().replace(/[:.]/g, "-");
-  const copia = path.join(ARCHIVO, String(id).replace(/[^\w-]/g, ""), fecha);
+  const copia = path.join(carpetaHistorial(id), fecha);
   const archivos = copiarSitio(origen, copia);
   if (!c.ignorarSegredos) {
     const { archivos: lista } = listarSitio(copia);
@@ -150,14 +158,24 @@ async function publicar(id, raiz, c) {
   const historial = leerHistorial(raiz); historial.push(registro); guardarHistorial(raiz, historial);
   return { url, registro, salida: (salidaBuild ? salidaBuild.slice(-1500) + "\n" : "") + salida };
 }
-async function volver(raiz, indice) {
-  const historial = leerHistorial(raiz), v = historial[Number(indice)];
+async function volver(id, raiz, c) {
+  const historial = leerHistorial(raiz), v = historial[Number(c.indice)];
   if (!v || typeof v.copia !== "string" || !v.copia) throw Object.assign(new Error("sesion"), { status: 404 });
-  // el historial vive en el proyecto y se puede editar: la copia tiene que estar de verdad (siguiendo enlaces) dentro de ARCHIVO
-  let copia;
-  try { fs.mkdirSync(ARCHIVO, { recursive: true }); copia = dentroReal(ARCHIVO, path.resolve(v.copia), { debeExistir: true }); }
-  catch { throw Object.assign(new Error("sesion"), { status: 404 }); }
-  if (copia === fs.realpathSync(ARCHIVO) || !fs.statSync(copia).isDirectory()) throw Object.assign(new Error("sesion"), { status: 404 });
+  // el historial vive en el proyecto y se puede editar: la copia tiene que estar de verdad (siguiendo enlaces) dentro de la
+  // carpeta de historial de este proyecto, no en la de otro ni en cualquier sitio de ARCHIVO
+  const base = carpetaHistorial(id);
+  let copia, raizHistorial;
+  try {
+    fs.mkdirSync(base, { recursive: true });
+    raizHistorial = fs.realpathSync(base);
+    copia = dentroReal(base, path.resolve(v.copia), { debeExistir: true });
+  } catch { throw Object.assign(new Error("sesion"), { status: 404 }); }
+  if (copia === raizHistorial || !fs.statSync(copia).isDirectory()) throw Object.assign(new Error("sesion"), { status: 404 });
+  // la copia guardada pudo cambiar en el disco (o haberse publicado con ignorarSegredos): misma búsqueda de claves que publicar
+  if (!c.ignorarSegredos) {
+    const achados = secretosEnCopia(copia, listarSitio(copia).archivos);
+    if (achados.length) throw Object.assign(new Error("segredos"), { status: 422, achados });
+  }
   const nombre = nombreCf(v.nombre || "");
   const { url, salida } = await desplegar(copia, nombre);
   const registro = { ...v, nombre, copia, fecha: Date.now(), url, volverA: v.fecha };
@@ -263,7 +281,7 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
   if (ruta !== "/pc/publicar" && ruta !== "/pc/publicar/volver") return false;
   if (publicando) return responder(409, { error: "ocupado" }), true;
   publicando = true;
-  try { return responder(200, ruta === "/pc/publicar" ? await publicar(id, raiz, c) : await volver(raiz, c.indice)), true; }
+  try { return responder(200, ruta === "/pc/publicar" ? await publicar(id, raiz, c) : await volver(id, raiz, c)), true; }
   catch (e) { if (e.message === "segredos") return responder(422, { error: "segredos", achados: e.achados }), true; throw e; }
   finally { publicando = false; }
 }

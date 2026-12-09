@@ -5,12 +5,13 @@
 //   aplicar  -> { aplicadas:[ids] } · para en el primer error con 422 { error:"sql", id, detalle }
 //   revertir -> { revertida:id } · sin .down.sql: 409 { error:"sin_down" }
 //   seed     -> { ok }
+// Con motor mysql, aplicar/revertir/seed exigen confirmado: true; si falta, 428 { error:"confirmar", host, base, local }.
 // Lo aplicado queda en la tabla _migraciones (id, fecha) del propio banco.
 // SQLite va por scripts/sqlite_puente.py (accion «migrar», sin ATTACH/DETACH); MySQL por el cliente «mysql» (contraseña en MYSQL_PWD).
 import fs from "node:fs";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
-import { ejecutarMysql, leerTsv, validarConexion } from "./puente_lenguajes.mjs";
+import { ejecutarMysql, exigirConfirmacion, leerTsv, validarConexion } from "./puente_lenguajes.mjs";
 
 const error = (codigo, status, extra = {}) => Object.assign(new Error(codigo), { status, ...extra });
 const NOMBRE = /^(\d{3}_[\w-]{1,80})\.(up|down)\.sql$/;
@@ -112,6 +113,7 @@ export async function accionMigraciones(raiz, c, ejecutarSqlite) {
   if (!["estado", "aplicar", "revertir", "seed"].includes(paso) || !["sqlite", "mysql", undefined].includes(c.motor)) throw error("datos", 400);
   const datos = leerMigraciones(raiz);
   if (paso === "estado") return c.motor === "mysql" ? migrarMysql(c, paso, datos) : migrarSqlite(raiz, c, paso, datos, ejecutarSqlite);
+  if (c.motor === "mysql") { validarConexion(c); exigirConfirmacion(c); }   // cambia una base MySQL: la persona confirma host y base
   if (ocupado) throw error("ocupado", 409);   // aplicar/revertir/seed: uno a la vez
   ocupado = true;
   try {

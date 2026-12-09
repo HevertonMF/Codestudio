@@ -352,10 +352,19 @@ function tareasDe(ruta) {
   return tareas;
 }
 // «Confiar neste projeto»: las tareas detectadas no se ejecutan hasta que la persona confía en esa lista exacta.
-// huella = sha256 de los pares nombre+comando en orden; si el package.json o tareas.json cambian, hay que volver a confiar.
-const huellaTareas = tareas => crypto.createHash("sha256").update(JSON.stringify(tareas.map(t => [t.nombre, t.comando]))).digest("hex");
+// huella = sha256 de los pares nombre+comando en orden y también del cuerpo de lo que ejecutan: el objeto «scripts» entero
+// del package.json, el Makefile y .codestudio/tareas.json. Si cambia el nombre, el comando o lo que hace, hay que volver a confiar.
+function cuerposTareas(ruta) {
+  const leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
+  let scripts = null;
+  const pkg = leer("package.json");
+  if (pkg != null) { try { scripts = JSON.parse(pkg).scripts ?? null; } catch { scripts = { "(package.json inválido)": pkg }; } }
+  return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json") };
+}
+const huellaTareas = (tareas, cuerpos) => crypto.createHash("sha256")
+  .update(JSON.stringify({ tareas: tareas.map(t => [t.nombre, t.comando]), ...cuerpos })).digest("hex");
 function tareasConHuella(id) {
-  const tareas = tareasDe(carpetaDe(id)), huella = huellaTareas(tareas);
+  const ruta = carpetaDe(id), tareas = tareasDe(ruta), huella = huellaTareas(tareas, cuerposTareas(ruta));
   return { tareas, huella, confiable: leerConfig().proyectos[id]?.huellaTareas === huella };
 }
 function confiarTareas(id, huella) {
@@ -552,6 +561,7 @@ export async function atenderPuente(req, res, cabeceras) {
       catch (e) {   // error de SQL: qué migración falló y lo que ya se aplicó antes
         if (e.message === "sql") return responder(422, { error: "sql", id: e.id, detalle: e.detalle, aplicadas: e.aplicadas });
         if (e.message === "sin_down") return responder(409, { error: "sin_down", id: e.id });
+        if (e.message === "confirmar") return responder(428, { error: "confirmar", host: e.host, base: e.base, local: e.local });
         throw e;
       }
     }
@@ -573,6 +583,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
