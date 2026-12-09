@@ -207,6 +207,29 @@
     .ide-canal-minimapa { flex:0 0 clamp(48px, 7vw, 88px); position:relative; border-left:1px solid var(--line); }
     .ide-minimapa { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; touch-action:none; }
     .ide-minimapa:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+    .ide-proyectos-abiertos:not([hidden]) { display:flex; gap:var(--espacio-1); overflow:auto; padding:var(--espacio-1) var(--espacio-2); border-bottom:1px solid var(--line); }
+    .ide-proyectos-abiertos button { flex:none; }
+    .ide-proyectos-abiertos [aria-current="true"] { border-color:var(--editor-acento); color:var(--text); }
+    .ide-trecho-git { min-width:0; margin:var(--espacio-2) 0; padding:var(--espacio-2); border:1px solid var(--line); border-radius:var(--radio-control); }
+    .ide-lineas-git { overflow:auto; max-height:18rem; }
+    .ide-trecho-git .ide-lineas-git label, .ide-trecho-git legend label { display:flex; align-items:center; gap:var(--espacio-2); white-space:pre; }
+    .ide-lineas-git input[type="checkbox"], .ide-lineas-git label::before { flex:none; width:1rem; margin:0; }
+    .ide-lineas-git label:not(:has(input))::before { content:""; }
+    .ide-lineas-git .agregada { color:var(--green); }
+    .ide-lineas-git .eliminada { color:var(--red); }
+    .ide-fase-dialogo.ide-resolver-git { width:min(1100px, 94vw); }
+    .ide-resolver-columnas { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--espacio-2); }
+    .ide-resolver-columnas label { display:grid; gap:var(--espacio-1); min-width:0; }
+    .ide-resolver-columnas textarea { width:100%; min-height:20rem; font:var(--texto-pequeno) var(--mono); resize:vertical; }
+    .ide-cobertura-marca { display:block; width:4px; height:1em; background:var(--green); }
+    .ide-cobertura-marca.faltante { background:var(--red); }
+    .ide-consulta-columnas { display:flex; flex-wrap:wrap; gap:var(--espacio-2) var(--espacio-4); min-width:0; }
+    .ide-consulta-columnas legend { padding-inline:var(--espacio-1); }
+    .ide-fase-formulario .ide-consulta-columnas label { display:flex; align-items:start; }
+    .ide-consulta-columnas input[type="checkbox"] { flex:none; width:auto; }
+    @media (max-width:680px) { .ide-resolver-columnas { grid-template-columns:1fr; } .ide-resolver-columnas textarea { min-height:9rem; } }
+    .ide-consulta-columnas label { overflow-wrap:anywhere; }
+    .ide-consulta-previa { overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
     .ide-reemplazo-controles, .ide-punto-campos { display:grid; gap:var(--espacio-2); }
     .ide-reemplazo-opciones, .ide-fijados { display:flex; flex-wrap:wrap; gap:var(--espacio-2); align-items:center; }
     .ide-reemplazo-lista { max-height:45vh; overflow:auto; }
@@ -6416,7 +6439,9 @@ json.dumps(_resultado)
       }
       function cerrarEspacioLocal() {
         const est = espacioLocal && espacioLocal.est;
-        const cerrar = () => { if (profesorIde) cerrarProfesorIde(); guardarSesionIde(est); liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
+        const cerrar = () => { if (profesorIde) cerrarProfesorIde(); guardarSesionIde(est);
+          if (herramientasProyectoPcIde(est)) proyectosAbiertosIde.delete(est.ej.pc.id);
+          liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
         if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
         else cerrar();
       }
@@ -6756,6 +6781,7 @@ json.dumps(_resultado)
                 <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">⛶</button>
                 <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
                 <button class="ide-mini ide-texto-boton ide-abrir-markdown" id="ideAbrirMarkdown" type="button" aria-pressed="false" hidden>${t("Prévia")}</button>
+                <nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
                 <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
                 <div class="ide-editores">
@@ -6855,7 +6881,7 @@ json.dumps(_resultado)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
           keyMap: "sublime", autoCloseBrackets: true, autoCloseTags: true, styleActiveLine: true, lineWrapping: ajusteGuardado(),
           foldGutter: { rangeFinder: plegadoIde }, foldOptions: { rangeFinder: plegadoIde, widget: "⋯" },
-          gutters: ["ide-puntos", "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+          gutters: ["ide-puntos", ...(herramientasProyectoPcIde(ide) ? ["ide-cobertura"] : []), "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           // como en VS Code: Alt+clic añade un cursor y Shift+Alt+arrastrar selecciona en columna
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
@@ -7043,6 +7069,7 @@ json.dumps(_resultado)
       }
       function pintarPestanasIde() {
         programarSesionIde();
+        pintarProyectosAbiertosIde();
         const el = $("#idePestanas"); if (!el) return;
         if (ide.pc) pintarPestanasPcIde(el);
         else el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
@@ -8418,7 +8445,7 @@ json.dumps(_resultado)
         ide.cm2 = CodeMirror.fromTextArea($("#ideTexto2"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
           keyMap: "sublime", autoCloseBrackets: true, autoCloseTags: true, styleActiveLine: true, lineWrapping: ajusteGuardado(),
           foldGutter: { rangeFinder: plegadoIde }, foldOptions: { rangeFinder: plegadoIde, widget: "⋯" },
-          gutters: ["ide-puntos", "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+          gutters: ["ide-puntos", ...(herramientasProyectoPcIde(ide) ? ["ide-cobertura"] : []), "ide-acciones-lsp", "CodeMirror-lint-markers", "CodeMirror-linenumbers", "CodeMirror-foldgutter"],
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
@@ -9695,6 +9722,11 @@ json.dumps(_resultado)
           ["definicion", t("Ir para definição"), ["F12"], () => buscarSimboloIde("definicion", editorActivoLspIde())],
           ["referencias", t("Referências do símbolo"), ["Shift+F12"], () => buscarSimboloIde("referencias", editorActivoLspIde())],
           ["renombrar", t("Renomear símbolo"), ["F2"], evento => evento?.target?.closest("#ideArbol") ? renombrarArchivoIde(ide.activo) : renombrarDesdeEditorIde(editorActivoLspIde())],
+          ...(herramientasProyectoPcIde(ide) ? [
+            ["refactorizar", t("Refatorar…"), ["Ctrl+Shift+R"], () => refactorizarLspIde(editorActivoLspIde())],
+            ["proyectoAnterior", t("Projeto anterior"), ["Ctrl+Alt+ArrowLeft"], () => recorrerProyectosAbiertosIde(-1)],
+            ["proyectoSiguiente", t("Próximo projeto"), ["Ctrl+Alt+ArrowRight"], () => recorrerProyectosAbiertosIde(1)]
+          ] : []),
           ["markdown", t("Markdown: abrir prévia"), ["Ctrl+Shift+V"], () => alternarMarkdownIde("lugar")],
           ["markdownLado", t("Markdown: abrir prévia ao lado"), ["Ctrl+K V"], () => alternarMarkdownIde("lado")],
           ...(disponibleClaudeIde() ? [["claude", t("Claude: pedir ao agente"), ["Ctrl+Shift+I"], abrirClaudeIde]] : [])
@@ -9951,6 +9983,23 @@ json.dumps(_resultado)
         const est = ide;
         const posiciones = derecha ? est.posicionesDerecha : est.posiciones;
         const registrar = () => { if (registrarPosicionIde(cm, posiciones)) programarSesionIde(est); };
+        if (herramientasProyectoPcIde(est)) {
+          cm.on("swapDoc", () => pintarMargenCoberturaIde(est, cm));
+          cm.on("changes", () => {
+            if (est.coberturaIde?.delete(rutaDelEditorIde(cm))) {
+              pintarMargenCoberturaIde(est, cm);
+              if (est.panel === "pruebas") pintarPruebasIde();
+            }
+          });
+          cm.on("contextmenu", (editor, evento) => {
+            if (cm.getOption("readOnly") || !rutaDelEditorIde(cm) || !evento.target.closest(".CodeMirror-code")) return;
+            evento.preventDefault();
+            if (!cm.somethingSelected()) cm.setCursor(cm.coordsChar({ left: evento.clientX, top: evento.clientY }, "window"));
+            const menu = dialogoFaseIde(t("Editor"), "", "ideMenuRefactorizar");
+            menu.append(botonFaseIde(t("Refatorar…"), () => { menu.close(); void refactorizarLspIde(cm); }));
+            menu.showModal();
+          });
+        }
         cm.on("cursorActivity", registrar);
         cm.on("scroll", registrar);
         cm.on("scroll", sincronizarMarkdownIde);
@@ -11343,6 +11392,7 @@ json.dumps(_resultado)
         const comandos = [
           ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
             .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
+          ...(herramientasProyectoPcIde(ide) ? [[t("Projeto: trocar para…"), "", elegirProyectoAbiertoIde]] : []),
           ...(herramientasProyectoPcIde(ide) ? comandosOficinaIde().filter(([, , , disponible]) => disponible()) : []),
           [t(leerAjusteIde("ideMinimapa", true) ? "Ocultar minimapa" : "Mostrar minimapa"), "", alternarMinimapaIde],
           ...lenguajesFormatoIde().map(([e, nombre]) => [t("Formatar ao salvar ({linguagem}): {estado}", {
@@ -12762,6 +12812,31 @@ json.dumps(_resultado)
         }
       }
 
+      function pintarMargenCoberturaIde(est, cm) {
+        if (!cm || !herramientasProyectoPcIde(est)) return;
+        const datos = est.coberturaIde?.get(cm.getDoc().rutaSesionIde);
+        cm.operation(() => {
+          cm.clearGutter("ide-cobertura");
+          if (!datos) return;
+          for (const [lineas, faltante] of [[datos.cubiertas, false], [datos.noCubiertas, true]]) {
+            for (const linea of comoLista(lineas)) {
+              if (!Number.isInteger(linea) || linea < 1 || linea > cm.lineCount()) continue;
+              const marca = textoFaseIde("span", "", "ide-cobertura-marca" + (faltante ? " faltante" : ""));
+              marca.title = faltante ? t("Linha não coberta") : t("Linha coberta");
+              marca.setAttribute("role", "img");
+              marca.setAttribute("aria-label", marca.title);
+              cm.setGutterMarker(linea - 1, "ide-cobertura", marca);
+            }
+          }
+        });
+      }
+
+      function actualizarCoberturaIde(est, cobertura) {
+        const entradas = Array.isArray(cobertura) ? cobertura.map(datos => [datos.ruta, datos]) : Object.entries(cobertura || {});
+        est.coberturaIde = new Map(entradas.filter(([ruta]) => rutaValida(ruta)));
+        for (const cm of [est.cm, est.cm2]) pintarMargenCoberturaIde(est, cm);
+      }
+
       function archivoJUnitIde(est = ide) {
         const ruta = est?.ladoActivo === "derecha" && !est.externo ? est.derecha : est?.activo;
         return herramientasProyectoPcIde(est) && ext(ruta || "") === "java" ? ruta : null;
@@ -12796,9 +12871,11 @@ json.dumps(_resultado)
             return;
           }
           const datos = archivo ? { archivo, ...(nodo ? { metodo: nodo } : {}) } : (nodo ? { nodo } : {});
+          if (herramientasProyectoPcIde(est) && est.conCoberturaIde) datos.cobertura = true;
           const respuesta = await solicitarPuenteIde(archivo ? "/junit" : "/pytest", {
             token, datos: { proyecto: est.ej.pc.id, ...datos }, espera: 310000
           });
+          if (datos.cobertura && espacioPcVivo(est) && respuesta.cobertura) actualizarCoberturaIde(est, respuesta.cobertura);
           pruebas.compilacion = respuesta.compilacion;
           if (pruebas.compilacion) { pruebas.resultados = []; return; }
           const resultados = comoLista(respuesta.resultados);
@@ -12812,9 +12889,9 @@ json.dumps(_resultado)
             if (respuesta.codigo && respuesta.codigo !== 5 && !resultados.length) pruebas.error = archivo ? t("O JUnit terminou com erro. Confira a saída.") : t("O pytest terminou com erro. Confira a saída.");
           }
         } catch (error) {
-          pruebas.error = error.message === "lenguaje"
+          pruebas.error = error.message === "lenguaje" && error.detalle !== "cobertura"
             ? (archivo ? t("O JUnit não está instalado nas ferramentas do Codestudio.") : t("O pytest não está instalado nas ferramentas do Codestudio."))
-            : mensajePuenteIde(error);
+            : (herramientasProyectoPcIde(est) ? mensajeLevaCuatroIde(error) : mensajePuenteIde(error));
         } finally {
           pruebas.ejecutando = false;
           pruebas.nodoActivo = null;
@@ -12827,13 +12904,25 @@ json.dumps(_resultado)
         const caja = $("#idePruebas"), est = ide, archivo = archivoJUnitIde(est);
         const pruebas = archivo ? est.pruebasJUnit?.get(archivo) : est.pruebasIde;
         const conectadoPc = est.pc && !!tokenPuenteIde();
-        const parcial = !archivo && !!nodo && conectadoPc && caja.pruebasPintadas === pruebas;
+        const parcial = !herramientasProyectoPcIde(est) && !archivo && !!nodo && conectadoPc && caja.pruebasPintadas === pruebas;
         const acciones = textoFaseIde("div", "", "ide-puente-fila");
         const rodar = botonFaseIde(archivo ? t("Rodar testes JUnit desta classe") : conectadoPc ? t("Rodar todos no PC") :
           pruebas ? t("Rodar de novo") : t("Testes: rodar todos"), conectadoPc
             || archivo ? () => probarProyectoPcIde() : () => probarProyectoIde(pruebas?.soloArchivo));
         rodar.disabled = !!proyectoEnPruebasIde || est.ejecutando || (!!archivo && !conectadoPc);
         acciones.append(rodar);
+        if (herramientasProyectoPcIde(est)) {
+          const casilla = document.createElement("input");
+          casilla.type = "checkbox"; casilla.checked = !!est.conCoberturaIde;
+          casilla.disabled = rodar.disabled;
+          casilla.onchange = () => { est.conCoberturaIde = casilla.checked; };
+          const limpiar = botonFaseIde(t("Limpar cobertura"), () => {
+            actualizarCoberturaIde(est, null);
+            pintarPruebasIde();
+          });
+          limpiar.disabled = !est.coberturaIde?.size || !!proyectoEnPruebasIde;
+          acciones.append(etiquetaControlIde(t("Com cobertura"), casilla), limpiar);
+        }
         if (!est.pc && tokenPuenteIde() && vinculoPuenteIde(est)) {
           acciones.append(botonFaseIde(t("Rodar no PC"), () => ejecutarPuenteIde("python3 -m pytest -q")));
         }
@@ -12848,6 +12937,18 @@ json.dumps(_resultado)
         } else {
           caja.replaceChildren(acciones, estado);
           caja.pruebasPintadas = pruebas;
+        }
+        if (est.coberturaIde?.size) {
+          const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+          for (const [ruta, datos] of est.coberturaIde) {
+            const fila = textoFaseIde("li", "");
+            const cubiertas = comoLista(datos.cubiertas).length, total = cubiertas + comoLista(datos.noCubiertas).length;
+            const porcentaje = datos.porcentaje ?? (total ? 100 * cubiertas / total : 0);
+            fila.append(botonFaseIde(ruta, () => irALineaIde(ruta, 1)),
+              textoFaseIde("span", " " + new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 }).format(porcentaje / 100)));
+            lista.append(fila);
+          }
+          estado.after(lista);
         }
         if (!pruebas || (pruebas.ejecutando && !pruebas.nodoActivo)) {
           estado.textContent = pruebas ? t("Executando testes...") : t("Nenhum teste executado.");
@@ -13437,6 +13538,18 @@ json.dumps(_resultado)
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
       const vinculoPuenteIde = est => est?.ej.pc || est?.vinculoPuente || (est && leerAjusteIde(claveVinculoPuenteIde(est), null));
 
+      function mensajeLevaCuatroIde(error) {
+        return error.estado === 404 || ["accion", "accion_desconocida"].includes(error.message)
+          ? t("Atualize o programa") : mensajePuenteIde(error);
+      }
+
+      function etiquetaControlIde(rotulo, control) {
+        const etiqueta = textoFaseIde("label", "");
+        if (control.type === "checkbox") etiqueta.append(control, " " + rotulo);
+        else etiqueta.append(rotulo, " ", control);
+        return etiqueta;
+      }
+
       function mensajePuenteIde(error) {
         switch (error.message) {
           case "token": return t("Conecte-se ao PC novamente.");
@@ -13589,6 +13702,8 @@ json.dumps(_resultado)
           sesion.flujo.onerror = () => cerrarLspIde(est, sesion);
           const inicial = await pedirLspIde(sesion, "initialize", {
             processId: null, rootUri: sesion.raiz, workspaceFolders: sesion.carpetas,
+            ...(herramientasProyectoPcIde(est) && lenguaje === "java"
+              ? { initializationOptions: { extendedClientCapabilities: { advancedExtractRefactoringSupport: true } } } : {}),
             capabilities: { general: { positionEncodings: ["utf-16"] },
               workspace: { configuration: true, workspaceFolders: true, applyEdit: true, executeCommand: {},
                 workspaceEdit: { documentChanges: true, resourceOperations: ["create", "rename", "delete"], failureHandling: "abort" } },
@@ -13877,6 +13992,72 @@ json.dumps(_resultado)
           }
           return true;
         } catch (_) { if (ide === consulta.est) estadoIde(errorEdicionLspIde()); }
+      }
+
+      async function refactorizarLspIde(cm) {
+        if (!herramientasProyectoPcIde(ide) || !cm) return;
+        const consulta = consultaLspIde(cm, cm.getCursor());
+        const vacio = ext(rutaDelEditorIde(cm) || "") === "py"
+          ? t("Sem refatorações disponíveis para Python aqui") : t("Nenhuma refatoração disponível para este trecho.");
+        if (!consulta?.sesion.capacidades.codeActionProvider) return estadoIde(vacio);
+        const desde = cm.getCursor("from"), hasta = cm.getCursor("to");
+        try {
+          const parametros = {
+            range: { start: posicionLspIde(desde), end: posicionLspIde(hasta) },
+            context: { diagnostics: [], only: ["refactor.extract"], triggerKind: 1 }
+          };
+          const lista = await consulta.pedir("codeAction", parametros, false);
+          if (!consulta.vigente()) return;
+          const acciones = comoLista(lista).filter(accion => !accion.disabled && (!accion.kind ||
+            (accion.kind.startsWith("refactor.extract") && !["refactor.extract.field", "refactor.extract.interface"].includes(accion.kind))));
+          if (!acciones.length) return estadoIde(vacio);
+          const dialogo = dialogoFaseIde(t("Refatorar…"));
+          const opciones = textoFaseIde("div", "", "ide-fase-lista");
+          for (const accion of acciones) opciones.append(botonFaseIde(accion.title, async () => {
+            dialogo.close();
+            if (!consulta.vigente()) return;
+            try {
+              await aplicarExtraccionLspIde(cm, consulta, accion, parametros);
+            } catch (_) { if (ide === consulta.est) estadoIde(errorEdicionLspIde()); }
+          }));
+          dialogo.append(opciones);
+          dialogo.showModal();
+        } catch (_) { if (consulta.vigente()) estadoIde(errorEdicionLspIde()); }
+      }
+
+      async function aplicarExtraccionLspIde(cm, consulta, accion, parametros) {
+        const { sesion, documento, est } = consulta;
+        if (!accion.edit && !accion.command && accion.data != null) {
+          accion = await pedirLspIde(sesion, "codeAction/resolve", accion);
+        }
+        if (!accion || accion.disabled || !consulta.vigente()) return;
+        const orden = typeof accion.command === "string" ? accion : accion.command;
+        let renombrar = orden?.command === "java.action.rename" ? orden : null;
+        if (orden?.command === "java.action.applyRefactoringCommand") {
+          const [command, contexto, ...commandArguments] = orden.arguments || [];
+          const respuesta = await pedirLspIde(sesion, "java/getRefactorEdit", {
+            command, commandArguments, context: contexto || { ...parametros, textDocument: { uri: documento.uri } },
+            options: { tabSize: cm.getOption("tabSize"), insertSpaces: !cm.getOption("indentWithTabs") }
+          });
+          if (!consulta.vigente()) return;
+          if (!respuesta?.edit) throw new Error("refactor");
+          accion = { edit: respuesta.edit };
+          renombrar = respuesta.command;
+        } else if (renombrar) accion = { edit: accion.edit };
+        if (!await aplicarAccionLspIde(consulta, accion, consulta.vigente) || ide !== est) return;
+        if (renombrar?.command !== "java.action.rename") return;
+        const destino = renombrar.arguments?.[0];
+        const ruta = rutaLspIde(sesion, destino?.uri);
+        if (!ruta || !est.archivos.some(archivo => archivo.ruta === ruta) || !Number.isInteger(destino.offset) || destino.offset < 0) return;
+        if (rutaDelEditorIde(cm) !== ruta) {
+          abrirArchivoIde(ruta);
+          cm = est.cm;
+        }
+        if (rutaDelEditorIde(cm) !== ruta || destino.offset >= cm.getValue().length) return;
+        const posicion = cm.posFromIndex(destino.offset);
+        cm.setCursor(posicion);
+        const nuevaConsulta = consultaLspIde(cm, posicion);
+        if (nuevaConsulta) await renombrarLspIde(nuevaConsulta, cm, posicion);
       }
 
       function archivoJavaLspIde(cm = editorActivoLspIde()) {
@@ -14370,7 +14551,18 @@ json.dumps(_resultado)
           copiar.disabled = true;
           barra.append(ejecutar, ...(seleccion ? [seleccion] : []), copiar, estado);
           if (herramientasProyectoPcIde(ide)) {
-            barra.append(...accionesBancoIde("mysql", estado), estado);
+            const est = ide;
+            barra.append(botonFaseIde(t("Montar consulta"), () => {
+              const conexion = conexionMysqlIde, base = conexion?.base;
+              if (!base) { estado.textContent = t("Selecione um banco"); return; }
+              const vigente = () => ide === est && panel.isConnected && conexionMysqlIde === conexion && conexion.base === base;
+              void abrirConstructorSqlIde({
+                motor: "mysql", esquema: conexion.tablas, vigente,
+                pedirRelaciones: () => solicitarPuenteIde("/mysql/relaciones", { datos: datosMysqlIde(conexion), espera: 35000 }),
+                copiar: sql => { editor.setValue(sql); editor.focus(); },
+                ejecutar: ejecutarMysqlIde
+              });
+            }), ...accionesBancoIde("mysql", estado), estado);
           }
           const editor = CodeMirror(cajaSql, { mode: "text/x-mysql", theme: "dracula", lineNumbers: true,
             ariaLabel: t("Consulta SQL"), extraKeys: {
@@ -14510,6 +14702,149 @@ json.dumps(_resultado)
           }
           grupo.append(lista); fila.append(grupo, tabla); arbol.append(fila);
         }
+      }
+
+      function literalConstructorSqlIde(motor, valor) {
+        if (motor === "sqlite") {
+          return valor.split("\0").map(parte => "'" + parte.replaceAll("'", "''") + "'").join(" || char(0) || ");
+        }
+        // El literal hexadecimal funciona también con NO_BACKSLASH_ESCAPES.
+        const hex = [...new TextEncoder().encode(valor)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+        return "CONVERT(X'" + hex + "' USING utf8mb4)";
+      }
+
+      async function abrirConstructorSqlIde({ motor, esquema, pedirRelaciones, vigente, copiar, ejecutar }) {
+        if (!vigente()) return;
+        const dialogo = dialogoFaseIde(t("Montar consulta"));
+        const cuerpo = textoFaseIde("div", "", "ide-fase-formulario");
+        const tablas = new Map(Object.entries(esquema));
+        const nombres = [...tablas.keys()];
+        const selector = (opciones, rotulo, destino) => {
+          const campo = textoFaseIde("select", "");
+          campo.append(...opciones.map(([texto, valor]) => new Option(texto, valor)));
+          destino.append(etiquetaControlIde(rotulo, campo));
+          return campo;
+        };
+        dialogo.append(cuerpo);
+        dialogo.showModal();
+        if (!nombres.length) { cuerpo.textContent = t("Nenhuma tabela carregada."); return; }
+        const origen = selector(nombres.map(nombre => [nombre, nombre]), t("Tabela"), cuerpo);
+        const unir = selector([[t("Sem JOIN"), ""]], "JOIN", cuerpo);
+        const estado = textoFaseIde("div", t("Carregando…"), "muted");
+        estado.setAttribute("role", "status");
+        cuerpo.append(estado);
+        const columnas = textoFaseIde("fieldset", "", "ide-consulta-columnas");
+        const filtros = textoFaseIde("div", "", "ide-fase-lista");
+        const ordenFila = textoFaseIde("div", "", "ide-puente-fila");
+        const orden = selector([], t("Ordenação"), ordenFila);
+        const direccion = selector([[t("Crescente"), "ASC"], [t("Decrescente"), "DESC"]], t("Direção"), ordenFila);
+        const limite = textoFaseIde("input", "");
+        limite.type = "number"; limite.min = "1"; limite.max = "1000"; limite.value = "100"; limite.required = true;
+        ordenFila.append(etiquetaControlIde(t("Limite"), limite));
+        const previa = textoFaseIde("pre", "", "ide-fase-texto ide-consulta-previa");
+        previa.tabIndex = 0;
+        previa.setAttribute("aria-label", t("SQL gerado"));
+        const barra = textoFaseIde("div", "", "ide-puente-fila");
+        const usar = operacion => {
+          if (!vigente()) return;
+          const sql = previa.textContent;
+          dialogo.close();
+          operacion(sql);
+        };
+        const rodar = botonFaseIde(t("Rodar"), () => usar(ejecutar));
+        rodar.classList.add("primary");
+        const alConsole = botonFaseIde(t("Copiar para o console"), () => usar(copiar));
+        barra.append(rodar, alConsole);
+        const agregar = botonFaseIde(t("Adicionar filtro"), agregarFiltro);
+        cuerpo.append(columnas, filtros, agregar, ordenFila, previa, barra);
+
+        let relaciones = [], disponibles = [], proyeccion = [], condiciones = [];
+        const comilla = motor === "mysql" ? String.fromCharCode(96) : '"';
+        const citar = nombre => comilla + nombre.replaceAll(comilla, comilla + comilla) + comilla;
+        const campos = tabla => comoLista(tablas.get(tabla)).map(columna => columna.nombre);
+        const calificar = (alias, nombre) => alias + "." + citar(nombre);
+        const sugeridas = () => relaciones.filter(({ tabla, refTabla }) => tabla === origen.value || refTabla === origen.value);
+        const opcionesColumna = () => disponibles.map(({ rotulo }, indice) => [rotulo, String(indice)]);
+
+        function pintarOpcionesJoin() {
+          unir.replaceChildren(new Option(t("Sem JOIN"), ""), ...sugeridas().map((relacion, indice) =>
+            new Option(relacion.tabla + "." + relacion.columna + " = " + relacion.refTabla + "." + relacion.refColumna, indice)));
+          unir.disabled = unir.options.length === 1;
+        }
+
+        function cargarColumnas() {
+          const relacion = unir.value === "" ? null : sugeridas()[Number(unir.value)];
+          const segunda = relacion?.tabla === origen.value ? relacion.refTabla : relacion?.tabla;
+          disponibles = [[origen.value, "a"], ...(segunda ? [[segunda, "b"]] : [])].flatMap(([tabla, alias]) =>
+            campos(tabla).map(nombre => ({ rotulo: segunda ? tabla + "." + nombre + (segunda === origen.value ? " (" + alias + ")" : "") : nombre,
+              sql: calificar(alias, nombre) })));
+          columnas.replaceChildren(textoFaseIde("legend", t("Colunas")));
+          proyeccion = disponibles.map(({ rotulo }, indice) => {
+            const casilla = document.createElement("input");
+            casilla.type = "checkbox"; casilla.checked = !segunda || indice < campos(origen.value).length;
+            columnas.append(etiquetaControlIde(rotulo, casilla));
+            return casilla;
+          });
+          orden.replaceChildren(new Option(t("Sem ordenação"), ""), ...opcionesColumna().map(([texto, valor]) => new Option(texto, valor)));
+          agregar.disabled = !disponibles.length;
+          filtros.replaceChildren();
+          condiciones = [];
+          actualizar();
+        }
+
+        function agregarFiltro() {
+          const fila = textoFaseIde("div", "", "ide-puente-fila");
+          const columna = selector(opcionesColumna(), t("Coluna"), fila);
+          const operador = selector(["=", "<>", ">", ">=", "<", "<=", "LIKE"].map(valor => [valor, valor]), t("Operador"), fila);
+          const valor = textoFaseIde("input", "");
+          valor.type = "text";
+          const datos = { columna, operador, valor };
+          fila.append(etiquetaControlIde(t("Valor"), valor), botonFaseIde(t("Remover filtro"), () => {
+            condiciones = condiciones.filter(filtro => filtro !== datos);
+            fila.remove();
+            actualizar();
+          }));
+          condiciones.push(datos);
+          filtros.append(fila);
+          actualizar();
+        }
+
+        function actualizar() {
+          const relacion = unir.value === "" ? null : sugeridas()[Number(unir.value)];
+          const primeraEsOrigen = relacion?.tabla === origen.value;
+          const seleccionadas = disponibles.filter((_, indice) => proyeccion[indice].checked).map(({ sql }) => sql);
+          const cantidad = Number(limite.value);
+          const valida = seleccionadas.length > 0 && Number.isInteger(cantidad) && limite.validity.valid;
+          rodar.disabled = alConsole.disabled = !valida;
+          previa.textContent = "";
+          if (!valida) return;
+          let sql = "SELECT " + seleccionadas.join(", ") + "\nFROM " + citar(origen.value) + " AS a";
+          if (relacion) {
+            sql += "\nJOIN " + citar(primeraEsOrigen ? relacion.refTabla : relacion.tabla) + " AS b ON "
+              + calificar(primeraEsOrigen ? "a" : "b", relacion.columna) + " = "
+              + calificar(primeraEsOrigen ? "b" : "a", relacion.refColumna);
+          }
+          if (condiciones.length) sql += "\nWHERE " + condiciones.map(({ columna, operador, valor }) =>
+            disponibles[Number(columna.value)].sql + " " + operador.value + " (" + literalConstructorSqlIde(motor, valor.value) + ")").join("\n  AND ");
+          direccion.disabled = orden.value === "";
+          if (!direccion.disabled) sql += "\nORDER BY " + disponibles[Number(orden.value)].sql + " " + direccion.value;
+          previa.textContent = sql + "\nLIMIT " + cantidad + ";";
+        }
+        origen.onchange = () => { pintarOpcionesJoin(); cargarColumnas(); };
+        unir.onchange = cargarColumnas;
+        cuerpo.addEventListener("input", evento => { if (evento.target !== origen && evento.target !== unir) actualizar(); });
+        cuerpo.addEventListener("change", actualizar);
+        pintarOpcionesJoin();
+        cargarColumnas();
+        try {
+          const respuesta = await pedirRelaciones();
+          if (!dialogo.open || !vigente()) return;
+          relaciones = comoLista(respuesta.relaciones).filter(({ tabla, columna, refTabla, refColumna }) =>
+            campos(tabla).includes(columna) && campos(refTabla).includes(refColumna));
+          estado.textContent = "";
+          // Actualizar las sugerencias sin perder los filtros escritos durante la carga.
+          pintarOpcionesJoin();
+        } catch (error) { if (dialogo.open) estado.textContent = mensajeLevaCuatroIde(error); }
       }
 
       function sugerenciasSqlNativoIde(cm, tablas, motor) {
@@ -15032,6 +15367,56 @@ json.dumps(_resultado)
         }).catch(error => { aviso.textContent = mensajePuenteIde(error); });
       }
 
+      const proyectosAbiertosIde = new Map();
+
+      function pintarProyectosAbiertosIde() {
+        const barra = $("#ideProyectosAbiertos");
+        if (!barra) return;
+        barra.hidden = !herramientasProyectoPcIde(ide) || !proyectosAbiertosIde.size;
+        if (barra.hidden) return;
+        barra.replaceChildren(...[...proyectosAbiertosIde.values()].map(proyecto => {
+          const boton = botonFaseIde(proyecto.nombre, () => cambiarProyectoAbiertoIde(proyecto));
+          boton.title = proyecto.ruta;
+          if (proyecto.id === ide.ej.pc.id) boton.setAttribute("aria-current", "true");
+          return boton;
+        }));
+      }
+
+      async function cambiarProyectoAbiertoIde(proyecto) {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est) || est.ej.pc.id === proyecto?.id || !proyecto || est.cambiandoProyecto) return;
+        est.cambiandoProyecto = true;
+        try {
+          if (est.sucios.size) await guardarEspacioPcIde(est);
+          if (ide !== est || est.sucios.size) return;
+          await abrirEspacioPcIde(proyecto);
+        } catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); }
+        finally { est.cambiandoProyecto = false; }
+      }
+
+      function recorrerProyectosAbiertosIde(paso) {
+        const proyectos = [...proyectosAbiertosIde.values()];
+        if (proyectos.length < 2) return;
+        const actual = proyectos.findIndex(proyecto => proyecto.id === ide.ej.pc.id);
+        void cambiarProyectoAbiertoIde(proyectos[(actual + paso + proyectos.length) % proyectos.length]);
+      }
+
+      function elegirProyectoAbiertoIde() {
+        const dialogo = dialogoFaseIde(t("Projeto: trocar para…"));
+        const lista = textoFaseIde("div", "", "ide-fase-lista");
+        for (const proyecto of proyectosAbiertosIde.values()) {
+          const boton = botonFaseIde(proyecto.nombre, () => {
+            dialogo.close();
+            void cambiarProyectoAbiertoIde(proyecto);
+          });
+          boton.title = proyecto.ruta;
+          boton.disabled = proyecto.id === ide.ej.pc.id;
+          lista.append(boton);
+        }
+        dialogo.append(lista);
+        dialogo.showModal();
+      }
+
       async function abrirEspacioPcIde(vinculo, forzar = false, reapertura = null, despues = null) {
         intentoReaperturaPcIde = true;
         if (!reapertura) cancelarReaperturaPcIde();
@@ -15054,8 +15439,10 @@ json.dumps(_resultado)
           estadosIde.delete(e.id);
           espacioLocal = { e, primeraVez: true, carpetasPc: new Set(arbol.carpetas.filter(rutaValida)), omitidos: arbol.omitidos };
           guardarAjusteIde(CLAVE_ESPACIO_PC, vinculo);
+          const teniaSesion = window.codestudioNativo && leerAjusteIde("codestudioSesion:" + e.id, null);
+          if (window.codestudioNativo) proyectosAbiertosIde.set(vinculo.id, vinculo);
           cambiarVista("editor");
-          if (window.codestudioNativo && vinculo.principal && e.archivo_principal && ide?.ej === e) abrirArchivoIde(e.archivo_principal);
+          if (window.codestudioNativo && !teniaSesion && vinculo.principal && e.archivo_principal && ide?.ej === e) abrirArchivoIde(e.archivo_principal);
           cargarTextosPcIde(ide);
           if (ide?.ej === e) despues?.();
         } catch (error) {
@@ -17395,12 +17782,11 @@ self.addEventListener("fetch", evento => {
             if (ide === est) pintarMergeGitIde(est);
           }
           if (panel) pintarPanelMergeGitIde(est, panel, est.pc.mergeGit || estado, despues);
-        } catch (error) { if (panel) panel.textContent = mensajePuenteIde(error); }
+        } catch (error) { if (panel) panel.textContent = herramientasProyectoPcIde(est) ? mensajeLevaCuatroIde(error) : mensajePuenteIde(error); }
       }
 
       async function operarMergeGitIde(est, accion, ruta, despues) {
         if (est.pc.operandoMergeGit || ide !== est) return;
-        if (accion === "abortarMerge" && !window.confirm(t("Abortar o merge e descartar as resoluções deste merge?"))) return;
         est.pc.operandoMergeGit = true;
         pintarBarraMergeGitIde(est);
         try {
@@ -17414,11 +17800,12 @@ self.addEventListener("fetch", evento => {
             }, true);
           } else {
             if (accion === "terminarMerge" && est.pc.mergeGit?.archivos.length) return;
-            await pedirGitPcIde(est, accion);
+            await pedirGitPcIde(est, accion, accion === "abortarMerge" ? { confirmado: true } : {});
             await encolarDiscoPcIde(est, () => actualizarArbolPcIde(est), true);
           }
-        } catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); }
-        finally {
+        } catch (error) {
+          if (ide === est) estadoIde(herramientasProyectoPcIde(est) ? mensajeLevaCuatroIde(error) : mensajePuenteIde(error));
+        } finally {
           est.pc.operandoMergeGit = false;
           await actualizarMergeGitIde(est);
           await despues?.();
@@ -17431,7 +17818,8 @@ self.addEventListener("fetch", evento => {
         if (enMerge) {
           const concluir = botonFaseIde(t("Concluir merge"), () => operarMergeGitIde(est, "terminarMerge", null, despues));
           concluir.disabled = !!archivos.length || !!est.pc.operandoMergeGit;
-          const abortar = botonFaseIde(t("Abortar merge"), () => operarMergeGitIde(est, "abortarMerge", null, despues));
+          const abortar = botonFaseIde(t("Abortar merge"), () => confirm(t("Abortar merge"),
+            t("Abortar o merge e descartar as resoluções deste merge?"), () => operarMergeGitIde(est, "abortarMerge", null, despues)));
           abortar.disabled = !!est.pc.operandoMergeGit;
           destino.append(textoFaseIde("span", t("Merge em andamento — {n} arquivos com conflito", { n: archivos.length })), concluir, abortar);
         } else if (!archivos.length && destino.id !== "ideMergeGit") {
@@ -17440,6 +17828,9 @@ self.addEventListener("fetch", evento => {
         if (destino.id === "ideMergeGit") {
           const ruta = rutaDelEditorIde(editorGitIde(est)), doc = est.docs.get(ruta);
           const archivo = est.archivos.find(a => a.ruta === ruta);
+          if (herramientasProyectoPcIde(est) && archivos.includes(ruta) && archivo && !archivo.binario) {
+            destino.append(botonFaseIde(t("Resolver conflito"), () => abrirResolvedorGitIde(est, ruta)));
+          }
           if (archivos.includes(ruta) && doc && archivo && !archivo.pendientePc && !archivo.binario
             && !doc.getValue().split("\n").some(linea => MARCA_MERGE_GIT_IDE.test(linea))) {
             const resolver = botonFaseIde(t("Marcar como resolvido"), () => operarMergeGitIde(est, "resolver", ruta));
@@ -17449,10 +17840,94 @@ self.addEventListener("fetch", evento => {
           destino.hidden = !destino.childNodes.length;
         } else {
           for (const ruta of archivos) destino.append(botonFaseIde(ruta, () => {
-            destino.closest("dialog")?.close();
-            void irALineaIde(ruta, 1);
+            if (herramientasProyectoPcIde(est)) void abrirResolvedorGitIde(est, ruta, despues);
+            else { destino.closest("dialog")?.close(); void irALineaIde(ruta, 1); }
           }));
         }
+      }
+
+      async function abrirResolvedorGitIde(est, ruta, despues) {
+        const dialogo = dialogoFaseIde(t("Resolver conflito"), "ide-resolver-git", "ideResolvedorGit");
+        const estado = textoFaseIde("p", t("Carregando…"));
+        estado.setAttribute("role", "status");
+        dialogo.append(textoFaseIde("code", ruta), estado);
+        dialogo.showModal();
+        try {
+          const archivo = est.archivos.find(a => a.ruta === ruta);
+          if (!archivo || archivo.binario) throw new Error("archivo");
+          await leerArchivoPcIde(est, archivo);
+          if (!dialogo.open || ide !== est) return;
+          const doc = docDe(ruta);
+          const original = doc.getValue(), mtime = archivo.mtime;
+          const versiones = await pedirGitPcIde(est, "versiones", { archivo: ruta });
+          if (!dialogo.open || ide !== est) return;
+          if (archivo.pendientePc || est.pc.conflictos.has(ruta) ||
+            (!est.sucios.has(ruta) && versiones.actual?.replace(/\r\n?/g, "\n") !== original)) {
+            estado.textContent = t("O arquivo mudou. Abra o resolvedor novamente.");
+            return;
+          }
+          const columnas = textoFaseIde("div", "", "ide-resolver-columnas");
+          const crear = (rotulo, valor, soloLectura = true) => {
+            const campo = textoFaseIde("textarea", "");
+            campo.value = valor ?? "";
+            campo.wrap = "off"; campo.spellcheck = false; campo.readOnly = soloLectura;
+            columnas.append(etiquetaControlIde(rotulo, campo));
+            return campo;
+          };
+          crear(t("Nossa"), versiones.nuestra);
+          const resultado = crear(t("Resultado"), original, false);
+          crear(t("Deles"), versiones.suya);
+          const acciones = textoFaseIde("div", "", "ide-fase-lista");
+          const resolver = botonFaseIde(t("Marcar como resolvido"), async () => {
+            if (resolver.disabled || est.pc.operandoMergeGit || ide !== est) return;
+            if (doc.getValue() !== original || archivo.mtime !== mtime) {
+              estado.textContent = t("O arquivo mudou. Abra o resolvedor novamente.");
+              return;
+            }
+            resolver.disabled = true;
+            resultado.readOnly = true;
+            est.pc.operandoMergeGit = true;
+            try {
+              await encolarDiscoPcIde(est, async () => {
+                if (doc.getValue() !== original || archivo.mtime !== mtime) throw new Error("cambiado");
+                if (doc.getValue() !== resultado.value) doc.setValue(resultado.value);
+                if (est.sucios.has(ruta)) await escribirArchivoPcIde(est, archivo);
+                if (est.sucios.has(ruta) || est.pc.conflictos.has(ruta)) throw new Error("cambiado");
+                await pedirGitPcIde(est, "resolver", { archivo: ruta });
+              }, true);
+              dialogo.close();
+              est.pc.operandoMergeGit = false;
+              await actualizarMergeGitIde(est);
+              await despues?.();
+            } catch (error) {
+              estado.textContent = error.message === "cambiado" ? t("O arquivo mudou. Abra o resolvedor novamente.") : mensajeLevaCuatroIde(error);
+            } finally { est.pc.operandoMergeGit = false; resultado.readOnly = false; actualizarBloques(); }
+          });
+          function actualizarBloques() {
+            const texto = resultado.value, lineas = texto.split("\n");
+            const bloques = bloquesMergeGitIde(CodeMirror.Doc(texto));
+            resolver.disabled = resultado.readOnly || lineas.some(linea => MARCA_MERGE_GIT_IDE.test(linea));
+            acciones.replaceChildren();
+            for (const { inicio, base, medio, fin } of bloques) {
+              const fila = textoFaseIde("div", "", "ide-puente-fila");
+              const aceptar = (nuestra, suya) => {
+                const elegidas = [...(nuestra ? lineas.slice(inicio + 1, base ?? medio) : []),
+                  ...(suya ? lineas.slice(medio + 1, fin) : [])];
+                resultado.value = [...lineas.slice(0, inicio), ...elegidas, ...lineas.slice(fin + 1)].join("\n");
+                actualizarBloques();
+              };
+              fila.append(textoFaseIde("span", t("Conflito na linha {n}", { n: inicio + 1 })),
+                botonFaseIde(t("Aceitar a nossa"), () => aceptar(true, false)),
+                botonFaseIde(t("Aceitar a deles"), () => aceptar(false, true)),
+                botonFaseIde(t("Aceitar as duas"), () => aceptar(true, true)));
+              acciones.append(fila);
+            }
+          }
+          resultado.oninput = actualizarBloques;
+          estado.textContent = "";
+          dialogo.append(columnas, acciones, resolver);
+          actualizarBloques();
+        } catch (error) { estado.textContent = mensajeLevaCuatroIde(error); }
       }
 
       function pintarBarraMergeGitIde(est) {
@@ -17532,6 +18007,73 @@ self.addEventListener("fetch", evento => {
         }
       }
 
+      function pintarTrechosGitIde(detalle, respuesta, operar) {
+        const trechos = comoLista(respuesta.hunks);
+        detalle.replaceChildren();
+        if (!trechos.length) {
+          detalle.textContent = respuesta.binario ? t("Arquivo binário") : t("Nenhum trecho disponível.");
+          return;
+        }
+        const selecciones = [];
+        const acciones = textoFaseIde("div", "", "ide-puente-fila");
+        const preparar = botonFaseIde(t("Preparar selecionado"), () => operar("prepararParcial", elegidas()));
+        const quitar = botonFaseIde(t("Despreparar"), () => operar("despreparar", elegidas()));
+        const descartar = botonFaseIde(t("Descartar selecionado"), () => {
+          const seleccion = elegidas();
+          confirm(t("Descartar selecionado"), t("Descartar as alterações selecionadas neste arquivo?"),
+            () => operar("descartarParcial", seleccion, true));
+        });
+        function elegidas() {
+          return Object.fromEntries(selecciones.map(({ id, lineas }) => [id, lineas.filter(({ control }) => control.checked).map(({ id }) => id)])
+            .filter(([, lineas]) => lineas.length));
+        }
+        function actualizar() {
+          preparar.disabled = quitar.disabled = descartar.disabled = !Object.keys(elegidas()).length;
+        }
+        if (respuesta.preparado) acciones.append(quitar);
+        else {
+          acciones.append(preparar);
+          if (!respuesta.nuevo) acciones.append(descartar);
+        }
+        detalle.append(acciones);
+        for (const [indice, trecho] of trechos.entries()) {
+          const grupo = textoFaseIde("fieldset", "", "ide-trecho-git");
+          const leyenda = textoFaseIde("legend", "");
+          const todo = document.createElement("input");
+          todo.type = "checkbox";
+          leyenda.append(etiquetaControlIde(trecho.cabecera || t("Trecho {n}", { n: indice + 1 }), todo));
+          const codigo = textoFaseIde("div", "", "ide-lineas-git");
+          const lineas = [];
+          for (const [indiceLinea, linea] of comoLista(trecho.lineas).entries()) {
+            const texto = typeof linea === "string" ? linea : linea.texto;
+            const tipo = typeof linea === "string" ? linea[0] : linea.tipo ?? texto?.[0];
+            const agregada = ["+", "agregada", "agregar"].includes(tipo);
+            const eliminada = ["-", "eliminada", "borrar"].includes(tipo);
+            const fila = textoFaseIde("label", "", agregada ? "agregada" : eliminada ? "eliminada" : "");
+            if (agregada || eliminada) {
+              const control = document.createElement("input");
+              control.type = "checkbox";
+              control.setAttribute("aria-label", t("Selecionar linha {n}", { n: indiceLinea + 1 }));
+              control.onchange = () => {
+                todo.checked = lineas.every(({ control }) => control.checked);
+                todo.indeterminate = !todo.checked && lineas.some(({ control }) => control.checked);
+                actualizar();
+              };
+              lineas.push({ id: linea.id ?? indiceLinea, control });
+              fila.append(control);
+            }
+            fila.append(textoFaseIde("code", [linea.viejo ?? "", linea.nuevo ?? "", tipo + (texto || "")].join("  ")));
+            codigo.append(fila);
+          }
+          todo.disabled = !lineas.length;
+          todo.onchange = () => { for (const { control } of lineas) control.checked = todo.checked; actualizar(); };
+          selecciones.push({ id: trecho.id ?? indice, lineas });
+          grupo.append(leyenda, codigo);
+          detalle.append(grupo);
+        }
+        actualizar();
+      }
+
       function abrirGitPuenteIde(hashInicial) {
         const est = ide;
         if (typeof hashInicial !== "string") hashInicial = null;
@@ -17545,6 +18087,7 @@ self.addEventListener("fetch", evento => {
             <label>${t("Branch")} <select data-rama></select></label>
             <span class="muted" data-estado></span>
           </div>
+          <div class="muted" data-conflictos role="status" hidden></div>
           <div class="ide-puente-archivos" data-archivos></div>
           <div data-diff></div>
           <label>${t("Mensagem do commit")} <input data-mensaje></label>
@@ -17560,7 +18103,7 @@ self.addEventListener("fetch", evento => {
         const git = (accion, extras = {}) => solicitarPuenteIde("/git", {
           datos: { proyecto: vinculo.id, accion, ...extras }, espera: 120000
         });
-        let ocupado = false, actual = "", listo = false, solicitudDiff = 0;
+        let ocupado = false, actual = "", listo = false, solicitudDiff = 0, conflictosGit = new Set();
         const refrescarGit = async () => {
           invalidarHistorial();
           await operar();
@@ -17638,6 +18181,20 @@ self.addEventListener("fetch", evento => {
           buscar("estado").textContent = t("À frente: {n} · Atrás: {m}", { n: estado.adelante, m: estado.atras });
           archivos.replaceChildren();
           listo = true;
+          if (herramientasProyectoPcIde(est)) {
+            const avisoMerge = buscar("conflictos");
+            try {
+              const { archivos: conflictos, enMerge } = await pedirGitPcIde(est, "conflictos");
+              conflictosGit = new Set(comoLista(conflictos));
+              avisoMerge.hidden = !enMerge && !conflictosGit.size;
+              avisoMerge.textContent = t("Arquivos com conflito: {n}", { n: conflictos?.length || 0 });
+              if (enMerge) avisoMerge.append(" ", botonFaseIde(t("Abortar merge"), () => confirm(t("Abortar merge"),
+                t("Abortar o merge e descartar as resoluções deste merge?"), () => operar("abortarMerge", { confirmado: true }))));
+            } catch (error) {
+              avisoMerge.hidden = false;
+              avisoMerge.textContent = mensajeLevaCuatroIde(error);
+            }
+          }
           const cambios = comoLista(estado.archivos);
           if (revisar) rutasGit = cambios.map(archivo => archivo.ruta);
           for (const ruta of seleccion) if (!cambios.some(archivo => archivo.ruta === ruta)) seleccion.delete(ruta);
@@ -17652,10 +18209,42 @@ self.addEventListener("fetch", evento => {
               const solicitud = ++solicitudDiff;
               detalle.textContent = t("Carregando…");
               try {
-                const { antes, despues } = await git("diff", { archivo: archivo.ruta });
-                if (solicitud === solicitudDiff) detalle.replaceChildren(crearDiffPuenteIde(antes, despues));
-              } catch (error) { if (solicitud === solicitudDiff) detalle.textContent = mensajePuenteIde(error); }
+                if (herramientasProyectoPcIde(est)) {
+                  if (conflictosGit.has(archivo.ruta)) {
+                    await abrirResolvedorGitIde(est, archivo.ruta, refrescarGit);
+                    if (solicitud === solicitudDiff) detalle.replaceChildren();
+                    return;
+                  }
+                  const respuestas = await Promise.all([false, true].map(preparado => git("hunks", { archivo: archivo.ruta, preparado })));
+                  if (solicitud !== solicitudDiff || !dialogo.open) return;
+                  detalle.replaceChildren();
+                  for (const [indice, respuesta] of respuestas.entries()) {
+                    if (!respuesta.hunks?.length && respuestas.some(diff => diff.hunks?.length)) continue;
+                    if (indice && !respuesta.hunks?.length) continue;
+                    const seccion = textoFaseIde("section", "");
+                    seccion.append(textoFaseIde("strong", indice ? t("Alterações preparadas") : t("Alterações no arquivo")));
+                    const trechos = textoFaseIde("div", "");
+                    pintarTrechosGitIde(trechos, respuesta, async (accion, lineas, confirmado) => {
+                      if (solicitud !== solicitudDiff || ocupado) return;
+                      if (accion === "descartarParcial" && est.sucios.has(archivo.ruta)) {
+                        aviso.textContent = t("Salve o arquivo antes de descartar alterações do Git.");
+                        return;
+                      }
+                      await operar(accion, { archivo: archivo.ruta, hunks: Object.keys(lineas).map(Number), lineas,
+                        huella: respuesta.huella, ...(confirmado ? { confirmado } : {}) });
+                      if (dialogo.open) [...archivos.querySelectorAll("[data-ruta-git]")]
+                        .find(elemento => elemento.dataset.rutaGit === archivo.ruta)?.click();
+                    });
+                    seccion.append(trechos);
+                    detalle.append(seccion);
+                  }
+                } else {
+                  const { antes, despues } = await git("diff", { archivo: archivo.ruta });
+                  if (solicitud === solicitudDiff) detalle.replaceChildren(crearDiffPuenteIde(antes, despues));
+                }
+              } catch (error) { if (solicitud === solicitudDiff) detalle.textContent = herramientasProyectoPcIde(est) ? mensajeLevaCuatroIde(error) : mensajePuenteIde(error); }
             });
+            boton.dataset.rutaGit = archivo.ruta;
             fila.append(casilla, boton);
             archivos.append(fila);
           }
@@ -17675,7 +18264,8 @@ self.addEventListener("fetch", evento => {
               if (est.pc) {
                 invalidarHistorial();
                 programarMergeGitIde(est);
-                if (accion === "pull" || accion === "cambiar") void encolarDiscoPcIde(est, () => actualizarArbolPcIde(est));
+                if (["descartarParcial", "abortarMerge"].includes(accion)) await encolarDiscoPcIde(est, () => actualizarArbolPcIde(est), true);
+                if (["pull", "cambiar"].includes(accion)) void encolarDiscoPcIde(est, () => actualizarArbolPcIde(est));
               }
               salida.textContent = resultado.salida || "";
               salida.hidden = !salida.textContent;
@@ -17685,7 +18275,9 @@ self.addEventListener("fetch", evento => {
               if (accion === "commit") { mensaje.value = ""; seleccion.clear(); }
             }
           } catch (error) {
-            avisoAccion = error.message === "commit_cambio" ? t("O último commit mudou. Confira o histórico e tente de novo.") : mensajePuenteIde(error);
+            avisoAccion = error.message === "commit_cambio" ? t("O último commit mudou. Confira o histórico e tente de novo.")
+              : error.message === "cambiado" ? t("O diff mudou. Confira as alterações e selecione novamente.")
+              : (herramientasProyectoPcIde(est) ? mensajeLevaCuatroIde(error) : mensajePuenteIde(error));
           }
           try { await actualizar(); }
           catch (error) {
@@ -18765,7 +19357,14 @@ self.addEventListener("fetch", evento => {
         const paneles = [[datos, t("Dados")], [consulta, t("Consulta SQL")], [diagrama, t("Diagrama")]];
         const pestanas = paneles.map(([panel, rotulo]) => botonFaseIde(rotulo, () => elegirPanel(panel)));
         barra.append(...pestanas);
-        if (herramientasProyectoPcIde(est)) barra.append(...accionesBancoIde(ruta, estado));
+        if (herramientasProyectoPcIde(est)) barra.append(botonFaseIde(t("Montar consulta"), () => {
+          void abrirConstructorSqlIde({
+            motor: "sqlite", esquema: tablasSql(), vigente,
+            pedirRelaciones: () => pedir("relaciones"),
+            copiar: sql => { elegirPanel(consulta); editorSql.setValue(sql); editorSql.focus(); },
+            ejecutar: sql => { elegirPanel(consulta); void ejecutarConsulta(sql); }
+          });
+        }), ...accionesBancoIde(ruta, estado));
         contenido.append(datos, consulta, diagrama);
         cuerpo.append(lateral, contenido);
         raiz.append(textoFaseIde("strong", ruta, "ide-sqlite-ruta"), barra, estado, cuerpo);
