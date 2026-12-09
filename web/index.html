@@ -2393,6 +2393,49 @@
     .ide-herramienta-fila { display:flex; flex-wrap:wrap; align-items:center; gap:var(--espacio-2); }
     .ide-herramienta-fila > code { flex:1 1 14em; min-width:0; overflow-wrap:anywhere; }
     .ide-herramienta-pc pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+    .ide-fase-dialogo.ide-video { font-size:var(--texto-base); border-radius:var(--radio-panel); padding:var(--espacio-4); }
+    .ide-fase-dialogo.ide-video-grabar { width:min(660px, calc(100vw - var(--espacio-5))); }
+    .ide-fase-dialogo.ide-video-editor { width:min(1040px, calc(100vw - var(--espacio-5))); }
+    .ide-video .ide-fase-cabecera h3 { font-size:var(--texto-grande); }
+    .ide-video .btn.primary { background:var(--relleno-primario); box-shadow:none; }
+    .ide-video-campo { display:inline-grid; gap:var(--espacio-1); min-width:0; font-size:var(--texto-pequeno); }
+    .ide-video .ide-video-campo :is(input, select) { max-width:100%; min-width:0; }
+    .ide-video .ide-video-campo input[type=number] { width:6rem; }
+    .ide-video-fila, .ide-video-clips { display:flex; flex-wrap:wrap; align-items:end; gap:var(--espacio-2); margin:var(--espacio-2) 0; }
+    .ide-video-fila > :is(input[type=range], select) { flex:1 1 10rem; min-width:0; }
+    .ide-video-fila output, .ide-video-barra time { font-variant-numeric:tabular-nums; align-self:center; }
+    .ide-video-fuentes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:var(--espacio-2); max-height:40vh; overflow:auto; }
+    .ide-video-fuentes .btn { display:grid; place-content:center; gap:var(--espacio-2); min-height:4rem; overflow-wrap:anywhere; }
+    .ide-video-fuentes img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; }
+    .ide-video [aria-pressed=true] { border-color:var(--primary); background:var(--acento-suave); }
+    .ide-video-barra { position:fixed; z-index:180; right:var(--espacio-4); bottom:var(--espacio-4);
+      display:flex; flex-wrap:wrap; align-items:center; gap:var(--espacio-2); max-width:calc(100vw - var(--espacio-5));
+      padding:var(--espacio-2); background:var(--panel); border:1px solid var(--control-line);
+      border-radius:var(--radio-control); font-size:var(--texto-pequeno); }
+    .ide-video-barra time::before { content:""; display:inline-block; width:.55rem; height:.55rem;
+      background:var(--red); border-radius:50%; margin-inline:var(--espacio-1) var(--espacio-2); }
+    .ide-video-barra[data-pausa] time::before { background:var(--muted); }
+    .ide-video-barra .muted:empty { display:none; }
+    .ide-video-previa { position:relative; display:grid; place-items:center; background:#0c0c0e;
+      width:100%; height:clamp(150px,38vh,450px); overflow:hidden; border-radius:var(--radio-control); }
+    .ide-video-previa video { display:block; width:100%; height:100%; object-fit:contain; }
+    .ide-video-sobreimpresion { position:absolute; bottom:var(--espacio-4); max-width:90%; padding:var(--espacio-1) var(--espacio-2);
+      background:#111113; color:#fafafa; font-weight:600; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere; pointer-events:none; }
+    .ide-video-sobreimpresion:empty { display:none; }
+    .ide-video-sobreimpresion.ide-video-titulo { inset:0; display:grid; place-items:center; max-width:none;
+      padding:var(--espacio-5); font-size:var(--texto-titulo); }
+    .ide-video-cinta { overflow-x:auto; background:var(--surface-2); border:1px solid var(--control-line); border-radius:var(--radio-control); }
+    .ide-video-pistas { position:relative; display:flex; height:56px; cursor:crosshair; }
+    .ide-video-pistas::after { content:""; position:absolute; top:0; bottom:0; left:min(var(--cursor,0%), calc(100% - 2px)); width:2px; background:var(--primary-2); pointer-events:none; }
+    .ide-video-pista { display:flex; position:relative; min-width:0; overflow:hidden; border-inline-end:1px solid var(--control-line); }
+    .ide-video-pista.seleccionado { box-shadow:inset 0 -3px var(--primary); }
+    .ide-video-pista img { width:0; min-width:0; flex:1; height:calc(100% - 3px); object-fit:cover; pointer-events:none; }
+    .ide-video-tarjeta { display:grid; place-items:center; overflow:hidden; background:var(--acento-suave); font-size:var(--texto-pequeno); }
+    .ide-video-marca { position:absolute; top:0; bottom:3px; width:3px; background:#ffe08a; }
+    .ide-video-silencio { position:absolute; top:0; bottom:3px; background:rgb(248 113 113 / 42%); border-inline:1px solid #f87171; }
+    .ide-video details { margin:var(--espacio-3) 0; border-block:1px solid var(--control-line); padding:var(--espacio-2) 0; }
+    .ide-video-salida img { display:block; width:min(240px,100%); border-radius:var(--radio-control); }
+    .ide-video-clips .btn { max-width:100%; overflow-wrap:anywhere; }
     .ide-diseno { width:min(950px, calc(100vw - var(--espacio-5))); font-size:var(--texto-base); border-radius:var(--radio-panel); }
     .ide-diseno .ide-fase-cabecera h3 { font-size:var(--texto-grande); }
     .ide-diseno { padding:var(--espacio-4); }
@@ -6531,7 +6574,11 @@ json.dumps(_resultado)
         ] : [];
         const diseno = comandosDisenoIde().map(([rotulo, , accion]) => botonFaseIde(rotulo, accion));
         const requisitos = botonFaseIde(t("Pré-requisitos do PC…"), abrirRequisitosPcIde);
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const herramientasVideo = herramientasProyectoPcIde(ide) ? [
+          botonFaseIde(t("Gravar tela…"), abrirGrabacionVideoIde),
+          botonFaseIde(t("Editor de vídeo…"), () => abrirEditorVideoIde())
+        ] : [];
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasVideo, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
         if (herramientasProyectoPcIde(ide)) {
           const comandos = comandosOficinaIde();
           const lista = herramientas.querySelector(".ide-menu-lista");
@@ -6994,6 +7041,10 @@ json.dumps(_resultado)
         });
       }
       function abrirArchivoIde(ruta, enfocar = true) {
+        if (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide) && ruta.startsWith("videos/") && videoDelProyectoIde(ruta)) {
+          void abrirEditorVideoIde(ruta);
+          return;
+        }
         if (profesorIde?.est === ide && ruta !== ide.activo) limpiarMarcaProfesorIde(profesorIde);
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
@@ -11297,6 +11348,8 @@ json.dumps(_resultado)
           [t("Baixar projeto (.zip)"), "", pulsar("#ideZip")],
           [t("Histórico do arquivo"), "", abrirHistorialIde],
           ...(herramientasDiscoNativoIde(ide) ? [
+            [t("Gravar tela…"), "Ctrl+Alt+R", abrirGrabacionVideoIde],
+            [t("Editor de vídeo…"), "", () => abrirEditorVideoIde()],
             [t("Pontos de restauração"), "", () => abrirCopiasPcIde()],
             [t("Abrir banco SQLite"), "", abrirSelectorSqlitePcIde],
             [t("Publicar site…"), "", abrirPublicarSitioIde]
@@ -17631,6 +17684,846 @@ self.addEventListener("fetch", evento => {
 
       // --- Puntos de restauración del proyecto en disco ---
       const herramientasDiscoNativoIde = est => !!(window.codestudioNativo && est?.pc && espacioPcVivo(est) && tokenPuenteIde());
+      // --- Grabación y montaje en el espacio del PC ---
+      let grabacionVideoIde, preparacionVideoIde, editorVideoIde;
+      const videoDelProyectoIde = ruta => typeof ruta === "string" && rutaValida(ruta) && /\.(webm|mp4)$/i.test(ruta);
+      const videoPcIde = (est, accion, datos) => solicitarPuenteIde("/video/" + accion, {
+        datos: { proyecto: est.ej.pc.id, ...datos }, espera: 120000
+      });
+      const errorVideoIde = error => error.estado === 404 ? t("Atualize o programa") : mensajePuenteIde(error);
+      const auxiliarVideoIde = (ruta, tipo) => ruta.replace(/\.(webm|mp4)$/i, "." + tipo + ".json");
+      const segundosVideoIde = valor => Math.round(valor * 1000) / 1000;
+      const relojVideoIde = valor => {
+        const segundos = Math.max(0, Math.floor(valor));
+        return Math.floor(segundos / 60) + ":" + String(segundos % 60).padStart(2, "0");
+      };
+      function filaVideoIde(...nodos) {
+        const fila = textoFaseIde("div", "", "ide-video-fila");
+        fila.append(...nodos);
+        return fila;
+      }
+      const campoVideoIde = (rotulo, control) => {
+        const campo = textoFaseIde("label", "", "ide-video-campo");
+        campo.append(textoFaseIde("span", rotulo), control);
+        return campo;
+      };
+      function numeroVideoIde(valor, minimo = 0, paso = .1) {
+        const entrada = document.createElement("input");
+        Object.assign(entrada, { type: "number", min: minimo, step: paso, value: valor });
+        return entrada;
+      }
+      function opcionesVideoIde(opciones) {
+        const selector = document.createElement("select");
+        for (const [valor, titulo] of opciones) selector.add(new Option(titulo, valor));
+        return selector;
+      }
+      async function guardarJsonVideoIde(est, ruta, datos) {
+        await discoPcIde(est, "escribir", { ruta, texto: JSON.stringify(datos, null, 2) + "\n" });
+      }
+      async function leerJsonVideoIde(est, ruta) {
+        try { return JSON.parse((await discoPcIde(est, "leer", { ruta })).texto); }
+        catch (error) { if (error.message === "no_existe") return null; throw error; }
+      }
+      async function medioVideoIde(est, ruta) {
+        if (window.codestudioNativo.urlVideo) {
+          return { url: await window.codestudioNativo.urlVideo(est.ej.pc.id, ruta) };
+        }
+        const { b64 } = await discoPcIde(est, "leer", { ruta });
+        const blob = new Blob([base64ABytes(b64)], { type: /\.mp4$/i.test(ruta) ? "video/mp4" : "video/webm" });
+        return { url: URL.createObjectURL(blob), blob };
+      }
+
+      async function abrirGrabacionVideoIde() {
+        if (grabacionVideoIde) { detenerVideoIde(grabacionVideoIde); return; }
+        const est = ide, nativo = window.codestudioNativo;
+        if (!herramientasDiscoNativoIde(est) || preparacionVideoIde) return;
+        if (!nativo.fuentesGrabacion || !nativo.elegirFuente) { estadoIde(t("Atualize o programa")); return; }
+        const dialogo = dialogoFaseIde(t("Gravar tela…"), "ide-video ide-video-grabar", "idePrepararVideo");
+        preparacionVideoIde = dialogo;
+        const fuentes = textoFaseIde("div", "", "ide-video-fuentes");
+        const micros = opcionesVideoIde([["", t("Sem microfone")], ["default", t("Microfone padrão")]]);
+        const nivel = document.createElement("meter");
+        nivel.max = 1; nivel.hidden = true; nivel.setAttribute("aria-label", t("Nível do microfone"));
+        const aviso = textoFaseIde("p", "", "muted"); aviso.setAttribute("role", "status");
+        const iniciar = botonFaseIde(t("Iniciar gravação"), () => void capturar());
+        iniciar.classList.add("primary"); iniciar.disabled = true;
+        dialogo.append(fuentes, filaVideoIde(campoVideoIde(t("Microfone"), micros), nivel), aviso, iniciar);
+        dialogo.showModal();
+        let fuente, micro, sonido, analizador, animacion, turno = 0, ocupada = false, audioSistema = false;
+        function limpiarMicro() {
+          ++turno;
+          cancelAnimationFrame(animacion);
+          micro?.getTracks().forEach(pista => pista.stop());
+          sonido?.close().catch(() => {});
+          micro = sonido = analizador = null;
+          nivel.hidden = true;
+        }
+        dialogo.addEventListener("close", () => { limpiarMicro(); preparacionVideoIde = null; });
+        function dibujarFuentes(lista) {
+          fuentes.replaceChildren();
+          for (const dato of [{ id: null, nombre: t("Só a janela do Codestudio") }, ...lista]) {
+            const boton = botonFaseIde(dato.nombre, () => {
+              fuente = dato.id;
+              [...fuentes.children].forEach(otro => otro.setAttribute("aria-pressed", String(otro === boton)));
+            });
+            if (dato.miniatura) {
+              const imagen = document.createElement("img");
+              imagen.src = "data:image/png;base64," + dato.miniatura; imagen.alt = "";
+              boton.prepend(imagen);
+            }
+            fuentes.append(boton);
+          }
+          fuentes.firstElementChild.click();
+          iniciar.disabled = false;
+        }
+        async function enumerarMicros() {
+          const lista = await navigator.mediaDevices.enumerateDevices();
+          const seleccionado = micros.value;
+          micros.replaceChildren(new Option(t("Sem microfone"), ""), new Option(t("Microfone padrão"), "default"));
+          for (const dispositivo of lista.filter(dato => dato.kind === "audioinput" && dato.deviceId && dato.deviceId !== "default")) {
+            micros.add(new Option(dispositivo.label || t("Microfone {n}", { n: micros.options.length - 1 }), dispositivo.deviceId));
+          }
+          micros.value = seleccionado;
+        }
+        micros.onchange = async () => {
+          limpiarMicro();
+          aviso.textContent = "";
+          if (!micros.value) return;
+          const solicitud = turno;
+          iniciar.disabled = true;
+          try {
+            const flujo = await navigator.mediaDevices.getUserMedia({ audio: micros.value === "default" ? true : { deviceId: { exact: micros.value } } });
+            if (solicitud !== turno || !dialogo.open) { flujo.getTracks().forEach(pista => pista.stop()); return; }
+            micro = flujo; sonido = new AudioContext();
+            analizador = sonido.createAnalyser();
+            sonido.createMediaStreamSource(micro).connect(analizador);
+            const muestras = new Float32Array(analizador.fftSize);
+            nivel.hidden = false;
+            const medir = () => {
+              analizador.getFloatTimeDomainData(muestras);
+              nivel.value = Math.min(1, Math.sqrt(muestras.reduce((suma, valor) => suma + valor * valor, 0) / muestras.length) * 4);
+              animacion = requestAnimationFrame(medir);
+            };
+            medir();
+            await enumerarMicros();
+          } catch (_) {
+            if (solicitud === turno) {
+              limpiarMicro(); micros.value = "";
+              aviso.textContent = t("Não foi possível acessar o microfone.");
+            }
+          } finally { if (dialogo.open && (solicitud === turno || !micros.value)) iniciar.disabled = fuente === undefined; }
+        };
+        dibujarFuentes([]);
+        try {
+          const respuesta = await nativo.fuentesGrabacion();
+          if (!dialogo.open || ocupada) return;
+          audioSistema = !!respuesta?.audioSistema;
+          dibujarFuentes(respuesta?.fuentes || []);
+          if (respuesta?.error) aviso.textContent = t("A lista de fontes está indisponível. Você pode gravar a janela do Codestudio.");
+          await enumerarMicros();
+        } catch (error) { aviso.textContent = errorVideoIde(error); }
+
+        async function capturar() {
+          if (ocupada || fuente === undefined || !espacioPcVisible(est)) return;
+          ocupada = true; iniciar.disabled = micros.disabled = true;
+          let pantalla, mezcla, flujoMicro, contexto;
+          let sesion;
+          const selectorFuente = fuente;
+          for (const boton of fuentes.children) boton.disabled = true;
+          try {
+            const aceptada = await nativo.elegirFuente(selectorFuente);
+            if (aceptada === false) throw new Error("cancelado");
+            if (!dialogo.open) return;
+            pantalla = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: audioSistema });
+            if (!dialogo.open || !espacioPcVisible(est)) return;
+            flujoMicro = micro; contexto = sonido; micro = sonido = null;
+            cancelAnimationFrame(animacion);
+            const pistas = [...pantalla.getVideoTracks()];
+            if (flujoMicro) {
+              mezcla = contexto.createMediaStreamDestination();
+              contexto.createMediaStreamSource(flujoMicro).connect(mezcla);
+              if (pantalla.getAudioTracks().length) contexto.createMediaStreamSource(pantalla).connect(mezcla);
+              await contexto.resume();
+              pistas.push(...mezcla.stream.getAudioTracks());
+            } else pistas.push(...pantalla.getAudioTracks());
+            const tipo = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+              .find(formato => MediaRecorder.isTypeSupported(formato));
+            const grabador = new MediaRecorder(new MediaStream(pistas), {
+              ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 3500000
+            });
+            dialogo.close();
+            sesion = {
+              est, grabador, marcas: [], acumulado: 0, desde: null, trozos: Promise.resolve(), indice: 0,
+              limpiar() {
+                for (const flujo of [pantalla, flujoMicro, mezcla?.stream]) flujo?.getTracks().forEach(pista => pista.stop());
+                contexto?.close().catch(() => {});
+              }
+            };
+            grabacionVideoIde = sesion;
+            await iniciarVideoIde(sesion);
+          } catch (error) {
+            const mensaje = error.name === "NotAllowedError" ? t("Captura de tela cancelada ou sem permissão.") : errorVideoIde(error);
+            if (dialogo.open) aviso.textContent = mensaje; else estadoIde(mensaje);
+            if (sesion) { sesion.barra?.remove(); grabacionVideoIde = null; sesion.limpiar(); }
+          } finally {
+            if (!sesion) {
+              pantalla?.getTracks().forEach(pista => pista.stop());
+              flujoMicro?.getTracks().forEach(pista => pista.stop());
+              contexto?.close().catch(() => {});
+            }
+            ocupada = false;
+            iniciar.disabled = micros.disabled = false;
+            for (const boton of fuentes.children) boton.disabled = false;
+          }
+        }
+      }
+
+      function tiempoGrabacionIde(sesion) {
+        return (sesion.acumulado + (sesion.desde === null ? 0 : performance.now() - sesion.desde)) / 1000;
+      }
+      function marcarGrabacionIde(sesion) {
+        if (!sesion.iniciada || sesion.terminando) return;
+        sesion.marcas.push(segundosVideoIde(tiempoGrabacionIde(sesion)));
+        sesion.estado.textContent = t("Marca em {tempo}", { tempo: relojVideoIde(sesion.marcas.at(-1)) });
+      }
+      function detenerVideoIde(sesion) {
+        if (sesion.terminando) return;
+        sesion.cancelada = !sesion.iniciada;
+        if (!sesion.iniciada) return;
+        sesion.terminando = true;
+        if (sesion.grabador.state !== "inactive") sesion.grabador.stop();
+        sesion.limpiar();
+        sesion.barra.querySelectorAll("button").forEach(boton => boton.disabled = true);
+        sesion.estado.textContent = t("Salvando…");
+      }
+      async function iniciarVideoIde(sesion) {
+        const { est, grabador } = sesion;
+        const barra = sesion.barra = textoFaseIde("div", "", "ide-video-barra");
+        const reloj = textoFaseIde("time", "0:00");
+        const estado = sesion.estado = textoFaseIde("span", "", "muted");
+        estado.setAttribute("role", "status");
+        const pausar = botonFaseIde(t("Pausar"), () => {
+          if (grabador.state === "recording") {
+            sesion.acumulado = tiempoGrabacionIde(sesion) * 1000;
+            sesion.desde = null;
+            grabador.pause();
+            pausar.textContent = t("Retomar");
+            barra.dataset.pausa = "true";
+          } else if (grabador.state === "paused") {
+            sesion.desde = performance.now();
+            grabador.resume();
+            pausar.textContent = t("Pausar");
+            delete barra.dataset.pausa;
+          }
+        });
+        const marcar = botonFaseIde(t("Marcar momento"), () => marcarGrabacionIde(sesion));
+        marcar.title = "Ctrl+Alt+M";
+        const parar = botonFaseIde(t("Parar"), () => detenerVideoIde(sesion));
+        marcar.disabled = pausar.disabled = true;
+        barra.append(reloj, estado, pausar, marcar, parar);
+        (document.fullscreenElement || $("#ide") || document.body).append(barra);
+        grabador.stream.getVideoTracks()[0].addEventListener("ended", () => detenerVideoIde(sesion), { once: true });
+        for (let restante = 3; restante && !sesion.cancelada; restante--) {
+          estado.textContent = t("Gravando em {n}…", { n: restante });
+          await pausa(1000);
+        }
+        if (sesion.cancelada || !espacioPcVisible(est)) {
+          sesion.limpiar(); barra.remove(); grabacionVideoIde = null; return;
+        }
+        estado.textContent = t("Salvando…");
+        const nombre = "gravacion-" + new Date().toISOString().replace(/[:.]/g, "-");
+        const inicio = await videoPcIde(est, "guardar-inicio", { nombre, mime: grabador.mimeType });
+        const { id } = inicio;
+        let relojIntervalo, errorGrabacion;
+        const finalizar = async () => {
+          clearInterval(relojIntervalo);
+          try {
+            await sesion.trozos;
+            if (sesion.cancelada || errorGrabacion) {
+              await videoPcIde(est, "guardar-cancelar", { id });
+              if (errorGrabacion) throw errorGrabacion;
+              return;
+            }
+            const { ruta } = await videoPcIde(est, "guardar-fin", { id });
+            if (!videoDelProyectoIde(ruta)) throw new Error("video");
+            try { await guardarJsonVideoIde(est, auxiliarVideoIde(ruta, "marcas"), { marcas: sesion.marcas }); }
+            catch (error) { estadoIde(errorVideoIde(error)); }
+            void actualizarArbolPcIde(est).catch(() => {});
+            if (espacioPcVisible(est)) void abrirEditorVideoIde(ruta);
+          } catch (error) { estadoIde(errorVideoIde(error)); }
+          finally { sesion.limpiar(); barra.remove(); grabacionVideoIde = null; }
+        };
+        if (sesion.cancelada || !espacioPcVisible(est)) { await finalizar(); return; }
+        grabador.ondataavailable = ({ data }) => {
+          if (!data.size) return;
+          const indice = sesion.indice++;
+          sesion.trozos = sesion.trozos.then(async () => {
+            if (errorGrabacion) return;
+            await videoPcIde(est, "guardar-trozo", { id, n: indice, b64: await blobABase64(data) });
+          }).catch(error => { errorGrabacion = error; detenerVideoIde(sesion); });
+        };
+        grabador.onerror = () => { errorGrabacion ||= new Error("grabacion"); detenerVideoIde(sesion); };
+        grabador.onstop = () => void finalizar();
+        try { grabador.start(5000); }
+        catch (error) {
+          await videoPcIde(est, "guardar-cancelar", { id }).catch(() => {});
+          throw error;
+        }
+        sesion.iniciada = true; sesion.desde = performance.now();
+        relojIntervalo = setInterval(() => { reloj.textContent = relojVideoIde(tiempoGrabacionIde(sesion)); }, 250);
+        marcar.disabled = pausar.disabled = false;
+        estado.textContent = "";
+      }
+
+      async function abrirEditorVideoIde(ruta) {
+        const est = ide;
+        if (!herramientasDiscoNativoIde(est) || !espacioPcVisible(est) || editorVideoIde?.open) return;
+        const dialogo = editorVideoIde = dialogoFaseIde(t("Editor de vídeo…"), "ide-video ide-video-editor", "ideEditarVideo");
+        const aviso = textoFaseIde("p", "", "muted"); aviso.setAttribute("role", "status");
+        const resultado = textoFaseIde("div", "", "ide-video-resultado");
+        const selector = opcionesVideoIde([["", t("Escolher vídeo do projeto…")],
+          ...Array.from(new Set([ruta, ...est.archivos.map(a => a.ruta).filter(r => r.startsWith("videos/"))].filter(videoDelProyectoIde))).map(r => [r, r])]);
+        dialogo.append(campoVideoIde(t("Vídeo do projeto"), selector), aviso, resultado);
+        dialogo.showModal();
+        let turno = 0, limpiar;
+        dialogo.addEventListener("close", () => { ++turno; limpiar?.(); });
+        const abrir = async () => {
+          const solicitud = ++turno, origen = selector.value;
+          limpiar?.(); limpiar = null;
+          resultado.replaceChildren();
+          if (!origen) { aviso.textContent = t("Coloque um arquivo WebM ou MP4 na pasta videos do projeto."); return; }
+          aviso.textContent = t("Carregando vídeo…");
+          try {
+            const [guardado, marcas] = await Promise.all([
+              leerJsonVideoIde(est, auxiliarVideoIde(origen, "edicion")),
+              leerJsonVideoIde(est, auxiliarVideoIde(origen, "marcas"))
+            ]);
+            if (solicitud !== turno || !dialogo.open) return;
+            aviso.textContent = "";
+            limpiar = montarEditorVideoIde(est, dialogo, resultado, aviso, origen, guardado, marcas);
+          } catch (error) { if (solicitud === turno) aviso.textContent = errorVideoIde(error); }
+        };
+        selector.onchange = abrir;
+        if (ruta && videoDelProyectoIde(ruta)) selector.value = ruta;
+        else if (selector.options.length === 2) selector.selectedIndex = 1;
+        await abrir();
+      }
+
+      function montarEditorVideoIde(est, dialogo, raiz, aviso, origen, guardado, datosMarcas) {
+        const marcas = Array.isArray(datosMarcas?.marcas) ? datosMarcas.marcas.filter(Number.isFinite) : [];
+        const proyecto = {
+          version: 1, clips: [], titulo: { texto: "", duracion: 3 }, subtitulos: [],
+          ...(guardado?.version === 1 ? guardado : {})
+        };
+        proyecto.clips = proyecto.clips.filter(clip => videoDelProyectoIde(clip.ruta) &&
+          Number.isFinite(clip.inicio) && Number.isFinite(clip.fin) && clip.inicio >= 0 && clip.fin > clip.inicio);
+        const rutaEdicion = auxiliarVideoIde(origen, "edicion");
+        const medios = new Map(), miniaturas = new Map(), atras = [], adelante = [];
+        const video = document.createElement("video");
+        video.preload = "metadata";
+        const rotulo = textoFaseIde("div", "", "ide-video-sobreimpresion");
+        const cuadro = textoFaseIde("div", "", "ide-video-previa"); cuadro.append(video, rotulo);
+        const pistas = textoFaseIde("div", "", "ide-video-pistas");
+        const cinta = textoFaseIde("div", "", "ide-video-cinta");
+        cinta.append(pistas);
+        const cursor = document.createElement("input");
+        Object.assign(cursor, { type: "range", min: 0, max: 0, step: .01, value: 0 });
+        cursor.setAttribute("aria-label", t("Cursor da linha do tempo"));
+        const reloj = textoFaseIde("output", "0:00");
+        const zoom = opcionesVideoIde([[1, "100%"], [2, "200%"], [4, "400%"], [8, "800%"]]);
+        const reproducir = botonFaseIde(t("Reproduzir"), () => void reproducirMontaje());
+        const listaClips = textoFaseIde("div", "", "ide-video-clips");
+        const controles = textoFaseIde("div", "", "ide-video-controles");
+        const titulo = document.createElement("input"); titulo.type = "text"; titulo.maxLength = 200;
+        const duracionTitulo = numeroVideoIde(3, 1);
+        duracionTitulo.max = 15;
+        const listaSubtitulos = textoFaseIde("div", "", "ide-video-subtitulos");
+        const anadirSubtitulo = botonFaseIde(t("Adicionar legenda no cursor"), () => cambiar(() => {
+          const inicio = Math.max(inicioTitulo(), +cursor.value);
+          if (inicio < duracion()) proyecto.subtitulos.push({ inicio, fin: Math.min(duracion(), inicio + 2), texto: "" });
+        }));
+        const detalles = document.createElement("details");
+        detalles.append(textoFaseIde("summary", t("Título e legendas")),
+          filaVideoIde(campoVideoIde(t("Título de abertura"), titulo), campoVideoIde(t("Duração (s)"), duracionTitulo)),
+          anadirSubtitulo, listaSubtitulos);
+        const formatos = opcionesVideoIde([
+          ["original", t("Original")], ["youtube", t("YouTube 16:9")], ["vertical", t("Vertical 9:16 (Reels, TikTok, Shorts)")],
+          ["cuadrado", t("Quadrado 1:1")], ["linkedin", "LinkedIn"]
+        ]);
+        const salida = textoFaseIde("div", "", "ide-video-salida");
+        const progreso = document.createElement("progress"); progreso.max = 100; progreso.hidden = true;
+        progreso.setAttribute("aria-label", t("Progresso da exportação"));
+        const exportar = botonFaseIde(t("Exportar para publicar"), () => void exportarMontaje());
+        exportar.classList.add("primary");
+        const guardar = botonFaseIde(t("Salvar edição"), () => void guardarMontaje().catch(mostrarError));
+        const deshacer = botonFaseIde(t("Desfazer"), () => restaurar(atras, adelante));
+        const rehacer = botonFaseIde(t("Refazer"), () => restaurar(adelante, atras));
+        const limite = numeroVideoIde(-35, -90, 1); limite.max = -1;
+        const detectar = botonFaseIde(t("Cortar silêncios"), () => void detectarSilencios());
+        const quitar = botonFaseIde(t("Remover todos os silêncios"), () => confirmarCorte("Remover todos os silêncios?", false));
+        const margen = numeroVideoIde(5, .1);
+        const soloMarcas = botonFaseIde(t("Manter só os destaques"), () => confirmarCorte("Manter só os destaques?", true));
+        const archivo = opcionesVideoIde([["", t("Escolher outro clipe…")],
+          ...est.archivos.map(a => a.ruta).filter(videoDelProyectoIde).map(r => [r, r])]);
+        const sumar = botonFaseIde(t("Adicionar clipe"), async () => {
+          if (!archivo.value) return;
+          const ruta = archivo.value;
+          sumar.disabled = true;
+          try {
+            const fin = await cargarMiniaturas(ruta);
+            if (vigente()) cambiar(() => { seleccionado = proyecto.clips.push({ ruta, inicio: 0, fin }) - 1; });
+          } catch (error) { mostrarError(error); }
+          finally { sumar.disabled = false; }
+        });
+        const dividir = botonFaseIde(t("Dividir (S)"), dividirClip);
+        const eliminar = botonFaseIde(t("Apagar trecho"), () => {
+          if (!proyecto.clips[seleccionado]) return;
+          confirm(t("Apagar trecho?"), proyecto.clips[seleccionado].ruta, () => {
+            if (vigente() && proyecto.clips[seleccionado]) cambiar(() => proyecto.clips.splice(seleccionado, 1));
+          });
+        });
+        raiz.append(cuadro, filaVideoIde(reproducir, reloj, cursor, campoVideoIde(t("Zoom"), zoom)), cinta, listaClips, controles,
+          filaVideoIde(dividir, eliminar, archivo, sumar, deshacer, rehacer, guardar),
+          filaVideoIde(campoVideoIde(t("Limite (dB)"), limite), detectar, quitar,
+            campoVideoIde(t("Margem da marca (s)"), margen), soloMarcas),
+          detalles, filaVideoIde(campoVideoIde(t("Formato"), formatos), exportar, progreso), salida);
+        let seleccionado = 0, cerrado = false, solicitudPrevia = 0, indicePrevia = -1, rutaPrevia;
+        let reproduciendo = false, fotograma, relojTitulo, segundosTitulo;
+        let guardando = Promise.resolve(), temporizador, exportando = false, detectando = false;
+        const silencios = new Map();
+        const vigente = () => !cerrado && dialogo.open;
+        const mostrarError = error => { if (vigente()) aviso.textContent = errorVideoIde(error); };
+        const inicioTitulo = () => proyecto.titulo.texto.trim() ? proyecto.titulo.duracion : 0;
+        const segmentos = () => {
+          let posicion = inicioTitulo();
+          return proyecto.clips.map(clip => {
+            const tramo = { clip, posicion, largo: clip.fin - clip.inicio };
+            posicion += tramo.largo;
+            return tramo;
+          });
+        };
+        const duracion = () => segmentos().reduce((suma, tramo) => suma + tramo.largo, inicioTitulo());
+        const instantanea = () => JSON.stringify(proyecto);
+        function guardarMontaje() {
+          clearTimeout(temporizador);
+          const contenido = JSON.parse(instantanea());
+          const operacion = guardando.then(() => guardarJsonVideoIde(est, rutaEdicion, contenido));
+          guardando = operacion.catch(() => {});
+          return operacion;
+        }
+        function programarGuardado() {
+          clearTimeout(temporizador);
+          temporizador = setTimeout(() => {
+            temporizador = null;
+            void guardarMontaje().catch(mostrarError);
+          }, 300);
+        }
+        function cambiar(accion) {
+          const anterior = instantanea();
+          accion();
+          if (anterior === instantanea()) return;
+          atras.push(anterior);
+          if (atras.length > 100) atras.shift();
+          adelante.length = 0;
+          actualizarMontaje();
+        }
+        function restaurar(pila, inversa) {
+          if (!pila.length) return;
+          inversa.push(instantanea());
+          Object.assign(proyecto, JSON.parse(pila.pop()));
+          actualizarMontaje();
+        }
+        function actualizarMontaje() {
+          pausarMontaje();
+          seleccionado = Math.min(seleccionado, proyecto.clips.length - 1);
+          pintar();
+          void buscar(+cursor.value);
+          programarGuardado();
+        }
+        function leerMedio(ruta) {
+          if (!medios.has(ruta)) medios.set(ruta, medioVideoIde(est, ruta).then(medio => {
+            if (!vigente() && medio.blob) URL.revokeObjectURL(medio.url);
+            return medio;
+          }).catch(error => { medios.delete(ruta); throw error; }));
+          return medios.get(ruta);
+        }
+        async function cargarMiniaturas(ruta) {
+          if (!miniaturas.has(ruta)) {
+            const [datos, info] = await Promise.all([
+              videoPcIde(est, "miniaturas", { ruta, cantidad: 16 }),
+              videoPcIde(est, "info", { ruta })
+            ]);
+            miniaturas.set(ruta, { ...datos, duracion: info.duracion });
+          }
+          const tiempo = miniaturas.get(ruta).duracion;
+          if (!(tiempo > 0)) throw new Error("video");
+          return tiempo;
+        }
+        function pausarMontaje() {
+          reproduciendo = false;
+          video.pause();
+          cancelAnimationFrame(fotograma);
+          reproducir.textContent = t("Reproduzir");
+        }
+        async function buscar(segundo, forzar = false) {
+          const turno = ++solicitudPrevia;
+          const tramos = segmentos();
+          const indice = tramos.findIndex(tramo => segundo < tramo.posicion + tramo.largo);
+          const destino = tramos[indice < 0 ? tramos.length - 1 : indice];
+          cursor.value = segundo;
+          reloj.value = relojVideoIde(segundo) + " / " + relojVideoIde(duracion());
+          pistas.style.setProperty("--cursor", (duracion() ? segundo / duracion() * 100 : 0) + "%");
+          const enTitulo = segundo < inicioTitulo();
+          video.style.visibility = enTitulo ? "hidden" : "";
+          rotulo.classList.toggle("ide-video-titulo", enTitulo);
+          rotulo.textContent = enTitulo ? proyecto.titulo.texto : proyecto.subtitulos
+            .filter(leyenda => segundo >= leyenda.inicio && segundo < leyenda.fin).map(leyenda => leyenda.texto).join("\n");
+          if (enTitulo || !destino) {
+            video.pause(); indicePrevia = -1;
+            return;
+          }
+          try {
+            const { clip, posicion } = destino;
+            const indiceNuevo = indice < 0 ? tramos.length - 1 : indice;
+            if (indicePrevia === indiceNuevo && rutaPrevia === clip.ruta && !forzar) return;
+            if (rutaPrevia !== clip.ruta) {
+              const medio = await leerMedio(clip.ruta);
+              if (turno !== solicitudPrevia || !vigente()) return;
+              video.src = medio.url;
+              rutaPrevia = clip.ruta;
+            }
+            video.currentTime = Math.min(clip.fin, clip.inicio + Math.max(0, segundo - posicion));
+            indicePrevia = indiceNuevo;
+            if (reproduciendo) await video.play();
+          } catch (error) { if (vigente() && turno === solicitudPrevia) { pausarMontaje(); mostrarError(error); } }
+        }
+        async function reproducirMontaje() {
+          if (reproduciendo) { pausarMontaje(); return; }
+          if (!duracion()) return;
+          segundosTitulo = +cursor.value >= duracion() ? 0 : +cursor.value;
+          relojTitulo = performance.now();
+          reproduciendo = true; reproducir.textContent = t("Pausar");
+          await buscar(segundosTitulo, true);
+          if (reproduciendo) fotograma = requestAnimationFrame(avanzar);
+        }
+        function avanzar(ahora) {
+          if (!reproduciendo) return;
+          const tramo = segmentos()[indicePrevia];
+          let segundo;
+          if (!tramo) segundo = Math.min(inicioTitulo(), segundosTitulo + (ahora - relojTitulo) / 1000);
+          else segundo = tramo.posicion + (video.ended ? tramo.largo : Math.min(tramo.largo, Math.max(0, video.currentTime - tramo.clip.inicio)));
+          if (segundo >= duracion()) { pausarMontaje(); void buscar(duracion()); return; }
+          void buscar(segundo).then(() => { if (reproduciendo) fotograma = requestAnimationFrame(avanzar); });
+        }
+        function dividirClip() {
+          const punto = +cursor.value;
+          const indice = segmentos().findIndex(s => punto >= s.posicion + .05 && punto <= s.posicion + s.largo - .05);
+          if (indice < 0) return;
+          const { clip, posicion } = segmentos()[indice];
+          const tiempo = segundosVideoIde(clip.inicio + punto - posicion);
+          cambiar(() => {
+            proyecto.clips.splice(indice, 1, { ...clip, fin: tiempo }, { ...clip, inicio: tiempo });
+            seleccionado = indice + 1;
+          });
+        }
+        function moverClip(desde, hasta) {
+          if (!proyecto.clips[desde] || !proyecto.clips[hasta] || desde === hasta) return;
+          cambiar(() => {
+            proyecto.clips.splice(hasta, 0, proyecto.clips.splice(desde, 1)[0]);
+            seleccionado = hasta;
+          });
+        }
+        async function detectarSilencios() {
+          if (detectando) return;
+          detectando = detectar.disabled = true;
+          aviso.textContent = t("Detectando silêncios…");
+          const umbral = +limite.value;
+          try {
+            const rutas = [...new Set(proyecto.clips.map(clip => clip.ruta))];
+            const encontrados = await Promise.all(rutas.map(async ruta => {
+              const datos = await videoPcIde(est, "silencios", { ruta, umbralDb: umbral });
+              return [ruta, datos.silencios];
+            }));
+            if (!vigente()) return;
+            silencios.clear();
+            encontrados.forEach(([ruta, tramos]) => silencios.set(ruta, tramos));
+            aviso.textContent = encontrados.some(([, tramos]) => tramos?.length) ? "" : t("Nenhum silêncio encontrado.");
+            pintarPistas();
+            actualizarBotonesCorte();
+          } catch (error) { mostrarError(error); }
+          finally { detectando = detectar.disabled = false; }
+        }
+        function confirmarCorte(pregunta, destacar) {
+          confirm(t(pregunta), t("Você pode desfazer este corte no editor."), () => {
+            if (!vigente()) return;
+            const amplitud = Math.max(.1, +margen.value);
+            cambiar(() => {
+              proyecto.clips = proyecto.clips.flatMap(clip => {
+                if (destacar && clip.ruta !== origen) return [];
+                const ventanas = destacar ? marcas.map(marca => ({ inicio: marca - amplitud, fin: marca + amplitud })) :
+                  (silencios.get(clip.ruta) || []);
+                const limites = ventanas.map(r => [Math.max(clip.inicio, r.inicio), Math.min(clip.fin, r.fin)])
+                  .filter(([a, b]) => a < b).sort((a, b) => a[0] - b[0]);
+                const conservar = [];
+                let posicion = clip.inicio;
+                for (const [a, b] of limites) {
+                  const primero = Math.max(posicion, a);
+                  if (destacar && b > primero) {
+                    const ultimo = conservar.at(-1);
+                    if (ultimo?.fin >= primero) ultimo.fin = b;
+                    else conservar.push({ ...clip, inicio: primero, fin: b });
+                  }
+                  if (!destacar && a > posicion) conservar.push({ ...clip, inicio: posicion, fin: a });
+                  posicion = Math.max(posicion, b);
+                }
+                if (!destacar && posicion < clip.fin) conservar.push({ ...clip, inicio: posicion });
+                return conservar.filter(trozo => trozo.fin - trozo.inicio >= .05);
+              });
+            });
+          });
+        }
+        function actualizarBotonesCorte() {
+          quitar.disabled = !proyecto.clips.some(clip => silencios.get(clip.ruta)?.some(s => s.inicio < clip.fin && s.fin > clip.inicio));
+          soloMarcas.disabled = !proyecto.clips.some(clip => clip.ruta === origen && marcas.some(m =>
+            m + +margen.value > clip.inicio && m - +margen.value < clip.fin));
+        }
+        function pintarPistas() {
+          pistas.replaceChildren();
+          pistas.style.width = +zoom.value * 100 + "%";
+          const total = duracion();
+          const tituloSegundos = inicioTitulo();
+          if (tituloSegundos) {
+            const tarjeta = textoFaseIde("div", t("Título"), "ide-video-tarjeta");
+            tarjeta.style.width = 100 * tituloSegundos / total + "%";
+            pistas.append(tarjeta);
+          }
+          for (const [indice, { clip, largo }] of segmentos().entries()) {
+            const pista = textoFaseIde("div", "", "ide-video-pista");
+            pista.style.width = 100 * largo / total + "%";
+            pista.classList.toggle("seleccionado", indice === seleccionado);
+            pista.title = clip.ruta;
+            const imagenes = miniaturas.get(clip.ruta)?.imagenes || [];
+            const dentro = imagenes.filter(imagen => imagen.t >= clip.inicio && imagen.t <= clip.fin);
+            const vistas = dentro.length ? dentro : imagenes.filter(imagen => imagen.t <= clip.inicio).slice(-1);
+            for (const fotograma of vistas) {
+              const imagen = document.createElement("img");
+              imagen.alt = ""; imagen.src = fotograma.url || "data:image/jpeg;base64," + fotograma.b64;
+              pista.append(imagen);
+            }
+            for (const intervalo of silencios.get(clip.ruta) || []) {
+              const desde = Math.max(clip.inicio, intervalo.inicio), hasta = Math.min(clip.fin, intervalo.fin);
+              if (hasta <= desde) continue;
+              const franja = textoFaseIde("div", "", "ide-video-silencio");
+              franja.style.left = (desde - clip.inicio) / largo * 100 + "%";
+              franja.style.width = (hasta - desde) / largo * 100 + "%";
+              franja.title = t("Silêncio {tempo}", { tempo: relojVideoIde(desde) });
+              pista.append(franja);
+            }
+            for (const marca of clip.ruta === origen ? marcas : []) {
+              if (marca < clip.inicio || marca > clip.fin) continue;
+              const indicador = textoFaseIde("span", "", "ide-video-marca");
+              indicador.title = t("Marca em {tempo}", { tempo: relojVideoIde(marca) });
+              indicador.style.left = (marca - clip.inicio) / largo * 100 + "%";
+              pista.append(indicador);
+            }
+            pistas.append(pista);
+          }
+        }
+        function pintar() {
+          listaClips.replaceChildren(); controles.replaceChildren(); listaSubtitulos.replaceChildren();
+          cursor.max = duracion();
+          pintarPistas();
+          proyecto.clips.forEach((clip, indice) => {
+            const elegir = botonFaseIde(clip.ruta.split("/").at(-1), () => {
+              pausarMontaje(); seleccionado = indice; pintar();
+              void buscar(segmentos()[indice].posicion, true);
+            });
+            elegir.setAttribute("aria-pressed", String(indice === seleccionado));
+            elegir.title = t("Arraste para reordenar");
+            elegir.draggable = true;
+            elegir.ondragstart = evento => {
+              evento.dataTransfer.setData("application/x-codestudio-clip", String(indice));
+              evento.dataTransfer.effectAllowed = "move";
+            };
+            elegir.ondragover = evento => {
+              if (evento.dataTransfer.types.includes("application/x-codestudio-clip")) evento.preventDefault();
+            };
+            elegir.ondrop = evento => {
+              const origenArrastre = evento.dataTransfer.getData("application/x-codestudio-clip");
+              if (!origenArrastre) return;
+              evento.preventDefault();
+              moverClip(+origenArrastre, indice);
+            };
+            listaClips.append(elegir);
+          });
+          const elegido = proyecto.clips[seleccionado];
+          if (elegido) {
+            const inicio = numeroVideoIde(elegido.inicio), fin = numeroVideoIde(elegido.fin, .01);
+            const recortar = () => {
+              const maximo = miniaturas.get(elegido.ruta)?.duracion || elegido.fin;
+              if (!inicio.value || !fin.value || +fin.value > maximo || +inicio.value < 0 || +fin.value - +inicio.value < .05) {
+                inicio.value = elegido.inicio; fin.value = elegido.fin; return;
+              }
+              cambiar(() => Object.assign(elegido, { inicio: +inicio.value, fin: +fin.value }));
+            };
+            inicio.onchange = fin.onchange = recortar;
+            const izquierda = botonFaseIde(t("Mover para a esquerda"), () => moverClip(seleccionado, seleccionado - 1));
+            const derecha = botonFaseIde(t("Mover para a direita"), () => moverClip(seleccionado, seleccionado + 1));
+            izquierda.disabled = seleccionado < 1;
+            derecha.disabled = seleccionado >= proyecto.clips.length - 1;
+            controles.append(filaVideoIde(campoVideoIde(t("Início (s)"), inicio), campoVideoIde(t("Fim (s)"), fin), izquierda, derecha));
+          }
+          titulo.value = proyecto.titulo.texto; duracionTitulo.value = proyecto.titulo.duracion;
+          proyecto.subtitulos.forEach((leyenda, indice) => {
+            const inicio = numeroVideoIde(leyenda.inicio), fin = numeroVideoIde(leyenda.fin), texto = document.createElement("input");
+            texto.value = leyenda.texto; texto.maxLength = 500;
+            const modificar = () => {
+              if (!inicio.value || !fin.value || +inicio.value < 0 || +fin.value <= +inicio.value) {
+                inicio.value = leyenda.inicio; fin.value = leyenda.fin; return;
+              }
+              cambiar(() => Object.assign(leyenda, { inicio: +inicio.value, fin: +fin.value, texto: texto.value }));
+            };
+            inicio.onchange = fin.onchange = texto.onchange = modificar;
+            const borrar = botonFaseIde(t("Apagar legenda"), () => cambiar(() => proyecto.subtitulos.splice(indice, 1)));
+            listaSubtitulos.append(filaVideoIde(campoVideoIde(t("Início (s)"), inicio), campoVideoIde(t("Fim (s)"), fin),
+              campoVideoIde(t("Legenda"), texto), borrar));
+          });
+          actualizarBotonesCorte();
+          deshacer.disabled = !atras.length; rehacer.disabled = !adelante.length;
+          exportar.disabled = exportando || !proyecto.clips.length;
+          eliminar.disabled = dividir.disabled = !elegido;
+        }
+        async function exportarMontaje() {
+          if (exportando || !espacioPcVivo(est) || !proyecto.clips.length) return;
+          exportando = exportar.disabled = true;
+          progreso.hidden = false; progreso.removeAttribute("value");
+          aviso.textContent = t("Exportando vídeo…"); salida.replaceChildren();
+          try {
+            const montaje = JSON.parse(instantanea());
+            const formato = formatos.value, segundosApertura = inicioTitulo();
+            await guardarMontaje();
+            let trabajo = await videoPcIde(est, "exportar", {
+              formato, salida: origen.split("/").at(-1).replace(/\.[^.]+$/, "") + "-" + formato,
+              clips: montaje.clips,
+              titulo: montaje.titulo.texto.trim() ? { texto: montaje.titulo.texto, segundos: montaje.titulo.duracion } : null,
+              subtitulos: montaje.subtitulos.filter(s => s.texto.trim() && s.fin > segundosApertura).map(s => ({
+                texto: s.texto, inicio: Math.max(0, s.inicio - segundosApertura), fin: s.fin - segundosApertura
+              }))
+            });
+            const id = trabajo.trabajo;
+            while (vigente() && !trabajo.ruta && !trabajo.error && !["error", "cancelado", "listo"].includes(trabajo.estado)) {
+              if (!id) throw new Error("video");
+              await pausa(600);
+              if (!vigente()) return;
+              trabajo = await solicitarPuenteIde("/video/trabajo?" + new URLSearchParams({ id }));
+              if (Number.isFinite(trabajo.progreso)) progreso.value = trabajo.progreso;
+            }
+            if (!vigente()) return;
+            if (!videoDelProyectoIde(trabajo.ruta) || trabajo.error) throw new Error("video");
+            progreso.value = 100; aviso.textContent = t("Vídeo exportado.");
+            void actualizarArbolPcIde(est).catch(() => {});
+            if (trabajo.miniatura) {
+              const imagen = document.createElement("img");
+              imagen.alt = t("Miniatura do vídeo");
+              try {
+                const { b64 } = await discoPcIde(est, "leer", { ruta: trabajo.miniatura });
+                imagen.src = "data:image/jpeg;base64," + b64;
+                salida.append(imagen);
+              } catch (error) { mostrarError(error); }
+            }
+            const abrirPasta = botonFaseIde(t("Abrir pasta"), async () => {
+              try {
+                const abrir = window.codestudioNativo.abrirCarpetaVideo;
+                if (abrir) { await abrir(est.ej.pc.id, trabajo.ruta); return; }
+                await actualizarArbolPcIde(est);
+                if (!vigente() || !espacioPcVisible(est)) return;
+                const filtro = $("#ideFiltro");
+                if (filtro?.value) { filtro.value = ""; filtro.oninput(); }
+                const carpeta = $("#ide details[data-carpeta='videos']");
+                if (!carpeta) return;
+                dialogo.close();
+                carpeta.open = true;
+                carpeta.querySelector("summary")?.focus();
+              } catch (error) { mostrarError(error); }
+            });
+            const publicar = botonFaseIde(t("Usar na publicação"), async () => {
+              try {
+                const { url, blob } = await medioVideoIde(est, trabajo.ruta);
+                let archivo = blob;
+                if (!archivo) {
+                  const respuesta = await fetch(url);
+                  if (!respuesta.ok) throw Object.assign(new Error("video"), { estado: respuesta.status });
+                  archivo = await respuesta.blob();
+                }
+                if (blob) URL.revokeObjectURL(url);
+                if (!vigente()) return;
+                ponerVideoAdmin({ blob: archivo, nombre: trabajo.ruta.split("/").pop(), grabado: false, ruta: trabajo.ruta });
+                dialogo.close();
+                adm.videoDesdeEditor = true;
+                cambiarVista("admin");
+              } catch (error) { mostrarError(error); }
+            });
+            salida.append(filaVideoIde(textoFaseIde("span", trabajo.ruta), abrirPasta, publicar));
+          } catch (error) { mostrarError(error); }
+          finally { exportando = false; exportar.disabled = !proyecto.clips.length; }
+        }
+        titulo.onchange = () => cambiar(() => { proyecto.titulo.texto = titulo.value; });
+        duracionTitulo.onchange = () => cambiar(() => { proyecto.titulo.duracion = Math.min(15, Math.max(1, +duracionTitulo.value)); });
+        margen.oninput = actualizarBotonesCorte;
+        zoom.onchange = pintarPistas;
+        cursor.oninput = () => { pausarMontaje(); void buscar(+cursor.value, true); };
+        pistas.onclick = evento => {
+          const rect = pistas.getBoundingClientRect();
+          const punto = Math.max(0, Math.min(duracion(), (evento.clientX - rect.left) / rect.width * duracion()));
+          const indice = segmentos().findIndex(tramo => punto >= tramo.posicion && punto < tramo.posicion + tramo.largo);
+          if (indice >= 0) { seleccionado = indice; pintar(); }
+          pausarMontaje(); void buscar(punto, true);
+        };
+        dialogo.onkeydown = evento => {
+          evento.stopPropagation();
+          if ((evento.target !== cursor && evento.target.matches("input, textarea, select, [contenteditable]")) ||
+              evento.altKey || evento.repeat) return;
+          if (evento.key.toLowerCase() === "s" && !evento.ctrlKey && !evento.metaKey) { evento.preventDefault(); dividirClip(); }
+          if (evento.key.toLowerCase() === "z" && (evento.ctrlKey || evento.metaKey)) {
+            evento.preventDefault();
+            if (evento.shiftKey) restaurar(adelante, atras); else restaurar(atras, adelante);
+          }
+        };
+        aviso.textContent = t("Carregando vídeo…");
+        void (async () => {
+          try {
+            const duracionOrigen = await cargarMiniaturas(origen);
+            if (!vigente()) return;
+            if (!guardado && !proyecto.clips.length) proyecto.clips.push({ ruta: origen, inicio: 0, fin: duracionOrigen });
+            await Promise.all([...new Set(proyecto.clips.map(clip => clip.ruta))].map(cargarMiniaturas));
+            if (!vigente()) return;
+            aviso.textContent = "";
+            pintar();
+            await buscar(0, true);
+          } catch (error) { mostrarError(error); }
+        })();
+        return () => {
+          cerrado = true;
+          pausarMontaje();
+          video.removeAttribute("src"); video.load();
+          if (temporizador) void guardarMontaje().catch(error => estadoIde(errorVideoIde(error)));
+          for (const solicitud of medios.values()) void solicitud.then(medio => {
+            if (medio.blob) URL.revokeObjectURL(medio.url);
+          }).catch(() => {});
+          dialogo.onkeydown = evento => evento.stopPropagation();
+        };
+      }
+
+      addEventListener("keydown", evento => {
+        if (!evento.ctrlKey || !evento.altKey || evento.shiftKey || evento.metaKey || evento.repeat) return;
+        const codigo = evento.code;
+        if (codigo === "KeyM" && grabacionVideoIde) {
+          evento.preventDefault(); evento.stopPropagation(); marcarGrabacionIde(grabacionVideoIde);
+        } else if (codigo === "KeyR" && (grabacionVideoIde || (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide)))) {
+          evento.preventDefault(); evento.stopPropagation(); void abrirGrabacionVideoIde();
+        }
+      }, true);
+
       const esSqliteDiscoIde = ruta => /\.(db|sqlite3?)$/i.test(ruta);
 
       function abrirCopiasPcIde(despues) {
@@ -21400,6 +22293,10 @@ self.addEventListener("fetch", evento => {
           if (campo && borradoresPlan[indice] !== undefined) campo.value = borradoresPlan[indice];
         });
         conectarAdmin(); pintarPreviaAdmin();
+        if (adm.videoDesdeEditor) {
+          adm.videoDesdeEditor = false;
+          caja.querySelector('.adm-navegacion [data-paso="2"]')?.click();
+        }
       }
 
       function htmlEntrarAdmin() {
