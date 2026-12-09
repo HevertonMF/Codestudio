@@ -202,6 +202,30 @@
     .ide-pestana { display:flex; align-items:center; border-right:1px solid var(--line); flex:0 0 auto; }
     .ide-pestana.active { background:var(--editor); box-shadow:inset 0 2px var(--editor-acento); }
     .ide-pestana-nombre { background:transparent; color:var(--text); padding:8px 6px 8px 10px; font:12px var(--mono); white-space:nowrap; }
+    .ide-lienzo-editor { display:flex; min-width:0; }
+    .ide-lienzo-editor > .CodeMirror { flex:1; min-width:0; }
+    .ide-canal-minimapa { flex:0 0 clamp(48px, 7vw, 88px); position:relative; border-left:1px solid var(--line); }
+    .ide-minimapa { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; touch-action:none; }
+    .ide-minimapa:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+    .ide-reemplazo-controles, .ide-punto-campos { display:grid; gap:var(--espacio-2); }
+    .ide-reemplazo-opciones, .ide-fijados { display:flex; flex-wrap:wrap; gap:var(--espacio-2); align-items:center; }
+    .ide-reemplazo-lista { max-height:45vh; overflow:auto; }
+    .ide-reemplazo-fila { padding:var(--espacio-2); border-bottom:1px solid var(--line); }
+    .ide-reemplazo-controles input[type="checkbox"] { width:auto; margin-inline-end:var(--espacio-1); }
+    .ide-reemplazo-fila label, .inicio-oficina-acciones button { overflow-wrap:anywhere; }
+    .inicio-oficina-ayer { padding-block:var(--espacio-2); border-top:1px solid var(--line); }
+    .inicio-oficina-tareas { margin:var(--espacio-1) 0; padding-inline-start:var(--espacio-4); }
+    .inicio-oficina-tareas button { white-space:normal; text-align:left; }
+    .ide-reemplazo-fila pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:var(--espacio-1) 0; font:var(--texto-pequeno) var(--mono); }
+    .ide-reemplazo-fila ins { color:var(--green); }
+    .ide-reemplazo-fila del { color:var(--red); }
+    .ide-punto.ide-punto-condicional { background:var(--yellow); }
+    .ide-menu-lista:has(.ide-menu-fila-fijable) { max-height:min(65dvh, 36rem); overflow:auto; }
+    .ide-menu-fila-fijable { display:flex; align-items:center; gap:var(--espacio-1); }
+    .ide-menu-lista .ide-menu-fila-fijable > button:first-child { flex:1; min-width:0; width:auto; white-space:normal; }
+    .ide-menu-lista .ide-menu-fila-fijable > button:last-child { flex:0 0 auto; width:auto; }
+    .ide-aviso-formato { color:var(--muted); font-size:var(--texto-pequeno); margin-inline-start:auto; }
+    #ideEstado:has(+ .ide-aviso-formato) { display:none; }
     .ide-editor { flex:1; min-height:0; } .ide-editor .CodeMirror { height:440px; }
     /* texto seleccionable encima de las imágenes */
     .ocr-barra { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; }
@@ -5278,19 +5302,38 @@ json.dumps(_resultado)
         try {
           await accesoNativoIde;
           if (!tokenPuenteIde() || !contenido?.isConnected || !inicio.classList.contains("active")) return;
-          const { proyectos } = await solicitarPuenteIde("/escritorio", { espera: 60000 });
+          const { proyectos, ayer } = await solicitarPuenteIde("/escritorio", { espera: 60000 });
           if (!contenido.isConnected || !inicio.classList.contains("active")) return;
           const seccion = textoFaseIde("section", "", "inicio-oficina");
           const cabecera = textoFaseIde("div", "", "inicio-oficina-cabecera");
-          cabecera.append(textoFaseIde("h2", t("Seu escritório")), botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde));
+          const recientes = comoLista(proyectos);
+          const actualizado = ayer !== undefined || recientes.some(proyecto => proyecto.pendiente);
+          const abrir = (proyecto, despues) => {
+            cambiarVista("editor");
+            if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
+            else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, false, null, despues);
+          };
+          cabecera.append(textoFaseIde("h2", t(actualizado ? "O meu dia" : "Seu escritório")));
+          if (actualizado && recientes.some(proyecto => proyecto.existe)) {
+            cabecera.append(botonFaseIde(t("Publicar site…"), () => {
+              const dialogo = dialogoFaseIde(t("Publicar site…"));
+              for (const proyecto of recientes.filter(p => p.existe)) dialogo.append(botonFaseIde(proyecto.nombre, () => {
+                dialogo.close(); abrir(proyecto, abrirPublicarSitioIde);
+              }));
+              dialogo.showModal();
+            }));
+          }
+          cabecera.append(botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde));
           seccion.append(cabecera);
+          if (actualizado) pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
           const hoy = fechaLocalAdmin();
           for (const entrada of leerPlanAdmin().agenda) {
             if (entrada?.fecha === hoy && typeof entrada.proyecto === "string")
               seccion.append(textoFaseIde("p", t("Publicação de hoje: {projeto}", { projeto: entrada.proyecto }), "muted"));
           }
           const lista = textoFaseIde("div", "", "inicio-oficina-lista");
-          const actividad = proyecto => Number(proyecto.git?.ultimo?.fecha || proyecto.modificado) || 0;
+          const actividad = proyecto => Math.max(Number(proyecto.pendiente?.ultimoTrabajo) || 0,
+            Number(proyecto.git?.ultimo?.fecha || proyecto.modificado) || 0);
           for (const proyecto of comoLista(proyectos).slice().sort((a, b) => actividad(b) - actividad(a))) {
             const tarjeta = textoFaseIde("article", "", "card inicio-oficina-proyecto");
             tarjeta.append(textoFaseIde("strong", proyecto.nombre));
@@ -5300,7 +5343,19 @@ json.dumps(_resultado)
               tarjeta.append(textoFaseIde("p", t("Pasta não encontrada")));
             } else {
               const git = proyecto.git;
-              if (git) {
+              const pendiente = proyecto.pendiente;
+              if (pendiente) {
+                tarjeta.append(textoFaseIde("p", t("{n} mudanças sem commit", { n: git?.cambios ?? pendiente.archivos?.length ?? 0 }), "muted"));
+                if (typeof pendiente.ramaSinPush === "number")
+                  tarjeta.append(textoFaseIde("p", t("{n} commit(s) sem push", { n: pendiente.ramaSinPush }), "muted"));
+                const archivos = textoFaseIde("div", "", "inicio-oficina-acciones");
+                for (const archivo of comoLista(pendiente.archivos)) {
+                  const ruta = typeof archivo === "string" ? archivo : archivo.ruta;
+                  if (rutaValida(ruta)) archivos.append(botonFaseIde(ruta, () => abrir(proyecto, () => abrirArchivoIde(ruta))));
+                }
+                if (archivos.childElementCount) tarjeta.append(archivos);
+              }
+              if (git && !pendiente) {
                 tarjeta.append(textoFaseIde("code", git.rama), textoFaseIde("p", git.cambios
                   ? t("{n} mudanças sem commit", { n: git.cambios }) : t("Tudo commitado"), "muted"));
                 if (Number.isFinite(git.ultimo?.fecha)) tarjeta.append(textoFaseIde("p", t("{quando}: {mensagem}", {
@@ -5310,17 +5365,34 @@ json.dumps(_resultado)
               const notas = comoLista(proyecto.notas).slice().sort((a, b) => b.fecha - a.fecha);
               const pendientes = notas.reduce((total, nota) => total + (Number(nota.pendientes) || 0), 0);
               const siguiente = notas.find(nota => nota.primerPendiente);
-              if (siguiente) tarjeta.append(textoFaseIde("p", t("Próximo: {tarefa}", { tarefa: siguiente.primerPendiente })));
+              if (siguiente && !actualizado) tarjeta.append(textoFaseIde("p", t("Próximo: {tarefa}", { tarefa: siguiente.primerPendiente })));
               if (notas.length) tarjeta.append(textoFaseIde("p", t("Tarefas pendentes: {n}", { n: pendientes }), "muted"));
               const acciones = textoFaseIde("div", "", "inicio-oficina-acciones");
-              const abrir = despues => {
-                cambiarVista("editor");
-                if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
-                else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, false, null, despues);
-              };
-              acciones.append(botonFaseIde(t("Abrir no editor"), () => abrir()),
-                botonFaseIde(t("Notas"), () => abrir(abrirNotasProyectoIde)),
-                botonFaseIde(t("Relatório da semana…"), () => abrir(abrirInformeSemanaIde)));
+              if (actualizado) {
+                const tareas = textoFaseIde("ul", "", "inicio-oficina-tareas");
+                for (const nota of notas) {
+                  if (!nota.primerPendiente || !rutaValida(nota.archivo)) continue;
+                  const crearFila = tarea => {
+                    const fila = textoFaseIde("li", "");
+                    fila.append(botonFaseIde(tarea, () => abrir(proyecto, () => abrirArchivoIde(nota.archivo))));
+                    return fila;
+                  };
+                  const primera = crearFila(nota.primerPendiente);
+                  tareas.append(primera);
+                  if (nota.pendientes > 1) void solicitarPuenteIde("/fs/leer", {
+                    datos: { proyecto: proyecto.id, ruta: nota.archivo }
+                  }).then(({ texto }) => {
+                    if (!primera.isConnected || typeof texto !== "string") return;
+                    const abiertas = [...texto.slice(0, 50000).matchAll(/^\s*[-*] \[ \] (.+)$/gm)]
+                      .map(m => m[1].trim()).filter(Boolean);
+                    if (abiertas.length) primera.replaceWith(...abiertas.map(crearFila));
+                  }).catch(() => {});
+                }
+                if (tareas.childElementCount) tarjeta.append(tareas);
+              }
+              acciones.append(botonFaseIde(t("Abrir no editor"), () => abrir(proyecto)),
+                botonFaseIde(t("Notas"), () => abrir(proyecto, abrirNotasProyectoIde)),
+                botonFaseIde(t("Relatório da semana…"), () => abrir(proyecto, abrirInformeSemanaIde)));
               tarjeta.append(acciones);
             }
             lista.append(tarjeta);
@@ -5333,6 +5405,23 @@ json.dumps(_resultado)
         } catch (_) {
           // El Inicio de estudio sigue disponible si la puente está apagada.
         }
+      }
+      function pintarAyerOficinaIde(seccion, ayer, proyectos, abrir) {
+        const bloque = textoFaseIde("section", "", "inicio-oficina-ayer");
+        bloque.append(textoFaseIde("h3", t("Ficou a meio ontem")));
+        for (const entrada of comoLista(ayer)) {
+          const proyecto = proyectos.find(p => p.id === entrada.proyecto && p.existe);
+          if (!proyecto) continue;
+          const fila = textoFaseIde("div", "", "inicio-oficina-acciones");
+          fila.append(textoFaseIde("strong", proyecto.nombre));
+          for (const archivo of comoLista(entrada.archivos)) {
+            const ruta = typeof archivo === "string" ? archivo : archivo.ruta;
+            if (rutaValida(ruta)) fila.append(botonFaseIde(ruta, () => abrir(proyecto, () => abrirArchivoIde(ruta))));
+          }
+          if (fila.childElementCount > 1) bloque.append(fila);
+        }
+        if (bloque.childElementCount === 1) bloque.append(textoFaseIde("p", t("Nenhum arquivo pendente de ontem."), "muted"));
+        seccion.append(bloque);
       }
       // en pantallas anchas el Inicio cabe sin desplazarse: si sobra altura, se ocultan los últimos proyectos de la lista
       function encajarInicio() {
@@ -6435,6 +6524,8 @@ json.dumps(_resultado)
         const herramientasPc = herramientasProyectoPcIde(ide) ? [
           botonFaseIde(t("Preparar para o exame…"), abrirPreparacionExamenIde),
           botonFaseIde(t("Notas do projeto…"), abrirNotasProyectoIde),
+          botonFaseIde(t("Tarefas"), abrirTareasProyectoIde),
+          botonFaseIde(t("Git"), () => $("#ideGit").click()),
           botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
         ] : [];
@@ -6447,6 +6538,7 @@ json.dumps(_resultado)
           const botones = comandos.map(([rotulo, atajo, accion, disponible]) => {
             const boton = botonFaseIde(rotulo, accion);
             if (atajo) boton.title = atajo;
+            boton.disponibleFijarIde = disponible;
             return [boton, disponible];
           });
           lista.prepend(...botones.map(([boton]) => boton), separador());
@@ -6477,6 +6569,59 @@ json.dumps(_resultado)
           if (opcion) opcion.closest("details").open = false;
         });
       }
+      const CLAVE_FIJADOS_IDE = "ideBarraFijados";
+      function conectarFijadosIde() {
+        if (!window.codestudioNativo) return;
+        const est = ide, barra = $("#ide .ide-barra"), bandeja = textoFaseIde("div", "", "ide-fijados");
+        barra.insertBefore(bandeja, $("#ideEstado"));
+        const etiquetas = new Map(Object.entries(INTERFAZ_ES).map(([pt, es]) => [es, pt]));
+        const entradas = [];
+        for (const boton of barra.querySelectorAll(".ide-menu-lista > button:not(.ide-repetido)")) {
+          const nombre = () => boton.textContent.trim() || boton.title;
+          const clave = boton.id || (idiomaActual === "es" ? etiquetas.get(nombre()) || nombre() : nombre());
+          const fila = textoFaseIde("div", "", "ide-menu-fila-fijable");
+          boton.before(fila);
+          const alternar = () => {
+            const fijados = new Set(comoLista(leerAjusteIde(CLAVE_FIJADOS_IDE, [])));
+            if (fijados.has(clave)) fijados.delete(clave); else fijados.add(clave);
+            if (guardarAjusteIde(CLAVE_FIJADOS_IDE, [...fijados])) pintar();
+          };
+          const control = botonFaseIde("☆", alternar), fijado = botonFaseIde("", () => boton.click());
+          if (boton.getAttribute("role") === "menuitem") control.setAttribute("role", "menuitem");
+          fila.append(boton, control); bandeja.append(fijado);
+          const entrada = { clave, nombre, alternar, control, fijado, fila, boton,
+            disponible: () => !boton.hidden && (boton.disponibleFijarIde?.() ?? true) };
+          entradas.push(entrada);
+        }
+        const pintar = () => {
+          const fijados = new Set(comoLista(leerAjusteIde(CLAVE_FIJADOS_IDE, [])));
+          for (const entrada of entradas) {
+            const activo = fijados.has(entrada.clave);
+            const disponible = entrada.disponible();
+            const nombre = entrada.nombre();
+            entrada.fila.hidden = !disponible;
+            entrada.control.textContent = activo ? "★" : "☆";
+            entrada.control.title = t(activo ? "Desafixar da barra" : "Fixar na barra");
+            entrada.control.setAttribute("aria-label", entrada.control.title + " · " + nombre);
+            entrada.fijado.textContent = nombre;
+            entrada.fijado.hidden = !activo || !disponible;
+          }
+          bandeja.hidden = entradas.every(entrada => entrada.fijado.hidden);
+        };
+        const observador = new MutationObserver(pintar);
+        for (const { boton } of entradas) observador.observe(boton, { attributes: true, attributeFilter: ["hidden", "aria-pressed"], childList: true, subtree: true, characterData: true });
+        barra.addEventListener("toggle", pintar, true);
+        $("#ide").addEventListener("focusin", pintar);
+        est.fijadosBarra = entradas;
+        pintar();
+      }
+
+      function comandosFijadosIde() {
+        const fijados = new Set(comoLista(leerAjusteIde(CLAVE_FIJADOS_IDE, [])));
+        return (ide.fijadosBarra || []).filter(entrada => entrada.disponible()).map(({ clave, nombre, alternar }) =>
+          [t(fijados.has(clave) ? "Barra: desafixar {nome}" : "Barra: fixar {nome}", { nome: nombre() }), "", alternar]);
+      }
+
       function sincronizarDocs(est = ide) {   // copia el texto de los documentos a est.archivos
         for (const [ruta, d] of est.docs) { const a = est.archivos.find(x => x.ruta === ruta); if (a && !a.binario) a.contenido = d.getValue(); }
       }
@@ -6531,7 +6676,7 @@ json.dumps(_resultado)
             ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
               <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">⊟</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">⊞</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6"/></svg></button></span></summary>
-                <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"></div>
+                <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
                 <button class="btn small ghost" id="ideGit">${t("Git")}</button>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
@@ -6639,6 +6784,8 @@ json.dumps(_resultado)
             </div>
           </div>`;
         agruparBarraIde();
+        conectarFijadosIde();
+        $("#ideReemplazoProyecto").onclick = abrirReemplazoProyectoIde;
         if (ide.cm2) { soltarDerechaIde(); ide.cm2 = null; }   // el editor de la derecha anterior ya no existe
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
         ide.cm = CodeMirror.fromTextArea($("#ideTexto"), { theme: "dracula", lineNumbers: true, indentUnit: 4, indentWithTabs: false, matchBrackets: true,
@@ -6658,15 +6805,17 @@ json.dumps(_resultado)
               else if (busqueda.abierta) cerrarBusquedaIde();
               else if (!salirVistaIde()) return CodeMirror.Pass;
             },
+            "Ctrl-D": "selectNextOccurrence", "Ctrl-Shift-L": "findAllUnder",
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "Ctrl-G": "jumpToLine", "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true), "F8": () => irAProblemaIde(1), "Shift-F8": () => irAProblemaIde(-1),
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
             "F2": cm => renombrarDesdeEditorIde(cm), "Ctrl-Shift-[": "fold", "Ctrl-Shift-]": "unfold", "Alt-Z": () => alternarAjusteIde(),
-            "Ctrl-Shift-F": () => enfocarFiltroIde(), "Ctrl-P": () => enfocarFiltroIde(),
+            "Ctrl-Shift-F": abrirReemplazoProyectoIde, "Ctrl-P": () => enfocarFiltroIde(),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
         conectarSesionEditorIde(ide.cm);
+        conectarMinimapaIde(ide.cm);
         aplicarPreferenciasIde(ide.cm);
         $("#ideAbrirMarkdown").onclick = () => alternarMarkdownIde("lugar");
         $("#ideCerrarMarkdown").onclick = cerrarMarkdownIde;
@@ -6985,12 +7134,13 @@ json.dumps(_resultado)
         const est = ide; if (!est || est.guardando) return;
         if (est.formateandoGuardado) return;
         clearTimeout(est.relojAutoguardado);
-        if (preferenciasIde().formatear) {
+        const opcionesFormato = preferenciasIde();
+        if ([...est.sucios].some(ruta => formatearAlGuardarIde(ruta, opcionesFormato))) {
           est.formateandoGuardado = true;
           try {
             for (const ruta of [...est.sucios]) {
               if (ide !== est) break;
-              if (lenguajeLspIde(ruta)) await formatearIde(null, ruta, true);
+              if (formatearAlGuardarIde(ruta, opcionesFormato)) await formatearIde(null, ruta, true);
             }
           } finally { est.formateandoGuardado = false; }
         }
@@ -7134,7 +7284,7 @@ json.dumps(_resultado)
         boton.onclick = ev => { ev.stopPropagation(); lista.hidden = !lista.hidden; boton.setAttribute("aria-expanded", String(!lista.hidden)); if (!lista.hidden) lista.querySelector("button").focus(); };
         lista.addEventListener("click", ev => { if (ev.target.closest("button")) setTimeout(cerrar, 0); });   // primero corre la acción del botón
         lista.addEventListener("keydown", ev => {
-          const items = [...lista.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+          const items = [...lista.querySelectorAll("button")].filter(item => item.offsetParent), i = items.indexOf(document.activeElement);
           if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cerrar(); boton.focus(); }
           else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
         });
@@ -7643,7 +7793,7 @@ json.dumps(_resultado)
         estadoIde(`${i + 1}/${ps.length}: ${ps[i].message}`);
       }
 
-      // -- formatear (Shift+Alt+F): Python con autopep8, web con Prettier, JSON con la sangría que ya tenía --
+      // Formato: puente para Python y Java nativos, autopep8 para Python web, Prettier para JS/CSS/HTML.
       // sangría del archivo: 4 si hay líneas con 4 espacios y ninguna con 2 (así queda como lo guardó json.dump(indent=4)); si no, 2
       const sangriaDe = texto => /^\t/m.test(texto) ? "\t" : /^ {4}\S/m.test(texto) && !/^ {2}\S/m.test(texto) ? 4 : 2;
       async function formatearIde(cm = editorActivoLspIde(), ruta = rutaDelEditorIde(cm), silencioso = false) {
@@ -7652,10 +7802,18 @@ json.dumps(_resultado)
         if (!a || a.binario || a.pendientePc || a.actualizarPc || cm?.getOption("readOnly")) return;
         const doc = est.docs.get(ruta) || docDe(ruta), original = doc.getValue(), e = ext(ruta);
         const avisar = msg => { if (!silencioso && ide === est) estadoIde(msg); };
-        const conexion = e !== "py" && documentoLspIde(est, ruta);
+        const nativo = window.codestudioNativo && est.pc && ["py", "java"].includes(e);
+        const javascript = /^(js|jsx|mjs|cjs)$/.test(e);
+        const web = javascript || ["html", "htm", "css"].includes(e);
+        const conexion = !nativo && !web && e !== "py" && documentoLspIde(est, ruta);
         let nuevo;
         try {
-          if (conexion) {
+          if (nativo) {
+            avisar(t("Formatando…"));
+            const resultado = await solicitarPuenteIde("/formatear", { datos: { proyecto: est.ej.pc.id, ruta, texto: original }, espera: 30000 });
+            if (typeof resultado.texto !== "string") throw new Error(t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+            nuevo = resultado.texto;
+          } else if (conexion) {
             const [sesion, documento] = conexion;
             const seleccion = cm?.somethingSelected();
             const proveedor = seleccion ? "documentRangeFormattingProvider" : "documentFormattingProvider";
@@ -7672,16 +7830,24 @@ json.dumps(_resultado)
             if (despues !== original) editarDocumentoLspIde(doc, cambios);
             avisar(t(despues === original ? "✓ Já estava formatado" : "✓ Formatado (Ctrl+Z desfaz)"));
             return;
-          }
-          if (e === "json") nuevo = JSON.stringify(JSON.parse(original), null, sangriaDe(original)) + "\n";
+          } else if (e === "json") nuevo = JSON.stringify(JSON.parse(original), null, sangriaDe(original)) + "\n";
           else if (e === "py") { avisar(t("Formatando…")); nuevo = await llamarAyudantePy("formatear", original); }
-          else if (["js", "html", "htm", "css"].includes(e)) {
+          else if (web) {
             avisar(t("Formatando…")); await cargarBiblioteca("prettier");
-            nuevo = await prettier.format(original, { parser: e === "js" ? "babel" : e === "css" ? "css" : "html", plugins: Object.values(prettierPlugins), printWidth: 110,
+            nuevo = await prettier.format(original, { parser: javascript ? "babel" : e === "css" ? "css" : "html", plugins: Object.values(prettierPlugins), printWidth: 110,
               ...(sangriaDe(original) === "\t" ? { useTabs: true } : { tabWidth: sangriaDe(original) }) });
           }
           else { avisar(t("Não sei formatar arquivos .{ext}.", { ext: e })); return; }
         } catch (err) {
+          if (nativo) {
+            if (ide === est) {
+              const estado = $("#ideEstado");
+              if (!silencioso && estado?.textContent === t("Formatando…")) estado.textContent = "";
+              avisoFormatoIde(err.estado === 404 && err.message === "lenguaje"
+                ? t("Formatador não instalado") : err.detalle || mensajePuenteIde(err));
+            }
+            return;
+          }
           if (conexion) { avisar(t("O servidor de linguagem não respondeu.")); return; }
           avisar(/SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message)) ? t("O formatador não carregou (sem conexão?).") : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
           return;
@@ -7696,12 +7862,12 @@ json.dumps(_resultado)
 
       // -- buscar y reemplazar dentro del archivo (Ctrl+F / Ctrl+H) --
       const busqueda = { abierta: false, texto: "", mayus: false, palabra: false, regex: false, res: [], actual: -1, marcas: [], marcaActual: null, reloj: null };
-      function regexBusquedaIde() {
-        const q = busqueda.texto; if (!q) return null;
-        let fuente = busqueda.regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      function regexBusquedaIde(busquedaActual = busqueda) {
+        const { texto: q, regex, palabra, mayus } = busquedaActual; if (!q) return null;
+        let fuente = regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         // palabra entera: \b no entiende acentos (café, ação), por eso los límites son letras/números Unicode
-        if (busqueda.palabra) fuente = "(?<![\\p{L}\\p{N}_])(?:" + fuente + ")(?![\\p{L}\\p{N}_])";
-        try { return new RegExp(fuente, "gm" + (busqueda.mayus ? "" : "i") + (busqueda.palabra ? "u" : "")); } catch (_) { return false; }
+        if (palabra) fuente = "(?<![\\p{L}\\p{N}_])(?:" + fuente + ")(?![\\p{L}\\p{N}_])";
+        try { return new RegExp(fuente, "gm" + (mayus ? "" : "i") + (palabra ? "u" : "")); } catch (_) { return false; }
       }
       function coincidenciasIde(doc, re, limite) {
         const res = [], texto = doc.getValue(); let m;
@@ -8189,18 +8355,103 @@ json.dumps(_resultado)
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
           extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
+            "Ctrl-D": "selectNextOccurrence", "Ctrl-Shift-L": "findAllUnder",
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
             "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         conectarSesionEditorIde(ide.cm2, true);
+        conectarMinimapaIde(ide.cm2);
         aplicarPreferenciasIde(ide.cm2);
         conectarPuntosIde(ide.cm2, () => ide.externo ? null : ide.derecha);
         conectarSimbolosIde(ide.cm2);
         conectarSugerenciasIde(ide.cm2);
         ide.cm2.on("focus", () => { ide.ladoActivo = "derecha"; pintarRodapeIde(); pintarBarraMergeGitIde(ide); pintarBotonMarkdownIde(); if (herramientasProyectoPcIde(ide) && ide.panel === "pruebas") pintarPruebasIde(); });
       }
+      function conectarMinimapaIde(cm) {
+        const envoltura = cm.getWrapperElement(), lienzo = document.createElement("canvas");
+        const colores = { keyword: "#bd93f9", string: "#e5bd63", comment: "#8092a9", number: "#d691e8",
+          def: "#5ecfa0", tag: "#ec80a7", property: "#68bccd", builtin: "#68bccd" };
+        lienzo.className = "ide-minimapa";
+        lienzo.setAttribute("aria-label", t("Minimapa"));
+        lienzo.setAttribute("role", "region");
+        lienzo.tabIndex = 0;
+        const cuerpo = textoFaseIde("div", "", "ide-lienzo-editor");
+        const canal = textoFaseIde("div", "", "ide-canal-minimapa");
+        canal.append(lienzo); envoltura.before(cuerpo); cuerpo.append(envoltura, canal);
+        const capa = document.createElement("canvas"), salida = lienzo.getContext("2d"), trazos = capa.getContext("2d");
+        let reloj = 0, sucio = true, fondo, escala;
+        const pintar = () => {
+          reloj = 0;
+          const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
+          if (canal.hidden || !ancho || !alto) return;
+          const lineas = cm.lineCount(), primero = cm.firstLine();
+          escala = Math.min(3, alto / lineas);
+          if (sucio || lienzo.width !== ancho || lienzo.height !== alto) {
+            sucio = false;
+            lienzo.width = capa.width = ancho; lienzo.height = capa.height = alto;
+            const estilo = getComputedStyle(envoltura);
+            fondo = estilo.color;
+            trazos.fillStyle = estilo.backgroundColor; trazos.fillRect(0, 0, ancho, alto);
+            const paso = Math.max(1, Math.ceil(lineas / Math.min(500, alto)));
+            for (let i = 0; i < lineas; i += paso) {
+              const texto = cm.getLine(primero + i);
+              const tokens = texto.length > 500 ? [{ start: 0, string: texto.slice(0, 160) }] : cm.getLineTokens(primero + i);
+              for (const token of tokens) {
+                if (token.start >= ancho * 2) break;
+                const inicio = token.string.search(/\S/);
+                if (inicio < 0) continue;
+                trazos.globalAlpha = token.type ? 0.85 : 0.42;
+                trazos.fillStyle = colores[token.type?.split(" ")[0]] || fondo;
+                trazos.fillRect(3 + (token.start + inicio) / 2, i * escala, (token.string.trimEnd().length - inicio) / 2, Math.max(1, escala / 2));
+              }
+            }
+            trazos.globalAlpha = 1;
+          }
+          salida.clearRect(0, 0, ancho, alto); salida.drawImage(capa, 0, 0);
+          const { top, clientHeight } = cm.getScrollInfo();
+          const desde = (cm.lineAtHeight(top, "local") - primero) * escala;
+          const hasta = (cm.lineAtHeight(top + clientHeight, "local") - primero + 1) * escala;
+          const ventana = Math.max(5, hasta - desde), y = Math.max(0, Math.min(alto - ventana, desde));
+          salida.fillStyle = salida.strokeStyle = fondo;
+          salida.globalAlpha = 0.15; salida.fillRect(0, y, ancho, ventana);
+          salida.globalAlpha = 0.55; salida.strokeRect(0.5, y + 0.5, ancho - 1, ventana - 1);
+          salida.globalAlpha = 1;
+        };
+        const programar = () => { if (!reloj && !canal.hidden) reloj = requestAnimationFrame(pintar); };
+        const invalidar = () => { sucio = true; programar(); };
+        cm.actualizarMinimapaIde = () => {
+          canal.hidden = !leerAjusteIde("ideMinimapa", true);
+          cm.refresh(); invalidar();
+        };
+        for (const evento of ["changes", "swapDoc", "refresh"]) cm.on(evento, invalidar);
+        cm.on("scroll", programar); cm.on("viewportChange", programar);
+        const mover = evento => {
+          if (!escala) return;
+          const linea = cm.firstLine() + Math.floor((evento.clientY - lienzo.getBoundingClientRect().top) / escala);
+          const altura = cm.heightAtLine(Math.min(cm.lastLine(), Math.max(cm.firstLine(), linea)), "local");
+          cm.scrollTo(null, altura - cm.getScrollInfo().clientHeight / 2);
+        };
+        lienzo.onpointerdown = evento => { lienzo.setPointerCapture(evento.pointerId); mover(evento); };
+        lienzo.onpointermove = evento => { if (lienzo.hasPointerCapture(evento.pointerId)) mover(evento); };
+        lienzo.onkeydown = evento => {
+          const direccion = { ArrowUp: -1, ArrowDown: 1, PageUp: -1, PageDown: 1 }[evento.key];
+          if (!direccion) return;
+          evento.preventDefault();
+          const { top, clientHeight } = cm.getScrollInfo();
+          cm.scrollTo(null, top + direccion * (evento.key.startsWith("Page") ? clientHeight : cm.defaultTextHeight()));
+        };
+        cm.actualizarMinimapaIde();
+      }
+
+      function alternarMinimapaIde() {
+        if (guardarAjusteIde("ideMinimapa", !leerAjusteIde("ideMinimapa", true))) {
+          ide.cm?.actualizarMinimapaIde();
+          ide.cm2?.actualizarMinimapaIde();
+        }
+      }
+
       function pintarDivisionIde() {
         pintarCodigoDivididoIde();
         const ladoMarkdown = pintarMarkdownIde();
@@ -8350,6 +8601,16 @@ json.dumps(_resultado)
         caja.querySelectorAll("[data-prob]").forEach(b => b.onclick = () => { const [ruta, p] = lista[+b.dataset.prob]; irALineaIde(ruta, p.from.line + 1, p.from.ch); });
         caja.querySelectorAll("[data-grupo]").forEach(d => d.ontoggle = () => { d.open ? ide.gruposCerrados.delete(d.dataset.grupo) : ide.gruposCerrados.add(d.dataset.grupo); });
       }
+      function alternarTerminalBarraIde() {
+        const panel = window.codestudioNativo ? "pc" : "terminal";
+        if (panel === "pc" && !puenteDisponibleIde()) { abrirPuenteIde(); return; }
+        if (ide.vista !== "editor" && ide.panel === panel) {
+          ponerModoIde("editor"); editorActivoLspIde()?.focus();
+        } else {
+          ponerModoIde("normal"); mostrarPanelIde(panel);
+        }
+      }
+
       function mostrarPanelIde(cual) {
         if (!ide || !$("#ide")) return;
         if (["mysql", "pc"].includes(cual) && !puenteDisponibleIde()) cual = "terminal";
@@ -9254,9 +9515,32 @@ json.dumps(_resultado)
         regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false
       };
 
+      const lenguajesFormatoIde = () => [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"],
+        ["json", "JSON"], ["py", "Python"], ...(window.codestudioNativo ? [["ts", "TypeScript"], ["java", "Java"]] : [])];
+      const claveFormatoIde = extension => "formatear_" + extension;
+      function formatearAlGuardarIde(ruta, opciones) {
+        const original = ext(ruta);
+        const extension = { htm: "html", jsx: "js", mjs: "js", cjs: "js", tsx: "ts", jsonc: "json" }[original] || original;
+        return lenguajesFormatoIde().some(([e]) => e === extension)
+          && (opciones[claveFormatoIde(extension)] ?? (opciones.formatear && !!lenguajeLspIde(ruta)));
+      }
+      function avisoFormatoIde(mensaje) {
+        const barra = $("#ideEstado");
+        if (!barra) return;
+        const aviso = $("#ideAvisoFormato") || textoFaseIde("span", "", "ide-aviso-formato");
+        aviso.id = "ideAvisoFormato";
+        aviso.setAttribute("role", "status");
+        if (!aviso.isConnected) barra.after(aviso);
+        aviso.textContent = mensaje;
+        clearTimeout(aviso.relojIde);
+        aviso.relojIde = setTimeout(() => aviso.remove(), 6500);
+      }
+
       function preferenciasIde() {
-        return { ...PREDETERMINADAS_IDE, ajuste: ajusteGuardado(), formatear: leerAjusteIde("ideFormatearAlGuardar", false),
+        const opciones = { ...PREDETERMINADAS_IDE, ajuste: ajusteGuardado(), formatear: leerAjusteIde("ideFormatearAlGuardar", false),
           ...leerAjusteIde(PREFERENCIAS_IDE, {}) };
+        for (const [e] of lenguajesFormatoIde()) opciones[claveFormatoIde(e)] ??= formatearAlGuardarIde("archivo." + e, opciones);
+        return opciones;
       }
 
       function aplicarPreferenciasIde(cm, opciones = preferenciasIde()) {
@@ -9299,6 +9583,7 @@ json.dumps(_resultado)
       }
 
       function programarAutoguardadoIde(est, alSalir = false) {
+        if (est?.reemplazandoProyecto) return;
         if (!est || est !== ide) return;
         const { autoguardado, demora } = preferenciasIde();
         if (autoguardado === "demora" && alSalir) return;
@@ -9337,7 +9622,8 @@ json.dumps(_resultado)
           ["division", t("Dividir o editor"), ["Ctrl+\\"], () => alternarDivisionIde()],
           ["problemas", t("Problemas"), ["Ctrl+Shift+M"], () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
           ["detener", t("■ Parar"), ["Shift+F5"], () => { if (sesionDepuracionIde?.est === ide) detenerDepuracionIde(sesionDepuracionIde); else detenerEjecucionIde(); }],
-          ["buscar", t("Buscar no projeto"), ["Ctrl+Shift+F"], enfocarFiltroIde],
+          ["buscar", t("Buscar no projeto"), ["Ctrl+Shift+F"], abrirReemplazoProyectoIde],
+          ["terminalAlternar", window.codestudioNativo ? t("Alternar Terminal do PC") : t("Alternar Saída"), ["Ctrl+`"], alternarTerminalBarraIde],
           ["definicion", t("Ir para definição"), ["F12"], () => buscarSimboloIde("definicion", editorActivoLspIde())],
           ["referencias", t("Referências do símbolo"), ["Shift+F12"], () => buscarSimboloIde("referencias", editorActivoLspIde())],
           ["renombrar", t("Renomear símbolo"), ["F2"], evento => evento?.target?.closest("#ideArbol") ? renombrarArchivoIde(ide.activo) : renombrarDesdeEditorIde(editorActivoLspIde())],
@@ -9353,7 +9639,7 @@ json.dumps(_resultado)
 
       function teclaIde(evento) {
         if (evento.isComposing || evento.getModifierState?.("AltGraph")) return "";
-        let tecla = evento.key;
+        let tecla = evento.code === "Backquote" && !evento.shiftKey ? "`" : evento.key;
         if (evento.shiftKey) {
           const signos = { Comma: ",", Period: ".", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Slash: "/" };
           tecla = signos[evento.code] || tecla;
@@ -9438,7 +9724,8 @@ json.dumps(_resultado)
           [["no", t("Desligado")], ["salir", t("Ao trocar de arquivo ou janela")], ["demora", t("Após um intervalo")]]);
         const demora = campo(edicion, "demora", t("Intervalo em segundos"), "number", [1, 300, 1]);
         demora.hidden = preferenciasIde().autoguardado !== "demora";
-        campo(edicion, "formatear", t("Formatar ao salvar"), "checkbox");
+        const formato = seccion(t("Formatar ao salvar"));
+        for (const [e, nombre] of lenguajesFormatoIde()) campo(formato, claveFormatoIde(e), nombre, "checkbox");
 
         const atajos = seccion(t("Atalhos"), "ide-preferencias-atajos");
         const estado = textoFaseIde("p", "", "muted"), lista = document.createElement("div");
@@ -9738,7 +10025,7 @@ json.dumps(_resultado)
 
       function lineasArchivoDapIde(est, ruta) {
         const doc = est.docs.get(ruta);
-        return doc?.puntosIde ? lineasPuntosIde(doc)
+        return doc?.puntosIde ? datosPuntosIde(doc)
           : comoLista(leerAjusteIde(clavePuntosIde(est, ruta), []));
       }
 
@@ -9746,7 +10033,8 @@ json.dumps(_resultado)
         const lineas = lineasArchivoDapIde(sesion.est, ruta);
         return pedirDapIde(sesion, "setBreakpoints", {
           source: { path: rutaAbsolutaDapIde(sesion, ruta) },
-          breakpoints: lineas.filter(line => Number.isInteger(line) && line > 0).map(line => ({ line }))
+          breakpoints: lineas.map(datoPuntoIde).filter(punto => Number.isInteger(punto.line) && punto.line > 0)
+            .map(punto => window.codestudioNativo ? punto : { line: punto.line })
         });
       }
 
@@ -10264,12 +10552,15 @@ json.dumps(_resultado)
       function cargarPuntosIde(est, ruta, doc) {
         const clave = clavePuntosIde(est, ruta);
         const guardados = comoLista(leerAjusteIde(clave, []));
-        doc.puntosIde = new Set(guardados.filter(n => Number.isInteger(n) && n > 0 && n <= doc.lineCount())
-          .map(n => doc.getLineHandle(n - 1)));
-        let anterior = guardados.join(",");
+        doc.puntosIde = new Map(guardados.map(datoPuntoIde)
+          .filter(punto => Number.isInteger(punto.line) && punto.line > 0 && punto.line <= doc.lineCount())
+          .map(({ line, ...opciones }) => [doc.getLineHandle(line - 1), opciones]));
+        let anterior = JSON.stringify(datosPuntosIde(doc));
         doc.guardarPuntosIde = () => {
           if (est.docs.get(ruta) !== doc) return;
-          const lineas = lineasPuntosIde(doc), actual = lineas.join(",");
+          const puntos = datosPuntosIde(doc);
+          const lineas = puntos.map(punto => Object.keys(punto).length === 1 ? punto.line : punto);
+          const actual = JSON.stringify(puntos);
           if (actual === anterior) return;
           if (guardarAjusteIde(clave, lineas)) anterior = actual;
           actualizarPuntosDapIde(est, ruta);
@@ -10281,23 +10572,26 @@ json.dumps(_resultado)
 
       }
 
-      function lineasPuntosIde(doc) {
-        const lineas = [];
-        for (const marca of doc.puntosIde || []) {
+      const datoPuntoIde = punto => Number.isInteger(punto) ? { line: punto } : punto || {};
+      function datosPuntosIde(doc) {
+        const puntos = [];
+        for (const [marca, opciones] of doc.puntosIde || []) {
           const numero = doc.getLineNumber(marca);
           if (numero == null) doc.puntosIde.delete(marca);
-          else lineas.push(numero + 1);
+          else puntos.push({ line: numero + 1, ...opciones });
         }
-        return lineas.sort((a, b) => a - b);
+        return puntos.sort((a, b) => a.line - b.line);
       }
+      const lineasPuntosIde = doc => datosPuntosIde(doc).map(punto => punto.line);
 
       function pintarPuntosIde(cm, doc) {
         cm.operation(() => {
           cm.clearGutter("ide-puntos");
-          for (const linea of lineasPuntosIde(doc)) {
+          for (const { line: linea, ...opciones } of datosPuntosIde(doc)) {
             const marca = document.createElement("span");
-            marca.className = "ide-punto";
-            marca.title = t("Ponto de parada");
+            const condicional = Object.values(opciones).some(Boolean);
+            marca.className = condicional ? "ide-punto ide-punto-condicional" : "ide-punto";
+            marca.title = t(condicional ? "Ponto de parada condicional" : "Ponto de parada");
             cm.setGutterMarker(linea - 1, "ide-puntos", marca);
           }
         });
@@ -10309,19 +10603,55 @@ json.dumps(_resultado)
         const doc = docDe(ruta), marca = doc.getLineHandle(linea);
         if (!marca) return;
         if (doc.puntosIde.has(marca)) doc.puntosIde.delete(marca);
-        else doc.puntosIde.add(marca);
+        else doc.puntosIde.set(marca, {});
         doc.guardarPuntosIde();
       }
 
       function conectarPuntosIde(cm, rutaActual) {
+        const editar = (_, linea, canal, evento) => {
+          const ruta = rutaActual();
+          if (!window.codestudioNativo || !["ide-puntos", "CodeMirror-linenumbers"].includes(canal)
+            || !esDapPcIde(ide, ruta)) return false;
+          evento.preventDefault();
+          editarPuntoIde(ruta, linea);
+          return true;
+        };
+        cm.on("gutterContextMenu", editar);
         cm.on("gutterClick", (_, linea, canal, evento) => {
-          if (canal === "ide-puntos" && (evento.button == null || evento.button === 0)) alternarPuntoIde(rutaActual(), linea);
+          if (evento.button != null && evento.button !== 0) return;
+          if (evento.shiftKey && editar(cm, linea, canal, evento)) return;
+          if (canal === "ide-puntos") alternarPuntoIde(rutaActual(), linea);
         });
+      }
+
+      function editarPuntoIde(ruta, linea) {
+        const est = ide, doc = docDe(ruta), marca = doc.getLineHandle(linea);
+        if (!marca || !doc.puntosIde) return;
+        const dialogo = dialogoFaseIde(t("Ponto de parada condicional"));
+        const campos = textoFaseIde("form", "", "ide-punto-campos");
+        const opciones = doc.puntosIde.get(marca) || {};
+        for (const [clave, nombre] of [["condition", t("Condição")], ["hitCondition", t("Contagem")], ["logMessage", t("Mensagem de log")]]) {
+          const etiqueta = textoFaseIde("label", nombre), campo = document.createElement("input");
+          campo.name = clave; campo.value = opciones[clave] || "";
+          etiqueta.append(campo); campos.append(etiqueta);
+        }
+        const aplicar = botonFaseIde(t("Aplicar"), null);
+        aplicar.type = "submit";
+        campos.append(aplicar);
+        campos.onsubmit = evento => {
+          evento.preventDefault();
+          if (ide === est && est.docs.get(ruta) === doc && doc.getLineNumber(marca) != null) {
+            doc.puntosIde.set(marca, Object.fromEntries([...new FormData(campos)].filter(([, valor]) => valor.trim())));
+            doc.guardarPuntosIde();
+          }
+          dialogo.close();
+        };
+        dialogo.append(campos); dialogo.showModal(); campos.elements[0].focus();
       }
 
       function puntosProyectoIde(est) {
         return Object.fromEntries(est.archivos.filter(PYTHON_IDE).map(a => [
-          a.ruta, est.docs.has(a.ruta) ? lineasPuntosIde(est.docs.get(a.ruta)) : comoLista(leerAjusteIde(clavePuntosIde(est, a.ruta), []))
+          a.ruta, est.docs.has(a.ruta) ? lineasPuntosIde(est.docs.get(a.ruta)) : comoLista(leerAjusteIde(clavePuntosIde(est, a.ruta), [])).map(punto => datoPuntoIde(punto).line)
         ]));
       }
 
@@ -10918,6 +11248,18 @@ json.dumps(_resultado)
         ];
       }
 
+      function abrirTareasProyectoIde() {
+        const est = ide, dialogo = dialogoFaseIde(t("Tarefas"));
+        const lista = textoFaseIde("div", "", "ide-fase-lista");
+        dialogo.append(lista); dialogo.showModal();
+        void cargarTareasPuenteIde(est, dialogo, ({ tareas }) => {
+          for (const tarea of tareas) lista.append(botonFaseIde(tarea.nombre, () => {
+            dialogo.close(); void ejecutarTareaPuenteIde(est, tarea);
+          }));
+          if (!tareas.length) lista.append(textoFaseIde("p", t("Nenhuma tarefa encontrada.")));
+        });
+      }
+
       function abrirPaletaIde() {
         const dialogo = dialogoFaseIde(t("Paleta de comandos"));
         const campo = document.createElement("input"), lista = document.createElement("div");
@@ -10934,6 +11276,14 @@ json.dumps(_resultado)
           ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
             .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
           ...(herramientasProyectoPcIde(ide) ? comandosOficinaIde().filter(([, , , disponible]) => disponible()) : []),
+          [t(leerAjusteIde("ideMinimapa", true) ? "Ocultar minimapa" : "Mostrar minimapa"), "", alternarMinimapaIde],
+          ...lenguajesFormatoIde().map(([e, nombre]) => [t("Formatar ao salvar ({linguagem}): {estado}", {
+            linguagem: nombre, estado: t(preferenciasIde()[claveFormatoIde(e)] ? "Ligado" : "Desligado")
+          }), "", () => {
+            const opciones = preferenciasIde(), clave = claveFormatoIde(e);
+            guardarPreferenciasIde({ ...opciones, [clave]: !opciones[clave] });
+          }]),
+          ...comandosFijadosIde(),
           [t("Depuração"), "", () => mostrarPanelIde("depuracion")],
           ...(disponibleProfesorIde() ? [[t("Modo professor: explicar e me perguntar"), "", abrirProfesorIde]] : []),
           ...((sesionDepuracionIde?.est === ide && sesionDepuracionIde.pausa) ? accionesDepuracionIde()
@@ -18402,6 +18752,182 @@ self.addEventListener("fetch", evento => {
         };
         if (ide.filtro) pintarBusquedaContenidoIde();
       }
+      function abrirReemplazoProyectoIde() {
+        const est = ide;
+        const dialogo = dialogoFaseIde(t("Buscar no projeto"));
+        const form = textoFaseIde("form", "", "ide-reemplazo-controles");
+        const entrada = (nombre, tipo, valor = "") => {
+          const etiqueta = textoFaseIde("label", nombre), campo = document.createElement("input");
+          campo.type = tipo; campo.value = valor; campo.spellcheck = false;
+          if (tipo === "checkbox") etiqueta.prepend(campo);
+          else etiqueta.append(campo);
+          return [etiqueta, campo];
+        };
+        const seleccion = editorActivoLspIde()?.getSelection();
+        const [etiquetaBuscar, buscar] = entrada(t("Buscar no projeto"), "search", seleccion || est.filtro || "");
+        const [etiquetaReemplazo, reemplazo] = entrada(t("Substituir"), "text");
+        const [etiquetaRegex, regex] = entrada(t("Expressão regular"), "checkbox");
+        const [etiquetaMayus, mayus] = entrada(t("Diferenciar maiúsculas"), "checkbox");
+        const [etiquetaPalabra, palabra] = entrada(t("Palavra inteira"), "checkbox");
+        const opciones = textoFaseIde("div", "", "ide-reemplazo-opciones");
+        const lista = textoFaseIde("div", "", "ide-reemplazo-lista");
+        const aviso = textoFaseIde("p", "", "muted");
+        aviso.setAttribute("role", "status");
+        const iniciar = botonFaseIde(t("Buscar no projeto"), null);
+        iniciar.type = "submit";
+        const aplicar = botonFaseIde(t("Substituir selecionadas"), confirmar);
+        const mas = botonFaseIde(t("Mostrar mais ocorrências"), () => { limite += 1000; void escanear(); });
+        aplicar.disabled = true; mas.hidden = true;
+        opciones.append(etiquetaRegex, etiquetaMayus, etiquetaPalabra);
+        const acciones = textoFaseIde("div", "", "ide-reemplazo-opciones");
+        acciones.append(iniciar, aplicar, mas);
+        form.append(etiquetaBuscar, etiquetaReemplazo, opciones, acciones, aviso, lista);
+        dialogo.append(form);
+        let turno = 0, resultados = [], reloj, aplicando = false, limite = 1000, consulta = "";
+        form.onsubmit = evento => { evento.preventDefault(); void escanear(); };
+        form.oninput = evento => {
+          if (lista.contains(evento.target) || aplicando) return;
+          turno++; aplicar.disabled = true; mas.disabled = true; lista.replaceChildren();
+          clearTimeout(reloj); reloj = setTimeout(escanear, 260);
+        };
+        dialogo.addEventListener("close", () => { turno++; clearTimeout(reloj); });
+
+        async function escanear() {
+          clearTimeout(reloj);
+          if (!dialogo.open || ide !== est || aplicando) return;
+          const solicitud = ++turno, base = reemplazo.value;
+          const patron = regexBusquedaIde({ texto: buscar.value, regex: regex.checked, mayus: mayus.checked, palabra: palabra.checked });
+          const coincidenConsultas = consulta === patron?.toString();
+          if (!coincidenConsultas) limite = 1000;
+          const desmarcadas = new Set(coincidenConsultas ? resultados.filter(r => !r.marca.checked).map(r => r.clave) : []);
+          lista.replaceChildren(); aplicar.disabled = true; mas.hidden = true;
+          if (!patron) { resultados = []; consulta = ""; aviso.textContent = patron === false ? t("Regex inválida") : ""; return; }
+          if (window.codestudioNativo && est.pc) {
+            aviso.textContent = t("Buscando…");
+            await cargarTextosPcIde(est);
+          }
+          if (!dialogo.open || ide !== est || solicitud !== turno) return;
+          consulta = patron.toString(); resultados = [];
+          let incompletos = 0, truncado = false;
+          const filas = document.createDocumentFragment();
+          for (const archivo of est.archivos) {
+            if (archivo.binario) continue;
+            if (archivo.pendientePc || archivo.actualizarPc || archivo.faltaPc) { incompletos++; continue; }
+            const doc = est.docs.get(archivo.ruta);
+            const texto = doc?.getValue() ?? archivo.contenido.replace(/\r\n?/g, "\n");
+            let linea = 1, inicioLinea = 0, salto = texto.indexOf("\n");
+            for (const coincidencia of texto.matchAll(patron)) {
+              if (resultados.length === limite) { truncado = true; break; }
+              const desde = coincidencia.index, hasta = desde + coincidencia[0].length;
+              const nuevo = regex.checked ? reemplazoRegexProyectoIde(base, coincidencia, texto) : base;
+              while (salto >= 0 && salto < desde) {
+                inicioLinea = salto + 1; linea++; salto = texto.indexOf("\n", inicioLinea);
+              }
+              const finLinea = texto.indexOf("\n", hasta);
+              const prefijo = texto.slice(Math.max(inicioLinea, desde - 80), desde);
+              const sufijo = texto.slice(hasta, Math.min(finLinea < 0 ? texto.length : finLinea, hasta + 80));
+              const fila = textoFaseIde("div", "", "ide-reemplazo-fila"), marca = document.createElement("input");
+              const etiqueta = textoFaseIde("label", archivo.ruta + ":" + linea);
+              const clave = archivo.ruta + "\0" + desde + ":" + hasta;
+              marca.type = "checkbox"; marca.checked = !desmarcadas.has(clave); etiqueta.prepend(marca);
+              marca.onchange = () => { aplicar.disabled = !resultados.some(r => r.marca.checked); };
+              fila.append(etiqueta);
+              for (const [tipo, fragmento, nombre] of [["del", coincidencia[0], t("Antes")], ["ins", nuevo, t("Depois")]]) {
+                const previa = textoFaseIde("pre", "");
+                previa.setAttribute("aria-label", nombre);
+                previa.append(prefijo, textoFaseIde(tipo, fragmento.length > 200 ? fragmento.slice(0, 200) + "…" : fragmento), sufijo);
+                fila.append(previa);
+              }
+              resultados.push({ archivo, ruta: archivo.ruta, texto, desde, hasta, nuevo, marca, clave });
+              filas.append(fila);
+            }
+            if (truncado) break;
+          }
+          lista.replaceChildren(filas);
+          aviso.textContent = truncado ? t("Primeiras {n} ocorrências", { n: limite })
+            : t("No conteúdo: {n} resultado(s)", { n: resultados.length });
+          if (incompletos) aviso.append(" · " + t("{n} arquivo(s) de texto indisponíveis", { n: incompletos }));
+          aplicar.disabled = !resultados.some(r => r.marca.checked);
+          mas.hidden = !truncado; mas.disabled = false;
+        }
+
+        function confirmar() {
+          if (aplicar.disabled || aplicando) return;
+          const grupos = new Map(), elegidos = resultados.filter(r => r.marca.checked);
+          for (const resultado of elegidos) {
+            if (!grupos.has(resultado.ruta)) grupos.set(resultado.ruta, []);
+            grupos.get(resultado.ruta).push(resultado);
+          }
+          confirm(t("Substituir selecionadas"), t("Aplicar {n} substituição(ões) em {arquivos} arquivo(s)?", {
+            n: elegidos.length, arquivos: grupos.size
+          }), async () => {
+            if (ide !== est || !dialogo.open) return;
+            aplicando = true; aplicar.disabled = true; iniciar.disabled = true; mas.disabled = true;
+            if (window.codestudioNativo && est.pc) clearTimeout(est.relojAutoguardado);
+            const fallos = [];
+            const aplicarCambios = async () => {
+              for (const [ruta, coincidencias] of grupos) {
+                if (ide !== est || (est.pc && !espacioPcVivo(est))) break;
+                const { archivo, texto } = coincidencias[0];
+                const anterior = est.docs.get(ruta)?.getValue() ?? archivo.contenido.replace(/\r\n?/g, "\n");
+                if (anterior !== texto || archivo.ruta !== ruta || !est.archivos.includes(archivo)
+                  || archivo.actualizarPc || archivo.faltaPc || est.pc?.conflictos.has(ruta)) { fallos.push(ruta); continue; }
+                const guardar = window.codestudioNativo && est.pc && !est.sucios.has(ruta);
+                const doc = docDe(ruta);
+                const editar = () => {
+                  for (const { desde, hasta, nuevo } of coincidencias.slice().reverse()) {
+                    if (texto.slice(desde, hasta) !== nuevo)
+                      doc.replaceRange(nuevo, doc.posFromIndex(desde), doc.posFromIndex(hasta), "+reemplazoProyecto");
+                  }
+                };
+                est.reemplazandoProyecto = true;
+                try { (doc.getEditor() || est.cm).operation(editar); }
+                finally { est.reemplazandoProyecto = false; }
+                if (!guardar || !est.sucios.has(ruta)) continue;
+                try {
+                  await escribirArchivoPcIde(est, archivo);
+                  if (est.pc.conflictos.has(ruta)) fallos.push(ruta);
+                } catch (_) { fallos.push(ruta); }
+              }
+            };
+            try {
+              if (window.codestudioNativo && est.pc) await encolarDiscoPcIde(est, aplicarCambios, true);
+              else await aplicarCambios();
+            } catch (error) {
+              aviso.textContent = mensajePuenteIde(error);
+              return;
+            } finally { aplicando = false; iniciar.disabled = false; }
+            if (!dialogo.open || ide !== est) return;
+            if (!fallos.length) {
+              dialogo.close();
+              pintarPestanasIde(); pintarArbolIde();
+              est.reemplazandoProyecto = true;
+              try { estadoIde(); } finally { est.reemplazandoProyecto = false; }
+              return;
+            }
+            aviso.textContent = t("Revise os arquivos que mudaram ou não puderam ser salvos.");
+            aviso.title = fallos.join("\n");
+            lista.replaceChildren(textoFaseIde("pre", fallos.join("\n")));
+          });
+        }
+        dialogo.showModal(); buscar.focus(); buscar.select();
+        if (buscar.value) void escanear();
+      }
+
+      function reemplazoRegexProyectoIde(plantilla, coincidencia, texto) {
+        return plantilla.replace(/\$(\$|&|`|'|<[^>]+>|\d{1,2})/g, (original, clave) => {
+          if (clave === "$") return "$";
+          if (clave === "&") return coincidencia[0];
+          if (clave === "`") return texto.slice(0, coincidencia.index);
+          if (clave === "'") return texto.slice(coincidencia.index + coincidencia[0].length);
+          if (clave.startsWith("<")) return coincidencia.groups ? coincidencia.groups[clave.slice(1, -1)] ?? "" : original;
+          if (+clave > 0 && +clave < coincidencia.length) return coincidencia[+clave] ?? "";
+          if (clave.length === 2 && +clave[0] > 0 && +clave[0] < coincidencia.length)
+            return (coincidencia[+clave[0]] ?? "") + clave[1];
+          return original;
+        });
+      }
+
       function enfocarFiltroIde() {
         if (!$("#ideFiltro")) return;
         $(".ide-lateral").open = true;
@@ -22042,6 +22568,10 @@ self.addEventListener("fetch", evento => {
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
       // en el programa de Linux la pestaña Admin se llama «Publicações»
+      if (window.codestudioNativo) {
+        const inicio = $('.nav-btn[data-view="inicio"] [data-i18n]');
+        inicio.dataset.i18n = "O meu dia"; inicio.textContent = t("O meu dia");
+      }
       if (window.codestudioNativo) { const r = $("#navAdmin [data-i18n]"); if (r) { r.dataset.i18n = "Publicações"; r.textContent = t("Publicações"); } }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
