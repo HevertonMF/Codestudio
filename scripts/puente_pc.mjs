@@ -21,6 +21,8 @@ import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo 
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
 import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas JUnit de una clase Java
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
+import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de Python por proyecto
+import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -228,7 +230,8 @@ async function correrPytest(raiz, nodo) {
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-pytest-")), xml = path.join(tmp, "informe.xml");
   try {
-    const r = await ejecutarArchivo("python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
+    // con .venv en el proyecto, pytest corre con ese python (ve los paquetes instalados allí)
+    const r = await ejecutarArchivo(pythonDelProyecto(raiz) || "python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
       env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, process.env.PYTHONPATH].filter(Boolean).join(":"), PYTHONDONTWRITEBYTECODE: "1" } });
     let texto = ""; try { texto = fs.readFileSync(xml, "utf8"); } catch {}
     const resultados = [];
@@ -300,6 +303,31 @@ async function resumenProyecto(id, p) {
   r.notas = notas;
   try { r.modificado = fs.statSync(p.ruta).mtimeMs; } catch {}
   return r;
+}
+// ---- informe de la semana: commits y tareas hechas (líneas «- [x]» de las notas cambiadas) de los últimos 7 días ----
+async function semanaProyecto(id, p, desde) {
+  const r = { id, nombre: p.nombre, commits: [], tareasHechas: [], notas: 0 };
+  if (!fs.existsSync(p.ruta)) return r;
+  const log = await ejecutarArchivo("git", ["-C", p.ruta, "log", "--all", `--since=${new Date(desde).toISOString()}`, "-n", "200", "--pretty=format:%aI%x1f%s%x1e"], { timeout: 10_000 });
+  if (log.codigo === 0) r.commits = log.stdout.split("\x1e").map(l => l.trim()).filter(Boolean).map(l => { const [fecha, mensaje] = l.split("\x1f"); return { fecha, mensaje }; })
+    .filter(x => Date.parse(x.fecha) >= desde);   // --since mira la fecha del commit; aquí cuenta la del autor (rebase/cherry-pick)
+  try {
+    const dirNotas = dentroReal(p.ruta, "notas", { debeExistir: true });
+    for (const n of fs.readdirSync(dirNotas).filter(x => x.endsWith(".md"))) {
+      const abs = path.join(dirNotas, n), st = fs.statSync(abs);
+      if (!st.isFile() || st.mtimeMs < desde) continue;
+      r.notas++;
+      const texto = fs.readFileSync(abs, "utf8").slice(0, 200_000);
+      for (const m of texto.matchAll(/^\s*[-*] \[[xX]\] (.+)$/gm)) if (r.tareasHechas.length < 200) r.tareasHechas.push(m[1].trim());
+    }
+  } catch {}
+  return r;
+}
+async function semanaEscritorio() {
+  const hasta = Date.now(), desde = hasta - 7 * 24 * 3600_000;
+  const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
+  return { desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(),
+    proyectos: await Promise.all(lista.map(([id, p]) => semanaProyecto(id, p, desde).catch(() => ({ id, nombre: p.nombre, commits: [], tareasHechas: [], notas: 0 })))) };
 }
 async function resumenEscritorio() {
   const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
@@ -391,25 +419,30 @@ function consultarSqlite(raiz, c) {
   }
   if (!/\.(db|sqlite|sqlite3)$/i.test(archivo) || !fs.existsSync(archivo)) throw Object.assign(new Error("ruta"), { status: 400 });
   const pedido = { ...c, ruta: archivo }; delete pedido.proyecto;
+  return ejecutarSqlitePy(pedido).then(r => {
+    // exportar: el volcado se guarda como .sql dentro del proyecto (sin pisar otro archivo, salvo que se pida)
+    if (c.accion === "exportar" && typeof r.sql === "string") {
+      try {
+        const destino = dentroReal(raiz, String(c.destino || ""));
+        if (!/\.sql$/i.test(destino)) throw Object.assign(new Error("datos"), { status: 400 });
+        fs.writeFileSync(destino, r.sql, { flag: c.sobrescribir ? "w" : "wx" });
+        r = { archivo: path.relative(raiz, destino).split(path.sep).join("/"), tamano: Buffer.byteLength(r.sql) };
+      } catch (e) { throw e.code === "EEXIST" ? Object.assign(new Error("existe"), { status: 409 }) : e; }
+    }
+    return r;
+  });
+}
+// un pedido JSON al script de SQLite (la ruta ya comprobada) -> su respuesta JSON
+function ejecutarSqlitePy(pedido, limite = 20_000) {
   return new Promise((ok, mal) => {
     const p = spawn("python3", [rutaScriptSqlite()], { stdio: ["pipe", "pipe", "pipe"] });
     let out = "", err = "";
-    const reloj = setTimeout(() => p.kill("SIGKILL"), 20_000);
+    const reloj = setTimeout(() => p.kill("SIGKILL"), limite);
     p.stdout.on("data", d => { out += d; if (out.length > 30_000_000) p.kill("SIGKILL"); });
     p.stderr.on("data", d => { err = (err + d).slice(-500); });
     p.on("close", () => {
       clearTimeout(reloj);
-      let r; try { r = JSON.parse(out); } catch { return mal(Object.assign(new Error("sqlite"), { status: 500, detalle: err })); }
-      // exportar: el volcado se guarda como .sql dentro del proyecto (sin pisar otro archivo, salvo que se pida)
-      if (c.accion === "exportar" && typeof r.sql === "string") {
-        try {
-          const destino = dentroReal(raiz, String(c.destino || ""));
-          if (!/\.sql$/i.test(destino)) throw Object.assign(new Error("datos"), { status: 400 });
-          fs.writeFileSync(destino, r.sql, { flag: c.sobrescribir ? "w" : "wx" });
-          r = { archivo: path.relative(raiz, destino).split(path.sep).join("/"), tamano: Buffer.byteLength(r.sql) };
-        } catch (e) { return mal(e.code === "EEXIST" ? Object.assign(new Error("existe"), { status: 409 }) : e); }
-      }
-      ok(r);
+      try { ok(JSON.parse(out)); } catch { mal(Object.assign(new Error("sqlite"), { status: 500, detalle: err })); }
     });
     p.stdin.end(JSON.stringify(pedido));
   });
@@ -467,7 +500,7 @@ export async function atenderPuente(req, res, cabeceras) {
       conf.proyectos[id] = { nombre, ruta: real }; guardarConfig(conf);
       return responder(200, { id, nombre, ruta: real, principal });
     }
-    if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;
+    if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
       if (!carpeta) return responder(400, { error: "cancelado" });
@@ -511,6 +544,17 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (req.method === "GET" && ruta === "/pc/escritorio") return responder(200, await resumenEscritorio());
+    if (req.method === "GET" && ruta === "/pc/escritorio/semana") return responder(200, await semanaEscritorio());
+    if (req.method === "POST" && ruta === "/pc/venv") { const c = await leerCuerpo(req); return responder(200, await accionVenv(fs.realpathSync(carpetaDe(c.proyecto)), c)); }
+    if (req.method === "POST" && ruta === "/pc/migraciones") {
+      const c = await leerCuerpo(req);
+      try { return responder(200, await accionMigraciones(fs.realpathSync(carpetaDe(c.proyecto)), c, ejecutarSqlitePy)); }
+      catch (e) {   // error de SQL: qué migración falló y lo que ya se aplicó antes
+        if (e.message === "sql") return responder(422, { error: "sql", id: e.id, detalle: e.detalle, aplicadas: e.aplicadas });
+        if (e.message === "sin_down") return responder(409, { error: "sin_down", id: e.id });
+        throw e;
+      }
+    }
     if (req.method === "POST" && ruta === "/pc/junit") {
       const c = await leerCuerpo(req);
       return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null));
@@ -529,6 +573,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }

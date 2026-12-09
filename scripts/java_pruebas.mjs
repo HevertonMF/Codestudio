@@ -71,21 +71,52 @@ export async function correrJunit(raiz, archivo, metodo) {
     const seleccion = metodo ? ["--select-method", `${clase}#${metodo}`] : ["--select-class", clase];
     const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,
       "--reports-dir", informes, "--disable-banner", "--details=none"], raiz);
-    const resultados = [], rel = path.relative(raiz, abs).split(path.sep).join("/");
-    for (const nombre of fs.existsSync(informes) ? fs.readdirSync(informes) : []) {
-      if (!nombre.endsWith(".xml")) continue;
-      const xml = fs.readFileSync(path.join(informes, nombre), "utf8");
-      for (const m of xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
-        const cab = m[1], cuerpo = m[2] || "";
-        const metodoCaso = atributo(cab, "name").replace(/\(.*\)$/, ""), claseCaso = atributo(cab, "classname");
-        const fallo = cuerpo.match(/<(failure|error)\b([^>]*)>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/\1>/);
-        const traza = fallo ? fallo[3] : "";
-        const linea = Number((traza.match(new RegExp(`at ${claseCaso.replace(/[.$]/g, "\\$&")}\\.${metodoCaso}\\([^:]+:(\\d+)\\)`)) || [])[1]) || null;
-        resultados.push({ nombre: `${claseCaso.split(".").pop()}.${metodoCaso}`, nodo: metodoCaso, ruta: rel, linea,
-          ms: Math.round(Number(atributo(cab, "time") || 0) * 1000), estado: fallo ? "fallo" : /<skipped\b/.test(cuerpo) ? "omitido" : "ok",
-          mensaje: fallo ? (atributo(fallo[2], "message") || traza.split("\n")[0]).slice(0, 3000) : "" });
-      }
-    }
+    const resultados = leerInformes(informes, () => path.relative(raiz, abs).split(path.sep).join("/"));
     return { resultados, codigo: r.codigo, salida: r.salida };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// resultados de los informes XML de la consola de JUnit; «rutaDe(clase)» da el archivo de cada clase
+function leerInformes(informes, rutaDe) {
+  const resultados = [];
+  for (const nombre of fs.existsSync(informes) ? fs.readdirSync(informes) : []) {
+    if (!nombre.endsWith(".xml")) continue;
+    const xml = fs.readFileSync(path.join(informes, nombre), "utf8");
+    for (const m of xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+      const cab = m[1], cuerpo = m[2] || "";
+      const metodoCaso = atributo(cab, "name").replace(/\(.*\)$/, ""), claseCaso = atributo(cab, "classname");
+      const fallo = cuerpo.match(/<(failure|error)\b([^>]*)>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/\1>/);
+      const traza = fallo ? fallo[3] : "";
+      const linea = Number((traza.match(new RegExp(`at ${claseCaso.replace(/[.$]/g, "\\$&")}\\.${metodoCaso}\\([^:]+:(\\d+)\\)`)) || [])[1]) || null;
+      resultados.push({ nombre: `${claseCaso.split(".").pop()}.${metodoCaso}`, nodo: metodoCaso, ruta: rutaDe(claseCaso), linea,
+        ms: Math.round(Number(atributo(cab, "time") || 0) * 1000), estado: fallo ? "fallo" : /<skipped\b/.test(cuerpo) ? "omitido" : "ok",
+        mensaje: fallo ? (atributo(fallo[2], "message") || traza.split("\n")[0]).slice(0, 3000) : "" });
+    }
+  }
+  return resultados;
+}
+
+// todas las clases de prueba del proyecto (archivos *Test.java / *Tests.java), compilando una sola vez (portão antes de publicar)
+export const archivosDePrueba = raiz => archivosJava(raiz).java.filter(f => /Tests?\.java$/.test(f));
+export async function correrJunitTodas(raiz) {
+  if (!junitDisponible()) throw Object.assign(new Error("lenguaje"), { status: 404 });
+  const { java, jars } = archivosJava(raiz);
+  const pruebas = java.filter(f => /Tests?\.java$/.test(f)), rutas = {};
+  const clases = pruebas.map(f => {
+    const paquete = (fs.readFileSync(f, "utf8").match(/^\s*package\s+([\w.]+)\s*;/m) || [])[1];
+    const clase = (paquete ? paquete + "." : "") + path.basename(f, ".java");
+    rutas[clase] = path.relative(raiz, f).split(path.sep).join("/");
+    return clase;
+  }).filter(c => /^[\w$.]+$/.test(c));
+  if (!clases.length) return { resultados: [], codigo: 0, salida: "" };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-junit-"));
+  try {
+    const salidaClases = path.join(tmp, "clases"), informes = path.join(tmp, "informes"), lista = path.join(tmp, "archivos.txt");
+    fs.writeFileSync(lista, java.map(f => `"${f.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join("\n"));
+    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", [JAR, ...jars].join(":"), "-proc:none", "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
+    if (comp.codigo !== 0) return { resultados: [], compilacion: comp.salida.replaceAll(raiz + "/", ""), codigo: comp.codigo };
+    const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"),
+      ...clases.flatMap(c => ["--select-class", c]), "--reports-dir", informes, "--disable-banner", "--details=none"], raiz, 600_000);
+    return { resultados: leerInformes(informes, clase => rutas[clase] || ""), codigo: r.codigo, salida: r.salida };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }

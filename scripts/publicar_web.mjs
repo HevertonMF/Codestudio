@@ -9,12 +9,19 @@
 //      antes de subir se buscan claves en los archivos de texto copiados: si hay, 422 { error: "segredos", achados: [{archivo, linea, tipo}] }
 //      y no se publica, salvo con ignorarSegredos: true
 //  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
-import { execFile } from "node:child_process";
+//  - POST /pc/publicar/verificar {proyecto, carpeta?} -> portão antes de publicar (no publica nada):
+//      { pruebas: { tipo: "pytest"|"junit"|null, ok, total, fallos, resumen }, secretos: [{archivo, linea, tipo}], excluidos: [...] }
+//  - POST /pc/publicar/variables {proyecto, accion: "listar"}                -> { nombres: [...] }
+//                                {proyecto, accion: "definir", nombre, valor} -> { ok }   (el valor va por stdin, nunca en argumentos ni en log)
+//                                {proyecto, accion: "borrar", nombre}         -> { ok }
+//      variables/secretos del proyecto de Cloudflare Pages (wrangler pages secret …), con el nombre del historial o el del proyecto
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
 import { buscarSecretosEnTexto } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
+import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_pruebas.mjs";
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
 const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
@@ -158,7 +165,89 @@ async function volver(raiz, indice) {
   return { url, registro, salida };
 }
 
-export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpetaDe }) {
+// ---- portão antes de publicar: pruebas del proyecto, claves en lo que subiría y lo que se queda fuera ----
+const IGNORAR_PRUEBAS = new Set([".git", "node_modules", ".venv", "venv", "__pycache__", ".codestudio", "dist", "build", "target"]);
+function hayPruebasPython(raiz) {
+  let hay = false;
+  const ir = (dir, n) => {
+    if (hay || n > 6) return;
+    let entradas; try { entradas = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entradas) {
+      if (e.isDirectory()) { if (!IGNORAR_PRUEBAS.has(e.name)) ir(path.join(dir, e.name), n + 1); }
+      else if (e.isFile() && /^test_.*\.py$|_test\.py$/.test(e.name)) { hay = true; return; }
+    }
+  };
+  ir(raiz, 0);
+  return hay;
+}
+const resumenPruebas = (tipo, r) => {
+  const fallos = r.resultados.filter(x => x.estado === "fallo").length, total = r.resultados.length;
+  if (r.compilacion) return { tipo, ok: false, total, fallos, resumen: "Não compilou: " + r.compilacion.split("\n").find(l => l.trim())?.slice(0, 300) };
+  // pytest: código 5 = no encontró pruebas (no bloquea); cualquier otro código distinto de 0 es fallo
+  const ok = fallos === 0 && (r.codigo === 0 || (tipo === "pytest" && r.codigo === 5 && total === 0));
+  const ultima = String(r.salida || "").trim().split("\n").filter(l => l.trim()).pop() || "";
+  return { tipo, ok, total, fallos, resumen: (tipo === "pytest" && ultima ? ultima : `${total - fallos}/${total} testes passaram`).slice(0, 300) };
+};
+async function verificar(raiz, c, correrPytest) {
+  let pruebas = { tipo: null, ok: true, total: 0, fallos: 0, resumen: "Sem testes no projeto." };
+  if (hayPruebasPython(raiz)) {
+    try { pruebas = resumenPruebas("pytest", await correrPytest(raiz, null)); }
+    catch (e) { pruebas = { tipo: "pytest", ok: false, total: 0, fallos: 0, resumen: e.status === 404 ? "pytest não está instalado nas ferramentas do Codestudio." : String(e.message).slice(0, 300) }; }
+  } else if (archivosDePrueba(raiz).length) {
+    try { pruebas = junitDisponible() ? resumenPruebas("junit", await correrJunitTodas(raiz)) : { tipo: "junit", ok: false, total: 0, fallos: 0, resumen: "JUnit não está instalado nas ferramentas do Codestudio." }; }
+    catch (e) { pruebas = { tipo: "junit", ok: false, total: 0, fallos: 0, resumen: String(e.message).slice(0, 300) }; }
+  }
+  let secretos = [], excluidos = [];
+  try {
+    const origen = dentroReal(raiz, c.carpeta || info(raiz).carpeta, { debeExistir: true });
+    const lista = listarSitio(origen);
+    excluidos = lista.excluidos.slice(0, MAX_EXCLUIDOS);
+    secretos = secretosEnCopia(origen, lista.archivos);
+  } catch (e) { if (e.status !== 404) throw e; }   // carpeta aún sin construir (dist/): no hay nada que revisar; fuera del proyecto: 400
+  return { pruebas, secretos, excluidos };
+}
+
+// ---- variables y secretos del sitio en Cloudflare Pages ----
+const NOMBRE_VARIABLE = /^[A-Z_][A-Z0-9_]{0,63}$/;
+// wrangler con el valor por stdin (sin TTY lo lee de ahí); la salida se devuelve sin el valor
+const ejecutarConEntrada = (args, cwd, entrada) => new Promise(ok => {
+  const hijo = spawn("wrangler", args, { cwd, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+  let salida = "";
+  const reloj = setTimeout(() => hijo.kill("SIGKILL"), 120_000);
+  hijo.stdout.on("data", d => { salida = (salida + d).slice(-6000); });
+  hijo.stderr.on("data", d => { salida = (salida + d).slice(-6000); });
+  hijo.on("error", e => { clearTimeout(reloj); ok({ codigo: 127, salida: String(e.message) }); });
+  hijo.on("close", codigo => { clearTimeout(reloj); ok({ codigo: codigo ?? 1, salida }); });
+  hijo.stdin.on("error", () => {});
+  hijo.stdin.end(entrada);
+});
+async function variables(raiz, c) {
+  const proyecto = nombreCf(info(raiz).nombre);
+  const nombre = String(c.nombre || "");
+  if (c.accion === "listar") {
+    const r = await ejecutarConEntrada(["pages", "secret", "list", "--project-name", proyecto], raiz, "");   // stdin cerrado: nunca espera una pregunta
+    if (r.codigo !== 0) throw Object.assign(new Error("publicar"), { status: 502, detalle: r.salida.slice(-1500) });
+    return { proyecto, nombres: [...new Set([...r.salida.matchAll(/^\s*-\s*([A-Za-z_][\w]{0,63})\s*:/gm)].map(m => m[1]))] };
+  }
+  if (!NOMBRE_VARIABLE.test(nombre)) throw Object.assign(new Error("datos"), { status: 400, detalle: "nombre" });
+  if (c.accion === "definir") {
+    const valor = String(c.valor ?? "");
+    if (!valor || valor.length > 5000) throw Object.assign(new Error("datos"), { status: 400, detalle: "valor" });
+    const r = await ejecutarConEntrada(["pages", "secret", "put", nombre, "--project-name", proyecto], raiz, valor);
+    const salida = r.salida.split(valor).join("•••");
+    if (r.codigo !== 0) throw Object.assign(new Error("publicar"), { status: 502, detalle: salida.slice(-1500) });
+    return { ok: true };
+  }
+  if (c.accion === "borrar") {
+    // «secret delete» pide confirmación: «y» por stdin
+    const r = await ejecutarConEntrada(["pages", "secret", "delete", nombre, "--project-name", proyecto], raiz, "y\n");
+    if (r.codigo !== 0) throw Object.assign(new Error("publicar"), { status: 502, detalle: r.salida.slice(-1500) });
+    return { ok: true };
+  }
+  throw Object.assign(new Error("datos"), { status: 400 });
+}
+
+export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpetaDe, correrPytest }) {
   if (req.method !== "POST" || !ruta.startsWith("/pc/publicar")) return false;
   const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
   if (ruta === "/pc/publicar/info") {
@@ -166,6 +255,8 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
     const i = info(raiz, c.nombreProyecto);
     return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.codigo === 0 }), true;
   }
+  if (ruta === "/pc/publicar/verificar") return responder(200, await verificar(raiz, c, correrPytest)), true;
+  if (ruta === "/pc/publicar/variables") return responder(200, await variables(raiz, c)), true;
   if (ruta !== "/pc/publicar" && ruta !== "/pc/publicar/volver") return false;
   if (publicando) return responder(409, { error: "ocupado" }), true;
   publicando = true;

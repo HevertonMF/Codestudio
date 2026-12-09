@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
+import { pythonDelProyecto } from "./venv_python.mjs";   // el .venv del proyecto, si lo hay
 
 const BIN_LSP = path.join(os.homedir(), ".local/share/codestudio-lsp/node_modules/.bin");
 const error = (codigo, status, detalle) => Object.assign(new Error(codigo), { status, detalle });
@@ -171,11 +172,13 @@ async function iniciarServidorPython(raiz, c) {
     let puertoApp = null;
     if (flask) for (let i = 0; i < 3 && !puertoApp; i++) { const p = await puertoLibre(); if (p !== puerto && await puertoSigueLibre(p)) puertoApp = p; }
     if (flask && !puertoApp) { cerrarServidorPython(puerto); continue; }
+    // el programa corre con el python del .venv del proyecto si existe (sus paquetes); el adaptador sigue con el python3 que tiene debugpy
+    const python = pythonDelProyecto(raiz) || "python3";
     const configuracion = flask
       ? { type: "python", request: "launch", module: "flask", args: ["--app", path.basename(archivo), "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
-          cwd: carpeta, jinja: true, justMyCode: true, console: "internalConsole", python: ["python3"], env: { PYTHONUNBUFFERED: "1" } }
-      : { type: "python", request: "launch", program: archivo, args, cwd: carpeta, justMyCode: true, console: "internalConsole", python: ["python3"], env: { PYTHONUNBUFFERED: "1" } };
-    return { puerto, puertoApp, archivo: relativo, configuracion };
+          cwd: carpeta, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } }
+      : { type: "python", request: "launch", program: archivo, args, cwd: carpeta, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } };
+    return { puerto, puertoApp, archivo: relativo, configuracion, pythonVenv: python !== "python3" };
   }
   throw error("dap", 504);
 }
@@ -211,7 +214,7 @@ function enviarDap(id, mensaje) {
 
 // ---- MySQL ----
 // crudo: false deja que el cliente escape \n y \t dentro de los valores (lo necesita SHOW CREATE TABLE, que tiene varias líneas)
-function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
+export function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
   const args = ["--batch", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root")];
   if (c.base) args.push("-D", String(c.base));
@@ -225,7 +228,7 @@ function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
     hijo.stdin.end(String(sql));
   });
 }
-function leerTsv(texto) {   // salida --batch: columnas separadas por tab; \n \t \\ escapados; NULL literal
+export function leerTsv(texto) {   // salida --batch: columnas separadas por tab; \n \t \\ escapados; NULL literal
   const des = v => v === "NULL" ? null : v.replace(/\\(.)/g, (m, x) => (x === "n" ? "\n" : x === "t" ? "\t" : x === "0" ? "\0" : x));
   const lineas = texto.split("\n").filter((l, i, a) => !(i === a.length - 1 && l === ""));
   if (!lineas.length) return { columnas: [], filas: [] };
@@ -265,7 +268,7 @@ async function ddlMysql(c) {
 
 // Exportar una base MySQL a un .sql del proyecto (mysqldump) e importar un .sql del proyecto (cliente mysql).
 // La contraseña va solo en MYSQL_PWD, como en las demás llamadas.
-function validarConexion(c) {
+export function validarConexion(c) {
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || !/^[\w$-]{1,64}$/.test(String(c.base || "")))
     throw error("datos", 400);
 }

@@ -5,8 +5,10 @@
 #   filas {tabla, limite, desplazamiento, orden, desc, filtro}
 #   consulta {sql}               -> solo lectura (la conexión se abre en modo ro)
 #   exportar · importar {sql}   -> importar sin ATTACH/DETACH ni PRAGMA que cambien la base (salvo foreign_keys y afines)
+#   migrar {paso, migraciones:[{id, up, down}], seed} -> estado · aplicar · revertir · seed (tabla _migraciones; mismo
+#                                 autorizador que importar: sin ATTACH/DETACH; cada migración en su propia transacción)
 #   actualizar {tabla, rowid, columna, valor} · insertar {tabla, valores} · borrar {tabla, rowid}
-import json, pathlib, sqlite3, sys
+import datetime, json, pathlib, re, sqlite3, sys
 
 MAX_FILAS, MAX_CONSULTA, MAX_TEXTO = 500, 1000, 2000
 
@@ -89,12 +91,94 @@ def exportar_importar(con, accion, pedido):
     return {"ok": True, "tablas": [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]}
 
 
+# ---- migraciones (migraciones/NNN_nombre.up.sql / .down.sql y seed.sql del proyecto; el texto llega de la puente) ----
+class ErrorMigracion(Exception):
+    def __init__(self, id_, detalle):
+        super().__init__(detalle)
+        self.id, self.detalle = id_, detalle
+
+
+def aplicadas(con):
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_migraciones'").fetchone():
+        return {}
+    return {i: f for i, f in con.execute("SELECT id, fecha FROM _migraciones")}
+
+
+def en_transaccion(con, id_, sql, despues):
+    """ejecuta el .sql y la anotación en _migraciones en una sola transacción; si algo falla, ROLLBACK"""
+    con.set_authorizer(autorizar_importar)
+    try:
+        con.executescript("BEGIN;\n" + sql + "\n;\n" + despues + "\nCOMMIT;")
+    except sqlite3.DatabaseError as e:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        texto = str(e)
+        if "not authorized" in texto or "authorization denied" in texto:
+            texto = "O .sql usa ATTACH, DETACH, VACUUM INTO ou um PRAGMA que não é permitido"
+        raise ErrorMigracion(id_, texto[:1000]) from e
+    finally:
+        con.set_authorizer(None)
+
+
+def migrar(con, pedido):
+    paso = pedido.get("paso")
+    lista = [m for m in (pedido.get("migraciones") or []) if re.fullmatch(r"\d{3}_[\w-]{1,80}", str(m.get("id", "")))]
+    lista.sort(key=lambda m: m["id"])
+    hechas = aplicadas(con)
+    if paso == "estado":
+        return {"migraciones": [{"id": m["id"], "aplicada": m["id"] in hechas, **({"fecha": hechas[m["id"]]} if m["id"] in hechas else {}),
+                                 "tieneDown": m.get("down") is not None} for m in lista], "seed": pedido.get("seed") is not None}
+    con.isolation_level = None   # las transacciones las abre y cierra este script (BEGIN/COMMIT)
+    if paso == "aplicar":
+        con.execute("CREATE TABLE IF NOT EXISTS _migraciones (id TEXT PRIMARY KEY, fecha TEXT NOT NULL)")
+        hechas_ahora = []
+        for m in lista:
+            if m["id"] in hechas:
+                continue
+            fecha = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+            try:
+                en_transaccion(con, m["id"], str(m.get("up") or ""), f"INSERT INTO _migraciones (id, fecha) VALUES ('{m['id']}', '{fecha}');")
+            except ErrorMigracion as e:
+                return {"error": "sql", "id": e.id, "detalle": e.detalle, "aplicadas": hechas_ahora}
+            hechas_ahora.append(m["id"])
+        return {"aplicadas": hechas_ahora}
+    if paso == "revertir":
+        if not hechas:
+            return {"error": "sin_aplicadas"}
+        ultima = max(hechas)
+        m = next((x for x in lista if x["id"] == ultima), None)
+        if not m or m.get("down") is None:
+            return {"error": "sin_down", "id": ultima}
+        try:
+            en_transaccion(con, ultima, str(m["down"]), f"DELETE FROM _migraciones WHERE id = '{ultima}';")
+        except ErrorMigracion as e:
+            return {"error": "sql", "id": e.id, "detalle": e.detalle}
+        return {"revertida": ultima}
+    if paso == "seed":
+        if pedido.get("seed") is None:
+            return {"error": "sin_seed"}
+        try:
+            en_transaccion(con, "seed", str(pedido["seed"]), "")
+        except ErrorMigracion as e:
+            return {"error": "sql", "id": e.id, "detalle": e.detalle}
+        return {"ok": True}
+    raise ValueError("paso")
+
+
 def main():
     pedido = json.load(sys.stdin)
     ruta, accion = pedido["ruta"], pedido.get("accion")
     solo_lectura = accion in ("esquema", "filas", "consulta", "exportar")
-    con = sqlite3.connect(pathlib.Path(ruta).as_uri() + ("?mode=ro" if solo_lectura else "?mode=rw"), uri=True, timeout=5)
+    if accion == "migrar":   # «estado» de una base que aún no existe: todo pendiente, sin crear el archivo
+        if pedido.get("paso") == "estado" and not pathlib.Path(ruta).exists():
+            return migrar(sqlite3.connect(":memory:"), pedido)
+        modo = "?mode=ro" if pedido.get("paso") == "estado" else "?mode=rwc" if pedido.get("paso") == "aplicar" else "?mode=rw"
+    else:
+        modo = "?mode=ro" if solo_lectura else "?mode=rw"
+    con = sqlite3.connect(pathlib.Path(ruta).as_uri() + modo, uri=True, timeout=5)
     try:
+        if accion == "migrar":
+            return migrar(con, pedido)
         if accion == "esquema":
             return esquema(con)
         if accion == "consulta":
