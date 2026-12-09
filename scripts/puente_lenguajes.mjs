@@ -51,13 +51,29 @@ function lenguajesDisponibles() {
 //    Esta opción del cliente gana a los archivos del proyecto (pyrightconfig.json/pyproject.toml no tienen pythonPath; su
 //    venvPath/venv solo hace que el Pyright LEA la carpeta site-packages de ese venv, nunca ejecuta su bin/python).
 //  - los paquetes del .venv del proyecto entran como extraPaths: solo la ruta de su site-packages, leída como carpeta.
-//  - el proceso del Pyright corre sin VIRTUAL_ENV/PYTHONPATH/PYTHONHOME y con PYTHONSAFEPATH=1 (el python3 del sistema no
-//    importa nada de la carpeta del proyecto, que es su cwd).
+//  - el proceso del Pyright corre sin VIRTUAL_ENV/PYTHONPATH/PYTHONHOME y con PYTHONSAFEPATH=1 (en Python 3.11+ el python3
+//    del sistema no pone su cwd en sys.path).
+//  - el proceso del Pyright arranca con cwd en una carpeta vacía propia, fuera del proyecto (cwdNeutro), por si en Python
+//    3.10 o anterior (sin PYTHONSAFEPATH) algo se lanzara con ese cwd. (El Pyright 1.1.x, además, hace chdir a su carpeta
+//    dist al arrancar.) El proyecto sigue llegando por rootUri/workspaceFolders del initialize, que es la raíz del análisis.
+//    La consulta de rutas el Pyright la lanza con cwd = raíz del proyecto, pero su código quita "" y el cwd de sys.path antes
+//    de importar nada, y sitecustomize/usercustomize se buscan al arrancar, cuando el cwd todavía no está en sys.path; la
+//    consulta de versión va con -I. Probado sin PYTHONSAFEPATH: un sitecustomize.py/json.py en el proyecto no se importa.
+//    Los otros servidores (Node, y el lanzador de JDT LS, que corre como script: sys.path[0] es su carpeta, no el cwd) no
+//    importan código del proyecto por el cwd; siguen con cwd = raíz.
 const PYTHON_SISTEMA = ["/usr/bin/python3", "/usr/local/bin/python3", "/bin/python3"].find(existe) || null;
 function entornoPyright() {
   const entorno = { ...process.env, PATH: PATH_COMPLETO, PYTHONSAFEPATH: "1", PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" };
   for (const v of ["VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONEXECUTABLE", "PYTHONUSERBASE"]) delete entorno[v];
   return entorno;
+}
+let carpetaNeutra = null;
+function cwdNeutro() {   // carpeta vacía propia (0700) en el tmp del sistema, creada una vez y borrada al salir
+  if (carpetaNeutra && fs.existsSync(carpetaNeutra)) return carpetaNeutra;
+  carpetaNeutra = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-pyright-"));
+  const borrar = carpetaNeutra;
+  process.once("exit", () => { try { fs.rmSync(borrar, { recursive: true, force: true }); } catch {} });
+  return carpetaNeutra;
 }
 // carpetas site-packages del .venv del proyecto (.venv/lib*/python3.*/site-packages), solo si quedan dentro del proyecto
 function sitiosDelVenv(raiz) {
@@ -93,7 +109,7 @@ function abrirLsp(raiz, lenguaje) {
   if ([...sesiones.values()].filter(s => !s.fin).length >= 8) throw error("ocupado", 409);
   const python = String(lenguaje) === "python";
   if (python && !PYTHON_SISTEMA) throw error("python3", 404);
-  const hijo = spawn(c[0], c[1], { cwd: raiz, env: python ? entornoPyright() : { ...process.env, PATH: PATH_COMPLETO } });
+  const hijo = spawn(c[0], c[1], { cwd: python ? cwdNeutro() : raiz, env: python ? entornoPyright() : { ...process.env, PATH: PATH_COMPLETO } });
   const id = String(siguiente++), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz, lenguaje: String(lenguaje) };
   const escribir = m => { const t = JSON.stringify(m); hijo.stdin.write(`Content-Length: ${Buffer.byteLength(t, "utf8")}\r\n\r\n${t}`); };
   const emitir = ev => { s.cola.push(ev); if (s.cola.length > 2000) s.cola.splice(0, 500); for (const o of s.oyentes) o(ev); };
