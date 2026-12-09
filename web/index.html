@@ -717,7 +717,8 @@
     .ide-sqlite-pc .ide-bd-sql { flex-direction:row; flex-wrap:wrap; align-items:flex-start; }
     .ide-sqlite-pc .ide-bd-sql > :not(button) { flex-basis:100%; min-width:0; }
     .ide-sqlite-pc .ide-bd-sql > button { width:auto; flex:0 0 auto; }
-    #dialogText { white-space:pre-line; }   /* confirmaciones con varias líneas (restaurar puntos) */
+    #dialogText { white-space:pre-line; }
+    #dialogTextoLista { max-height:min(16rem, 30dvh); overflow:auto; overflow-wrap:anywhere; }
     .ide-sqlite-pc [hidden] { display:none; }
     .ide-sqlite-pc :focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
     .ide-sqlite-ruta, .ide-sqlite-estado { overflow-wrap:anywhere; }
@@ -2456,6 +2457,7 @@
   <dialog id="confirmDialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
     <h2 id="dialogTitle" data-i18n="Confirmar ação">Confirmar ação</h2>
     <p id="dialogText" class="muted"></p>
+    <pre id="dialogTextoLista" tabindex="0" hidden></pre>
     <div class="dialog-actions">
       <button class="btn" id="dialogCancel" data-i18n="Cancelar">Cancelar</button>
       <button class="btn danger" id="dialogConfirm" data-i18n="Confirmar">Confirmar</button>
@@ -9835,7 +9837,7 @@ json.dumps(_resultado)
         return true;
       }
 
-      async function leerEntornoPythonIde(est, ruta, perfil) {
+      async function leerEntornoPerfilIde(est, ruta, perfil) {
         const variables = Object.create(null);
         if (!perfil?.cargarEnv) return variables;
         const rutaEnv = ruta.slice(0, ruta.lastIndexOf("/") + 1) + ".env";
@@ -9879,7 +9881,7 @@ json.dumps(_resultado)
           if (!vigente()) return;
           const fuente = est.docs.get(ruta)?.getValue() ?? archivo.contenido ?? "";
           const flask = /^\s*(?:from\s+flask\s+import\b|import\s+flask\b)|\bFlask\s*\(\s*__name__\b/m.test(fuente);
-          const entornoArchivo = await leerEntornoPythonIde(est, ruta, perfil);
+          const entornoArchivo = await leerEntornoPerfilIde(est, ruta, perfil);
           if (!vigente()) return;
           const entornoPerfil = variablesPerfilIde(perfil);
           sesion.carpeta = normalizarRutaDapIde(vinculo.ruta);
@@ -10988,9 +10990,11 @@ json.dumps(_resultado)
             if (filtrados.length) { indice = (indice + (evento.key === "ArrowDown" ? 1 : -1) + filtrados.length) % filtrados.length; marcar(true); }
           } else if (evento.key === "Enter" && !evento.isComposing) { evento.preventDefault(); ejecutar(indice); }
         };
-        cargarTareasPuenteIde(ide, dialogo, tareas => {
-          comandos.unshift(...tareas.map(({ nombre, comando, origen }) =>
-            [t("Tarefa: {nome}", { nome: nombre }), origen, () => ejecutarPuenteIde(comando)]));
+        const est = ide;
+        cargarTareasPuenteIde(est, dialogo, ({ tareas, huella }) => {
+          comandos.unshift(...tareas.map(tarea =>
+            [t("Tarefa: {nome}", { nome: tarea.nombre }), tarea.origen, () => window.codestudioNativo && huella
+              ? ejecutarTareaPuenteIde(est, tarea) : ejecutarPuenteIde(tarea.comando)]));
           const seleccionado = filtrados[indice];
           campo.oninput();
           indice = Math.max(0, filtrados.indexOf(seleccionado));
@@ -11855,10 +11859,10 @@ json.dumps(_resultado)
         const rango = document.createRange();
         rango.selectNodeContents(plantilla);
         plantilla.content.append(rango.createContextualFragment(html));
-        plantilla.content.querySelectorAll("script, iframe, frame, object, embed, meta, base, link, template").forEach(nodo => nodo.remove());
+        plantilla.content.querySelectorAll("script, iframe, frame, object, embed, meta, base, link, template, style").forEach(nodo => nodo.remove());
         plantilla.content.querySelectorAll("*").forEach(nodo => {
           for (const atributo of [...nodo.attributes]) {
-            if (atributo.name.startsWith("on") || /(?:^|:)href$|^(?:action|formaction|ping)$/i.test(atributo.name)) {
+            if (atributo.name.startsWith("on") || /(?:^|:)href$|^(?:action|formaction|ping|style)$/i.test(atributo.name)) {
               nodo.removeAttribute(atributo.name);
             }
           }
@@ -14245,7 +14249,11 @@ json.dumps(_resultado)
           if (respuesta.ok) return resultado;
           const codigo = resultado.error || (publico ? "conexion" : "operacion");
           if (!publico && respuesta.status === 401 && codigo === "token") olvidarPuenteIde(token);
-          throw Object.assign(new Error(codigo), { detalle: typeof resultado.detalle === "string" ? resultado.detalle : "" });
+          throw Object.assign(new Error(codigo), {
+            estado: respuesta.status,
+            detalle: typeof resultado.detalle === "string" ? resultado.detalle : "",
+            achados: resultado.achados
+          });
         } catch (error) {
           if (control.signal.aborted) throw new Error("timeout");
           if (error instanceof TypeError) throw new Error("conexion");
@@ -14784,8 +14792,29 @@ json.dumps(_resultado)
               pintarHistorial();
             }
           } catch (error) {
-            estado.textContent = mensajePublicacionIde(error);
-            agregarSalida(resultado, error.detalle);
+            if (ruta === "/publicar" && error.estado === 422 && error.message === "segredos") {
+              const aviso = t("A varredura encontrou possíveis segredos nos arquivos.");
+              estado.textContent = aviso;
+              const lista = textoFaseIde("ul", "", "ide-publicacion-rutas");
+              lista.tabIndex = 0;
+              lista.setAttribute("aria-label", aviso);
+              for (const hallazgo of comoLista(error.achados)) {
+                if (!hallazgo) continue;
+                const archivo = hallazgo.archivo ?? hallazgo.arquivo;
+                const linea = hallazgo.linea ?? hallazgo.linha;
+                if (typeof archivo !== "string" || !Number.isInteger(linea) || typeof hallazgo.tipo !== "string") continue;
+                lista.append(textoFaseIde("li", archivo + ":" + linea + " — " + hallazgo.tipo));
+              }
+              if (lista.childElementCount) resultado.append(lista);
+              resultado.append(botonFaseIde(t("Publicar mesmo assim"), () => confirm(
+                t("Publicar mesmo assim?"),
+                t("Os arquivos apontados podem ficar acessíveis na internet."),
+                () => publicar(ruta, { ...extras, ignorarSegredos: true })
+              )));
+            } else {
+              estado.textContent = mensajePublicacionIde(error);
+              agregarSalida(resultado, error.detalle);
+            }
           } finally {
             publicacionIdeEnCurso = acciones.disabled = historial.inert = cerrar.disabled = false;
           }
@@ -14809,7 +14838,13 @@ json.dumps(_resultado)
         const lanzar = botonFaseIde(t("Publicar agora"), null);
         lanzar.className = "btn small primary";
         lanzar.disabled = !info.wrangler;
-        if (info.construir) form.append(textoFaseIde("p", t("Executa npm run build antes de publicar."), "muted"));
+        const sinConstruir = document.createElement("input");
+        sinConstruir.type = "checkbox";
+        if (info.construir) {
+          const opcion = textoFaseIde("label", "", "ide-plantilla");
+          opcion.append(sinConstruir, textoFaseIde("span", t("Publicar sem construir (a pasta como está)")));
+          form.append(textoFaseIde("p", t("Vai rodar npm run build: isso executa código do projeto no seu PC.")), opcion);
+        }
         const vistaArchivos = textoFaseIde("div", "", "ide-publicacion-archivos");
         if (Array.isArray(info.archivos)) {
           const archivos = info.archivos.filter(ruta => typeof ruta === "string").slice(0, 500);
@@ -14836,7 +14871,11 @@ json.dumps(_resultado)
         form.onsubmit = evento => evento.preventDefault();
         lanzar.onclick = () => {
           if (!lanzar.disabled && form.reportValidity() && nombre.value.trim() && carpeta.value.trim()) {
-            void publicar("/publicar", { nombre: nombre.value.trim(), carpeta: carpeta.value.trim(), construir: info.construir });
+            void publicar("/publicar", {
+              nombre: nombre.value.trim(), carpeta: carpeta.value.trim(),
+              construir: info.construir && !sinConstruir.checked,
+              ...(sinConstruir.checked ? { sinConstruir: true } : {})
+            });
           }
         };
         acciones.append(form);
@@ -15517,15 +15556,17 @@ json.dumps(_resultado)
 
       const citarBashIde = texto => "'" + texto.replaceAll("'", "'\\''") + "'";
 
-      function aplicarEntornoPerfilIde(comando, ruta, perfil) {
-        const variables = Object.entries(variablesPerfilIde(perfil));
-        if (!perfil?.cargarEnv && !variables.length) return comando;
-        const carpeta = ruta.includes("/") ? "./" + ruta.slice(0, ruta.lastIndexOf("/")) : ".";
-        const cargar = perfil?.cargarEnv
-          ? "pushd -- " + citarBashIde(carpeta) + " >/dev/null || exit; set -a; [ -f .env ] && . ./.env; set +a; popd >/dev/null || exit; "
-          : "";
-        const entorno = variables.map(([nombre, valor]) => nombre + "=" + citarBashIde(valor));
-        return "( " + cargar + "env " + [...entorno, "bash -c " + citarBashIde(comando)].join(" ") + " )";
+      async function aplicarEntornoPerfilIde(est, comando, ruta, perfil) {
+        const variables = variablesPerfilIde(perfil);
+        const archivo = window.codestudioNativo && est.pc ? await leerEntornoPerfilIde(est, ruta, perfil) : {};
+        const entorno = Object.entries({ ...archivo, ...variables }).map(([nombre, valor]) => {
+          // Los caracteres de control deben llegar a Bash como escapes, no como teclas del terminal.
+          const citado = citarBashIde(valor).replace(/[\x01-\x1f\x7f]/g, caracter =>
+            "'$'\\x" + caracter.charCodeAt(0).toString(16).padStart(2, "0") + "''");
+          return nombre + "=" + citado;
+        });
+        // El modo privilegiado de Bash ignora BASH_ENV al iniciar el comando.
+        return entorno.length ? "env " + entorno.join(" ") + " /bin/bash -pc " + citarBashIde(comando) : comando;
       }
 
       async function ejecutarArchivoPcIde() {
@@ -15556,8 +15597,9 @@ json.dumps(_resultado)
         if (!comando) { estadoIde(t("Escolha um arquivo Python, JavaScript, Bash ou Java.")); return; }
         if (perfil?.ruta === ruta) {
           if (perfil.argumentos) comando += " " + perfil.argumentos.split(/\r?\n/).map(citarBashIde).join(" ");
-          try { comando = aplicarEntornoPerfilIde(comando, ruta, perfil); }
-          catch (error) { estadoIde(error.message); return; }
+          try { comando = await aplicarEntornoPerfilIde(est, comando, ruta, perfil); }
+          catch (error) { if (ide === est) estadoIde(error.message); return; }
+          if (ide !== est) return;
         }
         if (est.pc && est.sucios.has(ruta)) {
           await guardarEspacioPcIde(est);
@@ -15600,12 +15642,50 @@ json.dumps(_resultado)
         if (evento.persisted && espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
       });
 
+      const consultarTareasPuenteIde = proyecto => solicitarPuenteIde("/tareas?" + new URLSearchParams({ proyecto }));
+
+      async function ejecutarTareaPuenteIde(est, elegida, volverAConfirmar = false) {
+        const proyecto = vinculoPuenteIde(est)?.id;
+        const vigente = () => ide === est && vinculoPuenteIde(est)?.id === proyecto;
+        if (!proyecto || !vigente()) return;
+        try {
+          const { tareas, huella, confiable } = await consultarTareasPuenteIde(proyecto);
+          if (!vigente()) return;
+          const lista = comoLista(tareas);
+          const candidatas = lista.filter(tarea => tarea.nombre === elegida.nombre && tarea.origen === elegida.origen);
+          const tarea = candidatas.find(tarea => tarea.comando === elegida.comando) ??
+            (candidatas.length === 1 ? candidatas[0] : null);
+          if (!tarea) { estadoIde(t("A tarefa mudou ou foi removida. Abra a lista de comandos novamente.")); return; }
+          if (huella && confiable === true && !volverAConfirmar && tarea.comando === elegida.comando) {
+            void ejecutarPuenteIde(tarea.comando);
+            return;
+          }
+          if (!huella) throw new Error("operacion");
+          confirm(t("Confiar neste projeto?"), {
+            aviso: t("O projeto define os comandos abaixo. Eles rodam no seu PC."),
+            lista: lista.map(({ comando }) => comando).join("\n")
+          }, async () => {
+            if (!vigente()) return;
+            try {
+              await solicitarPuenteIde("/tareas/confiar", { datos: { proyecto, huella } });
+              if (vigente()) void ejecutarPuenteIde(tarea.comando);
+            } catch (error) {
+              if (!vigente()) return;
+              if (error.estado === 409 && error.message === "cambio") void ejecutarTareaPuenteIde(est, tarea, true);
+              else estadoIde(mensajePuenteIde(error));
+            }
+          });
+        } catch (error) {
+          if (vigente()) estadoIde(mensajePuenteIde(error));
+        }
+      }
+
       async function cargarTareasPuenteIde(est, dialogo, mostrar) {
         const vinculo = vinculoPuenteIde(est);
         if (!vinculo || !tokenPuenteIde()) return;
         try {
-          const { tareas } = await solicitarPuenteIde("/tareas?" + new URLSearchParams({ proyecto: vinculo.id }));
-          if (dialogo.open && dialogo.isConnected && ide === est) mostrar(comoLista(tareas));
+          const { tareas, huella } = await consultarTareasPuenteIde(vinculo.id);
+          if (dialogo.open && dialogo.isConnected && ide === est) mostrar({ tareas: comoLista(tareas), huella });
         } catch (error) {
           if (dialogo.open && dialogo.isConnected && ide === est) {
             const aviso = document.createElement("div");
@@ -18252,19 +18332,30 @@ json.dumps(_resultado)
       }
 
       function referenciaProfesorIde(sesion, referencia, soloConLineas = false) {
-        if (!referencia?.archivo || !sesion.archivos?.some(a => a.ruta === referencia.archivo)) return null;
+        if (typeof referencia?.archivo !== "string") return null;
         if (soloConLineas && !Number.isInteger(referencia.desde) && !Number.isInteger(referencia.hasta)) return null;
-        return sesion.est.archivos.find(a => a.ruta === referencia.archivo && !a.binario && !a.pendientePc);
+        return sesion.est.archivos.find(a => a.ruta === referencia.archivo && !a.binario);
       }
 
-      function mostrarCodigoProfesorIde(sesion, referencia) {
+      async function mostrarCodigoProfesorIde(sesion, referencia) {
         limpiarMarcaProfesorIde(sesion);
+        const turno = sesion.turnoCodigo = (sesion.turnoCodigo || 0) + 1;
+        const { est, etapa, indice } = sesion;
         const archivo = referenciaProfesorIde(sesion, referencia);
         if (!archivo) return;
-        if (sesion.est.markdown) cerrarMarkdownIde();
-        abrirArchivoIde(archivo.ruta, false);
-        const cm = sesion.est.cm, doc = cm?.getDoc();
-        if (!doc || !referenciaProfesorIde(sesion, referencia, true)) return;
+        const { ruta } = archivo;
+        if (est.pc && !est.sucios.has(ruta) && (archivo.pendientePc || archivo.actualizarPc || !est.abiertos.includes(ruta))) {
+          await leerArchivoPcIde(est, archivo);
+        }
+        if (!profesorVigenteIde(sesion) || sesion.turnoCodigo !== turno || sesion.etapa !== etapa || sesion.indice !== indice) return;
+        if (referenciaProfesorIde(sesion, referencia) !== archivo || archivo.pendientePc || (archivo.errorPc && !est.sucios.has(ruta))) {
+          estadoIde(archivo.errorPc || t("Não foi possível ler o arquivo citado."));
+          return;
+        }
+        if (est.markdown) cerrarMarkdownIde();
+        abrirArchivoIde(ruta, false);
+        const cm = est.cm, doc = cm?.getDoc();
+        if (doc?.rutaSesionIde !== ruta || !referenciaProfesorIde(sesion, referencia, true)) return;
         const desde = Math.max(0, (referencia.desde ?? referencia.hasta) - 1);
         const hasta = Math.min(doc.lastLine(), Math.max(desde, (referencia.hasta ?? referencia.desde) - 1));
         if (desde > hasta) return;
@@ -19579,7 +19670,13 @@ json.dumps(_resultado)
       }
 
       function confirm(title,text,fn) {
-        $("#dialogTitle").textContent=title;$("#dialogText").textContent=text;const d=$("#confirmDialog");d.showModal();
+        $("#dialogTitle").textContent = title;
+        $("#dialogText").textContent = typeof text === "string" ? text : text.aviso;
+        const lista = $("#dialogTextoLista");
+        lista.textContent = typeof text === "string" ? "" : text.lista;
+        lista.hidden = !lista.textContent;
+        const d = $("#confirmDialog");
+        d.showModal();
         $("#dialogCancel").onclick=()=>d.close();$("#dialogConfirm").onclick=()=>{d.close();fn()};
       }
       function cambiarTema(claro) {

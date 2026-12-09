@@ -1841,5 +1841,15 @@ window.INTERFAZ_ES = {
  "Ícones gravados no projeto.": "Iconos guardados en el proyecto.",
  "Painel de exemplo": "Panel de ejemplo",
  "Código do componente": "Código del componente",
- "Conecte a pasta do PC para gerar os ícones.": "Conecta la carpeta del PC para generar los iconos."
+ "Conecte a pasta do PC para gerar os ícones.": "Conecta la carpeta del PC para generar los iconos.",
+ "Confiar neste projeto?": "¿Confiar en este proyecto?",
+ "O projeto define os comandos abaixo. Eles rodam no seu PC.": "El proyecto define los siguientes comandos. Se ejecutan en tu PC.",
+ "A tarefa mudou ou foi removida. Abra a lista de comandos novamente.": "La tarea cambió o se eliminó. Vuelve a abrir la lista de comandos.",
+ "Vai rodar npm run build: isso executa código do projeto no seu PC.": "Se ejecutará npm run build: esto ejecuta código del proyecto en tu PC.",
+ "Publicar sem construir (a pasta como está)": "Publicar sin compilar (la carpeta tal como está)",
+ "A varredura encontrou possíveis segredos nos arquivos.": "El análisis encontró posibles secretos en los archivos.",
+ "Publicar mesmo assim": "Publicar de todos modos",
+ "Publicar mesmo assim?": "¿Publicar de todos modos?",
+ "Os arquivos apontados podem ficar acessíveis na internet.": "Los archivos señalados pueden quedar accesibles en internet.",
+ "Não foi possível ler o arquivo citado.": "No se pudo leer el archivo citado."
 };
