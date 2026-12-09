@@ -1,5 +1,6 @@
 // Entorno virtual de Python por proyecto (.venv en la carpeta del proyecto).
 //  - POST /pc/venv {proyecto, accion:"estado"}    -> { existe, python, pythonVenv, paquetes:[{nombre, version}], requirements }
+//      (lee .venv/pyvenv.cfg y las carpetas *.dist-info; no ejecuta el python del proyecto)
 //  - POST /pc/venv {proyecto, accion:"crear"}     -> { ok, salida }            (python3 -m venv .venv)
 //  - POST /pc/venv {proyecto, accion:"instalar"}  -> { ok, codigo, salida }    (.venv/bin/python -m pip install -r requirements.txt, hasta 10 min)
 // Si el proyecto tiene .venv/bin/python, la depuración Python y /pc/pytest lo usan en lugar del python3 del sistema.
@@ -28,17 +29,55 @@ async function comandoPip(raiz, venv) {
   return ["python3", ["-m", "pip", "--python", venv]];
 }
 
-async function estado(raiz) {
-  const venv = pythonDelProyecto(raiz);
-  const version = await ejecutar(venv || "python3", ["--version"], raiz, 10_000);
-  let paquetes = [];
-  if (venv) {
-    const [exe, base] = await comandoPip(raiz, venv);
-    const r = await ejecutar(exe, [...base, "list", "--format=json", "--disable-pip-version-check"], raiz, 60_000);
-    try { paquetes = JSON.parse(r.stdout).map(p => ({ nombre: String(p.name), version: String(p.version) })); } catch {}
+// lo que dice .venv/pyvenv.cfg (clave = valor) o null si no existe
+function leerPyvenv(raiz) {
+  let texto;
+  try { texto = fs.readFileSync(path.join(raiz, ".venv", "pyvenv.cfg"), "utf8"); } catch { return null; }
+  const cfg = {};
+  for (const linea of texto.split(/\r?\n/)) { const m = linea.match(/^\s*([\w.-]+)\s*=\s*(.*?)\s*$/); if (m) cfg[m[1].toLowerCase()] = m[2]; }
+  return cfg;
+}
+
+// paquetes del .venv leyendo las carpetas *.dist-info (nombre y versión del METADATA o, si falta, del nombre de la carpeta);
+// nunca ejecuta el python del proyecto: mirar el estado no debe correr código de la carpeta
+function paquetesDelVenv(raiz) {
+  const sitios = [];
+  for (const lib of ["lib", "lib64", "Lib"]) {
+    const base = path.join(raiz, ".venv", lib);
+    let entradas = [];
+    try { entradas = fs.readdirSync(base, { withFileTypes: true }); } catch { continue; }
+    if (lib === "Lib") sitios.push(path.join(base, "site-packages"));
+    else for (const e of entradas) if (e.isDirectory() && /^python\d/.test(e.name)) sitios.push(path.join(base, e.name, "site-packages"));
   }
-  return { existe: !!venv, python: (version.salida.match(/\d+\.\d+(\.\d+)?/) || [""])[0] || null, pythonVenv: venv ? PYTHON_VENV : null,
-    paquetes, requirements: fs.existsSync(path.join(raiz, "requirements.txt")) };
+  const vistos = new Map();
+  for (const sitio of sitios) {
+    let entradas = [];
+    try { entradas = fs.readdirSync(sitio, { withFileTypes: true }); } catch { continue; }
+    for (const e of entradas) {
+      if (!e.isDirectory() || !e.name.endsWith(".dist-info")) continue;
+      let nombre = null, version = null;
+      try {
+        const meta = fs.readFileSync(path.join(sitio, e.name, "METADATA"), "utf8").slice(0, 20_000);
+        nombre = (meta.match(/^Name:\s*(.+?)\s*$/m) || [])[1] || null;
+        version = (meta.match(/^Version:\s*(.+?)\s*$/m) || [])[1] || null;
+      } catch {}
+      const m = e.name.slice(0, -".dist-info".length).match(/^(.+?)-(\d[^-]*)$/);
+      nombre = nombre || (m ? m[1] : e.name.slice(0, -".dist-info".length));
+      version = version || (m ? m[2] : "");
+      const clave = nombre.toLowerCase().replace(/[-_.]+/g, "-");
+      if (!vistos.has(clave)) vistos.set(clave, { nombre, version });
+    }
+  }
+  return [...vistos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "en", { sensitivity: "base" }));
+}
+
+async function estado(raiz) {
+  const cfg = leerPyvenv(raiz);
+  let python = null;
+  if (cfg) python = ((cfg.version || cfg.version_info || "").match(/\d+\.\d+(\.\d+)?/) || [""])[0] || null;
+  else python = ((await ejecutar("python3", ["--version"], raiz, 10_000)).salida.match(/\d+\.\d+(\.\d+)?/) || [""])[0] || null;   // el del sistema, no el del proyecto
+  return { existe: !!cfg, python, pythonVenv: cfg && pythonDelProyecto(raiz) ? PYTHON_VENV : null,
+    paquetes: cfg ? paquetesDelVenv(raiz) : [], requirements: fs.existsSync(path.join(raiz, "requirements.txt")) };
 }
 
 async function crear(raiz) {

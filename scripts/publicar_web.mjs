@@ -2,7 +2,7 @@
 // que ya tiene la sesión de la persona. Solo se publica cuando la persona pulsa el botón (nunca solo).
 // Cada publicación deja una copia en ~/.local/share/codestudio-publicaciones/<proyecto>/<fecha>/ para poder volver a ella,
 // y una línea en .codestudio/publicaciones.json del proyecto (fecha, dirección, commit).
-//  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler,
+//  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler (true/false; null si --version tardó más de 60 s),
 //                                                       archivos (hasta 500, ordenados), totalArchivos, excluidos (hasta 50 sensibles) }
 //  - POST /pc/publicar {proyecto, carpeta?, nombre?, construir?, sinConstruir?, ignorarSegredos?} -> { url, registro, salida }
 //      sinConstruir: no ejecuta «npm run build» (que corre código del proyecto) y publica la carpeta como está
@@ -11,7 +11,7 @@
 //  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
 //  - POST /pc/publicar/verificar {proyecto, carpeta?} -> portão antes de publicar (no publica nada):
 //      { pruebas: { tipo: "pytest"|"junit"|null, ok, total, fallos, resumen }, secretos: [{archivo, linea, tipo}], excluidos: [...] }
-//  - POST /pc/publicar/variables {proyecto, accion: "listar"}                -> { nombres: [...] }
+//  - POST /pc/publicar/variables {proyecto, accion: "listar"}                -> { proyecto, nombres: [...] }  ({ nombres: [], sinProyecto: true } si aún no existe)
 //                                {proyecto, accion: "definir", nombre, valor} -> { ok }   (el valor va por stdin, nunca en argumentos ni en log)
 //                                {proyecto, accion: "borrar", nombre}         -> { ok }
 //      variables/secretos del proyecto de Cloudflare Pages (wrangler pages secret …), con el nombre del historial o el del proyecto
@@ -37,7 +37,7 @@ const MAX_ARCHIVOS = 5000, MAX_LISTA = 500, MAX_EXCLUIDOS = 50;
 let publicando = false;
 
 const ejecutar = (exe, args, cwd, max = 600_000) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" } },
-  (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, salida: (String(out || "") + String(err || "")).slice(-6000) })));
+  (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, tiempoAgotado: !!(e && e.killed), salida: (String(out || "") + String(err || "")).slice(-6000) })));
 const nombreCf = n => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "sitio";
 
 function leerHistorial(raiz) { try { return JSON.parse(fs.readFileSync(path.join(raiz, ".codestudio", "publicaciones.json"), "utf8")); } catch { return []; } }
@@ -226,6 +226,8 @@ async function variables(raiz, c) {
   const nombre = String(c.nombre || "");
   if (c.accion === "listar") {
     const r = await ejecutarConEntrada(["pages", "secret", "list", "--project-name", proyecto], raiz, "");   // stdin cerrado: nunca espera una pregunta
+    // proyecto que aún no existe en Cloudflare (nunca publicado): lista vacía, no es un error
+    if (r.codigo !== 0 && /8000007|not\s*found|could not be found|no such project|does not exist/i.test(r.salida)) return { proyecto, nombres: [], sinProyecto: true };
     if (r.codigo !== 0) throw Object.assign(new Error("publicar"), { status: 502, detalle: r.salida.slice(-1500) });
     return { proyecto, nombres: [...new Set([...r.salida.matchAll(/^\s*-\s*([A-Za-z_][\w]{0,63})\s*:/gm)].map(m => m[1]))] };
   }
@@ -251,9 +253,10 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
   if (req.method !== "POST" || !ruta.startsWith("/pc/publicar")) return false;
   const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
   if (ruta === "/pc/publicar/info") {
-    const r = await ejecutar("wrangler", ["--version"], raiz, 20_000);
+    // con el PC sin memoria el wrangler tarda: 60 s y, si se agota, null (desconocido) en vez de «no instalado»
+    const r = await ejecutar("wrangler", ["--version"], raiz, 60_000);
     const i = info(raiz, c.nombreProyecto);
-    return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.codigo === 0 }), true;
+    return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.tiempoAgotado ? null : r.codigo === 0 }), true;
   }
   if (ruta === "/pc/publicar/verificar") return responder(200, await verificar(raiz, c, correrPytest)), true;
   if (ruta === "/pc/publicar/variables") return responder(200, await variables(raiz, c)), true;
