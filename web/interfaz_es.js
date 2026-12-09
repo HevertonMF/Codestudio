@@ -1919,5 +1919,15 @@ window.INTERFAZ_ES = {
  "Variáveis do site (Cloudflare)": "Variables del sitio (Cloudflare)",
  "Verificar antes de publicar": "Verificar antes de publicar",
  "Verificação concluída.": "Verificación completada.",
- "Ícones 192/512": "Iconos 192/512"
+ "Ícones 192/512": "Iconos 192/512",
+ "O .venv está quebrado": "El entorno .venv está dañado",
+ "Recriar .venv": "Recrear .venv",
+ "Recriar .venv?": "¿Recrear .venv?",
+ "O .venv atual será substituído e os pacotes instalados nele serão removidos.": "Se sustituirá el .venv actual y se eliminarán los paquetes instalados en él.",
+ "Use um endereço HTTP ou HTTPS de localhost, 127.0.0.1 ou [::1].": "Usa una dirección HTTP o HTTPS de localhost, 127.0.0.1 o [::1].",
+ "Isto roda o SQL em {base} no servidor {host}": "Esto ejecuta el SQL en {base} en el servidor {host}",
+ "Atenção: este servidor MySQL é remoto.": "Atención: este servidor MySQL es remoto.",
+ "Aplicar migrações pendentes?": "¿Aplicar las migraciones pendientes?",
+ "As migrações vão alterar o banco selecionado.": "Las migraciones modificarán la base de datos seleccionada.",
+ "Coleção de rotas não rodou: o Flask não está rodando": "La colección de rutas no se ejecutó: Flask no está en marcha"
 };
