@@ -26,6 +26,7 @@ import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
 import { formatear } from "./formatear.mjs";   // «Formatar documento» de Python (black) y Java (google-java-format)
 import { atenderVideo } from "./video_local.mjs";   // grabar y editar vídeo (ffmpeg): /pc/video/*
+import { atenderDemo } from "./demo_local.mjs";   // resumen del proyecto y servidor de demostración: /pc/proyecto/*, /pc/demo/*
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -595,6 +596,8 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderVoz({ req, ruta, responder })) return;
     if (await atenderVideo({ req, res, ruta, url, responder, carpetaDe, cabeceras })) return;
     if (await atenderCopias({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;
+    // python/flask/node ejecutan código del proyecto: la misma confianza que las tareas (huella aprobada)
+    if (await atenderDemo({ req, ruta, url, responder, leerCuerpo, carpetaDe, confiable: id => tareasConHuella(id).confiable })) return;
     if (req.method === "POST" && ruta === "/pc/sqlite") {
       const c = await leerCuerpo(req), r = await consultarSqlite(fs.realpathSync(carpetaDe(c.proyecto)), c);
       return responder(r.error ? 400 : 200, r);
@@ -637,6 +640,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato", "no_confiable", "sin_servidor", "demo_fallo", "demo_tiempo"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
