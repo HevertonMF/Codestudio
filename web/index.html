@@ -14812,8 +14812,10 @@ json.dumps(_resultado)
             ? t("Ambiente virtual disponível.") : t("Este projeto ainda não tem .venv.");
           crear.disabled = !!(datos.existe || datos.pythonVenv);
           instalar.disabled = !crear.disabled || datos.requirements === false;
+          const paquetes = comoLista(datos.paquetes);
           vista.salida.textContent = [resultado.salida, datos.python ? "Python " + datos.python : "",
-            ...comoLista(datos.paquetes).map(p => p.nombre + " " + p.version)]
+            ...paquetes.map(paquete => paquete.nombre + " " + paquete.version),
+            datos.existe && !paquetes.length ? t("Nenhum pacote instalado ainda") : ""]
             .filter(Boolean).join("\n");
           vista.salida.hidden = !vista.salida.textContent;
         });
@@ -15232,6 +15234,11 @@ self.addEventListener("fetch", evento => {
               if (accion !== "listar") await solicitar(accion, extras);
               const datos = await solicitar("listar");
               if (datos.proyecto) sitio.textContent = datos.proyecto;
+              if (datos.sinProyecto === true) {
+                lista.replaceChildren();
+                estado.textContent = t("O site ainda não foi publicado; as variáveis aparecem depois da primeira publicação.");
+                return;
+              }
               lista.replaceChildren(...comoLista(datos.nombres).map(nombre => {
                 const fila = textoFaseIde("li", "", "ide-herramienta-fila");
                 fila.append(textoFaseIde("code", nombre), botonFaseIde(t("Apagar"), () =>
@@ -15331,16 +15338,15 @@ self.addEventListener("fetch", evento => {
 
       function semanaTiempoProyectoIde(proyecto) {
         acumularTiempoProyectoIde();
-        const hoy = new Date(), lunes = new Date(hoy);
-        lunes.setDate(hoy.getDate() - (hoy.getDay() + 6) % 7);
+        const hoy = new Date();
         const leer = fecha => {
           try { return Number(localStorage.getItem(claveTiempoProyectoIde(proyecto, fecha))) || 0; }
           catch (_) { return 0; }
         };
         const dias = Array.from({ length: 7 }, (_, indice) => {
-          const fecha = new Date(lunes);
-          fecha.setDate(lunes.getDate() + indice);
-          return { fecha: fechaLocalAdmin(fecha), tiempo: leer(fecha) };
+          const fecha = new Date(hoy);
+          fecha.setDate(hoy.getDate() - 6 + indice);
+          return { fecha, tiempo: leer(fecha) };
         });
         return { dias, hoy: leer(hoy), semana: dias.reduce((total, dia) => total + dia.tiempo, 0) };
       }
@@ -15388,15 +15394,26 @@ self.addEventListener("fetch", evento => {
           const semana = await solicitarPuenteIde("/escritorio/semana", { espera: 60000 });
           const datos = comoLista(semana.proyectos).find(item => item.id === proyecto) || {};
           const { dias } = semanaTiempoProyectoIde(proyecto);
+          const idioma = idiomaActual === "es" ? "es-ES" : "pt-BR";
+          const fechaCorta = new Intl.DateTimeFormat(idioma, { day: "2-digit", month: "2-digit" });
+          const diaSemana = new Intl.DateTimeFormat(idioma, { weekday: "short" });
+          const horaCorta = new Intl.DateTimeFormat(idioma, { hour: "2-digit", minute: "2-digit" });
+          const fechaRegistro = valor => {
+            if (!valor) return "";
+            const fecha = new Date(valor);
+            return Number.isNaN(+fecha) ? valor : fechaCorta.format(fecha) + " " + horaCorta.format(fecha);
+          };
           const linea = texto => String(texto ?? "").replace(/[\r\n]+/g, " ").replace(/[\\<>&`*_\[\]#]/g, "\\$&");
           const seccion = (titulo, items) => ["## " + titulo, "", ...(items.length ? items : ["- " + t("Nenhum.")]), ""];
           const registro = (item, texto) => typeof item === "string" ? "- " + linea(item)
-            : "- " + [item.fecha, item.hash, texto].filter(Boolean).map(linea).join(" · ");
+            : "- " + [fechaRegistro(item.fecha), item.hash, texto].filter(Boolean).map(linea).join(" · ");
           vista.salida.textContent = [
             "# " + t("Relatório da semana") + " · " + linea(est.ej.pc.nombre), "",
             resumenTiempoProyectoIde(proyecto), "",
             t("Commits e tarefas dos últimos sete dias."), "",
-            ...seccion(t("Tempo no editor"), dias.map(dia => "- " + dia.fecha + " · " + duracionProyectoIde(dia.tiempo))),
+            ...seccion(t("Tempo no editor"), dias.map(dia =>
+              "- " + diaSemana.format(dia.fecha).replace(/\.$/, "") + " " + fechaCorta.format(dia.fecha) +
+              " · " + duracionProyectoIde(dia.tiempo))),
             ...seccion(t("Commits"), comoLista(datos.commits).map(item => registro(item, item?.mensaje))),
             ...seccion(t("Tarefas concluídas"), comoLista(datos.tareasHechas).map(item => registro(item)))
           ].join("\n");
@@ -15427,6 +15444,8 @@ self.addEventListener("fetch", evento => {
           info = await solicitarPuenteIde("/publicar/info", { datos: { proyecto, nombreProyecto }, espera: 30000 });
         } catch (error) { estado.textContent = mensajePublicacionIde(error); return; }
         if (!dialogo.open) return;
+        const wranglerDisponible = info.wrangler !== false;
+        const avisoWrangler = wranglerDisponible ? "" : t("O Wrangler não está disponível no PC.");
         const fecha = valor => new Date(valor).toLocaleString(idiomaActual === "es" ? "es" : "pt-BR");
         const agregarSalida = (destino, salida) => {
           if (!salida) return;
@@ -15450,7 +15469,7 @@ self.addEventListener("fetch", evento => {
             if (version.volverA) datos.append(textoFaseIde("small", t("Volta à versão de {data}", { data: fecha(version.volverA) }), "muted"));
             elemento.append(datos);
             if (enlace.href) elemento.append(botonFaseIde(t("Abrir no celular"), () => abrirQrPublicacionIde(enlace.href)));
-            if (!info.flask && info.wrangler) {
+            if (!info.flask && wranglerDisponible) {
               elemento.append(botonFaseIde(t("Voltar para esta versão"), () => confirm(
                 t("Voltar para esta versão?"),
                 t("Esta cópia será publicada novamente na sua conta da Cloudflare."),
@@ -15462,7 +15481,8 @@ self.addEventListener("fetch", evento => {
         }
 
         async function publicar(ruta, extras) {
-          if (!dialogo.open || ide !== est || publicacionIdeEnCurso || !herramientasDiscoNativoIde(est)) return;
+          if (!wranglerDisponible || !dialogo.open || ide !== est || publicacionIdeEnCurso ||
+              !herramientasDiscoNativoIde(est)) return;
           publicacionIdeEnCurso = acciones.disabled = historial.inert = cerrar.disabled = true;
           estado.textContent = t("Publicando… (pode levar até 2 minutos)");
           resultado.replaceChildren();
@@ -15507,8 +15527,7 @@ self.addEventListener("fetch", evento => {
           }
         }
         pintarHistorial();
-        estado.textContent = info.flask ? mensajePublicacionIde(new Error("flask")) :
-          info.wrangler ? "" : t("O Wrangler não está disponível no PC.");
+        estado.textContent = info.flask ? mensajePublicacionIde(new Error("flask")) : avisoWrangler;
         if (info.flask) return;
         const form = document.createElement("form");
         const campo = (rotulo, valor) => {
@@ -15524,7 +15543,6 @@ self.addEventListener("fetch", evento => {
         const carpeta = campo(t("Pasta para publicar"), info.carpeta);
         const lanzar = botonFaseIde(t("Publicar agora"), null);
         lanzar.className = "btn small primary";
-        lanzar.disabled = !info.wrangler;
         const sinConstruir = document.createElement("input");
         sinConstruir.type = "checkbox";
         if (info.construir) {
@@ -15575,7 +15593,7 @@ self.addEventListener("fetch", evento => {
             ...(sinConstruir.checked ? { sinConstruir: true } : {})
           };
           const firma = JSON.stringify(datos);
-          if (revision?.firma === firma) {
+          if (revision?.firma === firma && wranglerDisponible) {
             const publicarVerificado = () => {
               if (revision?.firma !== firma) return;
               const ignorarSegredos = revision.secretos && !datos.construir;
@@ -15591,12 +15609,12 @@ self.addEventListener("fetch", evento => {
             const datosRevision = await solicitarPuenteIde("/publicar/verificar", { datos: { proyecto, ...datos }, espera: 150000 });
             const bloqueo = pintarVerificacionPublicacionIde(verificacion, datosRevision);
             revision = { firma, bloqueo, secretos: comoLista(datosRevision.secretos).length > 0 };
-            lanzar.textContent = bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
-            estado.textContent = t("Verificação concluída.");
+            if (wranglerDisponible) lanzar.textContent = bloqueo ? t("Publicar mesmo assim") : t("Publicar agora");
+            estado.textContent = [t("Verificação concluída."), avisoWrangler].filter(Boolean).join(" ");
           });
         };
         acciones.append(form, verificacion);
-        acciones.append(variablesSitioIde(est, info.nombre));
+        if (wranglerDisponible) acciones.append(variablesSitioIde(est, info.nombre));
       }
 
       function conectarCarpetasNativasIde() {

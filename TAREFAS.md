@@ -66,13 +66,17 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
   → (GPT worker) telas: migrações no painel de bancos com ações, erro SQL com ID e criação do par up/down. Resposta 422 simulada (web/index.html:14827).
 - [ ] Ideia R2-3 — Ambiente virtual Python por projeto: criar e ativar `.venv` com um clique, instalar o `requirements.txt` nele e fixar o Python no perfil — Claude — os modelos hoje usam o `python3` do sistema (scripts/plantillas.mjs:66-68); revisão pelo GPT
   → (GPT worker) telas: estado, criação e instalação da .venv, com opção de usar o Python do sistema por perfil. Resposta 404 simulada (web/index.html:14802).
+  → (GPT worker) correção: ambiente existente com lista vazia informa que ainda não há pacotes instalados.
   → (GPT worker) telas: manifesto, service worker, registro, gerador de ícones e checklist. Geração e cache-first simulados (web/index.html:15099).
 - [ ] Ideia R2-5 — Publicar com variáveis e segredos por projeto: configurar as variáveis do Cloudflare Pages/Worker no diálogo de publicação, sem nunca subir o `.env` — Claude — aproveitar os perfis com `.env` e o `wrangler` já usado; revisão pelo GPT
   → (GPT worker) telas: variáveis do Cloudflare Pages com listagem de nomes, inclusão protegida e exclusão confirmada. Fluxo simulado (web/index.html:15208).
+  → (GPT worker) correção: a listagem informa que as variáveis aparecem depois da primeira publicação.
 - [ ] Ideia R2-6 — Portão pré-publicação: rodar pytest/JUnit, o scanner de segredos e a lista de exclusão antes de publicar e bloquear se algo falhar — Claude — juntar o scanner de `puente_claude.mjs`, os testes e `publicar_web.mjs`; revisão pelo GPT
   → (GPT worker) telas: verificação de testes, segredos e exclusões antes da publicação, com confirmação em caso de falha. Resultado simulado (web/index.html:15559).
+  → (GPT worker) correção: a verificação roda localmente mesmo sem Wrangler; a disponibilidade desconhecida mantém os botões.
 - [ ] Ideia R2-8 — Tempo por projeto e relatório semanal do escritório: timer por projeto, horas por semana, commits e tarefas concluídas, exportável em Markdown — GPT — aproveitar `/pc/escritorio` (Git e notas por pasta); revisão pelo Claude
   → (GPT worker) telas: tempo ativo no escritório e relatório semanal Markdown com cópia e gravação em notas/. Fluxo simulado (web/index.html:15358).
+  → (GPT worker) correção: o relatório usa os últimos sete dias locais até hoje e formata os dias e horários dos commits.
 
 
 ### Revisão Muse 08/12/2026 — segurança primeiro, depois bugs de perda de dados (não publicar sem testar no programa com a ponte real)
