@@ -23,6 +23,7 @@ import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas 
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
 import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de Python por proyecto
 import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
+import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -487,6 +488,7 @@ export async function atenderPuente(req, res, cabeceras) {
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
       return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { claude: claudeDisponible(), gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
     }
+    if (req.method === "GET" && ruta === "/pc/requisitos") return responder(200, await requisitosPc());
     if (req.method === "GET" && ruta === "/pc/proyectos")
       return responder(200, { proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })) });
     // ---- «Novo projeto»: la persona elige en su PC dónde crearlo; se crea la carpeta con el modelo, git init y queda vinculada ----

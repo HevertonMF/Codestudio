@@ -4,14 +4,17 @@
 #   esquema                      -> tablas (columnas, claves, filas) y vistas
 #   filas {tabla, limite, desplazamiento, orden, desc, filtro}
 #   consulta {sql}               -> solo lectura (la conexión se abre en modo ro)
-#   exportar · importar {sql}   -> importar sin ATTACH/DETACH ni PRAGMA que cambien la base (salvo foreign_keys y afines)
+#   exportar · importar {sql}   -> importar en una transacción (como una migración), sin ATTACH/DETACH, SAVEPOINT ni PRAGMA
+#                                 que cambien la base (salvo foreign_keys y afines, que se aplican antes del BEGIN)
 #   migrar {paso, migraciones:[{id, up, down}], seed} -> estado · aplicar · revertir · seed (tabla _migraciones; mismo
 #                                 autorizador que importar: sin ATTACH/DETACH; cada migración en su propia transacción;
-#                                 el BEGIN/COMMIT del comienzo y del final del .sql se quita, y uno en el medio se rechaza)
+#                                 el BEGIN/COMMIT del comienzo y del final del .sql se quita, y uno en el medio se rechaza;
+#                                 SAVEPOINT/RELEASE/ROLLBACK TO se rechazan; PRAGMA foreign_keys se aplica antes del BEGIN)
 #   actualizar {tabla, rowid, columna, valor} · insertar {tabla, valores} · borrar {tabla, rowid}
 import datetime, json, pathlib, re, sqlite3, sys
 
 MAX_FILAS, MAX_CONSULTA, MAX_TEXTO = 500, 1000, 2000
+SQLITE_SAVEPOINT = getattr(sqlite3, "SQLITE_SAVEPOINT", 32)
 
 
 def celda(v):
@@ -77,18 +80,14 @@ def autorizar_importar(accion_sql, arg1, arg2, *_):
 def exportar_importar(con, accion, pedido):
     if accion == "exportar":   # volcado .sql (CREATE + INSERT) de toda la base
         return {"sql": "\n".join(con.iterdump()) + "\n"}
-    # importar: ejecuta el .sql del proyecto en esta base, pero sin abrir ni crear otros archivos (ATTACH, DETACH y
-    # VACUUM INTO, que pasa por ATTACH) ni cambiar PRAGMA peligrosos; los volcados del propio editor siguen entrando
-    con.set_authorizer(autorizar_importar)
+    # importar: ejecuta el .sql del proyecto en esta base en una sola transacción (como una migración), pero sin abrir
+    # ni crear otros archivos (ATTACH, DETACH y VACUUM INTO, que pasa por ATTACH), sin SAVEPOINT y sin cambiar PRAGMA
+    # peligrosos; el PRAGMA foreign_keys del volcado se aplica antes del BEGIN, donde sí vale
+    con.isolation_level = None
     try:
-        con.executescript(str(pedido.get("sql", "")))
-    except sqlite3.DatabaseError as e:
-        if "not authorized" in str(e) or "authorization denied" in str(e):
-            raise ValueError("El .sql usa ATTACH, DETACH, VACUUM INTO o un PRAGMA que no se permite al importar") from e
-        raise
-    finally:
-        con.set_authorizer(None)
-    con.commit()
+        en_transaccion(con, "importar", str(pedido.get("sql", "")), "")
+    except ErrorMigracion as e:
+        raise ValueError(e.detalle) from e
     return {"ok": True, "tablas": [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]}
 
 
@@ -150,24 +149,51 @@ def sin_comentarios(sentencia):
             return t
 
 
-CONTROL = re.compile(r"(BEGIN|COMMIT|END|ROLLBACK)\b(?!\s+TO\b)", re.I)   # ROLLBACK TO <savepoint> no cierra la transacción
+CONTROL = re.compile(r"(BEGIN|COMMIT|END|ROLLBACK)\b", re.I)
+# SAVEPOINT, RELEASE y ROLLBACK TO (también ROLLBACK TRANSACTION TO) deshacen o confirman partes de la transacción
+# de la migración: nunca se permiten
+PUNTO = re.compile(r"(SAVEPOINT|RELEASE|ROLLBACK(?:\s+TRANSACTION)?\s+TO)\b", re.I)
+# PRAGMA que no valen dentro de una transacción (foreign_keys es un no-op ahí): se sacan del texto y se aplican antes del BEGIN
+PRAGMA_FUERA = re.compile(r"PRAGMA\s+(?:main\s*\.\s*)?(foreign_keys|defer_foreign_keys)\s*(?:=\s*(.+?)|\(\s*(.+?)\s*\))\s*;?\s*$", re.I | re.S)
+VALORES_PRAGMA = {"on": 1, "off": 0, "true": 1, "false": 0, "yes": 1, "no": 0, "1": 1, "0": 0}
 
 
 def tipo_sentencia(sentencia):
     t = sin_comentarios(sentencia)
     if not t or t == ";":
         return "vacia"
+    if PUNTO.match(t):
+        return "punto"
     m = CONTROL.match(t)
     if m:
         return "abrir" if m.group(1).upper() == "BEGIN" else "rollback" if m.group(1).upper() == "ROLLBACK" else "cerrar"
     return "pragma" if re.match(r"PRAGMA\b", t, re.I) else "otra"
 
 
+def pragma_fuera(sentencia):
+    """(nombre, 0|1) si la sentencia es PRAGMA foreign_keys/defer_foreign_keys con valor; si no, None"""
+    m = PRAGMA_FUERA.match(sin_comentarios(sentencia))
+    if not m:
+        return None
+    crudo = (m.group(2) or m.group(3) or "").strip().strip("'\"").lower()
+    if crudo not in VALORES_PRAGMA:
+        raise ValueError(f"PRAGMA {m.group(1)} com valor inválido: {crudo[:40]}")
+    return m.group(1).lower(), VALORES_PRAGMA[crudo]
+
+
 def quitar_control(sql):
-    """devuelve las sentencias del .sql para ejecutar una a una. Quita el BEGIN del comienzo (antes solo puede haber PRAGMA, como en el volcado del exportar) y el COMMIT/END del final;
-    BEGIN, COMMIT, END o ROLLBACK en cualquier otro sitio partirían la transacción de la migración: error claro y no se aplica nada"""
+    """devuelve (sentencias del .sql para ejecutar una a una, PRAGMA para aplicar antes del BEGIN).
+    Quita el BEGIN del comienzo (antes solo puede haber PRAGMA, como en el volcado del exportar) y el COMMIT/END del final;
+    BEGIN, COMMIT, END o ROLLBACK en cualquier otro sitio partirían la transacción de la migración, y SAVEPOINT, RELEASE
+    o ROLLBACK TO en cualquier sitio: error claro y no se aplica nada. Los PRAGMA foreign_keys/defer_foreign_keys se sacan
+    del texto (solo sentencias enteras, nunca dentro de textos o comentarios) y se devuelven aparte, en orden (vale el último)"""
     partes = sentencias(sql)
     tipos = [tipo_sentencia(p) for p in partes]
+    for i, t in enumerate(tipos):
+        if t == "punto":
+            orden = " ".join(sin_comentarios(partes[i]).split()[:2]).rstrip(";").upper()
+            raise ValueError(f"O .sql usa {orden} (sentença {i + 1}): SAVEPOINT, RELEASE e ROLLBACK TO não são permitidos; "
+                             "a migração já roda numa transação só (nada foi aplicado)")
     reales = [i for i, t in enumerate(tipos) if t in ("otra", "pragma")]
     primera_otra = next((i for i, t in enumerate(tipos) if t == "otra"), len(partes))
     ultima_real = reales[-1] if reales else -1
@@ -180,14 +206,21 @@ def quitar_control(sql):
             orden = sin_comentarios(partes[i]).split(None, 1)[0].rstrip(";").upper()
             raise ValueError(f"O .sql tem {orden} no meio (sentença {i + 1}): a migração já roda numa transação só; "
                              "tire o BEGIN/COMMIT/ROLLBACK do meio do arquivo")
-    return [p for i, p in enumerate(partes) if i not in quitar and tipos[i] != "vacia"]
+    previos = {}
+    for i, t in enumerate(tipos):
+        if t == "pragma":
+            par = pragma_fuera(partes[i])
+            if par:
+                previos[par[0]] = par[1]
+                quitar.add(i)
+    return [p for i, p in enumerate(partes) if i not in quitar and tipos[i] != "vacia"], previos
 
 
 def en_transaccion(con, id_, sql, despues):
     """ejecuta el .sql y la anotación en _migraciones en una sola transacción; si algo falla, ROLLBACK.
     El BEGIN/COMMIT que ya traiga el .sql (p. ej. el volcado del exportar) se quita; uno en el medio se rechaza sin aplicar nada"""
     try:
-        cuerpo = quitar_control(sql)
+        cuerpo, previos = quitar_control(sql)
     except ValueError as e:
         raise ErrorMigracion(id_, str(e)) from e
     negado = []
@@ -197,29 +230,45 @@ def en_transaccion(con, id_, sql, despues):
         if accion_sql == sqlite3.SQLITE_TRANSACTION:
             negado.append("transaccion")
             return sqlite3.SQLITE_DENY
+        if accion_sql == SQLITE_SAVEPOINT:   # SAVEPOINT, RELEASE y ROLLBACK TO
+            negado.append("punto")
+            return sqlite3.SQLITE_DENY
         r = autorizar_importar(accion_sql, *args)
         if r == sqlite3.SQLITE_DENY:
             negado.append("importar")
         return r
 
-    # una a una con execute: executescript confirma antes la transacción abierta (también con isolation_level None)
-    con.execute("BEGIN")
+    # foreign_keys solo cambia fuera de una transacción: se aplica antes del BEGIN, en esta misma conexión, y al final
+    # vuelve al valor de antes (defer_foreign_keys se apaga solo en el COMMIT/ROLLBACK)
+    fk_antes = con.execute("PRAGMA foreign_keys").fetchone()[0]
     try:
-        con.set_authorizer(autorizar)
+        for nombre, v in previos.items():
+            con.execute(f"PRAGMA {nombre} = {int(v)}")
+        # una a una con execute: executescript confirma antes la transacción abierta (también con isolation_level None)
+        con.execute("BEGIN")
         try:
-            for sentencia in cuerpo + ([despues] if despues.strip() else []):
-                con.execute(sentencia)
-        finally:
-            con.set_authorizer(None)
-        con.execute("COMMIT")
-    except sqlite3.DatabaseError as e:
+            con.set_authorizer(autorizar)
+            try:
+                for sentencia in cuerpo + ([despues] if despues.strip() else []):
+                    con.execute(sentencia)
+            finally:
+                con.set_authorizer(None)
+            con.execute("COMMIT")
+        except sqlite3.DatabaseError as e:
+            if con.in_transaction:
+                con.execute("ROLLBACK")
+            texto = str(e)
+            if "not authorized" in texto or "authorization denied" in texto:
+                ultimo = negado[-1] if negado else ""
+                texto = ("O .sql tem BEGIN/COMMIT/ROLLBACK no meio: a migração já roda numa transação só" if ultimo == "transaccion"
+                         else "O .sql usa SAVEPOINT, RELEASE ou ROLLBACK TO, que não são permitidos (nada foi aplicado)" if ultimo == "punto"
+                         else "O .sql usa ATTACH, DETACH, VACUUM INTO ou um PRAGMA que não é permitido")
+            raise ErrorMigracion(id_, texto[:1000]) from e
+    finally:
         if con.in_transaction:
             con.execute("ROLLBACK")
-        texto = str(e)
-        if "not authorized" in texto or "authorization denied" in texto:
-            texto = ("O .sql tem BEGIN/COMMIT/ROLLBACK no meio: a migração já roda numa transação só" if negado and negado[-1] == "transaccion"
-                     else "O .sql usa ATTACH, DETACH, VACUUM INTO ou um PRAGMA que não é permitido")
-        raise ErrorMigracion(id_, texto[:1000]) from e
+        con.execute(f"PRAGMA foreign_keys = {int(fk_antes)}")
+        con.execute("PRAGMA defer_foreign_keys = 0")
 
 
 def migrar(con, pedido):
