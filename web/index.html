@@ -6122,11 +6122,12 @@ json.dumps(_resultado)
         "const tecla=(t,k)=>c.dispatchEvent(new KeyboardEvent(t,{key:k,code:k===' '?'Space':k,bubbles:true,cancelable:true}));" +
         "(async()=>{for(const[k,ms]of[['ArrowRight',900],['ArrowDown',700],[' ',120],['ArrowLeft',900],['ArrowUp',700],[' ',120],['ArrowRight',600]]){tecla('keydown',k);await z(ms);tecla('keyup',k);await z(180)}r({juego:true})})();return}" +
         "if(d.accion==='lista'){const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>8&&b.height>8&&c.visibility!=='hidden'&&c.display!=='none'};" +
+        "const permitido=e=>{if(e.closest('form')||e.form||e.closest('label'))return false;const a=e.closest('a[href],area[href]');return !a||(!a.hasAttribute('download')&&(!a.target||a.target.toLowerCase()==='_self')&&a.getAttribute('href').startsWith('#')&&document.baseURI===location.href)};" +
         "const pri=e=>e.matches('input,select,textarea')?0:e.matches('button,[role=button],[onclick]')?1:e.matches('a[href]')?2:3;" +
-        "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href]:not([href^=http]):not([href^=mailto]):not([href^=tel]),[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&!e.matches('input[type=search],input[placeholder*=usca],input[placeholder*=earch]')&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
+        "els=[...new Set([...document.querySelectorAll('button,[role=button],input:not([type=hidden]):not([type=file]),select,textarea,a[href]:not([href^=http]):not([href^=mailto]):not([href^=tel]),[onclick],li,tr,article,label,div,span')].filter(e=>vis(e)&&permitido(e)&&!e.matches('input[type=search],input[placeholder*=usca],input[placeholder*=earch]')&&(e.matches('button,[role=button],input,select,textarea,a[href],[onclick]')||(getComputedStyle(e).cursor==='pointer'&&!(e.parentElement&&getComputedStyle(e.parentElement).cursor==='pointer')))))].sort((a,b)=>pri(a)-pri(b)||a.getBoundingClientRect().top-b.getBoundingClientRect().top);" +
         "r({lista:els.slice(0,14).map((e,i)=>({i,k:e.matches('a[href]')?'A|'+e.getAttribute('href'):e.tagName+'|'+(e.name||'')+'|'+((e.textContent||'').trim()||e.placeholder||'').slice(0,40)}))})}" +
         "if(d.accion==='mostrar'){const e=els[d.i];if(!e)return r({});e.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{const b=e.getBoundingClientRect();r({rect:{x:b.left,y:b.top,w:b.width,h:b.height}})},450)}" +
-        "if(d.accion==='tocar'){const e=els[d.i];if(e){if(e.matches('textarea,input:not([type]):not([placeholder*=usca]):not([placeholder*=earch]),input[type=text]:not([placeholder*=usca]):not([placeholder*=earch]),input[type=email],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
+        "if(d.accion==='tocar'){const e=els[d.i];if(!e||!permitido(e))return r({error:'bloqueado'});if(e){if(e.matches('textarea,input:not([type]):not([placeholder*=usca]):not([placeholder*=earch]),input[type=text]:not([placeholder*=usca]):not([placeholder*=earch]),input[type=email],input[type=number],input[type=tel]')){e.focus();e.value=e.type==='number'?'3':e.type==='email'?'ana@ejemplo.com':'Ana';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
         "else if(e.tagName==='SELECT'){if(e.options.length>1){e.selectedIndex=1;e.dispatchEvent(new Event('change',{bubbles:true}))}}else e.click()}r({ok:1})}})})()<\/script>";
       function ejecutarJsAislado(iframe, codigo, salidaEl, alError, alTerminar) {
         salidaEl.textContent = "";
@@ -23345,12 +23346,13 @@ self.addEventListener("fetch", evento => {
 
       function mensajePublicacionPcAdmin(error) {
         if (error.estado === 404) return t("Atualize o programa");
+        if (error.estado === 409 && error.message === "no_soportado" && error.detalle) return error.detalle;
         const mensajes = {
           sin_servidor: "Este projeto não tem uma página que possa ser aberta na demonstração.",
           captura_region: "O programa não conseguiu recortar a gravação para a prévia.",
           paso_demo: "Um passo do roteiro não pôde ser executado.",
           ruta_demo: "Informe um caminho dentro da página do projeto.",
-          dom_demo: "O programa não conseguiu acessar os elementos da prévia."
+          bloqueado: "Passo pulado por segurança"
         };
         return mensajes[error.message] ? t(mensajes[error.message]) : mensajePuenteIde(error);
       }
@@ -23401,7 +23403,7 @@ self.addEventListener("fetch", evento => {
 
       async function iniciarDemoPcAdmin(x) {
         const proyecto = x.proyecto;
-        const iniciar = () => solicitarPuenteIde("/demo/iniciar", { datos: { proyecto }, espera: 60000 });
+        const iniciar = () => solicitarPuenteIde("/demo/iniciar", { datos: { proyecto, origenPadre: location.origin }, espera: 60000 });
         try { return await iniciar(); }
         catch (error) {
           if (error.estado !== 409 || error.message !== "no_confiable") throw error;
@@ -23441,11 +23443,34 @@ self.addEventListener("fetch", evento => {
         const zona = document.createElement("div"), marco = document.createElement("iframe");
         zona.className = "adm-zona-demo";
         marco.title = t("Prévia do projeto");
-        marco.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+        const origen = new URL(url).origin;
+        if (origen === location.origin) throw new Error("ruta_demo");
+        marco.setAttribute("sandbox", "allow-scripts allow-same-origin");
         marco.referrerPolicy = "no-referrer";
         zona.append(marco);
         document.body.append(zona);
-        let cancelarCarga;
+        let cancelarCarga, siguiente = 0;
+        const pendientes = new Map();
+        const recibir = evento => {
+          if (evento.origin !== origen || evento.source !== marco.contentWindow) return;
+          const respuesta = evento.data;
+          if (respuesta?.codestudioDemo === 1) pendientes.get(respuesta.id)?.(respuesta);
+        };
+        window.addEventListener("message", recibir);
+        const pedir = (accion, datos = {}, espera = 10000) => new Promise((resolver, rechazar) => {
+          const id = String(++siguiente);
+          const terminar = respuesta => {
+            clearTimeout(reloj);
+            pendientes.delete(id);
+            if (respuesta.error) {
+              const codigo = ["bloqueado", "timeout", "cancelado"].includes(respuesta.error) ? respuesta.error : "paso_demo";
+              rechazar(new Error(codigo));
+            } else resolver(respuesta);
+          };
+          const reloj = setTimeout(() => terminar({ error: "timeout" }), espera);
+          pendientes.set(id, terminar);
+          marco.contentWindow.postMessage({ ...datos, codestudioDemo: 1, id, accion }, origen);
+        });
         const navegar = destino => new Promise((resolver, rechazar) => {
           cancelarCarga?.();
           const cerrar = () => { clearTimeout(reloj); marco.removeEventListener("load", listo); cancelarCarga = null; };
@@ -23457,95 +23482,31 @@ self.addEventListener("fetch", evento => {
           marco.src = destino;
         });
         const carga = navegar(url);
-        return { zona, marco, carga, navegar, cerrar: () => { cancelarCarga?.(); zona.remove(); } };
-      }
-
-      function elementoGuionAdmin(doc, selector) {
-        if (selector.startsWith("texto:")) {
-          const coincidencias = [...doc.querySelectorAll("button, a[href], [role=button], input[type=button]")]
-            .filter(el => textoControlDemoAdmin(el) === selector.slice(6));
-          return coincidencias.length === 1 ? coincidencias[0] : null;
-        }
-        try { return doc.querySelector(selector); } catch (_) { return null; }
-      }
-
-      function textoControlDemoAdmin(el) {
-        return (el.getAttribute("aria-label") || el.value || el.textContent).trim().replace(/\s+/g, " ");
-      }
-
-      function selectorGuionAdmin(el) {
-        const doc = el.ownerDocument;
-        const unico = selector => selector.length <= 500 && doc.querySelectorAll(selector).length === 1;
-        if (el.id && unico("#" + CSS.escape(el.id))) return "#" + CSS.escape(el.id);
-        for (const { name, value } of el.attributes) {
-          if (!name.startsWith("data-") || !value) continue;
-          const selector = "[" + CSS.escape(name) + "=" + CSS.escape(value) + "]";
-          if (unico(selector)) return selector;
-        }
-        const texto = textoControlDemoAdmin(el);
-        if (texto && texto.length <= 494 && elementoGuionAdmin(doc, "texto:" + texto) === el) return "texto:" + texto;
-        for (const atributo of ["name", "aria-label", "href"]) {
-          const valor = el.getAttribute(atributo);
-          const selector = valor && el.localName + "[" + atributo + "=" + CSS.escape(valor) + "]";
-          if (selector && unico(selector)) return selector;
-        }
-        return "";
-      }
-
-      function clicPermitidoGuionAdmin(el, origen, automatico) {
-        if (!el || el.matches(":disabled") || !el.getClientRects().length ||
-            el.checkVisibility?.({ checkOpacity: true }) === false ||
-            el.ownerDocument.defaultView.getComputedStyle(el).visibility !== "visible") return false;
-        const enlace = el.closest("a[href], area[href]");
-        if (enlace && (enlace.origin !== origen || enlace.hasAttribute("download") ||
-            (enlace.target && enlace.target.toLowerCase() !== "_self"))) return false;
-        if (!automatico) return true;
-        if (el.form && (el.type === "submit" || el.type === "image" || el.type === "reset")) return false;
-        return !el.closest("form") && !el.closest("[hidden], [inert]");
-      }
-
-      function pasosAutomaticosAdmin(doc, origen) {
-        const pasos = [{ tipo: "abrir" }, { tipo: "rolar" }];
-        if (!doc) return pasos;
-        let clics = 0;
-        for (const el of doc.querySelectorAll("button, a[href], [role=button], input[type=button]")) {
-          if (!clicPermitidoGuionAdmin(el, origen, true)) continue;
-          const selector = selectorGuionAdmin(el);
-          if (!selector || selector.length > 495) continue;
-          pasos.push({ tipo: "clic", selector: "auto:" + selector });
-          if (++clics === 3) break;
-          if (el.matches("a[href]") && !el.getAttribute("href").startsWith("#"))
-            pasos.push({ tipo: "abrir", texto: doc.location.pathname + doc.location.search + doc.location.hash });
-        }
-        return pasos;
+        return { zona, marco, carga, navegar, pedir, cerrar: () => {
+          cancelarCarga?.();
+          window.removeEventListener("message", recibir);
+          for (const terminar of pendientes.values()) terminar({ error: "paso_demo" });
+          zona.remove();
+        } };
       }
 
       async function elegirElementoGuionAdmin(demo, ruta, tipo) {
         const vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, ruta));
-        const cerrar = botonFaseIde(t("Voltar ao roteiro"), () => terminar?.(null));
+        let cancelar;
+        const cancelado = new Promise(resolver => { cancelar = () => resolver(null); });
+        const cerrar = botonFaseIde(t("Voltar ao roteiro"), cancelar);
+        const escapar = evento => { if (evento.key === "Escape") cancelar(); };
         vista.zona.append(cerrar);
-        let terminar, doc;
-        const elegir = evento => {
-          evento.preventDefault(); evento.stopImmediatePropagation();
-          const candidato = tipo === "escribir" ? "input, textarea, [contenteditable=true]" : "button, a[href], [role=button], input";
-          const el = evento.target.closest(candidato) || evento.target;
-          terminar(selectorGuionAdmin(el));
-        };
-        const escapar = evento => { if (evento.key === "Escape") terminar(null); };
+        window.addEventListener("keydown", escapar);
+        cerrar.focus();
         try {
-          await vista.carga;
-          doc = vista.marco.contentDocument;
-          if (!doc) throw new Error("dom_demo");
-          return await new Promise(resolver => {
-            terminar = resolver;
-            doc.addEventListener("click", elegir, { capture: true, once: true });
-            doc.addEventListener("keydown", escapar);
-            window.addEventListener("keydown", escapar);
-            cerrar.focus();
-          });
+          if (!await Promise.race([vista.carga.then(() => true), cancelado])) return null;
+          return await Promise.race([vista.pedir("elegir", { tipo }, 120000), cancelado]);
+        } catch (error) {
+          if (error.message !== "cancelado") throw error;
+          return null;
         } finally {
-          doc?.removeEventListener("click", elegir, true);
-          doc?.removeEventListener("keydown", escapar);
+          void vista.pedir("cancelar").catch(() => {});
           window.removeEventListener("keydown", escapar);
           vista.cerrar();
         }
@@ -23567,18 +23528,7 @@ self.addEventListener("fetch", evento => {
           await window.codestudioNativo.elegirFuente?.(null);
           const rutaBase = new URL(direccion).pathname;
           const guion = structuredClone(resumen.guion || { ruta: rutaBase, pasos: [] });
-          let avisoInicial = "";
-          if (!resumen.guion) {
-            const vista = zonaDemoPcAdmin(direccion);
-            try {
-              await vista.carga;
-              guion.pasos = pasosAutomaticosAdmin(vista.marco.contentDocument, new URL(direccion).origin);
-              if (!vista.marco.contentDocument) {
-                guion.pasos = [{ tipo: "abrir" }, { tipo: "esperar", ms: 8000 }];
-                avisoInicial = t("A prévia permite gravar a página. Os passos de interação exigem acesso aos elementos.");
-              }
-            } finally { vista.cerrar(); }
-          }
+          if (!resumen.guion) guion.pasos = [{ tipo: "abrir" }, { tipo: "rolar" }];
           estado("");
           dialogo = dialogoFaseIde(t("Roteiro da gravação"), "adm-guion", "admGuion");
           document.body.append(dialogo);
@@ -23593,7 +23543,7 @@ self.addEventListener("fetch", evento => {
             etiqueta.append(entrada); return etiqueta;
           };
           const lista = document.createElement("ol"), acciones = textoFaseIde("div", "", "adm-fila");
-          const aviso = textoFaseIde("p", avisoInicial, "adm-estado");
+          const aviso = textoFaseIde("p", "", "adm-estado");
           aviso.setAttribute("role", "status");
           lista.className = "adm-pasos";
           const dibujar = () => {
@@ -23621,8 +23571,12 @@ self.addEventListener("fetch", evento => {
                   aviso.textContent = "";
                   try {
                     const elegido = await elegirElementoGuionAdmin(demo, campoRuta.value, paso.tipo);
-                    if (elegido) paso.selector = selector.value = elegido;
-                    else if (elegido === "") aviso.textContent = t("Esse elemento não tem um seletor estável.");
+                    if (elegido?.selector) {
+                      paso.selector = selector.value = elegido.selector;
+                      aviso.textContent = t("Elemento escolhido: {texto}", { texto: elegido.texto || elegido.selector });
+                    } else if (elegido && !elegido.cancelado) {
+                      aviso.textContent = t("Esse elemento não tem um seletor estável.");
+                    }
                   } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
                   finally { dialogo.showModal(); dialogo.conservadoIde = false; selector.focus(); }
                 }));
@@ -23689,52 +23643,40 @@ self.addEventListener("fetch", evento => {
       }
 
       async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar) {
-        const origen = new URL(base).origin;
         const inicial = urlDemoPcAdmin(base, guion.ruta);
         for (const paso of guion.pasos) {
           if (!vivo()) return;
           leyendaDemo(paso.leyenda || "");
-          const doc = vista.marco.contentDocument;
-          if (paso.tipo === "abrir") {
-            if (paso.texto) await vista.navegar(urlDemoPcAdmin(base, paso.texto));
-            else if (doc ? doc.location.href !== inicial : vista.marco.src !== inicial) await vista.navegar(inicial);
-            await pausa(1000);
-          } else if (paso.tipo === "esperar") await esperar(paso.ms ?? 1000);
-          else if (paso.tipo === "rolar") {
-            if (!doc) throw new Error("dom_demo");
-            focoDemo(innerWidth / 2, innerHeight / 2, true);
-            doc.defaultView.scrollBy({ top: Math.round(doc.defaultView.innerHeight * .8), behavior: "smooth" });
-            await pausa(1300);
-          } else {
-            if (!doc) throw new Error("dom_demo");
-            const automatico = paso.tipo === "clic" && paso.selector.startsWith("auto:");
-            const el = elementoGuionAdmin(doc, automatico ? paso.selector.slice(5) : paso.selector);
-            if (paso.tipo === "clic") {
-              if (clicPermitidoGuionAdmin(el, origen, automatico)) await clicDemo(el, 1100, vista.marco, vivo);
-              else if (!automatico) throw new Error("paso_demo");
-            } else {
-              if (!el?.matches('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], [contenteditable=true]'))
-                throw new Error("paso_demo");
-              el.scrollIntoView({ block: "nearest", behavior: "smooth" });
-              await pausa(350);
-              const rect = el.getBoundingClientRect();
-              await moverDemo(rect.left + rect.width / 2, rect.top + rect.height / 2, true);
+          try {
+            if (paso.tipo === "abrir") {
+              await vista.navegar(paso.texto ? urlDemoPcAdmin(base, paso.texto) : inicial);
+              await esperar(1000);
+            } else if (paso.tipo === "esperar") await esperar(paso.ms ?? 1000);
+            else if (paso.tipo === "rolar") {
+              const marco = vista.marco.getBoundingClientRect();
+              focoDemo(marco.left + marco.width / 2, marco.top + marco.height / 2, true);
+              await vista.pedir("rolar", paso.selector ? { selector: paso.selector } : { y: Math.round(marco.height * .8) });
+              await esperar(1300);
+            } else if (paso.tipo === "clic" || paso.tipo === "escribir") {
+              const selector = paso.tipo === "clic" ? paso.selector.replace(/^auto:/, "") : paso.selector;
+              await vista.pedir("rolar", { selector });
+              await esperar(350);
               if (!vivo()) return;
-              el.focus();
-              const ventana = doc.defaultView;
-              const prototipo = el.localName === "textarea" ? ventana.HTMLTextAreaElement.prototype : ventana.HTMLInputElement.prototype;
-              const escribir = el.isContentEditable ? valor => { el.textContent = valor; } :
-                valor => Object.getOwnPropertyDescriptor(prototipo, "value").set.call(el, valor);
-              const caracteres = Array.from(paso.texto), salto = Math.max(1, Math.ceil(caracteres.length / 30));
-              escribir("");
-              for (let i = 0; i < caracteres.length && vivo(); i += salto) {
-                escribir(caracteres.slice(0, i + salto).join(""));
-                el.dispatchEvent(new ventana.Event("input", { bubbles: true }));
-                await pausa(45);
-              }
-              el.dispatchEvent(new ventana.Event("change", { bubbles: true }));
-              await pausa(900);
+              const respuesta = await vista.pedir("rect", { selector });
+              const { x, y, ancho, alto } = respuesta.rect ?? respuesta;
+              if (![x, y, ancho, alto].every(Number.isFinite)) throw new Error("paso_demo");
+              if (!vivo()) return;
+              const marco = vista.marco.getBoundingClientRect();
+              await moverDemo(marco.left + x + ancho / 2, marco.top + y + alto / 2, paso.tipo === "clic");
+              if (!vivo()) return;
+              await vista.pedir(paso.tipo, paso.tipo === "clic" ? { selector } : { selector, texto: paso.texto });
+              await esperar(1100);
             }
+          } catch (error) {
+            if (error.message !== "bloqueado") throw error;
+            adm.avisoDemo = t("Passo pulado por segurança");
+            leyendaDemo(tv("Passo pulado por segurança"));
+            await esperar(1800);
           }
         }
       }
@@ -23757,8 +23699,6 @@ self.addEventListener("fetch", evento => {
           vista.zona.append(capaDemo());
           tarjetaDemo(tarjetaInicial);
           await vista.carga;
-          if (!vista.marco.contentDocument && guion.pasos.some(paso => ["clic", "escribir", "rolar"].includes(paso.tipo)))
-            throw new Error("dom_demo");
           try { await pista.cropTo(await CropTarget.fromElement(vista.zona)); }
           catch (_) { throw new Error("captura_region"); }
           const zona = vista.zona.getBoundingClientRect();
@@ -24003,7 +23943,10 @@ self.addEventListener("fetch", evento => {
           const p = await pedirPrevia(iframe, { accion: "mostrar", i: el.i });
           if (!p || !p.rect) continue;
           await moverDemo(marco.left + p.rect.x + p.rect.w / 2, marco.top + p.rect.y + p.rect.h / 2, true);
-          await pedirPrevia(iframe, { accion: "tocar", i: el.i }); await pausa(1700); hechos++;
+          const respuesta = await pedirPrevia(iframe, { accion: "tocar", i: el.i });
+          if (respuesta?.error === "bloqueado") leyendaDemo(tv("Passo pulado por segurança"));
+          else if (respuesta?.ok) hechos++;
+          await pausa(1700);
         }
         return hechos;
       }

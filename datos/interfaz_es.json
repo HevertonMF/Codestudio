@@ -2096,5 +2096,7 @@
  "Voltar ao roteiro": "Volver al guion",
  "Adicionar passo": "Añadir paso",
  "Gravar": "Grabar",
- "Abra a pasta pelo Editor do programa e escolha o projeto em «Projetos do PC».": "Abre la carpeta desde el Editor del programa y elige el proyecto en «Proyectos del PC»."
+ "Abra a pasta pelo Editor do programa e escolha o projeto em «Projetos do PC».": "Abre la carpeta desde el Editor del programa y elige el proyecto en «Proyectos del PC».",
+ "Elemento escolhido: {texto}": "Elemento elegido: {texto}",
+ "Passo pulado por segurança": "Paso omitido por seguridad"
 }
