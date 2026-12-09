@@ -2358,6 +2358,22 @@
     .adm-busca input::-webkit-search-cancel-button { display: none; }
     .adm-auto { margin: 16px 0 0; padding: 16px 0 0; border-top: 1px solid var(--adm-borde); }
     .adm-auto p.muted { margin: 10px 0 0; font-size: 14px; max-width: 62ch; }
+    .adm-guion.ide-fase-dialogo { width: min(860px, calc(100vw - 32px)); max-width: none; }
+    .adm-guion .adm-metadatos { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; overflow-wrap: anywhere; }
+    .adm-guion .adm-metadatos dd { margin: 0; }
+    .adm-guion .adm-pasos { padding-left: 26px; }
+    .adm-guion .adm-pasos li { border-top: 1px solid var(--line); padding: 8px 0; }
+    .adm-guion input, .adm-guion select, .adm-modelos input { min-width: 0; width: 100%; }
+    .adm-zona-demo { position: fixed; inset: 0; z-index: 2147483639; background: var(--surface); }
+    .adm-zona-demo iframe { display: block; width: 100%; height: 100%; border: 0; }
+    .adm-zona-demo > button { position: absolute; top: 8px; right: 8px; color: var(--text); background: var(--surface); }
+    .adm-post + .adm-post { margin-top: 12px; }
+    .adm-post-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 16px 8px; }
+    .adm-post-cabecera h3 { margin: 0; font-size: 15px; }
+    .adm-post-cabecera output { color: #475569; font: 12px var(--mono); }
+    .adm-post-cabecera output.lleno { color: #a92e4d; }
+    #admPostMidiaIg:has(video) { aspect-ratio: 9 / 16; width: min(100%, 32dvh); margin-inline: auto; }
+    @media (prefers-reduced-motion: reduce) { .adm-zona-demo .demo-cursor { transition: none; } }
     #demoCapa { position: fixed; inset: 0; z-index: 2147483640; pointer-events: none; }
     .demo-cursor { position: fixed; left: 0; top: 0; width: 26px; height: 26px; transform: translate(50vw, 60vh); transition: transform .55s cubic-bezier(.4,0,.2,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
     .demo-cursor.clic::after { content: ""; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; animation: demoOnda .45s ease-out forwards; }
@@ -5371,7 +5387,7 @@ json.dumps(_resultado)
           if (actualizado) pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
           const hoy = fechaLocalAdmin();
           for (const entrada of leerPlanAdmin().agenda) {
-            if (entrada?.fecha === hoy && typeof entrada.proyecto === "string")
+            if (entrada?.fecha === hoy && !entrada.publicada && typeof entrada.proyecto === "string")
               seccion.append(textoFaseIde("p", t("Publicação de hoje: {projeto}", { projeto: entrada.proyecto }), "muted"));
           }
           const lista = textoFaseIde("div", "", "inicio-oficina-lista");
@@ -18505,6 +18521,7 @@ self.addEventListener("fetch", evento => {
                 }
                 if (blob) URL.revokeObjectURL(url);
                 if (!vigente()) return;
+                if (window.codestudioNativo && est.ej.pc?.id) seleccionarAdmin("pc:" + est.ej.pc.id);
                 ponerVideoAdmin({ blob: archivo, nombre: trabajo.ruta.split("/").pop(), grabado: false, ruta: trabajo.ruta });
                 dialogo.close();
                 adm.videoDesdeEditor = true;
@@ -22261,6 +22278,12 @@ self.addEventListener("fetch", evento => {
       const adm = { estado: null, configurado: true, proyectos: null, locales: [], elegidas: [], lecturas: new Map(), filtro: "", sel: (() => { try { return JSON.parse(sessionStorage.getItem("adminSel") || "null"); } catch (_) { return null; } })(), ej: null, idioma: "es", enlace: location.origin, generando: false, video: null, grabacion: null, aviso: "" };
       const LIMITE_POST = 3000;
       function seleccionarAdmin(sel) {
+        if (adm.sel !== sel && (pcAdmin(adm.sel) || pcAdmin(sel))) {
+          if (adm.video) URL.revokeObjectURL(adm.video.url);
+          if (adm.videoIg) URL.revokeObjectURL(adm.videoIg.url);
+          if (adm.videoCrudo) URL.revokeObjectURL(adm.videoCrudo.url);
+          adm.video = adm.videoIg = adm.videoCrudo = null;
+        }
         adm.sel = sel;
         try {
           if (sel === null) sessionStorage.removeItem("adminSel");
@@ -22275,9 +22298,12 @@ self.addEventListener("fetch", evento => {
         return adm.estado;
       }
       function borradorAdmin(id) { try { return localStorage.getItem("adminPost:" + id) || ""; } catch (_) { return ""; } }
-      function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); } catch (_) {} }
+      function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); fecharBorradorAdmin(id); } catch (_) {} }
       function borradorIgAdmin(id) { try { return localStorage.getItem("adminPostIg:" + id) || ""; } catch (_) { return ""; } }
-      function guardarBorradorIgAdmin(id, texto) { try { localStorage.setItem("adminPostIg:" + id, texto); } catch (_) {} }
+      function guardarBorradorIgAdmin(id, texto) { try { localStorage.setItem("adminPostIg:" + id, texto); fecharBorradorAdmin(id); } catch (_) {} }
+      function fecharBorradorAdmin(id) {
+        if (pcAdmin(id)) localStorage.setItem("adminPostFecha:" + id, new Date().toISOString());
+      }
       // carpetas del ordenador que el admin quitó de su lista: solo se esconden aquí, no se borra nada
       function carpetasOcultasAdmin() { try { const v = JSON.parse(localStorage.getItem("adminCarpetasOcultas") || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; } catch (_) { return []; } }
       function guardarCarpetasOcultasAdmin(lista) { try { localStorage.setItem("adminCarpetasOcultas", JSON.stringify([...new Set(lista)].slice(0, 200))); } catch (_) {} }
@@ -22327,12 +22353,26 @@ self.addEventListener("fetch", evento => {
         const recientes = PUEDE_DISCO ? await espaciosRecientes() : [];
         if (adm.ayudante === undefined) { adm.ayudante = null; ayudanteListo().then(ok => { if (ok && $("#admin").classList.contains("active")) mostrarAdmin(); }); }
         adm.locales = [...adm.elegidas, ...recientes.filter(r => !adm.elegidas.some(x => x.nombre === r.nombre))];
-        if (espacioLocal && !adm.locales.some(x => x.nombre === espacioLocal.e.titulo))
+        if (espacioLocal && !(window.codestudioNativo && espacioLocal.e.pc) && !adm.locales.some(x => x.nombre === espacioLocal.e.titulo))
           adm.locales.unshift({ clave: "abierta", nombre: espacioLocal.e.titulo, lectura: { archivos: espacioLocal.e.archivos, fechas: new Map(), omitidos: espacioLocal.omitidos || {}, ignoradas: [] } });
         const ocultas = carpetasOcultasAdmin();   // las que quitaste de esta lista (siguen en el disco y en el Editor)
         adm.locales = adm.locales.filter(x => !ocultas.includes(x.nombre));
         if (aplazarRedibujoAdmin(caja)) return;
-        const camposPlan = ["#admTareaForm input", "#admFechaForm input"];
+        if (window.codestudioNativo) {
+          await accesoNativoIde;
+          if (!adm.cargandoPc && (!adm.proyectosPc || Date.now() - adm.proyectosPcActualizado > 15000)) {
+            adm.cargandoPc = solicitarPuenteIde("/escritorio", { espera: 60000 })
+              .then(({ proyectos }) => { adm.proyectosPc = comoLista(proyectos).filter(p => p.existe); })
+              .catch(() => { adm.proyectosPc ||= []; })
+              .finally(() => { adm.cargandoPc = null; adm.proyectosPcActualizado = Date.now(); });
+          }
+          await adm.cargandoPc;
+          const abierto = espacioLocal?.e?.pc;
+          if (abierto && !adm.proyectosPc.some(p => p.id === abierto.id))
+            adm.proyectosPc.push({ id: abierto.id, nombre: abierto.nombre || espacioLocal.e.titulo });
+        }
+        if (aplazarRedibujoAdmin(caja)) return;
+        const camposPlan = ["#admTareaForm input", "#admFechaForm [name=fecha]", "#admFechaForm [name=hora]"];
         const borradoresPlan = camposPlan.map(selector => {
           const campo = $(selector);
           return campo && campo.value !== campo.defaultValue ? campo.value : undefined;
@@ -22343,6 +22383,7 @@ self.addEventListener("fetch", evento => {
           if (campo && borradoresPlan[indice] !== undefined) campo.value = borradoresPlan[indice];
         });
         conectarAdmin(); pintarPreviaAdmin();
+        void cargarResumenVisibleAdmin();
         if (adm.videoDesdeEditor) {
           adm.videoDesdeEditor = false;
           caja.querySelector('.adm-navegacion [data-paso="2"]')?.click();
@@ -22394,9 +22435,9 @@ self.addEventListener("fetch", evento => {
       let mesAdmin = fechaLocalAdmin().slice(0, 7);
 
       function resumenPlanAdmin() {
-        const proyectos = (adm.proyectos || []).length + adm.locales.length + (adm.raiz?.proyectos.length || 0);
+        const proyectos = (adm.proyectos || []).length + comoLista(adm.proyectosPc).length + adm.locales.length + (adm.raiz?.proyectos.length || 0);
         const pendientes = planAdmin.tareas.filter(tarea => !tarea.hecha).length;
-        const programadas = planAdmin.agenda.filter(entrada => entrada.fecha >= fechaLocalAdmin()).length;
+        const programadas = planAdmin.agenda.filter(entrada => !entrada.publicada && entrada.fecha >= fechaLocalAdmin()).length;
         return [["0", proyectos, "Projetos"], ["tareas", pendientes, "Tarefas pendentes"], ["calendario", programadas, "Publicações planejadas"]]
           .map(([paso, total, etiqueta]) => `<button class="adm-indicador" data-paso="${paso}" type="button"><strong>${total}</strong><span>${t(etiqueta)}</span></button>`).join("");
       }
@@ -22416,7 +22457,7 @@ self.addEventListener("fetch", evento => {
         const [ano, mes] = mesAdmin.split("-").map(Number);
         const primero = new Date(ano, mes - 1, 1), dias = new Date(ano, mes, 0).getDate();
         const entradas = planAdmin.agenda.filter(entrada => entrada.fecha.startsWith(mesAdmin + "-"))
-          .sort((a, b) => a.fecha.localeCompare(b.fecha));
+          .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora || "").localeCompare(b.hora || ""));
         const semana = new Intl.DateTimeFormat(idioma, { weekday: "short" });
         const columnas = Array.from({ length: 7 }, (_, dia) => `<span class="adm-dia-semana">${semana.format(new Date(2024, 0, dia + 1))}</span>`).join("");
         const hoy = fechaLocalAdmin(), elegido = itemAdmin();
@@ -22427,14 +22468,17 @@ self.addEventListener("fetch", evento => {
           return `<time datetime="${fecha}" class="${hayEntrada ? "programado" : ""}"${fecha === hoy ? ' aria-current="date"' : ""}>${dia}</time>`;
         }).join("");
         const formato = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" });
-        const lista = entradas.map(entrada => `<li><span><time datetime="${escaparHtml(entrada.fecha)}">${formato.format(new Date(entrada.fecha + "T12:00:00"))}</time> · ${escaparHtml(entrada.proyecto)}</span>
+        const lista = entradas.filter(entrada => !pcAdmin(entrada.clave)).map(entrada => `<li><span><time datetime="${escaparHtml(entrada.fecha)}">${formato.format(new Date(entrada.fecha + "T12:00:00"))}</time> · ${escaparHtml(entrada.proyecto)}</span>
           <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(entrada.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: entrada.proyecto }))}">×</button></li>`).join("");
         return `<label class="campo">${t("Mês")}<input id="admMes" type="month" value="${mesAdmin}" min="2000-01" max="2099-12"></label>
           <div class="adm-calendario">${columnas}${"<span></span>".repeat((primero.getDay() + 6) % 7)}${cuadricula}</div>
-          ${lista ? `<ul class="adm-registros">${lista}</ul>` : `<p class="muted adm-vacio">${t("Nenhuma publicação planejada neste mês.")}</p>`}
+          ${lista ? `<ul class="adm-registros">${lista}</ul>` : entradas.length ? "" : `<p class="muted adm-vacio">${t("Nenhuma publicação planejada neste mês.")}</p>`}
+          ${window.codestudioNativo ? htmlAgendaPcAdmin(entradas) : ""}
           <form id="admFechaForm" class="adm-forma-rapida">
             <label class="campo">${t("Data da publicação")}<input type="date" name="fecha" value="${escaparHtml(fechaElegida)}" required min="2000-01-01" max="2099-12-31"${elegido ? "" : " disabled"}></label>
-            <button type="submit" class="btn"${elegido ? "" : " disabled"}>${t("Planejar publicação")}</button>
+            ${pcAdmin() ? `<label class="campo">${t("Horário")}<input type="time" name="hora" required value="${escaparHtml(entradas.find(e => e.clave === adm.sel)?.hora || "")}"></label>
+              <label class="campo">${t("Rede")}<select name="red"><option>LinkedIn</option><option>Instagram</option></select></label>` : ""}
+            <button type="submit" class="btn"${elegido ? "" : " disabled"}>${pcAdmin() ? t("Agendar") : t("Planejar publicação")}</button>
           </form>${elegido ? `<p class="muted adm-vacio">${escaparHtml(elegido.titulo)}</p>` : `<p class="muted adm-vacio">${t("Escolha um projeto na lista.")}</p>`}`;
       }
 
@@ -22459,7 +22503,7 @@ self.addEventListener("fetch", evento => {
         };
         const dibujarTareas = () => dibujar("#admTareas", htmlTareasAdmin, "#admTareaForm input");
         const dibujarCalendario = () => dibujar("#admCalendario", htmlCalendarioAdmin, "#admMes");
-        panel.addEventListener("submit", ev => {
+        panel.addEventListener("submit", async ev => {
           const formulario = ev.target;
           if (formulario.id === "admTareaForm") {
             ev.preventDefault();
@@ -22471,8 +22515,22 @@ self.addEventListener("fetch", evento => {
             ev.preventDefault();
             const fecha = formulario.elements.fecha.value, elegido = itemAdmin();
             if (!elegido || !/^20\d\d-\d\d-\d\d$/.test(fecha)) return;
-            const entrada = { id: crypto.randomUUID(), clave: String(adm.sel), proyecto: elegido.titulo, fecha };
-            cambiar({ agenda: [...planAdmin.agenda.filter(anterior => anterior.clave !== entrada.clave), entrada] }, () => {
+            const clave = String(adm.sel);
+            if (window.codestudioNativo && elegido.tipo === "local") {
+              estado.textContent = t("Abra a pasta pelo Editor do programa e escolha o projeto em «Projetos do PC».");
+              return;
+            }
+            const entrada = { id: crypto.randomUUID(), clave, proyecto: elegido.titulo, fecha };
+            if (pcAdmin(clave)) {
+              entrada.hora = formulario.elements.hora.value;
+              entrada.red = formulario.elements.red.value;
+              entrada.publicada = false;
+              try { if (!await exigirFinalizadoAdmin(elegido)) return; }
+              catch (error) { estado.textContent = mensajePublicacionPcAdmin(error); return; }
+              if (adm.sel !== clave || !formulario.isConnected) return;
+            }
+            cambiar({ agenda: [...planAdmin.agenda.filter(anterior => anterior.clave !== clave ||
+              (entrada.red && (anterior.red !== entrada.red || anterior.fecha !== entrada.fecha || anterior.hora !== entrada.hora || anterior.publicada))), entrada] }, () => {
               mesAdmin = fecha.slice(0, 7);
               dibujarCalendario();
             });
@@ -22491,6 +22549,8 @@ self.addEventListener("fetch", evento => {
         panel.addEventListener("click", ev => {
           const boton = ev.target.closest("button");
           if (boton?.dataset.quitarTarea) cambiar({ tareas: planAdmin.tareas.filter(tarea => tarea.id !== boton.dataset.quitarTarea) }, dibujarTareas);
+          if (boton?.dataset.marcarPublicada) cambiar({ agenda: planAdmin.agenda.map(entrada =>
+            entrada.id === boton.dataset.marcarPublicada ? { ...entrada, publicada: !entrada.publicada } : entrada) }, dibujarCalendario);
           if (boton?.dataset.quitarFecha) cambiar({ agenda: planAdmin.agenda.filter(entrada => entrada.id !== boton.dataset.quitarFecha) }, dibujarCalendario);
         });
       }
@@ -22503,11 +22563,13 @@ self.addEventListener("fetch", evento => {
         // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
         const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
         const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">×</button>` : ""}</p>${html}</div>` : "";
-        const opciones = grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.length ? deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join("") : adm.raiz ? `<p class="muted adm-lista-vacia">${t("Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».")}</p>` : "", "raiz")
+        const delPc = comoLista(adm.proyectosPc).filter(p => pasa(p.nombre) || adm.sel === "pc:" + p.id);
+        const opciones = grupo(t("Projetos do PC"), delPc.map(p => item("pc:" + p.id, p.nombre)).join(""))
+          + grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.length ? deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join("") : adm.raiz ? `<p class="muted adm-lista-vacia">${t("Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».")}</p>` : "", "raiz")
           + grupo(t("Pastas do computador (Editor)"), locales.map(x => `<div class="adm-item-fila">${item("l:" + x.clave, x.nombre)}<button type="button" class="adm-quitar" data-ocultar="${escaparHtml(x.nombre)}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar {nome} da lista", { nome: x.nombre }))}">×</button></div>`).join(""), locales.length ? "locales" : "")
           + (carpetasOcultasAdmin().length ? `<p class="adm-ocultas"><button type="button" class="btn ghost small" data-mostrar-ocultas>${t("Mostrar as pastas tiradas ({n})", { n: carpetasOcultasAdmin().length })}</button></p>` : "")
           + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
-        return deRaiz.length || locales.length || cuentaLista.length || adm.raiz ? opciones :
+        return delPc.length || deRaiz.length || locales.length || cuentaLista.length || adm.raiz ? opciones :
           `<p class="muted adm-lista-vacia">${adm.filtro ? t("Nenhum projeto com esse nome") : t("Nenhum projeto salvo")}</p>`;
       }
 
@@ -22549,7 +22611,8 @@ self.addEventListener("fetch", evento => {
                 <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">×</button>` : t("Escolha um projeto na lista.")}</p>
                 <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${htmlListaProyectosAdmin()}</div>
                 <div class="adm-auto">
-                  <p id="admAutoAyuda" class="muted">${t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
+                  <div id="admProyectoPc"></div>
+                  <p id="admAutoAyuda" class="muted">${pcAdmin() ? t("Confira o roteiro antes de gravar apenas o resultado do projeto.") : t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>
                   <p class="adm-estado" role="status" id="admAutoEstado">${adm.estadoAuto ? escaparHtml(adm.estadoAuto) : ""}</p>
                 </div>
               </section>
@@ -22560,6 +22623,7 @@ self.addEventListener("fetch", evento => {
                   ${window.codestudioNativo ? `<button class="btn ghost" type="button" id="admSugerirSemana"${adm.sel && !adm.peticionSemana && !adm.generando ? "" : " disabled"}>${t("Sugerir post da semana")}</button>` : ""}
                   <label class="adm-idioma">${t("Idioma")} <select id="admIdioma"><option value="es"${adm.idioma === "es" ? " selected" : ""}>Español</option><option value="pt"${adm.idioma === "pt" ? " selected" : ""}>Português</option></select></label>
                 </div>
+                ${pcAdmin() ? htmlModelosAdmin() : ""}
                 <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Texto do post")}<span class="adm-contador" id="admContador"></span></span>
                   <textarea id="admTexto" rows="12" maxlength="${LIMITE_POST}" placeholder="${escaparHtml(t("Escreva aqui ou peça para a IA escrever a partir do código do projeto."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorAdmin(adm.sel) : "")}</textarea></label>
                 ${window.codestudioNativo ? `<p class="adm-estado" role="status" id="admSemanaEstado">${adm.resultadoSemana?.sel === adm.sel ? escaparHtml(adm.resultadoSemana.texto) : ""}</p>` : ""}
@@ -22568,10 +22632,16 @@ self.addEventListener("fetch", evento => {
             <section class="adm-previa" aria-label="${escaparHtml(t("Prévia do post"))}">
               <h2 class="adm-previa-titulo">${t("Prévia do post")}</h2>
               <article class="adm-post">
-                <div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
+                ${pcAdmin() ? '<header class="adm-post-cabecera"><h3>LinkedIn</h3><output id="admLimiteLinkedIn"></output></header>' : ""}<div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
                 <div class="adm-post-texto" id="admPostTexto"></div>
                 <div class="adm-post-midia" id="admPostMidia"></div>
               </article>
+              ${pcAdmin() ? `<article class="adm-post"><header class="adm-post-cabecera"><h3>Instagram</h3><output id="admLimiteInstagram"></output></header>
+                <div class="adm-post-texto" id="admPostTextoIg"></div><div class="adm-post-midia" id="admPostMidiaIg"></div>
+              </article><div class="adm-fila">
+                <button class="btn ghost" type="button" id="admRegrabar">${t("Regravar só a demonstração")}</button>
+                <button class="btn ghost" type="button" id="admReescribir">${t("Reescrever só o texto")}</button>
+              </div>` : ""}
             </section>
               <section class="adm-paso adm-video">
                 <h2 id="admPaso2" tabindex="-1">${t(pasos[2])}</h2>
@@ -22670,7 +22740,7 @@ self.addEventListener("fetch", evento => {
         const hoy = fechaLocalAdmin(), clave = "adminPublicacionAvisada:" + hoy;
         try {
           if (localStorage.getItem(clave)) return;
-          const titulos = leerPlanAdmin().agenda.filter(entrada => entrada?.fecha === hoy && typeof entrada.proyecto === "string")
+          const titulos = leerPlanAdmin().agenda.filter(entrada => entrada?.fecha === hoy && !entrada.publicada && typeof entrada.proyecto === "string")
             .map(entrada => entrada.proyecto);
           if (!titulos.length) return;
           const permiso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
@@ -22687,9 +22757,11 @@ self.addEventListener("fetch", evento => {
 
       function pintarPreviaAdmin() {
         const caja = $("#admPostTexto"); if (!caja) return;
+        pintarPreviaIgAdmin();
         let texto = textoAdmin().trim();
         const enlace = ($("#admEnlace") || {}).value || adm.enlace;
         if (texto && enlace && !texto.includes(enlace)) texto += "\n\n" + enlace;
+        pintarLimitePostAdmin("#admLimiteLinkedIn", texto.length, LIMITE_POST);
         // como en el feed: se ven unas 3 líneas y el resto queda detrás de «ver más»
         let recorte = texto.split("\n").slice(0, 3).join("\n"); if (recorte.length > 210) recorte = recorte.slice(0, 210).replace(/\s+\S*$/, "");
         const corto = recorte.length < texto.length && !caja.dataset.abierto;
@@ -22697,7 +22769,7 @@ self.addEventListener("fetch", evento => {
           .replace(/(https:\/\/[^\s<]+)/g, '<span class="adm-post-enlace">$1</span>').replace(/(^|\s)(#[\p{L}\d_]+)/gu, '$1<span class="adm-post-enlace">$2</span>');
         caja.innerHTML = texto ? html + (corto ? `… <button type="button" class="adm-post-mas" id="admMas">${t("ver mais")}</button>` : "") : `<span class="adm-post-vacio">${t("O texto do post aparece aqui.")}</span>`;
         const mas = $("#admMas"); if (mas) mas.onclick = () => { caja.dataset.abierto = "1"; pintarPreviaAdmin(); };
-        const contador = $("#admContador"); if (contador) { const n = textoAdmin().length; contador.textContent = `${n}/${LIMITE_POST}`; contador.classList.toggle("lleno", n > LIMITE_POST - 200); }
+        const contador = $("#admContador"); if (contador) { const n = pcAdmin() ? texto.length : textoAdmin().length; contador.textContent = `${n}/${LIMITE_POST}`; contador.classList.toggle("lleno", n > LIMITE_POST - 200); }
         const midia = $("#admPostMidia");
         if (midia && midia.dataset.url !== (adm.video ? adm.video.url : "")) {
           midia.dataset.url = adm.video ? adm.video.url : "";
@@ -22707,6 +22779,10 @@ self.addEventListener("fetch", evento => {
 
       // un proyecto de la cuenta (id numérico) o una carpeta del ordenador abierta en el Editor ("l:clave")
       function itemAdmin(sel = adm.sel) {
+        if (pcAdmin(sel)) {
+          const p = comoLista(adm.proyectosPc).find(p => "pc:" + p.id === sel);
+          return p ? { tipo: "pc", proyecto: p.id, titulo: p.nombre } : null;
+        }
         if (typeof sel === "number") { const x = (adm.proyectos || []).find(p => p.id === sel); return x ? { ...x, tipo: "cuenta" } : null; }
         if (typeof sel === "string" && sel.startsWith("r:") && adm.raiz) {
           const r = adm.raiz.proyectos.find(p => "r:" + p.ruta === sel);
@@ -22861,6 +22937,17 @@ self.addEventListener("fetch", evento => {
         else generarTextoAdmin();
       }
       async function pedirTextoAdmin(id, red = "linkedin") {   // devuelve el texto escrito por la IA a partir del código del proyecto
+        if (pcAdmin(id)) {
+          const x = itemAdmin(id);
+          const { titulo, descripcion, tecnologias, entrada } = await resumenProyectoAdmin(x);
+          const resumen = [descripcion, tecnologias?.length ? "Tecnologías: " + tecnologias : "",
+            entrada ? "Entrada: " + entrada : "", adm.modelo?.texto].filter(Boolean).join("\n").slice(0, 1500);
+          const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({
+            red, titulo, descripcion, tecnologias, entrada, resumen, idioma: adm.idioma, enlace: adm.enlace,
+            archivos: [{ ruta: entrada || "proyecto", contenido: resumen || titulo }]
+          }) });
+          return d.texto;
+        }
         const e = await proyectoAdmin(id);
         // la IA solo lee una muestra (unos 9.000 caracteres): primero el README y el archivo principal, después el código; nada de dependencias ni datos
         const peso = a => /(^|\/)readme(\.[a-z]+)?$/i.test(a.ruta) ? 0 : /(^|\/)(index\.html?|app\.py|main\.py|manifest\.json)$/i.test(a.ruta) ? 1
@@ -22882,13 +22969,14 @@ self.addEventListener("fetch", evento => {
       async function generarTextoAdmin() {
         adm.generando = true; await mostrarAdmin();
         let error = "";
-        try { guardarBorradorAdmin(adm.sel, await pedirTextoAdmin(adm.sel)); }
+        const sel = adm.sel;
+        try { guardarBorradorAdmin(sel, await pedirTextoAdmin(sel)); }
         catch (e) {
           if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
-          else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : e.error === "grande" ? t("O projeto é grande demais para a IA ler de uma vez. Tente de novo; se continuar, me avise.") : errorApi(e);
+          else error = pcAdmin(sel) && e.estado ? mensajePublicacionPcAdmin(e) : e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : e.error === "grande" ? t("O projeto é grande demais para a IA ler de uma vez. Tente de novo; se continuar, me avise.") : errorApi(e);
         }
         adm.generando = false; await mostrarAdmin();
-        const estado = $("#admTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
+        const estado = adm.sel === sel && $("#admTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
       }
 
       // Grabación de la pantalla con la mejor calidad que deje el navegador (MP4 H.264 si se puede; si no, WebM)
@@ -22960,10 +23048,11 @@ self.addEventListener("fetch", evento => {
         if (!adm.sel || adm.generandoIg) return;
         adm.generandoIg = true; await mostrarAdmin();
         let error = "";
-        try { guardarBorradorIgAdmin(adm.sel, await pedirTextoAdmin(adm.sel, "instagram")); }
-        catch (e) { if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); } else error = e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e); }
+        const sel = adm.sel;
+        try { guardarBorradorIgAdmin(sel, await pedirTextoAdmin(sel, "instagram")); }
+        catch (e) { if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); } else error = pcAdmin(sel) && e.estado ? mensajePublicacionPcAdmin(e) : e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e); }
         adm.generandoIg = false; await mostrarAdmin();
-        const estado = $("#admIgTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
+        const estado = adm.sel === sel && $("#admIgTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
       }
       // pone el vídeo grabado (horizontal) en un lienzo vertical de 1080×1920 con el nombre del proyecto arriba y «Enlace en la bio» abajo, y lo graba en tiempo real
       async function convertirVerticalAdmin(descargar) {
@@ -23044,6 +23133,7 @@ self.addEventListener("fetch", evento => {
       }
       async function publicarInstagramAdmin() {
         const estado = $("#admPublicarIgEstado"), texto = ($("#admTextoIg").value || "").trim();
+        if (pcAdmin() && texto.length > 2200) { estado.textContent = t("Reduza o texto para caber no limite da rede."); return; }
         if (!texto) { estado.textContent = t("Escreva a legenda primeiro."); $("#admTextoIg").focus(); return; }
         try { await navigator.clipboard.writeText(texto); } catch (_) {}
         window.open("https://www.instagram.com/", "_blank", "noopener");
@@ -23056,6 +23146,7 @@ self.addEventListener("fetch", evento => {
         let texto = textoAdmin().trim(); const enlace = ($("#admEnlace").value || "").trim();
         if (!texto) { estado.textContent = t("Escreva o texto do post primeiro."); $("#admTexto").focus(); return; }
         if (enlace && !texto.includes(enlace)) texto += "\n\n" + enlace;
+        if (pcAdmin() && texto.length > LIMITE_POST) { estado.textContent = t("Reduza o texto para caber no limite da rede."); return; }
         try { await navigator.clipboard.writeText(texto); } catch (_) {}
         window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(texto), "_blank", "noopener");
         estado.textContent = adm.video
@@ -23199,9 +23290,9 @@ self.addEventListener("fetch", evento => {
             guardarCarpetasOcultasAdmin([...carpetasOcultasAdmin(), nombre]); adm.estadoAuto = ""; mostrarAdmin(); return;
           }
           if (ev.target.closest("[data-mostrar-ocultas]")) { guardarCarpetasOcultasAdmin([]); mostrarAdmin(); return; }
-          const b = ev.target.closest("[data-valor]"); if (!b) return; elegirProyectoAdmin(b.dataset.valor);
+          const b = ev.target.closest("[data-valor]"); if (!b || adm.automatico || adm.convirtiendo || adm.grabacion) return; elegirProyectoAdmin(b.dataset.valor);
         };
-        if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { seleccionarAdmin(null); mostrarAdmin(); };
+        if ($("#admQuitarSel")) $("#admQuitarSel").onclick = () => { if (adm.automatico || adm.convirtiendo || adm.grabacion) return; seleccionarAdmin(null); mostrarAdmin(); };
         const elegirProyectoAdmin = v => { seleccionarAdmin(/^\d+$/.test(v) ? Number(v) : v || null); adm.estadoAuto = ""; if (adm.filtro) { adm.filtro = ""; adm.listaScroll = 0; }
           const c = $("#admPostTexto"); if (c) delete c.dataset.abierto; mostrarAdmin(); };
         $("#admElegirCarpeta").onclick = elegirCarpetaAdmin;
@@ -23222,14 +23313,22 @@ self.addEventListener("fetch", evento => {
         };
         $("#admIdioma").onchange = ev => { adm.idioma = ev.target.value; };
         $("#admEscribir").onclick = escribirConIaAdmin;
-        $("#admAuto").onclick = prepararTodoAdmin;
+        $("#admAuto").onclick = () => {
+          if (pcAdmin()) return abrirGuionAdmin("todo");
+          if (window.codestudioNativo && itemAdmin()?.tipo === "local") {
+            $("#admAutoEstado").textContent = t("Abra a pasta pelo Editor do programa e escolha o projeto em «Projetos do PC».");
+            return;
+          }
+          return prepararTodoAdmin();
+        };
+        if (pcAdmin()) conectarPublicacionPcAdmin();
         if ($("#admSugerirSemana")) $("#admSugerirSemana").onclick = sugerirSemanaAdmin;
         const area = $("#admTexto");
-        area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); };
+        area.oninput = () => { if (adm.sel) guardarBorradorAdmin(adm.sel, area.value); pintarPreviaAdmin(); pintarBorradoresPcAdmin(); };
         $("#admEnlace").oninput = ev => { adm.enlace = ev.target.value.trim(); pintarPreviaAdmin(); };
         $("#admPublicar").onclick = publicarAdmin;
         const areaIg = $("#admTextoIg"), contarIg = () => { const c = $("#admContadorIg"); if (c) { c.textContent = `${areaIg.value.length}/2200`; c.classList.toggle("lleno", areaIg.value.length > 2000); } };
-        contarIg(); areaIg.oninput = () => { if (adm.sel) guardarBorradorIgAdmin(adm.sel, areaIg.value); contarIg(); };
+        contarIg(); areaIg.oninput = () => { if (adm.sel) guardarBorradorIgAdmin(adm.sel, areaIg.value); contarIg(); pintarPreviaIgAdmin(); pintarBorradoresPcAdmin(); };
         $("#admEscribirIg").onclick = () => { if (areaIg.value.trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarLeyendaIg); else generarLeyendaIg(); };
         $("#admVertical").onclick = () => convertirVerticalAdmin(true);
         if ($("#admBajarIg")) $("#admBajarIg").onclick = ev => { ev.preventDefault(); descargarBlob(adm.videoIg.nombre, adm.videoIg.blob); };
@@ -23240,6 +23339,614 @@ self.addEventListener("fetch", evento => {
         if (archivo) archivo.onchange = () => { const f = archivo.files[0]; if (!f) return; ponerVideoAdmin({ blob: f, nombre: f.name, grabado: false }); mostrarAdmin(); };
         const bajar = $("#admBajar"); if (bajar) bajar.onclick = ev => { ev.preventDefault(); descargarBlob(adm.video.nombre, adm.video.blob); };
       }
+      function pcAdmin(sel = adm.sel) {
+        return !!window.codestudioNativo && typeof sel === "string" && sel.startsWith("pc:");
+      }
+
+      function mensajePublicacionPcAdmin(error) {
+        if (error.estado === 404) return t("Atualize o programa");
+        const mensajes = {
+          sin_servidor: "Este projeto não tem uma página que possa ser aberta na demonstração.",
+          captura_region: "O programa não conseguiu recortar a gravação para a prévia.",
+          paso_demo: "Um passo do roteiro não pôde ser executado.",
+          ruta_demo: "Informe um caminho dentro da página do projeto.",
+          dom_demo: "O programa não conseguiu acessar os elementos da prévia."
+        };
+        return mensajes[error.message] ? t(mensajes[error.message]) : mensajePuenteIde(error);
+      }
+
+      function resumenProyectoAdmin(x) {
+        return solicitarPuenteIde("/proyecto/resumen?" + new URLSearchParams({ proyecto: x.proyecto }));
+      }
+
+      function guardarPublicacionPcAdmin(x, campos) {
+        return solicitarPuenteIde("/proyecto/publicacion", { datos: { proyecto: x.proyecto, ...campos } });
+      }
+
+      async function cargarResumenVisibleAdmin() {
+        const caja = $("#admProyectoPc"), x = itemAdmin();
+        if (!caja || !x || x.tipo !== "pc") return;
+        try {
+          const resumen = await resumenProyectoAdmin(x);
+          if (!caja.isConnected) return;
+          const casilla = document.createElement("input"), etiqueta = document.createElement("label");
+          casilla.type = "checkbox"; casilla.checked = resumen.finalizado;
+          etiqueta.append(casilla, " ", t("Projeto finalizado"));
+          const estado = textoFaseIde("p", "", "adm-estado");
+          estado.setAttribute("role", "status");
+          casilla.onchange = async () => {
+            casilla.disabled = true;
+            try { await guardarPublicacionPcAdmin(x, { finalizado: casilla.checked }); estado.textContent = ""; }
+            catch (error) { casilla.checked = !casilla.checked; estado.textContent = mensajePublicacionPcAdmin(error); }
+            finally { casilla.disabled = false; }
+          };
+          caja.replaceChildren(etiqueta, botonFaseIde(t("Roteiro da gravação"), () => abrirGuionAdmin("editar")), estado);
+        } catch (error) {
+          if (caja.isConnected) caja.textContent = mensajePublicacionPcAdmin(error);
+        }
+      }
+
+      async function exigirFinalizadoAdmin(x, resumen) {
+        if ((resumen || await resumenProyectoAdmin(x)).finalizado) return true;
+        confirm(t("Projeto finalizado"), t("Finalize o projeto antes de preparar ou agendar a publicação. Marcar como finalizado agora?"), async () => {
+          try {
+            await guardarPublicacionPcAdmin(x, { finalizado: true });
+            await cargarResumenVisibleAdmin();
+          } catch (error) {
+            $("#admAutoEstado").textContent = mensajePublicacionPcAdmin(error);
+          }
+        });
+        return false;
+      }
+
+      async function iniciarDemoPcAdmin(x) {
+        const proyecto = x.proyecto;
+        const iniciar = () => solicitarPuenteIde("/demo/iniciar", { datos: { proyecto }, espera: 60000 });
+        try { return await iniciar(); }
+        catch (error) {
+          if (error.estado !== 409 || error.message !== "no_confiable") throw error;
+          const { tareas, huella } = await consultarTareasPuenteIde(proyecto);
+          if (!huella) throw error;
+          const cuerpos = await leerCuerposTareasIde(proyecto);
+          const comandos = comoLista(tareas).map(({ comando }) => comando).join("\n");
+          const aceptado = await new Promise(resolver => {
+            confirm(t("Confiar neste projeto?"), {
+              aviso: t("O projeto define os comandos abaixo. Eles rodam no seu PC."),
+              lista: [comandos, t("Arquivos cobertos pela confiança"), ...cuerpos].filter(Boolean).join("\n\n")
+            }, () => resolver(true));
+            $("#confirmDialog").addEventListener("close", () => resolver(false), { once: true });
+          });
+          if (!aceptado) return null;
+          await solicitarPuenteIde("/tareas/confiar", { datos: { proyecto, huella } });
+          return iniciar();
+        }
+      }
+
+      const TIPOS_GUION_ADMIN = {
+        abrir: "Abrir página", clic: "Clicar em um elemento", escribir: "Escrever texto",
+        rolar: "Rolar a página", esperar: "Esperar"
+      };
+
+      function urlDemoPcAdmin(base, ruta) {
+        const inicio = new URL(base);
+        if (inicio.protocol !== "http:" || inicio.hostname !== "127.0.0.1" || inicio.username || inicio.password)
+          throw new Error("ruta_demo");
+        if (!ruta) return inicio.href;
+        if (!/^\/(?![\/\\])[^\s]*$/.test(ruta) || new URL(ruta, inicio).origin !== inicio.origin)
+          throw new Error("ruta_demo");
+        return new URL(ruta, inicio).href;
+      }
+
+      function zonaDemoPcAdmin(url) {
+        const zona = document.createElement("div"), marco = document.createElement("iframe");
+        zona.className = "adm-zona-demo";
+        marco.title = t("Prévia do projeto");
+        marco.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+        marco.referrerPolicy = "no-referrer";
+        zona.append(marco);
+        document.body.append(zona);
+        let cancelarCarga;
+        const navegar = destino => new Promise((resolver, rechazar) => {
+          cancelarCarga?.();
+          const cerrar = () => { clearTimeout(reloj); marco.removeEventListener("load", listo); cancelarCarga = null; };
+          const listo = () => { cerrar(); resolver(); };
+          const fallar = () => { cerrar(); rechazar(new Error("timeout")); };
+          const reloj = setTimeout(fallar, 15000);
+          cancelarCarga = fallar;
+          marco.addEventListener("load", listo, { once: true });
+          marco.src = destino;
+        });
+        const carga = navegar(url);
+        return { zona, marco, carga, navegar, cerrar: () => { cancelarCarga?.(); zona.remove(); } };
+      }
+
+      function elementoGuionAdmin(doc, selector) {
+        if (selector.startsWith("texto:")) {
+          const coincidencias = [...doc.querySelectorAll("button, a[href], [role=button], input[type=button]")]
+            .filter(el => textoControlDemoAdmin(el) === selector.slice(6));
+          return coincidencias.length === 1 ? coincidencias[0] : null;
+        }
+        try { return doc.querySelector(selector); } catch (_) { return null; }
+      }
+
+      function textoControlDemoAdmin(el) {
+        return (el.getAttribute("aria-label") || el.value || el.textContent).trim().replace(/\s+/g, " ");
+      }
+
+      function selectorGuionAdmin(el) {
+        const doc = el.ownerDocument;
+        const unico = selector => selector.length <= 500 && doc.querySelectorAll(selector).length === 1;
+        if (el.id && unico("#" + CSS.escape(el.id))) return "#" + CSS.escape(el.id);
+        for (const { name, value } of el.attributes) {
+          if (!name.startsWith("data-") || !value) continue;
+          const selector = "[" + CSS.escape(name) + "=" + CSS.escape(value) + "]";
+          if (unico(selector)) return selector;
+        }
+        const texto = textoControlDemoAdmin(el);
+        if (texto && texto.length <= 494 && elementoGuionAdmin(doc, "texto:" + texto) === el) return "texto:" + texto;
+        for (const atributo of ["name", "aria-label", "href"]) {
+          const valor = el.getAttribute(atributo);
+          const selector = valor && el.localName + "[" + atributo + "=" + CSS.escape(valor) + "]";
+          if (selector && unico(selector)) return selector;
+        }
+        return "";
+      }
+
+      function clicPermitidoGuionAdmin(el, origen, automatico) {
+        if (!el || el.matches(":disabled") || !el.getClientRects().length ||
+            el.checkVisibility?.({ checkOpacity: true }) === false ||
+            el.ownerDocument.defaultView.getComputedStyle(el).visibility !== "visible") return false;
+        const enlace = el.closest("a[href], area[href]");
+        if (enlace && (enlace.origin !== origen || enlace.hasAttribute("download") ||
+            (enlace.target && enlace.target.toLowerCase() !== "_self"))) return false;
+        if (!automatico) return true;
+        if (el.form && (el.type === "submit" || el.type === "image" || el.type === "reset")) return false;
+        return !el.closest("form") && !el.closest("[hidden], [inert]");
+      }
+
+      function pasosAutomaticosAdmin(doc, origen) {
+        const pasos = [{ tipo: "abrir" }, { tipo: "rolar" }];
+        if (!doc) return pasos;
+        let clics = 0;
+        for (const el of doc.querySelectorAll("button, a[href], [role=button], input[type=button]")) {
+          if (!clicPermitidoGuionAdmin(el, origen, true)) continue;
+          const selector = selectorGuionAdmin(el);
+          if (!selector || selector.length > 495) continue;
+          pasos.push({ tipo: "clic", selector: "auto:" + selector });
+          if (++clics === 3) break;
+          if (el.matches("a[href]") && !el.getAttribute("href").startsWith("#"))
+            pasos.push({ tipo: "abrir", texto: doc.location.pathname + doc.location.search + doc.location.hash });
+        }
+        return pasos;
+      }
+
+      async function elegirElementoGuionAdmin(demo, ruta, tipo) {
+        const vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, ruta));
+        const cerrar = botonFaseIde(t("Voltar ao roteiro"), () => terminar?.(null));
+        vista.zona.append(cerrar);
+        let terminar, doc;
+        const elegir = evento => {
+          evento.preventDefault(); evento.stopImmediatePropagation();
+          const candidato = tipo === "escribir" ? "input, textarea, [contenteditable=true]" : "button, a[href], [role=button], input";
+          const el = evento.target.closest(candidato) || evento.target;
+          terminar(selectorGuionAdmin(el));
+        };
+        const escapar = evento => { if (evento.key === "Escape") terminar(null); };
+        try {
+          await vista.carga;
+          doc = vista.marco.contentDocument;
+          if (!doc) throw new Error("dom_demo");
+          return await new Promise(resolver => {
+            terminar = resolver;
+            doc.addEventListener("click", elegir, { capture: true, once: true });
+            doc.addEventListener("keydown", escapar);
+            window.addEventListener("keydown", escapar);
+            cerrar.focus();
+          });
+        } finally {
+          doc?.removeEventListener("click", elegir, true);
+          doc?.removeEventListener("keydown", escapar);
+          window.removeEventListener("keydown", escapar);
+          vista.cerrar();
+        }
+      }
+
+      async function abrirGuionAdmin(modo) {
+        const x = itemAdmin(), sel = adm.sel;
+        if (x?.tipo !== "pc" || adm.automatico || adm.abriendoGuion || adm.grabacion || adm.convirtiendo) return;
+        adm.abriendoGuion = true;
+        const estado = texto => { if (adm.sel === sel && $("#admAutoEstado")) $("#admAutoEstado").textContent = texto; };
+        let demo, dialogo;
+        try {
+          const resumen = await resumenProyectoAdmin(x);
+          if (adm.sel !== sel || (modo === "todo" && !await exigirFinalizadoAdmin(x, resumen))) return;
+          estado(t("Abrindo a prévia do projeto…"));
+          demo = await iniciarDemoPcAdmin(x);
+          if (!demo || adm.sel !== sel || !$("#admin").classList.contains("active")) return;
+          const direccion = urlDemoPcAdmin(demo.url);
+          await window.codestudioNativo.elegirFuente?.(null);
+          const rutaBase = new URL(direccion).pathname;
+          const guion = structuredClone(resumen.guion || { ruta: rutaBase, pasos: [] });
+          let avisoInicial = "";
+          if (!resumen.guion) {
+            const vista = zonaDemoPcAdmin(direccion);
+            try {
+              await vista.carga;
+              guion.pasos = pasosAutomaticosAdmin(vista.marco.contentDocument, new URL(direccion).origin);
+              if (!vista.marco.contentDocument) {
+                guion.pasos = [{ tipo: "abrir" }, { tipo: "esperar", ms: 8000 }];
+                avisoInicial = t("A prévia permite gravar a página. Os passos de interação exigem acesso aos elementos.");
+              }
+            } finally { vista.cerrar(); }
+          }
+          estado("");
+          dialogo = dialogoFaseIde(t("Roteiro da gravação"), "adm-guion", "admGuion");
+          document.body.append(dialogo);
+          const ficha = document.createElement("dl");
+          ficha.className = "adm-metadatos";
+          for (const [clave, valor] of [["Arquivo de entrada", resumen.entrada], ["Tipo", resumen.tipo], ["Endereço", direccion]])
+            ficha.append(textoFaseIde("dt", t(clave)), textoFaseIde("dd", valor || "–"));
+          const formulario = document.createElement("form"), campoRuta = document.createElement("input");
+          campoRuta.value = guion.ruta || rutaBase; campoRuta.maxLength = 500; campoRuta.required = true;
+          const campo = (nombre, entrada) => {
+            const etiqueta = textoFaseIde("label", t(nombre), "campo");
+            etiqueta.append(entrada); return etiqueta;
+          };
+          const lista = document.createElement("ol"), acciones = textoFaseIde("div", "", "adm-fila");
+          const aviso = textoFaseIde("p", avisoInicial, "adm-estado");
+          aviso.setAttribute("role", "status");
+          lista.className = "adm-pasos";
+          const dibujar = () => {
+            lista.replaceChildren(...guion.pasos.map((paso, indice) => {
+              const fila = document.createElement("li"), tipos = document.createElement("select");
+              for (const [valor, titulo] of Object.entries(TIPOS_GUION_ADMIN)) tipos.add(new Option(t(titulo), valor));
+              tipos.value = paso.tipo;
+              tipos.onchange = () => { guion.pasos[indice] = { tipo: tipos.value, leyenda: paso.leyenda }; dibujar(); };
+              fila.append(campo("Ação", tipos));
+              const entrada = (nombre, clave, limite, obligatorio = false, tipo = "text") => {
+                const control = document.createElement("input");
+                control.type = tipo; control.required = obligatorio;
+                if (tipo === "number") { control.min = 0; control.max = limite; }
+                else control.maxLength = limite;
+                control.value = paso[clave] ?? (tipo === "number" ? 1000 : "");
+                control.oninput = () => { paso[clave] = tipo === "number" ? Number(control.value) : control.value; };
+                fila.append(campo(nombre, control));
+                return control;
+              };
+              if (paso.tipo === "clic" || paso.tipo === "escribir") {
+                const selector = entrada("Seletor", "selector", 500, true);
+                if (paso.selector?.startsWith("auto:")) selector.value = paso.selector.slice(5);
+                fila.append(botonFaseIde(t("Escolher na página"), async () => {
+                  dialogo.conservadoIde = true; dialogo.close();
+                  aviso.textContent = "";
+                  try {
+                    const elegido = await elegirElementoGuionAdmin(demo, campoRuta.value, paso.tipo);
+                    if (elegido) paso.selector = selector.value = elegido;
+                    else if (elegido === "") aviso.textContent = t("Esse elemento não tem um seletor estável.");
+                  } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
+                  finally { dialogo.showModal(); dialogo.conservadoIde = false; selector.focus(); }
+                }));
+              }
+              if (paso.tipo === "abrir") entrada("Caminho da página", "texto", 500);
+              if (paso.tipo === "escribir") entrada("Texto para digitar", "texto", 2000, true);
+              if (paso.tipo === "esperar") {
+                paso.ms ??= 1000;
+                entrada("Tempo em milissegundos", "ms", 60000, true, "number");
+              }
+              entrada("Legenda opcional", "leyenda", 300);
+              fila.append(botonFaseIde(t("Remover passo"), () => { guion.pasos.splice(indice, 1); dibujar(); }));
+              return fila;
+            }));
+            agregar.disabled = guion.pasos.length >= 30;
+          };
+          const agregar = botonFaseIde(t("Adicionar passo"), () => {
+            guion.pasos.push({ tipo: "esperar", ms: 1000 }); dibujar();
+            lista.lastElementChild.querySelector("select").focus();
+          });
+          const guardar = botonFaseIde(t("Salvar roteiro"), () => {});
+          guardar.type = "submit";
+          const grabar = botonFaseIde(t("Gravar"), () => {
+            if (!formulario.reportValidity()) return;
+            let datos;
+            try { datos = leerGuion(); }
+            catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); return; }
+            const vivo = demo;
+            demo = null;
+            dialogo.close();
+            void prepararTodoAdmin({ x, sel, demo: vivo, guion: datos, soloVideo: modo !== "todo" });
+          });
+          const leerGuion = () => {
+            urlDemoPcAdmin(direccion, campoRuta.value);
+            for (const paso of guion.pasos) if (paso.tipo === "abrir" && paso.texto) urlDemoPcAdmin(direccion, paso.texto);
+            return { ruta: campoRuta.value, pasos: guion.pasos };
+          };
+          formulario.onsubmit = async evento => {
+            evento.preventDefault();
+            guardar.disabled = grabar.disabled = true;
+            try {
+              await guardarPublicacionPcAdmin(x, { guion: leerGuion() });
+              aviso.textContent = t("Roteiro salvo.");
+            } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
+            finally { guardar.disabled = grabar.disabled = false; }
+          };
+          const cerrado = new Promise(resolver => dialogo.addEventListener("close", () => {
+            if (!dialogo.conservadoIde && !dialogo.open) resolver();
+          }));
+          dibujar();
+          acciones.append(agregar, guardar, grabar);
+          formulario.append(campo("Página inicial", campoRuta), lista, acciones, aviso);
+          dialogo.append(ficha, formulario); dialogo.showModal();
+          await cerrado;
+        } catch (error) { estado(mensajePublicacionPcAdmin(error)); }
+        finally {
+          adm.abriendoGuion = false;
+          if (demo) await pararDemoPcAdmin(demo).catch(error => estado(mensajePublicacionPcAdmin(error)));
+        }
+      }
+
+      function pararDemoPcAdmin(demo) {
+        return solicitarPuenteIde("/demo/parar", { datos: { id: demo.id } });
+      }
+
+      async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar) {
+        const origen = new URL(base).origin;
+        const inicial = urlDemoPcAdmin(base, guion.ruta);
+        for (const paso of guion.pasos) {
+          if (!vivo()) return;
+          leyendaDemo(paso.leyenda || "");
+          const doc = vista.marco.contentDocument;
+          if (paso.tipo === "abrir") {
+            if (paso.texto) await vista.navegar(urlDemoPcAdmin(base, paso.texto));
+            else if (doc ? doc.location.href !== inicial : vista.marco.src !== inicial) await vista.navegar(inicial);
+            await pausa(1000);
+          } else if (paso.tipo === "esperar") await esperar(paso.ms ?? 1000);
+          else if (paso.tipo === "rolar") {
+            if (!doc) throw new Error("dom_demo");
+            focoDemo(innerWidth / 2, innerHeight / 2, true);
+            doc.defaultView.scrollBy({ top: Math.round(doc.defaultView.innerHeight * .8), behavior: "smooth" });
+            await pausa(1300);
+          } else {
+            if (!doc) throw new Error("dom_demo");
+            const automatico = paso.tipo === "clic" && paso.selector.startsWith("auto:");
+            const el = elementoGuionAdmin(doc, automatico ? paso.selector.slice(5) : paso.selector);
+            if (paso.tipo === "clic") {
+              if (clicPermitidoGuionAdmin(el, origen, automatico)) await clicDemo(el, 1100, vista.marco, vivo);
+              else if (!automatico) throw new Error("paso_demo");
+            } else {
+              if (!el?.matches('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], [contenteditable=true]'))
+                throw new Error("paso_demo");
+              el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              await pausa(350);
+              const rect = el.getBoundingClientRect();
+              await moverDemo(rect.left + rect.width / 2, rect.top + rect.height / 2, true);
+              if (!vivo()) return;
+              el.focus();
+              const ventana = doc.defaultView;
+              const prototipo = el.localName === "textarea" ? ventana.HTMLTextAreaElement.prototype : ventana.HTMLInputElement.prototype;
+              const escribir = el.isContentEditable ? valor => { el.textContent = valor; } :
+                valor => Object.getOwnPropertyDescriptor(prototipo, "value").set.call(el, valor);
+              const caracteres = Array.from(paso.texto), salto = Math.max(1, Math.ceil(caracteres.length / 30));
+              escribir("");
+              for (let i = 0; i < caracteres.length && vivo(); i += salto) {
+                escribir(caracteres.slice(0, i + salto).join(""));
+                el.dispatchEvent(new ventana.Event("input", { bubbles: true }));
+                await pausa(45);
+              }
+              el.dispatchEvent(new ventana.Event("change", { bubbles: true }));
+              await pausa(900);
+            }
+          }
+        }
+      }
+
+      async function grabarResultadoPcAdmin(x, demo, guion) {
+        let flujo, vista, rec, cortado = false;
+        const partes = [], tipo = tipoVideoDemo();
+        const titulo = tituloVideoAdmin(x);
+        const tarjetaInicial = [["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]];
+        try {
+          if (!window.CropTarget?.fromElement || !navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder)
+            throw new Error("captura_region");
+          const captura = navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: { ideal: 60, max: 60 } },
+            audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" });
+          flujo = await captura;
+          const pista = flujo.getVideoTracks()[0];
+          if (!pista?.cropTo || (pista.getSettings().displaySurface && pista.getSettings().displaySurface !== "browser"))
+            throw new Error("captura_region");
+          vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta));
+          vista.zona.append(capaDemo());
+          tarjetaDemo(tarjetaInicial);
+          await vista.carga;
+          if (!vista.marco.contentDocument && guion.pasos.some(paso => ["clic", "escribir", "rolar"].includes(paso.tipo)))
+            throw new Error("dom_demo");
+          try { await pista.cropTo(await CropTarget.fromElement(vista.zona)); }
+          catch (_) { throw new Error("captura_region"); }
+          const zona = vista.zona.getBoundingClientRect();
+          DEMO.activo = true; DEMO.focos = [{ t: 0, x: zona.width / 2, y: zona.height / 2, todo: true }]; DEMO.leyendas = [];
+          rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 25_000_000 });
+          rec.ondataavailable = ev => { if (ev.data.size) partes.push(ev.data); };
+          const fin = new Promise(resolver => rec.addEventListener("stop", resolver, { once: true }));
+          let cancelarEspera;
+          const esperar = ms => new Promise(resolver => {
+            const terminar = () => { clearTimeout(reloj); cancelarEspera = null; resolver(); };
+            const reloj = setTimeout(terminar, ms);
+            cancelarEspera = terminar;
+          });
+          const detener = () => { cortado = true; cancelarEspera?.(); if (rec.state !== "inactive") rec.stop(); };
+          const vivo = () => !cortado && rec.state === "recording";
+          const escapar = ev => { if (ev.key === "Escape") detener(); };
+          pista.addEventListener("ended", detener, { once: true });
+          vista.marco.style.pointerEvents = "none";
+          vista.marco.tabIndex = -1;
+          window.addEventListener("keydown", escapar, true);
+          try {
+            rec.start(1000); DEMO.t0 = performance.now();
+            await esperar(3200);
+            if (vivo()) {
+              tarjetaDemo(null);
+              await ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar);
+            }
+            if (vivo()) {
+              leyendaDemo(null);
+              tarjetaDemo([["demo-titulo", titulo], ["demo-sub", autorVideoAdmin()]]);
+              await esperar(2800);
+            }
+          } finally {
+            window.removeEventListener("keydown", escapar, true);
+            if (rec.state !== "inactive") rec.stop();
+            if (DEMO.t0) await fin;
+          }
+          const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
+          return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado,
+            focos: { w: zona.width, h: zona.height, puntos: DEMO.focos, leyendas: DEMO.leyendas } } : null;
+        } finally {
+          DEMO.activo = false; DEMO.t0 = 0;
+          vista?.cerrar();
+          flujo?.getTracks().forEach(p => p.stop());
+          await pararDemoPcAdmin(demo).catch(error => { adm.avisoDemo = mensajePublicacionPcAdmin(error); });
+        }
+      }
+
+      function htmlAgendaPcAdmin(entradas) {
+        const delPc = entradas.filter(e => pcAdmin(e.clave));
+        if (!delPc.length) return "";
+        return [false, true].map(publicada => {
+          const lista = delPc.filter(e => !!e.publicada === publicada);
+          return `<h3>${t(publicada ? "Já saiu" : "Falta")}</h3>
+            ${lista.length ? `<ul class="adm-registros">${lista.map(e => `<li>
+              <span>${escaparHtml(e.fecha + (e.hora ? " " + e.hora : ""))} · ${escaparHtml(e.proyecto)}<small>${escaparHtml(e.red || "")}</small></span>
+              <button type="button" class="btn ghost small" data-marcar-publicada="${escaparHtml(e.id)}">${t(publicada ? "Marcar como pendente" : "Marcar como publicado")}</button>
+              <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(e.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: e.proyecto }))}">×</button>
+            </li>`).join("")}</ul>` : `<p class="muted">${t("Nenhuma publicação.")}</p>`}`;
+        }).join("");
+      }
+
+      function modelosPublicacionAdmin() {
+        let propios;
+        try { propios = JSON.parse(localStorage.getItem("adminModelos") || "[]"); } catch (_) {}
+        const bases = [
+          { id: "lanzamiento", nombre: t("Lançamento"), texto: t("Apresente o projeto, o problema que resolve e convide as pessoas a testá-lo.") },
+          { id: "actualizacion", nombre: t("Atualização"), texto: t("Conte o que mudou, por que mudou e como experimentar a novidade.") },
+          { id: "consejo", nombre: t("Dica"), texto: t("Compartilhe uma dica prática que você aprendeu fazendo este projeto.") }
+        ];
+        return [...bases, ...comoLista(propios).filter(m => typeof m?.id === "string" && typeof m.nombre === "string" && typeof m.texto === "string")];
+      }
+
+      function htmlModelosAdmin() {
+        const modelos = modelosPublicacionAdmin();
+        return `<details class="adm-modelos"><summary>${t("Modelos de post")}</summary>
+          <label class="campo">${t("Modelo")}<select id="admModelo">
+            <option value="">${t("Sem modelo")}</option>
+            ${modelos.map(m => `<option value="${escaparHtml(m.id)}"${adm.modelo?.id === m.id ? " selected" : ""}>${escaparHtml(m.nombre)}</option>`).join("")}
+          </select></label>
+          <p class="muted">${t("O modelo escolhido orienta a IA. Você também pode inseri-lo no campo de texto.")}</p>
+          <div class="adm-fila">
+            <button type="button" class="btn ghost small" id="admModeloTexto">${t("Inserir modelo no texto")}</button>
+            <button type="button" class="btn ghost small" id="admModeloNuevo">${t("Salvar novo modelo")}</button>
+          </div></details><div id="admBorradores"></div>`;
+      }
+
+      function pintarBorradoresPcAdmin() {
+        const caja = $("#admBorradores");
+        if (!caja) return;
+        const borradores = comoLista(adm.proyectosPc).map(p => {
+          const id = "pc:" + p.id;
+          return { id, nombre: p.nombre, fecha: leerTextoVideo("adminPostFecha:" + id) };
+        }).filter(p => borradorAdmin(p.id).trim() || borradorIgAdmin(p.id).trim())
+          .sort((a, b) => b.fecha.localeCompare(a.fecha));
+        const abierto = caja.querySelector("details")?.open;
+        caja.innerHTML = `<details${abierto ? " open" : ""}><summary>${t("Rascunhos por projeto")}</summary>
+          ${borradores.length ? `<ul class="adm-registros">${borradores.map(p => `<li><button type="button" class="btn ghost small" data-borrador="${escaparHtml(p.id)}">${escaparHtml(p.nombre)}</button>
+            <time>${p.fecha ? new Date(p.fecha).toLocaleString(idiomaActual === "es" ? "es" : "pt-BR") : t("Sem data")}</time></li>`).join("")}</ul>`
+              : `<p class="muted">${t("Nenhum rascunho salvo.")}</p>`}</details>`;
+        caja.onclick = evento => {
+          const sel = evento.target.closest("[data-borrador]")?.dataset.borrador;
+          if (!sel || adm.automatico || adm.convirtiendo || adm.grabacion) return;
+          seleccionarAdmin(sel); void mostrarAdmin();
+        };
+      }
+
+      function conectarPublicacionPcAdmin() {
+        const sel = adm.sel;
+        $("#admRegrabar").onclick = () => abrirGuionAdmin("video");
+        $("#admReescribir").onclick = () => {
+          if (adm.generando || adm.automatico) return;
+          confirm(t("Reescrever só o texto"), t("Substituir os textos do LinkedIn e do Instagram?"), async () => {
+            adm.generando = true;
+            const fallos = [];
+            try {
+              for (const [red, guardar] of [["linkedin", guardarBorradorAdmin], ["instagram", guardarBorradorIgAdmin]]) {
+                try { guardar(sel, await pedirTextoAdmin(sel, red)); }
+                catch (error) { fallos.push(error.estado ? mensajePublicacionPcAdmin(error) : errorApi(error)); }
+              }
+            } finally { adm.generando = false; }
+            await mostrarAdmin();
+            if (adm.sel === sel && $("#admTextoEstado")) $("#admTextoEstado").textContent =
+              fallos.join(" ") || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
+          });
+        };
+        $("#admModelo").onchange = ev => { adm.modelo = modelosPublicacionAdmin().find(m => m.id === ev.target.value); };
+        $("#admModeloTexto").onclick = () => {
+          const modelo = adm.modelo, area = $("#admTexto");
+          if (!modelo) { $("#admModelo").focus(); return; }
+          const insertar = () => { area.value = modelo.texto.slice(0, LIMITE_POST); area.oninput(); area.focus(); };
+          if (area.value.trim()) confirm(t("Inserir modelo no texto"), t("O texto que você escreveu vai ser substituído."), insertar);
+          else insertar();
+        };
+        $("#admModeloNuevo").onclick = () => {
+          const dialogo = dialogoFaseIde(t("Salvar novo modelo"), "adm-guion", "admNuevoModelo");
+          document.body.append(dialogo);
+          const formulario = document.createElement("form");
+          formulario.innerHTML = `<label class="campo">${t("Nome do modelo")}<input name="nombre" maxlength="60" required></label>
+            <label class="campo">${t("Texto do modelo")}<textarea name="texto" maxlength="1500" rows="5" required></textarea></label>
+            <button type="submit" class="btn">${t("Salvar novo modelo")}</button><p class="adm-estado" role="status"></p>`;
+          formulario.elements.texto.value = textoAdmin().slice(0, 1500);
+          formulario.onsubmit = ev => {
+            ev.preventDefault();
+            const nombre = formulario.elements.nombre.value.trim(), texto = formulario.elements.texto.value.trim();
+            if (!nombre || !texto) return;
+            const modelo = { id: crypto.randomUUID(), nombre, texto };
+            const propios = modelosPublicacionAdmin().slice(3);
+            try {
+              localStorage.setItem("adminModelos", JSON.stringify([...propios, modelo]));
+              adm.modelo = modelo;
+              const opciones = $("#admModelo");
+              opciones.add(new Option(modelo.nombre, modelo.id, true, true));
+              dialogo.close();
+            } catch (_) { formulario.querySelector("[role=status]").textContent = t("O navegador não conseguiu salvar o modelo."); }
+          };
+          dialogo.append(formulario); dialogo.showModal();
+        };
+        pintarBorradoresPcAdmin();
+      }
+
+      function pintarLimitePostAdmin(selector, cantidad, limite) {
+        const salida = $(selector);
+        if (!salida) return;
+        salida.textContent = `${cantidad}/${limite}`;
+        salida.classList.toggle("lleno", cantidad > limite);
+      }
+
+      function pintarPreviaIgAdmin() {
+        const caja = $("#admPostTextoIg"), midia = $("#admPostMidiaIg");
+        if (!caja || !midia) return;
+        const texto = $("#admTextoIg").value.trim();
+        pintarLimitePostAdmin("#admLimiteInstagram", texto.length, 2200);
+        const recorte = texto.split("\n").slice(0, 2).join("\n").slice(0, 125);
+        const corto = recorte.length < texto.length && !caja.dataset.abierto;
+        caja.innerHTML = texto ? escaparHtml(corto ? recorte.trimEnd() : texto) +
+          (corto ? `… <button type="button" class="adm-post-mas">${t("ver mais")}</button>` : "") :
+          escaparHtml(t("O texto do post aparece aqui."));
+        const mas = caja.querySelector("button");
+        if (mas) mas.onclick = () => { caja.dataset.abierto = "1"; pintarPreviaIgAdmin(); };
+        const url = adm.videoIg?.url || "";
+        if (midia.dataset.url !== url) {
+          midia.dataset.url = url;
+          midia.innerHTML = url ? `<video src="${escaparHtml(url)}" controls muted playsinline preload="metadata"></video>` :
+            `<span>${t("O vídeo aparece aqui.")}</span>`;
+        }
+      }
+
       // ---- Vídeo automático: la app recorre el proyecto sola (abre el código, lo ejecuta, toca la página) mientras graba esta pestaña ----
       const DEMO = { activo: false };
       const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -23269,10 +23976,12 @@ self.addEventListener("fetch", evento => {
         focoDemo(x, y, false, clic); k.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; await pausa(650);
         if (clic) { k.classList.remove("clic"); void k.offsetWidth; k.classList.add("clic"); }
       }
-      async function clicDemo(el, espera = 700) {
+      async function clicDemo(el, espera = 700, marco = null, vivo = () => true) {
         if (!el) return false;
         el.scrollIntoView({ block: "nearest", behavior: "smooth" }); await pausa(350);
-        const r = el.getBoundingClientRect(); await moverDemo(r.left + r.width / 2, r.top + r.height / 2, true);
+        const r = el.getBoundingClientRect(), marcoRect = marco?.getBoundingClientRect();
+        await moverDemo((marcoRect?.left || 0) + r.left + r.width / 2, (marcoRect?.top || 0) + r.top + r.height / 2, true);
+        if (!vivo()) return false;
         el.click(); await pausa(espera); return true;
       }
       // habla con el script de demostración que armarHtml mete en la vista previa (está aislada: solo mensajes)
@@ -23462,10 +24171,10 @@ self.addEventListener("fetch", evento => {
         return "linkedin-" + String(titulo || "codestudio").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + "." + ext;
       }
 
-      async function prepararTodoAdmin() {
+      async function prepararTodoAdmin(pc = null) {
         let verticalListo = false;   // el ayudante con OpenScreen ya devolvió el vídeo vertical
-        const x = itemAdmin(); if (!x || adm.automatico) return;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { $("#admAutoEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
+        const x = pc?.x || itemAdmin(); if (!x || adm.automatico) return;
+        if (!pc && (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder)) { $("#admAutoEstado").textContent = t("Este navegador não grava a tela. Use o Chrome, o Edge ou o Brave."); return; }
         adm.automatico = true;
         if (x.tipo === "local") {   // la carpeta se lee antes de grabar (el navegador puede pedir permiso para leerla)
           $("#admAutoEstado").textContent = t("Lendo a pasta…");
@@ -23473,10 +24182,16 @@ self.addEventListener("fetch", evento => {
           catch (e) { adm.automatico = false; $("#admAutoEstado").textContent = e.error === "permiso" ? t("Sem permissão para ler essa pasta. Abra-a uma vez no Editor e tente de novo.") : t("Não deu para ler a pasta."); return; }
           $("#admAutoEstado").textContent = "";
         }
-        const sel = adm.sel;
-        const texto = textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(sel).catch(e => e);   // si ya hay texto tuyo, no se toca
-        const textoIg = borradorIgAdmin(sel).trim() ? Promise.resolve(null) : texto.then(() => pedirTextoAdmin(sel, "instagram")).catch(e => e);   // después del de LinkedIn (límite por minuto)
-        const video = await grabarRecorridoDemo(x);
+        const sel = pc?.sel ?? adm.sel;
+        let errorVideo;
+        const texto = pc?.soloVideo || textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(sel).catch(e => e);   // si ya hay texto tuyo, no se toca
+        const textoIg = pc?.soloVideo || borradorIgAdmin(sel).trim() ? Promise.resolve(null) : texto.then(() => pedirTextoAdmin(sel, "instagram")).catch(e => e);   // después del de LinkedIn (límite por minuto)
+        let video;
+        try { video = pc ? await grabarResultadoPcAdmin(x, pc.demo, pc.guion) : await grabarRecorridoDemo(x); }
+        catch (error) {
+          errorVideo = error.name === "NotAllowedError" ? t("O vídeo não foi gravado (a permissão foi negada ou cancelada).") :
+            pc ? mensajePublicacionPcAdmin(error) : errorApi(error);
+        }
         cambiarVista("admin");
         const resultadoTexto = await texto;
         if (typeof resultadoTexto === "string") guardarBorradorAdmin(sel, resultadoTexto);
@@ -23485,6 +24200,7 @@ self.addEventListener("fetch", evento => {
         if (video) {
           let nombre = nombreVideoAdmin(x.titulo, video.ext);
           verticalListo = false;
+          if (pc && adm.videoIg) { URL.revokeObjectURL(adm.videoIg.url); adm.videoIg = null; }
           ponerVideoAdmin({ blob: video.blob, nombre, grabado: true, focos: video.focos });
           if (await ayudanteListo()) {   // con OpenScreen en este ordenador: fondo, marco y zoom suave en los clics, 1080p a 60 fps
             const e = $("#admAutoEstado"); if (e) e.textContent = narrarVozAdmin() ? t("Dando o acabamento e narrando com a sua voz… (uns cinco minutos)") : t("Dando o acabamento com o OpenScreen… (um ou dois minutos)");
@@ -23502,17 +24218,20 @@ self.addEventListener("fetch", evento => {
           }
           descargarBlob(nombre, adm.video.blob);
         }
-        adm.automatico = false; await mostrarAdmin();
+        if (!pc) adm.automatico = false;
+        await mostrarAdmin();
         if (video && verticalListo) descargarBlob(adm.videoIg.nombre, adm.videoIg.blob);
         else if (video) { const e = $("#admAutoEstado"); if (e) e.textContent = t("Gerando também o vídeo vertical do Instagram…"); await convertirVerticalAdmin(true); }
+        if (pc) { adm.automatico = false; await mostrarAdmin(); }
         const avisos = [];
-        if (!video) avisos.push(t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
+        if (!video) avisos.push(errorVideo || t("O vídeo não foi gravado (a permissão foi negada ou cancelada)."));
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
         if (adm.avisoPulido) { avisos.push(adm.avisoPulido); adm.avisoPulido = ""; }
+        if (adm.avisoDemo) { avisos.push(adm.avisoDemo); adm.avisoDemo = ""; }
         if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
-        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(resultadoTexto));
+        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : pc && resultadoTexto.estado ? mensajePublicacionPcAdmin(resultadoTexto) : errorApi(resultadoTexto));
         const estado = $("#admAutoEstado");
-        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
+        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
       // en el programa de Linux la pestaña Admin se llama «Publicações»
       if (window.codestudioNativo) {
