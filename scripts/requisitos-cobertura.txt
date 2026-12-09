@@ -1,0 +1,11 @@
+# Requisitos fijos con hash para scripts/instalar_cobertura.sh (pip install --require-hashes --no-deps --only-binary :all:).
+# coverage y pytest-cov (pytest y pluggy ya vienen de codestudio-lsp/pytest).
+# Hashes SHA-256 sacados de la API JSON oficial de PyPI (https://pypi.org/pypi/<paquete>/<versión>/json, digests.sha256)
+# y comprobados con los archivos descargados (09/12/2026). Por paquete: la rueda de CPython 3.14 manylinux x86_64
+# (la que se usa en este PC) cuando existe, y la rueda py3-none-any como reserva para otras plataformas.
+# Para cambiar de versión: actualizar la versión aquí y en el script, y volver a sacar y comprobar los hashes.
+coverage==7.18.0 \
+    --hash=sha256:425f0b8fa746ecaf110ed3f831295feaf67d6ee539b9887d17c07504d0d464e8 \
+    --hash=sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185
+pytest-cov==7.1.0 \
+    --hash=sha256:a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678
