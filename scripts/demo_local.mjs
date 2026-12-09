@@ -5,12 +5,18 @@
 //  - POST /pc/proyecto/publicacion {proyecto, finalizado?, guion?} -> { ok, finalizado, guion? }
 //      guion = { pasos:[{tipo:"abrir"|"clic"|"escribir"|"esperar"|"rolar", selector?, texto?, ms?, leyenda?}] (≤30), ruta?:"/…" };
 //      guion:null lo borra; datos inválidos -> 400 { error:"datos", detalle }
-//  - POST /pc/demo/iniciar {proyecto} -> { url, id, tipo }   (un servidor por proyecto: si ya hay uno, devuelve ese)
-//      web: servidor de archivos de solo lectura en este proceso (nunca .env/.git/.codestudio ni nada que empiece por «.»,
-//           ni bancos .db/.sqlite, ni enlaces que salgan de la carpeta); no ejecuta nada del proyecto
-//      flask: python -m flask --app <entrada> run (python del .venv si existe); node: npm start (o node <main>)
-//           ambos ejecutan código del proyecto: solo con el proyecto confiable (huella de las tareas), si no 409 «no_confiable»
-//      espera a que el puerto responda (20 s, si no 504 «demo_tiempo»; si el proceso muere antes, 502 «demo_fallo»)
+//  - POST /pc/demo/iniciar {proyecto, origenPadre?} -> { url, id, tipo }   (un servidor por proyecto: si ya hay uno, devuelve ese)
+//      origenPadre: origen de la página del Codestudio (http(s)://127.0.0.1|localhost[:puerto] o https://<sitio>); si no viene,
+//           el ayudante inyectado no atiende a nadie; otro valor -> 400 { error:"datos", detalle:"origenPadre" }
+//      SIEMPRE un servidor propio en 127.0.0.1 que pone <script src="/__codestudio_demo.js"> antes de </body> en todo text/html
+//      y sirve ese ayudante (protocolo por postMessage, ver ayudanteDemo)
+//      web: archivos de solo lectura (nunca .env/.git/.codestudio ni nada que empiece por «.», ni bancos .db/.sqlite,
+//           ni enlaces que salgan de la carpeta); no ejecuta nada del proyecto
+//      node: igual que web, con la carpeta de build (dist/, build/ o public/ con index.html); nunca ejecuta el proyecto;
+//           sin build -> 409 { error:"no_soportado", detalle:"Gere o build (npm run build) e grave de novo" }
+//      flask: python -m flask --app <entrada> run --host 127.0.0.1 en un puerto interno (python del .venv si existe), detrás
+//           del proxy; ejecuta código del proyecto: solo confiable (huella de las tareas), si no 409 «no_confiable»;
+//           espera a que responda (20 s, si no 504 «demo_tiempo»; si el proceso muere antes, 502 «demo_fallo»)
 //  - POST /pc/demo/parar {id} -> { ok }
 //  Todo escucha solo en 127.0.0.1; cada servidor se para solo a los 15 min y cuando el ayudante sale.
 import { spawn } from "node:child_process";
@@ -20,6 +26,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { dentroReal } from "./puente_disco.mjs";
 import { pythonDelProyecto } from "./venv_python.mjs";
 
@@ -189,9 +196,231 @@ export function resumenProyecto(raiz) {
   return { ...entradaDe(raiz, archivos, pkg), ...textosDe(raiz, archivos, pkg), tecnologias: tecnologiasDe(raiz, archivos, pkg), ...leerPublicacion(raiz) };
 }
 
+// ---- ayudante inyectado en la página de la demostración ----
+// Se sirve en /__codestudio_demo.js como «(ayudanteDemo)(origenPadre)». Corre DENTRO del iframe (otra origen que el
+// Codestudio) y habla con la ventana padre solo por postMessage: ignora mensajes de otra origen o de otra ventana y
+// responde solo a ORIGEN_PADRE. Selectores y textos son datos: querySelector con try/catch, nunca eval ni innerHTML.
+// Protocolo: {codestudioDemo:1, id, accion, ...} -> {codestudioDemo:1, id, ok, error?, ...}; al cargar: {codestudioDemo:1, evento:"listo", url}
+/* eslint-disable no-var */
+function ayudanteDemo(ORIGEN_PADRE) {
+  "use strict";
+  if (window.__codestudioDemo) return;
+  window.__codestudioDemo = true;
+  var padre = window.parent !== window ? window.parent : null;
+
+  // -- seguridad: ningún formulario se envía y ningún enlace sale de esta origen (vale también para la persona) --
+  window.addEventListener("submit", function (e) { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+  try { HTMLFormElement.prototype.submit = function () {}; } catch (_) {}
+  var hrefDe = function (a) { try { return new URL(a.getAttribute("href"), location.href); } catch (_) { return null; } };
+  window.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href], area[href]") : null;
+    if (!a) return;
+    var u = hrefDe(a);
+    if (!u || u.origin !== location.origin) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  var PELIGROSO = /pag(ar|o|amento)|compr(ar|a)\b|checkout|carrinho|carrito|cart[aã]o|tarjeta|\bcard\b|credit|cr[eé]dit|payment|\bpay\b|paypal|\bbuy\b|purchase|login|log[ -]?in|sign[ -]?in|\bentrar\b|iniciar sesi[oó]n|acceder|\bsenha\b|contrase[nñ]a|password/i;
+  var clicable = function (el) { return el.closest("button, a, [role=button], input[type=submit], input[type=button], input[type=image], summary, label") || el; };
+  var textoDe = function (el) { return String(el.innerText || el.textContent || el.value || "").replace(/\s+/g, " ").trim(); };
+  var formConSenha = function (el) { var f = el.closest("form"); return !!(f && f.querySelector("input[type=password]")); };
+  function motivoBloqueo(el) {
+    if (el.matches("input[type=password]") || formConSenha(el)) return "senha";
+    var c = clicable(el), partes = [textoDe(c).slice(0, 200)];
+    ["value", "aria-label", "title", "name", "id", "href", "formaction", "action", "alt"].forEach(function (n) { var v = c.getAttribute(n); if (v) partes.push(v); });
+    return PELIGROSO.test(partes.join(" ")) ? "pago_o_login" : null;
+  }
+
+  // -- selectores: CSS normal o «css >> texto="Etiqueta"» (texto visible del elemento, JSON) --
+  function resolver(selector) {
+    if (typeof selector !== "string" || !selector || selector.length > 500) return { error: "selector" };
+    var css = selector, texto = null, k = selector.lastIndexOf(" >> texto=");
+    if (k >= 0) { css = selector.slice(0, k); try { texto = JSON.parse(selector.slice(k + 10)); } catch (_) { return { error: "selector" }; } if (typeof texto !== "string") return { error: "selector" }; }
+    var lista;
+    try { lista = Array.prototype.slice.call(document.querySelectorAll(css)); } catch (_) { return { error: "selector" }; }
+    if (texto != null) lista = lista.filter(function (el) { return textoDe(el) === texto; });
+    return { lista: lista };
+  }
+  function buscar(selector) {
+    var r = resolver(selector);
+    if (r.error) return r;
+    var visible = r.lista.filter(function (el) { return el.getClientRects().length; });
+    var el = visible[0] || r.lista[0];
+    return el ? { el: el } : { error: "no_encontrado" };
+  }
+  var unico = function (sel, el) { var r = resolver(sel); return !r.error && r.lista.length === 1 && r.lista[0] === el; };
+  var esc = function (v) { return window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/[^\w-]/g, "\\$&"); };
+  var comillas = function (v) { return JSON.stringify(String(v)); };
+  function paso(el) {
+    var tag = el.tagName.toLowerCase(), p = el.parentElement;
+    if (!p) return tag;
+    var iguales = Array.prototype.filter.call(p.children, function (h) { return h.tagName === el.tagName; });
+    return iguales.length > 1 ? tag + ":nth-of-type(" + (iguales.indexOf(el) + 1) + ")" : tag;
+  }
+  function caminoCorto(el) {
+    var partes = [], n = el;
+    for (var i = 0; n && n.nodeType === 1 && i < 5; i++) {
+      if (n.id && unico("#" + esc(n.id), n)) { partes.unshift("#" + esc(n.id)); break; }
+      partes.unshift(paso(n));
+      var sel = partes.join(" > ");
+      if (unico(sel, el)) return sel;
+      n = n.parentElement;
+      if (n === document.body || n === document.documentElement) { partes.unshift(n.tagName.toLowerCase()); break; }
+    }
+    return partes.join(" > ");
+  }
+  function selectorEstable(el) {
+    var tag = el.tagName.toLowerCase();
+    if (el.id && unico("#" + esc(el.id), el)) return "#" + esc(el.id);
+    for (var i = 0; i < el.attributes.length; i++) {
+      var at = el.attributes[i];
+      if (/^data-[\w-]+$/.test(at.name) && at.value && at.value.length <= 80) {
+        var s = tag + "[" + at.name + "=" + comillas(at.value) + "]";
+        if (unico(s, el)) return s;
+      }
+    }
+    var nombre = el.getAttribute("name");
+    if (nombre && nombre.length <= 80 && /^(input|select|textarea|button)$/.test(tag) && unico(tag + "[name=" + comillas(nombre) + "]", el)) return tag + "[name=" + comillas(nombre) + "]";
+    var t = textoDe(el);
+    if (t && t.length <= 80 && /^(button|a|summary|label|option)$/.test(tag) || (t && t.length <= 80 && el.getAttribute("role") === "button")) {
+      var porTexto = tag + " >> texto=" + comillas(t);
+      if (unico(porTexto, el)) return porTexto;
+      var conCamino = caminoCorto(el) + " >> texto=" + comillas(t);
+      if (unico(conCamino, el)) return conCamino;
+    }
+    return caminoCorto(el);
+  }
+  var rectDe = function (el) { var r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), ancho: Math.round(r.width), alto: Math.round(r.height) }; };
+  function aLaVista(el) {
+    var r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) el.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+
+  // -- modo «elegir»: resalta al pasar el ratón; el clic devuelve el selector sin ejecutarse --
+  var eligiendo = null;   // { id, marco, quitar }
+  function terminarEleccion(resultado) {
+    if (!eligiendo) return;
+    var e = eligiendo; eligiendo = null; e.quitar();
+    responder(e.id, resultado);
+  }
+  function empezarEleccion(id) {
+    terminarEleccion({ ok: false, error: "cancelado" });
+    var marco = document.createElement("div");
+    marco.setAttribute("aria-hidden", "true");
+    var st = marco.style;
+    st.position = "fixed"; st.pointerEvents = "none"; st.zIndex = "2147483647"; st.border = "2px solid #e8a33d";
+    st.background = "rgba(232,163,61,.15)"; st.borderRadius = "3px"; st.display = "none"; st.boxSizing = "border-box";
+    document.documentElement.appendChild(marco);
+    var mover = function (e) {
+      var el = e.target; if (!el || el.nodeType !== 1 || el === marco) return;
+      var r = el.getBoundingClientRect();
+      st.display = "block"; st.left = r.left + "px"; st.top = r.top + "px"; st.width = r.width + "px"; st.height = r.height + "px";
+    };
+    var parar = function (e) { e.preventDefault(); e.stopImmediatePropagation(); };
+    var clic = function (e) {
+      parar(e);
+      var el = e.target; if (!el || el.nodeType !== 1) return;
+      terminarEleccion({ ok: true, selector: selectorEstable(el), texto: textoDe(clicable(el)).slice(0, 120), etiqueta: el.tagName.toLowerCase(), rect: rectDe(el) });
+    };
+    var tecla = function (e) { if (e.key === "Escape") { parar(e); terminarEleccion({ ok: false, error: "cancelado" }); } };
+    var EVENTOS = ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick", "auxclick", "contextmenu", "touchstart", "touchend"];
+    window.addEventListener("mouseover", mover, true);
+    window.addEventListener("click", clic, true);
+    window.addEventListener("keydown", tecla, true);
+    EVENTOS.forEach(function (n) { window.addEventListener(n, parar, true); });
+    eligiendo = { id: id, quitar: function () {
+      window.removeEventListener("mouseover", mover, true); window.removeEventListener("click", clic, true);
+      window.removeEventListener("keydown", tecla, true);
+      EVENTOS.forEach(function (n) { window.removeEventListener(n, parar, true); });
+      marco.remove();
+    } };
+  }
+
+  // -- acciones --
+  function escribir(el, texto) {
+    var tag = el.tagName.toLowerCase(), tipo = String(el.getAttribute("type") || "text").toLowerCase();
+    var auto = String(el.getAttribute("autocomplete") || "").toLowerCase();
+    if (tag === "input" && (tipo === "password" || /^(file|hidden|checkbox|radio|submit|button|image|reset)$/.test(tipo))) return tipo === "password" ? "senha" : "no_editable";
+    if (/^cc-|password/.test(auto)) return "senha";
+    if (tag === "input" || tag === "textarea") {
+      var proto = tag === "input" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      el.focus();
+      Object.getOwnPropertyDescriptor(proto, "value").set.call(el, texto);   // también con React (valor controlado)
+    } else if (el.isContentEditable) { el.focus(); el.textContent = texto; }
+    else return "no_editable";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return null;
+  }
+  function atender(m) {
+    var b;
+    switch (m.accion) {
+      case "hola": return { ok: true, url: location.href };
+      case "clic":
+        b = buscar(m.selector); if (b.error) return { ok: false, error: b.error };
+        var motivo = motivoBloqueo(b.el); if (motivo) return { ok: false, error: "bloqueado", motivo: motivo };
+        aLaVista(b.el); if (b.el.focus) b.el.focus({ preventScroll: true });
+        b.el.click();
+        return { ok: true };
+      case "escribir":
+        if (typeof m.texto !== "string" || m.texto.length > 2000) return { ok: false, error: "texto" };
+        b = buscar(m.selector); if (b.error) return { ok: false, error: b.error };
+        aLaVista(b.el);
+        var e = escribir(b.el, m.texto);
+        return e ? { ok: false, error: "bloqueado", motivo: e } : { ok: true };
+      case "rolar":
+        if (m.selector != null) { b = buscar(m.selector); if (b.error) return { ok: false, error: b.error }; b.el.scrollIntoView({ behavior: "smooth", block: "center" }); return { ok: true }; }
+        if (typeof m.y !== "number" || !isFinite(m.y)) return { ok: false, error: "y" };
+        window.scrollTo({ top: Math.max(0, m.y), behavior: "smooth" });
+        return { ok: true };
+      case "rect":   // coordenadas en la ventana del iframe (CSS px); trae el elemento a la vista si está fuera
+        b = buscar(m.selector); if (b.error) return { ok: false, error: b.error };
+        aLaVista(b.el);
+        return Object.assign({ ok: true }, rectDe(b.el));
+      case "elegir": empezarEleccion(m.id); return null;   // responde al elegir o al cancelar
+      case "cancelar": terminarEleccion({ ok: false, error: "cancelado" }); return { ok: true };
+      default: return { ok: false, error: "accion" };
+    }
+  }
+  function responder(id, r) {
+    if (!padre || !ORIGEN_PADRE) return;
+    var msg = { codestudioDemo: 1, id: id };
+    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) msg[k] = r[k];
+    padre.postMessage(msg, ORIGEN_PADRE);
+  }
+  window.addEventListener("message", function (ev) {
+    if (!ORIGEN_PADRE || !padre || ev.origin !== ORIGEN_PADRE || ev.source !== padre) return;
+    var m = ev.data;
+    if (!m || typeof m !== "object" || m.codestudioDemo !== 1 || typeof m.accion !== "string") return;
+    var id = typeof m.id === "string" || typeof m.id === "number" ? m.id : null, r;
+    try { r = atender({ id: id, accion: m.accion, selector: m.selector, texto: m.texto, y: m.y }); }
+    catch (_) { r = { ok: false, error: "interno" }; }
+    if (r) responder(id, r);
+  });
+  if (padre && ORIGEN_PADRE) padre.postMessage({ codestudioDemo: 1, evento: "listo", url: location.href }, ORIGEN_PADRE);
+}
+
+// origen de la página del Codestudio que puede mandar órdenes al ayudante: 127.0.0.1/localhost (cualquier puerto) o el sitio
+const SITIO = "treino-entrevista.hmfapps.workers.dev";
+function validarOrigenPadre(v) {
+  if (v == null || v === "") return null;
+  let u; try { u = new URL(String(v)); } catch { throw fallo("datos", 400, "origenPadre"); }
+  const local = (u.hostname === "127.0.0.1" || u.hostname === "localhost") && (u.protocol === "http:" || u.protocol === "https:");
+  const sitio = u.hostname === SITIO && u.protocol === "https:";
+  if (!(local || sitio) || u.origin !== String(v).replace(/\/$/, "") || u.username || u.password) throw fallo("datos", 400, "origenPadre");
+  return u.origin;
+}
+const RUTA_AYUDANTE = "/__codestudio_demo.js";
+const ETIQUETA_AYUDANTE = Buffer.from(`<script src="${RUTA_AYUDANTE}"></script>`);
+const textoAyudante = origen => `(${ayudanteDemo.toString()})(${JSON.stringify(origen)});\n`;
+// pone la etiqueta antes del último </body> (o al final); trabaja en bytes, sirve para cualquier codificación ASCII-compatible
+function inyectar(buf) {
+  const i = buf.toString("latin1").toLowerCase().lastIndexOf("</body");
+  return i < 0 ? Buffer.concat([buf, ETIQUETA_AYUDANTE]) : Buffer.concat([buf.subarray(0, i), ETIQUETA_AYUDANTE, buf.subarray(i)]);
+}
+const MAX_HTML = 20_000_000;
+
 // ---- servidores de demostración ----
 const arrancando = new Map();   // proyecto -> promesa del arranque en curso
-const demos = new Map();   // id -> { proyecto, tipo, url, puerto, hijo?, servidor?, reloj, salida }
+const demos = new Map();   // id -> { proyecto, tipo, url, puerto, puertoInterno?, base?, origenPadre, hijo?, servidor, reloj, salida }
 const puertoLibre = () => new Promise((ok, mal) => {
   const s = net.createServer(); s.unref(); s.on("error", mal);
   s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); });
@@ -207,30 +436,91 @@ const TIPOS_MIME = { html: "text/html; charset=utf-8", htm: "text/html; charset=
   mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", txt: "text/plain; charset=utf-8", map: "application/json",
   wasm: "application/wasm", xml: "application/xml", pdf: "application/pdf", md: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8" };
 const PROHIBIDO = /\.(db|sqlite3?|db-journal|db-wal|db-shm|env|pem|key|p12|pfx|crt|sql)$/i;
+const SALTO = ["connection", "keep-alive", "proxy-connection", "proxy-authorization", "proxy-authenticate", "te", "trailer", "transfer-encoding", "upgrade"];
 
-// servidor de archivos de solo lectura: GET/HEAD, Host 127.0.0.1/localhost del propio puerto, nada oculto ni fuera de la carpeta
-function servidorEstatico(base, puerto) {
+// archivos de solo lectura: GET/HEAD, nada oculto ni fuera de la carpeta; el HTML sale con el ayudante
+function servirEstatico(d, req, res, cabeceras, negar) {
+  if (req.method !== "GET" && req.method !== "HEAD") return negar(405, "solo lectura");
+  let rel;
+  try { rel = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname).replace(/^\/+/, ""); } catch { return negar(400, "ruta"); }
+  const partes = rel.split("/").filter(Boolean);
+  if (rel.includes("\0") || partes.some(p => p.startsWith(".") || p === "..") || PROHIBIDO.test(rel)) return negar(404, "no encontrado");
+  let abs;
+  try {
+    abs = dentroReal(d.base, partes.join("/"), { debeExistir: true });
+    if (fs.statSync(abs).isDirectory()) abs = dentroReal(d.base, [...partes, "index.html"].join("/"), { debeExistir: true });
+    if (!fs.statSync(abs).isFile() || PROHIBIDO.test(abs)) throw new Error();
+  } catch { return negar(404, "no encontrado"); }
+  const ext = (abs.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase(), tamano = fs.statSync(abs).size;
+  if ((ext === "html" || ext === "htm") && tamano <= MAX_HTML) {
+    let cuerpo; try { cuerpo = inyectar(fs.readFileSync(abs)); } catch { return negar(404, "no encontrado"); }
+    res.writeHead(200, { ...cabeceras, "Content-Type": TIPOS_MIME[ext], "Content-Length": cuerpo.length });
+    return res.end(req.method === "HEAD" ? undefined : cuerpo);
+  }
+  res.writeHead(200, { ...cabeceras, "Content-Type": TIPOS_MIME[ext] || "application/octet-stream", "Content-Length": tamano });
+  if (req.method === "HEAD") return res.end();
+  fs.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
+}
+
+// proxy hacia el servidor del proyecto (Flask en 127.0.0.1:puertoInterno); en las respuestas text/html pone el ayudante
+function servirProxy(d, req, res, negar) {
+  if (!req.url.startsWith("/")) return negar(400, "ruta");
+  const cab = { ...req.headers };
+  for (const n of SALTO) delete cab[n];
+  cab["accept-encoding"] = "identity";
+  const sub = http.request({ host: "127.0.0.1", port: d.puertoInterno, method: req.method, path: req.url, headers: cab }, r => {
+    const h = { ...r.headers };
+    for (const n of SALTO) delete h[n];
+    // el iframe vive en otra origen: sin X-Frame-Options/frame-ancestors; y sin CSP, que podría bloquear el ayudante
+    delete h["x-frame-options"]; delete h["content-security-policy"]; delete h["content-security-policy-report-only"];
+    if (typeof h.location === "string") h.location = h.location.replace(new RegExp(`^https?://(127\\.0\\.0\\.1|localhost):${d.puertoInterno}(?=/|$)`), "");
+    const esHtml = /^\s*text\/html/i.test(String(h["content-type"] || "")) && req.method !== "HEAD" && ![204, 304].includes(r.statusCode);
+    if (!esHtml) { res.writeHead(r.statusCode, h); return r.pipe(res); }
+    const trozos = []; let total = 0, paso = false;
+    r.on("data", t => {
+      if (paso) return;
+      trozos.push(t); total += t.length;
+      if (total > MAX_HTML) {   // demasiado grande: pasa tal cual, sin ayudante
+        paso = true; res.writeHead(r.statusCode, h);
+        for (const x of trozos) res.write(x);
+        r.pipe(res);
+      }
+    });
+    r.on("end", () => {
+      if (paso) return;
+      let cuerpo = Buffer.concat(trozos);
+      const cod = String(h["content-encoding"] || "identity").toLowerCase();
+      try {
+        if (cod === "gzip" || cod === "x-gzip") cuerpo = zlib.gunzipSync(cuerpo);
+        else if (cod === "deflate") cuerpo = zlib.inflateSync(cuerpo);
+        else if (cod === "br") cuerpo = zlib.brotliDecompressSync(cuerpo);
+        else if (cod !== "identity") throw new Error();
+        cuerpo = inyectar(cuerpo); delete h["content-encoding"];
+      } catch { cuerpo = Buffer.concat(trozos); }
+      h["content-length"] = cuerpo.length;
+      res.writeHead(r.statusCode, h); res.end(cuerpo);
+    });
+    r.on("error", () => res.destroy());
+  });
+  sub.on("error", () => { if (!res.headersSent) negar(502, "el servidor del proyecto no responde"); else res.destroy(); });
+  req.pipe(sub);
+}
+
+function servidorDemo(d) {
   const servidor = http.createServer((req, res) => {
     const cabeceras = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
     const negar = (codigo, texto) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "text/plain; charset=utf-8" }); res.end(texto); };
-    if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${puerto}$`).test(String(req.headers.host || ""))) return negar(403, "host");
-    if (req.method !== "GET" && req.method !== "HEAD") return negar(405, "solo lectura");
-    let rel;
-    try { rel = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname).replace(/^\/+/, ""); } catch { return negar(400, "ruta"); }
-    const partes = rel.split("/").filter(Boolean);
-    if (rel.includes("\0") || partes.some(p => p.startsWith(".") || p === "..") || PROHIBIDO.test(rel)) return negar(404, "no encontrado");
-    let abs;
-    try {
-      abs = dentroReal(base, partes.join("/"), { debeExistir: true });
-      if (fs.statSync(abs).isDirectory()) abs = dentroReal(base, [...partes, "index.html"].join("/"), { debeExistir: true });
-      if (!fs.statSync(abs).isFile() || PROHIBIDO.test(abs)) throw new Error();
-    } catch { return negar(404, "no encontrado"); }
-    const ext = (abs.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase();
-    res.writeHead(200, { ...cabeceras, "Content-Type": TIPOS_MIME[ext] || "application/octet-stream", "Content-Length": fs.statSync(abs).size });
-    if (req.method === "HEAD") return res.end();
-    fs.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
+    if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${d.puerto}$`).test(String(req.headers.host || ""))) return negar(403, "host");
+    if (req.url.split("?")[0] === RUTA_AYUDANTE) {
+      if (req.method !== "GET" && req.method !== "HEAD") return negar(405, "solo lectura");
+      const js = Buffer.from(textoAyudante(d.origenPadre));
+      res.writeHead(200, { ...cabeceras, "Content-Type": "text/javascript; charset=utf-8", "Content-Length": js.length });
+      return res.end(req.method === "HEAD" ? undefined : js);
+    }
+    if (d.base) return servirEstatico(d, req, res, cabeceras, negar);
+    servirProxy(d, req, res, negar);
   });
-  return new Promise((ok, mal) => { servidor.on("error", mal); servidor.listen(puerto, "127.0.0.1", () => ok(servidor)); });
+  return new Promise((ok, mal) => { servidor.on("error", mal); servidor.listen(d.puerto, "127.0.0.1", () => ok(servidor)); });
 }
 
 function pararDemo(id) {
@@ -244,30 +534,37 @@ function pararDemo(id) {
 // al salir el ayudante (reinicio por scripts cambiados, cierre del programa) no queda ningún servidor colgado
 process.on("exit", () => { for (const d of demos.values()) if (d.hijo) { try { process.kill(-d.hijo.pid, "SIGKILL"); } catch {} } });
 
-async function iniciarDemo(id, raiz, confiable) {
+// Node: nunca se ejecuta el código del proyecto (podría escuchar en 0.0.0.0); solo su build estático
+function carpetaBuild(raiz) {
+  for (const c of ["dist", "build", "public"]) {
+    try { const idx = dentroReal(raiz, `${c}/index.html`, { debeExistir: true }); if (fs.statSync(idx).isFile()) return path.dirname(idx); } catch {}
+  }
+  return null;
+}
+
+async function iniciarDemo(id, raiz, confiable, origenPadre) {
   for (const [idDemo, d] of demos) if (d.proyecto === id) {   // uno por proyecto: si sigue vivo, el mismo; se renueva el plazo
     clearTimeout(d.reloj); d.reloj = setTimeout(() => pararDemo(idDemo), DURACION_DEMO); d.reloj.unref?.();
+    if (origenPadre) d.origenPadre = origenPadre;
     return { url: d.url, id: idDemo, tipo: d.tipo };
   }
   const { tipo, entrada } = resumenProyecto(raiz);
   if (!["web", "flask", "node"].includes(tipo)) throw fallo("sin_servidor", 400, tipo);
-  if (tipo !== "web" && !confiable()) throw fallo("no_confiable", 409);
+  let base = null;
+  if (tipo === "node" && !(base = carpetaBuild(raiz))) throw fallo("no_soportado", 409, "Gere o build (npm run build) e grave de novo");
+  if (tipo === "flask" && !confiable()) throw fallo("no_confiable", 409);
   const puerto = await puertoLibre(), idDemo = crypto.randomBytes(8).toString("hex");
-  const d = { proyecto: id, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, salida: "" };
+  const d = { proyecto: id, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, origenPadre, salida: "" };
   if (tipo === "web") {
-    const base = path.dirname(dentroReal(raiz, entrada, { debeExistir: true }));
-    d.servidor = await servidorEstatico(base, puerto);
+    d.base = path.dirname(dentroReal(raiz, entrada, { debeExistir: true }));
     const archivo = path.basename(entrada);
     if (!/^index\.html?$/i.test(archivo)) d.url += encodeURIComponent(archivo);
-  } else {
-    let exe, args;
-    if (tipo === "flask") { exe = pythonDelProyecto(raiz) || "python3"; args = ["-m", "flask", "--app", entrada, "run", "--host", "127.0.0.1", "--port", String(puerto), "--no-debugger", "--no-reload"]; }
-    else {
-      const pkg = leerJson(raiz, "package.json") || {};
-      if (pkg.scripts?.start) { exe = "npm"; args = ["start"]; } else { exe = "node"; args = [entrada]; }
-    }
-    d.hijo = spawn(exe, args, { cwd: raiz, detached: true, stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, PATH: PATH_COMPLETO, PORT: String(puerto), HOST: "127.0.0.1", FLASK_RUN_HOST: "127.0.0.1", BROWSER: "none",
+  } else if (tipo === "node") d.base = base;
+  else {   // flask: el propio Flask solo en 127.0.0.1 en un puerto interno; delante, el proxy que pone el ayudante
+    d.puertoInterno = await puertoLibre();
+    const args = ["-m", "flask", "--app", entrada, "run", "--host", "127.0.0.1", "--port", String(d.puertoInterno), "--no-debugger", "--no-reload"];
+    d.hijo = spawn(pythonDelProyecto(raiz) || "python3", args, { cwd: raiz, detached: true, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, PATH: PATH_COMPLETO, FLASK_RUN_HOST: "127.0.0.1", FLASK_RUN_PORT: String(d.puertoInterno), BROWSER: "none",
         PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", FLASK_DEBUG: "0", NO_COLOR: "1", FORCE_COLOR: "0" } });
     const guardar = t => { d.salida = (d.salida + t).slice(-4000); };
     d.hijo.stdout.on("data", guardar); d.hijo.stderr.on("data", guardar); d.hijo.on("error", e => guardar(String(e.message)));
@@ -275,10 +572,12 @@ async function iniciarDemo(id, raiz, confiable) {
   }
   demos.set(idDemo, d);
   d.reloj = setTimeout(() => pararDemo(idDemo), DURACION_DEMO); d.reloj.unref?.();
+  try { d.servidor = await servidorDemo(d); } catch (e) { pararDemo(idDemo); throw e; }
+  if (!d.hijo) return { url: d.url, id: idDemo, tipo };
   const limite = Date.now() + ESPERA_PUERTO;
   while (Date.now() < limite) {
-    if (await responde(puerto)) return { url: d.url, id: idDemo, tipo };
-    if (d.hijo && (d.hijo.exitCode != null || d.hijo.signalCode != null || !demos.has(idDemo))) { pararDemo(idDemo); throw fallo("demo_fallo", 502, d.salida.slice(-1500)); }
+    if (await responde(d.puertoInterno)) return { url: d.url, id: idDemo, tipo };
+    if (d.hijo.exitCode != null || d.hijo.signalCode != null || !demos.has(idDemo)) { pararDemo(idDemo); throw fallo("demo_fallo", 502, d.salida.slice(-1500)); }
     await new Promise(r => setTimeout(r, 300));
   }
   pararDemo(idDemo);
@@ -295,9 +594,12 @@ export async function atenderDemo({ req, ruta, url, responder, leerCuerpo, carpe
   }
   if (req.method === "POST" && ruta === "/pc/demo/iniciar") {
     const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
+    const origenPadre = validarOrigenPadre(c.origenPadre);
     // dos pedidos a la vez para el mismo proyecto esperan el mismo arranque (nunca dos servidores)
-    if (!arrancando.has(id)) arrancando.set(id, iniciarDemo(id, raiz, () => confiable(id)).finally(() => arrancando.delete(id)));
-    return responder(200, await arrancando.get(id)), true;
+    if (!arrancando.has(id)) arrancando.set(id, iniciarDemo(id, raiz, () => confiable(id), origenPadre).finally(() => arrancando.delete(id)));
+    const r = await arrancando.get(id);
+    const d = demos.get(r.id); if (d && origenPadre) d.origenPadre = origenPadre;   // quien llegó a un arranque ajeno también vale
+    return responder(200, r), true;
   }
   if (req.method === "POST" && ruta === "/pc/demo/parar") {
     const c = await leerCuerpo(req);
