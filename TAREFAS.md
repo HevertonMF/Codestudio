@@ -9,6 +9,16 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
+### Ideias do IDE — leva 1 (09/12/2026)
+- [x] Multicursor — GPT — → (GPT worker) Ctrl+D e Ctrl+Shift+L nos dois editores. Alt+clique e Alt+Shift+arrastar conferidos no navegador.
+- [x] Minimapa — GPT — → (GPT worker) Canvas por editor com traços por token, indicador da área visível, navegação e preferência persistente na paleta.
+- [x] Atalho do terminal — GPT — → (GPT worker) Ctrl+` alterna Terminal do PC no programa e Saída na web. Atalho listado na paleta.
+- [x] Substituição no projeto — GPT — → (GPT worker) Prévia por ocorrência, filtros e confirmação. Grava arquivos limpos do PC e mantém os já modificados no editor. Fluxo verificado com ponte simulada.
+- [x] Formatação por linguagem — GPT — → (GPT worker) Preferências e paleta controlam o salvamento por linguagem. Python e Java usam /pc/formatear com preservação do cursor e avisos discretos. Respostas 200, 404 e 422 conferidas com ponte simulada.
+- [x] Pontos de parada condicionais — GPT — → (GPT worker) Editor na margem, cor distinta e opções DAP para Python, Java e Node. Payload conferido com ponte simulada.
+- [x] Botões fixos — GPT — → (GPT worker) Itens dos menus podem ser fixados pela estrela ou pela paleta. Preferência persistente.
+- [x] O meu dia — GPT — → (GPT worker) Reaproveita Seu escritório com arquivos de ontem, pendências Git, tarefas de notas e atalhos. Respostas nova e antiga conferidas com ponte simulada.
+
 ### Revisão Muse 4 — 09/12/2026 — novidades pós-revisão 3 (commits 45a4873 até o último); só publicar depois de fechar Segurança 1-10 e os itens "Ainda aberto" abaixo
 #### Ainda aberto — da revisão 3 e anteriores (verificação com o zip de 09/12: PASSA 15, FALHA parcial 2, NÃO APLICADO 9, NÃO PROCEDE 1)
 - [ ] Segurança R2-7 — fechar de verdade: modo consulta só-leitura no MySQL e host restrito a localhost por defeito (a confirmação 428 e o `local` já passam) — Claude — scripts/puente_lenguajes.mjs:242-248,275-279; revisão pelo GPT → depois (modo só-leitura/localhost)
