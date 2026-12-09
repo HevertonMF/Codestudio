@@ -66,13 +66,42 @@ function carpetaVideos(raiz) {
   fs.mkdirSync(dir, { recursive: true });
   return dentroReal(raiz, "videos", { debeExistir: true });
 }
-// primer nombre libre: base.ext, base-2.ext, base-3.ext…
-function nombreLibre(dir, base, ext, extras = []) {
-  for (let i = 1; ; i++) {
-    const nombre = i === 1 ? base : `${base}-${i}`;
-    if (![ext, ...extras].some(e => fs.existsSync(path.join(dir, nombre + e)))) return path.join(dir, nombre + ext);
-  }
+// ¿el nombre ya está tomado? lstat no sigue enlaces: un enlace (roto o no) también cuenta como ocupado
+const ocupado = p => !!fs.lstatSync(p, { throwIfNoEntry: false });
+// carpeta privada para trabajar (0700, creada nueva por mkdtemp: nadie pudo dejar enlaces dentro)
+function carpetaPrivada(padre, prefijo) {
+  const dir = fs.mkdtempSync(path.join(padre, prefijo));
+  fs.chmodSync(dir, 0o700);
+  return dir;
 }
+// Mueve un archivo de una carpeta privada a «dir» (videos/ del proyecto) con el primer nombre libre (base.ext, base-2.ext…;
+// con «extras», ninguna de esas extensiones puede existir con ese nombre). Nunca sigue enlaces ni pisa nada:
+// link() y copyFile con COPYFILE_EXCL (O_CREAT|O_EXCL) fallan con EEXIST si el nombre existe, aunque sea un enlace.
+// Al final se comprueba con dentroReal que el archivo está dentro del proyecto y que es un archivo normal.
+function colocar(raiz, origen, dir, base, ext, extras = []) {
+  const real = fs.realpathSync(raiz);
+  if (dentroReal(raiz, path.relative(real, dir), { debeExistir: true }) !== dir || fs.lstatSync(dir).isSymbolicLink()) throw error("ruta", 400);
+  for (let i = 1; i < 10_000; i++) {
+    const nombre = i === 1 ? base : `${base}-${i}`, destino = path.join(dir, nombre + ext);
+    if ([ext, ...extras].some(e => ocupado(path.join(dir, nombre + e)))) continue;
+    try { fs.linkSync(origen, destino); }
+    catch (e) {
+      if (e.code === "EEXIST") continue;
+      if (!["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK"].includes(e.code)) throw e;
+      try { fs.copyFileSync(origen, destino, fs.constants.COPYFILE_EXCL); }
+      catch (e2) { if (e2.code === "EEXIST") continue; throw e2; }
+    }
+    fs.rmSync(origen, { force: true });
+    const st = fs.lstatSync(destino);
+    if (!st.isFile() || dentroReal(raiz, path.relative(real, destino), { debeExistir: true }) !== destino) { if (!st.isSymbolicLink()) fs.rmSync(destino, { force: true }); throw error("ruta", 400); }
+    return destino;
+  }
+  throw error("nombre", 409);
+}
+// nombre de una grabación: sin la fecha/hora que la página ya haya puesto (guardar-fin pone la suya delante)
+// «2026-12-09-1849-demo», «grabacion-2026-12-09T17-48-41-158Z», «demo 2026-12-09 18:49:00» → «demo» / «grabacion»
+const FECHA_EN_NOMBRE = /\d{4}-\d{2}-\d{2}(?:[T_ -]?\d{2}[-:h.]?\d{2}(?:[-:.]?\d{2}(?:[.,-]\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?/gi;
+export const nombreGrabacion = texto => nombreSeguro(String(texto || "").replace(FECHA_EN_NOMBRE, "-"), "grabacion");
 const relativaA = (raiz, abs) => path.relative(fs.realpathSync(raiz), abs).split(path.sep).join("/");
 
 // ---- ffprobe ----
@@ -139,16 +168,19 @@ async function miniaturas(abs, cantidad) {
 const grabaciones = new Map();
 function cancelarGrabacion(g) {
   grabaciones.delete(g.id); clearTimeout(g.reloj);
-  g.cola = g.cola.catch(() => {}).then(async () => { await g.archivo.close().catch(() => {}); fs.rmSync(g.temporal, { force: true }); });
+  g.cola = g.cola.catch(() => {}).then(async () => { await g.archivo.close().catch(() => {}); fs.rmSync(g.privado, { recursive: true, force: true }); });
   return g.cola;
 }
 const vigilar = g => { clearTimeout(g.reloj); g.reloj = setTimeout(() => cancelarGrabacion(g), INACTIVIDAD); g.reloj.unref?.(); };
 async function grabarInicio(raiz, nombre) {
   if (grabaciones.size >= MAX_GRABACIONES) throw error("ocupado", 409);
   const dir = carpetaVideos(raiz), id = crypto.randomBytes(12).toString("hex");
-  const temporal = path.join(dir, `.grabando-${id}.parte`);
-  const g = { id, raiz, dir, nombre: nombreSeguro(nombre, "grabacion"), temporal, total: 0, n: 0, cola: Promise.resolve() };
-  g.archivo = await fs.promises.open(temporal, "wx", 0o600);
+  // carpeta privada nueva dentro de videos/ (mismo disco: al final se mueve sin copiar 4 GB; /tmp puede ser pequeño)
+  const privado = carpetaPrivada(dir, ".grabando-");
+  const temporal = path.join(privado, "grabacion.parte");
+  const g = { id, raiz, dir, privado, nombre: nombreGrabacion(nombre), temporal, total: 0, n: 0, cola: Promise.resolve() };
+  try { g.archivo = await fs.promises.open(temporal, "wx", 0o600); }
+  catch (e) { fs.rmSync(privado, { recursive: true, force: true }); throw e; }
   grabaciones.set(id, g); vigilar(g);
   return { id };
 }
@@ -172,16 +204,17 @@ async function grabarFin(id) {
   if (!g) throw error("grabacion", 404);
   grabaciones.delete(g.id); clearTimeout(g.reloj);
   await g.cola; await g.archivo.close();
-  if (!g.total) { fs.rmSync(g.temporal, { force: true }); throw error("datos", 400, "gravação vazia"); }
+  if (!g.total) { fs.rmSync(g.privado, { recursive: true, force: true }); throw error("datos", 400, "gravação vazia"); }
   const d = new Date(), dos = n => String(n).padStart(2, "0");
   const base = `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}-${g.nombre}`;
-  const destino = nombreLibre(g.dir, base, ".webm");
   // el webm del MediaRecorder no trae duración ni índice: se re-empaqueta sin recodificar (rápido); si falla, queda tal cual
-  const arreglado = g.temporal + ".webm";
-  const r = await ejecutar("ffmpeg", ["-hide_banner", "-nostdin", "-v", "error", "-i", g.temporal, "-map", "0", "-c", "copy", "-f", "webm", "-y", arreglado], { timeout: 600_000 });
-  if (r.codigo === 0 && fs.statSync(arreglado, { throwIfNoEntry: false })?.size > 0) { fs.renameSync(arreglado, destino); fs.rmSync(g.temporal, { force: true }); }
-  else { fs.rmSync(arreglado, { force: true }); fs.renameSync(g.temporal, destino); }
-  return { ruta: relativaA(g.raiz, destino) };
+  const arreglado = path.join(g.privado, "arreglado.webm");
+  try {
+    const r = await ejecutar("ffmpeg", ["-hide_banner", "-nostdin", "-v", "error", "-i", g.temporal, "-map", "0", "-c", "copy", "-f", "webm", "-y", arreglado], { timeout: 600_000 });
+    const bueno = r.codigo === 0 && fs.lstatSync(arreglado, { throwIfNoEntry: false })?.size > 0;
+    const destino = colocar(g.raiz, bueno ? arreglado : g.temporal, g.dir, base, ".webm");
+    return { ruta: relativaA(g.raiz, destino) };
+  } finally { fs.rmSync(g.privado, { recursive: true, force: true }); }
 }
 
 // ---- exportar: cortes, título, subtítulos y formato en un solo ffmpeg ----
@@ -313,9 +346,12 @@ async function exportar(raiz, c) {
   let preparado;
   try { preparado = await prepararExportacion(raiz, c, temporal); }
   catch (e) { fs.rmSync(temporal, { recursive: true, force: true }); throw e; }
-  const dir = carpetaVideos(raiz);
-  const destino = nombreLibre(dir, nombreSeguro(String(c.salida || "").replace(/\.mp4$/i, ""), "video"), ".mp4", [".jpg"]);
-  const parcial = path.join(dir, `.exportando-${path.basename(destino)}`);
+  fs.chmodSync(temporal, 0o700);
+  let dir;
+  try { dir = carpetaVideos(raiz); } catch (e) { fs.rmSync(temporal, { recursive: true, force: true }); throw e; }
+  // ffmpeg escribe en la carpeta privada (fuera del proyecto); solo al final se mueve a videos/ con colocar()
+  const base = nombreSeguro(String(c.salida || "").replace(/\.mp4$/i, ""), "video");
+  const parcial = path.join(temporal, "exportando.mp4"), jpgTemporal = path.join(temporal, "miniatura.jpg");
   const id = crypto.randomBytes(9).toString("hex");
   const t = { id, estado: "trabajando", progreso: 0, oyentes: new Set(), creado: Date.now() };
   trabajos.set(id, t); trabajoActual = t;
@@ -339,17 +375,22 @@ async function exportar(raiz, c) {
     fs.rmSync(temporal, { recursive: true, force: true });
     avisar();
   };
-  hijo.on("error", e => { fs.rmSync(parcial, { force: true }); terminar("error", { error: "ffmpeg", detalle: e.message }); });
+  hijo.on("error", e => terminar("error", { error: "ffmpeg", detalle: e.message }));
   hijo.on("close", async codigo => {
     if (t.estado !== "trabajando") return;
-    if (t.cancelado) { fs.rmSync(parcial, { force: true }); return terminar("cancelado"); }
-    if (codigo !== 0) { fs.rmSync(parcial, { force: true }); return terminar("error", { error: "ffmpeg", detalle: errores.trim().split("\n").slice(-6).join("\n") }); }
-    fs.renameSync(parcial, destino);
-    // miniatura al lado: un fotograma del título (si hay) o de cerca del principio
-    const jpg = destino.replace(/\.mp4$/, ".jpg");
-    const momento = preparado.segundosTitulo ? preparado.segundosTitulo / 2 : Math.min(1, preparado.duracionTotal / 3);
-    const r = await ejecutar("ffmpeg", ["-hide_banner", "-nostdin", "-v", "error", "-y", "-ss", momento.toFixed(3), "-i", destino, "-frames:v", "1", "-vf", "scale='min(1280,iw)':-2", "-q:v", "3", jpg], { timeout: 60_000 });
-    terminar("listo", { progreso: 100, ruta: relativaA(raiz, destino), miniatura: r.codigo === 0 ? relativaA(raiz, jpg) : null });
+    if (t.cancelado) return terminar("cancelado");
+    if (codigo !== 0) return terminar("error", { error: "ffmpeg", detalle: errores.trim().split("\n").slice(-6).join("\n") });
+    try {
+      // miniatura: un fotograma del título (si hay) o de cerca del principio, también en la carpeta privada
+      const momento = preparado.segundosTitulo ? preparado.segundosTitulo / 2 : Math.min(1, preparado.duracionTotal / 3);
+      const r = await ejecutar("ffmpeg", ["-hide_banner", "-nostdin", "-v", "error", "-y", "-ss", momento.toFixed(3), "-i", parcial, "-frames:v", "1", "-vf", "scale='min(1280,iw)':-2", "-q:v", "3", jpgTemporal], { timeout: 60_000 });
+      const destino = colocar(raiz, parcial, dir, base, ".mp4", [".jpg"]);
+      let jpg = null;
+      if (r.codigo === 0 && fs.lstatSync(jpgTemporal, { throwIfNoEntry: false })?.isFile()) {
+        try { jpg = colocar(raiz, jpgTemporal, dir, path.basename(destino, ".mp4"), ".jpg"); } catch {}
+      }
+      terminar("listo", { progreso: 100, ruta: relativaA(raiz, destino), miniatura: jpg ? relativaA(raiz, jpg) : null });
+    } catch (e) { terminar("error", { error: e.message === "ruta" ? "ruta" : "guardar", detalle: e.message }); }
   });
   return { trabajo: id };
 }

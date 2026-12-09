@@ -8,10 +8,12 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   capturar: rect => ipcRenderer.invoke("codestudio:capturar", rect),
   // lo guardado para funcionar sin internet: { total, tamano, urls: [{ url, fecha, tamano }] }
   estadoSinRed: () => ipcRenderer.invoke("codestudio:sinRed"),
-  // «Gravar tela»: { wayland, audioSistema, error, fuentes: [{ id, nombre, tipo: "pantalla"|"ventana", miniatura (PNG base64 o null) }] }
-  // lista vacía (Wayland sin portal, selección cancelada…) → grabar el marco del propio programa, como el vídeo automático
+  // «Gravar tela»: { wayland, sistema, audioSistema, error, fuentes: [{ id, nombre, tipo: "pantalla"|"ventana", miniatura (PNG base64 o null) }] }
+  // llamar SOLO al pulsar «Escolher janela ou tela…». En Wayland la lista viene vacía; si sistema es true,
+  // elegirFuente("sistema") hace que el próximo getDisplayMedia abra el selector del propio sistema (portal)
   fuentesGrabacion: () => ipcRenderer.invoke("codestudio:fuentesGrabacion"),
-  // la fuente para el PRÓXIMO getDisplayMedia (vale 2 min y una sola vez); null → volver al marco del programa
+  // la fuente para el PRÓXIMO getDisplayMedia (vale 2 min y una sola vez): id de la lista, "sistema" (Wayland con portal)
+  // o null → el marco del programa («Só a janela do Codestudio», sin desktopCapturer ni portal)
   elegirFuente: id => ipcRenderer.invoke("codestudio:elegirFuente", id),
   // carpetas abiertas desde el terminal («codestudio .»)
   carpetaPendiente: () => ipcRenderer.invoke("codestudio:carpetaPendiente"),

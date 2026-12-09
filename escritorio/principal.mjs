@@ -1,6 +1,7 @@
 // Codestudio para Linux: una ventana propia con el sitio publicado y el ayudante del PC (vídeos, terminal, Git, IAs) incluido.
 // El sitio se carga desde internet (siempre la última versión); lo que necesita el PC corre aquí dentro.
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, webContents } from "electron";
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -78,35 +79,56 @@ ipcMain.handle("codestudio:capturar", async (evento, rect) => {
 // ---- «Gravar tela»: la página pide las ventanas y pantallas del PC y elige una para su PRÓXIMO getDisplayMedia ----
 // Sin elección (o si caducó), getDisplayMedia sigue entregando el marco del propio sitio (el vídeo automático).
 // Audio del sistema solo donde Electron lo permite (Windows, «loopback»); el micrófono lo pide la página con getUserMedia.
-// Wayland: Chromium no puede listar ventanas; getSources abre el selector del sistema (portal de xdg-desktop-portal/PipeWire)
-// y devuelve solo lo que la persona eligió allí, o nada si cancela, si no hay portal o si el programa corre en XWayland
-// (allí solo se ven ventanas X11). Lista vacía → la página graba el marco del propio programa, como antes.
+// La lista solo se pide cuando la página la pide (botón «Escolher janela ou tela…»), nunca al abrir el diálogo.
+// Wayland: NO se llama a desktopCapturer al listar (sin portal de screencast, p. ej. en Xvfb, Electron se cae con SIGSEGV,
+// «ScreenCastPortal failed: 2»). Se devuelve { wayland: true, fuentes: [], sistema } y, si hay portal (sistema: true),
+// la página puede elegir "sistema": el próximo getDisplayMedia abre el selector del propio sistema (xdg-desktop-portal).
+// «Só a janela do Codestudio» (null) nunca pasa por desktopCapturer ni por el portal: usa el marco, como el vídeo automático.
+// useSystemPicker de setDisplayMediaRequestHandler solo existe en macOS y sustituiría también el marco del vídeo automático,
+// por eso no se activa: en Linux el selector del sistema es el portal que abre getSources dentro del manejador.
 const WAYLAND = process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY);
 let fuentesListadas = new Map();   // id → DesktopCapturerSource de la última lista (solo se puede elegir de ahí)
-let fuenteElegida = null;          // { fuente, contenidos, expira }
+let fuenteElegida = null;          // { fuente | sistema: true, contenidos, expira }
 const quien = marco => { try { return webContents.fromFrame(marco)?.id ?? null; } catch { return null; } };
+// ¿hay portal de screencast de verdad? (bus de sesión con org.freedesktop.portal.ScreenCast y un socket de Wayland vivo)
+let portalCache;
+function hayPortal() {
+  if (!WAYLAND) return Promise.resolve(false);
+  if (portalCache) return portalCache;
+  const socket = process.env.WAYLAND_DISPLAY && path.resolve(process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid?.(), process.env.WAYLAND_DISPLAY);
+  let esSocket = false; try { esSocket = !!socket && fs.statSync(socket).isSocket(); } catch {}
+  if (!esSocket) return (portalCache = Promise.resolve(false));
+  return (portalCache = new Promise(ok => execFile("gdbus", ["introspect", "--session", "--dest", "org.freedesktop.portal.Desktop",
+    "--object-path", "/org/freedesktop/portal/desktop"], { timeout: 3000 }, (e, salida) => ok(!e && String(salida).includes("org.freedesktop.portal.ScreenCast")))));
+}
 ipcMain.handle("codestudio:fuentesGrabacion", async evento => {
   if (!delSitio(evento.senderFrame?.url)) return null;
+  const audioSistema = process.platform === "win32";
+  if (WAYLAND) { fuentesListadas = new Map(); return { wayland: true, sistema: await hayPortal(), audioSistema, error: null, fuentes: [] }; }
   let lista = [], error = null;
   try {
-    // en Wayland el selector del sistema espera a la persona: se le da un minuto
     lista = await Promise.race([
       desktopCapturer.getSources({ types: ["window", "screen"], thumbnailSize: { width: 240, height: 135 }, fetchWindowIcons: false }),
-      new Promise((_, mal) => setTimeout(() => mal(new Error("tempo esgotado")), 60_000)),
+      new Promise((_, mal) => setTimeout(() => mal(new Error("tempo esgotado")), 20_000)),
     ]);
   } catch (e) { error = String(e?.message || e); }
   const propia = ventana?.getMediaSourceId?.();   // la ventana del propio programa no se ofrece (se grabaría a sí misma en espejo)
   lista = lista.filter(f => f.id !== propia);
   fuentesListadas = new Map(lista.map(f => [f.id, f]));
   return {
-    wayland: WAYLAND, audioSistema: process.platform === "win32", error,
+    wayland: false, sistema: false, audioSistema, error,
     fuentes: lista.map(f => ({ id: f.id, nombre: f.name, tipo: f.id.startsWith("screen:") ? "pantalla" : "ventana",
       miniatura: f.thumbnail && !f.thumbnail.isEmpty() ? f.thumbnail.toPNG().toString("base64") : null })),
   };
 });
-ipcMain.handle("codestudio:elegirFuente", (evento, id) => {
+ipcMain.handle("codestudio:elegirFuente", async (evento, id) => {
   if (!delSitio(evento.senderFrame?.url)) return false;
   if (id === null || id === undefined || id === "") { fuenteElegida = null; return true; }   // volver al marco del programa
+  if (id === "sistema") {   // selector del sistema (portal de Wayland), solo si existe de verdad
+    if (!(await hayPortal())) return false;
+    fuenteElegida = { sistema: true, contenidos: evento.sender.id, expira: Date.now() + 2 * 60_000 };
+    return true;
+  }
   const fuente = fuentesListadas.get(String(id));
   if (!fuente) return false;
   fuenteElegida = { fuente, contenidos: evento.sender.id, expira: Date.now() + 2 * 60_000 };
@@ -164,6 +186,11 @@ app.whenReady().then(async () => {
     const elegida = fuenteElegida;
     if (elegida && elegida.expira > Date.now() && elegida.contenidos === quien(peticion.frame)) {
       fuenteElegida = null;
+      if (elegida.sistema) {   // Wayland: getSources abre el selector del sistema y devuelve solo lo elegido (vacío = cancelado)
+        desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } })
+          .then(lista => responder(lista[0] ? { video: lista[0] } : {}), () => responder({}));
+        return;
+      }
       const r = { video: elegida.fuente };
       if (peticion.audioRequested && process.platform === "win32") r.audio = "loopback";
       return responder(r);
