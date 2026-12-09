@@ -104,34 +104,59 @@ def aplicadas(con):
     return {i: f for i, f in con.execute("SELECT id, fecha FROM _migraciones")}
 
 
+def saltar(sql, i):
+    """si en «i» empieza un texto/identificador entre comillas o un comentario, devuelve (tipo, posición después de él);
+    si no, None. Es el único lugar que sabe dónde terminan («sentencias» y «sin_comentarios_en» lo usan)"""
+    n, ch = len(sql), sql[i]
+    if ch in "'\"`[":
+        fin = "]" if ch == "[" else ch
+        i += 1
+        while i < n:
+            if sql[i] == fin:
+                if fin != "]" and i + 1 < n and sql[i + 1] == fin:   # comilla doble dentro del texto
+                    i += 2
+                    continue
+                return "texto", i + 1
+            i += 1
+        return "texto", n
+    if sql.startswith("--", i):
+        j = sql.find("\n", i)
+        return "comentario", n if j < 0 else j
+    if sql.startswith("/*", i):
+        j = sql.find("*/", i + 2)
+        return "comentario", n if j < 0 else j + 2
+    return None
+
+
 def sentencias(sql):
     """parte el .sql en sentencias completas: los «;» dentro de textos, comentarios o del cuerpo de un TRIGGER no cortan"""
     partes, inicio, i, n = [], 0, 0, len(sql)
     while i < n:
-        ch = sql[i]
-        if ch in "'\"`[":
-            fin = "]" if ch == "[" else ch
-            i += 1
-            while i < n:
-                if sql[i] == fin:
-                    if fin != "]" and i + 1 < n and sql[i + 1] == fin:   # comilla doble dentro del texto
-                        i += 2
-                        continue
-                    break
-                i += 1
-        elif sql.startswith("--", i):
-            j = sql.find("\n", i)
-            i = n if j < 0 else j
-        elif sql.startswith("/*", i):
-            j = sql.find("*/", i + 2)
-            i = n if j < 0 else j + 1
-        elif ch == ";" and sqlite3.complete_statement(sql[inicio:i + 1]):
+        salto = saltar(sql, i)
+        if salto:
+            i = salto[1]
+            continue
+        if sql[i] == ";" and sqlite3.complete_statement(sql[inicio:i + 1]):
             partes.append(sql[inicio:i + 1])
             inicio = i + 1
         i += 1
     if sql[inicio:].strip():
         partes.append(sql[inicio:])
     return partes
+
+
+def sin_comentarios_en(sentencia):
+    """la sentencia con cada comentario (/* */ o --) fuera de textos cambiado por un espacio, como lo lee SQLite"""
+    trozos, i, n = [], 0, len(sentencia)
+    while i < n:
+        salto = saltar(sentencia, i)
+        if salto:
+            trozos.append(" " if salto[0] == "comentario" else sentencia[i:salto[1]])
+            i = salto[1]
+        else:
+            trozos.append(sentencia[i])
+            i += 1
+    return "".join(trozos)
 
 
 def sin_comentarios(sentencia):
@@ -172,7 +197,7 @@ def tipo_sentencia(sentencia):
 
 def pragma_fuera(sentencia):
     """(nombre, 0|1) si la sentencia es PRAGMA foreign_keys/defer_foreign_keys con valor; si no, None"""
-    m = PRAGMA_FUERA.match(sin_comentarios(sentencia))
+    m = PRAGMA_FUERA.match(sin_comentarios_en(sentencia).strip())   # comentarios en cualquier sitio, no solo delante
     if not m:
         return None
     crudo = (m.group(2) or m.group(3) or "").strip().strip("'\"").lower()
