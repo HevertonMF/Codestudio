@@ -4,13 +4,17 @@
 // y una línea en .codestudio/publicaciones.json del proyecto (fecha, dirección, commit).
 //  - POST /pc/publicar/info {proyecto}            -> { carpeta, nombre, flask, construir, historial, wrangler,
 //                                                       archivos (hasta 500, ordenados), totalArchivos, excluidos (hasta 50 sensibles) }
-//  - POST /pc/publicar {proyecto, carpeta?, nombre?, construir?} -> { url, registro, salida }
+//  - POST /pc/publicar {proyecto, carpeta?, nombre?, construir?, sinConstruir?, ignorarSegredos?} -> { url, registro, salida }
+//      sinConstruir: no ejecuta «npm run build» (que corre código del proyecto) y publica la carpeta como está
+//      antes de subir se buscan claves en los archivos de texto copiados: si hay, 422 { error: "segredos", achados: [{archivo, linea, tipo}] }
+//      y no se publica, salvo con ignorarSegredos: true
 //  - POST /pc/publicar/volver {proyecto, indice}  -> publica otra vez la copia guardada de esa versión
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
+import { buscarSecretosEnTexto } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
 const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
@@ -82,6 +86,25 @@ function resumenArchivos(raiz, carpeta) {
     return { archivos: [], totalArchivos: 0, excluidos: [] };
   }
 }
+// claves o contraseñas en los archivos de texto de la copia que se va a subir (hasta 20 hallazgos)
+const TEXTO = /\.(html?|css|m?js|cjs|jsx|tsx?|json|webmanifest|map|txt|xml|svg|ya?ml|toml|ini|cfg|conf|env|properties|vue|svelte)$/i;
+export function secretosEnCopia(copia, archivos) {
+  const achados = [];
+  for (const r of archivos) {
+    if (achados.length >= 20) break;
+    const abs = path.join(copia, ...r.split("/"));
+    let texto;
+    try {
+      const st = fs.statSync(abs);
+      if (st.size > 5_000_000) continue;
+      const buf = fs.readFileSync(abs);
+      if (!TEXTO.test(r) && buf.subarray(0, 8000).includes(0)) continue;   // binario (imagen, fuente…)
+      texto = buf.toString("utf8");
+    } catch { continue; }
+    achados.push(...buscarSecretosEnTexto(r, texto, 20 - achados.length));
+  }
+  return achados;
+}
 async function desplegar(carpeta, nombre) {
   await ejecutar("wrangler", ["pages", "project", "create", nombre, "--production-branch", "main"], carpeta, 120_000);   // si ya existe, da error y sigue
   const r = await ejecutar("wrangler", ["pages", "deploy", carpeta, "--project-name", nombre, "--branch", "main", "--commit-dirty=true"], carpeta);
@@ -95,15 +118,25 @@ async function publicar(id, raiz, c) {
   if (i.flask) throw Object.assign(new Error("flask"), { status: 400 });   // un servidor Flask no corre en Cloudflare Pages
   const nombre = nombreCf(c.nombre || i.nombre);
   let salidaBuild = "";
-  if (c.construir ?? i.construir) {
+  if (!c.sinConstruir && (c.construir ?? i.construir)) {
     const b = await ejecutar("npm", ["run", "build"], raiz);
     salidaBuild = b.salida;
     if (b.codigo !== 0) throw Object.assign(new Error("build"), { status: 502, detalle: b.salida.slice(-1500) });
   }
-  const origen = dentroReal(raiz, c.carpeta || i.carpeta, { debeExistir: true });
+  let origen;
+  try { origen = dentroReal(raiz, c.carpeta || i.carpeta, { debeExistir: true }); }
+  catch (e) { if (c.sinConstruir && e.status === 404) throw Object.assign(new Error("sin_index"), { status: 400 }); throw e; }   // dist/ aún sin construir
   const fecha = new Date().toISOString().replace(/[:.]/g, "-");
   const copia = path.join(ARCHIVO, String(id).replace(/[^\w-]/g, ""), fecha);
   const archivos = copiarSitio(origen, copia);
+  if (!c.ignorarSegredos) {
+    const { archivos: lista } = listarSitio(copia);
+    const achados = secretosEnCopia(copia, lista);
+    if (achados.length) {
+      fs.rmSync(copia, { recursive: true, force: true });   // no queda en el historial una copia que no se subió
+      throw Object.assign(new Error("segredos"), { status: 422, achados });
+    }
+  }
   const { url, salida } = await desplegar(copia, nombre);
   const commit = (await ejecutar("git", ["rev-parse", "--short", "HEAD"], raiz, 10_000)).salida.trim().split("\n")[0];
   const registro = { fecha: Date.now(), url, nombre, archivos, commit: /^[0-9a-f]{4,}$/.test(commit) ? commit : "", copia };
@@ -137,5 +170,6 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
   if (publicando) return responder(409, { error: "ocupado" }), true;
   publicando = true;
   try { return responder(200, ruta === "/pc/publicar" ? await publicar(id, raiz, c) : await volver(raiz, c.indice)), true; }
+  catch (e) { if (e.message === "segredos") return responder(422, { error: "segredos", achados: e.achados }), true; throw e; }
   finally { publicando = false; }
 }

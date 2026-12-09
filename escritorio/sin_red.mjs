@@ -13,6 +13,29 @@ const PUBLICOS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com
   "pypi.org", "files.pythonhosted.org"]);
 const CABECERAS_GUARDADAS = ["content-type", "content-encoding-original", "access-control-allow-origin", "cross-origin-resource-policy", "cache-control"];
 
+// Cada dirección guardada es un par: <clave>.json (url, estado, cabeceras y «cuerpo»: el nombre del archivo del cuerpo)
+// y <clave>.<sha256 corto>.cuerpo. Se escribe primero el cuerpo con nombre nuevo, después el .json que apunta a él
+// (los dos con temporal + rename) y solo al final se borra el cuerpo anterior: el .json nunca apunta a un cuerpo a medias.
+// Al leer, si el cuerpo al que apunta no existe o no tiene el tamaño anotado, esa dirección cuenta como no guardada.
+// (Las copias de antes, <clave>.cuerpo sin «cuerpo» en el .json, también se leen.)
+export function leerGuardado(base) {
+  const meta = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
+  const nombre = typeof meta.cuerpo === "string" && /^[0-9a-f]{64}\.[0-9a-f]{16}\.cuerpo$/.test(meta.cuerpo) ? meta.cuerpo : path.basename(base) + ".cuerpo";
+  const cuerpo = fs.readFileSync(path.join(path.dirname(base), nombre));
+  if (meta.tamano != null && cuerpo.length !== meta.tamano) throw new Error("incompleto");
+  return { meta, cuerpo };
+}
+const atomico = (destino, datos) => { const tmp = `${destino}.tmp-${process.pid}-${Date.now()}`; fs.writeFileSync(tmp, datos); fs.renameSync(tmp, destino); };
+export function guardarPar(base, cuerpo, meta) {
+  const clave = path.basename(base), carpeta = path.dirname(base);
+  let anterior = null; try { anterior = JSON.parse(fs.readFileSync(base + ".json", "utf8")).cuerpo; } catch {}
+  const nombre = `${clave}.${crypto.createHash("sha256").update(cuerpo).digest("hex").slice(0, 16)}.cuerpo`;
+  atomico(path.join(carpeta, nombre), cuerpo);
+  atomico(base + ".json", JSON.stringify({ ...meta, cuerpo: nombre, tamano: cuerpo.length }));
+  const viejos = [clave + ".cuerpo", typeof anterior === "string" ? anterior : null];   // el formato antiguo y el cuerpo anterior
+  for (const v of viejos) if (v && v !== nombre && /^[0-9a-f]{64}(\.[0-9a-f]{16})?\.cuerpo$/.test(v)) fs.rm(path.join(carpeta, v), { force: true }, () => {});
+}
+
 // Lo que ya está guardado para funcionar sin internet (botón «Preparar para o exame»): direcciones y tamaño
 export function resumenSinRed() {
   const urls = []; let tamano = 0;
@@ -20,9 +43,8 @@ export function resumenSinRed() {
   for (const n of nombres) {
     if (!n.endsWith(".json")) continue;
     try {
-      const meta = JSON.parse(fs.readFileSync(path.join(CARPETA, n), "utf8"));
-      const st = fs.statSync(path.join(CARPETA, n.replace(/\.json$/, ".cuerpo")));
-      urls.push({ url: String(meta.url), fecha: meta.fecha, tamano: st.size }); tamano += st.size;
+      const { meta, cuerpo } = leerGuardado(path.join(CARPETA, n.replace(/\.json$/, "")));
+      urls.push({ url: String(meta.url), fecha: meta.fecha, tamano: cuerpo.length }); tamano += cuerpo.length;
     } catch {}
   }
   return { total: urls.length, tamano, urls: urls.slice(0, 5000) };
@@ -59,17 +81,16 @@ export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
           const cuerpo = Buffer.from(await r.arrayBuffer());
           if (cuerpo.length <= MAX_ARCHIVO) {
             const cab = {}; for (const n of CABECERAS_GUARDADAS) { const v = r.headers.get(n); if (v) cab[n] = v; }
-            // escritura atómica (temporal + rename): una copia a medias nunca se sirve sin internet
-            const atomico = (destino, datos, listo) => { const tmp = `${destino}.tmp-${process.pid}-${Date.now()}`; fs.writeFile(tmp, datos, e => (e ? listo(e) : fs.rename(tmp, destino, listo))); };
-            atomico(base + ".cuerpo", cuerpo, e => { if (!e) atomico(base + ".json", JSON.stringify({ url: req.url, estado: r.status, cab, fecha: Date.now() }), () => {}); });
+            // par cuerpo + .json consistente (ver guardarPar): una copia a medias nunca se sirve sin internet
+            setImmediate(() => { try { guardarPar(base, cuerpo, { url: req.url, estado: r.status, cab, fecha: Date.now() }); } catch {} });
           }
           return new Response(cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers });
         }
         return r;
       } catch (error) {   // sin red: la copia guardada, si existe
         try {
-          const meta = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
-          return new Response(fs.readFileSync(base + ".cuerpo"), { status: meta.estado, headers: { ...meta.cab, "x-codestudio-copia": "1" } });
+          const { meta, cuerpo } = leerGuardado(base);
+          return new Response(cuerpo, { status: meta.estado, headers: { ...meta.cab, "x-codestudio-copia": "1" } });
         } catch { throw error; }
       }
     });

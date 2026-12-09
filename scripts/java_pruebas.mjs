@@ -32,6 +32,17 @@ function archivosJava(raiz) {
   return { java, jars };
 }
 
+// raíces de código para -sourcepath: las de siempre que existan y la raíz del paquete del archivo de prueba
+// (src/test/java/a/b/PruebaX.java con «package a.b» -> src/test/java)
+function raicesFuente(raiz, abs, paquete) {
+  const raices = ["src/main/java", "src/test/java", "src", "test"].map(d => path.join(raiz, d)).filter(d => fs.existsSync(d));
+  const partes = paquete ? paquete.split(".") : [];
+  let dir = path.dirname(abs);
+  for (let i = partes.length - 1; i >= 0 && dir; i--) dir = path.basename(dir) === partes[i] ? path.dirname(dir) : null;
+  if (dir && (dir === raiz || dir.startsWith(raiz + path.sep))) raices.unshift(dir);
+  return [...new Set(raices)];
+}
+
 export async function correrJunit(raiz, archivo, metodo) {
   if (!junitDisponible()) throw Object.assign(new Error("lenguaje"), { status: 404 });
   const abs = dentroReal(raiz, archivo, { debeExistir: true });
@@ -46,7 +57,16 @@ export async function correrJunit(raiz, archivo, metodo) {
     fs.writeFileSync(lista, java.map(f => `"${f.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join("\n"));
     const cp = [JAR, ...jars].join(":");
     // -proc:none: no ejecutar annotation processors que vengan en los .jar del proyecto
-    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", cp, "-proc:none", "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
+    const base = ["-d", salidaClases, "-cp", cp, "-proc:none", "-encoding", "UTF-8", "-nowarn"];
+    // primero solo el archivo de prueba: javac busca en -sourcepath lo que use y compila solo eso
+    // (un archivo roto que la prueba no usa ya no impide correrla); si falla, el modo de antes con todos los .java
+    const raices = raicesFuente(raiz, abs, paquete);
+    let comp = raices.length ? await ejecutar("javac", [...base, "-sourcepath", raices.join(":"), abs], raiz) : { codigo: 1 };
+    if (comp.codigo !== 0) {
+      fs.rmSync(salidaClases, { recursive: true, force: true });
+      const todo = await ejecutar("javac", [...base, `@${lista}`], raiz);
+      if (todo.codigo === 0 || !raices.length) comp = todo;   // si los dos fallan, se muestra el error del modo corto (el del archivo de la prueba)
+    }
     if (comp.codigo !== 0) return { resultados: [], compilacion: comp.salida.replaceAll(raiz + "/", ""), codigo: comp.codigo };
     const seleccion = metodo ? ["--select-method", `${clase}#${metodo}`] : ["--select-class", clase];
     const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,

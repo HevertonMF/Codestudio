@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { buscarSecretos } from "./secretos.mjs";   // claves o contraseñas en el diff (mismas reglas que al publicar)
 import { dentroReal } from "./puente_disco.mjs";
 import { rutaClaude, pedirClaude, MODELO_NORMAL, MODELO_RAPIDO } from "./claude_local.mjs";
 import { crearPunto } from "./copias_local.mjs";   // punto de restauración antes de cada pedido
@@ -252,19 +253,6 @@ function deshacer(ej, rutas) {
 // ---- revisar antes del commit y post de la semana ----
 const git = (raiz, args, max = 400_000) => new Promise(ok => execFile("git", ["-C", raiz, ...args], { timeout: 30_000, maxBuffer: 20_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
   (e, out) => ok(e ? null : String(out).slice(0, max))));
-// lo que suele ser una clave o contraseña puesta en el código (se avisa aunque la IA no lo vea)
-const PATRONES_SECRETO = [/gsk_[A-Za-z0-9]{20,}/, /sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/, /AKIA[0-9A-Z]{16}/, /ghp_[A-Za-z0-9]{30,}/, /AIza[0-9A-Za-z_-]{30,}/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b(?:password|passwd|contrase(?:ñ|n)a|senha|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i];
-function buscarSecretos(diff) {
-  const hallados = []; let archivo = "", linea = 0;
-  for (const l of diff.split("\n")) {
-    if (l.startsWith("+++ b/")) { archivo = l.slice(6); continue; }
-    const m = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)/); if (m) { linea = Number(m[1]) - 1; continue; }
-    if (l.startsWith("+") && !l.startsWith("+++")) { linea++; if (PATRONES_SECRETO.some(p => p.test(l))) hallados.push({ archivo, linea, texto: "Parece uma chave ou senha no código." }); }
-    else if (!l.startsWith("-")) linea++;
-  }
-  return hallados.slice(0, 20);
-}
 const SISTEMA_REVISAR = `Você revisa as mudanças de um estudante de DAM antes do commit, como um colega experiente. Recebe o diff (e arquivos novos).
 Responda SOMENTE com JSON: {"mensaje":"mensagem de commit","resumen":"1-2 frases do que mudou","problemas":[{"archivo":"...","linea":12,"gravedad":"alta|media|baja","texto":"..."}],"secretos":[{"archivo":"...","linea":3,"texto":"..."}]}
 - "mensaje": no estilo dos commits anteriores do projeto (exemplos em COMMITS RECENTES), uma linha clara, no mesmo idioma deles; sem prefixos inventados.

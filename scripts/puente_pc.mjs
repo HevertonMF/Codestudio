@@ -253,6 +253,7 @@ async function correrPytest(raiz, nodo) {
 const METODOS_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 async function peticionLocal(c) {
   let u; try { u = new URL(String(c.url || "")); } catch { throw Object.assign(new Error("datos"), { status: 400 }); }
+  if (u.username || u.password) throw Object.assign(new Error("datos"), { status: 400, detalle: "userinfo" });   // nada de usuario:clave@ en la dirección
   if (!/^https?:$/.test(u.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname) || Number(u.port || 80) === 8790)
     throw Object.assign(new Error("datos"), { status: 400, detalle: "Só endereços deste PC (127.0.0.1 ou localhost)." });
   const metodo = String(c.metodo || "GET").toUpperCase();
@@ -260,7 +261,8 @@ async function peticionLocal(c) {
   const cabeceras = new Headers();
   for (const par of Array.isArray(c.cabeceras) ? c.cabeceras.slice(0, 40) : []) {
     const [k, v] = Array.isArray(par) ? par : [];
-    if (/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(String(k || ""))) try { cabeceras.set(String(k), String(v ?? "").slice(0, 4000)); } catch {}
+    // Host sale siempre de la URL (el que mande la persona se ignora); Authorization y Cookie pasan: son de su propia app
+    if (/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(String(k || "")) && String(k).toLowerCase() !== "host") try { cabeceras.set(String(k), String(v ?? "").slice(0, 4000)); } catch {}
   }
   const inicio = Date.now();
   let r;
@@ -320,6 +322,19 @@ function tareasDe(ruta) {
   if (hayTests) tareas.push({ nombre: "pytest: rodar os testes", comando: "python3 -m pytest -q", origen: "testes" });
   if (leer("wrangler.toml") != null) tareas.push({ nombre: "wrangler: testar local", comando: "npx wrangler dev", origen: "wrangler.toml" });
   return tareas;
+}
+// «Confiar neste projeto»: las tareas detectadas no se ejecutan hasta que la persona confía en esa lista exacta.
+// huella = sha256 de los pares nombre+comando en orden; si el package.json o tareas.json cambian, hay que volver a confiar.
+const huellaTareas = tareas => crypto.createHash("sha256").update(JSON.stringify(tareas.map(t => [t.nombre, t.comando]))).digest("hex");
+function tareasConHuella(id) {
+  const tareas = tareasDe(carpetaDe(id)), huella = huellaTareas(tareas);
+  return { tareas, huella, confiable: leerConfig().proyectos[id]?.huellaTareas === huella };
+}
+function confiarTareas(id, huella) {
+  const { huella: actual } = tareasConHuella(String(id || ""));
+  if (String(huella || "") !== actual) throw Object.assign(new Error("cambio"), { status: 409 });
+  const c = leerConfig(); c.proyectos[id].huellaTareas = actual; guardarConfig(c);
+  return { ok: true };
 }
 
 // ---- IAs del PC (Claude Code, GPT por Codex, Gemini, Ollama local) ----
@@ -502,7 +517,8 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
     if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
-    if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, { tareas: tareasDe(carpetaDe(url.searchParams.get("proyecto"))) });
+    if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, tareasConHuella(url.searchParams.get("proyecto")));
+    if (req.method === "POST" && ruta === "/pc/tareas/confiar") { const c = await leerCuerpo(req); return responder(200, confiarTareas(c.proyecto, c.huella)); }
     if (req.method === "POST" && ruta === "/pc/ia") {
       if (iaOcupada) return responder(409, { error: "ocupado" });
       const c = await leerCuerpo(req); iaOcupada = true;
@@ -513,6 +529,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
