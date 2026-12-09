@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del p
 import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de Python por proyecto
 import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
+import { formatear } from "./formatear.mjs";   // «Formatar documento» de Python (black) y Java (google-java-format)
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -290,6 +291,7 @@ async function resumenProyecto(id, p) {
     const estado = await g(["status", "--porcelain"]), ultimo = await g(["log", "-1", "--pretty=%s%x00%ct"]);
     const [mensaje, ct] = ultimo.stdout.trim().split("\0");
     r.git = { rama: rama.stdout.trim(), cambios: estado.stdout.split("\n").filter(Boolean).length, ultimo: ct ? { mensaje, fecha: Number(ct) * 1000 } : null };
+    try { r.pendiente = await pendienteProyecto(p.ruta); } catch {}
   }
   // notas del proyecto (notas/*.md): título, fecha y la primera tarea sin hacer
   const dirNotas = path.join(p.ruta, "notas"), notas = [];
@@ -305,6 +307,40 @@ async function resumenProyecto(id, p) {
   try { r.modificado = fs.statSync(p.ruta).mtimeMs; } catch {}
   return r;
 }
+// «O meu dia»: lo que quedó sin commit. Ligero: solo git status y stat de cada archivo, con tiempo corto por proyecto.
+// pendiente = { archivos: [{ruta, mtime}] (hasta 10, los más recientes primero), ultimoTrabajo, ramaSinPush (null sin upstream) }
+// _todos (interno, se quita antes de responder): todos los archivos cambiados con su mtime, para la lista «ayer»
+const TIEMPO_PENDIENTE = 4000, MAX_ARCHIVOS_STAT = 3000;
+async function pendienteProyecto(raiz) {
+  const g = args => ejecutarArchivo("git", ["-C", raiz, ...args], { timeout: TIEMPO_PENDIENTE });
+  const [estado, adelante] = await Promise.all([
+    g(["-c", "core.quotepath=off", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]),
+    g(["rev-list", "--count", "@{upstream}..HEAD"]),   // falla (código ≠ 0) si la rama no tiene upstream
+  ]);
+  if (estado.codigo !== 0) return null;
+  const rutas = new Set();
+  for (const entrada of estado.stdout.split("\0")) {
+    if (entrada.length < 4) continue;
+    if (entrada[0] === "D" || entrada[1] === "D") continue;   // borrado: no hay archivo que mirar
+    rutas.add(entrada.slice(3));
+    if (rutas.size >= MAX_ARCHIVOS_STAT) break;
+  }
+  const todos = [];
+  for (const rel of rutas) {
+    try { const st = fs.lstatSync(path.join(raiz, rel)); if (st.isFile() || st.isSymbolicLink()) todos.push({ ruta: rel, mtime: st.mtimeMs }); } catch {}
+  }
+  todos.sort((a, b) => b.mtime - a.mtime);
+  const n = Number(adelante.stdout.trim());
+  return { archivos: todos.slice(0, 10), ultimoTrabajo: todos[0]?.mtime ?? null,
+    ramaSinPush: adelante.codigo === 0 && Number.isFinite(n) ? n : null, _todos: todos };
+}
+// límites de «ayer» en la hora local del PC: [00:00 de ayer, 00:00 de hoy)
+function rangoAyer(ahora = new Date()) {
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+  const ayer = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - 1).getTime();
+  return [ayer, hoy];
+}
+
 // ---- informe de la semana: commits y tareas hechas (líneas «- [x]» de las notas cambiadas) de los últimos 7 días ----
 async function semanaProyecto(id, p, desde) {
   const r = { id, nombre: p.nombre, commits: [], tareasHechas: [], notas: 0 };
@@ -332,7 +368,15 @@ async function semanaEscritorio() {
 }
 async function resumenEscritorio() {
   const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
-  return { proyectos: await Promise.all(lista.map(([id, p]) => resumenProyecto(id, p).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false })))) };
+  const proyectos = await Promise.all(lista.map(([id, p]) => resumenProyecto(id, p).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false }))));
+  const [desde, hasta] = rangoAyer(), ayer = [];
+  for (const r of proyectos) {
+    if (!r.pendiente) continue;
+    const archivos = r.pendiente._todos.filter(a => a.mtime >= desde && a.mtime < hasta);
+    if (archivos.length) ayer.push({ proyecto: r.id, nombre: r.nombre, archivos: archivos.slice(0, 50) });
+    delete r.pendiente._todos;
+  }
+  return { ayer, proyectos };
 }
 
 // ---- tareas del proyecto (detectadas) ----
@@ -573,6 +617,10 @@ export async function atenderPuente(req, res, cabeceras) {
       const c = await leerCuerpo(req);
       return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null));
     }
+    if (req.method === "POST" && ruta === "/pc/formatear") {   // formatea el texto del editor (no el archivo del disco)
+      const c = await leerCuerpo(req); carpetaDe(c.proyecto);   // solo para proyectos vinculados; nada del proyecto se lee ni se ejecuta
+      return responder(200, await formatear(c));
+    }
     if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
     if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, tareasConHuella(url.searchParams.get("proyecto")));
@@ -587,6 +635,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }

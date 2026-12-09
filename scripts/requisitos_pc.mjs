@@ -98,6 +98,8 @@ export async function requisitosPc() {
     herramienta("pytest", "pytest (testes Python)", "pytest/pytest", `python3 -m pip install --target ${L}/pytest pytest`, versionDistInfo(path.join(HERRAMIENTAS, "pytest"), "pytest")),
     herramienta("junit", "JUnit 5 (testes Java)", "junit/junit-standalone.jar",
       `baixar junit-platform-console-standalone (Maven Central) e salvar como ${L}/junit/junit-standalone.jar`),
+    herramienta("black", "black (formatar Python)", "black/black", "bash scripts/instalar_formateadores.sh", versionDistInfo(path.join(HERRAMIENTAS, "black"), "black")),
+    herramienta("google-java-format", "google-java-format (formatar Java)", "google-java-format/google-java-format.jar", "bash scripts/instalar_formateadores.sh"),
     herramienta("jdtls", "Eclipse JDT LS (Java no editor)", "jdtls/bin/jdtls",
       `baixar o jdt-language-server (download.eclipse.org/jdtls) e extrair em ${L}/jdtls`),
   ]);
