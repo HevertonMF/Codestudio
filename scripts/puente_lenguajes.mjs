@@ -327,6 +327,15 @@ async function esquemaMysql(c) {
   return { tablas, local };
 }
 
+// Claves foráneas de la base (para que el constructor de consultas sugiera JOINs): { relaciones: [{ tabla, columna, refTabla, refColumna }] }
+async function relacionesMysql(c) {
+  if (!c.base) throw error("datos", 400);
+  const sql = `SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION;`;
+  const { filas } = leerTsv(await ejecutarMysql(c, sql));
+  return { relaciones: filas.map(([tabla, columna, refTabla, refColumna]) => ({ tabla, columna, refTabla, refColumna })) };
+}
+
 // Estructura de una base MySQL como CREATE TABLE (para el generador «Ida e volta»): SHOW CREATE TABLE de cada tabla
 async function ddlMysql(c) {
   if (!c.base) throw error("datos", 400);
@@ -403,6 +412,7 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/mysql/consulta": return responder(200, await consultaMysql(c)), true;
     case "/pc/mysql/esquema": return responder(200, await esquemaMysql(c)), true;
     case "/pc/mysql/ddl": return responder(200, await ddlMysql(c)), true;
+    case "/pc/mysql/relaciones": return responder(200, await relacionesMysql(c)), true;
     case "/pc/mysql/exportar": return responder(200, await exportarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
     case "/pc/mysql/importar":
       try { return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true; }

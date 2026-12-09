@@ -130,7 +130,9 @@ async function git(ruta, args) {
   if (r.codigo !== 0) throw Object.assign(new Error("git"), { status: 422, detalle: (r.stderr || r.stdout).trim().slice(0, 2000) });
   return r.stdout;
 }
-async function accionGit(ruta, c) {
+export async function accionGit(ruta, c) {
+  const parcial = await accionGitParcial(ruta, c, dentro);   // trechos, líneas y conflictos (más abajo)
+  if (parcial !== undefined) return parcial;
   switch (c.accion) {
     case "estado": {
       const s = await git(ruta, ["status", "--porcelain=v1", "-b", "--untracked-files=all"]);
@@ -208,35 +210,211 @@ async function accionGit(ruta, c) {
       }
       return { lineas };
     }
-    case "conflictos": {   // archivos con conflicto de merge y si hay un merge en curso
-      const r = await ejecutarArchivo("git", ["diff", "--name-only", "--diff-filter=U"], { cwd: ruta });
-      return { archivos: r.stdout.split("\n").filter(Boolean), enMerge: fs.existsSync(path.join(ruta, ".git", "MERGE_HEAD")) };
-    }
-    case "resolver": { const archivo = path.relative(ruta, dentro(ruta, c.archivo)); return { salida: await git(ruta, ["add", "--", archivo]) || "ok" }; }
-    case "abortarMerge": return { salida: await git(ruta, ["merge", "--abort"]) || "ok" };
     case "terminarMerge": return { salida: await git(ruta, ["commit", "--no-edit"]) };
     default: throw Object.assign(new Error("accion"), { status: 400 });
   }
 }
 
+// ---- Git por trecho y por línea, y resolución de conflictos (POST /pc/git, acciones nuevas de la leva 4 del IDE).
+//  - hunks {archivo, preparado?}            -> { hunks: [{ id, cabecera, lineas: [{ tipo, texto, nuevo?, viejo?, sinFinDeLinea? }] }], preparado, huella, binario, nuevo }
+//  - prepararParcial {archivo, hunks, lineas?, huella?}   -> patch solo con lo elegido, `git apply --cached --recount` (stdin)
+//  - despreparar     {archivo, hunks, lineas?, huella?}   -> igual sobre el diff del índice, con --reverse
+//  - descartarParcial {archivo, hunks, lineas?, huella?, confirmado: true} -> --reverse en el working tree (se pierde el cambio)
+//  - conflictos · versiones {archivo} · resolver {archivo, texto?} · abortarMerge / abortarRebase {confirmado: true}
+// Git se llama sin shell; cada archivo se comprueba dentro de la carpeta del proyecto con «dentro» (el de puente_pc.mjs).
+const MAX_TEXTO_GIT = 5_000_000;
+const falloGit = (mensaje, status, detalle) => Object.assign(new Error(mensaje), { status, detalle });
+
+// git con stdin opcional; devuelve { codigo, stdout, stderr } (nunca lanza)
+function correrGit(cwd, args, entrada) {
+  return new Promise(ok => {
+    const hijo = spawn("git", args, { cwd, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } });
+    let stdout = "", stderr = "", tam = 0;
+    const reloj = setTimeout(() => hijo.kill("SIGKILL"), 60_000);
+    hijo.stdout.on("data", d => { tam += d.length; if (tam > 30_000_000) hijo.kill("SIGKILL"); else stdout += d; });
+    hijo.stderr.on("data", d => { stderr = (stderr + d).slice(-4000); });
+    hijo.on("error", e => { stderr += String(e.message); });
+    hijo.on("close", codigo => { clearTimeout(reloj); ok({ codigo: codigo ?? 1, stdout, stderr }); });
+    hijo.stdin.on("error", () => {});
+    hijo.stdin.end(entrada ?? "");
+  });
+}
+async function gitOk(cwd, args, entrada) {
+  const r = await correrGit(cwd, args, entrada);
+  if (r.codigo !== 0) throw falloGit("git", 422, (r.stderr || r.stdout).trim().slice(0, 2000));
+  return r.stdout;
+}
+const exigirConfirmacion = c => { if (c.confirmado !== true) throw falloGit("confirmar", 428); };
+// ruta relativaGit con «/» de un archivo del proyecto (rechaza «..», absolutas y enlaces que salgan)
+const relativaGit = (ruta, archivo, dentro) => {
+  if (typeof archivo !== "string" || !archivo.trim()) throw falloGit("datos", 400);
+  return path.relative(ruta, dentro(ruta, archivo)).split(path.sep).join("/");
+};
+// ruta interna del .git (vale también en worktrees, donde .git es un archivo)
+async function rutaGit(ruta, nombre) {
+  const r = await correrGit(ruta, ["rev-parse", "--git-path", nombre]);
+  return r.codigo === 0 ? path.resolve(ruta, r.stdout.trim()) : null;
+}
+
+// ---- diff de un archivo y su lectura en trechos ----
+const OPCIONES_DIFF = ["-c", "core.quotepath=off", "-c", "diff.noprefix=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+  "--no-renames", "-U3", "--src-prefix=a/", "--dst-prefix=b/"];
+async function diffArchivo(ruta, archivo, preparado) {
+  if (preparado) return { texto: await gitOk(ruta, [...OPCIONES_DIFF, "--cached", "--", archivo]), nuevo: false };
+  // archivo sin seguimiento: el diff es contra /dev/null (git diff --no-index sale con 1 cuando hay diferencias)
+  const seguido = (await correrGit(ruta, ["ls-files", "--error-unmatch", "--", archivo])).codigo === 0;
+  if (seguido) return { texto: await gitOk(ruta, [...OPCIONES_DIFF, "--", archivo]), nuevo: false };
+  if (!fs.existsSync(path.join(ruta, archivo))) return { texto: "", nuevo: false };
+  const r = await correrGit(ruta, [...OPCIONES_DIFF, "--no-index", "--", "/dev/null", archivo]);
+  if (r.codigo > 1) throw falloGit("git", 422, r.stderr.trim().slice(0, 2000));
+  return { texto: r.stdout, nuevo: true };
+}
+// texto del diff -> cabecera del archivo + trechos con el número de línea viejo/nuevo de cada línea
+function leerDiff(texto) {
+  const lineas = texto.split("\n");
+  if (lineas[lineas.length - 1] === "") lineas.pop();
+  const cabeceraArchivo = [], hunks = [];
+  let actual = null, viejo = 0, nuevo = 0, binario = false;
+  for (const l of lineas) {
+    const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(l);
+    if (m) {
+      actual = { id: hunks.length, cabecera: l, lineas: [] };
+      hunks.push(actual); viejo = Number(m[1]); nuevo = Number(m[3]);
+      continue;
+    }
+    if (!actual) { cabeceraArchivo.push(l); if (/^Binary files |^GIT binary patch/.test(l)) binario = true; continue; }
+    if (l.startsWith("\\")) { const ultima = actual.lineas[actual.lineas.length - 1]; if (ultima) ultima.sinFinDeLinea = true; continue; }
+    const tipo = l[0], cuerpo = l.slice(1);
+    if (tipo === " ") actual.lineas.push({ tipo, texto: cuerpo, viejo: viejo++, nuevo: nuevo++ });
+    else if (tipo === "-") actual.lineas.push({ tipo, texto: cuerpo, viejo: viejo++ });
+    else if (tipo === "+") actual.lineas.push({ tipo, texto: cuerpo, nuevo: nuevo++ });
+  }
+  return { cabeceraArchivo, hunks, binario };
+}
+const huellaDe = texto => crypto.createHash("sha1").update(texto).digest("hex").slice(0, 16);
+
+// patch solo con lo elegido. «inverso»: el patch se aplicará con --reverse, así que el lado que se mantiene es el nuevo.
+// Sin --reverse, una línea «-» no elegida pasa a contexto y una «+» no elegida se quita; con --reverse, al revés.
+// En cada bloque de cambios (las «-» seguidas de las «+») la i-ésima «-» va con la i-ésima «+»: así, elegir «-uno» y «+UNO»
+// deja UNO en el sitio de uno (y no detrás de las líneas viejas que siguen sin tocar).
+function armarPatch({ cabeceraArchivo, hunks }, elegidos, lineasElegidas, inverso) {
+  const salida = [...cabeceraArchivo];
+  let alguno = false;
+  for (const h of hunks) {
+    if (!elegidos.has(h.id)) continue;
+    const subconjunto = lineasElegidas && Array.isArray(lineasElegidas[h.id]) ? new Set(lineasElegidas[h.id].map(Number)) : null;
+    const elegida = i => !subconjunto || subconjunto.has(i);
+    const cuerpo = [];
+    let cambios = 0, viejos = 0, nuevos = 0;
+    const emitir = (tipo, l) => {
+      if (tipo !== " ") cambios++;
+      if (tipo !== "+") viejos++;
+      if (tipo !== "-") nuevos++;
+      cuerpo.push(tipo + l.texto);
+      if (l.sinFinDeLinea) cuerpo.push("\\ No newline at end of file");
+    };
+    const viejas = (l, i) => { if (elegida(i)) emitir("-", l); else if (!inverso) emitir(" ", l); };
+    const nuevas = (l, i) => { if (elegida(i)) emitir("+", l); else if (inverso) emitir(" ", l); };
+    const L = h.lineas;
+    for (let i = 0; i < L.length;) {
+      if (L[i].tipo === " ") { emitir(" ", L[i]); i++; continue; }
+      const menos = [], mas = [];
+      while (i < L.length && L[i].tipo === "-") menos.push(i++);
+      while (i < L.length && L[i].tipo === "+") mas.push(i++);
+      for (let k = 0; k < Math.max(menos.length, mas.length); k++) {
+        if (k < menos.length) viejas(L[menos[k]], menos[k]);
+        if (k < mas.length) nuevas(L[mas[k]], mas[k]);
+      }
+    }
+    if (!cambios) continue;
+    const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(h.cabecera);
+    salida.push(`@@ -${m[1]},${viejos} +${m[2]},${nuevos} @@${m[3]}`, ...cuerpo);
+    alguno = true;
+  }
+  return alguno ? salida.join("\n") + "\n" : null;
+}
+
+async function aplicarParcial(ruta, c, dentro, modo) {
+  const archivo = relativaGit(ruta, c.archivo, dentro);
+  const preparado = modo === "despreparar";
+  const { texto, nuevo } = await diffArchivo(ruta, archivo, preparado);
+  if (c.huella && c.huella !== huellaDe(texto)) throw falloGit("cambiado", 409);   // el archivo cambió desde que se pidieron los trechos
+  const diff = leerDiff(texto);
+  if (diff.binario) throw falloGit("datos", 400, "binario");
+  if (modo === "descartarParcial" && nuevo) throw falloGit("datos", 400, "Arquivo sem controle do Git: não há versão para voltar.");
+  const elegidos = new Set((Array.isArray(c.hunks) ? c.hunks : []).map(Number).filter(Number.isInteger));
+  const lineas = c.lineas && typeof c.lineas === "object" && !Array.isArray(c.lineas) ? c.lineas : null;
+  const inverso = modo !== "prepararParcial";
+  const patch = armarPatch(diff, elegidos, lineas, inverso);
+  if (!patch) throw falloGit("datos", 400, "Nada escolhido.");
+  const args = ["apply", "--recount", "--whitespace=nowarn", ...(modo === "descartarParcial" ? [] : ["--cached"]), ...(inverso ? ["--reverse"] : []), "-"];
+  await gitOk(ruta, args, patch);
+  return { ok: true };
+}
+
+async function accionGitParcial(ruta, c, dentro) {
+  switch (c.accion) {
+    case "hunks": {
+      const archivo = relativaGit(ruta, c.archivo, dentro), preparado = c.preparado === true;
+      const { texto, nuevo } = await diffArchivo(ruta, archivo, preparado);
+      const { hunks, binario } = leerDiff(texto);
+      return { hunks: binario ? [] : hunks, preparado, huella: huellaDe(texto), binario, nuevo };
+    }
+    case "prepararParcial": return aplicarParcial(ruta, c, dentro, "prepararParcial");
+    case "despreparar": return aplicarParcial(ruta, c, dentro, "despreparar");
+    case "descartarParcial": exigirConfirmacion(c); return aplicarParcial(ruta, c, dentro, "descartarParcial");
+
+    // ---- conflictos ----
+    case "conflictos": {
+      const r = await correrGit(ruta, ["-c", "core.quotepath=off", "diff", "--name-only", "--diff-filter=U"]);
+      const existe = async n => { const p = await rutaGit(ruta, n); return !!p && fs.existsSync(p); };
+      return { archivos: r.stdout.split("\n").filter(Boolean), enMerge: await existe("MERGE_HEAD"),
+        enRebase: (await existe("rebase-merge")) || (await existe("rebase-apply")) };
+    }
+    case "versiones": {   // base común (:1), la nuestra (:2), la de ellos (:3) y lo que hay ahora en el disco
+      const archivo = relativaGit(ruta, c.archivo, dentro);
+      const etapa = async n => { const r = await correrGit(ruta, ["show", `:${n}:${archivo}`]); return r.codigo === 0 ? r.stdout : null; };
+      let actual = null;
+      try { const abs = path.join(ruta, archivo); if (fs.statSync(abs).size <= MAX_TEXTO_GIT) actual = fs.readFileSync(abs, "utf8"); } catch {}
+      return { base: await etapa(1), nuestra: await etapa(2), suya: await etapa(3), actual };
+    }
+    case "resolver": {   // con «texto», graba la versión resuelta antes de marcarla (git add)
+      const archivo = relativaGit(ruta, c.archivo, dentro);
+      if (c.texto != null) {
+        if (typeof c.texto !== "string" || Buffer.byteLength(c.texto) > MAX_TEXTO_GIT) throw falloGit("datos", 400);
+        fs.writeFileSync(path.join(ruta, archivo), c.texto);
+      }
+      return { salida: await gitOk(ruta, ["add", "--", archivo]) || "ok" };
+    }
+    case "abortarMerge": exigirConfirmacion(c); return { salida: await gitOk(ruta, ["merge", "--abort"]) || "ok" };
+    case "abortarRebase": exigirConfirmacion(c); return { salida: await gitOk(ruta, ["rebase", "--abort"]) || "ok" };
+  }
+  return undefined;
+}
+
 // ---- pytest en el PC con el resultado de cada prueba (panel Pruebas del editor) ----
 // pytest va en la carpeta de herramientas de Codestudio (no en el Python del sistema); el informe sale en JUnit XML
 const PYTEST = path.join(os.homedir(), ".local/share/codestudio-lsp/pytest");
+const COBERTURA_PY = path.join(os.homedir(), ".local/share/codestudio-lsp/cobertura");   // coverage + pytest-cov (scripts/instalar_cobertura.sh)
 const desescapar = t => String(t || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#10;/g, "\n").replace(/&amp;/g, "&");
 const atributo = (etiqueta, nombre) => desescapar((etiqueta.match(new RegExp(`\\s${nombre}="([^"]*)"`)) || [])[1]);
-async function correrPytest(raiz, nodo) {
+export async function correrPytest(raiz, nodo, { cobertura = false } = {}) {
   if (!fs.existsSync(path.join(PYTEST, "pytest"))) throw Object.assign(new Error("lenguaje"), { status: 404 });
+  if (cobertura && !fs.existsSync(path.join(COBERTURA_PY, "pytest_cov"))) throw Object.assign(new Error("lenguaje"), { status: 404, detalle: "cobertura" });
   const args = ["-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "junit_family=xunit1", "--tb=short"];
   if (nodo) {
     if (!/^[\w./\-\[\]:,]+$/.test(String(nodo))) throw Object.assign(new Error("datos"), { status: 400 });
     dentro(raiz, String(nodo).split("::")[0]);
     args.push(String(nodo));
   }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-pytest-")), xml = path.join(tmp, "informe.xml");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-pytest-")), xml = path.join(tmp, "informe.xml"), json = path.join(tmp, "cobertura.json");
+  // cobertura: pytest-cov mide la carpeta del proyecto; el archivo de datos (.coverage) va al temporal, nunca al proyecto
+  if (cobertura) args.push("-p", "pytest_cov", `--cov=${raiz}`, `--cov-report=json:${json}`, "--cov-report=");
   try {
     // con .venv en el proyecto, pytest corre con ese python (ve los paquetes instalados allí)
     const r = await ejecutarArchivo(pythonDelProyecto(raiz) || "python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
-      env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, process.env.PYTHONPATH].filter(Boolean).join(":"), PYTHONDONTWRITEBYTECODE: "1" } });
+      env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, cobertura && COBERTURA_PY, process.env.PYTHONPATH].filter(Boolean).join(":"),
+        PYTHONDONTWRITEBYTECODE: "1", ...(cobertura ? { COVERAGE_FILE: path.join(tmp, ".coverage") } : {}) } });
     let texto = ""; try { texto = fs.readFileSync(xml, "utf8"); } catch {}
     const resultados = [];
     for (const m of texto.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
@@ -251,8 +429,22 @@ async function correrPytest(raiz, nodo) {
         ms: Math.round(Number(atributo(cab, "time") || 0) * 1000), estado: fallo ? "fallo" : omitido ? "omitido" : "ok",
         mensaje: fallo ? desescapar(fallo[3] || atributo(fallo[2] || fallo[5] || "", "message")).slice(-3000) : "" });
     }
-    return { resultados, codigo: r.codigo, salida: (r.stdout + r.stderr).slice(-4000) };
+    const respuesta = { resultados, codigo: r.codigo, salida: (r.stdout + r.stderr).slice(-4000) };
+    if (cobertura) respuesta.cobertura = leerCoberturaPy(raiz, json);
+    return respuesta;
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+// informe JSON de coverage -> { "<ruta relativa>": { cubiertas, noCubiertas, porcentaje } }, solo archivos del proyecto (sin .venv)
+function leerCoberturaPy(raiz, json) {
+  let datos; try { datos = JSON.parse(fs.readFileSync(json, "utf8")); } catch { return {}; }
+  const salida = {};
+  for (const [archivo, info] of Object.entries(datos.files || {})) {
+    const abs = path.resolve(raiz, archivo), rel = path.relative(raiz, abs);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel) || /(^|\/)(\.venv|venv|site-packages|node_modules)\//.test(rel)) continue;
+    salida[rel.split(path.sep).join("/")] = { cubiertas: info.executed_lines || [], noCubiertas: info.missing_lines || [],
+      porcentaje: Math.round(Number(info.summary?.percent_covered ?? 0) * 10) / 10 };
+  }
+  return salida;
 }
 
 // ---- peticiones HTTP a los servidores del propio PC (pestaña Requisições con el Flask que corre en el PC) ----
@@ -467,7 +659,7 @@ function rutaScriptSqlite() {   // dentro del programa el script está en el .as
   fs.mkdirSync(path.dirname(destino), { recursive: true }); fs.writeFileSync(destino, fs.readFileSync(SCRIPT_SQLITE));
   return destino;
 }
-function consultarSqlite(raiz, c) {
+export function consultarSqlite(raiz, c) {
   const archivo = dentro(raiz, c.ruta);
   // importar: el .sql del proyecto se lee aquí y va como texto al script (que lo ejecuta en el .db)
   if (c.accion === "importar") {
@@ -620,14 +812,15 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (req.method === "POST" && ruta === "/pc/junit") {
       const c = await leerCuerpo(req);
-      return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null));
+      return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null,
+        { cobertura: c.cobertura === true }));
     }
     if (req.method === "POST" && ruta === "/pc/formatear") {   // formatea el texto del editor (no el archivo del disco)
       const c = await leerCuerpo(req); carpetaDe(c.proyecto);   // solo para proyectos vinculados; nada del proyecto se lee ni se ejecuta
       return responder(200, await formatear(c));
     }
     if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
-    if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo)); }
+    if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo, { cobertura: c.cobertura === true })); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, tareasConHuella(url.searchParams.get("proyecto")));
     if (req.method === "POST" && ruta === "/pc/tareas/confiar") { const c = await leerCuerpo(req); return responder(200, confiarTareas(c.proyecto, c.huella)); }
     if (req.method === "POST" && ruta === "/pc/ia") {

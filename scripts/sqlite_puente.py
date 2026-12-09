@@ -50,6 +50,20 @@ def esquema(con):
     return {"tablas": tablas, "vistas": vistas}
 
 
+def relaciones(con):
+    """claves foráneas de todas las tablas, para que el constructor de consultas sugiera JOINs"""
+    lista = []
+    for (nombre,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"):
+        for f in con.execute(f"PRAGMA foreign_key_list({q(nombre)})"):
+            # f: id, seq, tabla destino, columna origen, columna destino (None = la clave primaria de la tabla destino)
+            ref_columna = f[4]
+            if ref_columna is None:
+                pk = [c[1] for c in sorted(con.execute(f"PRAGMA table_info({q(f[2])})"), key=lambda c: c[5]) if c[5]]
+                ref_columna = pk[f[1]] if f[1] < len(pk) else None
+            lista.append({"tabla": nombre, "columna": f[3], "refTabla": f[2], "refColumna": ref_columna})
+    return {"relaciones": lista}
+
+
 def columnas_de(con, tabla):
     cols = [c[1] for c in con.execute(f"PRAGMA table_info({q(tabla)})")]
     if not cols:
@@ -344,7 +358,7 @@ def migrar(con, pedido):
 def main():
     pedido = json.load(sys.stdin)
     ruta, accion = pedido["ruta"], pedido.get("accion")
-    solo_lectura = accion in ("esquema", "filas", "consulta", "exportar")
+    solo_lectura = accion in ("esquema", "filas", "consulta", "exportar", "relaciones")
     if accion == "migrar":   # «estado» de una base que aún no existe: todo pendiente, sin crear el archivo
         if pedido.get("paso") == "estado" and not pathlib.Path(ruta).exists():
             return migrar(sqlite3.connect(":memory:"), pedido)
@@ -357,6 +371,8 @@ def main():
             return migrar(con, pedido)
         if accion == "esquema":
             return esquema(con)
+        if accion == "relaciones":
+            return relaciones(con)
         if accion == "consulta":
             # solo SELECT de este banco: nada de ATTACH (abrir otros archivos), PRAGMA ni escritura
             permitidos = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, getattr(sqlite3, "SQLITE_RECURSIVE", 33)}

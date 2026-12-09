@@ -8,6 +8,9 @@ import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
 
 const JAR = path.join(os.homedir(), ".local/share/codestudio-lsp/junit/junit-standalone.jar");
+// JaCoCo para la cobertura (scripts/instalar_cobertura.sh): el agente mide al correr las pruebas y la cli arma el informe XML
+const JACOCO = path.join(os.homedir(), ".local/share/codestudio-lsp/jacoco");
+const AGENTE_JACOCO = path.join(JACOCO, "jacocoagent.jar"), CLI_JACOCO = path.join(JACOCO, "jacococli.jar");
 const IGNORAR = new Set([".git", "node_modules", "target", "build", "out", "bin", ".idea", ".gradle", ".codestudio"]);
 const ejecutar = (exe, args, cwd, max = 180_000) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000 },
   (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, salida: (String(out || "") + String(err || "")).slice(-6000) })));
@@ -43,8 +46,9 @@ function raicesFuente(raiz, abs, paquete) {
   return [...new Set(raices)];
 }
 
-export async function correrJunit(raiz, archivo, metodo) {
+export async function correrJunit(raiz, archivo, metodo, { cobertura = false } = {}) {
   if (!junitDisponible()) throw Object.assign(new Error("lenguaje"), { status: 404 });
+  if (cobertura && !(fs.existsSync(AGENTE_JACOCO) && fs.existsSync(CLI_JACOCO))) throw Object.assign(new Error("lenguaje"), { status: 404, detalle: "cobertura" });
   const abs = dentroReal(raiz, archivo, { debeExistir: true });
   if (!abs.endsWith(".java")) throw Object.assign(new Error("datos"), { status: 400 });
   const paquete = (fs.readFileSync(abs, "utf8").match(/^\s*package\s+([\w.]+)\s*;/m) || [])[1];
@@ -69,11 +73,46 @@ export async function correrJunit(raiz, archivo, metodo) {
     }
     if (comp.codigo !== 0) return { resultados: [], compilacion: comp.salida.replaceAll(raiz + "/", ""), codigo: comp.codigo };
     const seleccion = metodo ? ["--select-method", `${clase}#${metodo}`] : ["--select-class", clase];
-    const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,
+    const exec = path.join(tmp, "jacoco.exec");
+    // la ruta del .exec va en las opciones del agente (separadas por coma): el temporal no lleva comas ni «=»
+    const agente = cobertura ? [`-javaagent:${AGENTE_JACOCO}=destfile=${exec},output=file,dumponexit=true`] : [];
+    const r = await ejecutar("java", [...agente, "-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,
       "--reports-dir", informes, "--disable-banner", "--details=none"], raiz);
     const resultados = leerInformes(informes, () => path.relative(raiz, abs).split(path.sep).join("/"));
-    return { resultados, codigo: r.codigo, salida: r.salida };
+    const respuesta = { resultados, codigo: r.codigo, salida: r.salida };
+    if (cobertura) respuesta.cobertura = await coberturaJava(raiz, tmp, exec, salidaClases, raices, java);
+    return respuesta;
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// .exec de JaCoCo -> informe XML -> { "<ruta .java>": { cubiertas, noCubiertas, porcentaje } } (mismo formato que /pc/pytest)
+// una línea está cubierta si ejecutó alguna instrucción (ci > 0) y no cubierta si tiene instrucciones y ninguna corrió
+async function coberturaJava(raiz, tmp, exec, salidaClases, raices, java) {
+  if (!fs.existsSync(exec)) return {};
+  const xml = path.join(tmp, "jacoco.xml");
+  const fuentes = [...new Set([...raices, ...java.map(f => path.dirname(f))])].flatMap(d => ["--sourcefiles", d]);
+  const r = await ejecutar("java", ["-jar", CLI_JACOCO, "report", exec, "--classfiles", salidaClases, ...fuentes, "--xml", xml, "--quiet"], raiz);
+  if (r.codigo !== 0 || !fs.existsSync(xml)) return {};
+  const texto = fs.readFileSync(xml, "utf8"), salida = {};
+  // archivo del proyecto para «paquete/Nombre.java»: el que termina así (preferible dentro de una raíz de código)
+  const rutaDe = sufijo => {
+    const candidatos = java.filter(f => f.split(path.sep).join("/").endsWith("/" + sufijo));
+    return candidatos.length ? path.relative(raiz, candidatos[0]).split(path.sep).join("/") : null;
+  };
+  for (const pq of texto.matchAll(/<package\b[^>]*\bname="([^"]*)"[^>]*>([\s\S]*?)<\/package>/g)) {
+    for (const sf of pq[2].matchAll(/<sourcefile\b[^>]*\bname="([^"]*)"[^>]*>([\s\S]*?)<\/sourcefile>/g)) {
+      const ruta = rutaDe((pq[1] ? pq[1] + "/" : "") + desescapar(sf[1]));
+      if (!ruta) continue;
+      const cubiertas = [], noCubiertas = [];
+      for (const l of sf[2].matchAll(/<line\b([^>]*)\/>/g)) {
+        const nr = Number(atributo(l[1], "nr")), mi = Number(atributo(l[1], "mi")), ci = Number(atributo(l[1], "ci"));
+        if (ci > 0) cubiertas.push(nr); else if (mi > 0) noCubiertas.push(nr);
+      }
+      const total = cubiertas.length + noCubiertas.length;
+      salida[ruta] = { cubiertas, noCubiertas, porcentaje: total ? Math.round(cubiertas.length / total * 1000) / 10 : 0 };
+    }
+  }
+  return salida;
 }
 
 // resultados de los informes XML de la consola de JUnit; «rutaDe(clase)» da el archivo de cada clase

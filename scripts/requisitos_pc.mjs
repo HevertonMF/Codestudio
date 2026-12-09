@@ -101,6 +101,9 @@ export async function requisitosPc() {
       `baixar junit-platform-console-standalone (Maven Central) e salvar como ${L}/junit/junit-standalone.jar`),
     herramienta("black", "black (formatar Python)", "black/black", "bash scripts/instalar_formateadores.sh", versionDistInfo(path.join(HERRAMIENTAS, "black"), "black")),
     herramienta("google-java-format", "google-java-format (formatar Java)", "google-java-format/google-java-format.jar", "bash scripts/instalar_formateadores.sh"),
+    herramienta("cobertura-python", "coverage + pytest-cov (cobertura Python)", "cobertura/pytest_cov", "bash scripts/instalar_cobertura.sh",
+      versionDistInfo(path.join(HERRAMIENTAS, "cobertura"), "coverage")),
+    herramienta("jacoco", "JaCoCo (cobertura Java)", "jacoco/jacococli.jar", "bash scripts/instalar_cobertura.sh"),
     herramienta("jdtls", "Eclipse JDT LS (Java no editor)", "jdtls/bin/jdtls",
       `baixar o jdt-language-server (download.eclipse.org/jdtls) e extrair em ${L}/jdtls`),
   ]);
