@@ -24438,9 +24438,12 @@ self.addEventListener("fetch", evento => {
         if (inicio.protocol !== "http:" || inicio.hostname !== "127.0.0.1" || inicio.username || inicio.password)
           throw new Error("ruta_demo");
         if (!ruta) return inicio.href;
-        if (!/^\/(?![\/\\])[^\s]*$/.test(ruta) || new URL(ruta, inicio).origin !== inicio.origin)
+        if (!/^\/(?![\/\\])[^\s]*$/.test(ruta))
           throw new Error("ruta_demo");
-        return new URL(ruta, inicio).href;
+        const destino = new URL(ruta, inicio);
+        if (destino.origin !== inicio.origin) throw new Error("ruta_demo");
+        destino.search = inicio.search;
+        return destino.href;
       }
 
       function zonaDemoPcAdmin(url) {
