@@ -11,7 +11,9 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   // «Gravar tela»: { wayland, sistema, audioSistema, error, fuentes: [{ id, nombre, tipo: "pantalla"|"ventana", miniatura (PNG base64 o null) }] }
   // llamar SOLO al pulsar «Escolher janela ou tela…». En Wayland la lista viene vacía; si sistema es true,
   // elegirFuente("sistema") hace que el próximo getDisplayMedia abra el selector del propio sistema (portal)
-  fuentesGrabacion: () => ipcRenderer.invoke("codestudio:fuentesGrabacion"),
+  // la lista con títulos y miniaturas solo llega si la llamada viene de un clic o una tecla de la persona (R7-9):
+  // la activación del usuario se mira aquí, en el mundo aislado de la precarga, donde la página no puede cambiarla
+  fuentesGrabacion: () => ipcRenderer.invoke("codestudio:fuentesGrabacion", { gesto: navigator.userActivation?.isActive === true }),
   // la fuente para el PRÓXIMO getDisplayMedia (vale 2 min y una sola vez): id de la lista, "sistema" (Wayland con portal)
   // o null → el marco del programa («Só a janela do Codestudio», sin desktopCapturer ni portal)
   elegirFuente: id => ipcRenderer.invoke("codestudio:elegirFuente", id),

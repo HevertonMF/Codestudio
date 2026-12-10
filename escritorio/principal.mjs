@@ -1,6 +1,6 @@
 // Codestudio para Linux: una ventana propia con el sitio publicado y el ayudante del PC (vídeos, terminal, Git, IAs) incluido.
 // El sitio se carga desde internet (siempre la última versión); lo que necesita el PC corre aquí dentro.
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, webContents } from "electron";
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, webContents } from "electron";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -101,10 +101,16 @@ function hayPortal() {
   return (portalCache = new Promise(ok => execFile("gdbus", ["introspect", "--session", "--dest", "org.freedesktop.portal.Desktop",
     "--object-path", "/org/freedesktop/portal/desktop"], { timeout: 3000 }, (e, salida) => ok(!e && String(salida).includes("org.freedesktop.portal.ScreenCast")))));
 }
-ipcMain.handle("codestudio:fuentesGrabacion", async evento => {
+// Revisión Muse 7, R7-9: los títulos y miniaturas de las ventanas del PC solo salen tras un gesto del usuario
+// (clic o tecla en la página). La precarga mira navigator.userActivation en su mundo aislado, que la página no
+// puede falsificar (sin contextBridge no hay otra forma de llegar a este IPC), y manda { gesto: true } solo entonces.
+// En Wayland la respuesta no lleva ninguna lista (solo si hay portal), así que no hace falta el gesto.
+ipcMain.handle("codestudio:fuentesGrabacion", async (evento, opciones) => {
   if (!delSitio(evento.senderFrame?.url)) return null;
   const audioSistema = process.platform === "win32";
   if (WAYLAND) { fuentesListadas = new Map(); return { wayland: true, sistema: await hayPortal(), audioSistema, error: null, fuentes: [] }; }
+  const conGesto = opciones?.gesto === true;
+  if (!conGesto) { fuentesListadas = new Map(); return { wayland: false, sistema: false, audioSistema, error: "falta un gesto del usuario", fuentes: [] }; }
   let lista = [], error = null;
   try {
     lista = await Promise.race([
@@ -158,6 +164,41 @@ ipcMain.handle("codestudio:carpetaPendiente", evento => {
 });
 { const r = carpetaDeArgumentos(process.argv); if (r) carpetaPendiente = vincularCarpeta(r); }
 
+// ---- micrófono, cámara y lectura del portapapeles: se pregunta a la persona (R7-10) ----
+// Una pregunta por tipo y por sesión; la respuesta (sí o no) solo queda en memoria, al cerrar el programa se olvida.
+const decisionesPermisos = new Map();   // "microfono" | "camara" | "portapapeles" → true/false
+const preguntasPendientes = new Map();  // clave → Promise<boolean> (dos pedidos a la vez, una sola pregunta)
+const TEXTOS_PERMISO = {
+  microfono: "usar o microfone",
+  camara: "usar a câmera",
+  portapapeles: "ler a área de transferência (o que você copiou)",
+};
+function clavesConfirmables(permiso, detalles) {
+  if (permiso === "clipboard-read") return ["portapapeles"];
+  if (permiso !== "media") return null;
+  const tipos = detalles?.mediaTypes?.length ? detalles.mediaTypes : ["audio", "video"];
+  if (tipos.some(t => t !== "audio" && t !== "video")) return null;
+  return [...new Set(tipos.map(t => (t === "video" ? "camara" : "microfono")))];
+}
+function preguntarPermiso(clave) {
+  if (decisionesPermisos.has(clave)) return Promise.resolve(decisionesPermisos.get(clave));
+  if (preguntasPendientes.has(clave)) return preguntasPendientes.get(clave);
+  const opciones = {
+    type: "question", buttons: ["Permitir", "Bloquear"], defaultId: 1, cancelId: 1, noLink: true,
+    title: "Codestudio", message: `O site do Codestudio quer ${TEXTOS_PERMISO[clave]}.`,
+    detail: "A resposta vale até fechar o programa.",
+  };
+  const pregunta = (ventana && !ventana.isDestroyed() ? dialog.showMessageBox(ventana, opciones) : dialog.showMessageBox(opciones))
+    .then(r => r.response === 0, () => false)
+    .then(si => { decisionesPermisos.set(clave, si); preguntasPendientes.delete(clave); return si; });
+  preguntasPendientes.set(clave, pregunta);
+  return pregunta;
+}
+async function confirmarPermisos(claves) {
+  for (const clave of claves) if (!(await preguntarPermiso(clave))) return false;
+  return true;
+}
+
 function crearVentana() {
   ventana = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !PRUEBA, autoHideMenuBar: true, backgroundColor: "#0d0e17",
@@ -174,10 +215,25 @@ function crearVentana() {
 
 app.whenReady().then(async () => {
   const s = session.defaultSession;
-  // permisos solo para el propio sitio: micrófono/cámara para grabar, carpetas del PC, portapapeles y avisos
-  const permitidos = new Set(["media", "display-capture", "fileSystem", "clipboard-read", "clipboard-sanitized-write", "notifications", "fullscreen"]);
-  s.setPermissionRequestHandler((wc, permiso, responder, detalles) => responder(permitidos.has(permiso) && delSitio(detalles.requestingUrl || wc.getURL())));
-  s.setPermissionCheckHandler((wc, permiso, origen) => permitidos.has(permiso) && delSitio(origen || wc?.getURL()));
+  // permisos solo para el propio sitio: carpetas del PC, escribir en el portapapeles, avisos y pantalla completa sin preguntar;
+  // el marco del propio sitio para el vídeo (display-capture, ver abajo). Micrófono, cámara y LEER el portapapeles se
+  // preguntan a la persona (R7-10, Revisión Muse 7): una vez por sesión, y la respuesta solo queda en memoria.
+  const permitidos = new Set(["display-capture", "fileSystem", "clipboard-sanitized-write", "notifications", "fullscreen"]);
+  s.setPermissionRequestHandler((wc, permiso, responder, detalles) => {
+    if (!delSitio(detalles.requestingUrl || wc.getURL())) return responder(false);
+    if (permitidos.has(permiso)) return responder(true);
+    const claves = clavesConfirmables(permiso, detalles);
+    if (!claves) return responder(false);
+    confirmarPermisos(claves).then(responder, () => responder(false));
+  });
+  s.setPermissionCheckHandler((wc, permiso, origen, detalles) => {
+    if (!delSitio(origen || wc?.getURL())) return false;
+    if (permitidos.has(permiso)) return true;
+    // consulta sin pedir: solo lo que la persona ya permitió en esta sesión
+    if (permiso === "media") return decisionesPermisos.get(detalles?.mediaType === "video" ? "camara" : "microfono") === true;
+    if (permiso === "clipboard-read") return decisionesPermisos.get("portapapeles") === true;
+    return false;
+  });
   // el vídeo automático graba la propia página (getDisplayMedia), sin preguntar qué pantalla:
   // se captura el marco del sitio directamente, así funciona igual en Wayland, X11 o sin pantalla
   // con «Gravar tela», el próximo getDisplayMedia de esa misma página recibe la fuente elegida (una sola vez)
