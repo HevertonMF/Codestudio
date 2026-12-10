@@ -1,8 +1,5 @@
-// Pruebas { todo: "bug: ..." } de la Revisión Muse 7 (web/index.html)
-// para los bugs solo de pantalla (dueño: Codex). No hay DOM en la
-// suite, así que se comprueba el código de la pantalla en
-// web/index.html: cada test falla hoy y debe pasar cuando la
-// pantalla corrija el problema.
+// Pruebas de la Revisión Muse 7 para web/index.html.
+// La suite comprueba el código de la pantalla sin un DOM.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,23 +18,18 @@ function cuerpo(nombre) {
   return html.slice(inicio, fin === -1 ? undefined : fin);
 }
 
-test("R7-24: htmlBusquedaIa escapa la pregunta antes de interpolarla en innerHTML", { todo: "bug: la pregunta de la búsqueda va en crudo a innerHTML (self-XSS)" }, () => {
-  const c = cuerpo("htmlBusquedaIa");
-  // t() no escapa (web/index.html:4996), así que la pregunta debe
-  // pasar por escaparHtml antes de interpolarse en el botón; hoy va
-  // en crudo y pegar `<img src=x onerror=...>` en la búsqueda
-  // dispara el handler al insertarse con innerHTML.
-  assert.ok(c.includes("escaparHtml(pregunta"), "htmlBusquedaIa debe escapar pregunta con escaparHtml antes de interpolarla");
+test("R7-24: htmlBusquedaIa escapa la pregunta antes de interpolarla en innerHTML", () => {
+  const codigo = cuerpo("htmlBusquedaIa");
+  assert.ok(codigo.includes("texto: escaparHtml(pregunta"), "el texto del botón debe escapar la pregunta");
 });
 
-test("R7-25: todos los scripts de cdnjs llevan integrity (SRI)", { todo: "bug: los 8 scripts de CodeMirror via CDN no tienen integrity" }, () => {
-  // Las etiquetas <script src="https://cdnjs.cloudflare.com/...">
-  // sin integrity ejecutan JavaScript de terceros sin comprobarlo;
-  // el propio archivo ya exige SRI en cargarScript y en las demás
-  // librerías. Si CodeMirror se embute localmente, tampoco queda
-  // ninguna etiqueta cdnjs sin integrity y el test pasa igual.
-  const etiquetas = html.match(/<script[^>]*src="https:\/\/cdnjs\.cloudflare\.com[^"]*"[^>]*>/g) || [];
-  assert.ok(etiquetas.length > 0, "se esperaban etiquetas de script de cdnjs en web/index.html");
-  const sinIntegridad = etiquetas.filter((e) => !/integrity="sha(384|512)-/.test(e));
-  assert.deepEqual(sinIntegridad, [], `scripts de cdnjs sin integrity: ${sinIntegridad.join(", ")}`);
+test("R7-25: los scripts y las hojas de estilo de cdnjs llevan SRI y crossorigin", () => {
+  const scripts = html.match(/<script[^>]*src="https:\/\/cdnjs\.cloudflare\.com\/[^"]*"[^>]*>/g) || [];
+  const estilos = html.match(/<link[^>]*href="https:\/\/cdnjs\.cloudflare\.com\/[^"]*\.css"[^>]*>/g) || [];
+  assert.ok(scripts.length > 0, "se esperaban scripts de cdnjs en web/index.html");
+  assert.ok(estilos.length > 0, "se esperaban hojas de estilo de cdnjs en web/index.html");
+  for (const etiqueta of [...scripts, ...estilos]) {
+    assert.match(etiqueta, / integrity="sha384-[A-Za-z0-9+/]{64}"/);
+    assert.match(etiqueta, / crossorigin="anonymous"/);
+  }
 });
