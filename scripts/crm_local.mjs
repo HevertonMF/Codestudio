@@ -39,6 +39,7 @@ import path from "node:path";
 import { crearModelos } from "./crm_modelos.mjs";
 import { crearFacturas } from "./crm_facturas.mjs";
 import { crearInformes } from "./crm_informes.mjs";
+import { crearIa, _puertoIa } from "./crm_ia.mjs";
 
 // ---- rutas (se calculan cada vez: las pruebas cambian HOME) ----
 const base = () => path.join(os.homedir(), ".local", "share", "codestudio-crm");
@@ -362,6 +363,7 @@ const RESUMENES = {
   "factura:pagar": "Factura pagada", "factura:anular": "Factura anulada", "factura:rectificar": "Factura rectificativa emitida",
   "factura:borrar": "Borrador de factura borrado",
   "informe:exportar": "Informe exportado a CSV",
+  "ia:resumen": "IA: resumen", "ia:faltantes": "IA: faltantes", "ia:correo": "IA: correo", "ia:requerimiento": "IA: requerimiento",
 };
 const resumenDe = (entidad, accion) => RESUMENES[`${entidad}:${accion}`] ?? "Cambio registrado";
 function anotar(clienteId, entidad, entidadId, accion, { texto: nota, detalle } = {}) {
@@ -993,11 +995,13 @@ const nucleo = {
   db: () => db, fallo, transaccion, cifrar, descifrar, usarLlave, leerMeta, ponerMeta, leerMetaCifrada, ponerMetaCifrada, anotar,
   nuevoId, ahora, horaLocal, normalizar, texto, id, enumerado, fecha, entero, booleano, porcentaje,
   obtenerCliente, exigirProceso, obtenerProceso, guardarDocumentoInterno, requisitos, filaADocumento, guardarPago,
-  listarPagos, listarProcesos,
+  listarPagos, listarProcesos, listarPlazos,
+  listarDocumentos: pid => db.prepare("SELECT * FROM documentos WHERE proceso_id = ? ORDER BY creado").all(pid).map(filaADocumento),
 };
 const modelos = crearModelos(nucleo);
 const facturas = crearFacturas(nucleo, modelos);
 const informes = crearInformes(nucleo, { facturas });
+const ia = crearIa(nucleo);
 
 // ---- rutas: POST /pc/crm/<grupo> {accion, …} ----
 async function leerJson(req, limite) {
@@ -1056,6 +1060,7 @@ const ACCIONES = {
   ...modelos.acciones,
   ...facturas.acciones,
   ...informes.acciones,
+  ...ia.acciones,
 };
 // sin cofre abierto solo se puede: ver el estado, crear, abrir, cerrar, e importar una copia cuando aún no hay cofre
 const SIN_LLAVE = new Set(["cofre:estado", "cofre:crear", "cofre:abrir", "cofre:cerrar", "copia:importar"]);
@@ -1082,4 +1087,5 @@ export async function atenderCrm({ req, ruta, responder, elegirCarpeta }) {
 }
 
 // para las pruebas
-export const _pruebas = { cerrarCofre, cerrarDb, forzarInactividad: () => { ultimoUso = Date.now() - INACTIVIDAD - 1; }, rutaDb, carpetaDocs, carpetaCopias };
+export const _pruebas = { cerrarCofre, cerrarDb, forzarInactividad: () => { ultimoUso = Date.now() - INACTIVIDAD - 1; }, rutaDb, carpetaDocs, carpetaCopias,
+  puertoIa: _puertoIa };
