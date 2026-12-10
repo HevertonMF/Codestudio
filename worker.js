@@ -97,11 +97,8 @@ async function entrevistador(solicitud, entorno) {
   ];
 
   // Límite por IP aplicado solo a solicitudes válidas, justo antes de consumir la cuota de Groq
-  if (entorno.LIMITE) {
-    const ip = solicitud.headers.get("CF-Connecting-IP") || "anon";
-    const { success } = await entorno.LIMITE.limit({ key: ip });
-    if (!success) return responderJson({ error: "limite" }, 429);
-  }
+  const ip = solicitud.headers.get("CF-Connecting-IP") || "anon";
+  if (!(await limitar(entorno, "LIMITE", ip))) return responderJson({ error: "limite" }, 429);
 
   let r;
   try {
@@ -153,18 +150,49 @@ function cookieSesion(token, duracionSeg) {
 }
 function conCookie(resp, cookie) { resp.headers.append("Set-Cookie", cookie); return resp; }
 
+// Profundidad máxima de objetos/listas en los JSON que llegan (R7-21): los datos de verdad tienen 4 o 5 niveles;
+// sin tope, un progreso anidado miles de niveles desbordaba la pila en convertirProgresoAntiguo (500).
+const MAX_PROFUNDIDAD = 64;
+// Recorre el texto una vez, sin recursión, y devuelve la profundidad máxima de { y [ fuera de las cadenas.
+function profundidadJson(texto) {
+  let nivel = 0, maximo = 0, enCadena = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i);
+    if (enCadena) {
+      if (c === 92) i++;                 // \ : salta el carácter escapado
+      else if (c === 34) enCadena = false; // "
+    } else if (c === 34) enCadena = true;
+    else if (c === 123 || c === 91) { if (++nivel > maximo) maximo = nivel; }   // { [
+    else if (c === 125 || c === 93) nivel--;                                    // } ]
+  }
+  return maximo;
+}
+
 async function leerJson(solicitud, limite) {
   const bruto = await solicitud.text();
   if (bruto.length > limite) return { error: responderJson({ error: "grande" }, 413) };
+  if (profundidadJson(bruto) > MAX_PROFUNDIDAD) return { error: responderJson({ error: "profundo", maximo: MAX_PROFUNDIDAD }, 400) };
   try { const v = JSON.parse(bruto); if (v && typeof v === "object") return { valor: v }; } catch {}
   return { error: responderJson({ error: "json" }, 400) };
 }
 
+// Entornos donde se acepta que falten los limitadores: solo las pruebas automáticas (entornoFalso pone
+// ENTORNO = "pruebas") y un `wrangler dev` sin ellos (ENTORNO = "desarrollo" en .dev.vars). En producción no
+// existe ENTORNO, así que un despliegue sin los [[ratelimits]] de wrangler.toml falla cerrado (R7-19).
+const ENTORNOS_SIN_LIMITE = new Set(["pruebas", "desarrollo"]);
 async function limitar(entorno, nombre, clave) {
-  if (!entorno[nombre]) return true;
+  if (!entorno[nombre]) {
+    if (ENTORNOS_SIN_LIMITE.has(entorno.ENTORNO)) return true;
+    console.error("falta el limitador", nombre, "(revisar [[ratelimits]] en wrangler.toml): se niega el pedido");
+    return false;
+  }
   const { success } = await entorno[nombre].limit({ key: clave });
   return success;
 }
+// Rutas de escritura con sesión (R7-23): progreso, ejercicios y el inicio/fin/borrado de medios comparten un cubo
+// por usuario; los pedazos de 1 MB de una subida tienen el suyo, más amplio, para no cortar un vídeo de 150 MB.
+const limitarEscritura = (entorno, u) => limitar(entorno, "LIMITE_ESCRITURA", "u:" + u.id);
+const limitarPedazos = (entorno, u) => limitar(entorno, "LIMITE_PEDAZOS", "u:" + u.id);
 
 async function crearSesion(entorno, usuarioId) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -389,6 +417,7 @@ function unirProgreso(a, b) {
 async function guardarProgreso(solicitud, entorno) {
   const u = await usuarioDeLaSesion(solicitud, entorno);
   if (!u) return responderJson({ error: "sesion" }, 401);
+  if (!(await limitarEscritura(entorno, u))) return responderJson({ error: "limite" }, 429);
   const { valor, error } = await leerJson(solicitud, MAX_PROGRESO); if (error) return error;
   if (!valor.progreso || typeof valor.progreso !== "object" || Array.isArray(valor.progreso)) return responderJson({ error: "json" }, 400);
   let final = valor.progreso;
@@ -467,6 +496,7 @@ async function ejercicios(solicitud, entorno) {
 
   if (m === "GET" && !id) return listarEjercicios(solicitud, entorno, u);
   if (m === "GET") { const e = await leerEjercicio(entorno, u, id); return e ? responderJson(e) : responderJson({ error: "no_encontrado" }, 404); }
+  if (!(await limitarEscritura(entorno, u))) return responderJson({ error: "limite" }, 429);   // PATCH, DELETE, POST y PUT escriben
   if (m === "PATCH" && id) {   // solo la estrella de favorito: no cambia la fecha ni el contenido
     const { valor, error } = await leerJson(solicitud, 200); if (error) return error;
     const r = await entorno.DB.prepare("UPDATE ejercicios SET favorito = ? WHERE id = ? AND usuario_id = ?").bind(valor.favorito ? 1 : 0, id, u.id).run();
@@ -547,12 +577,13 @@ async function limpiarMediosViejos(entorno, u) {
   await borrarMediosSinUso(entorno, u, sueltos.slice(0, 20));
 }
 
-async function servirMedio(solicitud, entorno, id) {
-  const m = await entorno.DB.prepare("SELECT mime, tamano, partes FROM medios WHERE id = ? AND completo = 1").bind(id).first();
+async function servirMedio(solicitud, entorno, id, u) {
+  const m = await entorno.DB.prepare("SELECT mime, tamano, partes FROM medios WHERE id = ? AND usuario_id = ? AND completo = 1").bind(id, u.id).first();
   if (!m) return new Response("No encontrado", { status: 404 });
   const cabeceras = {
     "content-type": m.mime, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
     "cache-control": "private, max-age=31536000, immutable",   // el id nunca cambia de contenido
+    "vary": "Cookie",                                          // solo lo ve la sesión de su dueño
     "cross-origin-resource-policy": "cross-origin",            // la vista previa aislada del editor también lo puede mostrar
   };
   // los vídeos piden trozos (Range) para empezar a reproducir y para saltar a otro minuto
@@ -585,9 +616,13 @@ async function medios(solicitud, entorno) {
   const partes = new URL(solicitud.url).pathname.split("/").filter(Boolean);   // ["api","medios",id?,n|"listo"?]
   const id = partes[2] || null, paso = partes[3] || null, metodo = solicitud.method;
   if (id && !ID_MEDIO.test(id)) return responderJson({ error: "manejador" }, 404);
-  if ((metodo === "GET" || metodo === "HEAD") && id && !paso) return servirMedio(solicitud, entorno, id);   // el id largo y al azar es el enlace
+  // Hasta para ver un archivo hace falta la sesión de su dueño (R7-18): el id solo no basta. El editor, la vista previa
+  // (que lo pide a la página por postMessage) y el .zip lo piden desde el propio sitio, que manda la cookie.
   const u = await usuarioDeLaSesion(solicitud, entorno);
   if (!u) return responderJson({ error: "sesion" }, 401);
+  if ((metodo === "GET" || metodo === "HEAD") && id && !paso) return servirMedio(solicitud, entorno, id, u);
+  if (metodo === "PUT" && id && /^\d{1,3}$/.test(paso || "")) { if (!(await limitarPedazos(entorno, u))) return responderJson({ error: "limite" }, 429); }
+  else if (!(await limitarEscritura(entorno, u))) return responderJson({ error: "limite" }, 429);
 
   if (metodo === "POST" && !id) {   // empieza una subida: dice cuántos pedazos mandar
     const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
@@ -765,7 +800,7 @@ async function adminEstado(solicitud, entorno) {
 }
 async function adminEntrar(solicitud, entorno) {
   const ip = solicitud.headers.get("CF-Connecting-IP") || "anon";
-  if (!(await limitar(entorno, "LIMITE_LOGIN", "ip:" + ip)) || !(await limitar(entorno, "LIMITE_EMAIL", "admin"))) return responderJson({ error: "limite" }, 429);
+  if (!(await limitar(entorno, "LIMITE_LOGIN", "ip:" + ip)) || !(await limitar(entorno, "LIMITE_EMAIL", "admin:" + ip))) return responderJson({ error: "limite" }, 429);
   const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
   const clave = leerClaveAdmin(entorno);
   if (!clave || !entorno.ADMIN_USUARIO) return responderJson({ error: "sin_admin" }, 503);
