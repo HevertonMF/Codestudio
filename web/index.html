@@ -2438,6 +2438,42 @@
     .ide-regla-previa .ide-mini:disabled { opacity:.55; }
     .ide-icono-ok { color:var(--green); }
     .ide-icono-aviso { color:var(--yellow); }
+    #crm { max-width:1440px; margin-inline:auto; }
+    #crm h2, #crm h3, #crm p { margin-block:0; overflow-wrap:anywhere; }
+    #crm :is(input, select, textarea) {
+      width:100%; min-width:0; background:var(--surface);
+      color:var(--text); border:1px solid var(--control-line);
+      border-radius:var(--radio-control); padding:var(--espacio-2);
+      font:inherit;
+    }
+    #crm :is(input, select, textarea):focus-visible {
+      outline:2px solid var(--primary); outline-offset:2px;
+    }
+    #crm .crm-barra {
+      display:flex; flex-wrap:wrap; align-items:center;
+      gap:var(--espacio-2); padding-block:var(--espacio-2);
+    }
+    #crm nav.crm-barra {
+      border-bottom:1px solid var(--line); margin-bottom:var(--espacio-3);
+    }
+    #crm [aria-current="true"] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-contenido { display:grid; gap:var(--espacio-3); min-width:0; }
+    #crm .crm-fila {
+      display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
+      gap:var(--espacio-2); padding-block:var(--espacio-2); border-bottom:1px solid var(--line);
+      overflow-wrap:anywhere;
+    }
+    #crm .crm-formulario {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr));
+      gap:var(--espacio-3); max-width:760px;
+    }
+    #crm .crm-formulario label { display:grid; align-content:start; gap:var(--espacio-1); }
+    #crm .crm-formulario label:has(input[type="checkbox"]) {
+      display:flex; align-items:center;
+    }
+    #crm input[type="checkbox"] { width:auto; }
+    #crm .crm-ancho { grid-column:1 / -1; }
+    #crm .crm-aviso, .crm-vencido { color:var(--red); }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
       display:grid; height:100dvh; min-height:0;
@@ -5328,6 +5364,7 @@ SOFTWARE.
         "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
         "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />",
         "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+        "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
         "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\" /><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\" />",
         "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"
       };
@@ -5353,6 +5390,10 @@ SOFTWARE.
       function registrarDia() { const d=new Date().toISOString().slice(0,10); if (!progreso.dias.includes(d)) { progreso.dias.push(d); progreso.dias=progreso.dias.slice(-60); guardar(); } }
 
       function actualizarTituloSeccion() {
+        if ($("#crm.active")) {
+          $("#tituloSeccion").textContent = t("Clientes");
+          return;
+        }
         const activo = $(".nav-btn.active [data-i18n]");
         $("#tituloSeccion").textContent = activo ? activo.textContent : $("#cuenta").classList.contains("active") ? t("Minha conta") : "";
       }
@@ -5383,6 +5424,8 @@ SOFTWARE.
       }
 
       function cambiarVista(vista) {
+        if (vista === "crm" && !window.codestudioNativo) return;
+        if (vista !== "crm" && $("#crm")?.childElementCount) vaciarCrm();
         if (vista !== "editor") {
           if (window.codestudioNativo) alternarFocoEscritorio(true);
           cancelarReaperturaPcIde();
@@ -5404,6 +5447,7 @@ SOFTWARE.
         $$(".nav-btn").forEach(b => { const activo = b.dataset.view === vista; b.classList.toggle("active", activo); if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
         actualizarTituloSeccion();
         if (vista === "inicio") mostrarInicio();
+        if (vista === "crm") void mostrarCrm();
         if (vista === "problemas") mostrarProblemas();
         if (vista === "progreso") mostrarProgreso();
         if (vista === "quiz" && !quiz) iniciarQuiz();
@@ -25433,8 +25477,24 @@ self.addEventListener("fetch", evento => {
         pintarEntornoEscritorio();
       }
 
+      let vistaCrm = "clientes", turnoCrm = 0;
+      function vaciarCrm() {
+        turnoCrm++;
+        $("#crm")?.replaceChildren();
+      }
+
+      async function mostrarCrm() {
+        if (!window.codestudioNativo || !$("#crm.active")) return;
+        vaciarCrm();
+        $("#crm").append(textoFaseIde("h2", t("Clientes")));
+      }
+
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
+        const modulo = textoFaseIde("section", "", "view");
+        modulo.id = "crm";
+        $("#app > main").append(modulo);
         const contextoEscritorio = $("#app > aside");
         contextoEscritorio.id = "contextoEscritorio";
         contextoEscritorio.tabIndex = -1;
@@ -25468,7 +25528,7 @@ self.addEventListener("fetch", evento => {
         const contexto = boton("actividadContexto", "panel-left", "Alternar barra lateral", alternarContextoEscritorio, "Ctrl+B");
         contexto.setAttribute("aria-controls", "contextoEscritorio");
         barra.append(contexto);
-        for (const [vista, icono, rotulo] of [["inicio", "house", "O meu dia"], ["editor", "code-xml", "Editor"], ["admin", "megaphone", "Publicações"]]) {
+        for (const [vista, icono, rotulo] of [["inicio", "house", "O meu dia"], ["editor", "code-xml", "Editor"], ["crm", "users", "Clientes"], ["admin", "megaphone", "Publicações"]]) {
           const acceso = boton("actividad-" + vista, icono, rotulo, () => cambiarVista(vista));
           acceso.dataset.destino = vista;
           barra.append(acceso);

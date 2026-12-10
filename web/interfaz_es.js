@@ -1,4 +1,5 @@
 window.INTERFAZ_ES = {
+ "Clientes": "Clientes",
  "Criar arquivo: {caminho}": "Crear archivo: {caminho}",
  "Apagar: {caminho}": "Eliminar: {caminho}",
  "Mover {caminho} para {destino}": "Mover {caminho} a {destino}",
