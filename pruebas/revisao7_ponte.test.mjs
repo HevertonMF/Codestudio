@@ -32,24 +32,27 @@ test("R7-1: el adaptador debugpy arranca con PYTHONSAFEPATH=1 y cwd fuera del pr
   assert.match(c, /cwd:\s*cwdNeutro\(\)/, "el adaptador debe arrancar con cwd en la carpeta neutra, no en la raíz del proyecto");
 });
 
-test("R7-2: /pc/dap/conectar solo acepta puertos abiertos por la propia puente", { todo: "bug: conectarDap conecta a cualquier puerto de 127.0.0.1" }, () => {
+test("R7-2: /pc/dap/conectar solo acepta puertos abiertos por la propia puente", () => {
   const c = cuerpo(lenguajes, "function conectarDap(puerto) {", "// Node: el depurador de JavaScript");
   assert.ok(c.includes("servidoresPython") || c.includes("servidoresNode") || c.includes("puertosDap") || c.includes("puertosPermitidos") || c.includes("dapPermitido"),
     "conectarDap debe comprobar el puerto contra los servidores que abrió la propia puente");
 });
 
-test("R7-4: las plantillas Flask no generan app.run(debug=True)", { todo: "bug: los tres modelos Flask terminan con app.run(debug=True) (consola del depurador Werkzeug)" }, () => {
+test("R7-4: las plantillas Flask no generan app.run(debug=True)", () => {
   const plantillas = leer("scripts/plantillas.mjs");
   assert.ok(!plantillas.includes("app.run(debug=True)"), "ninguna plantilla Flask debe generar app.run(debug=True)");
 });
 
-test("R7-5: /pulir exige el token de la puente además del Origin", { todo: "bug: /pulir, /estado y /archivo solo verifican el Origin, sin token" }, () => {
+test("R7-5: /pulir exige el token de la puente además del Origin", () => {
   const ayudante = leer("scripts/ayudante_openscreen.mjs");
   const c = cuerpo(ayudante, "req.url === \"/pulir\"", "responder(404, { error: \"ruta\" })");
   assert.ok(c.includes("X-Codestudio-Token"), "/pulir debe exigir la cabecera X-Codestudio-Token como /pc/*");
+  // la comprobación real: la misma validación que /pc/* (tokenValido de puente_pc.mjs), antes de pulir
+  assert.match(c, /if \(!conToken\(\)\) return responder\(401/, "/pulir debe responder 401 sin token válido");
+  assert.match(ayudante, /const conToken = \(\) => tokenValido\(req\.headers\["x-codestudio-token"\]\)/);
 });
 
-test("R7-6: pedirIa limita el código o lo pasa por stdin/fichero, no como argv sin límite", { todo: "bug: pedirIa pasa c.codigo sin límite como argumento (3 MB dan spawn E2BIG)" }, () => {
+test("R7-6: pedirIa limita el código o lo pasa por stdin/fichero, no como argv sin límite", () => {
   const puente = leer("scripts/puente_pc.mjs");
   const c = cuerpo(puente, "async function pedirIa(c, ruta) {", "\nfunction ");
   // El límite debe estar en la definición de codigo, no en otro .slice() del cuerpo.
@@ -73,7 +76,7 @@ function gitMostrar(dirGit, ruta) {
   });
 }
 
-test("R7-3: el punto de restauración no guarda el .env del proyecto", { todo: "bug: crearPunto copia el .env al repositorio de copias y el secreto queda en el historial de git" }, async (t) => {
+test("R7-3: el punto de restauración no guarda el .env del proyecto", async (t) => {
   const proyecto = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-r7-proy-"));
   t.after(() => {
     for (const d of [proyecto, casaFalsa]) if (d.startsWith(os.tmpdir())) fs.rmSync(d, { recursive: true, force: true });

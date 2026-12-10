@@ -8,8 +8,7 @@
 // HOME temporal con su propio puente.json (token conocido); nada toca
 // el HOME real. Sin red fuera de 127.0.0.1, sin zenity/Electron y sin
 // OpenScreen: aquí /pulir solo llega al 503 sin_openscreen.
-// La falta de token en /pulir es el bug R7-5 y ya tiene su { todo } en
-// revisao7_ponte.test.mjs; aquí no se prueba su autenticación.
+// /pulir y /archivo piden el token de la puente (R7-5); /estado sigue abierto.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -162,7 +161,7 @@ test("/estado sin token da 200 (solo lectura, por diseño)", async (t) => {
 test("/archivo: traversal y nombres fuera del patrón dan 404", async (t) => {
   if (siSalta(t)) return;
   for (const n of ["..%2F..%2Fetc%2Fpasswd", "..%2F..%2Ffoo-linkedin.mp4", "nota.mp4", "demo-linkedin.mp4", "demo-instagram.webm"]) {
-    const r = await pedir({ ruta: `/archivo?n=${n}`, origin: ORIGEN });
+    const r = await pedir({ ruta: `/archivo?n=${n}`, origin: ORIGEN, token });
     assert.equal(r.status, 404, n);
     assert.equal(r.cuerpo.error, "archivo");
   }
@@ -193,7 +192,21 @@ test("ruta desconocida da 404", async (t) => {
 
 test("/pulir sin OpenScreen da 503 sin_openscreen (no intenta pulir)", async (t) => {
   if (siSalta(t)) return;
-  const r = await pedir({ metodo: "POST", ruta: "/pulir", origin: ORIGEN, cuerpo: JSON.stringify({ titulo: "prueba" }) });
+  const r = await pedir({ metodo: "POST", ruta: "/pulir", origin: ORIGEN, token, cuerpo: JSON.stringify({ titulo: "prueba" }) });
   assert.equal(r.status, 503);
   assert.equal(r.cuerpo.error, "sin_openscreen");
+});
+
+test("R7-5: /pulir y /archivo sin token o con token erróneo dan 401, aun con Origin permitido", async (t) => {
+  if (siSalta(t)) return;
+  for (const tk of [undefined, "x".repeat(43)]) {
+    const p = await pedir({ metodo: "POST", ruta: "/pulir", origin: ORIGEN, token: tk, cuerpo: JSON.stringify({ titulo: "prueba" }) });
+    assert.equal(p.status, 401);
+    assert.equal(p.cuerpo.error, "token");
+    const a = await pedir({ ruta: "/archivo?n=demo-linkedin.mp4", origin: ORIGEN, token: tk });
+    assert.equal(a.status, 401);
+    assert.equal(a.cuerpo.error, "token");
+  }
+  // Origin extraña sigue dando 403 antes de mirar el token
+  assert.equal((await pedir({ metodo: "POST", ruta: "/pulir", origin: ORIGEN_MALO, token, cuerpo: "{}" })).status, 403);
 });

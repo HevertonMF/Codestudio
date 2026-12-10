@@ -124,6 +124,8 @@ function abrirLsp(raiz, lenguaje) {
       let msg; try { msg = JSON.parse(cuerpo); } catch { continue; }
       // Python: la configuración la contesta la puente (python3 del sistema), no el editor; ver configuracionPyright
       if (python && msg?.method === "workspace/configuration" && msg.id != null) { escribir({ jsonrpc: "2.0", id: msg.id, result: configuracionPyright(raiz, msg.params?.items) }); continue; }
+      // Java: el puerto que devuelve vscode.java.startDebugSession pasa a ser un puerto DAP permitido (ver conectarDap)
+      if (msg?.id != null && s.pedidosDepurar?.delete(msg.id)) registrarPuertoJava(msg.result);
       emitir({ t: "msg", m: msg });
     }
   });
@@ -154,6 +156,11 @@ function enviarLsp(id, mensaje) {
         path.join(os.homedir(), ".local/share/codestudio-lsp/junit/junit-standalone.jar")])];
     }
   }
+  // Java: se apunta el id del pedido que abre la sesión de depuración, para permitir el puerto de la respuesta
+  if (s.lenguaje === "java" && mensaje?.method === "workspace/executeCommand" && mensaje.params?.command === "vscode.java.startDebugSession" && mensaje.id != null) {
+    (s.pedidosDepurar ||= new Set()).add(mensaje.id);
+    if (s.pedidosDepurar.size > 20) s.pedidosDepurar.delete(s.pedidosDepurar.values().next().value);
+  }
   // Python: el Pyright debe pedir la configuración (workspace/configuration), que contesta la puente con el python3 del sistema
   if (s.lenguaje === "python" && mensaje?.method === "initialize") {
     const cap = ((mensaje.params ||= {}).capabilities ||= {});
@@ -166,8 +173,23 @@ function enviarLsp(id, mensaje) {
 // ---- depuración (DAP): el editor habla con el adaptador de depuración por esta puente ----
 // Java: el JDT LS con java-debug abre un puerto (vscode.java.startDebugSession) y aquí se conecta a él, solo en 127.0.0.1.
 const depuraciones = new Map(); let siguienteDap = 1;
+// Puertos de java-debug abiertos por el JDT LS a pedido del editor (puerto -> hora); valen una hora.
+const puertosJava = new Map(), PUERTO_JAVA_VALE = 3600_000;
+function registrarPuertoJava(resultado) {
+  const n = Number(resultado); if (!Number.isInteger(n) || n < 1024 || n > 65535) return;
+  const ahora = Date.now();
+  for (const [p, t] of puertosJava) if (ahora - t > PUERTO_JAVA_VALE) puertosJava.delete(p);
+  puertosJava.set(n, ahora);
+}
+// Solo se conecta a puertos que abrió la propia puente: js-debug (servidoresNode), debugpy (servidoresPython)
+// o el java-debug que pidió el editor por el LSP. Así la puente no hace de proxy TCP a cualquier puerto local (R7-2).
+function dapPermitido(n) {
+  if (servidoresPython.has(String(n)) || servidoresNode.has(String(n))) return true;
+  const t = puertosJava.get(n); return t != null && Date.now() - t <= PUERTO_JAVA_VALE;
+}
 function conectarDap(puerto) {
   const n = Number(puerto); if (!Number.isInteger(n) || n < 1024 || n > 65535) throw error("datos", 400);
+  if (!dapPermitido(n)) throw error("puerto", 403);
   if ([...depuraciones.values()].filter(d => !d.fin).length >= 4) throw error("ocupado", 409);
   return new Promise((ok, mal) => {
     const sock = net.connect(n, "127.0.0.1"), id = String(siguienteDap++), d = { sock, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), puerto: n };

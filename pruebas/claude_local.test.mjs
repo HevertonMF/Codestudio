@@ -209,8 +209,8 @@ test("con claude falso que bloquea: como mucho 3 a la vez (429) y cancelar da 49
 
 // Si el proceso caliente murió (aquí lo matamos a propósito), el
 // siguiente pedido debería arrancar uno nuevo en vez de fallar con
-// 502: hoy toma el proceso muerto y da 502.
-test("si el proceso caliente murió, el siguiente pedido arranca uno nuevo", { todo: "bug: pedirClaude toma el proceso caliente muerto (vivo obsoleto) y da 502 en vez de reintentar" }, async () => {
+// 502: pedirClaude descarta el proceso muerto y repite con uno nuevo.
+test("si el proceso caliente murió, el siguiente pedido arranca uno nuevo", async () => {
   usarClaudeFalso();
   ponerControl({ modo: "respuesta", respuesta: "hola" });
   assert.equal(await pedirClaude({ mensajes: [{ role: "user", content: "hola" }] }), "hola");

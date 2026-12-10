@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
+import { esSensible } from "./secretos.mjs";   // la misma lista de archivos sensibles que «Publicar site» y la demo
 
 const BASE = path.join(os.homedir(), ".local", "share", "codestudio-copias");
 const CADA = 60 * 60_000, MAX_ARCHIVO = 20_000_000, MAX_TEXTO = 300_000;
@@ -19,6 +20,22 @@ const EXCLUIR = [".git/", "venv/", ".venv/", "env/", "node_modules/", "__pycache
   "*.mp4", "*.mov", "*.mkv", "*.avi", "*.webm", "*.zip", "*.rar", "*.7z", "*.iso", "*.tar", "*.gz"];   // vídeos y comprimidos: pesados y no son código
 const IGNORAR_DIR = new Set([".git", "venv", ".venv", "env", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build", "target", ".gradle", ".idea", ".cache", ".next"]);
 const BASES_DE_DATOS = /\.(db|sqlite|sqlite3)$/i;
+// Archivos con secretos (.env, .env.*, claves .pem/.key, id_rsa*, credentials*, .ssh/…): nunca entran en los puntos,
+// porque quedarían para siempre en el historial del repositorio de copias (R7-3). Excepciones:
+//  - las plantillas .env.example/.env.sample/.env.template no llevan secretos;
+//  - los diarios de SQLite (-wal/-shm/-journal) no son secretos y hacen falta junto a la base;
+//  - el código fuente con nombres como token.py, tokenizer.js o secrets.ts es código, no una clave.
+const PLANTILLA_ENV = /^\.env\.(example|sample|template)$/i;
+const DIARIO_SQLITE = /-(wal|shm|journal)$/i;
+const CODIGO = /\.(py|pyi|js|mjs|cjs|ts|tsx|jsx|java|kt|go|rb|php|cs|c|h|cc|cpp|hpp|rs|swift|scala|lua|sh|html|css|vue|svelte|md|txt|json|yml|yaml|toml|xml|sql)$/i;
+export function esSecretoCopia(rel) {
+  const partes = String(rel).split("/"), nombre = partes[partes.length - 1];
+  if (!esSensible(rel)) return false;
+  if (partes.slice(0, -1).some(p => /^\.(ssh|aws|gnupg)$/i.test(p))) return true;   // dentro de .ssh/, .aws/, .gnupg/: todo fuera
+  if (PLANTILLA_ENV.test(nombre) || DIARIO_SQLITE.test(nombre)) return false;
+  if (/^\.env/i.test(nombre) || /\.(pem|key|p12|pfx|kdbx|keystore|jks|ppk|asc|gpg)$/i.test(nombre) || /^id_(rsa|dsa|ecdsa|ed25519)/i.test(nombre)) return true;
+  return !CODIGO.test(nombre);
+}
 
 const gitDir = id => path.join(BASE, String(id).replace(/[^\w-]/g, "") + ".git");
 function git(id, raiz, args, { max = 20_000_000, binario = false } = {}) {
@@ -38,9 +55,9 @@ function enCola(id, tarea) {
   return siguiente;
 }
 
-// archivos grandes y bases de datos (estas se guardan aunque el .gitignore del proyecto las ignore)
+// archivos grandes, secretos y bases de datos (estas se guardan aunque el .gitignore del proyecto las ignore)
 function recorrer(raiz) {
-  const grandes = [], bases = [];
+  const grandes = [], bases = [], secretos = [];
   const ir = (dir, n) => {
     if (n > 40) return;
     let entradas; try { entradas = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -50,12 +67,13 @@ function recorrer(raiz) {
       if (!e.isFile()) continue;
       let tam = 0; try { tam = fs.statSync(abs).size; } catch { continue; }
       const rel = path.relative(raiz, abs).split(path.sep).join("/");
-      if (tam > MAX_ARCHIVO) grandes.push(rel);
+      if (esSecretoCopia(rel)) secretos.push(rel);
+      else if (tam > MAX_ARCHIVO) grandes.push(rel);
       else if (BASES_DE_DATOS.test(e.name)) bases.push(rel);
     }
   };
   ir(raiz, 0);
-  return { grandes, bases };
+  return { grandes, bases, secretos };
 }
 const patronGit = rel => "/" + rel.replace(/([*?[\]\\!#])/g, "\\$1");
 
@@ -67,15 +85,18 @@ async function preparar(id, raiz) {
     await git(id, raiz, ["config", "core.autocrlf", "false"]);
     await git(id, raiz, ["config", "gc.auto", "256"]);
   }
-  const { grandes, bases } = recorrer(raiz);
+  const { grandes, bases, secretos } = recorrer(raiz);
   fs.mkdirSync(path.join(dir, "info"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "info", "exclude"), [...EXCLUIR, ...grandes.map(patronGit)].join("\n") + "\n");
+  fs.writeFileSync(path.join(dir, "info", "exclude"), [...EXCLUIR, ...grandes.map(patronGit), ...secretos.map(patronGit)].join("\n") + "\n");
   return bases;
 }
 async function prepararIndice(id, raiz) {
   const bases = await preparar(id, raiz);
   await git(id, raiz, ["add", "-A", "--", "."]);
   for (let i = 0; i < bases.length; i += 50) await git(id, raiz, ["add", "-f", "--", ...bases.slice(i, i + 50)]).catch(() => {});
+  // lo que ya estaba en el índice de un punto antiguo (de antes de esta regla) sale también: el exclude no lo saca solo
+  const enIndice = (await git(id, raiz, ["ls-files", "-z"])).split("\0").filter(Boolean).filter(esSecretoCopia);
+  for (let i = 0; i < enIndice.length; i += 50) await git(id, raiz, ["rm", "-q", "--cached", "--ignore-unmatch", "--", ...enIndice.slice(i, i + 50).map(r => ":(literal)" + r)]);
 }
 
 export function crearPunto(id, raiz, motivo = "Automático") {
@@ -131,8 +152,8 @@ async function restaurar(id, raiz, hash, rutas) {
     const restaurados = [], mantenidos = [];
     for (const r of lista) {
       dentro(raiz, r);
-      if (enPunto.has(r)) { await git(id, raiz, ["checkout", hash, "--", r]); restaurados.push(r); }
-      else mantenidos.push(r);   // no existía en el punto: no se borra nada
+      if (enPunto.has(r) && !esSecretoCopia(r)) { await git(id, raiz, ["checkout", hash, "--", r]); restaurados.push(r); }
+      else mantenidos.push(r);   // no existía en el punto (o es un secreto de un punto antiguo): no se toca
     }
     return { restaurados, mantenidos };
   });

@@ -75,7 +75,7 @@ test("R7-10: micrófono/cámara y lectura del portapapeles no se conceden en sil
     "media y clipboard-read deben pedir confirmación al usuario, no aprobarse en silencio");
 });
 
-test("R7-11: ia_local rechaza cuerpos demasiado grandes antes de leerlos", { todo: "bug: ia_local.mjs hace req.clone().json() y req.arrayBuffer() sin límite de tamaño" }, () => {
+test("R7-11: ia_local rechaza cuerpos demasiado grandes antes de leerlos", () => {
   const fuente = leer("escritorio/ia_local.mjs");
   // El límite debe comprobarse antes de leer el cuerpo (cabecera
   // content-length o constante de tamaño máximo del cuerpo).
@@ -83,12 +83,25 @@ test("R7-11: ia_local rechaza cuerpos demasiado grandes antes de leerlos", { tod
     "atenderIaLocal debe rechazar cuerpos por encima de un límite antes de json()/arrayBuffer()");
 });
 
-test("R7-12: CODESTUDIO_URL solo acepta https: (y http://127.0.0.1 en pruebas)", { todo: "bug: principal.mjs acepta CODESTUDIO_URL sin validar el esquema; un file: da origen \"null\"" }, () => {
+test("R7-12: CODESTUDIO_URL solo acepta https: (y http://127.0.0.1 en pruebas)", async () => {
   const fuente = leer("escritorio/principal.mjs");
-  // La validación debe mirar el esquema de SITIO y rechazar
-  // cualquier cosa que no sea https: (o http local en pruebas).
-  assert.ok(/SITIO.*startsWith\(["']https:\/\//.test(fuente)
-    || /new URL\(SITIO\)\.protocol\s*!==?\s*["']https:["']/.test(fuente)
-    || /protocol.*https:/.test(fuente.slice(0, fuente.indexOf("const AYUDANTE"))),
-  "CODESTUDIO_URL debe validarse: solo https: (y http://127.0.0.1 en pruebas)");
+  // La validación vive en escritorio/sitio.mjs (sin Electron, para probarla de verdad):
+  // principal.mjs debe tomar SITIO de elegirSitio y nunca de la variable a secas.
+  assert.match(fuente, /const SITIO = elegirSitio\(process\.env\.CODESTUDIO_URL, \{ prueba: PRUEBA \}\)/,
+    "SITIO debe salir de elegirSitio(process.env.CODESTUDIO_URL)");
+  assert.ok(!/process\.env\.CODESTUDIO_URL\s*\|\|/.test(fuente), "CODESTUDIO_URL no debe usarse sin validar");
+  assert.ok(JSON.parse(leer("escritorio/package.json")).build.files.includes("sitio.mjs"), "sitio.mjs debe ir en el paquete");
+  const { elegirSitio, SITIO_PREDETERMINADO } = await import("../escritorio/sitio.mjs");
+  const registro = [], registrar = l => registro.push(l);
+  assert.equal(elegirSitio(undefined, { registrar }), SITIO_PREDETERMINADO);
+  assert.equal(elegirSitio("https://otro.example/app", { registrar }), "https://otro.example/app");
+  for (const malo of ["file:///etc/passwd", "data:text/html,hola", "http://evil.example", "javascript:alert(1)", "no es url", "https://u:p@otro.example"]) {
+    assert.equal(elegirSitio(malo, { registrar }), SITIO_PREDETERMINADO, malo);
+    assert.equal(elegirSitio(malo, { prueba: true, registrar }), SITIO_PREDETERMINADO, malo);
+  }
+  // http local solo en pruebas
+  assert.equal(elegirSitio("http://127.0.0.1:8787", { registrar }), SITIO_PREDETERMINADO);
+  assert.equal(elegirSitio("http://127.0.0.1:8787", { prueba: true, registrar }), "http://127.0.0.1:8787/");
+  assert.equal(elegirSitio("http://localhost:8787", { prueba: true, registrar }), "http://localhost:8787/");
+  assert.ok(registro.some(l => /rechazada/.test(l)) && registro.some(l => /abriendo/.test(l)), "el uso y el rechazo quedan en el registro");
 });
