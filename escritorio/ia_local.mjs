@@ -8,7 +8,7 @@ import { claudeDisponible, pedirClaude, precalentar, MODELO_RAPIDO, MODELO_NORMA
 import { SISTEMA_COMPLETAR, pedidoCompletar, limpiarCompletado } from "./ayudante/ia_completar.mjs";
 
 const RUTAS_IA = new Set(["/api/entrevistador", "/api/explicar", "/api/presentacion", "/api/asistente", "/api/code-publico",
-  "/api/buscar", "/api/buscar-proyectos", "/api/admin/linkedin"]);
+  "/api/buscar", "/api/buscar-proyectos"]);
 const MAX_CABECERA = 24_000;   // la respuesta viaja en una cabecera: Cloudflare acepta ~32 KB
 // Tamaño máximo del cuerpo de un pedido de IA (R7-11): se corta antes de leerlo entero, para que un script de la página
 // no haga reservar cientos de MB al proceso principal. El Worker es más estricto (30 000–60 000 caracteres por ruta).

@@ -28,7 +28,7 @@ const TIEMPO_ESTADO = 1500, TIEMPO_RESPUESTA = 120_000;
 // modelos preferidos para redactar (si están instalados); si no, el primero que no sea de solo autocompletar
 const PREFERIDOS = ["qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "mistral", "gemma2", "qwen2.5-coder:7b", "qwen2.5"];
 
-function pedirOllama(ruta, cuerpo, tiempo, fallo, max = MAX_RESPUESTA) {
+export function pedirOllama(ruta, cuerpo, tiempo, fallo, max = MAX_RESPUESTA) {
   return new Promise((ok, mal) => {
     const datos = cuerpo ? Buffer.from(JSON.stringify(cuerpo)) : null;
     let terminado = false;
@@ -151,20 +151,21 @@ const PEDIDOS = {
   },
 };
 
-export function crearIa(n) {
-  // el primer candidato local que /api/show también confirma como local (sin remote_*)
-  async function modeloLocal() {
-    let tags;
-    try { tags = await pedirOllama("/api/tags", null, TIEMPO_ESTADO, n.fallo); } catch { return { modelo: null, motivo: "sin_ollama" }; }
-    for (const nombre of candidatos(tags).slice(0, 10)) {
-      let info;
-      try { info = await pedirOllama("/api/show", { model: nombre, name: nombre }, TIEMPO_ESTADO * 2, n.fallo, 8 * 1024 * 1024); } catch { continue; }
-      if (!esModeloRemoto({ ...info, name: nombre })) return { modelo: nombre, motivo: null };
-    }
-    return { modelo: null, motivo: "sin_modelo_local" };
+// el primer candidato local que /api/show también confirma como local (sin remote_*)
+export async function modeloLocalOllama(fallo) {
+  let tags;
+  try { tags = await pedirOllama("/api/tags", null, TIEMPO_ESTADO, fallo); } catch { return { modelo: null, motivo: "sin_ollama" }; }
+  for (const nombre of candidatos(tags).slice(0, 10)) {
+    let info;
+    try { info = await pedirOllama("/api/show", { model: nombre, name: nombre }, TIEMPO_ESTADO * 2, fallo, 8 * 1024 * 1024); } catch { continue; }
+    if (!esModeloRemoto({ ...info, name: nombre })) return { modelo: nombre, motivo: null };
   }
+  return { modelo: null, motivo: "sin_modelo_local" };
+}
+
+export function crearIa(n) {
   async function estado() {
-    const { modelo, motivo } = await modeloLocal();
+    const { modelo, motivo } = await modeloLocalOllama(n.fallo);
     return modelo ? { disponible: true, modelo } : { disponible: false, modelo: null, motivo };
   }
   function contexto(cliente, procesos, extra) {
@@ -203,7 +204,7 @@ export function crearIa(n) {
     const seudo = [crearSeudonimos(cliente, null), ...procesos.map(p => crearSeudonimos({}, p.proceso))];
     const ocultar = t => seudo.reduce((s, x) => x.ocultar(s), t), restaurar = t => seudo.reduce((s, x) => x.restaurar(s), t);
     const prompt = ocultar(`${contexto(cliente, procesos, indicacion)}`).slice(0, MAX_CONTEXTO) + `\n\nTarea: ${PEDIDOS[idioma][tarea]}`;
-    const { modelo, motivo } = await modeloLocal();
+    const { modelo, motivo } = await modeloLocalOllama(n.fallo);
     if (!modelo) throw n.fallo(motivo === "sin_modelo_local" ? "sin_modelo_local" : "ia_no_disponible", 503);
     const r = await pedirOllama("/api/generate", { model: modelo, system: SISTEMA[idioma], prompt, stream: false,
       options: { temperature: 0.3, num_predict: 1200 } }, TIEMPO_RESPUESTA, n.fallo);

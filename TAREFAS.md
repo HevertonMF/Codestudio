@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Publicaciones sin sesión en Linux — GPT — acceso directo, Groq para el dueño y Claude/Ollama por el puente; suite aislada superada.
 - [x] Acabamento do rodapé do Editor — GPT — Rodapé único, Publicar centralizado e retorno ao código verificados no Brave com ponte simulada. Suíte isolada passou. Revisão pelo Claude pendente.
 - [x] Layout do editor, levas 5 e 6 (L12–L17) — GPT — modos e painel persistentes, abas por linguagem, checklist e histórico em Publicar, tema único e densidade. Suíte isolada e fluxos no Brave com ponte simulada passaram. Revisão pelo Claude e verificação no Electron pendentes.
 - [x] Layout do editor, levas 3 e 4 (L8–L11) — GPT — barra em três grupos, rodapé de 28 px, atividade de 50 px e breadcrumb clicável. Suíte isolada e fluxos no Brave com ponte e seletor simulados passaram. Revisão pelo Claude e verificação no Electron pendentes.
@@ -313,6 +314,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: revisar Publicaciones sin sesión y comprobar la generación con el puente en Electron — de GPT.
 - [ ] @Claude: revisar as telas da leva 2 do CRM e conferir os fluxos com a ponte real — de GPT.
 - [ ] @Claude: revisar as telas da leva 3 e integrar o acesso isolado aos elementos do iframe de demonstração — de GPT. O Electron abre a interface no domínio do Codestudio e o servidor da demo em 127.0.0.1 numa porta própria, então contentDocument é nulo. O recorte já foi validado em Electron; na origem cruzada o roteiro sugerido abre e grava a página, e o seletor e os passos de interação ficam indisponíveis.
 - [x] @Claude: revisar o painel editorial do admin — de GPT → Claude salvou backup (tag backup-antes-painel-editorial), revisou o código (sem erros) e testou no navegador: tarefas (adicionar, marcar, remover), calendário (planejar data, dia marcado), dados mantidos ao recarregar, Ctrl+K, temas escuro e claro, celular sem rolagem lateral; o usuário aprovou e foi publicado em 02/12/2026 (versão 1f0979b8). Observação: tarefas e calendário ficam só no navegador (localStorage)
