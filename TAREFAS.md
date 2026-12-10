@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Layout do editor, leva 2 (L3, L4, L18) — GPT — troca de pasta, workspace com várias raízes, Recentes e reabertura implementados. Suíte isolada e fluxos no Brave com ponte e seletor simulados passaram. Revisão pelo Claude e verificação no Electron pendentes.
 - [x] Layout do editor, leva 1 (L1, L2, L4–L7) — GPT — abertura direta, barra de pasta, recentes, paleta, layout flex e zoom persistente. Suíte isolada e fluxos no Brave verificados. Revisão pelo Claude pendente.
 - [x] Pontos de restauração e visor SQLite no Codestudio Linux — GPT — telas e traduções implementadas, exportação, sintaxe e fluxos com ponte simulada verificados. Validação visual no programa, ponte real e revisão pelo Claude pendentes.
 - [x] Modo professor no editor Linux — GPT — painel, destaque no código, perguntas e histórico por projeto implementados. Exportação, sintaxe e fluxo simulado verificados. Validação visual e teste com a ponte real pendentes.

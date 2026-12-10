@@ -2498,5 +2498,22 @@ window.INTERFAZ_ES = {
  "Português": "Portugués",
  "Tarefa": "Tarea",
  "Esta fatura já foi paga: será registrado um reembolso de {valor}.": "Esta factura ya se ha pagado: se registrará un reembolso de {valor}.",
- "O total da fatura precisa ser maior que zero para emitir.": "El total de la factura debe ser mayor que cero para emitirla."
+ "O total da fatura precisa ser maior que zero para emitir.": "El total de la factura debe ser mayor que cero para emitirla.",
+ "Workspace ({n} pastas)": "Espacio de trabajo ({n} carpetas)",
+ "Adicionar pasta à workspace…": "Añadir carpeta al espacio de trabajo…",
+ "Salvar workspace como…": "Guardar espacio de trabajo como…",
+ "Workspace recente: {nome}": "Espacio de trabajo reciente: {nome}",
+ "Remover da workspace": "Quitar del espacio de trabajo",
+ "Remover {nome} da workspace": "Quitar {nome} del espacio de trabajo",
+ "Caminho do arquivo": "Ruta del archivo",
+ "Pasta do terminal": "Carpeta del terminal",
+ "Descartar alterações não salvas?": "¿Descartar los cambios sin guardar?",
+ "Há alterações não salvas nas pastas abaixo. Se continuar, elas se perdem.": "Hay cambios sin guardar en estas carpetas. Si continúas, se perderán.",
+ "Descartar alterações": "Descartar cambios",
+ "Substituir workspace salva?": "¿Sustituir el espacio de trabajo guardado?",
+ "Arquivos: {n} resultado(s)": "Archivos: {n} resultado(s)",
+ "Há mais resultados. Refine a busca.": "Hay más resultados. Afina la búsqueda.",
+ "Sem repositório Git": "Sin repositorio Git",
+ "Abrir pasta pelo navegador…": "Abrir carpeta con el navegador…",
+ "Abrir arquivo": "Abrir archivo"
 };
