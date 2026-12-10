@@ -12,7 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { atenderDisco, dentroReal } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
-import { atenderLenguajes } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
+import { atenderLenguajes, puertosDepuracion } from "./puente_lenguajes.mjs";   // servidores de lenguaje y MySQL
 import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Claude del PC
 import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
 import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración
@@ -27,7 +27,7 @@ import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
 import { formatear } from "./formatear.mjs";   // «Formatar documento» de Python (black) y Java (google-java-format)
 import { atenderVideo } from "./video_local.mjs";   // grabar y editar vídeo (ffmpeg): /pc/video/*
-import { atenderDemo } from "./demo_local.mjs";   // resumen del proyecto y servidor de demostración: /pc/proyecto/*, /pc/demo/*
+import { atenderDemo, puertosDemo } from "./demo_local.mjs";   // resumen del proyecto y servidor de demostración: /pc/proyecto/*, /pc/demo/*
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -473,6 +473,31 @@ function leerCoberturaPy(raiz, json) {
 // ---- peticiones HTTP a los servidores del propio PC (pestaña Requisições con el Flask que corre en el PC) ----
 // Solo a 127.0.0.1 / localhost: el navegador no puede leer esas respuestas (CORS) y la puente las trae; nunca a otras direcciones
 const METODOS_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+// ---- puertos que /pc/http puede tocar (revisión Muse 4, R4-7) ----
+// Solo los servidores que el propio Codestudio arrancó (demo, Flask de la depuración) y los puertos que la persona permitió
+// en ese proyecto (POST /pc/http/portas, guardados en puente.json como proyectos[id].puertosHttp). Fuera de eso: 403.
+const puertoValido = p => Number.isInteger(p) && p >= 1 && p <= 65535 && p !== 8790;
+const puertosPermitidos = id => (leerConfig().proyectos[id]?.puertosHttp || []).filter(puertoValido);
+function cambiarPuertos(c) {
+  const id = String(c.proyecto || ""); carpetaDe(id);
+  const puerto = Number(c.puerto);
+  if (!puertoValido(puerto)) throw Object.assign(new Error("datos"), { status: 400, detalle: "puerto" });
+  const accion = c.accion === "quitar" ? "remover" : c.accion;
+  if (accion !== "permitir" && accion !== "remover") throw Object.assign(new Error("datos"), { status: 400, detalle: "accion" });
+  const conf = leerConfig(), p = conf.proyectos[id];
+  const lista = new Set((p.puertosHttp || []).filter(puertoValido));
+  if (accion === "permitir") { if (lista.size >= 50) throw Object.assign(new Error("datos"), { status: 400, detalle: "limite" }); lista.add(puerto); }
+  else lista.delete(puerto);
+  p.puertosHttp = [...lista].sort((a, b) => a - b); guardarConfig(conf);
+  return { portas: p.puertosHttp };
+}
+function puertoDePeticion(c) {
+  let u; try { u = new URL(String(c.url || "")); } catch { return null; }
+  return Number(u.port || (u.protocol === "https:" ? 443 : 80));
+}
+const puertoPermitido = (c, puerto) => puertosDemo().includes(puerto) || puertosDepuracion().includes(puerto)
+  || (typeof c.proyecto === "string" && c.proyecto && puertosPermitidos(c.proyecto).includes(puerto));
+
 async function peticionLocal(c) {
   let u; try { u = new URL(String(c.url || "")); } catch { throw Object.assign(new Error("datos"), { status: 400 }); }
   if (u.username || u.password) throw Object.assign(new Error("datos"), { status: 400, detalle: "userinfo" });   // nada de usuario:clave@ en la dirección
@@ -848,7 +873,16 @@ export async function atenderPuente(req, res, cabeceras) {
       const c = await leerCuerpo(req); carpetaDe(c.proyecto);   // solo para proyectos vinculados; nada del proyecto se lee ni se ejecuta
       return responder(200, await formatear(c));
     }
-    if (req.method === "POST" && ruta === "/pc/http") return responder(200, await peticionLocal(await leerCuerpo(req)));
+    if (req.method === "POST" && ruta === "/pc/http") {
+      const c = await leerCuerpo(req), puerto = puertoDePeticion(c);
+      if (puerto != null && !puertoPermitido(c, puerto)) return responder(403, { error: "puerto_no_permitido", puerto });
+      return responder(200, await peticionLocal(c));
+    }
+    if (req.method === "GET" && ruta === "/pc/http/portas") {
+      const id = String(url.searchParams.get("proyecto") || ""); carpetaDe(id);
+      return responder(200, { portas: puertosPermitidos(id), automaticas: [...new Set([...puertosDemo(), ...puertosDepuracion()])] });
+    }
+    if (req.method === "POST" && ruta === "/pc/http/portas") return responder(200, cambiarPuertos(await leerCuerpo(req)));
     if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo, { cobertura: c.cobertura === true })); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, tareasConHuella(url.searchParams.get("proyecto")));
     if (req.method === "POST" && ruta === "/pc/tareas/confiar") { const c = await leerCuerpo(req); return responder(200, confiarTareas(c.proyecto, c.huella)); }

@@ -249,10 +249,13 @@ async function iniciarServidorPython(raiz, c) {
       ? { type: "python", request: "launch", module: "flask", args: ["--app", relativo, "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
           cwd: raiz, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } }
       : { type: "python", request: "launch", program: archivo, args, cwd: raiz, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } };
+    const servidor = servidoresPython.get(String(puerto)); if (servidor && puertoApp) servidor.puertoApp = puertoApp;
     return { puerto, puertoApp, archivo: relativo, configuracion, pythonVenv: python !== "python3" };
   }
   throw error("dap", 504);
 }
+// puertos del Flask que arrancó la depuración (vivos): /pc/http los deja pasar sin pedir permiso (R4-7)
+export const puertosDepuracion = () => [...servidoresPython.values()].map(x => x.puertoApp).filter(Boolean);
 // lanza «python3 -m debugpy.adapter» en ese puerto y espera a que escuche; false si sale antes o no escucha en «espera» ms.
 // Sin conectarse: debugpy acepta un solo cliente y se cierra si ese se va, así que se mira la lista de puertos en escucha (ss)
 async function arrancarAdaptadorPython(puerto, carpeta, espera) {

@@ -571,6 +571,9 @@ function servidorDemo(d) {
   return new Promise((ok, mal) => { servidor.on("error", mal); servidor.listen(d.puerto, "127.0.0.1", () => ok(servidor)); });
 }
 
+// puertos de las demos vivas (el proxy y el Flask de dentro): /pc/http los deja pasar sin pedir permiso (R4-7)
+export const puertosDemo = () => [...demos.values()].flatMap(d => [d.puerto, d.puertoInterno]).filter(Boolean);
+
 function pararDemo(id) {
   const d = demos.get(id); if (!d) return false;
   demos.delete(id); clearTimeout(d.reloj);
