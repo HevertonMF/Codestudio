@@ -13,9 +13,14 @@ export class D1Falso {
     this.ejercicios = [];
     this.medios = [];
     this.medios_partes = [];
+    this.uso_groq = null; // tabla sin crear hasta crearUsoGroq() (migración 0008, R7-17)
     this._seqUsuario = 1;
     this._seqEjercicio = 1;
   }
+
+  // La tabla uso_groq solo existe tras la migración 0008 (R7-17):
+  // sin ella, el upsert del contador falla como en un D1 real.
+  crearUsoGroq() { this.uso_groq = []; }
 
   prepare(sql) {
     const db = this;
@@ -158,6 +163,18 @@ export class D1Falso {
     }
     if (s.startsWith("select id, completo from medios where usuario_id")) {
       return { results: [] };
+    }
+    // ---- tope diario de Groq (R7-17): una fila por día UTC ----
+    // INSERT INTO uso_groq (dia, llamadas) VALUES (?, 1)
+    //   ON CONFLICT(dia) DO UPDATE SET llamadas = llamadas + 1
+    //   RETURNING llamadas
+    if (s.startsWith("insert into uso_groq")) {
+      if (!this.uso_groq) throw new Error("no such table: uso_groq");
+      const dia = args[0];
+      let fila = this.uso_groq.find((x) => x.dia === dia);
+      if (fila) fila.llamadas += 1;
+      else { fila = { dia, llamadas: 1 }; this.uso_groq.push(fila); }
+      return primero({ llamadas: fila.llamadas });
     }
     throw new Error(`D1 falso: SQL no soportado: ${sql}`);
   }

@@ -234,3 +234,23 @@ test("entrevistador: origen distinto del sitio -> 403 antes de mirar la clave", 
   assert.equal(r.status, 403);
   assert.equal(r.cuerpo.error, "origen");
 });
+
+test("tope diario de Groq (R7-17): la 1ª llamada pasa y la 2ª da 429", async (t) => {
+  // Prueba el contador de uso_groq del D1 falso (INSERT ... ON
+  // CONFLICT(dia) DO UPDATE ... RETURNING llamadas) y el tope diario
+  // de todo el sitio: con GROQ_TETO_DIARIO=1, la segunda llamada a
+  // Groq se corta antes de gastar la clave.
+  const db = nuevoEntorno(t);
+  db.crearUsoGroq(); // la tabla del contador existe (migración 0008)
+  pedir.entorno = { ...entornoFalso(db), GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "1" };
+  const fetchReal = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: "olá" }, finish_reason: "stop" }] }), { headers: { "Content-Type": "application/json" } });
+  t.after(() => { globalThis.fetch = fetchReal; });
+  const cuerpo = { mensajes: [{ role: "user", content: "olá" }] };
+  const primera = await pedir(worker, "POST", "/api/entrevistador", { cuerpo });
+  assert.equal(primera.status, 200, JSON.stringify(primera.cuerpo));
+  assert.equal(primera.cuerpo.respuesta, "olá");
+  const segunda = await pedir(worker, "POST", "/api/entrevistador", { cuerpo });
+  assert.equal(segunda.status, 429);
+  assert.equal(segunda.cuerpo.error, "teto_diario");
+});
