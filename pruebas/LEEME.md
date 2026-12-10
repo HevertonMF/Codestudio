@@ -1,28 +1,29 @@
 # Pruebas automáticas de Codestudio
 
-Suite en `node:test` + `node:assert`, sin dependencias nuevas.
+Suite en `node:test` + `node:assert`, sin dependencias nuevas,
+más un archivo de `unittest` de Python para el puente SQLite.
 
 ## Cómo correr
 
 ```sh
-node --test
+node pruebas/correr.mjs
 ```
 
-o, para un solo archivo:
+o, por partes:
 
 ```sh
+node --test
 node --test "pruebas/*.test.mjs"
 node --test pruebas/git_seguro.test.mjs
-node --test pruebas/secretos.test.mjs
-node --test pruebas/worker.test.mjs
-node --test pruebas/puente_pc.test.mjs
+python3 pruebas/sqlite_puente.test.py
 ```
 
 > `node --test pruebas/` no funciona en Node v24.22.1 ni en Node
 > v22.23.5: el runner trata el directorio como si fuera un archivo
 > y falla con `Cannot find module '.../pruebas'`. Por eso se usa
 > `node --test` (descubre los `*.test.mjs` desde la raíz) o el glob
-> entre comillas.
+> entre comillas. `pruebas/correr.mjs` corre Node y Python y
+> resume: sale 0 si todo pasa, 1 si algo falla.
 
 ## Reglas
 
@@ -38,6 +39,8 @@ node --test pruebas/puente_pc.test.mjs
 
 ## Archivos
 
+- `correr.mjs` — corre todo (Node + Python) e imprime el resumen.
+  `--node` o `--python` corren solo una parte.
 - `git_seguro.test.mjs` — protecciones de git (fsmonitor, hooks,
   diff externo, filtros, textconv, credential.helper, sshCommand,
   submódulos, protocolo `ext::`).
@@ -50,3 +53,23 @@ node --test pruebas/puente_pc.test.mjs
   Worker; las rutas de IA solo por su camino de error sin clave.
 - `puente_pc.test.mjs` — Host estrito, token, bilhete SSE (30 s,
   uso único, ligado ao canal) y allowlist de portas do `/pc/http`.
+- `demo_local.test.mjs` — resumen del proyecto, publicación
+  (guion) y servidor de demo web: secreto + cookies, Host estrito,
+  archivos sensibles 404, una demo por vez, métodos que cambian
+  estado exigen la Origin de la demo. Nunca ejecuta código Flask
+  o Node del proyecto (esos caminos solo se prueban por su rechazo).
+- `video_local.test.mjs` — escapes y nombres de vídeo, infoVideo
+  con vídeo real de ffmpeg, preparación de la exportación (solo
+  validación) y grabación en trozos.
+- `migraciones.test.mjs` — leerMigraciones y accionMigraciones
+  con un doble de ejecutarSqlite; el SQLite real se prueba en
+  `sqlite_puente.test.py`.
+- `venv_python.test.mjs` — estado sin ejecutar el python del
+  proyecto, crear (nunca borra un `.venv` que no sea un venv) e
+  instalar. Crear un venv real tarda unos segundos.
+- `formatear.test.mjs` — formatear el texto recibido por stdin.
+  Sin black ni google-java-format instalados se prueba el 404;
+  con ellos, el formateado de verdad (adaptativo).
+- `sqlite_puente.test.py` — puente SQLite por subproceso:
+  esquema, filas, consulta solo lectura, exportar/importar,
+  migraciones (BEGIN/COMMIT, SAVEPOINT, `;` en textos) y CRUD.
