@@ -10,8 +10,10 @@
 // · Seudonimización: el nombre y los apellidos (completos y cada palabra), el documento, el teléfono, el e-mail, la dirección
 //   y el expediente se sustituyen por [CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION] y [EXPEDIENTE] en TODO el texto que
 //   se envía (también en las notas, nombres de documentos y en la indicación que escribe la persona), sin distinguir
-//   mayúsculas ni acentos y con separadores variables en números. No se envían la fecha de nacimiento ni las observaciones.
-//   Límite: un dato de otra persona escrito en las notas (otro nombre, otro teléfono) no se reconoce.
+//   mayúsculas ni acentos y con separadores variables en números. La fecha de nacimiento y las observaciones no van en el
+//   contexto, y si la fecha aparece escrita en las notas o en la indicación se cambia por [NACIMIENTO] en los formatos comunes
+//   (1990-03-07, 1990/3/7, 07/03/1990, 07-03-1990, 07.03.1990, 7/3/90, «7 de marzo de 1990», «7 de março de 1990», «7 mar 1990»).
+//   Límite: un dato de otra persona escrito en las notas (otro nombre, otro teléfono, otra fecha) no se reconoce.
 // · La respuesta llega con los marcadores y la puente los cambia por los datos reales solo en la respuesta a la pantalla.
 // · Límites: 1,5 s para ver si Ollama está; 120 s por respuesta; 256 KB de respuesta como mucho; 24 000 caracteres de contexto.
 // · Nunca se registra el contenido (ni en consola ni en el historial): el historial anota «Asistente de IA usado» y, cifrado en
@@ -80,6 +82,19 @@ function patronTexto(valor) {
 // números (documento, teléfono): las cifras/letras en orden, con espacios, puntos o guiones opcionales entre ellas
 const patronNumero = valor => [...valor.replace(/[\s.()-]/g, "")].map(escaparRe).join("[\\s.()-]*");
 const borde = p => `(?<![\\p{L}\\p{N}])(?:${p})(?![\\p{L}\\p{N}])`;
+// fecha de nacimiento (AAAA-MM-DD) en los formatos habituales en España y Brasil, con o sin ceros y con - / . como separador
+const MESES = [["enero", "janeiro"], ["febrero", "fevereiro"], ["marzo", "março"], ["abril"], ["mayo", "maio"], ["junio", "junho"],
+  ["julio", "julho"], ["agosto"], ["septiembre", "setiembre", "setembro"], ["octubre", "outubro"], ["noviembre", "novembro"], ["diciembre", "dezembro"]];
+function patronNacimiento(iso) {
+  const [a, m, d] = iso.split("-"), sep = "\\s*[-/.]\\s*";
+  const D = `0?${Number(d)}`, M = `0?${Number(m)}`;
+  const nombres = [...new Set(MESES[Number(m) - 1].flatMap(x => [x, x.slice(0, 3)]))].map(patronTexto).join("|");
+  return [
+    `${a}${sep}${M}${sep}${D}`,                                                          // 1990-03-07
+    `${D}${sep}${M}${sep}(?:${a}|${a.slice(2)})`,                                       // 07/03/1990, 07-03-1990, 07.03.1990, 7/3/90
+    `${D}[º°]?\\s*(?:de\\s+)?(?:${nombres})\\.?\\s*(?:,\\s*)?(?:(?:de|del)\\s+)?${a}`,   // 7 de marzo de 1990, 7 de março de 1990
+  ].join("|");
+}
 
 export function crearSeudonimos(cliente, proceso) {
   const reglas = [];   // [{re, marcador}]
@@ -98,20 +113,23 @@ export function crearSeudonimos(cliente, proceso) {
   agregar(cliente.email, "[EMAIL]");
   agregar(cliente.direccion, "[DIRECCION]");
   agregar(proceso?.expediente, "[EXPEDIENTE]", v => `${patronTexto(v)}|${patronNumero(v)}`);
+  const nacimiento = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(cliente.nacimiento ?? "") ? cliente.nacimiento : "";
+  if (nacimiento) agregar(nacimiento, "[NACIMIENTO]", patronNacimiento);
   reglas.sort((a, b) => b.largo - a.largo);   // primero lo más largo (el nombre completo antes que cada palabra)
   const reales = { "[CLIENTE]": nombreCompleto, "[DOC]": cliente.documento?.numero ?? "", "[TELEFONO]": cliente.telefono ?? "",
-    "[EMAIL]": cliente.email ?? "", "[DIRECCION]": cliente.direccion ?? "", "[EXPEDIENTE]": proceso?.expediente ?? "" };
+    "[EMAIL]": cliente.email ?? "", "[DIRECCION]": cliente.direccion ?? "", "[EXPEDIENTE]": proceso?.expediente ?? "",
+    "[NACIMIENTO]": nacimiento && nacimiento.split("-").reverse().join("/") };
   return {
     ocultar: t => reglas.reduce((s, r) => s.replace(r.re, r.marcador), String(t ?? "")),
     // en la respuesta, los marcadores vuelven a ser los datos reales (si los hay)
-    restaurar: t => String(t).replace(/\[(CLIENTE|DOC|TELEFONO|EMAIL|DIRECCION|EXPEDIENTE)\]/g, m => reales[m] || m),
+    restaurar: t => String(t).replace(/\[(CLIENTE|DOC|TELEFONO|EMAIL|DIRECCION|EXPEDIENTE|NACIMIENTO)\]/g, m => reales[m] || m),
   };
 }
 
 // ---- textos para el modelo ----
 const SISTEMA = {
-  es: "Eres el asistente de una asesoría de extranjería en España. Los datos personales están sustituidos por marcadores entre corchetes ([CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION], [EXPEDIENTE]): escríbelos tal cual, sin inventar datos. Si falta información, dilo. Responde en español, con un tono profesional y claro.",
-  pt: "Você é o assistente de uma assessoria de imigração na Espanha. Os dados pessoais foram trocados por marcadores entre colchetes ([CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION], [EXPEDIENTE]): escreva-os exatamente assim, sem inventar dados. Se faltar informação, diga. Responda em português do Brasil, com tom profissional e claro.",
+  es: "Eres el asistente de una asesoría de extranjería en España. Los datos personales están sustituidos por marcadores entre corchetes ([CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION], [EXPEDIENTE], [NACIMIENTO]): escríbelos tal cual, sin inventar datos. Si falta información, dilo. Responde en español, con un tono profesional y claro.",
+  pt: "Você é o assistente de uma assessoria de imigração na Espanha. Os dados pessoais foram trocados por marcadores entre colchetes ([CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION], [EXPEDIENTE], [NACIMIENTO]): escreva-os exatamente assim, sem inventar dados. Se faltar informação, diga. Responda em português do Brasil, com tom profissional e claro.",
 };
 const PEDIDOS = {
   es: {

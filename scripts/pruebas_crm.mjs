@@ -471,6 +471,24 @@ for (const s of ["[CLIENTE]", "[DOC]", "[TELEFONO]", "[EMAIL]", "[DIRECCION]", "
 const histIa = (await ok("clientes", { accion: "historial", clienteId: cf.id })).historial.find(x => x.entidad === "ia");
 assert.deepEqual([histIa.resumen, histIa.accion, histIa.detalle, histIa.texto], ["Asistente de IA usado", "pedir", "IA: correo", undefined]);
 paso("IA: con consentimiento envía todo seudonimizado (nombre, documento, teléfono, e-mail, dirección y expediente, también en notas y nombres) y restaura solo en la respuesta; historial «IA: correo» (cifrado) sin contenido");
+// fecha de nacimiento del cliente escrita en las notas, en las observaciones o en la indicación: nunca llega en ningún formato
+const FORMATOS_NAC = ["1990-03-07", "1990/03/07", "1990.3.7", "07/03/1990", "7/3/1990", "07-03-1990", "07.03.1990", "7/3/90", "07/03/90", "07 / 03 / 1990",
+  "7 de marzo de 1990", "7 de março de 1990", "7 DE MARZO DEL 1990", "7 de Marco de 1990", "7º de março de 1990", "07 de marzo, 1990", "7 mar 1990", "7 março 1990"];
+await ok("clientes", { accion: "guardar", cliente: { ...(await ok("clientes", { accion: "obtener", id: cf.id })).cliente, nacimiento: "1990-03-07",
+  observaciones: `nació el ${FORMATOS_NAC.join("; ")}` } });
+await ok("procesos", { accion: "guardar", proceso: { ...(await ok("procesos", { accion: "listar", clienteId: cf.id })).procesos.find(p => p.id === pf.id),
+  notas: `Nacimiento: ${FORMATOS_NAC.join(" | ")}. Su madre nació el 02/11/1965.` } });
+recibidas.length = 0;
+await ok("ia", { accion: "pedir", clienteId: cf.id, procesoId: pf.id, tarea: "resumen", idioma: "pt", indicacion: `Confirma la edad (nació ${FORMATOS_NAC.join(", ")})` });
+const enviadoNac = JSON.parse(recibidas.find(x => x.ruta === "/api/generate").cuerpo).prompt;
+for (const s of [...FORMATOS_NAC, "1990", "/90", "marzo", "MARZO", "março", "Marco", "7/3", "07.03", "07-03"]) assert.ok(!enviadoNac.includes(s), `enviado a la IA: ${s}`);
+assert.equal(enviadoNac.split("[NACIMIENTO]").length - 1, FORMATOS_NAC.length * 2);   // notas + indicación (las observaciones no se envían)
+assert.ok(enviadoNac.includes("02/11/1965"));   // una fecha que no es la del cliente no se toca
+const { crearSeudonimos } = await import("./crm_ia.mjs");
+const sNac = crearSeudonimos({ nacimiento: "1990-03-07" }, null);
+assert.equal(sNac.ocultar("17/03/1990 7/3/1991 1990-03-17 70/3/90"), "17/03/1990 7/3/1991 1990-03-17 70/3/90");   // otras fechas parecidas, intactas
+assert.equal(sNac.restaurar("nació el [NACIMIENTO]"), "nació el 07/03/1990");
+paso("IA: la fecha de nacimiento del cliente escrita en notas e indicación se cambia por [NACIMIENTO] en todos los formatos (ISO, DD/MM/AAAA, -, ., D/M/AA, «7 de marzo/março de 1990»); otras fechas no");
 for (const tarea of ["resumen", "faltantes", "requerimiento"]) assert.ok((await ok("ia", { accion: "pedir", clienteId: cf.id, tarea, idioma: "pt" })).texto.length > 0);
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "poema", idioma: "pt" })).status, 400);
 // modelos cloud/remotos: nunca se usan (Ollama los reenviaría a la nube)
