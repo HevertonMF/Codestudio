@@ -6,6 +6,15 @@ const PATRONES = [
   ["stripe", /\b[sr]k_live_[A-Za-z0-9]{20,}/], ["slack", /\bxox[abpr]-[A-Za-z0-9-]{10,}/],
   ["contrasena", /\b(?:password|passwd|contrase(?:ñ|n)a|senha|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i],
 ];
+// Archivos que nunca salen del PC: ni al publicar (publicar_web.mjs) ni en el servidor de demostración (demo_local.mjs).
+// Se mira cada parte de la ruta: una carpeta .ssh/.aws/.gnupg o un nombre de esta lista basta.
+const SENSIBLE_DIR = new Set([".aws", ".ssh", ".gnupg"]);
+const SENSIBLE = new RegExp("^(" + [
+  "\\.env(\\..*)?", "\\.npmrc", "\\.pypirc", "\\.netrc", "_netrc", "\\.htpasswd", "\\.git-credentials",
+  "credentials.*", "secrets?(\\..*|[-_].*)?", "token.*", "id_(rsa|dsa|ecdsa|ed25519)(_sk)?.*",
+  ".*\\.(pem|key|p12|pfx|kdbx|keystore|jks|ppk|asc|gpg)", ".*-(wal|shm|journal)",
+].join("|") + ")$", "i");
+export const esSensible = rel => String(rel).split("/").some(p => SENSIBLE_DIR.has(p.toLowerCase()) || SENSIBLE.test(p));
 export const PATRONES_SECRETO = PATRONES.map(([, p]) => p);
 // tipo del primer patrón que aparece en la línea, o null
 export const tipoSecreto = linea => (PATRONES.find(([, p]) => p.test(linea)) || [])[0] || null;

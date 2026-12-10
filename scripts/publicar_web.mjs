@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
 import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
-import { buscarSecretosEnTexto } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
+import { buscarSecretosEnTexto, esSensible as esSensibleComun } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
 import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_pruebas.mjs";
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
@@ -33,9 +33,8 @@ const NO_SUBIR_DIR = new Set([".git", "node_modules", ".codestudio", "venv", ".v
 const NO_SUBIR = /(\.md|\.py|\.pyc|\.db|\.sqlite3?|\.sql|\.env|\.log|^\.gitignore|^package(-lock)?\.json|^vite\.config\.js)$/i;
 // secretos y datos que nunca suben, se miran en cada parte del camino relativo (carpeta o archivo): .env y .env.*, llaves,
 // configuración con tokens, carpetas de credenciales, CSV y los archivos auxiliares de SQLite
-const SENSIBLE_DIR = new Set([".aws", ".ssh", ".gnupg"]);
-const SENSIBLE = /^(\.env(\..*)?|\.npmrc|\.pypirc|credentials.*|secrets.*|.*\.(pem|key|p12|pfx|csv)|.*-(wal|shm|journal))$/i;
-const esSensible = rel => rel.split("/").some(p => SENSIBLE_DIR.has(p.toLowerCase()) || SENSIBLE.test(p));
+// la lista común (secretos.mjs) y además las tablas .csv, que en un sitio publicado quedarían a la vista de todos
+const esSensible = rel => esSensibleComun(rel) || /\.csv$/i.test(rel);
 const MAX_ARCHIVOS = 5000, MAX_LISTA = 500, MAX_EXCLUIDOS = 50;
 let publicando = false;
 

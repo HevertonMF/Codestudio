@@ -16,10 +16,19 @@
 //           sin build -> 409 { error:"no_soportado", detalle:"Gere o build (npm run build) e grave de novo" }
 //      flask: python -m flask --app <entrada> run --host 127.0.0.1 en un puerto interno (python del .venv si existe), detrás
 //           del proxy; ejecuta código del proyecto: solo confiable (huella de las tareas), si no 409 «no_confiable»;
-//           espera a que responda (20 s, si no 504 «demo_tiempo»; si el proceso muere antes, 502 «demo_fallo»)
+//           espera a que el puerto escuche, sin pedirle nada a la aplicación (20 s, si no 504 «demo_tiempo»; si el proceso
+//           muere antes, 502 «demo_fallo»)
 //  - POST /pc/demo/parar {id} -> { ok }
 //  Todo escucha solo en 127.0.0.1; cada servidor se para solo a los 15 min y cuando el ayudante sale.
-import { spawn } from "node:child_process";
+//  Acceso (revisión Muse 5, R5-2): cada demo tiene un secreto aleatorio. La url devuelta lleva ?codestudio_demo=<secreto>;
+//  la primera petición con el secreto correcto recibe las cookies HttpOnly (Path=/) y una redirección a la misma ruta sin el
+//  parámetro. Sin cookie (o parámetro) válido -> 403, también para el estático, el proxy de Flask y /__codestudio_demo.js.
+//  Dos cookies con el mismo secreto: codestudio_demo_<puerto> (SameSite=Strict, para abrir la demo directamente) y
+//  codestudio_demo_<puerto>_p (SameSite=None; Secure; Partitioned): la vista previa es un iframe dentro del sitio del
+//  Codestudio (otro sitio), donde una cookie Strict no se manda; la particionada solo vale dentro de ese mismo sitio padre,
+//  así que otra página que meta la demo en un iframe no la tiene. 127.0.0.1 cuenta como origen seguro para «Secure».
+//  Host: solo 127.0.0.1:<puerto> (contra DNS rebinding). El estático nunca sirve archivos sensibles (esSensible).
+import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -29,6 +38,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { dentroReal } from "./puente_disco.mjs";
 import { pythonDelProyecto } from "./venv_python.mjs";
+import { esSensible } from "./secretos.mjs";   // la misma lista de archivos sensibles que «Publicar site»
 
 const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
 const IGNORADAS = new Set(["node_modules", "dist", "build", "out", "target", ".git", ".venv", "venv", "env", "__pycache__", ".codestudio", ".next", "coverage", "videos"]);
@@ -425,10 +435,16 @@ const puertoLibre = () => new Promise((ok, mal) => {
   const s = net.createServer(); s.unref(); s.on("error", mal);
   s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); });
 });
-const responde = puerto => new Promise(ok => {
-  const r = http.get({ host: "127.0.0.1", port: puerto, path: "/", timeout: 1500 }, res => { res.resume(); ok(true); });
-  r.on("error", () => ok(false)); r.on("timeout", () => { r.destroy(); ok(false); });
+// ¿ya escucha el servidor del proyecto? Sin pedir nada a la aplicación (un GET / real ejecutaría la ruta y sus efectos):
+// se mira la tabla de sockets con «ss»; si no hay ss, una conexión TCP que se cierra sin mandar ni un byte.
+const escuchaConSs = puerto => new Promise(ok => execFile("ss", ["-ltnH", `sport = :${puerto}`], { timeout: 3000 },
+  (e, out) => ok(e ? null : String(out).trim().length > 0)));
+const aceptaConexion = puerto => new Promise(ok => {
+  const s = net.connect({ host: "127.0.0.1", port: puerto });
+  const fin = v => { s.destroy(); ok(v); };
+  s.setTimeout(1500, () => fin(false)); s.on("connect", () => fin(true)); s.on("error", () => fin(false));
 });
+const responde = async puerto => (await escuchaConSs(puerto)) ?? aceptaConexion(puerto);
 
 const TIPOS_MIME = { html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
   mjs: "text/javascript; charset=utf-8", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
@@ -436,6 +452,7 @@ const TIPOS_MIME = { html: "text/html; charset=utf-8", htm: "text/html; charset=
   mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", txt: "text/plain; charset=utf-8", map: "application/json",
   wasm: "application/wasm", xml: "application/xml", pdf: "application/pdf", md: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8" };
 const PROHIBIDO = /\.(db|sqlite3?|db-journal|db-wal|db-shm|env|pem|key|p12|pfx|crt|sql)$/i;
+const prohibido = rel => PROHIBIDO.test(rel) || esSensible(rel);
 const SALTO = ["connection", "keep-alive", "proxy-connection", "proxy-authorization", "proxy-authenticate", "te", "trailer", "transfer-encoding", "upgrade"];
 
 // archivos de solo lectura: GET/HEAD, nada oculto ni fuera de la carpeta; el HTML sale con el ayudante
@@ -444,12 +461,13 @@ function servirEstatico(d, req, res, cabeceras, negar) {
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname).replace(/^\/+/, ""); } catch { return negar(400, "ruta"); }
   const partes = rel.split("/").filter(Boolean);
-  if (rel.includes("\0") || partes.some(p => p.startsWith(".") || p === "..") || PROHIBIDO.test(rel)) return negar(404, "no encontrado");
+  if (rel.includes("\0") || partes.some(p => p.startsWith(".") || p === "..") || prohibido(partes.join("/"))) return negar(404, "no encontrado");
   let abs;
   try {
     abs = dentroReal(d.base, partes.join("/"), { debeExistir: true });
     if (fs.statSync(abs).isDirectory()) abs = dentroReal(d.base, [...partes, "index.html"].join("/"), { debeExistir: true });
-    if (!fs.statSync(abs).isFile() || PROHIBIDO.test(abs)) throw new Error();
+    // el destino real también (un enlace «foto.png» -> id_rsa dentro de la carpeta)
+    if (!fs.statSync(abs).isFile() || prohibido(path.relative(d.base, abs).split(path.sep).join("/"))) throw new Error();
   } catch { return negar(404, "no encontrado"); }
   const ext = (abs.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase(), tamano = fs.statSync(abs).size;
   if ((ext === "html" || ext === "htm") && tamano <= MAX_HTML) {
@@ -468,6 +486,8 @@ function servirProxy(d, req, res, negar) {
   const cab = { ...req.headers };
   for (const n of SALTO) delete cab[n];
   cab["accept-encoding"] = "identity";
+  const sinNuestras = String(cab.cookie || "").split(/;\s*/).filter(c => c && !c.startsWith(`${nombreCookie(d)}=`) && !c.startsWith(`${nombreCookie(d)}_p=`));
+  if (sinNuestras.length) cab.cookie = sinNuestras.join("; "); else delete cab.cookie;
   const sub = http.request({ host: "127.0.0.1", port: d.puertoInterno, method: req.method, path: req.url, headers: cab }, r => {
     const h = { ...r.headers };
     for (const n of SALTO) delete h[n];
@@ -506,11 +526,39 @@ function servirProxy(d, req, res, negar) {
   req.pipe(sub);
 }
 
+// ---- acceso con el secreto de cada demo ----
+const PARAMETRO = "codestudio_demo";
+const nombreCookie = d => `${PARAMETRO}_${d.puerto}`;
+const igualSeguro = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function cookiesDe(req) {
+  const lista = {};
+  for (const c of String(req.headers.cookie || "").split(/;\s*/)) { const i = c.indexOf("="); if (i > 0) (lista[c.slice(0, i)] ||= []).push(c.slice(i + 1)); }
+  return lista;
+}
+// "ok" (cookie válida) | "parametro" (secreto en la url: poner cookie y redirigir) | null (403)
+function acceso(d, req, url) {
+  const cookies = cookiesDe(req);
+  if ([...(cookies[nombreCookie(d)] || []), ...(cookies[`${nombreCookie(d)}_p`] || [])].some(v => igualSeguro(v, d.secreto))) return "ok";
+  const p = url.searchParams.getAll(PARAMETRO);
+  return p.length === 1 && igualSeguro(p[0], d.secreto) ? "parametro" : null;
+}
+
 function servidorDemo(d) {
   const servidor = http.createServer((req, res) => {
     const cabeceras = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
     const negar = (codigo, texto) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "text/plain; charset=utf-8" }); res.end(texto); };
-    if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${d.puerto}$`).test(String(req.headers.host || ""))) return negar(403, "host");
+    if (String(req.headers.host || "") !== `127.0.0.1:${d.puerto}`) return negar(403, "host");
+    if (!req.url.startsWith("/")) return negar(400, "ruta");
+    let url; try { url = new URL(req.url, `http://127.0.0.1:${d.puerto}`); } catch { return negar(400, "ruta"); }
+    const permiso = acceso(d, req, url);
+    if (!permiso) return negar(403, "demo");
+    if (permiso === "parametro") {   // cookies y la misma ruta sin el secreto (no queda en el historial ni en el Referer)
+      url.searchParams.delete(PARAMETRO);
+      const comun = `${d.secreto}; Path=/; HttpOnly; Max-Age=${Math.ceil(DURACION_DEMO / 1000) + 600}`;
+      res.writeHead(303, { ...cabeceras, Location: url.pathname + url.search, "Content-Length": 0,
+        "Set-Cookie": [`${nombreCookie(d)}=${comun}; SameSite=Strict`, `${nombreCookie(d)}_p=${comun}; SameSite=None; Secure; Partitioned`] });
+      return res.end();
+    }
     if (req.url.split("?")[0] === RUTA_AYUDANTE) {
       if (req.method !== "GET" && req.method !== "HEAD") return negar(405, "solo lectura");
       const js = Buffer.from(textoAyudante(d.origenPadre));
@@ -533,6 +581,9 @@ function pararDemo(id) {
 }
 // al salir el ayudante (reinicio por scripts cambiados, cierre del programa) no queda ningún servidor colgado
 process.on("exit", () => { for (const d of demos.values()) if (d.hijo) { try { process.kill(-d.hijo.pid, "SIGKILL"); } catch {} } });
+// y si al ayudante lo paran con una señal (el programa que se cierra), «exit» no llega sin esto
+for (const [senal, n] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]])
+  process.once(senal, () => { if (process.listenerCount(senal) === 0) process.exit(128 + n); });
 
 // Node: nunca se ejecuta el código del proyecto (podría escuchar en 0.0.0.0); solo su build estático
 function carpetaBuild(raiz) {
@@ -554,7 +605,7 @@ async function iniciarDemo(id, raiz, confiable, origenPadre) {
   if (tipo === "node" && !(base = carpetaBuild(raiz))) throw fallo("no_soportado", 409, "Gere o build (npm run build) e grave de novo");
   if (tipo === "flask" && !confiable()) throw fallo("no_confiable", 409);
   const puerto = await puertoLibre(), idDemo = crypto.randomBytes(8).toString("hex");
-  const d = { proyecto: id, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, origenPadre, salida: "" };
+  const d = { proyecto: id, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, origenPadre, salida: "", secreto: crypto.randomBytes(24).toString("base64url") };
   if (tipo === "web") {
     d.base = path.dirname(dentroReal(raiz, entrada, { debeExistir: true }));
     const archivo = path.basename(entrada);
@@ -570,6 +621,7 @@ async function iniciarDemo(id, raiz, confiable, origenPadre) {
     d.hijo.stdout.on("data", guardar); d.hijo.stderr.on("data", guardar); d.hijo.on("error", e => guardar(String(e.message)));
     d.hijo.on("close", () => { if (demos.get(idDemo) === d) pararDemo(idDemo); });
   }
+  d.url += `?${PARAMETRO}=${d.secreto}`;   // la primera visita cambia el secreto por la cookie
   demos.set(idDemo, d);
   d.reloj = setTimeout(() => pararDemo(idDemo), DURACION_DEMO); d.reloj.unref?.();
   try { d.servidor = await servidorDemo(d); } catch (e) { pararDemo(idDemo); throw e; }
