@@ -2311,5 +2311,16 @@
  "Testes concluídos. Falhas: {n}.": "Pruebas finalizadas. Fallos: {n}.",
  "Notificações não lidas": "Notificaciones sin leer",
  "Versão do programa: {versao}": "Versión del programa: {versao}",
- "Verificando a ponte…": "Comprobando el puente…"
+ "Verificando a ponte…": "Comprobando el puente…",
+ "Dados da assessoria": "Datos de la asesoría",
+ "Nome da assessoria": "Nombre de la asesoría",
+ "Cidade": "Ciudad",
+ "Número de registro profissional": "Número de colegiado",
+ "Série da fatura": "Serie de la factura",
+ "IVA padrão (%)": "IVA por defecto (%)",
+ "IRPF padrão (%)": "IRPF por defecto (%)",
+ "Rodapé da fatura": "Pie de factura",
+ "Preencha o NIF para poder emitir faturas.": "Completa el NIF para poder emitir facturas.",
+ "Salvar alterações": "Guardar cambios",
+ "Dados da assessoria salvos.": "Datos de la asesoría guardados."
 }

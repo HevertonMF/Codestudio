@@ -2457,7 +2457,7 @@
       border-bottom:1px solid var(--line); margin-bottom:var(--espacio-3);
     }
     #crm [aria-current="true"] { border-color:var(--primary); background:var(--acento-suave); }
-    #crm .crm-contenido { display:grid; gap:var(--espacio-3); min-width:0; }
+    #crm .crm-contenido { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--espacio-3); min-width:0; }
     #crm .crm-fila {
       display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
       gap:var(--espacio-2); padding-block:var(--espacio-2); border-bottom:1px solid var(--line);
@@ -25552,7 +25552,7 @@ self.addEventListener("fetch", evento => {
       }
 
       function avisoCrm(error) {
-        if (error.estado === 404) return t("Atualize o programa");
+        if (error.estado === 404 || error.estado === 400 && error.message === "accion") return t("Atualize o programa");
         if (error.message === "cancelado_crm" || error.estado === 423) return "";
         if (error.message === "clave" || error.message === "clave_invalida" || error.estado === 401 && error.message !== "token")
           return t("Não foi possível abrir o cofre com esta senha.");
@@ -25737,7 +25737,7 @@ self.addEventListener("fetch", evento => {
         const menu = textoFaseIde("nav", "", "crm-barra");
         menu.setAttribute("aria-label", t("Navegação do CRM"));
         for (const [vista, rotulo] of [["clientes", t("Clientes")], ["procesos", t("Processos")],
-          ["plazos", t("Prazos")], ["ajustes", t("Configurações do CRM")]]) {
+          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["ajustes", t("Configurações do CRM")]]) {
           const boton = botonCrm(rotulo, () => abrirVistaCrm(vista));
           if (vistaCrm === vista || vista === "clientes" && vistaCrm === "cliente") boton.setAttribute("aria-current", "true");
           menu.append(boton);
@@ -25748,6 +25748,7 @@ self.addEventListener("fetch", evento => {
           case "cliente": void cargarCrm(contenido, mostrarFichaCrm); break;
           case "procesos": void cargarCrm(contenido, mostrarTableroCrm); break;
           case "plazos": void cargarCrm(contenido, mostrarAgendaCrm); break;
+          case "asesoria": void cargarCrm(contenido, mostrarAsesoriaCrm); break;
           case "ajustes": void cargarCrm(contenido, mostrarCopiasCrm); break;
           default: void cargarCrm(contenido, mostrarClientesCrm);
         }
@@ -25796,6 +25797,46 @@ self.addEventListener("fetch", evento => {
           $("#dialogConfirm").onclick = null;
         }, { once: true });
       }
+
+      async function mostrarAsesoriaCrm(contenido, pedir) {
+        const { asesoria } = await pedir("asesoria", "obtener");
+        const campos = [
+          ["nombre", t("Nome da assessoria")], ["nif", "NIF"],
+          ["direccion", t("Endereço")], ["ciudad", t("Cidade")],
+          ["email", t("E-mail"), "email"], ["telefono", t("Telefone"), "tel"],
+          ["iban", "IBAN"], ["colegiado", t("Número de registro profissional")],
+          ["serieFactura", t("Série da fatura"), "text", true],
+          ["ivaPorDefecto", t("IVA padrão (%)"), "number", true],
+          ["irpfPorDefecto", t("IRPF padrão (%)"), "number", true],
+          ["pieFactura", t("Rodapé da fatura"), "textarea"]
+        ];
+        const aviso = textoFaseIde("p", "", "crm-aviso");
+        const estado = textoFaseIde("p", "", "muted");
+        estado.setAttribute("role", "status");
+        const revisarNif = nif => {
+          aviso.textContent = nif?.trim() ? "" : t("Preencha o NIF para poder emitir faturas.");
+        };
+        revisarNif(asesoria.nif);
+        const formulario = crearFormularioCrm(campos, {
+          ...asesoria, serieFactura: asesoria.serieFactura || "A",
+          ivaPorDefecto: asesoria.ivaPorDefecto ?? 21, irpfPorDefecto: asesoria.irpfPorDefecto ?? 0
+        }, t("Salvar alterações"), async entrada => {
+          estado.textContent = "";
+          const { asesoria: guardada } = await pedir("asesoria", "guardar", { asesoria: {
+            ...Object.fromEntries(Object.entries(entrada).map(([clave, valor]) => [clave, valor.trim()])),
+            ivaPorDefecto: Number(entrada.ivaPorDefecto), irpfPorDefecto: Number(entrada.irpfPorDefecto)
+          } });
+          revisarNif(guardada.nif);
+          estado.textContent = t("Dados da assessoria salvos.");
+        });
+        for (const control of formulario.querySelectorAll('input[type="number"]')) {
+          control.min = 0;
+          control.max = 100;
+          control.step = "any";
+        }
+        contenido.replaceChildren(textoFaseIde("h2", t("Dados da assessoria")), aviso, formulario, estado);
+      }
+
 
       function nombreClienteCrm(cliente) {
         return [cliente?.nombre, cliente?.apellidos].filter(Boolean).join(" ");
