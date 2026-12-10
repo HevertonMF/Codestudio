@@ -2473,6 +2473,15 @@
       display:flex; align-items:center;
     }
     #crm input[type="checkbox"] { width:auto; }
+    #crm input[role="switch"] {
+      appearance:none; width:2.4rem; height:1.35rem; padding:0; border-radius:1rem;
+      background:var(--line); display:inline-flex; align-items:center; flex:none; cursor:pointer;
+    }
+    #crm input[role="switch"]::after {
+      content:""; width:.85rem; height:.85rem; margin-inline:.2rem; border-radius:50%; background:var(--muted);
+    }
+    #crm input[role="switch"]:checked { background:var(--primary); justify-content:flex-end; }
+    #crm input[role="switch"]:checked::after { background:var(--panel); }
     #crm .crm-ancho { grid-column:1 / -1; }
     #crm .crm-aviso, .crm-vencido { color:var(--red); }
     #crm .crm-tabla { overflow:auto; }
@@ -25585,6 +25594,8 @@ self.addEventListener("fetch", evento => {
 
       function avisoCrm(error) {
         if (error.estado === 404 || error.estado === 400 && error.message === "accion") return t("Atualize o programa");
+        if (error.estado === 403 && error.message === "sin_consentimiento")
+          return t("Ative e salve o consentimento para IA local na ficha do cliente.");
         if (error.estado === 400 && error.message === "faltan")
           return t("Confira o NIF da assessoria e o documento do cliente antes de emitir.");
         if (error.estado === 409 && error.message === "fecha_anterior")
@@ -26387,6 +26398,63 @@ self.addEventListener("fetch", evento => {
       }
 
 
+      function tareasIaCrm() {
+        return [
+          ["resumen", t("Resumo do processo")], ["faltantes", t("Documentos que faltam")],
+          ["correo", t("Rascunho de e-mail")], ["requerimiento", t("Resposta a requerimento")]
+        ];
+      }
+
+      function asistenteProcesoCrm(panel, pedir, cliente, proceso, modelo) {
+        const salida = textoFaseIde("div", "", "crm-contenido");
+        salida.setAttribute("aria-live", "polite");
+        const formulario = crearFormularioCrm([
+          ["tarea", t("Tarefa"), "text", true, tareasIaCrm()],
+          ["idioma", t("Idioma da resposta"), "text", true, idiomasCrm()],
+          ["indicacion", t("Orientação adicional (opcional)"), "textarea"]
+        ], { tarea: "resumen", idioma: idiomaActual }, t("Gerar com IA local"), async ({ tarea, idioma, indicacion }) => {
+          salida.replaceChildren(textoFaseIde("p", t("Gerando resposta no PC…"), "muted"));
+          try {
+            const respuesta = await pedir("ia", "pedir", {
+              clienteId: cliente.id, procesoId: proceso.id, tarea, idioma,
+              ...(indicacion.trim() ? { indicacion: indicacion.trim() } : {})
+            }, 120000);
+            const texto = textoFaseIde("textarea", "");
+            texto.readOnly = true;
+            texto.rows = 10;
+            texto.value = respuesta.texto;
+            const etiqueta = textoFaseIde("label", t("Resposta da IA local"));
+            etiqueta.append(texto);
+            salida.replaceChildren(etiqueta, textoFaseIde("p", respuesta.modelo || modelo || "", "muted"));
+          } catch (error) {
+            salida.replaceChildren();
+            throw error;
+          }
+        });
+        panel.replaceChildren(textoFaseIde("h3", t("Assistente")),
+          textoFaseIde("p", t("O assistente roda só neste PC com o Ollama."), "muted"), formulario, salida);
+      }
+
+      async function comprobarAsistentesCrm(pedir, estado, asistentes, reintentar) {
+        reintentar.disabled = true;
+        estado.textContent = t("Verificando o Ollama neste PC…");
+        asistentes.forEach(({ boton }) => { boton.disabled = true; });
+        try {
+          const { disponible, modelo } = await pedir("ia", "estado");
+          if (!estado.isConnected) return;
+          estado.textContent = disponible ? t("O assistente roda só neste PC com o Ollama.")
+            : t("O Ollama está indisponível neste PC.");
+          asistentes.forEach(asistente => {
+            asistente.boton.disabled = !disponible;
+            asistente.modelo = modelo;
+          });
+          reintentar.hidden = disponible;
+        } catch (error) {
+          if (estado.isConnected) estado.textContent = avisoCrm(error);
+        } finally { reintentar.disabled = false; }
+      }
+
+
       function nombreClienteCrm(cliente) {
         return [cliente?.nombre, cliente?.apellidos].filter(Boolean).join(" ");
       }
@@ -26471,25 +26539,40 @@ self.addEventListener("fetch", evento => {
           ["observaciones", t("Observações"), "textarea"],
           ["consentimiento_fecha", t("Data do consentimento RGPD"), "date", true],
           ["consentimiento_finalidad", t("Finalidade do consentimento"), "text", true],
-          ["consentimiento_version", t("Versão do texto de consentimento"), "text", true]
+          ["consentimiento_version", t("Versão do texto de consentimento"), "text", true],
+          ["consentimientoIa", t("Consentimento para IA local"), "checkbox"]
         ];
         const formulario = crearFormularioCrm(campos, {
           ...cliente, documento_tipo: cliente.documento?.tipo, documento_numero: cliente.documento?.numero,
           consentimiento_fecha: cliente.consentimiento?.fecha, consentimiento_finalidad: cliente.consentimiento?.finalidad,
           consentimiento_version: cliente.consentimiento?.version
         }, t("Salvar cliente"), async entrada => {
+          const { consentimientoIa, ...textos } = entrada;
           const { documento_tipo, documento_numero, consentimiento_fecha, consentimiento_finalidad, consentimiento_version,
-            ...valores } = Object.fromEntries(Object.entries(entrada).map(([clave, valor]) => [clave, valor.trim()]));
+            ...valores } = Object.fromEntries(Object.entries(textos).map(([clave, valor]) => [clave, valor.trim()]));
           if (!valores.nombre || !consentimiento_fecha || !consentimiento_finalidad || !consentimiento_version)
             falloCrm(t("Preencha o nome e os dados do consentimento RGPD."));
           const guardado = await pedir("clientes", "guardar", { cliente: {
             ...valores, ...(cliente.id ? { id: cliente.id } : {}),
             documento: { tipo: documento_tipo, numero: documento_numero },
+            consentimientoIa,
+            consentimientoIaFecha: consentimientoIa ? cliente.consentimientoIaFecha || fechaLocalAdmin() : null,
             consentimiento: { fecha: consentimiento_fecha, finalidad: consentimiento_finalidad, version: consentimiento_version }
           } });
           const id = guardado.cliente?.id ?? guardado.id ?? cliente.id;
           abrirVistaCrm(id == null ? "clientes" : "cliente", id);
         });
+        const interruptor = formulario.elements.consentimientoIa;
+        interruptor.setAttribute("role", "switch");
+        const ayuda = textoFaseIde("p", t("A IA roda só neste PC. Salve a ficha para aplicar a alteração de consentimento."), "muted crm-ancho");
+        ayuda.id = "crmAyudaConsentimientoIa";
+        interruptor.setAttribute("aria-describedby", ayuda.id);
+        interruptor.parentElement.classList.add("crm-ancho");
+        interruptor.parentElement.after(ayuda);
+        if (cliente.consentimientoIa && cliente.consentimientoIaFecha) {
+          ayuda.append(document.createElement("br"), t("Consentimento para IA local registrado em {data}.",
+            { data: fechaCrm(cliente.consentimientoIaFecha) }));
+        }
         contenido.replaceChildren(
           textoFaseIde("h2", cliente.id ? t("Editar cliente") : t("Novo cliente")),
           formulario, botonCrm(t("Cancelar"), () => abrirVistaCrm(cliente.id ? "cliente" : "clientes", cliente.id))
@@ -26649,6 +26732,17 @@ self.addEventListener("fetch", evento => {
         const catalogo = await pedir("procesos", "tipos");
         panel.append(botonCrm(t("Novo processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo), true));
         if (!procesos.length) panel.append(textoFaseIde("p", t("Nenhum processo cadastrado."), "muted"));
+        const asistentes = [];
+        const estadoIa = textoFaseIde("p", "", "muted");
+        estadoIa.id = "crmEstadoIa";
+        estadoIa.setAttribute("role", "status");
+        const revisarIa = botonCrm(t("Verificar Ollama novamente"),
+          () => comprobarAsistentesCrm(pedir, estadoIa, asistentes, revisarIa));
+        if (procesos.length) {
+          panel.append(estadoIa);
+          if (cliente.consentimientoIa) panel.append(revisarIa);
+          else estadoIa.textContent = t("Ative e salve o consentimento para IA local na ficha do cliente.");
+        }
         for (const proceso of procesos) {
           const fila = textoFaseIde("div", "", "crm-proceso");
           const estado = estadosCrm(catalogo.estados).find(([id]) => id === proceso.estado)?.[1] || proceso.estado;
@@ -26671,9 +26765,21 @@ self.addEventListener("fetch", evento => {
           barra.append(generar);
           barra.append(botonIconoCrm(t("Nova fatura"), "plus", () => accionCrm(panel,
             () => mostrarFacturasCrm(panel, pedir, recargar, cliente, proceso))));
-          fila.append(barra, contrato);
+          const panelIa = textoFaseIde("div", "", "crm-contenido");
+          const asistente = {};
+          asistente.boton = botonIconoCrm(t("Assistente"), "notebook-pen", () => {
+            if (panelIa.hasChildNodes()) panelIa.replaceChildren();
+            else asistenteProcesoCrm(panelIa, pedir, cliente, proceso, asistente.modelo);
+          });
+          asistente.boton.disabled = true;
+          asistente.boton.setAttribute("aria-describedby", estadoIa.id);
+          asistentes.push(asistente);
+          barra.append(asistente.boton);
+          fila.append(barra, contrato, panelIa);
           panel.append(fila);
         }
+        if (asistentes.length && cliente.consentimientoIa)
+          await comprobarAsistentesCrm(pedir, estadoIa, asistentes, revisarIa);
       }
 
       function formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso = {}) {
