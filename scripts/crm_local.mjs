@@ -27,6 +27,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { crearModelos } from "./crm_modelos.mjs";
 
 // ---- rutas (se calculan cada vez: las pruebas cambian HOME) ----
 const base = () => path.join(os.homedir(), ".local", "share", "codestudio-crm");
@@ -99,8 +100,14 @@ CREATE INDEX IF NOT EXISTS documentos_proceso ON documentos(proceso_id);
 CREATE INDEX IF NOT EXISTS pagos_proceso ON pagos(proceso_id);
 CREATE INDEX IF NOT EXISTS historial_cliente ON historial(cliente_id);
 `;
+// Leva 2: tablas nuevas (fuera de «tablasDatos» para que la migración del esquema 1 no cree copias «_nuevo» de ellas).
+// Todo cifrado por campo; en claro solo ids, fechas técnicas y el estado de la factura.
+const TABLAS_LEVA2 = `
+CREATE TABLE IF NOT EXISTS modelos (
+  id TEXT PRIMARY KEY, nombre_c TEXT, idioma_c TEXT, tipo_c TEXT, cuerpo_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+`;
 // en un banco viejo las tablas ya existen (CREATE … IF NOT EXISTS no hace nada) y los índices usan columnas que también existían
-const ESQUEMA = `CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);\n${tablasDatos()}\n${INDICES}`;
+const ESQUEMA = `CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);\n${tablasDatos()}\n${TABLAS_LEVA2}\n${INDICES}`;
 async function abrirDb() {
   if (db) return db;
   const { DatabaseSync } = await cargarSqlite();
@@ -117,9 +124,13 @@ async function abrirDb() {
 function cerrarDb() { try { db?.close(); } catch {} db = null; }
 const leerMeta = clave => db.prepare("SELECT valor FROM meta WHERE clave = ?").get(clave)?.valor ?? null;
 const ponerMeta = (clave, valor) => db.prepare("INSERT INTO meta (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").run(clave, String(valor));
+// anidable: dentro de otra transacción solo ejecuta (p. ej. pagar una factura crea un pago con guardarPago)
+let enTransaccion = false;
 function transaccion(fn) {
+  if (enTransaccion) return fn();
   db.exec("BEGIN IMMEDIATE");
-  try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+  enTransaccion = true;
+  try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; } finally { enTransaccion = false; }
 }
 
 // ---- cifrado ----
@@ -248,6 +259,11 @@ function entero(v, campo, { min = 0, max = 1e11 } = {}) {
   if (!Number.isSafeInteger(v) || v < min || v > max) throw fallo("datos", 400, { campo });
   return v;
 }
+// porcentaje 0–100 con dos decimales como mucho (IVA 21, IRPF 15, 7…)
+function porcentaje(v, campo) {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100 || Math.abs(Math.round(v * 100) - v * 100) > 1e-6) throw fallo("datos", 400, { campo });
+  return Math.round(v * 100) / 100;
+}
 function booleano(v, campo) { if (v == null) return false; if (typeof v !== "boolean") throw fallo("datos", 400, { campo }); return v; }
 const normalizar = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const horaLocal = (d = new Date()) => {
@@ -315,6 +331,10 @@ const RESUMENES = {
   "documento:subir": "Documento adjuntado", "documento:descargar": "Documento abierto", "documento:borrar": "Documento borrado",
   "pago:crear": "Pago registrado", "pago:actualizar": "Pago actualizado", "pago:borrar": "Pago borrado",
   "requisitos:guardar": "Checklist editado", "copia:importar": "Copia de seguridad restaurada",
+  // leva 2
+  "documento:generar": "Documento generado desde un modelo",
+  "asesoria:guardar": "Datos de la asesoría guardados",
+  "modelo:crear": "Modelo creado", "modelo:actualizar": "Modelo actualizado", "modelo:borrar": "Modelo borrado",
 };
 const resumenDe = (entidad, accion) => RESUMENES[`${entidad}:${accion}`] ?? "Cambio registrado";
 function anotar(clienteId, entidad, entidadId, accion, { texto: nota, detalle } = {}) {
@@ -605,6 +625,10 @@ function subirDocumento(c) {
   if (typeof c.b64 !== "string" || c.b64.length > Math.ceil(MAX_DOC / 3) * 4 + 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(c.b64)) throw fallo("datos", 400, { campo: "b64" });
   const datos = Buffer.from(c.b64, "base64");
   if (datos.length > MAX_DOC) throw fallo("grande", 413);
+  return guardarDocumentoInterno(procesoId, nombre, tipo, datos);
+}
+// también para los contratos generados desde un modelo (leva 2): el contenido se cifra en docs/<id>.bin y se pone a cero en memoria
+function guardarDocumentoInterno(procesoId, nombre, tipo, datos, { accion = "subir" } = {}) {
   const did = nuevoId(), cid = exigirProceso(procesoId), tamano = datos.length;
   escribirPrivado(rutaBin(did), cifrarCon(usarLlave(), datos, `doc:${did}`));
   datos.fill(0);
@@ -612,7 +636,7 @@ function subirDocumento(c) {
     transaccion(() => {
       db.prepare("INSERT INTO documentos (id, proceso_id, nombre_c, tipo_c, tamano, creado) VALUES (?,?,?,?,?,?)")
         .run(did, procesoId, cifrar("documentos", "nombre", did, nombre), cifrar("documentos", "tipo", did, tipo), tamano, ahora());
-      anotar(cid, "documento", did, "subir", { detalle: `${tipo}, ${Math.ceil(tamano / 1024)} KB` });
+      anotar(cid, "documento", did, accion, { detalle: `${tipo}, ${Math.ceil(tamano / 1024)} KB` });
     });
   } catch (e) { borrarBin(did); throw e; }
   return { documento: filaADocumento(db.prepare("SELECT * FROM documentos WHERE id = ?").get(did)) };
@@ -913,6 +937,19 @@ async function importarCopia(c) {
   finally { fs.rmSync(trabajo, { recursive: true, force: true }); }
 }
 
+// ---- leva 2: lo que los módulos nuevos necesitan del núcleo ----
+function obtenerProceso(pid) {
+  const f = db.prepare("SELECT * FROM procesos WHERE id = ?").get(id(pid, "procesoId"));
+  if (!f) throw fallo("no_existe", 404);
+  return filaAProceso(f);
+}
+const nucleo = {
+  db: () => db, fallo, transaccion, cifrar, descifrar, usarLlave, leerMeta, ponerMeta, leerMetaCifrada, ponerMetaCifrada, anotar,
+  nuevoId, ahora, horaLocal, normalizar, texto, id, enumerado, fecha, entero, booleano, porcentaje,
+  obtenerCliente, exigirProceso, obtenerProceso, guardarDocumentoInterno, requisitos, filaADocumento,
+};
+const modelos = crearModelos(nucleo);
+
 // ---- rutas: POST /pc/crm/<grupo> {accion, …} ----
 async function leerJson(req, limite) {
   let total = 0; const trozos = [];
@@ -967,6 +1004,7 @@ const ACCIONES = {
       return { ok: true };
     },
   },
+  ...modelos.acciones,
 };
 // sin cofre abierto solo se puede: ver el estado, crear, abrir, cerrar, e importar una copia cuando aún no hay cofre
 const SIN_LLAVE = new Set(["cofre:estado", "cofre:crear", "cofre:abrir", "cofre:cerrar", "copia:importar"]);
