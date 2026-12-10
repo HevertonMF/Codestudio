@@ -23,6 +23,15 @@
 // Bancos de la versión anterior (nombre, tipo, estado… en claro) se convierten al abrir el cofre: copia cifrada antes,
 // conversión en una transacción, y VACUUM después para que no queden restos en las páginas libres.
 // Aun así, todas las rutas (menos el estado del cofre) exigen el cofre abierto.
+//
+// Leva 2 (esquema 3): datos de la asesoría y modelos de contrato (crm_modelos.mjs), facturas (crm_facturas.mjs), informes y CSV
+// (crm_informes.mjs) y asistente con IA local (crm_ia.mjs). Las mismas reglas: todo cifrado por campo; en claro solo ids, fechas
+// técnicas y el estado de la factura. El cliente gana «consentimientoIa» (cifrado, columna consentimiento_ia_c).
+// Migración 2 -> 3 al abrir el banco: tablas nuevas (CREATE IF NOT EXISTS) y la columna nueva (ALTER TABLE … ADD COLUMN, nula);
+// no toca ningún dato, así que no necesita copia previa ni el cofre abierto. Un banco del esquema 1 pasa además por la conversión
+// de siempre (con copia «antes-migrar»). Las copias .crmbak llevan el banco entero, también las tablas nuevas; al restaurar una
+// copia vieja se convierte igual. Borrar un cliente borra también sus borradores de factura, pero nunca facturas emitidas
+// (retención legal): con ellas responde 409 «tiene_facturas» y hay que exportar antes.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -71,13 +80,13 @@ async function cargarSqlite() {
   return sqlite;
 }
 // Esquema 2: todo lo del cliente en columnas «_c» (cifradas). «sufijo» sirve para crear las tablas nuevas de la migración.
-const ESQUEMA_VERSION = 2;
+const ESQUEMA_VERSION = 3;
 const TABLAS = ["clientes", "procesos", "plazos", "documentos", "pagos", "historial"];
 const tablasDatos = (sufijo = "") => `
 CREATE TABLE IF NOT EXISTS clientes${sufijo} (
   id TEXT PRIMARY KEY, nombre_c TEXT, apellidos_c TEXT, idioma_c TEXT, consentimiento_c TEXT,
   documento_c TEXT, nacionalidad_c TEXT, nacimiento_c TEXT, telefono_c TEXT, email_c TEXT, direccion_c TEXT, observaciones_c TEXT,
-  creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+  creado TEXT NOT NULL, actualizado TEXT NOT NULL, consentimiento_ia_c TEXT);
 CREATE TABLE IF NOT EXISTS procesos${sufijo} (
   id TEXT PRIMARY KEY, cliente_id TEXT NOT NULL REFERENCES clientes(id), tipo_c TEXT, estado_c TEXT, expediente_c TEXT, oficina_c TEXT,
   fechas_c TEXT, honorarios_c TEXT, notas_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
@@ -128,7 +137,12 @@ async function abrirDb() {
   // secure_delete: lo borrado se sobrescribe con ceros (el «borrar» del RGPD no deja restos en el archivo)
   db.exec("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA journal_mode = DELETE;");
   db.exec(ESQUEMA);
+  subirEsquema3();
   return db;
+}
+// esquema 2 -> 3: solo añade (tablas de la leva 2 ya creadas arriba y la columna del consentimiento de IA); los datos no cambian
+function subirEsquema3() {
+  if (!columnas("clientes").includes("consentimiento_ia_c")) db.exec("ALTER TABLE clientes ADD COLUMN consentimiento_ia_c TEXT");
 }
 function cerrarDb() { try { db?.close(); } catch {} db = null; }
 const leerMeta = clave => db.prepare("SELECT valor FROM meta WHERE clave = ?").get(clave)?.valor ?? null;
@@ -362,11 +376,16 @@ function exigirProceso(pid) { const c = clienteDeProceso(id(pid, "procesoId")); 
 
 // ---- clientes ----
 const CAMPOS_CLIENTE = ["documento", "nacionalidad", "nacimiento", "telefono", "email", "direccion", "observaciones"];
+const consentimientoIaDe = f => descifrar("clientes", "consentimiento_ia", f.id, f.consentimiento_ia_c) ?? { si: false, fecha: null };
 const nombreDe = f => ({ nombre: descifrar("clientes", "nombre", f.id, f.nombre_c) ?? "", apellidos: descifrar("clientes", "apellidos", f.id, f.apellidos_c) ?? "" });
 function filaACliente(f, { completo = true } = {}) {
   const c = { id: f.id, ...nombreDe(f), idioma: descifrar("clientes", "idioma", f.id, f.idioma_c) ?? "",
     consentimiento: descifrar("clientes", "consentimiento", f.id, f.consentimiento_c) ?? {}, creado: f.creado, actualizado: f.actualizado };
-  if (completo) for (const k of CAMPOS_CLIENTE) c[k] = descifrar("clientes", k, f.id, f[`${k}_c`]) ?? (k === "documento" ? { tipo: "", numero: "" } : "");
+  if (completo) {
+    for (const k of CAMPOS_CLIENTE) c[k] = descifrar("clientes", k, f.id, f[`${k}_c`]) ?? (k === "documento" ? { tipo: "", numero: "" } : "");
+    const ia = consentimientoIaDe(f);
+    c.consentimientoIa = !!ia.si; c.consentimientoIaFecha = ia.si ? ia.fecha : null;
+  }
   return c;
 }
 function validarCliente(c) {
@@ -387,6 +406,9 @@ function validarCliente(c) {
     telefono, email, direccion: texto(c.direccion, "direccion", 400), idioma: texto(c.idioma, "idioma", 40),
     consentimiento: { fecha: fecha(cons.fecha, "consentimiento.fecha"), finalidad: texto(cons.finalidad, "consentimiento.finalidad", 300), version: texto(cons.version, "consentimiento.version", 40) },
     observaciones: texto(c.observaciones, "observaciones", 20_000),
+    // consentimiento para el asistente de IA local (leva 2); si no viene, se mantiene el que había
+    consentimientoIa: c.consentimientoIa === undefined ? undefined : booleano(c.consentimientoIa, "consentimientoIa"),
+    consentimientoIaFecha: fecha(c.consentimientoIaFecha, "consentimientoIaFecha"),
   };
 }
 const COLUMNAS_CLIENTE = ["nombre", "apellidos", "idioma", "consentimiento", ...CAMPOS_CLIENTE];
@@ -396,13 +418,17 @@ function guardarCliente(entrada) {
     const existe = c.id && db.prepare("SELECT id FROM clientes WHERE id = ?").get(c.id);
     if (c.id && !existe) throw fallo("no_existe", 404);
     const cid = c.id || nuevoId();
+    const antesIa = existe ? consentimientoIaDe(db.prepare("SELECT id, consentimiento_ia_c FROM clientes WHERE id = ?").get(cid)) : { si: false, fecha: null };
+    const ia = c.consentimientoIa === undefined ? antesIa
+      : c.consentimientoIa ? { si: true, fecha: c.consentimientoIaFecha ?? (antesIa.si && antesIa.fecha ? antesIa.fecha : horaLocal().slice(0, 10)) } : { si: false, fecha: null };
     const valores = COLUMNAS_CLIENTE.map(k => cifrar("clientes", k, cid, k === "documento" ? (c.documento.numero || c.documento.tipo ? c.documento : null) : c[k]));
+    const colIa = cifrar("clientes", "consentimiento_ia", cid, ia);
     if (existe) {
-      db.prepare(`UPDATE clientes SET ${COLUMNAS_CLIENTE.map(k => `${k}_c=?`).join(", ")}, actualizado=? WHERE id=?`).run(...valores, t, cid);
-      anotar(cid, "cliente", cid, "actualizar");
+      db.prepare(`UPDATE clientes SET ${COLUMNAS_CLIENTE.map(k => `${k}_c=?`).join(", ")}, consentimiento_ia_c=?, actualizado=? WHERE id=?`).run(...valores, colIa, t, cid);
+      anotar(cid, "cliente", cid, "actualizar", antesIa.si !== ia.si ? { detalle: ia.si ? "Consentimiento de IA dado" : "Consentimiento de IA retirado" } : {});
     } else {
-      db.prepare(`INSERT INTO clientes (id, ${COLUMNAS_CLIENTE.map(k => `${k}_c`).join(", ")}, creado, actualizado) VALUES (?, ${COLUMNAS_CLIENTE.map(() => "?").join(", ")}, ?, ?)`)
-        .run(cid, ...valores, t, t);
+      db.prepare(`INSERT INTO clientes (id, ${COLUMNAS_CLIENTE.map(k => `${k}_c`).join(", ")}, consentimiento_ia_c, creado, actualizado) VALUES (?, ${COLUMNAS_CLIENTE.map(() => "?").join(", ")}, ?, ?, ?)`)
+        .run(cid, ...valores, colIa, t, t);
       anotar(cid, "cliente", cid, "crear");
     }
     return { cliente: filaACliente(db.prepare("SELECT * FROM clientes WHERE id = ?").get(cid)) };
