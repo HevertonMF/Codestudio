@@ -2535,6 +2535,8 @@
     }
     .barra-estado > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
     .barra-estado > span:last-of-type { margin-inline-start:auto; }
+    #idePonteEstado:hover { text-decoration:underline; }
+    .escritorio-nativo #app:has(#editor.active .ide-rodape-datos) > .barra-estado { display:none; }
     .barra-estado .boton-actividad { height:26px; }
     .escritorio-nativo #app.con-lateral-plegado { grid-template-columns:48px 0 minmax(0,1fr); }
     .escritorio-nativo #app.con-lateral-plegado > aside { display:none; }
@@ -2581,8 +2583,8 @@
     .escritorio-busqueda-grupo [role="option"] { cursor:pointer; padding:var(--espacio-2); border-radius:var(--radio-control); overflow-wrap:anywhere; }
     .escritorio-busqueda-grupo [aria-selected="true"] { color:var(--text); background:var(--acento-suave); }
     .escritorio-busqueda-estado:empty { display:none; }
-    .barra-estado .boton-actividad { position:relative; }
-    .barra-estado [data-no-leidos]::after {
+    #actividadAvisos { position:relative; }
+    #actividadAvisos[data-no-leidos]::after {
       content:""; position:absolute; inset:3px 4px auto auto; width:6px; height:6px;
       border-radius:50%; background:var(--primary);
     }
@@ -2833,10 +2835,15 @@
     #editor .ide-rodape { display:flex; flex:none; flex-wrap:nowrap; height:var(--alto-rodape-ide); min-height:var(--alto-rodape-ide);
       padding:0 4px 0 8px; color:var(--text); font:13px/1.35 var(--fuente); overflow:visible; }
     #editor .ide-rodape-datos { display:flex; align-items:center; gap:10px; height:100%; flex:1; min-width:0;
-      overflow:auto; scrollbar-width:thin; }
+      overflow-x:auto; scrollbar-width:none; }
+    #editor .ide-rodape-datos:focus-visible { outline-offset:-2px; }
     #editor .ide-rodape-datos > * { flex:none; }
     #editor .ide-rama:not([hidden]), #editor #ideProblemas { display:inline-flex; align-items:center; gap:5px; }
-    #editor .ide-rodape #idePublicar { flex:none; background:var(--primary); color:var(--bg); font-weight:600; padding:2px 9px; }
+    #editor .ide-rodape .ide-rama { min-height:0; margin:0; padding-block:0; }
+    #editor .ide-rodape #ideLenguaje.con-avisos { flex-basis:auto; order:0; white-space:nowrap; }
+    #editor .ide-rodape #actividadAvisos { width:28px; height:22px; padding:0; }
+    #editor .ide-rodape #idePublicar { flex:none; box-sizing:border-box; height:22px; min-height:22px; margin:0; padding:0 9px;
+      background:var(--primary); color:var(--bg); font-weight:600; }
     [data-theme="light"] #editor .ide-rodape #idePublicar { color:var(--surface); }
     #editor .ide-rodape #idePublicar:disabled { background:var(--surface-2); color:var(--muted); }
     #app.en-foco #editor .ide-cuerpo, #editor .pantalla-completa .ide-cuerpo { margin-inline-start:0; }
@@ -2892,7 +2899,6 @@
     .ide-lenguaje-pestana[data-lenguaje="java"] { --color-lenguaje:var(--lenguaje-java); }
     .ide-pestana-sucia { flex:none; width:9px; height:9px; border-radius:50%; background:var(--aviso); }
     #editor .ide[data-densidad="compacta"] .ide-rodape { font-size:12px; }
-    #editor .ide[data-densidad="compacta"] #idePublicar { min-height:22px; padding-block:0; }
     .ide[data-densidad="compacta"] .ide-rodape-datos { gap:6px; }
     .ide .ide-divisor { flex:none; }
     .ide .ide-divisor:active { background:var(--acento-suave); }
@@ -7451,7 +7457,9 @@ SOFTWARE.
         ramaRodape.id = "ideRamaRodape"; ramaRodape.className = "ide-rama"; ramaRodape.hidden = true;
         const entorno = textoFaseIde("span", "");
         entorno.id = "ideEntornoPython"; entorno.hidden = true;
-        datos.append(ramaRodape, porId("ideProblemas"), porId("ideLenguaje"), porId("ideSangria"), entorno, porId("ideIrLinea"));
+        const proyectoRodape = textoFaseIde("span", nombre);
+        proyectoRodape.title = nombre;
+        datos.append(proyectoRodape, ramaRodape, porId("ideProblemas"), porId("ideLenguaje"), porId("ideSangria"), entorno, porId("ideIrLinea"));
         datos.querySelector("#ideProblemas").setAttribute("aria-describedby", "ideProblemaMsg");
         const publicar = botonFaseIde(t("Publicar"), () => ponerModoIde("publicar"));
         publicar.setAttribute("aria-controls", "idePublicacionModo");
@@ -7459,6 +7467,15 @@ SOFTWARE.
         ocultos.append(...rodape.children);
         rodape.append(datos, publicar);
         $("#ide").append(rodape);
+        if (window.codestudioNativo) {
+          const conexion = document.createElement("button");
+          conexion.type = "button";
+          conexion.id = "idePonteEstado";
+          conexion.textContent = $("#estadoPonteEscritorio")?.textContent || t("Verificando a ponte…");
+          conexion.onclick = abrirPuenteIde;
+          datos.append(conexion);
+          colocarCampanaEscritorio();
+        }
       }
 
       addEventListener("focus", () => { if ($("#editor.active #ideRamaRodape")) void actualizarEstadoProyectoEditorIde(); });
@@ -9174,7 +9191,9 @@ SOFTWARE.
         const faltaJdk = lenguaje === "java" && ide.pc?.lsp?.disponibles?.java === false;
         indicador.classList.toggle("con-avisos", faltaJdk);
         if (faltaJdk) indicador.textContent = $("#ideActividad") ? "Java" : t("Instale o JDK para ter o Java completo: sudo apt install openjdk-21-jdk");
-        else if (documentoLspIde(ide, rutaActiva)) indicador.textContent = NOMBRES_LSP_IDE[lenguaje];
+        else if (documentoLspIde(ide, rutaActiva) || (window.codestudioNativo && $("#ideActividad") && NOMBRES_LSP_IDE[lenguaje])) {
+          indicador.textContent = NOMBRES_LSP_IDE[lenguaje];
+        }
         indicador.title = faltaJdk ? t("Instale o JDK para ter o Java completo: sudo apt install openjdk-21-jdk") : indicador.textContent;
         const activo = ide.archivos.find(a => a.ruta === rutaActiva);
         $("#ideFormatear").hidden = !activo || activo.binario || activo.pendientePc || !lenguaje
@@ -26847,9 +26866,21 @@ self.addEventListener("fetch", evento => {
         requestAnimationFrame(() => { ide?.cm?.refresh(); ide?.cm2?.refresh(); if (enfocar) ide?.cm?.focus(); });
       }
 
+      let campanaEscritorio;
+
+      function colocarCampanaEscritorio() {
+        if (!campanaEscritorio) return;
+        const publicar = $("#editor.active #idePublicar");
+        if (publicar && publicar.previousElementSibling !== campanaEscritorio) publicar.before(campanaEscritorio);
+        else if (!publicar && campanaEscritorio.parentElement !== $("#barraEstadoEscritorio")) {
+          $("#barraEstadoEscritorio").append(campanaEscritorio);
+        }
+      }
+
       function pintarEntornoEscritorio() {
         const barra = $("#barraActividad"), estado = $("#barraEstadoEscritorio");
         if (!barra || !estado) return;
+        colocarCampanaEscritorio();
         const vista = $(".view.active")?.id;
         const est = vista === "editor" && $("#editor #ide") ? ide : null;
         $("#app").dataset.vistaEscritorio = vista || "inicio";
@@ -26879,9 +26910,12 @@ self.addEventListener("fetch", evento => {
         const extension = ruta ? ext(ruta) : "";
         $("#estadoLenguajeEscritorio").textContent = extension
           ? NOMBRES_LSP_IDE[lenguajeLspIde(ruta)] || NOMBRE_LENGUAJE[extension] || extension.toUpperCase() : "";
-        $("#estadoPonteEscritorio").textContent = estadoPuenteEscritorio === null ? t("Verificando a ponte…")
+        const conexion = estadoPuenteEscritorio === null ? t("Verificando a ponte…")
           : t(estadoPuenteEscritorio ? "Ponte conectada" : "Ponte desconectada") + " / " +
             t(estadoPuenteEscritorio?.ias?.claude && !modoProva ? "IA disponível" : "IA indisponível");
+        $("#estadoPonteEscritorio").textContent = conexion;
+        const conexionEditor = $("#idePonteEstado");
+        if (conexionEditor) conexionEditor.textContent = conexion;
         if (disco && !est.consultandoRamaEscritorio && Date.now() - (est.ramaConsultadaEscritorio || 0) > 15000) {
           est.consultandoRamaEscritorio = true;
           pedirGitPcIde(est, "estado").then(datos => { est.ramaEscritorio = datos.rama || ""; })
@@ -28796,7 +28830,8 @@ self.addEventListener("fetch", evento => {
         bloquear.dataset.i18n = "Bloquear agora";
         bloquear.hidden = true;
         estado.append(cofre, bloquear);
-        estado.append(boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio));
+        campanaEscritorio = boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio);
+        estado.append(campanaEscritorio);
         $("#app").append(barra, estado);
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
           .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)

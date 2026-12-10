@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Acabamento do rodapé do Editor — GPT — Rodapé único, Publicar centralizado e retorno ao código verificados no Brave com ponte simulada. Suíte isolada passou. Revisão pelo Claude pendente.
 - [x] Layout do editor, levas 5 e 6 (L12–L17) — GPT — modos e painel persistentes, abas por linguagem, checklist e histórico em Publicar, tema único e densidade. Suíte isolada e fluxos no Brave com ponte simulada passaram. Revisão pelo Claude e verificação no Electron pendentes.
 - [x] Layout do editor, levas 3 e 4 (L8–L11) — GPT — barra em três grupos, rodapé de 28 px, atividade de 50 px e breadcrumb clicável. Suíte isolada e fluxos no Brave com ponte e seletor simulados passaram. Revisão pelo Claude e verificação no Electron pendentes.
 - [x] Layout do editor, leva 2 (L3, L4, L18) — GPT — troca de pasta, workspace com várias raízes, Recentes e reabertura implementados. Suíte isolada e fluxos no Brave com ponte e seletor simulados passaram. Revisão pelo Claude e verificação no Electron pendentes.
