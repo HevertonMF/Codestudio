@@ -7,6 +7,7 @@
 //   · al anular una factura PAGADA se registra a la vez un reembolso (pago negativo del mismo total, «Reembolso factura <código>»,
 //     fecha de hoy): en «pagos» si el cobro está allí (factura con proceso), si no dentro de la propia factura. Con
 //     «reembolso:false» (el dinero se queda, p. ej. compensación) no se registra;
+//   · las líneas admiten precios negativos (descuentos), pero solo se emite con total > 0 (400 «total_invalido»);
 //   · solo los borradores se editan y se borran;
 //   · retención legal: un cliente con facturas emitidas no se puede borrar (409 «tiene_facturas»): exportar antes
 //     (clientes:exportarCliente o informes:exportarCsv) y conservar las facturas el plazo legal.
@@ -164,6 +165,10 @@ export function crearFacturas(n, { leerAsesoria }) {
     return n.transaccion(() => {
       const f = filaFactura(fid);
       if (f.estado !== "borrador") throw n.fallo("no_editable", 409);
+      // las líneas pueden ser negativas (descuentos), pero una factura de serie normal no se emite con total <= 0:
+      // solo las rectificativas (serie R, al anular) son negativas
+      const total = d(f, "importes")?.total ?? 0;
+      if (!(total > 0)) throw n.fallo("total_invalido", 400, { total });
       const as = leerAsesoria(), cli = datosCliente(f.cliente_id), faltan = [];
       if (!as.nombre) faltan.push("asesoria.nombre");
       if (!as.nif) faltan.push("asesoria.nif");

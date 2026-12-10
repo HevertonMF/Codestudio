@@ -279,6 +279,20 @@ await ok("asesoria", { accion: "guardar", asesoria: { ...as, serieFactura: "A" }
 const codigosA = (await ok("facturas", { accion: "listar", anio: 2026 })).facturas.filter(f => f.serie === "A").map(f => f.numero).sort();
 assert.deepEqual(codigosA, [1, 2, 3]); paso("numeración sin huecos (un intento con fecha anterior -> 409 y no gasta número) y dos series A/B independientes");
 
+// total <= 0 en serie normal: se guarda (líneas de descuento negativas), pero no se emite ni se paga; solo la serie R es negativa
+const fNeg = await borrador("2026-02-21", { lineas: [{ concepto: "Consulta", precio: 5000 }, { concepto: "Descuento", precio: -8000 }], irpfPct: 0 });
+assert.deepEqual([fNeg.estado, fNeg.base, fNeg.total], ["borrador", -3000, -3630]);
+const fCero = await borrador("2026-02-21", { lineas: [{ concepto: "Consulta", precio: 5000 }, { concepto: "Descuento", precio: -5000 }] });
+assert.equal(fCero.total, 0);
+for (const fx of [fNeg, fCero]) {
+  r = await pedir("facturas", { accion: "emitir", id: fx.id });
+  assert.deepEqual([r.status, r.body.error, r.body.total], [400, "total_invalido", fx.total]);
+  assert.equal((await ok("facturas", { accion: "obtener", id: fx.id })).factura.estado, "borrador");
+  assert.equal((await pedir("facturas", { accion: "pagar", id: fx.id, fecha: "2026-02-22" })).status, 409);
+}
+for (const fx of [fNeg, fCero]) await ok("facturas", { accion: "borrar", id: fx.id, confirmado: true });
+paso("total <= 0 en serie normal: el borrador con descuento se guarda, pero emitir -> 400 total_invalido (no numera) y no se paga");
+
 // emitida: congelada, no se edita ni se borra
 await ok("clientes", { accion: "guardar", cliente: { ...(await ok("clientes", { accion: "obtener", id: cf.id })).cliente, direccion: "Nueva Dirección 99", apellidos: "Rocha Lima" } });
 const f1b = (await ok("facturas", { accion: "obtener", id: f1.id })).factura;
@@ -514,6 +528,12 @@ assert.deepEqual([(await enHoy()).cobrado, (await enHoy()).pendiente], [12100, 0
 // la acción pagos:guardar sigue sin aceptar importes negativos
 assert.equal((await pedir("pagos", { accion: "guardar", pago: { procesoId: pf.id, concepto: "x", importe: -1, fecha: HOY, pagado: true } })).body.campo, "importe");
 paso("anular una factura pagada registra el reembolso (pago negativo «Reembolso factura <código>», hoy) y el cobrado queda en 0,00; sin proceso también; reembolso:false lo mantiene");
+
+// con una línea de descuento y total > 0 sí se emite (al final: fecha de hoy, no altera la numeración ni los informes de arriba)
+const fDesc = await borrador(HOY, { lineas: [{ concepto: "Consulta", precio: 5000 }, { concepto: "Descuento", precio: -1000 }], ivaPct: 21, irpfPct: 0 });
+const fDescE = (await ok("facturas", { accion: "emitir", id: fDesc.id })).factura;
+assert.deepEqual([fDescE.estado, fDescE.base, fDescE.total, !!fDescE.codigo], ["emitida", 4000, 4840, true]);
+paso("factura con descuento (línea negativa) y total > 0 se emite");
 
 // nada nuevo en claro en crm.db
 sinClaro(path.join(base, "crm.db"), [...EN_CLARO, ...EN_CLARO_2], "leva 2:");

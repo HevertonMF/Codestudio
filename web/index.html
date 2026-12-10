@@ -25598,6 +25598,8 @@ self.addEventListener("fetch", evento => {
           return t("Ative e salve o consentimento para IA local na ficha do cliente.");
         if (error.estado === 400 && error.message === "faltan")
           return t("Confira o NIF da assessoria e o documento do cliente antes de emitir.");
+        if (error.estado === 400 && error.message === "total_invalido")
+          return t("O total da fatura precisa ser maior que zero para emitir.");
         if (error.estado === 409 && error.message === "fecha_anterior")
           return t("Use uma data igual ou posterior à da última fatura emitida na série.");
         if (error.estado === 409 && error.message === "no_editable")

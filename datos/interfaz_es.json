@@ -2435,5 +2435,6 @@
  "Espanhol": "Español",
  "Português": "Portugués",
  "Tarefa": "Tarea",
- "Esta fatura já foi paga: será registrado um reembolso de {valor}.": "Esta factura ya se ha pagado: se registrará un reembolso de {valor}."
+ "Esta fatura já foi paga: será registrado um reembolso de {valor}.": "Esta factura ya se ha pagado: se registrará un reembolso de {valor}.",
+ "O total da fatura precisa ser maior que zero para emitir.": "El total de la factura debe ser mayor que cero para emitirla."
 }
