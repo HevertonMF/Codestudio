@@ -779,11 +779,9 @@ async function firmaAdmin(entorno, texto) {
   const clave = await crypto.subtle.importKey("raw", codificador.encode("admin:" + entorno.ADMIN_CLAVE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64(await crypto.subtle.sign("HMAC", clave, codificador.encode(texto))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-// Es admin quien tiene la sesión de la cuenta del dueño (ADMIN_EMAIL), en la web y en el programa, sin contraseña extra
-// (lo pidió el dueño). La cookie de admin por contraseña sigue valiendo como alternativa. Nunca se confía en cabeceras
-// como X-Codestudio-Programa: la propia página las pone y cualquiera puede enviarlas (R7-16)
+// Siempre exige la cookie de admin (contraseña), también en el programa de Linux: la cabecera X-Codestudio-Programa la pone
+// la propia página y cualquiera puede enviarla, así que no prueba nada (R7-16)
 async function esAdmin(solicitud, entorno) {
-  if (String(entorno.ADMIN_EMAIL || "").trim() && esCuentaAdmin(await usuarioDeLaSesion(solicitud, entorno), entorno)) return true;
   if (!leerClaveAdmin(entorno)) return false;
   const v = leerCookie(solicitud, COOKIE_ADMIN);
   const m = v && v.match(/^(\d{1,12})\.([A-Za-z0-9_-]{20,100})$/);
@@ -792,7 +790,7 @@ async function esAdmin(solicitud, entorno) {
 }
 const cookieAdmin = (valor, seg) => `${COOKIE_ADMIN}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${seg}`;
 
-// Cuenta del dueño (secreto ADMIN_EMAIL): con su sesión ya es admin (ver esAdmin) y ve el atajo «Entrar como admin»
+// Cuenta del dueño (secreto ADMIN_EMAIL): solo sirve para mostrarle el atajo «Entrar como admin»; la entrada sigue pidiendo la contraseña de admin
 function esCuentaAdmin(u, entorno) {
   const e = String(entorno.ADMIN_EMAIL || "").trim().toLowerCase();
   return !!e && !!u && String(u.email).toLowerCase() === e;

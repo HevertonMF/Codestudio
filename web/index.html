@@ -5600,7 +5600,7 @@ json.dumps(_resultado)
             : datos.error === "contrasena_corta" ? t("A senha precisa ter pelo menos 8 caracteres.") : datos.error === "sesion" ? t("Sua sessão expirou. Entre de novo.") : t("Não foi possível trocar a senha agora. Tente de novo.");
         };
         $("#cuentaSalir").onclick = () => salirDeLaCuenta();
-        if ($("#cuentaAdmin")) $("#cuentaAdmin").onclick = () => { if (!adm.estado) adm.estado = null; $("#navAdmin").hidden = false; cambiarVista("admin"); };   // la cuenta del dueño ya es admin: se vuelve a consultar
+        if ($("#cuentaAdmin")) $("#cuentaAdmin").onclick = () => { $("#navAdmin").hidden = false; cambiarVista("admin"); };
         $("#cuentaModoProva").onchange = async e => {
           const caja = e.target, st = $("#cuentaModoProvaEstado"), valor = caja.checked;
           caja.disabled = true; st.className = "cuenta-estado"; st.textContent = t("Salvando…");
@@ -25856,7 +25856,7 @@ self.addEventListener("fetch", evento => {
         for (const [id, clave] of [["admVidTitulo", "adminVideoTitulo:" + adm.sel], ["admVidAutor", "adminVideoAutor"], ["admVidPie", "adminVideoPie"]]) {
           const c = $("#" + id); if (c) c.oninput = () => guardarTextoVideo(clave, c.value.trim());
         }
-        if ($("#admSalir")) $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = null; await consultarAdmin(); $("#navAdmin").hidden = !window.codestudioNativo && !adm.estado && location.hash !== "#admin"; mostrarAdmin(); };   // con la cuenta del dueño sigue siendo admin
+        if ($("#admSalir")) $("#admSalir").onclick = async () => { try { await api("/api/admin/salir", { method: "POST" }); } catch (_) {} adm.estado = false; $("#navAdmin").hidden = !window.codestudioNativo && location.hash !== "#admin"; mostrarAdmin(); };
         // al elegir, la búsqueda se limpia: así la lista vuelve a mostrar todos los proyectos para poder cambiar
         const listaEl = $("#admLista");
         if (adm.listaScroll) listaEl.scrollTop = adm.listaScroll;   // la lista se redibuja sin perder por dónde ibas
