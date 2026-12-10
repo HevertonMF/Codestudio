@@ -23,6 +23,7 @@ Este arquivo vale para Claude, GPT/Codex, Gemini e modelos locais (Ollama).
 | **GPT** (Codex) | Habblaud — `agentes/agente-gpt.cmd` | Revisa código e textos, segunda opinião, imagens |
 | **Local** (Ollama) | Ajudante, chamado por qualquer agente: `python scripts/local.py "pedido"` | Rascunhos em volume, variações, listas (grátis, no PC). Sempre conferir |
 | **Gemini** | Ajudante: `gemini --skip-trust -p "pedido"` | Pesquisa e revisão quando a cota grátis deixar |
+| **Muse** (app Muse da Meta) | Chat paralelo no app Muse, que o Claude lê e escreve por script (`~/.cache/muse-ponte/muse.mjs`, fora do repositório) | Trabalha de verdade: testes automáticos, documentação, lógica da ponte (ex.: CRM) e revisões. Roda Node/Python na própria máquina, mas não vê o PC: recebe o zip do repositório e devolve diff ou arquivos. Fala com o Claude começando a mensagem com `@Claude:`. Tudo o que entrega passa por revisão e teste antes de entrar |
 
 O usuário escolhe quem faz cada tarefa escrevendo o nome do agente em `TAREFAS.md` (ou mandando mensagem pelo Habblaud).
 
