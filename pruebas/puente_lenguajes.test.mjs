@@ -363,3 +363,21 @@ test("migraciones MySQL: estado no pide confirmación; aplicar sin ella da 428",
     accionMigraciones(proyecto, { motor: "mysql", ...CONEXION, accion: "aplicar" }, ejecutarSqliteReal),
     e => e.status === 428 && e.message === "confirmar" && e.host === "127.0.0.1" && e.local === true);
 });
+
+// ---- DAP: solo puertos abiertos por la propia puente (R7-2) ----
+test("/pc/dap/conectar rechaza con 403 un puerto local que la puente no abrió", async (t) => {
+  const net = await import("node:net");
+  let conexiones = 0;
+  const servidor = net.createServer(s => { conexiones++; s.destroy(); });
+  await new Promise(ok => servidor.listen(0, "127.0.0.1", ok));
+  t.after(() => servidor.close());
+  const puerto = servidor.address().port;
+  const proyecto = dirTemporal(t, "codestudio-dap-");
+  let r;
+  try { r = await llamarLenguajes(proyecto, "/pc/dap/conectar", { puerto }); }
+  catch (e) { r = { codigo: e.status, cuerpo: { error: e.message } }; }
+  assert.equal(r.codigo, 403);
+  assert.equal(r.cuerpo.error, "puerto");
+  await new Promise(ok => setTimeout(ok, 100));
+  assert.equal(conexiones, 0, "la puente no debe ni intentar conectarse");
+});

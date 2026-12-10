@@ -231,3 +231,46 @@ test("/pc/desconectar: tira só esse token; os outros continuam", async () => {
   assert.equal((await chamar({ rota: "/pc/proyectos", token: outroToken })).status, 401);
   assert.equal((await chamar({ rota: "/pc/proyectos", token })).status, 200);
 });
+
+// ---- /pc/ia (R7-6): el pedido va por stdin, nunca como argumento ----
+// codex y gemini falsos en ~/.local/bin del HOME falso (va primero en el PATH de la puente):
+// guardan el tamaño de stdin y el argumento más largo, y responden.
+function instalarIasFalsas() {
+  const bin = path.join(casa, ".local", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  const registro = path.join(casa, "ias.jsonl");
+  const comun = `const fs = require("node:fs"); let e = ""; process.stdin.setEncoding("utf8");
+process.stdin.on("data", d => { e += d; });
+process.stdin.on("end", () => {
+  const args = process.argv.slice(2);
+  fs.appendFileSync(${JSON.stringify(registro)}, JSON.stringify({ exe: require("node:path").basename(process.argv[1]), stdin: e.length, finStdin: e.slice(-20), maxArg: Math.max(0, ...args.map(a => a.length)), args: args.map(a => a.slice(0, 40)) }) + "\\n");
+  responder(args);
+});`;
+  fs.writeFileSync(path.join(bin, "codex"), `#!/usr/bin/env node\n${comun}\nfunction responder(args) { fs.writeFileSync(args[args.indexOf("-o") + 1], "nuevo de codex"); }\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "gemini"), `#!/usr/bin/env node\n${comun}\nfunction responder() { process.stdout.write("nuevo de gemini"); }\n`, { mode: 0o755 });
+  return () => fs.readFileSync(registro, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l));
+}
+
+test("/pc/ia: 900 KB de código (más de lo que cabe en un argumento) llegan a codex y gemini por stdin, sin argumentos gigantes", async () => {
+  const llamadas = instalarIasFalsas();
+  const codigo = "x".repeat(900_000) + "FIN_DEL_CODIGO";
+  for (const agente of ["gpt", "gemini"]) {
+    const r = await chamar({ metodo: "POST", rota: "/pc/ia", token, corpo: { agente, archivo: "a.js", instruccion: "mejorar", codigo } });
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.equal(r.corpo.codigo, agente === "gpt" ? "nuevo de codex" : "nuevo de gemini");
+  }
+  const [codex, gemini] = llamadas();
+  for (const l of [codex, gemini]) {
+    assert.ok(l.stdin > 900_000, `${l.exe}: el pedido debe ir por stdin`);
+    assert.ok(l.finStdin.endsWith("FIN_DEL_CODIGO"), `${l.exe}: el código llega entero`);
+    assert.ok(l.maxArg < 1000, `${l.exe}: ningún argumento con el código (${l.maxArg})`);
+  }
+  assert.equal(codex.args.at(-1), "-");
+});
+
+test("/pc/ia: código por encima del límite da 413 «grande» con detalle, sin llamar a la IA", async () => {
+  const r = await chamar({ metodo: "POST", rota: "/pc/ia", token, corpo: { agente: "gpt", archivo: "a.js", codigo: "x".repeat(puente.MAX_CODIGO_IA + 1) } });
+  assert.equal(r.status, 413);
+  assert.equal(r.corpo.error, "grande");
+  assert.match(r.corpo.detalle, /máximo/);
+});

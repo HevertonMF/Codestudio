@@ -91,20 +91,34 @@ python3 pruebas/sqlite_puente.test.py
 - `crm_telas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
   R6-5, R6-6 e R6-7 (telas que ignoram dados que a ponte já
   devolve); sem DOM na suite, checam o código em `web/index.html`.
-- `revisao7_ponte.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+- `revisao7_ponte.test.mjs` — Revisión Muse 7 (todos corrigidos; já sem `{ todo }`):
   R7-1 (um `debugpy/` no projeto faz sombra ao adaptador), R7-2
   (`/pc/dap/conectar` liga a qualquer porta local), R7-3 (os pontos
   de restauração copiam o `.env`), R7-4 (modelos Flask com
   `debug=True`), R7-5 (rotas do ajudante sem token, só o Origin) e
   R7-6 (`pedirIa` passa o código sem limite como argv). R7-3 é
   comportamental, com HOME temporário e a trava de `reiniciarCrm`.
-- `revisao7_electron.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+- `revisao7_electron.test.mjs` — Revisión Muse 7 (todos corrigidos; já sem `{ todo }`):
   R7-7 (Electron 33 sem suporte), R7-8 (a atualização copia sem
   verificar hash/assinatura), R7-9 (a lista de janelas/telas vai para
   o site sem gesto), R7-10 (microfone/câmera/área de transferência
   liberados em silêncio), R7-11 (`ia_local` lê o corpo sem limite) e
   R7-12 (`CODESTUDIO_URL` sem validar o esquema). Testes de
-  código-fonte em `escritorio/`, sem Electron.
+  código-fonte em `escritorio/`, sem Electron; o R7-12 testa
+  `escritorio/sitio.mjs` de verdade.
+- `ia_local.test.mjs` — R7-11 de verdade: `escritorio/ia_local.mjs`
+  copiado para uma pasta temporária com um Claude falso; corpo com
+  Content-Length acima do limite → 413 sem ler, corpo em streaming
+  cortado no limite, pedido normal segue para o Worker.
+- Comportamento dos outros R7 da ponte: R7-2 em
+  `puente_lenguajes.test.mjs` (porta não aberta pela ponte → 403 sem
+  conectar), R7-3 em `copias_local.test.mjs` (.env, chaves e .ssh fora
+  dos pontos; .env de ponto antigo sai do índice e não é restaurado),
+  R7-4 em `plantillas.test.mjs`, R7-5 em `ayudante.test.mjs` (401 sem
+  token em /pulir e /archivo; com a porta 8790 ocupada os testes
+  pulam — rode com `unshare -rn` para não pular) e R7-6 em
+  `puente_pc.test.mjs` (codex/gemini falsos recebem o pedido por
+  stdin; acima de 1 MB → 413).
 - `revisao7_worker.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
   R7-14 (a cabecera `preparar` devolve o prompt do sistema), R7-15
   (`Respuesta-Local` inventa a resposta do modelo), R7-16 (o bypass
@@ -152,8 +166,8 @@ python3 pruebas/sqlite_puente.test.py
 - `claude_local.test.mjs` — Testes parte 7: 503 `sin_claude` sem
   binário e, com um `claude` falso, formato do pedido, `json=true`,
   `result` com erro → 502, cancelada → 499, máximo 3 ao mesmo tempo
-  (429). Inclui 1 teste `{ todo: "bug: ..." }`: `pedirClaude` toma
-  o processo quente morto e dá 502 em vez de reintentar.
+  (429) e processo quente morto → descarta e arranca outro (antes
+  era um `{ todo }`, corrigido).
 - `ia_completar.test.mjs` — Testes parte 7: cortes de
   `pedidoCompletar`, limpeza de `limpiarCompletado` e volta completa
   com Ollama SIMULADO em 127.0.0.1 (o módulo é puro; o Ollama vive

@@ -3,14 +3,15 @@
 //
 //   node scripts/ayudante_openscreen.mjs            (lo arranca el servicio de usuario codestudio-openscreen)
 //
-// Rutas: GET /estado  ·  POST /pulir  (cuerpo: «<n>\n», n bytes de JSON con titulo y focos, y después el vídeo)
+// Rutas: GET /estado (abierta: solo booleanos)  ·  POST /pulir  (cuerpo: «<n>\n», n bytes de JSON con titulo y focos, y después el vídeo)
+//        GET /archivo?n=  ·  /pulir y /archivo piden además la cabecera X-Codestudio-Token, como /pc/*
 //        /pc/…  puente del editor con el PC (terminal, Git, tareas, IAs): ver scripts/puente_pc.mjs
 import http from "node:http";
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { atenderPuente } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
+import { atenderPuente, tokenValido } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
 import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
 import { fileURLToPath } from "node:url";
 import { hayAgentesTrabajando } from "./puente_claude.mjs";
@@ -208,13 +209,17 @@ http.createServer(async (req, res) => {
   if (!origenOk || !req.headers.origin) return responder(403, { error: "origen" });   // solo el propio Codestudio, desde el navegador
   if (req.url.startsWith("/pc/")) return atenderPuente(req, res, h);
   if (req.method === "GET" && req.url === "/estado") return responder(200, { ok: true, openscreen: !!version, ocupado, formatos: ["16:9", "9:16"] });
+  // /pulir y /archivo: el Origin solo frena a los navegadores; además piden el token de la puente (R7-5)
+  const conToken = () => tokenValido(req.headers["x-codestudio-token"]);
   if (req.method === "GET" && req.url.startsWith("/archivo?n=")) {   // solo un .mp4 de la carpeta de vídeos del ayudante
+    if (!conToken()) return responder(401, { error: "token" });
     const n = path.basename(decodeURIComponent(req.url.slice(11))), ruta = path.join(CARPETA, n);
     if (!/^[a-z0-9-]+-(linkedin|instagram)\.mp4$/.test(n) || !fs.existsSync(ruta)) return responder(404, { error: "archivo" });
     res.writeHead(200, { ...h, "Content-Type": "video/mp4", "Content-Length": fs.statSync(ruta).size });
     return fs.createReadStream(ruta).pipe(res);
   }
   if (req.method === "POST" && req.url === "/pulir") {
+    if (!conToken()) return responder(401, { error: "token" });   // cabecera X-Codestudio-Token, la misma validación que /pc/*
     if (!version) return responder(503, { error: "sin_openscreen" });
     if (ocupado) return responder(409, { error: "ocupado" });
     ocupado = true;

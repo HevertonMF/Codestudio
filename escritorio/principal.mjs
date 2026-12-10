@@ -10,13 +10,14 @@ import { fileURLToPath } from "node:url";
 import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
+import { elegirSitio } from "./sitio.mjs";   // CODESTUDIO_URL: solo https: (o http local en las pruebas)
 
-const SITIO = process.env.CODESTUDIO_URL || "https://treino-entrevista.hmfapps.workers.dev";
+const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
+const SITIO = elegirSitio(process.env.CODESTUDIO_URL, { prueba: PRUEBA });
 const ORIGEN_SITIO = new URL(SITIO).origin;
 const AYUDANTE = "http://127.0.0.1:8790";
 const CONFIG_PUENTE = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
 
 app.setName("codestudio");
 // argumentos del usuario: sin el ejecutable, sin opciones (-…) y sin la carpeta del propio programa (con «electron .»);

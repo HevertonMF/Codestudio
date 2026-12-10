@@ -10,18 +10,41 @@ import { SISTEMA_COMPLETAR, pedidoCompletar, limpiarCompletado } from "./ayudant
 const RUTAS_IA = new Set(["/api/entrevistador", "/api/explicar", "/api/presentacion", "/api/asistente", "/api/code-publico",
   "/api/buscar", "/api/buscar-proyectos", "/api/admin/linkedin"]);
 const MAX_CABECERA = 24_000;   // la respuesta viaja en una cabecera: Cloudflare acepta ~32 KB
+// Tamaño máximo del cuerpo de un pedido de IA (R7-11): se corta antes de leerlo entero, para que un script de la página
+// no haga reservar cientos de MB al proceso principal. El Worker es más estricto (30 000–60 000 caracteres por ruta).
+export const LIMITE_CUERPO = 2_000_000, LIMITE_CUERPO_COMPLETAR = 256_000;
 
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
 const base64 = texto => Buffer.from(texto, "utf8").toString("base64");
 
 export function iniciarIaLocal() { precalentar(); return claudeDisponible(); }
 
+// Lee el cuerpo como mucho hasta «limite» bytes: null si es mayor (por la cabecera Content-Length, o al pasarse leyendo).
+export async function leerCuerpoLimitado(req, limite = LIMITE_CUERPO) {
+  const largo = Number(req.headers.get("content-length"));
+  if (Number.isFinite(largo) && largo > limite) return null;
+  if (!req.body) return Buffer.alloc(0);
+  const lector = req.body.getReader(), trozos = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limite) { lector.cancel().catch(() => {}); return null; }
+    trozos.push(value);
+  }
+  return Buffer.concat(trozos);
+}
+const muyGrande = () => json({ error: "grande" }, 413);
+
 // Devuelve la respuesta o null si este pedido no es de IA (o si hay que dejarlo seguir a la web)
 export async function atenderIaLocal(req, pasar, origenSitio) {
   const u = new URL(req.url);
   if (req.method !== "POST" || u.origin !== origenSitio || !claudeDisponible()) return null;
   if (u.pathname === "/api/completar") {
-    let valor; try { valor = await req.clone().json(); } catch { return json({ error: "json" }, 400); }
+    const bruto = await leerCuerpoLimitado(req, LIMITE_CUERPO_COMPLETAR);
+    if (!bruto) return muyGrande();
+    let valor; try { valor = JSON.parse(bruto.toString("utf8")); } catch { return json({ error: "json" }, 400); }
     const { prefijo, sufijo, mensaje } = pedidoCompletar(valor || {});
     if (!prefijo.trim()) return json({ texto: "" });
     try {
@@ -34,7 +57,8 @@ export async function atenderIaLocal(req, pasar, origenSitio) {
   }
   if (!RUTAS_IA.has(u.pathname)) return null;
 
-  const cuerpo = Buffer.from(await req.arrayBuffer());
+  const cuerpo = await leerCuerpoLimitado(req, LIMITE_CUERPO);
+  if (!cuerpo) return muyGrande();
   const repetir = extra => {
     const cab = new Headers(req.headers);
     cab.set("Origin", origenSitio);   // el pedido rehecho aquí no lleva el Origin de la página y el Worker lo exige

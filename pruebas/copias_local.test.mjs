@@ -230,3 +230,51 @@ test("POST /pc/copias/ahora crea un punto con el motivo dado", async (t) => {
   const puntos = await llamar(raiz, id, { ruta: "/pc/copias", query: {} });
   assert.equal(puntos.cuerpo.puntos[0].motivo, "Manual");
 });
+
+// ---- R7-3: los secretos nunca entran en los puntos ----
+test("el punto no guarda .env, .env.*, claves ni .ssh/, pero sí .env.example y el código", async (t) => {
+  const id = nuevoId();
+  const raiz = proyecto(t, {
+    "app.js": "console.log(1);\n",
+    ".env": "CLAVE=secreta\n",
+    ".env.production": "CLAVE=secreta\n",
+    ".env.example": "CLAVE=\n",
+    "certs/servidor.pem": "-----BEGIN PRIVATE KEY-----\n",
+    "certs/servidor.key": "clave\n",
+    "id_rsa": "clave\n",
+    "id_rsa.pub": "publica\n",
+    "credentials.json.bak": "{}\n",
+    ".ssh/config": "Host x\n",
+    "tokenizer.py": "def f(): pass\n",
+    "datos.db": "SQLite format 3\0falso",
+    "datos.db-wal": "diario",
+  });
+  const hash = await copias.crearPunto(id, raiz, "Ponto sem segredos");
+  const lista = archivosEnPunto(id, hash);
+  for (const r of ["app.js", ".env.example", "tokenizer.py", "datos.db", "datos.db-wal"]) assert.ok(lista.includes(r), `${r} debe estar en el punto`);
+  for (const r of [".env", ".env.production", "certs/servidor.pem", "certs/servidor.key", "id_rsa", "id_rsa.pub", "credentials.json.bak", ".ssh/config"]) {
+    assert.ok(!lista.includes(r), `${r} no debe estar en el punto`);
+  }
+});
+
+test("un .env que ya estaba en un punto antiguo sale del siguiente y restaurar no lo pisa", async (t) => {
+  const id = nuevoId();
+  const raiz = proyecto(t, { "app.js": "console.log(1);\n" });
+  const h1 = await copias.crearPunto(id, raiz, "Ponto 1");
+  // simula un punto de antes de la regla: el .env metido a mano en el repositorio de copias
+  fs.writeFileSync(path.join(raiz, ".env"), "CLAVE=vieja\n");
+  execFileSync("git", ["--work-tree", raiz, "add", "-f", ".env"], { env: { ...entornoGit(casa), GIT_DIR: repoCopia(id) }, stdio: "ignore" });
+  execFileSync("git", ["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.invalid", "--work-tree", raiz, "commit", "-q", "-m", "antiguo"], { env: { ...entornoGit(casa), GIT_DIR: repoCopia(id) }, stdio: "ignore" });
+  const antiguo = gitCopia(id, "rev-parse", "HEAD").trim();
+  assert.ok(archivosEnPunto(id, antiguo).includes(".env"));
+  fs.writeFileSync(path.join(raiz, ".env"), "CLAVE=nueva\n");
+  fs.writeFileSync(path.join(raiz, "app.js"), "console.log(2);\n");
+  const h2 = await copias.crearPunto(id, raiz, "Ponto 2");
+  assert.ok(h2 && h2 !== h1);
+  assert.ok(!archivosEnPunto(id, h2).includes(".env"), "el .env debe salir del índice");
+  const r = await llamar(raiz, id, { metodo: "POST", ruta: "/pc/copias/restaurar", corpo: { punto: antiguo, rutas: [".env", "app.js"] } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.cuerpo.restaurados, ["app.js"]);
+  assert.deepEqual(r.cuerpo.mantenidos, [".env"]);
+  assert.equal(fs.readFileSync(path.join(raiz, ".env"), "utf8"), "CLAVE=nueva\n", "restaurar no debe pisar el .env actual");
+});

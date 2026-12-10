@@ -60,7 +60,9 @@ def borrar(id_elemento):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Solo en este PC (127.0.0.1). El depurador de Werkzeug (consola que ejecuta código) queda apagado:
+    # para encenderlo mientras programas, arranca con FLASK_DEBUG=1 python3 app.py
+    app.run(host="127.0.0.1", debug=os.environ.get("FLASK_DEBUG") == "1")
 `,
       "esquema.sql": `CREATE TABLE IF NOT EXISTS elementos (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    nombre TEXT NOT NULL,\n    descripcion TEXT\n);\n`,
       "templates/base.html": `<!doctype html>\n<html lang="es">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>{% block titulo %}${titulo(n)}{% endblock %}</title>\n  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">\n</head>\n<body>\n  <main>{% block contenido %}{% endblock %}</main>\n</body>\n</html>\n`,
@@ -76,6 +78,7 @@ if __name__ == "__main__":
     crear: n => ({ principal: "app.py", archivos: { ...comun(n),
       "app.py": `from flask import Flask, render_template, request, redirect, url_for
 import mysql.connector
+import os
 
 app = Flask(__name__)
 
@@ -114,7 +117,9 @@ def nuevo():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Solo en este PC (127.0.0.1). El depurador de Werkzeug (consola que ejecuta código) queda apagado:
+    # para encenderlo mientras programas, arranca con FLASK_DEBUG=1 python3 app.py
+    app.run(host="127.0.0.1", debug=os.environ.get("FLASK_DEBUG") == "1")
 `,
       "esquema.sql": `CREATE DATABASE IF NOT EXISTS ${n.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_|_$/g, "") || "proyecto"};\nUSE ${n.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_|_$/g, "") || "proyecto"};\n\nCREATE TABLE IF NOT EXISTS elementos (\n    id INT AUTO_INCREMENT PRIMARY KEY,\n    nombre VARCHAR(100) NOT NULL,\n    descripcion VARCHAR(255)\n);\n`,
       "templates/index.html": `<!doctype html>\n<html lang="es">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titulo(n)}</title>\n<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}"></head>\n<body><main>\n<h1>${titulo(n)}</h1>\n<form method="post" action="{{ url_for('nuevo') }}">\n  <input name="nombre" placeholder="Nombre" required>\n  <input name="descripcion" placeholder="Descripción">\n  <button>Guardar</button>\n</form>\n<ul>{% for e in elementos %}<li><strong>{{ e.nombre }}</strong> {{ e.descripcion }}</li>{% else %}<li>Todavía no hay elementos.</li>{% endfor %}</ul>\n</main></body>\n</html>\n`,
@@ -184,7 +189,9 @@ def borrar(id_tarea):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Solo en este PC (127.0.0.1). El depurador de Werkzeug (consola que ejecuta código) queda apagado:
+    # para encenderlo mientras programas, arranca con FLASK_DEBUG=1 python3 app.py
+    app.run(host="127.0.0.1", debug=os.environ.get("FLASK_DEBUG") == "1")
 `,
       "requirements.txt": "flask\n",
       "README.md": `# ${n}\n\nAPI REST con Flask y SQLite.\n\n| Método | Ruta | Qué hace |\n|---|---|---|\n| GET | /api/tareas | lista |\n| POST | /api/tareas | crea (\`{"titulo": "..."}\`) |\n| PUT | /api/tareas/<id> | marca hecha (\`{"hecha": true}\`) |\n| DELETE | /api/tareas/<id> | borra |\n\nPruébala en la pestaña Requisições del Codestudio.\n`,

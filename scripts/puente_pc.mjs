@@ -62,7 +62,8 @@ function tokensVigentes(c) {
   if (cambio || lista.length !== (c.tokens || []).length) { c.tokens = lista; guardarConfig(c); }
   return lista;
 }
-function tokenValido(t) {
+// también lo usa el ayudante para /pulir y /archivo (R7-5)
+export function tokenValido(t) {
   if (!t || typeof t !== "string" || t.length < 32) return false;
   const h = Buffer.from(hash(t));
   return tokensVigentes(leerConfig()).some(x => { const b = Buffer.from(x.h); return b.length === h.length && crypto.timingSafeEqual(b, h); });
@@ -671,21 +672,31 @@ function limpiarRespuesta(t) {
   const m = s.match(/^```[\w+-]*\n([\s\S]*?)\n```\s*$/); if (m) s = m[1];
   return s;
 }
+// Código de «Pedir mudança»: hasta 1 MB de texto (más no cabe en el contexto de las IAs). El pedido va por stdin a
+// codex y gemini, nunca como argumento: un argumento de más de 128 KB falla en el spawn con E2BIG (R7-6).
+export const MAX_CODIGO_IA = 1_000_000;
+const ejecutarConEntrada = (exe, args, entrada, opciones = {}) => new Promise(ok => {
+  const hijo = execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", ...ENTORNO_GRAFICO }, ...opciones },
+    (error, stdout, stderr) => ok({ codigo: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout: String(stdout || ""), stderr: String(stderr || ""), error }));
+  hijo.stdin?.on("error", () => {});   // si el programa sale sin leer todo, el EPIPE no tumba la puente
+  hijo.stdin?.end(entrada);
+});
 async function pedirIa(c, ruta) {
   const archivo = String(c.archivo || "archivo").slice(0, 200), codigo = String(c.codigo || "");
+  if (codigo.length > MAX_CODIGO_IA) throw Object.assign(new Error("grande"), { status: 413, detalle: `o arquivo tem ${codigo.length} caracteres; o máximo para a IA é ${MAX_CODIGO_IA}` });
   const pedido = `Você vai editar o arquivo "${archivo}".\nInstrução: ${String(c.instruccion || "").slice(0, 4000)}\n\n` +
     `Responda SOMENTE com o conteúdo completo e novo do arquivo, sem explicações e sem cercas de código (\`\`\`).\n\n--- ARQUIVO ATUAL ---\n${codigo}`;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-ia-"));
   try {
     if (c.agente === "claude") return limpiarRespuesta(await pedirClaude({ mensajes: [{ role: "user", content: pedido }] }));
-    if (c.agente === "gpt") {
+    if (c.agente === "gpt") {   // «-»: codex lee las instrucciones de stdin
       const salida = path.join(tmp, "respuesta.txt");
-      const r = await ejecutarArchivo("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "-C", ruta || tmp, "-o", salida, pedido], { timeout: 300_000, cwd: ruta || tmp });
+      const r = await ejecutarConEntrada("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "-C", ruta || tmp, "-o", salida, "-"], pedido, { timeout: 300_000, cwd: ruta || tmp });
       if (!fs.existsSync(salida)) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
       return limpiarRespuesta(fs.readFileSync(salida, "utf8"));
     }
-    if (c.agente === "gemini") {   // en una carpeta vacía: en la carpeta personal leería todo el disco
-      const r = await ejecutarArchivo("gemini", ["--skip-trust", "-p", pedido], { timeout: 300_000, cwd: tmp });
+    if (c.agente === "gemini") {   // en una carpeta vacía: en la carpeta personal leería todo el disco. El texto de -p se suma a stdin
+      const r = await ejecutarConEntrada("gemini", ["--skip-trust", "-p", "Siga o pedido acima."], pedido, { timeout: 300_000, cwd: tmp });
       if (r.codigo !== 0) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
       return limpiarRespuesta(r.stdout);
     }

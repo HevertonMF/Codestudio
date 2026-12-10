@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { listaPlantillas, crearPlantilla } from "../scripts/plantillas.mjs";
 import { dirTemporal } from "./ayuda.mjs";
 
@@ -144,4 +145,23 @@ test("el nombre con .. no crea rutas fuera del proyecto", (t) => {
   const raiz = escribirProyecto(t, p);
   assert.ok(!fs.existsSync(path.join(os.tmpdir(), "etc")), "el nombre escapó de la carpeta temporal");
   assert.ok(fs.existsSync(path.join(raiz, "index.html")), "index.html no se escribió");
+});
+
+// R7-4: el depurador de Werkzeug solo con FLASK_DEBUG=1, y Flask solo en 127.0.0.1.
+test("los modelos Flask arrancan sin depurador (solo con FLASK_DEBUG=1) y en 127.0.0.1", (t) => {
+
+  for (const id of listaPlantillas().map(x => x.id)) {
+    const app = crearPlantilla(id, "Prueba").archivos["app.py"];
+    if (!app || !app.includes("Flask(")) continue;
+    assert.ok(!/debug\s*=\s*True/.test(app), `${id}: no debe llevar debug=True`);
+    assert.ok(app.includes('app.run(host="127.0.0.1", debug=os.environ.get("FLASK_DEBUG") == "1")'), `${id}: app.run sin host local o sin FLASK_DEBUG`);
+    assert.match(app, /^import os$/m, `${id}: falta import os`);
+    // el app.py generado es Python válido (si hay python3 en esta máquina)
+    let python = true; try { execFileSync("python3", ["--version"], { stdio: "ignore" }); } catch { python = false; }
+    if (python) {
+      const dir = dirTemporal(t, "codestudio-plantilla-py-");
+      fs.writeFileSync(path.join(dir, "app.py"), app);
+      execFileSync("python3", ["-I", "-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", path.join(dir, "app.py")], { stdio: "pipe" });
+    }
+  }
 });

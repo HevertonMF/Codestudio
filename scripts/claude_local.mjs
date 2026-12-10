@@ -32,10 +32,12 @@ function arrancar(modelo) {
   const p = spawn(rutaClaude(), ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--model", modelo, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
     "--system-prompt", SISTEMA], { cwd: CARPETA_VACIA, env: entorno, stdio: ["pipe", "pipe", "pipe"] });
-  const proc = { p, modelo, vivo: true, errores: "" };
+  const proc = { p, modelo, vivo: true, errores: "", salida: false };
+  p.stdin.on("error", () => {});   // escribir en un proceso que ya murió da EPIPE: el 'exit' ya rechaza el resultado
   proc.resultado = new Promise((ok, mal) => {
     let buf = "";
     p.stdout.on("data", d => {
+      proc.salida = true;
       buf += d; let i;
       while ((i = buf.indexOf("\n")) >= 0) {
         const linea = buf.slice(0, i); buf = buf.slice(i + 1);
@@ -49,7 +51,7 @@ function arrancar(modelo) {
     });
     p.stderr.on("data", d => { proc.errores = (proc.errores + d).slice(-600); });
     p.on("error", e => { proc.vivo = false; mal(Object.assign(new Error("claude"), { detalle: e.message })); });
-    p.on("exit", () => { proc.vivo = false; mal(Object.assign(new Error("claude"), { detalle: proc.errores.trim() || "o Claude fechou" })); });
+    p.on("exit", () => { proc.vivo = false; mal(Object.assign(new Error("claude"), { detalle: proc.errores.trim() || "o Claude fechou", murio: true })); });
   });
   proc.resultado.catch(() => {});
   return proc;
@@ -67,7 +69,8 @@ function calentar(modelo) {
 function tomar(modelo) {
   const c = calientes.get(modelo); calientes.delete(modelo);
   if (c) clearTimeout(c.reloj);
-  const proc = c?.proc.vivo ? c.proc : arrancar(modelo);
+  const vivo = c?.proc.vivo && c.proc.p.exitCode === null && c.proc.p.signalCode === null;
+  const proc = vivo ? Object.assign(c.proc, { caliente: true }) : arrancar(modelo);
   setTimeout(() => calentar(modelo), 500).unref?.();   // el próximo pedido ya encuentra uno listo
   return proc;
 }
@@ -88,13 +91,24 @@ export async function pedirClaude({ mensajes, modelo = MODELO_NORMAL, json = fal
       "\n\n(Responda como ASSISTENTE à última mensagem do USUÁRIO.)";
   const texto = `<instrucciones>\n${instrucciones || "Responda ao pedido."}${json ? "\n\nResponda SOMENTE com um objeto JSON válido, sem markdown e sem cercas de código." : ""}\n</instrucciones>\n\n<conversacion>\n${conversacion}\n</conversacion>`;
   enCurso++;
-  const proc = tomar(modelo);
-  const cancelar = () => terminar(proc);
+  let proc = tomar(modelo), cortado = false;
+  const cancelar = () => { cortado = true; terminar(proc); };
   senal?.addEventListener("abort", cancelar, { once: true });
   const reloj = setTimeout(cancelar, ESPERA_MAX);
+  const mensaje = JSON.stringify({ type: "user", message: { role: "user", content: texto } }) + "\n";
   try {
-    proc.p.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: texto } }) + "\n");
-    let r = await proc.resultado;
+    let r;
+    try {
+      proc.p.stdin.write(mensaje);
+      r = await proc.resultado;
+    } catch (e) {
+      // El proceso caliente pudo morir mientras esperaba (el 'exit' todavía no se había procesado al tomarlo):
+      // si murió sin decir nada, se descarta y el pedido se repite una vez con un proceso nuevo.
+      if (!proc.caliente || !e.murio || proc.salida || cortado || senal?.aborted) throw e;
+      proc = arrancar(modelo);
+      proc.p.stdin.write(mensaje);
+      r = await proc.resultado;
+    }
     if (json) { r = r.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""); }
     return r;
   } catch (e) {
