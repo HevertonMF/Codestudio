@@ -5644,7 +5644,13 @@ SOFTWARE.
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
         conectarMetroInicio(); cargarLineasMetro(); encajarInicio();
-        if (window.codestudioNativo) void pintarOficinaInicio();
+        if (window.codestudioNativo) {
+          void pintarOficinaInicio();
+          const agenda = textoFaseIde("section", "", "inicio-oficina");
+          agenda.id = "diaPlazosCrm";
+          $("#inicio").prepend(agenda);
+          refrescarDiaCrm();
+        }
       }
 
       async function pintarOficinaInicio() {
@@ -25537,10 +25543,6 @@ self.addEventListener("fetch", evento => {
         pintarEstadoCrm();
       }
 
-      function refrescarDiaCrm() {
-        // La agenda añade su sección aquí.
-      }
-
       function avisoCrm(error) {
         if (error.estado === 404) return t("Atualize o programa");
         if (error.message === "cancelado_crm" || error.estado === 423) return "";
@@ -26066,6 +26068,79 @@ self.addEventListener("fetch", evento => {
           lista.remove();
           throw error;
         }
+      }
+
+
+      let turnoDiaCrm = 0;
+
+      function fechaPlazoCrm(plazo) {
+        return plazo.fecha ?? plazo.vencimiento ?? "";
+      }
+
+      function pintarPlazoCrm(plazo, acciones) {
+        const fecha = fechaPlazoCrm(plazo);
+        const fila = textoFaseIde("div", "", "crm-fila");
+        const datos = textoFaseIde("div", "");
+        datos.append(textoFaseIde("strong", plazo.titulo ?? plazo.concepto ?? plazo.descripcion),
+          textoFaseIde("p", [fechaCrm(fecha), plazo.cliente_nombre].filter(Boolean).join(" / "),
+            fecha && fecha < fechaLocalAdmin() && !plazo.hecho ? "crm-vencido" : "muted"));
+        fila.append(datos);
+        if (acciones) fila.append(acciones);
+        return fila;
+      }
+
+      async function mostrarAgendaCrm(contenido, pedir, recargar) {
+        const { plazos } = await pedir("plazos", "listar");
+        const hoy = fechaLocalAdmin();
+        const limite = new Date();
+        limite.setDate(limite.getDate() + 14);
+        const final = [limite.getFullYear(), String(limite.getMonth() + 1).padStart(2, "0"),
+          String(limite.getDate()).padStart(2, "0")].join("-");
+        const pendientes = comoLista(plazos).filter(plazo => !plazo.hecho)
+          .sort((a, b) => fechaPlazoCrm(a).localeCompare(fechaPlazoCrm(b)));
+        contenido.replaceChildren(textoFaseIde("h2", t("Prazos")));
+        for (const [titulo, grupo] of [
+          [t("Vencidos"), pendientes.filter(plazo => fechaPlazoCrm(plazo) < hoy)],
+          [t("Próximos 14 dias"), pendientes.filter(plazo => fechaPlazoCrm(plazo) >= hoy && fechaPlazoCrm(plazo) <= final)],
+          [t("Depois dos próximos 14 dias"), pendientes.filter(plazo => fechaPlazoCrm(plazo) > final)]
+        ]) {
+          const lista = textoFaseIde("section", "");
+          lista.append(textoFaseIde("h3", titulo));
+          if (!grupo.length) lista.append(textoFaseIde("p", t("Nenhum prazo neste período."), "muted"));
+          for (const plazo of grupo) {
+            const boton = botonCrm(t("Marcar como feito"), () => accionCrm(contenido, async () => {
+              boton.disabled = true;
+              try { await pedir("plazos", "hecho", { id: plazo.id }); }
+              finally { boton.disabled = false; }
+              recargar();
+            }));
+            lista.append(pintarPlazoCrm(plazo, boton));
+          }
+          contenido.append(lista);
+        }
+      }
+
+      function refrescarDiaCrm() {
+        const agenda = $("#diaPlazosCrm");
+        if (!agenda) return;
+        const turno = ++turnoDiaCrm;
+        const vigente = () => turno === turnoDiaCrm && agenda.isConnected && !!$("#inicio.active");
+        agenda.replaceChildren(textoFaseIde("h2", t("Prazos da assessoria")));
+        const acceso = botonCrm(t("Abrir cofre"), () => cambiarVista("crm"));
+        if (cofreCrm !== "abierto") {
+          agenda.append(textoFaseIde("p", t("Abra o cofre para ver os prazos."), "muted"), acceso);
+          return;
+        }
+        if (!vigente()) return;
+        void accionCrm(agenda, async () => {
+          const { plazos } = await pedirCrm("plazos", "proximos", {}, undefined, vigente);
+          for (const plazo of comoLista(plazos)) agenda.append(pintarPlazoCrm(plazo));
+          if (!comoLista(plazos).length) agenda.append(textoFaseIde("p", t("Nenhum prazo neste período."), "muted"));
+          agenda.append(botonCrm(t("Ver todos os prazos"), () => {
+            vistaCrm = "plazos";
+            cambiarVista("crm");
+          }));
+        });
       }
 
 
