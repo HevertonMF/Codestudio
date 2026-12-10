@@ -711,6 +711,8 @@ export function consultarSqlite(raiz, c) {
   const archivo = dentro(raiz, c.ruta);
   // importar: el .sql del proyecto se lee aquí y va como texto al script (que lo ejecuta en el .db)
   if (c.accion === "importar") {
+    // cambia el .db: solo con confirmado:true (como en MySQL); si no, 428 «confirmar» y la pantalla pregunta (R4-4)
+    if (c.confirmado !== true) throw Object.assign(new Error("confirmar"), { status: 428, local: true });
     const origen = dentroReal(raiz, String(c.origen || ""), { debeExistir: true });
     if (!/\.sql$/i.test(origen) || fs.statSync(origen).size > 20_000_000) throw Object.assign(new Error("datos"), { status: 400 });
     c = { ...c, sql: fs.readFileSync(origen, "utf8") };
@@ -896,6 +898,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato", "no_confiable", "no_soportado", "bilhete", "sin_servidor", "demo_fallo", "demo_tiempo"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato", "no_confiable", "no_soportado", "bilhete", "sin_servidor", "demo_fallo", "demo_tiempo"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle, ...(e.status === 428 ? { local: e.local } : {}) });
   }
 }

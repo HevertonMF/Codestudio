@@ -114,6 +114,8 @@ export async function accionMigraciones(raiz, c, ejecutarSqlite) {
   const datos = leerMigraciones(raiz);
   if (paso === "estado") return c.motor === "mysql" ? migrarMysql(c, paso, datos) : migrarSqlite(raiz, c, paso, datos, ejecutarSqlite);
   if (c.motor === "mysql") { validarConexion(c); exigirConfirmacion(c); }   // cambia una base MySQL: la persona confirma host y base
+  // SQLite también (R4-4): aplicar/revertir/seed cambian el .db del proyecto, solo con confirmado:true (si no, 428 «confirmar»)
+  else if (c.confirmado !== true) throw error("confirmar", 428, { local: true });
   if (ocupado) throw error("ocupado", 409);   // aplicar/revertir/seed: uno a la vez
   ocupado = true;
   try {

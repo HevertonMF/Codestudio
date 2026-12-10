@@ -291,7 +291,9 @@ function enviarDap(id, mensaje) {
 // --binary-mode: el SQL llega de archivos y de la pantalla, así que se apagan los comandos del cliente (\! / system, source,
 // tee, pager…) que ejecutarían cosas en el PC; DELIMITER y charset siguen funcionando
 export function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
-  const args = ["--batch", "--binary-mode", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
+  // --skip-commands: el texto SQL nunca ejecuta comandos del cliente (\! / system ejecutan en la shell, tee escribe archivos,
+  // source lee archivos, pager lanza un programa); DELIMITER sigue funcionando (volcados con procedimientos)
+  const args = ["--skip-commands", "--batch", "--binary-mode", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root")];
   if (c.base) args.push("-D", String(c.base));
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || (c.base && !/^[\w$-]{1,64}$/.test(String(c.base))))
@@ -311,10 +313,48 @@ export function leerTsv(texto) {   // salida --batch: columnas separadas por tab
   const columnas = lineas[0].split("\t"), filas = lineas.slice(1).map(l => l.split("\t").map(des));
   return { columnas, filas };
 }
+// ---- consulta de solo lectura (R4-4): soloLectura:true -> la sesión y la transacción en READ ONLY y ROLLBACK al final ----
+// MySQL rechaza dentro (error 1792) INSERT/UPDATE/DELETE, DDL, TRUNCATE y hasta las tablas TEMPORARY; lo único que lo saltaría
+// es volver a READ WRITE (SET … TRANSACTION READ WRITE, transaction_read_only, START TRANSACTION READ WRITE), así que eso se
+// rechaza antes de mandar nada. Se mira el texto tal cual y también sin comentarios (READ/*x*/WRITE) ni cadenas '…', leído de
+// las dos maneras posibles (con y sin «\» como escape, según NO_BACKSLASH_ESCAPES): lo que el servidor ejecute aparece en
+// alguna de ellas. Lo que va entre comillas dobles o `…` se deja a la vista (con ANSI_QUOTES es un nombre).
+// DELIMITER tampoco: una consulta de lectura no lo necesita y cambiaría dónde acaba el ROLLBACK.
+function sqlSinCadenasNiComentarios(sql, barraEscapa) {
+  let salida = "", i = 0;
+  while (i < sql.length) {
+    const ch = sql[i], dos = sql.slice(i, i + 2);
+    if (ch === "'" || ch === '"' || ch === "`") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (barraEscapa && sql[j] === "\\" && ch !== "`") { j += 2; continue; }
+        if (sql[j] === ch) { if (sql[j + 1] === ch) { j += 2; continue; } break; }
+        j++;
+      }
+      salida += ch === "'" ? " ? " : " " + sql.slice(i + 1, j) + " ";
+      i = j + 1; continue;
+    }
+    if (dos === "/*") {   // /*!NNNNN …*/ y /*+ …*/ se ejecutan: queda lo de dentro; los demás comentarios, un espacio
+      const fin = sql.indexOf("*/", i + 2), dentro = sql.slice(i + 2, fin < 0 ? sql.length : fin);
+      salida += /^[!+]/.test(dentro) ? " " + dentro.replace(/^!\d*|^\+/, "") + " " : " ";
+      i = fin < 0 ? sql.length : fin + 2; continue;
+    }
+    if (ch === "#" || (dos === "--" && /\s/.test(sql[i + 2] ?? " "))) { const fin = sql.indexOf("\n", i); salida += " "; i = fin < 0 ? sql.length : fin; continue; }
+    salida += ch; i++;
+  }
+  return salida;
+}
+const ESCAPA_SOLO_LECTURA = /\bREAD\s+WRITE\b|\b(transaction_read_only|tx_read_only|delimiter)\b|\\d/i;
+export function sqlSoloLectura(sql) {
+  if ([sql, sqlSinCadenasNiComentarios(sql, true), sqlSinCadenasNiComentarios(sql, false)].some(t => ESCAPA_SOLO_LECTURA.test(t)))
+    throw error("datos", 400, "soloLectura");
+  const fin = /;\s*$/.test(sql) ? "" : "\n;";   // en otra línea: un «-- comentario» final no se come el ;
+  return `SET SESSION TRANSACTION READ ONLY;\nSTART TRANSACTION READ ONLY;\n${sql}${fin}\nROLLBACK;\n`;
+}
 async function consultaMysql(c) {
   const sql = String(c.sql || "").trim();
   if (!sql) throw error("datos", 400);
-  const inicio = Date.now(), salida = await ejecutarMysql(c, sql);
+  const inicio = Date.now(), salida = await ejecutarMysql(c, c.soloLectura === true ? sqlSoloLectura(sql) : sql);
   const { columnas, filas } = leerTsv(salida);
   return { columnas, filas: filas.slice(0, 1000), total: filas.length, truncado: filas.length > 1000, ms: Date.now() - inicio };
 }
