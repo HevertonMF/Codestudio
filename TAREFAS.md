@@ -10,7 +10,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## A fazer
 ### Design — Fase 1 (10/12/2026)
-- [ ] Design do Codestudio — GPT worker — web/index.html e traduções
+- [x] Design do Codestudio — GPT worker → (GPT worker) Tokens, Geist, Lucide, barra de atividades e status, lateral por projeto, busca global, notificações, foco, dicas e skeletons. Guia de estilo com 13 pares AA em cada tema. Brave validou navegação por teclado, busca, foco, notificações e carregamento do Git com ponte simulada, além da página web. Revisão pelo Claude e teste no Electron com ponte real pendentes.
 
 ### Revisão Muse 5 — 09/12/2026
 - [x] R5-3 — confirmação de elemento e validação da prévia — GPT worker → (GPT worker) Escolha explícita, seletor limitado a 200 caracteres e respostas da prévia validadas. Brave confirmou rejeição de seletor, retângulo e clique inválidos e renderização literal do texto.
