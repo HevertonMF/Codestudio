@@ -17,6 +17,7 @@ import os from "node:os";
 import { buscarSecretos } from "./secretos.mjs";   // claves o contraseñas en el diff (mismas reglas que al publicar)
 import { dentroReal } from "./puente_disco.mjs";
 import { rutaClaude, pedirClaude, MODELO_NORMAL, MODELO_RAPIDO } from "./claude_local.mjs";
+import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import { crearPunto } from "./copias_local.mjs";   // punto de restauración antes de cada pedido
 
 const IGNORAR = new Set([".git", "node_modules", "venv", ".venv", "env", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build", "target", ".gradle", ".idea", ".next", ".cache"]);
@@ -251,8 +252,10 @@ function deshacer(ej, rutas) {
 }
 
 // ---- revisar antes del commit y post de la semana ----
-const git = (raiz, args, max = 400_000) => new Promise(ok => execFile("git", ["-C", raiz, ...args], { timeout: 30_000, maxBuffer: 20_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
-  (e, out) => ok(e ? null : String(out).slice(0, max))));
+const git = async (raiz, args, max = 400_000) => {   // sin ejecutar nada del .git/config del proyecto (git_seguro.mjs)
+  const r = await ejecutarGit(raiz, args, { timeout: 30_000 });
+  return r.codigo !== 0 ? null : r.stdout.slice(0, max);
+};
 const SISTEMA_REVISAR = `Você revisa as mudanças de um estudante de DAM antes do commit, como um colega experiente. Recebe o diff (e arquivos novos).
 Responda SOMENTE com JSON: {"mensaje":"mensagem de commit","resumen":"1-2 frases do que mudou","problemas":[{"archivo":"...","linea":12,"gravedad":"alta|media|baja","texto":"..."}],"secretos":[{"archivo":"...","linea":3,"texto":"..."}]}
 - "mensaje": no estilo dos commits anteriores do projeto (exemplos em COMMITS RECENTES), uma linha clara, no mesmo idioma deles; sem prefixos inventados.

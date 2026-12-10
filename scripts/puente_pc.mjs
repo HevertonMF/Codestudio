@@ -21,6 +21,7 @@ import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo 
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
 import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas JUnit de una clase Java
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
+import { ejecutarGit, lanzarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de Python por proyecto
 import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
@@ -126,7 +127,7 @@ function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch
 
 // ---- Git ----
 async function git(ruta, args) {
-  const r = await ejecutarArchivo("git", args, { cwd: ruta });
+  const r = await ejecutarGit(ruta, args);
   if (r.codigo !== 0) throw Object.assign(new Error("git"), { status: 422, detalle: (r.stderr || r.stdout).trim().slice(0, 2000) });
   return r.stdout;
 }
@@ -143,21 +144,21 @@ export async function accionGit(ruta, c) {
     }
     case "diff": {
       const archivo = path.relative(ruta, dentro(ruta, c.archivo));
-      const antes = await ejecutarArchivo("git", ["show", `HEAD:${archivo.split(path.sep).join("/")}`], { cwd: ruta });
+      const antes = await ejecutarGit(ruta, ["show", `HEAD:${archivo.split(path.sep).join("/")}`]);
       let despues = "";
       try { const st = fs.statSync(path.join(ruta, archivo)); if (st.size < 2_000_000) despues = fs.readFileSync(path.join(ruta, archivo), "utf8"); } catch {}
       return { antes: antes.codigo === 0 ? antes.stdout : "", despues };
     }
     // Deshacer el último commit sin perder nada: vuelve a «cambios preparados» (reset --soft). Si ya se subió (push), no lo toca.
     case "deshacerCommit": {
-      const head = await ejecutarArchivo("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: ruta });
+      const head = await ejecutarGit(ruta, ["rev-parse", "--verify", "-q", "HEAD"]);
       if (head.codigo !== 0) return { codigo: 1, salida: "Ainda não há commits." };
-      const padre = await ejecutarArchivo("git", ["rev-parse", "--verify", "-q", "HEAD~1"], { cwd: ruta });
+      const padre = await ejecutarGit(ruta, ["rev-parse", "--verify", "-q", "HEAD~1"]);
       if (padre.codigo !== 0) return { codigo: 1, salida: "Este é o primeiro commit do projeto; não dá para desfazer assim." };
-      const remotos = await ejecutarArchivo("git", ["branch", "-r", "--contains", "HEAD"], { cwd: ruta });
+      const remotos = await ejecutarGit(ruta, ["branch", "-r", "--contains", "HEAD"]);
       if (remotos.stdout.trim()) return { codigo: 1, enviado: true, salida: "Esse commit já foi enviado (push). Desfazer agora mudaria o histórico de quem já baixou." };
-      const msg = (await ejecutarArchivo("git", ["log", "-1", "--pretty=%s"], { cwd: ruta })).stdout.trim();
-      const r = await ejecutarArchivo("git", ["reset", "--soft", "HEAD~1"], { cwd: ruta });
+      const msg = (await ejecutarGit(ruta, ["log", "-1", "--pretty=%s"])).stdout.trim();
+      const r = await ejecutarGit(ruta, ["reset", "--soft", "HEAD~1"]);
       return { codigo: r.codigo, mensaje: msg, salida: r.codigo === 0 ? `Commit desfeito: «${msg}». As mudanças continuam preparadas para um novo commit.` : (r.stdout + r.stderr).trim() };
     }
     case "commit": {
@@ -166,8 +167,8 @@ export async function accionGit(ruta, c) {
       await git(ruta, ["add", "-A", "--", ...archivos]);
       return { salida: await git(ruta, ["commit", "-m", mensaje, "--", ...archivos]) };
     }
-    case "push": { const r = await ejecutarArchivo("git", ["push"], { cwd: ruta }); return { salida: (r.stdout + r.stderr).trim() || "ok", codigo: r.codigo }; }
-    case "pull": { const r = await ejecutarArchivo("git", ["pull", "--ff-only"], { cwd: ruta }); return { salida: (r.stdout + r.stderr).trim(), codigo: r.codigo }; }
+    case "push": { const r = await ejecutarGit(ruta, ["push"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim() || "ok", codigo: r.codigo }; }
+    case "pull": { const r = await ejecutarGit(ruta, ["pull", "--ff-only"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim(), codigo: r.codigo }; }
     case "ramas": {
       const actual = (await git(ruta, ["branch", "--show-current"])).trim();
       return { actual, ramas: (await git(ruta, ["branch", "--format=%(refname:short)"])).split("\n").filter(Boolean) };
@@ -178,7 +179,7 @@ export async function accionGit(ruta, c) {
     }
     case "log": {   // historial: hash, padres, autor, fecha, mensaje y referencias (ramas/etiquetas)
       const n = Math.min(500, Math.max(1, Number(c.limite) || 100));
-      const r = await ejecutarArchivo("git", ["log", "--all", "--date-order", `-n${n}`, "--pretty=format:%H%x1f%P%x1f%an%x1f%aI%x1f%s%x1f%D%x1e"], { cwd: ruta });
+      const r = await ejecutarGit(ruta, ["log", "--all", "--date-order", `-n${n}`, "--pretty=format:%H%x1f%P%x1f%an%x1f%aI%x1f%s%x1f%D%x1e"]);
       if (r.codigo !== 0) return { commits: [] };   // repositorio sin commits
       return { commits: r.stdout.split("\x1e").map(l => l.trim()).filter(Boolean).map(l => { const [hash, padres, autor, fecha, mensaje, refs] = l.split("\x1f"); return { hash, padres: padres ? padres.split(" ") : [], autor, fecha, mensaje, refs: refs ? refs.split(", ") : [] }; }) };
     }
@@ -191,12 +192,12 @@ export async function accionGit(ruta, c) {
     case "diffCommit": {   // un archivo antes y después de un commit
       if (!/^[0-9a-f]{7,40}$/i.test(String(c.hash || ""))) throw Object.assign(new Error("datos"), { status: 400 });
       const archivo = path.relative(ruta, dentro(ruta, c.archivo)).split(path.sep).join("/");
-      const leer = async ref => { const r = await ejecutarArchivo("git", ["show", `${ref}:${archivo}`], { cwd: ruta }); return r.codigo === 0 ? r.stdout : ""; };
+      const leer = async ref => { const r = await ejecutarGit(ruta, ["show", `${ref}:${archivo}`]); return r.codigo === 0 ? r.stdout : ""; };
       return { antes: await leer(String(c.hash) + "^"), despues: await leer(String(c.hash)) };
     }
     case "blame": {   // quién cambió cada línea
       const archivo = path.relative(ruta, dentro(ruta, c.archivo));
-      const r = await ejecutarArchivo("git", ["blame", "--line-porcelain", "--", archivo], { cwd: ruta });
+      const r = await ejecutarGit(ruta, ["blame", "--line-porcelain", "--", archivo]);
       if (r.codigo !== 0) return { lineas: [] };   // archivo nuevo sin commits
       const lineas = [], info = {}; let actual = null;
       for (const l of r.stdout.split("\n")) {
@@ -227,8 +228,7 @@ const falloGit = (mensaje, status, detalle) => Object.assign(new Error(mensaje),
 
 // git con stdin opcional; devuelve { codigo, stdout, stderr } (nunca lanza)
 function correrGit(cwd, args, entrada) {
-  return new Promise(ok => {
-    const hijo = spawn("git", args, { cwd, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } });
+  return lanzarGit(cwd, args, { entorno: { LC_ALL: "C" } }).then(hijo => new Promise(ok => {
     let stdout = "", stderr = "", tam = 0;
     const reloj = setTimeout(() => hijo.kill("SIGKILL"), 60_000);
     hijo.stdout.on("data", d => { tam += d.length; if (tam > 30_000_000) hijo.kill("SIGKILL"); else stdout += d; });
@@ -237,7 +237,7 @@ function correrGit(cwd, args, entrada) {
     hijo.on("close", codigo => { clearTimeout(reloj); ok({ codigo: codigo ?? 1, stdout, stderr }); });
     hijo.stdin.on("error", () => {});
     hijo.stdin.end(entrada ?? "");
-  });
+  }), e => ({ codigo: 1, stdout: "", stderr: String(e.message) }));
 }
 async function gitOk(cwd, args, entrada) {
   const r = await correrGit(cwd, args, entrada);
@@ -479,7 +479,7 @@ async function peticionLocal(c) {
 async function resumenProyecto(id, p) {
   const r = { id, nombre: p.nombre, ruta: p.ruta, existe: fs.existsSync(p.ruta) };
   if (!r.existe) return r;
-  const g = (args) => ejecutarArchivo("git", ["-C", p.ruta, ...args], { timeout: 8000 });
+  const g = (args) => ejecutarGit(p.ruta, args, { timeout: 8000 });
   const rama = await g(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (rama.codigo === 0) {
     const estado = await g(["status", "--porcelain"]), ultimo = await g(["log", "-1", "--pretty=%s%x00%ct"]);
@@ -506,7 +506,7 @@ async function resumenProyecto(id, p) {
 // _todos (interno, se quita antes de responder): todos los archivos cambiados con su mtime, para la lista «ayer»
 const TIEMPO_PENDIENTE = 4000, MAX_ARCHIVOS_STAT = 3000;
 async function pendienteProyecto(raiz) {
-  const g = args => ejecutarArchivo("git", ["-C", raiz, ...args], { timeout: TIEMPO_PENDIENTE });
+  const g = args => ejecutarGit(raiz, args, { timeout: TIEMPO_PENDIENTE });
   const [estado, adelante] = await Promise.all([
     g(["-c", "core.quotepath=off", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]),
     g(["rev-list", "--count", "@{upstream}..HEAD"]),   // falla (código ≠ 0) si la rama no tiene upstream
@@ -539,7 +539,7 @@ function rangoAyer(ahora = new Date()) {
 async function semanaProyecto(id, p, desde) {
   const r = { id, nombre: p.nombre, commits: [], tareasHechas: [], notas: 0 };
   if (!fs.existsSync(p.ruta)) return r;
-  const log = await ejecutarArchivo("git", ["-C", p.ruta, "log", "--all", `--since=${new Date(desde).toISOString()}`, "-n", "200", "--pretty=format:%aI%x1f%s%x1e"], { timeout: 10_000 });
+  const log = await ejecutarGit(p.ruta, ["log", "--all", `--since=${new Date(desde).toISOString()}`, "-n", "200", "--pretty=format:%aI%x1f%s%x1e"], { timeout: 10_000 });
   if (log.codigo === 0) r.commits = log.stdout.split("\x1e").map(l => l.trim()).filter(Boolean).map(l => { const [fecha, mensaje] = l.split("\x1f"); return { fecha, mensaje }; })
     .filter(x => Date.parse(x.fecha) >= desde);   // --since mira la fecha del commit; aquí cuenta la del autor (rebase/cherry-pick)
   try {
@@ -722,7 +722,7 @@ export async function atenderPuente(req, res, cabeceras) {
 
     if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
     if (req.method === "GET" && ruta === "/pc/estado") {
-      const v = await ejecutarArchivo("git", ["--version"], { timeout: 5000 });
+      const v = await ejecutarGit(os.homedir(), ["--version"], { timeout: 5000 });
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
       return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { claude: claudeDisponible(), gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
     }

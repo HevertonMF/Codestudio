@@ -6,7 +6,7 @@
 //  - GET  /pc/copias/cambios?proyecto=&id= -> { cambios: [{ ruta, tipo: "nuevo"|"cambiado"|"borrado" }] } (lo de ahora frente al punto)
 //  - GET  /pc/copias/diff?proyecto=&id=&ruta= -> { antes, ahora } (texto, o { binario } / { grande })
 //  - POST /pc/copias/restaurar {proyecto, id, rutas?} -> { restaurados, mantenidos } (antes guarda un punto «Antes de restaurar»)
-import { execFile } from "node:child_process";
+import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,11 +22,11 @@ const BASES_DE_DATOS = /\.(db|sqlite|sqlite3)$/i;
 
 const gitDir = id => path.join(BASE, String(id).replace(/[^\w-]/g, "") + ".git");
 function git(id, raiz, args, { max = 20_000_000, binario = false } = {}) {
-  return new Promise((ok, mal) => execFile("git", args, {
-    timeout: 120_000, maxBuffer: max, encoding: binario ? "buffer" : "utf8",
-    env: { ...process.env, GIT_DIR: gitDir(id), GIT_WORK_TREE: raiz, GIT_TERMINAL_PROMPT: "0",
+  // el repositorio es nuestro, pero la carpeta de trabajo es del proyecto: las mismas protecciones que el resto (git_seguro.mjs)
+  return ejecutarGit(raiz, args, { timeout: 120_000, maxBuffer: max, encoding: binario ? "buffer" : "utf8",
+    entorno: { GIT_DIR: gitDir(id), GIT_WORK_TREE: raiz,
       GIT_AUTHOR_NAME: "Codestudio", GIT_AUTHOR_EMAIL: "copias@codestudio.local", GIT_COMMITTER_NAME: "Codestudio", GIT_COMMITTER_EMAIL: "copias@codestudio.local" },
-  }, (e, out, err) => (e ? mal(Object.assign(new Error("copias"), { status: 500, detalle: String(err || e.message).slice(-300) })) : ok(out))));
+  }).then(r => { if (r.error) throw Object.assign(new Error("copias"), { status: 500, detalle: String(r.stderr || r.error.message).slice(-300) }); return r.stdout; });
 }
 
 // una sola operación por carpeta a la vez

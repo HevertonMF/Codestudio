@@ -22,6 +22,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
+import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import { buscarSecretosEnTexto } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
 import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_pruebas.mjs";
 
@@ -153,7 +154,7 @@ async function publicar(id, raiz, c) {
     }
   }
   const { url, salida } = await desplegar(copia, nombre);
-  const commit = (await ejecutar("git", ["rev-parse", "--short", "HEAD"], raiz, 10_000)).salida.trim().split("\n")[0];
+  const commit = (await ejecutarGit(raiz, ["rev-parse", "--short", "HEAD"], { timeout: 10_000 })).stdout.trim().split("\n")[0];
   const registro = { fecha: Date.now(), url, nombre, archivos, commit: /^[0-9a-f]{4,}$/.test(commit) ? commit : "", copia };
   const historial = leerHistorial(raiz); historial.push(registro); guardarHistorial(raiz, historial);
   return { url, registro, salida: (salidaBuild ? salidaBuild.slice(-1500) + "\n" : "") + salida };
