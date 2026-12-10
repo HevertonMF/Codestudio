@@ -27154,6 +27154,7 @@ self.addEventListener("fetch", evento => {
           const fila = textoFaseIde("div", "", "crm-proceso");
           fila.append(textoFaseIde("span", fechaHoraCrm(evento.fecha), "muted"),
             textoFaseIde("strong", evento.texto ? t("Nota de atendimento") : evento.resumen));
+          if (evento.detalle) fila.append(textoFaseIde("p", evento.detalle, "muted"));
           if (evento.texto) fila.append(textoFaseIde("p", evento.texto, "crm-nota"));
           panel.append(fila);
         }
