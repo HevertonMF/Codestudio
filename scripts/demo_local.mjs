@@ -486,13 +486,16 @@ function servirProxy(d, req, res, negar) {
   const cab = { ...req.headers };
   for (const n of SALTO) delete cab[n];
   cab["accept-encoding"] = "identity";
-  const sinNuestras = String(cab.cookie || "").split(/;\s*/).filter(c => c && !c.startsWith(`${nombreCookie(d)}=`) && !c.startsWith(`${nombreCookie(d)}_p=`));
+  // ninguna cookie de acceso llega al Flask, tampoco las de otras demos (las cookies no se separan por puerto)
+  const sinNuestras = String(cab.cookie || "").split(/;\s*/).filter(c => c && !c.trim().startsWith(`${PARAMETRO}_`));
   if (sinNuestras.length) cab.cookie = sinNuestras.join("; "); else delete cab.cookie;
   const sub = http.request({ host: "127.0.0.1", port: d.puertoInterno, method: req.method, path: req.url, headers: cab }, r => {
     const h = { ...r.headers };
     for (const n of SALTO) delete h[n];
     // el iframe vive en otra origen: sin X-Frame-Options/frame-ancestors; y sin CSP, que podría bloquear el ayudante
     delete h["x-frame-options"]; delete h["content-security-policy"]; delete h["content-security-policy-report-only"];
+    // con «no-referrer» el navegador manda «Origin: null» en los POST y la comprobación de origen los rechazaría
+    if (/(^|,)\s*no-referrer\s*$/i.test(String(h["referrer-policy"] || ""))) h["referrer-policy"] = "same-origin";
     if (typeof h.location === "string") h.location = h.location.replace(new RegExp(`^https?://(127\\.0\\.0\\.1|localhost):${d.puertoInterno}(?=/|$)`), "");
     const esHtml = /^\s*text\/html/i.test(String(h["content-type"] || "")) && req.method !== "HEAD" && ![204, 304].includes(r.statusCode);
     if (!esHtml) { res.writeHead(r.statusCode, h); return r.pipe(res); }
@@ -552,6 +555,8 @@ function servidorDemo(d) {
     let url; try { url = new URL(req.url, `http://127.0.0.1:${d.puerto}`); } catch { return negar(400, "ruta"); }
     const permiso = acceso(d, req, url);
     if (!permiso) return negar(403, "demo");
+    // pedidos que cambian algo: solo desde la propia página de la demo (otra demo en otro puerto lleva las mismas cookies)
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin !== `http://127.0.0.1:${d.puerto}`) return negar(403, "origen");
     if (permiso === "parametro") {   // cookies y la misma ruta sin el secreto (no queda en el historial ni en el Referer)
       url.searchParams.delete(PARAMETRO);
       const comun = `${d.secreto}; Path=/; HttpOnly; Max-Age=${Math.ceil(DURACION_DEMO / 1000) + 600}`;
@@ -626,6 +631,8 @@ async function iniciarDemo(id, raiz, confiable, origenPadre) {
   }
   d.url += `?${PARAMETRO}=${d.secreto}`;   // la primera visita cambia el secreto por la cookie
   demos.set(idDemo, d);
+  // una sola demo a la vez: las cookies no se separan por puerto y la página de una podría hablar con otra
+  for (const otra of [...demos.keys()]) if (otra !== idDemo) pararDemo(otra);
   d.reloj = setTimeout(() => pararDemo(idDemo), DURACION_DEMO); d.reloj.unref?.();
   try { d.servidor = await servidorDemo(d); } catch (e) { pararDemo(idDemo); throw e; }
   if (!d.hijo) return { url: d.url, id: idDemo, tipo };

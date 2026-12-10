@@ -191,7 +191,7 @@ export async function accionGit(ruta, c) {
       return { salida: await git(ruta, ["commit", "-m", mensaje, "--", ...archivos]) };
     }
     case "push": { const r = await ejecutarGit(ruta, ["push"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim() || "ok", codigo: r.codigo }; }
-    case "pull": { const r = await ejecutarGit(ruta, ["pull", "--ff-only"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim(), codigo: r.codigo }; }
+    case "pull": { const r = await ejecutarGit(ruta, ["pull", "--ff-only", "--no-rebase"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim(), codigo: r.codigo }; }
     case "ramas": {
       const actual = (await git(ruta, ["branch", "--show-current"])).trim();
       return { actual, ramas: (await git(ruta, ["branch", "--format=%(refname:short)"])).split("\n").filter(Boolean) };
