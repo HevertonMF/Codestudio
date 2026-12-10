@@ -85,3 +85,11 @@ test("un pedido normal sigue funcionando: completar con Claude y las otras rutas
   assert.equal(Buffer.from(vistos[1].cab["x-codestudio-respuesta-local"], "base64").toString(), "respuesta del claude falso");
   assert.ok(claude.pedidos.length >= 2);
 });
+
+test("Publicaciones deja la generación de la cuenta del dueño en Groq", async () => {
+  const antes = claude.pedidos.length;
+  const respuesta = await ia.atenderIaLocal(pedido("/api/admin/linkedin", "{}"),
+    () => assert.fail("La petición debe seguir directamente al Worker"), ORIGEN);
+  assert.equal(respuesta, null);
+  assert.equal(claude.pedidos.length, antes);
+});

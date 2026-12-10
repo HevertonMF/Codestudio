@@ -5451,6 +5451,7 @@ json.dumps(_resultado)
       }
       // Página de inicio de sesión: aparece antes de la app para quien no ha iniciado sesión (y no eligió continuar sin cuenta)
       function mostrarEntrada() {
+        if (window.codestudioNativo) return ocultarEntrada();
         setTimeout(() => { const d = $("#codiFlotante"); if (d) d.hidden = false; }, 0);   // en la entrada, el Code responde dudas sobre el sitio
         const elemento = $("#entrada"); elemento.hidden = false; document.body.style.overflow = "hidden";
         elemento.innerHTML = `<div class="entrada-caixa">
@@ -24868,9 +24869,13 @@ self.addEventListener("fetch", evento => {
       }
 
       async function consultarAdmin() {
+        if (window.codestudioNativo) {
+          $("#navAdmin").hidden = false;
+          return;
+        }
         try { const d = await api("/api/admin"); adm.estado = !!d.admin; adm.configurado = d.configurado !== false; }
         catch (_) { adm.estado = false; }
-        $("#navAdmin").hidden = !window.codestudioNativo && !adm.estado && location.hash !== "#admin";   // en el programa de Linux la pestaña Admin siempre se ve
+        $("#navAdmin").hidden = !adm.estado && location.hash !== "#admin";
         return adm.estado;
       }
       function borradorAdmin(id) { try { return localStorage.getItem("adminPost:" + id) || ""; } catch (_) { return ""; } }
@@ -24915,11 +24920,13 @@ self.addEventListener("fetch", evento => {
       async function mostrarAdmin() {
         const caja = $("#admin");
         if (aplazarRedibujoAdmin(caja)) return;
-        if (adm.estado === null) { caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando…")}</p>`; await consultarAdmin(); }
-        if (aplazarRedibujoAdmin(caja)) return;
-        if (!adm.estado) {
-          if (!$("#admEntrarForm")) { caja.innerHTML = htmlEntrarAdmin(); conectarEntrarAdmin(); }
-          return;
+        if (!window.codestudioNativo) {
+          if (adm.estado === null) { caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando…")}</p>`; await consultarAdmin(); }
+          if (aplazarRedibujoAdmin(caja)) return;
+          if (!adm.estado) {
+            if (!$("#admEntrarForm")) { caja.innerHTML = htmlEntrarAdmin(); conectarEntrarAdmin(); }
+            return;
+          }
         }
         if (cuenta && !adm.proyectos) {
           if (!caja.querySelector(".adm")) caja.innerHTML = `<p class="muted adm-cargando">${t("Carregando seus projetos…")}</p>`;
@@ -24970,7 +24977,7 @@ self.addEventListener("fetch", evento => {
 
       function htmlEntrarAdmin() {
         return `<div class="adm-entrar">
-          <h1>${t(window.codestudioNativo ? "Publicações" : "Administração")}</h1>
+          <h1>${t("Administração")}</h1>
           <p class="muted">${t("Área só do dono do site. A senha é conferida no servidor e nunca fica salva em texto.")}</p>
           ${adm.configurado ? "" : `<p class="adm-alerta">${t("O admin ainda não foi configurado. Rode no terminal: python3 scripts/clave_admin.py")}</p>`}
           <form id="admEntrarForm" novalidate>
@@ -25523,17 +25530,35 @@ self.addEventListener("fetch", evento => {
         if (textoAdmin().trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarTextoAdmin);
         else generarTextoAdmin();
       }
+      async function solicitarTextoAdmin(datos) {
+        if (!window.codestudioNativo || (cuenta && cuentaAdmin)) {
+          try {
+            const { texto } = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify(datos) });
+            return texto;
+          } catch (error) {
+            if (!window.codestudioNativo || error.status !== 401) throw error;
+          }
+        }
+        await accesoNativoIde;
+        if (!tokenPuenteIde()) throw Object.assign(new Error("sin_ia_pc"), { error: "sin_ia_pc" });
+        try {
+          const { texto } = await solicitarPuenteIde("/ia", { datos: { ...datos, accion: "publicacion" }, espera: 410000 });
+          return texto;
+        } catch (error) {
+          if (["sin_ia_pc", "ia_no_disponible", "conexion"].includes(error.message)) error.error = "sin_ia_pc";
+          throw error;
+        }
+      }
       async function pedirTextoAdmin(id, red = "linkedin") {   // devuelve el texto escrito por la IA a partir del código del proyecto
         if (pcAdmin(id)) {
           const x = itemAdmin(id);
           const { titulo, descripcion, tecnologias, entrada } = await resumenProyectoAdmin(x);
           const resumen = [descripcion, tecnologias?.length ? "Tecnologías: " + tecnologias : "",
             entrada ? "Entrada: " + entrada : "", adm.modelo?.texto].filter(Boolean).join("\n").slice(0, 1500);
-          const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({
+          return solicitarTextoAdmin({
             red, titulo, descripcion, tecnologias, entrada, resumen, idioma: adm.idioma, enlace: adm.enlace,
             archivos: [{ ruta: entrada || "proyecto", contenido: resumen || titulo }]
-          }) });
-          return d.texto;
+          });
         }
         const e = await proyectoAdmin(id);
         // la IA solo lee una muestra (unos 9.000 caracteres): primero el README y el archivo principal, después el código; nada de dependencias ni datos
@@ -25549,9 +25574,8 @@ self.addEventListener("fetch", evento => {
         }
         if (!archivos.length) throw Object.assign(new Error("invalido"), { error: "invalido" });
         const p = e.presentacion || {};
-        const d = await api("/api/admin/linkedin", { method: "POST", body: JSON.stringify({ red, titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
-          resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos }) });
-        return d.texto;
+        return solicitarTextoAdmin({ red, titulo: e.titulo, idioma: adm.idioma, enlace: adm.enlace,
+          resumen: [p.introduccion, p.para_que_sirve].filter(Boolean).join(" ").slice(0, 1500), archivos });
       }
       async function generarTextoAdmin() {
         adm.generando = true; await mostrarAdmin();
@@ -25559,7 +25583,8 @@ self.addEventListener("fetch", evento => {
         const sel = adm.sel;
         try { guardarBorradorAdmin(sel, await pedirTextoAdmin(sel)); }
         catch (e) {
-          if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
+          if (e.error === "sin_ia_pc") error = t("Sem IA no PC: entre na sua conta ou abra o Claude/Ollama");
+          else if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); }
           else error = pcAdmin(sel) && e.estado ? mensajePublicacionPcAdmin(e) : e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : e.error === "grande" ? t("O projeto é grande demais para a IA ler de uma vez. Tente de novo; se continuar, me avise.") : errorApi(e);
         }
         adm.generando = false; await mostrarAdmin();
@@ -25640,7 +25665,7 @@ self.addEventListener("fetch", evento => {
         let error = "";
         const sel = adm.sel;
         try { guardarBorradorIgAdmin(sel, await pedirTextoAdmin(sel, "instagram")); }
-        catch (e) { if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); } else error = pcAdmin(sel) && e.estado ? mensajePublicacionPcAdmin(e) : e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e); }
+        catch (e) { if (e.error === "sin_ia_pc") error = t("Sem IA no PC: entre na sua conta ou abra o Claude/Ollama"); else if (e.error === "admin") { adm.estado = false; error = t("Sua sessão de admin expirou. Entre de novo."); } else error = pcAdmin(sel) && e.estado ? mensajePublicacionPcAdmin(e) : e.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : errorApi(e); }
         adm.generandoIg = false; await mostrarAdmin();
         const estado = adm.sel === sel && $("#admIgTextoEstado"); if (estado) estado.textContent = error || t("Pronto. Leia e ajuste o que quiser antes de publicar.");
       }
@@ -26810,8 +26835,9 @@ self.addEventListener("fetch", evento => {
         else if (video.cortado) avisos.push(t("A gravação foi interrompida antes do fim; o vídeo ficou mais curto."));
         if (adm.avisoPulido) { avisos.push(adm.avisoPulido); adm.avisoPulido = ""; }
         if (adm.avisoDemo) { avisos.push(adm.avisoDemo); adm.avisoDemo = ""; }
-        if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
-        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : pc && resultadoTexto.estado ? mensajePublicacionPcAdmin(resultadoTexto) : errorApi(resultadoTexto));
+        if (resultadoIg?.error === "sin_ia_pc" && resultadoTexto?.error !== "sin_ia_pc") avisos.push(t("Sem IA no PC: entre na sua conta ou abra o Claude/Ollama"));
+        else if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
+        if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "sin_ia_pc" ? t("Sem IA no PC: entre na sua conta ou abra o Claude/Ollama") : resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : pc && resultadoTexto.estado ? mensajePublicacionPcAdmin(resultadoTexto) : errorApi(resultadoTexto));
         avisos.forEach(avisarEscritorio);
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
