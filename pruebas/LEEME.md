@@ -1,0 +1,93 @@
+# Pruebas automáticas de Codestudio
+
+Suite en `node:test` + `node:assert`, sin dependencias nuevas,
+más un archivo de `unittest` de Python para el puente SQLite.
+
+## Cómo correr
+
+```sh
+node pruebas/correr.mjs
+```
+
+o, por partes:
+
+```sh
+node --test
+node --test "pruebas/*.test.mjs"
+node --test pruebas/git_seguro.test.mjs
+python3 pruebas/sqlite_puente.test.py
+```
+
+> `node --test pruebas/` no funciona en Node v24.22.1 ni en Node
+> v22.23.5: el runner trata el directorio como si fuera un archivo
+> y falla con `Cannot find module '.../pruebas'`. Por eso se usa
+> `node --test` (descubre los `*.test.mjs` desde la raíz) o el glob
+> entre comillas. `pruebas/correr.mjs` corre Node y Python y
+> resume: sale 0 si todo pasa, 1 si algo falla.
+> `correr.mjs` pasa `--test-reporter=spec` explícito y acepta
+> también el formato TAP (`# tests N`): sin él, Node 22 con la
+> salida por pipe usa TAP por defecto y el resumen salía `?/?`
+> aunque todo pasara.
+
+## Reglas
+
+- Solo archivos `*.test.mjs` se ejecutan; `ayuda.mjs` y
+  `d1_falso.mjs` son utilidades compartidas, no pruebas.
+- Las pruebas nunca tocan el HOME real: crean un HOME y un
+  `XDG_CONFIG_HOME` temporales por prueba y los borran al terminar.
+- Nunca abren red fuera de `127.0.0.1` y nunca llaman a
+  zenity/Electron.
+- Ninguna prueba cambia archivos del producto: si una prueba revela
+  un bug real, se marca con `{ todo: "bug: ..." }` y se avisa al
+  coordinador, sin corregir el producto aquí.
+
+## Archivos
+
+- `correr.mjs` — corre todo (Node + Python) e imprime el resumen.
+  `--node` o `--python` corren solo una parte.
+- `git_seguro.test.mjs` — protecciones de git (fsmonitor, hooks,
+  diff externo, filtros, textconv, credential.helper, sshCommand,
+  submódulos, protocolo `ext::`).
+- `secretos.test.mjs` — patrones de claves, varredura en ventanas
+  solapadas, borda de 1 MB y lista de archivos sensibles.
+- `d1_falso.mjs` — D1 falso en memoria para `worker.js` (tablas
+  usuarios, sesiones, progreso, ejercicios) y ayuda para pedir al
+  Worker. Lanza si llega una consulta no soportada.
+- `worker.test.mjs` — cuentas, sesiones, progreso y ejercicios del
+  Worker; las rutas de IA solo por su camino de error sin clave.
+- `puente_pc.test.mjs` — Host estrito, token, bilhete SSE (30 s,
+  uso único, ligado ao canal) y allowlist de portas do `/pc/http`.
+- `demo_local.test.mjs` — resumen del proyecto, publicación
+  (guion) y servidor de demo web: secreto + cookies, Host estrito,
+  archivos sensibles 404, una demo por vez, métodos que cambian
+  estado exigen la Origin de la demo. Nunca ejecuta código Flask
+  o Node del proyecto (esos caminos solo se prueban por su rechazo).
+- `video_local.test.mjs` — escapes y nombres de vídeo, infoVideo
+  con vídeo real de ffmpeg, preparación de la exportación (solo
+  validación) y grabación en trozos.
+- `migraciones.test.mjs` — leerMigraciones y accionMigraciones
+  con un doble de ejecutarSqlite; el SQLite real se prueba en
+  `sqlite_puente.test.py`.
+- `venv_python.test.mjs` — estado sin ejecutar el python del
+  proyecto, crear (nunca borra un `.venv` que no sea un venv) e
+  instalar. Crear un venv real tarda unos segundos.
+- `formatear.test.mjs` — formatear el texto recibido por stdin.
+  Sin black ni google-java-format instalados se prueba el 404;
+  con ellos, el formateado de verdad (adaptativo).
+- `sqlite_puente.test.py` — puente SQLite por subproceso:
+  esquema, filas, consulta solo lectura, exportar/importar,
+  migraciones (BEGIN/COMMIT, SAVEPOINT, `;` en textos) y CRUD.
+- `ayuda_crm.mjs` — ayuda del CRM: HOME falso, cofre y asesoría
+  ficticios, `pedir`/`ok` contra `atenderCrm` y `reiniciarCrm()`
+  (cofre nuevo por prueba, para que ninguna contamine a otra).
+- `crm_facturas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-1 (anular fatura paga deixa o cobrado) e R6-3 (fatura de
+  total negativo emite e paga).
+- `crm_ia.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-2 (a data de nascimento vaza no prompt da IA, com Ollama
+  falso em 127.0.0.1) e R6-4 (palavra de 2 letras do nome vaza só).
+- `crm_rgpd.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-8 (a exportação RGPD não inclui o conteúdo dos documentos).
+- `crm_telas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-5, R6-6 e R6-7 (telas que ignoram dados que a ponte já
+  devolve); sem DOM na suite, checam o código em `web/index.html`.
