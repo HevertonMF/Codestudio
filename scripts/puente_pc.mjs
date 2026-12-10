@@ -28,6 +28,7 @@ import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del
 import { formatear } from "./formatear.mjs";   // «Formatar documento» de Python (black) y Java (google-java-format)
 import { atenderVideo } from "./video_local.mjs";   // grabar y editar vídeo (ffmpeg): /pc/video/*
 import { atenderDemo, puertosDemo } from "./demo_local.mjs";   // resumen del proyecto y servidor de demostración: /pc/proyecto/*, /pc/demo/*
+import { atenderCrm } from "./crm_local.mjs";   // CRM de la asesoría (cofre cifrado, solo en este PC): /pc/crm/*
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -777,6 +778,8 @@ export async function atenderPuente(req, res, cabeceras) {
       if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
     }
 
+    // el CRM lee su propio cuerpo (documentos de hasta 25 MB) y responde siempre él mismo
+    if (await atenderCrm({ req, ruta, responder, elegirCarpeta: elegirCarpetaEnPc })) return;
     if (req.method === "GET" && ruta === "/pc/estado") {
       const v = await ejecutarGit(os.homedir(), ["--version"], { timeout: 5000 });
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
