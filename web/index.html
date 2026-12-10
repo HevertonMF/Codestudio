@@ -2501,6 +2501,19 @@
       border:1px dashed var(--control-line); border-radius:var(--radio-control);
     }
     #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-cifras { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); gap:var(--espacio-3); }
+    #crm .crm-cifras strong, #crm .crm-serie-informe > :last-child { font-variant-numeric:tabular-nums; }
+    #crm .crm-mes-informe { border-bottom:1px solid var(--line); padding-block:var(--espacio-2); }
+    #crm .crm-serie-informe {
+      display:grid; grid-template-columns:5.5rem minmax(0,1fr) minmax(6rem,auto);
+      align-items:center; gap:var(--espacio-2); margin-block:var(--espacio-1);
+    }
+    #crm .crm-serie-informe > :last-child { text-align:end; }
+    #crm .crm-pista { display:block; min-height:.5rem; background:var(--line); }
+    #crm .crm-pista > span { display:block; height:.5rem; }
+    #crm .crm-facturado { background:var(--primary); }
+    #crm .crm-cobrado { background:var(--muted); }
+    #crm .crm-pista [data-negativo] { background:repeating-linear-gradient(45deg,var(--red) 0 3px,transparent 3px 6px); }
     #crm .crm-linea-factura {
       display:grid; grid-template-columns:minmax(0, 3fr) repeat(2, minmax(0, 1fr)) auto;
       align-items:end; gap:var(--espacio-2);
@@ -25762,7 +25775,7 @@ self.addEventListener("fetch", evento => {
         const menu = textoFaseIde("nav", "", "crm-barra");
         menu.setAttribute("aria-label", t("Navegação do CRM"));
         for (const [vista, rotulo] of [["clientes", t("Clientes")], ["procesos", t("Processos")],
-          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["modelos", t("Modelos")], ["facturas", t("Faturas")], ["ajustes", t("Configurações do CRM")]]) {
+          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["modelos", t("Modelos")], ["facturas", t("Faturas")], ["informes", t("Relatórios")], ["ajustes", t("Configurações do CRM")]]) {
           const boton = botonCrm(rotulo, () => abrirVistaCrm(vista));
           if (vistaCrm === vista || vista === "clientes" && vistaCrm === "cliente") boton.setAttribute("aria-current", "true");
           menu.append(boton);
@@ -25773,6 +25786,7 @@ self.addEventListener("fetch", evento => {
           case "cliente": void cargarCrm(contenido, mostrarFichaCrm); break;
           case "procesos": void cargarCrm(contenido, mostrarTableroCrm); break;
           case "plazos": void cargarCrm(contenido, mostrarAgendaCrm); break;
+          case "informes": void cargarCrm(contenido, mostrarInformesCrm); break;
           case "facturas": void cargarCrm(contenido, mostrarFacturasCrm); break;
           case "modelos": void cargarCrm(contenido, mostrarModelosCrm); break;
           case "asesoria": void cargarCrm(contenido, mostrarAsesoriaCrm); break;
@@ -26247,6 +26261,129 @@ self.addEventListener("fetch", evento => {
         panel.replaceChildren(textoFaseIde("h3", factura.codigo), textoFaseIde("p",
           [estado, fechaCrm(factura.fecha), nombreClienteCrm(factura.datosCliente)].filter(Boolean).join(" / "), "muted"),
           envoltura, importes, acciones, editor);
+      }
+
+
+      function datosInformeCrm(contenido, datos) {
+        for (const [rotulo, valor] of datos) {
+          contenido.append(nodoDisenoIde("div", "crm-fila",
+            textoFaseIde("span", rotulo), textoFaseIde("strong", valor)));
+        }
+        return contenido;
+      }
+
+      function graficoInformeCrm(meses) {
+        const seccion = textoFaseIde("section", "", "crm-contenido crm-grafico");
+        seccion.append(textoFaseIde("h3", t("Faturado e recebido por mês")));
+        if (!meses.length) {
+          seccion.append(textoFaseIde("p", t("Sem movimento no período."), "muted"));
+          return seccion;
+        }
+        const escala = meses.reduce((maximo, mes) => Math.max(maximo, Math.abs(mes.facturado), Math.abs(mes.cobrado)), 1);
+        for (const { mes, facturado, cobrado } of meses) {
+          const grupo = textoFaseIde("div", "", "crm-mes-informe");
+          const fecha = /^\d{4}-\d{2}$/.test(mes) ? new Date(mes + "-15T12:00:00") : null;
+          grupo.append(textoFaseIde("strong", fecha ? fecha.toLocaleDateString(
+            idiomaActual === "es" ? "es-ES" : "pt-BR", { month: "short", year: "numeric" }) : mes));
+          for (const [rotulo, valor, clase] of [
+            [t("Faturado"), facturado, "crm-facturado"], [t("Recebido"), cobrado, "crm-cobrado"]
+          ]) {
+            const pista = textoFaseIde("span", "", "crm-pista");
+            pista.setAttribute("aria-hidden", "true");
+            const barra = textoFaseIde("span", "", clase);
+            barra.style.width = (100 * Math.abs(valor) / escala) + "%";
+            if (valor < 0) barra.dataset.negativo = "";
+            pista.append(barra);
+            grupo.append(nodoDisenoIde("div", "crm-serie-informe",
+              textoFaseIde("span", rotulo), pista, textoFaseIde("span", eurosCrm(valor))));
+          }
+          seccion.append(grupo);
+        }
+        return seccion;
+      }
+
+      async function mostrarInformesCrm(contenido, pedir) {
+        const hoy = fechaLocalAdmin();
+        const anio = Number(hoy.slice(0, 4));
+        const periodo = { desde: anio + "-01-01", hasta: hoy };
+        const resultado = textoFaseIde("div", "", "crm-contenido");
+        const fiscal = textoFaseIde("div", "", "crm-contenido");
+        const estadoCsv = textoFaseIde("p", "", "muted");
+        estadoCsv.setAttribute("role", "status");
+        const fechas = crearFormularioCrm([
+          ["desde", t("De"), "date", true], ["hasta", t("Até"), "date", true]
+        ], periodo, t("Aplicar período"), cargar);
+        const trimestre = crearFormularioCrm([
+          ["anio", t("Ano"), "number", true],
+          ["trimestre", t("Trimestre"), "text", true, [1, 2, 3, 4].map(numero => [numero, String(numero)])]
+        ], { anio, trimestre: Math.ceil(Number(hoy.slice(5, 7)) / 3) }, t("Consultar trimestre"), cargarTrimestre);
+        trimestre.elements.anio.min = 1;
+        trimestre.elements.anio.max = 9999;
+        const exportar = crearFormularioCrm([["tipo", t("Dados para exportar"), "text", true, [
+          ["facturas", t("Faturas")], ["pagos", t("Pagamentos")], ["procesos", t("Processos")]
+        ]]], { tipo: "facturas" }, t("Exportar CSV"), async ({ tipo }) => {
+          estadoCsv.textContent = "";
+          const { archivo, cancelado } = await pedir("informes", "exportarCsv", { tipo, ...periodo }, 120000);
+          if (!cancelado) estadoCsv.textContent = t("CSV salvo: {arquivo}", { arquivo: archivo });
+        });
+        contenido.replaceChildren(textoFaseIde("h2", t("Relatórios")), fechas, resultado,
+          textoFaseIde("h3", t("Trimestre · modelos 303 e 130")),
+          textoFaseIde("p", t("Apenas informativo. Confira com sua gestoria."), "muted"), trimestre, fiscal, exportar, estadoCsv);
+
+        async function cargar({ desde, hasta }) {
+          if (desde > hasta) falloCrm(t("A data inicial deve ser anterior ou igual à final."));
+          const datos = await pedir("informes", "resumen", { desde, hasta });
+          Object.assign(periodo, { desde, hasta });
+          estadoCsv.textContent = "";
+          exportar.querySelector('[type="submit"]').disabled = false;
+          const cifras = datosInformeCrm(textoFaseIde("section", "", "crm-cifras"), [
+            [t("Faturado"), eurosCrm(datos.facturado.total)], [t("Recebido"), eurosCrm(datos.cobrado)],
+            [t("Pendente"), eurosCrm(datos.pendiente)], [t("Faturas vencidas"), datos.vencidas],
+            [t("Prazos vencidos"), datos.plazosVencidos], [t("Novos clientes"), datos.clientesNuevos]
+          ]);
+          const desglose = datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+            [t("Base"), eurosCrm(datos.facturado.base)], ["IVA", eurosCrm(datos.facturado.iva)],
+            ["IRPF", eurosCrm(datos.facturado.irpf)]
+          ]);
+          const procesos = textoFaseIde("div", "", "crm-cifras");
+          for (const [titulo, grupos] of [[t("Processos por tipo"), datos.procesos.porTipo],
+            [t("Processos por estado"), datos.procesos.porEstado]]) {
+            const bloque = textoFaseIde("section", "");
+            bloque.append(textoFaseIde("h3", titulo));
+            const nombres = new Map(estadosCrm(Object.keys(datos.procesos.porEstado)));
+            const entradas = Object.entries(grupos).map(([clave, cantidad]) =>
+              [grupos === datos.procesos.porEstado ? nombres.get(clave) : t(clave), cantidad]);
+            if (entradas.length) datosInformeCrm(bloque, entradas);
+            else bloque.append(textoFaseIde("p", t("Nenhum processo no período."), "muted"));
+            procesos.append(bloque);
+          }
+          resultado.replaceChildren(textoFaseIde("h3", t("Resumo do período")),
+            textoFaseIde("p", fechaCrm(desde) + " – " + fechaCrm(hasta), "muted"),
+            cifras, desglose, graficoInformeCrm(datos.porMes), procesos,
+            datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+              [t("Decisões favoráveis"), datos.procesos.favorables], [t("Decisões desfavoráveis"), datos.procesos.desfavorables]
+            ]));
+        }
+
+        async function cargarTrimestre(valores) {
+          const { baseImponible, ivaRepercutido, irpfRetenido, facturas } = await pedir("informes", "trimestre",
+            { anio: Number(valores.anio), trimestre: Number(valores.trimestre) });
+          fiscal.replaceChildren(
+            textoFaseIde("p", valores.trimestre + " / " + valores.anio, "muted"),
+            datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+              [t("Base tributável"), eurosCrm(baseImponible)], [t("IVA repercutido"), eurosCrm(ivaRepercutido)],
+              [t("IRPF retido"), eurosCrm(irpfRetenido)], [t("Faturas"), facturas]
+            ]));
+        }
+
+        exportar.querySelector('[type="submit"]').disabled = true;
+        const controles = [fechas, trimestre].map(formulario => formulario.querySelector('[type="submit"]'));
+        for (const control of controles) control.disabled = true;
+        await Promise.all([
+          accionCrm(resultado, () => cargar(periodo)).finally(() => { controles[0].disabled = false; }),
+          accionCrm(fiscal, () => cargarTrimestre({ anio, trimestre: trimestre.elements.trimestre.value }))
+            .finally(() => { controles[1].disabled = false; })
+        ]);
       }
 
 
