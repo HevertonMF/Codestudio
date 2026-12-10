@@ -2504,6 +2504,23 @@
     .escritorio-busqueda-grupo [role="option"] { cursor:pointer; padding:var(--espacio-2); border-radius:var(--radio-control); overflow-wrap:anywhere; }
     .escritorio-busqueda-grupo [aria-selected="true"] { color:var(--text); background:var(--acento-suave); }
     .escritorio-busqueda-estado:empty { display:none; }
+    .barra-estado .boton-actividad { position:relative; }
+    .barra-estado [data-no-leidos]::after {
+      content:""; position:absolute; inset:3px 4px auto auto; width:6px; height:6px;
+      border-radius:50%; background:var(--primary);
+    }
+    .notificaciones-escritorio { width:min(440px, calc(100vw - var(--espacio-5))); }
+    .lista-avisos-escritorio { list-style:none; margin:0; padding:0; max-height:50vh; overflow:auto; }
+    .lista-avisos-escritorio li { padding:var(--espacio-2) 0; border-top:1px solid var(--line); }
+    .lista-avisos-escritorio li p { margin:0 0 var(--espacio-1); white-space:pre-wrap; overflow-wrap:anywhere; }
+    .lista-avisos-escritorio li button { margin-inline-start:var(--espacio-2); }
+    .aviso-escritorio {
+      position:fixed; z-index:200; right:var(--espacio-4); bottom:calc(28px + var(--espacio-3));
+      max-width:min(360px, calc(100vw - var(--espacio-6))); padding:var(--espacio-2) var(--espacio-3);
+      background:var(--surface); color:var(--text); border:1px solid var(--control-line);
+      border-radius:var(--radio-control); font-size:var(--texto-base); white-space:pre-wrap;
+      overflow-wrap:anywhere; pointer-events:none;
+    }
     /* Sistema de diseño: superficies, texto, estados y medidas. */
     :root {
       color-scheme: dark;
@@ -7093,6 +7110,7 @@ json.dumps(_resultado)
         programarAnalisisIde();   // algo cambió en los archivos: el panel de problemas se pone al día
         programarBorradorIde();   // y el borrador de este navegador también
         if (!msg && !ide.guardando && !ide.formateandoGuardado) programarAutoguardadoIde(ide);
+        if (msg && window.codestudioNativo) avisarEscritorio(msg);
         el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) + (ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "") : t("Tudo salvo"));
       }
       function pintarArbolIde() {
@@ -13049,6 +13067,10 @@ json.dumps(_resultado)
           pruebas.ejecutando = false;
           pruebas.nodoActivo = null;
           proyectoEnPruebasIde = null;
+          if (window.codestudioNativo) {
+            const fallos = pruebas.resultados.filter(resultado => resultado.estado === "fallo").length;
+            avisarEscritorio(pruebas.error || t(pruebas.compilacion ? "A compilação dos testes falhou." : "Testes concluídos. Falhas: {n}.", { n: fallos }));
+          }
           if ($("#idePruebas") && ide?.panel === "pruebas") pintarPruebasIde(ide === est ? nodo : undefined);
         }
       }
@@ -16686,6 +16708,7 @@ self.addEventListener("fetch", evento => {
           try {
             const { url, registro, salida } = await solicitarPuenteIde(ruta, { datos: { proyecto, ...extras }, espera: 150000 });
             estado.textContent = t("Site publicado.");
+            avisarEscritorio(estado.textContent);
             const enlace = enlacePublicacionIde(url);
             resultado.append(enlace);
             if (enlace.href) void pintarQrPublicacionIde(resultado, enlace.href);
@@ -16699,6 +16722,7 @@ self.addEventListener("fetch", evento => {
             if (error.estado === 422 && error.message === "segredos") {
               const aviso = t("A varredura encontrou possíveis segredos nos arquivos.");
               estado.textContent = aviso;
+              avisarEscritorio(aviso);
               const lista = textoFaseIde("ul", "", "ide-publicacion-rutas");
               lista.tabIndex = 0;
               lista.setAttribute("aria-label", aviso);
@@ -16717,6 +16741,7 @@ self.addEventListener("fetch", evento => {
               )));
             } else {
               estado.textContent = mensajePublicacionIde(error);
+              avisarEscritorio(estado.textContent);
               agregarSalida(resultado, error.detalle);
             }
           } finally {
@@ -19327,6 +19352,7 @@ self.addEventListener("fetch", evento => {
             if (!vigente()) return;
             if (!videoDelProyectoIde(trabajo.ruta) || trabajo.error) throw new Error("video");
             progreso.value = 100; aviso.textContent = t("Vídeo exportado.");
+            avisarEscritorio(aviso.textContent);
             void actualizarArbolPcIde(est).catch(() => {});
             if (trabajo.miniatura) {
               const imagen = document.createElement("img");
@@ -19371,7 +19397,7 @@ self.addEventListener("fetch", evento => {
               } catch (error) { mostrarError(error); }
             });
             salida.append(filaVideoIde(textoFaseIde("span", trabajo.ruta), abrirPasta, publicar));
-          } catch (error) { mostrarError(error); }
+          } catch (error) { mostrarError(error); avisarEscritorio(errorVideoIde(error)); }
           finally { exportando = false; exportar.disabled = !proyecto.clips.length; }
         }
         titulo.onchange = () => cambiar(() => { proyecto.titulo.texto = titulo.value; });
@@ -23593,13 +23619,15 @@ self.addEventListener("fetch", evento => {
       }
 
       async function avisarPublicacionesHoyAdmin() {
-        if (!window.codestudioNativo || typeof Notification !== "function" || Notification.permission === "denied") return;
+        if (!window.codestudioNativo) return;
         const hoy = fechaLocalAdmin(), clave = "adminPublicacionAvisada:" + hoy;
         try {
           if (localStorage.getItem(clave)) return;
           const titulos = leerPlanAdmin().agenda.filter(entrada => entrada?.fecha === hoy && !entrada.publicada && typeof entrada.proyecto === "string")
             .map(entrada => entrada.proyecto);
           if (!titulos.length) return;
+          avisoAgendaEscritorio(titulos, clave);
+          if (typeof Notification !== "function" || Notification.permission === "denied") return;
           const permiso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
           if (permiso !== "granted" || hoy !== fechaLocalAdmin() || localStorage.getItem(clave)) return;
           const aviso = new Notification(t("Publicação de hoje"), { body: titulos.join("\n"), tag: clave });
@@ -23610,6 +23638,13 @@ self.addEventListener("fetch", evento => {
           };
           localStorage.setItem(clave, "1");
         } catch (_) {}
+      }
+
+      function avisoAgendaEscritorio(titulos, clave) {
+        const claveInterna = clave + ":escritorio";
+        if (localStorage.getItem(claveInterna)) return;
+        avisarEscritorio(t("Publicação de hoje") + "\n" + titulos.join("\n"));
+        localStorage.setItem(claveInterna, "1");
       }
 
       function pintarPreviaAdmin() {
@@ -25075,6 +25110,7 @@ self.addEventListener("fetch", evento => {
         if (adm.avisoDemo) { avisos.push(adm.avisoDemo); adm.avisoDemo = ""; }
         if (resultadoIg && typeof resultadoIg === "object" && !(resultadoTexto && typeof resultadoTexto === "object")) avisos.push(t("A legenda do Instagram não foi escrita; use «Escrever legenda com IA»."));
         if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : pc && resultadoTexto.estado ? mensajePublicacionPcAdmin(resultadoTexto) : errorApi(resultadoTexto));
+        avisos.forEach(avisarEscritorio);
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
@@ -25215,6 +25251,70 @@ SOFTWARE.
         dialogo.showModal();
       }
 
+      let historialAvisosEscritorio = [];
+      let relojAvisoEscritorio;
+
+      function avisarEscritorio(texto) {
+        const campana = $("#actividadAvisos");
+        texto = typeof texto === "string" ? texto.trim() : "";
+        if (!campana || !texto) return;
+        const fecha = Date.now(), ultimo = historialAvisosEscritorio[0];
+        if (ultimo?.texto === texto && fecha - ultimo.fecha < 4000) return;
+        historialAvisosEscritorio.unshift({ texto: texto.slice(0, 1000), fecha, leido: false });
+        historialAvisosEscritorio.length = Math.min(60, historialAvisosEscritorio.length);
+        guardarAvisosEscritorio();
+        $("#avisoEscritorio")?.remove();
+        clearTimeout(relojAvisoEscritorio);
+        const aviso = textoFaseIde("div", texto.slice(0, 240), "aviso-escritorio");
+        aviso.id = "avisoEscritorio";
+        aviso.setAttribute("role", "status");
+        ($("dialog:modal") || $("#app")).append(aviso);
+        relojAvisoEscritorio = setTimeout(() => aviso.remove(), 4000);
+      }
+
+      function guardarAvisosEscritorio() {
+        guardarAjusteIde("codestudioAvisos", historialAvisosEscritorio);
+        const campana = $("#actividadAvisos");
+        campana.toggleAttribute("data-no-leidos", historialAvisosEscritorio.some(aviso => !aviso.leido));
+        $("#listaAvisosEscritorio")?.repintar();
+      }
+
+      function abrirAvisosEscritorio() {
+        const dialogo = dialogoFaseIde(t("Notificações"), "notificaciones-escritorio");
+        const lista = textoFaseIde("ul", "", "lista-avisos-escritorio");
+        lista.id = "listaAvisosEscritorio";
+        const limpiar = botonFaseIde(t("Limpar notificações"), () => {
+          historialAvisosEscritorio = [];
+          guardarAvisosEscritorio();
+        });
+        limpiar.classList.add("ghost");
+        const leerTodo = botonFaseIde(t("Marcar todas como lidas"), () => {
+          for (const aviso of historialAvisosEscritorio) aviso.leido = true;
+          guardarAvisosEscritorio();
+        });
+        const vacio = textoFaseIde("p", t("Nenhuma notificação."), "muted");
+        lista.repintar = () => {
+          limpiar.disabled = !historialAvisosEscritorio.length;
+          leerTodo.disabled = !historialAvisosEscritorio.some(aviso => !aviso.leido);
+          vacio.hidden = historialAvisosEscritorio.length > 0;
+          lista.replaceChildren(...historialAvisosEscritorio.map(aviso => {
+            const fila = document.createElement("li"), fecha = new Date(aviso.fecha);
+            const hora = textoFaseIde("time", fecha.toLocaleString(idiomaActual), "muted");
+            hora.dateTime = fecha.toISOString();
+            fila.append(textoFaseIde("p", aviso.texto), hora);
+            if (!aviso.leido) fila.append(botonFaseIde(t("Marcar como lida"), () => {
+              aviso.leido = true;
+              guardarAvisosEscritorio();
+              (leerTodo.disabled ? limpiar : leerTodo).focus();
+            }));
+            return fila;
+          }));
+        };
+        dialogo.append(nodoDisenoIde("div", "ide-fase-acciones", leerTodo, limpiar), vacio, lista);
+        lista.repintar();
+        dialogo.showModal();
+      }
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
         $("#app > aside").id = "contextoEscritorio";
@@ -25258,7 +25358,11 @@ SOFTWARE.
           const campo = document.createElement("span");
           campo.id = "estado" + nombre + "Escritorio"; estado.append(campo);
         }
+        estado.append(boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio));
         $("#app").append(barra, estado);
+        historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
+          .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)).slice(0, 60);
+        guardarAvisosEscritorio();
         actualizarRotulosEscritorio();
         pintarEntornoEscritorio();
         setInterval(pintarEntornoEscritorio, 2000);

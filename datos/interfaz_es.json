@@ -2172,5 +2172,12 @@
  "Buscar comandos, arquivos, projetos e notas": "Buscar comandos, archivos, proyectos y notas",
  "Comandos": "Comandos",
  "Nenhum resultado encontrado.": "No se encontraron resultados.",
- "Não foi possível carregar todos os resultados.": "No se pudieron cargar todos los resultados."
+ "Não foi possível carregar todos os resultados.": "No se pudieron cargar todos los resultados.",
+ "Notificações": "Notificaciones",
+ "Limpar notificações": "Borrar notificaciones",
+ "Marcar todas como lidas": "Marcar todas como leídas",
+ "Nenhuma notificação.": "No hay notificaciones.",
+ "Marcar como lida": "Marcar como leída",
+ "A compilação dos testes falhou.": "Falló la compilación de las pruebas.",
+ "Testes concluídos. Falhas: {n}.": "Pruebas finalizadas. Fallos: {n}."
 }
