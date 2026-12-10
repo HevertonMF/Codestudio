@@ -1,4 +1,9 @@
 window.INTERFAZ_ES = {
+ "Nova nota de atendimento": "Nueva nota de atención",
+ "Nota de atendimento": "Nota de atención",
+ "Salvar nota": "Guardar nota",
+ "Escreva a nota de atendimento.": "Escribe la nota de atención.",
+ "Nenhum atendimento registrado.": "No hay atenciones registradas.",
  "Resumo da assessoria em {mes}": "Resumen de la asesoría en {mes}",
  "Recebido: {recebido} · Pendente: {pendente}": "Recibido: {recebido} · Pendiente: {pendente}",
  "Crie um processo para registrar pagamentos.": "Crea un expediente para registrar pagos.",

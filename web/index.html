@@ -2500,6 +2500,7 @@
       border:1px dashed var(--control-line); border-radius:var(--radio-control);
     }
     #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-nota { white-space:pre-wrap; }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
       display:grid; height:100dvh; min-height:0;
@@ -26309,6 +26310,36 @@ self.addEventListener("fetch", evento => {
         formulario.elements.valor.inputMode = "decimal";
         panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
         formulario.elements.concepto.focus();
+      }
+
+
+      function fechaHoraCrm(valor) {
+        const fecha = new Date(valor);
+        return Number.isNaN(fecha.getTime()) ? "—" : fecha.toLocaleString(idiomaActual === "es" ? "es-ES" : "pt-BR",
+          { dateStyle: "short", timeStyle: "short" });
+      }
+
+      async function mostrarHistorialCrm(panel, pedir, recargar, cliente) {
+        const { historial } = await pedir("historial", "listar", { clienteId: cliente.id });
+        const titulo = t("Nova nota de atendimento");
+        panel.append(botonCrm(titulo, () => {
+          const formulario = crearFormularioCrm([["texto", t("Nota de atendimento"), "textarea", true]],
+            {}, t("Salvar nota"), async ({ texto }) => {
+              if (!texto.trim()) falloCrm(t("Escreva a nota de atendimento."));
+              await pedir("historial", "nota", { clienteId: cliente.id, texto });
+              recargar();
+            });
+          panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
+          formulario.elements.texto.focus();
+        }, true));
+        if (!comoLista(historial).length) panel.append(textoFaseIde("p", t("Nenhum atendimento registrado."), "muted"));
+        for (const evento of comoLista(historial)) {
+          const fila = textoFaseIde("div", "", "crm-proceso");
+          fila.append(textoFaseIde("span", fechaHoraCrm(evento.fecha), "muted"),
+            textoFaseIde("strong", evento.texto ? t("Nota de atendimento") : evento.resumen));
+          if (evento.texto) fila.append(textoFaseIde("p", evento.texto, "crm-nota"));
+          panel.append(fila);
+        }
       }
 
 
