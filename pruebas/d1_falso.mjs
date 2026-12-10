@@ -158,6 +158,20 @@ export class D1Falso {
       this.ejercicios = this.ejercicios.filter((x) => !(x.id === args[0] && x.usuario_id === args[1]));
       return correr({ changes: antes - this.ejercicios.length });
     }
+    // ---- medios (lo justo para abrir una subida y mandar un pedazo) ----
+    if (s.startsWith("insert into medios ")) {
+      this.medios.push({ id: args[0], usuario_id: args[1], mime: args[2], tamano: args[3], partes: args[4], completo: 0, creado_en: args[5] });
+      return correr({ changes: 1 });
+    }
+    if (s.startsWith("select tamano, partes, completo from medios where id = ? and usuario_id = ?")) {
+      const m = this.medios.find((x) => x.id === args[0] && x.usuario_id === args[1]);
+      return primero(m ? { tamano: m.tamano, partes: m.partes, completo: m.completo } : null);
+    }
+    if (s.startsWith("insert or replace into medios_partes")) {
+      this.medios_partes = this.medios_partes.filter((x) => !(x.medio_id === args[0] && x.n === args[1]));
+      this.medios_partes.push({ medio_id: args[0], n: args[1], datos: args[2] });
+      return correr({ changes: 1 });
+    }
     if (s.startsWith("select count(*) as n from medios_partes")) {
       return primero({ n: 0 });
     }
@@ -182,9 +196,12 @@ export class D1Falso {
 
 // Entorno falso para worker.fetch: D1 en memoria, sin GROQ_API_KEY
 // (las rutas de IA solo se prueban por su camino de error), sin
-// limitadores y con ASSETS que devuelve 404.
+// limitadores y con ASSETS que devuelve 404. ENTORNO = "pruebas" es lo
+// que deja a limitar() aceptar que falten los limitadores (R7-19); en
+// producción no existe y la falta de un limitador niega el pedido.
 export function entornoFalso(db = new D1Falso()) {
   return {
+    ENTORNO: "pruebas",
     DB: db,
     ASSETS: { fetch: async () => new Response("no encontrado", { status: 404 }) },
   };

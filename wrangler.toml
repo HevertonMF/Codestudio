@@ -80,3 +80,20 @@ namespace_id = "1007"
   [ratelimits.simple]
   limit = 3
   period = 60
+
+# Escrituras con sesión (progreso, ejercicios, inicio/fin/borrado de medios): como máximo 120 por minuto por usuario.
+# La web guarda el progreso 1,5 s después del último cambio y de a un envío por vez (≤ 40/min), así que sobra margen.
+[[ratelimits]]
+name = "LIMITE_ESCRITURA"
+namespace_id = "1008"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+# Pedazos de 1 MB de las subidas de medios: como máximo 1200 por minuto por usuario (~20 MB/s; un vídeo de 150 MB son 150 pedazos)
+[[ratelimits]]
+name = "LIMITE_PEDAZOS"
+namespace_id = "1009"
+  [ratelimits.simple]
+  limit = 1200
+  period = 60

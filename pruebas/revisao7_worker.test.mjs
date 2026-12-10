@@ -214,7 +214,7 @@ test("R7-17: wrangler.toml configura el tope y límites por IP más estrictos en
   assert.ok(fs.existsSync(path.join(raiz, "migrations", "0008_uso_groq.sql")), "migración de la tabla uso_groq");
 });
 
-test("R7-18: GET /api/medios/:id no sirve el archivo sin sesión", { todo: "bug: servirMedio devuelve el archivo a cualquiera que conozca el id, sin sesión ni dueño" }, async (t) => {
+test("R7-18: GET /api/medios/:id no sirve el archivo sin sesión", async (t) => {
   const db = new D1ConMedio();
   const id = "a".repeat(32);
   db.medios.push({ id, usuario_id: 1, mime: "image/png", tamano: 4, partes: 1, completo: 1, creado_en: 0 });
@@ -223,6 +223,23 @@ test("R7-18: GET /api/medios/:id no sirve el archivo sin sesión", { todo: "bug:
   t.after(() => { pedir.entorno = entornoFalso(); });
   const r = await pedir(worker, "GET", `/api/medios/${id}`);
   assert.notEqual(r.status, 200, "el archivo no debe servirse sin sesión");
+  assert.deepEqual([r.status, r.cuerpo], [401, { error: "sesion" }]);
+});
+
+test("R7-18: el dueño ve su archivo con la sesión; otro usuario recibe 404", async (t) => {
+  const db = new D1ConMedio();
+  pedir.entorno = entornoFalso(db);
+  t.after(() => { pedir.entorno = entornoFalso(); });
+  const ana = await registrar("ana@teste.com");
+  const bruno = await registrar("bruno@teste.com");
+  const id = "b".repeat(32);
+  db.medios.push({ id, usuario_id: 1, mime: "image/png", tamano: 4, partes: 1, completo: 1, creado_en: 0 });
+  db.medios_partes.push({ medio_id: id, n: 0, datos: new Uint8Array([137, 80, 78, 71]) });
+  const suya = await pedir(worker, "GET", `/api/medios/${id}`, { cookie: ana.cookie });
+  assert.equal(suya.status, 200);
+  assert.equal(suya.texto.length, 4);
+  const ajena = await pedir(worker, "GET", `/api/medios/${id}`, { cookie: bruno.cookie });
+  assert.equal(ajena.status, 404, "un medio de otro usuario no se sirve");
 });
 
 // D1 falso con un medio completo, para probar que servirMedio exige sesión.
@@ -230,8 +247,8 @@ test("R7-18: GET /api/medios/:id no sirve el archivo sin sesión", { todo: "bug:
 class D1ConMedio extends D1Falso {
   prepare(sql) {
     const s = String(sql).replace(/\s+/g, " ").trim().toLowerCase();
-    if (s.startsWith("select mime, tamano, partes from medios where id")) {
-      return { bind: (id) => ({ first: async () => this.medios.find((m) => m.id === id && m.completo === 1) ?? null }) };
+    if (s.startsWith("select mime, tamano, partes from medios where id = ? and usuario_id = ?")) {
+      return { bind: (id, usuarioId) => ({ first: async () => this.medios.find((m) => m.id === id && m.usuario_id === usuarioId && m.completo === 1) ?? null }) };
     }
     if (s.startsWith("select datos from medios_partes where medio_id")) {
       return {
@@ -247,16 +264,32 @@ class D1ConMedio extends D1Falso {
   }
 }
 
-test("R7-19: sin el binding LIMITE, el entrevistador falla cerrado (no responde 200)", { todo: "bug: limitar devuelve true sin el binding y el entrevistador responde 200 sin límite" }, async (t) => {
-  nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
-  dobleGroq(t);
+test("R7-19: sin el binding LIMITE, el entrevistador falla cerrado (no responde 200)", async (t) => {
+  // Sin ENTORNO = "pruebas", como en producción: la falta del limitador niega el pedido.
+  nuevoEntorno(t, { GROQ_API_KEY: "falsa", ENTORNO: undefined });
+  const llamadas = dobleGroq(t);
+  const errores = [];
+  t.mock.method(console, "error", (...a) => { errores.push(a.join(" ")); });
   const r = await pedir(worker, "POST", "/api/entrevistador", {
     cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
   });
   assert.notEqual(r.status, 200, "sin limitador configurado el pedido no debe llegar a Groq");
+  assert.deepEqual([r.status, r.cuerpo], [429, { error: "limite" }]);
+  assert.equal(llamadas.length, 0);
+  assert.ok(errores.some((e) => e.includes("LIMITE")), "registra el error del limitador que falta");
 });
 
-test("R7-20: el registro no revela si un email ya tiene cuenta", { todo: "bug: registrar dos veces el mismo email devuelve 409 email_en_uso y enumera cuentas" }, async (t) => {
+test("R7-19: con ENTORNO = \"pruebas\" se acepta la falta de limitadores; un limitador que niega da 429", async (t) => {
+  nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
+  dobleGroq(t);
+  const ok = await pedir(worker, "POST", "/api/entrevistador", { cuerpo: { mensajes: [{ role: "user", content: "Olá" }] } });
+  assert.equal(ok.status, 200);
+  pedir.entorno.LIMITE = { limit: async () => ({ success: false }) };
+  const no = await pedir(worker, "POST", "/api/entrevistador", { cuerpo: { mensajes: [{ role: "user", content: "Olá" }] } });
+  assert.deepEqual([no.status, no.cuerpo], [429, { error: "limite" }]);
+});
+
+test("R7-20: el registro no revela si un email ya tiene cuenta", { skip: "riesgo aceptado: ver TAREFAS-revisao7.md R7-20" }, async (t) => {
   nuevoEntorno(t);
   await registrar();
   const segunda = await pedir(worker, "POST", "/api/registro", {
@@ -265,7 +298,7 @@ test("R7-20: el registro no revela si un email ya tiene cuenta", { todo: "bug: r
   assert.notEqual(segunda.cuerpo?.error, "email_en_uso", "el registro no debe confirmar que el email existe");
 });
 
-test("R7-21: un progreso muy anidado no da 500 por desbordar la pila", { todo: "bug: convertirProgresoAntiguo es recursivo y un JSON anidado 5000 niveles da 500" }, async (t) => {
+test("R7-21: un progreso muy anidado no da 500 por desbordar la pila", async (t) => {
   nuevoEntorno(t);
   const sesion = await registrar();
   const primero = await pedir(worker, "PUT", "/api/progreso", {
@@ -280,15 +313,67 @@ test("R7-21: un progreso muy anidado no da 500 por desbordar la pila", { todo: "
     cuerpo: `{"progreso":${anidado}}`,
   });
   assert.notEqual(profundo.status, 500, "la profundidad debe limitarse con 400, no con 500");
+  assert.deepEqual([profundo.status, profundo.cuerpo], [400, { error: "profundo", maximo: 64 }]);
+  // 64 niveles pasan; 65 no. Las llaves dentro de cadenas no cuentan.
+  const niveles = (n) => '{"a":'.repeat(n - 1) + "{}" + "}".repeat(n - 1);   // n niveles; {"progreso":…} suma uno
+  const justo = await pedir(worker, "PUT", "/api/progreso", { cookie: sesion.cookie, cuerpo: `{"progreso":${niveles(63)}}` });
+  assert.equal(justo.status, 200, JSON.stringify(justo.cuerpo));
+  const pasa = await pedir(worker, "PUT", "/api/progreso", { cookie: sesion.cookie, cuerpo: `{"progreso":${niveles(64)}}` });
+  assert.equal(pasa.status, 400);
+  const enCadena = await pedir(worker, "PUT", "/api/progreso", {
+    cookie: sesion.cookie,
+    cuerpo: { progreso: { problemas: { fizzbuzz: { resuelto: true, intentos: 1, codigo: "[".repeat(500) + '\\"{{' } } } },
+  });
+  assert.equal(enCadena.status, 200, JSON.stringify(enCadena.cuerpo));
 });
 
-test("R7-22: el límite de entrar como admin no usa una clave global compartida", { todo: "bug: adminEntrar limita con la clave literal \"admin\", un solo cubo de 5/min para todas las IPs" }, () => {
+test("R7-22: el límite de entrar como admin no usa una clave global compartida", async (t) => {
   const c = cuerpo(fuente, "async function adminEntrar(", "async function adminSalir");
   assert.ok(!/limitar\(entorno,\s*"LIMITE_EMAIL",\s*"admin"\)/.test(c),
     "la clave del limitador de admin debe incluir la IP, no ser la cadena literal \"admin\"");
+  const claves = [];
+  nuevoEntorno(t, { LIMITE_EMAIL: { limit: async ({ key }) => { claves.push(key); return { success: true }; } } });
+  await pedir(worker, "POST", "/api/admin/entrar", { cuerpo: { usuario: "x", contrasena: "y" }, cabeceras: { "CF-Connecting-IP": "203.0.113.7" } });
+  await pedir(worker, "POST", "/api/admin/entrar", { cuerpo: { usuario: "x", contrasena: "y" }, cabeceras: { "CF-Connecting-IP": "198.51.100.9" } });
+  assert.deepEqual(claves, ["admin:203.0.113.7", "admin:198.51.100.9"], "un cubo por IP");
 });
 
-test("R7-23: guardarProgreso aplica un límite por usuario como las demás rutas de escritura", { todo: "bug: guardarProgreso (y ejercicios/medios) no llama a limitar: un usuario logado puede escribir en D1 en bucle" }, () => {
+test("R7-23: guardarProgreso aplica un límite por usuario como las demás rutas de escritura", () => {
   const c = cuerpo(fuente, "async function guardarProgreso(", "function normalizarEjercicio(");
-  assert.ok(c.includes("limitar("), "guardarProgreso debe llamar a limitar() antes de escribir");
+  assert.ok(/limitar\w*\(/.test(c), "guardarProgreso debe llamar a limitar() (o limitarEscritura) antes de escribir");
+});
+
+test("R7-23: progreso, ejercicios y medios usan LIMITE_ESCRITURA por usuario; los pedazos, LIMITE_PEDAZOS; leer no cuenta", async (t) => {
+  const cubos = [];
+  const limitador = (nombre, deja = true) => ({ limit: async ({ key }) => { cubos.push(`${nombre} ${key}`); return { success: deja }; } });
+  const db = nuevoEntorno(t, { LIMITE_ESCRITURA: limitador("escritura"), LIMITE_PEDAZOS: limitador("pedazos") });
+  const sesion = await registrar();
+  const cookie = sesion.cookie;
+  assert.equal((await pedir(worker, "PUT", "/api/progreso", { cookie, cuerpo: { progreso: { quiz: { respondidas: 1 } } } })).status, 200);
+  const nuevo = await pedir(worker, "POST", "/api/ejercicios", { cookie, cuerpo: { titulo: "Uno", archivos: [] } });
+  assert.equal(nuevo.status, 201, JSON.stringify(nuevo.cuerpo));
+  assert.equal((await pedir(worker, "GET", "/api/ejercicios", { cookie })).status, 200);
+  const medio = await pedir(worker, "POST", "/api/medios", { cookie, cuerpo: { mime: "image/png", tamano: 4 } });
+  assert.equal(medio.status, 201, JSON.stringify(medio.cuerpo));
+  assert.deepEqual(cubos, ["escritura u:1", "escritura u:1", "escritura u:1"], "GET no cuenta; cada escritura cuenta una vez");
+  // un pedazo cuenta en su propio cubo
+  await pedir(worker, "PUT", `/api/medios/${medio.cuerpo.id}/0`, { cookie, cuerpo: "abcd" });
+  assert.equal(cubos.at(-1), "pedazos u:1");
+  // con el cubo lleno, la escritura da 429 y no toca D1
+  pedir.entorno.LIMITE_ESCRITURA = limitador("escritura", false);
+  const antes = JSON.stringify(db.progreso);
+  const lleno = await pedir(worker, "PUT", "/api/progreso", { cookie, cuerpo: { progreso: { quiz: { respondidas: 9 } } } });
+  assert.deepEqual([lleno.status, lleno.cuerpo], [429, { error: "limite" }]);
+  assert.equal(JSON.stringify(db.progreso), antes);
+  assert.equal((await pedir(worker, "PUT", "/api/ejercicios/1", { cookie, cuerpo: { titulo: "Dos", archivos: [] } })).status, 429);
+});
+
+test("R7-23: wrangler.toml declara LIMITE_ESCRITURA y LIMITE_PEDAZOS con límites generosos", () => {
+  const bloque = (nombre) => new RegExp(`name = "${nombre}"\\s*namespace_id = "(\\d+)"[\\s\\S]*?limit = (\\d+)\\s*period = (\\d+)`).exec(wrangler);
+  const e = bloque("LIMITE_ESCRITURA"), p = bloque("LIMITE_PEDAZOS");
+  assert.ok(e && p, "faltan los bloques [[ratelimits]]");
+  assert.ok(Number(e[2]) >= 60 && e[3] === "60", "escritura: al menos 60 por minuto");
+  assert.ok(Number(p[2]) >= 600 && p[3] === "60", "pedazos: al menos 600 por minuto (10 MB/s)");
+  const ids = [...wrangler.matchAll(/namespace_id = "(\d+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, "cada limitador con su namespace_id");
 });

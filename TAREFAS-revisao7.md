@@ -169,6 +169,7 @@ e R7-17.
 - Correção sugerida: devolver sempre a mesma resposta genérica no registro quando o e-mail já existe (sem criar sessão), ou aceitar como risco conhecido e documentado — é o achado de menor valor desta lista.
 - Dono sugerido: Claude (worker).
 - Teste: `pruebas/revisao7_worker.test.mjs` — R7-20.
+- **Decisão (10/12/2026): risco aceito.** A mensagem "e-mail já em uso" é útil para quem se cadastra (sabe que já tem conta e vai para "Entrar"), e a enumeração continua limitada pelo `LIMITE_LOGIN` (10 por minuto por IP). O comportamento não muda; o teste ficou com `{ skip: "riesgo aceptado: ver TAREFAS-revisao7.md R7-20" }`.
 
 ### R7-21 — BAIXA — Progresso muito aninhado dá 500 por estouro de pilha na conversão recursiva
 - Arquivos: `worker.js:344` (`convertirProgresoAntiguo`, recursivo), `worker.js:389` (`guardarProgreso`).
