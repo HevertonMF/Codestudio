@@ -2495,6 +2495,11 @@
       border-bottom:1px solid var(--line); overflow-wrap:anywhere;
     }
     #crm .crm-proceso[draggable="true"] { cursor:grab; }
+    #crm .crm-adjuntar {
+      display:grid; gap:var(--espacio-2); padding:var(--espacio-3);
+      border:1px dashed var(--control-line); border-radius:var(--radio-control);
+    }
+    #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
       display:grid; height:100dvh; min-height:0;
@@ -26141,6 +26146,113 @@ self.addEventListener("fetch", evento => {
             cambiarVista("crm");
           }));
         });
+      }
+
+
+      const limiteDocumentoCrm = 25 * 1024 * 1024;
+
+      function archivoB64Crm(archivo) {
+        return new Promise((resolver, rechazar) => {
+          const lector = new FileReader();
+          lector.onload = () => resolver(String(lector.result).split(",", 2)[1]);
+          lector.onerror = () => rechazar(lector.error);
+          lector.readAsDataURL(archivo);
+        });
+      }
+
+      function adjuntoRequisitoCrm(nombre, requisito) {
+        return nombre === requisito || nombre.startsWith(requisito + " — ");
+      }
+
+      async function mostrarDocumentosCrm(panel, pedir, recargar, cliente, datos) {
+        const procesos = await procesosClienteCrm(pedir, cliente, datos);
+        if (!procesos.length) {
+          panel.append(textoFaseIde("p", t("Crie um processo para anexar documentos."), "muted"));
+          return;
+        }
+        const adjuntar = textoFaseIde("div", "", "crm-adjuntar");
+        const destino = document.createElement("select"), requisito = document.createElement("select");
+        const campo = (rotulo, control) => {
+          const etiqueta = textoFaseIde("label", rotulo);
+          etiqueta.append(control);
+          return etiqueta;
+        };
+        for (const proceso of procesos) destino.add(new Option(nombreProcesoCrm(proceso), proceso.id));
+        const archivo = document.createElement("input");
+        archivo.type = "file";
+        const accion = botonCrm(t("Anexar arquivo"), () => subir(archivo.files[0]), true);
+        let cargando = false;
+        const actualizarRequisitos = async () => {
+          const id = destino.value;
+          const proceso = procesos.find(p => p.id === id);
+          requisito.replaceChildren(new Option(t("Sem vínculo com o checklist"), ""));
+          requisito.disabled = accion.disabled = true;
+          const { items } = await pedir("procesos", "requisitos", { tipo: proceso.tipo });
+          if (destino.value !== id || !panel.isConnected) return;
+          for (const item of comoLista(items)) requisito.add(new Option(item, item));
+          requisito.disabled = accion.disabled = false;
+        };
+        destino.onchange = () => accionCrm(panel, actualizarRequisitos);
+        const subir = fichero => {
+          if (!fichero || cargando || accion.disabled) return;
+          void accionCrm(panel, async () => {
+            if (fichero.size > limiteDocumentoCrm) falloCrm(t("O arquivo deve ter até 25 MB."));
+            const procesoId = destino.value;
+            const nombre = requisito.value ? requisito.value + " — " + fichero.name : fichero.name;
+            if (nombre.length > 200) falloCrm(t("Diminua o nome do arquivo para anexá-lo."));
+            cargando = accion.disabled = true;
+            try {
+              const b64 = await archivoB64Crm(fichero);
+              await pedir("documentos", "subir", { procesoId, nombre, tipo: fichero.type || "application/octet-stream", b64 }, 60000);
+              await cargarDocumentos();
+              archivo.value = "";
+            } finally { cargando = accion.disabled = false; }
+          });
+        };
+        adjuntar.ondragover = evento => {
+          if (!evento.dataTransfer.types.includes("Files")) return;
+          evento.preventDefault();
+          adjuntar.dataset.arrastre = "";
+        };
+        adjuntar.ondragleave = evento => {
+          if (!adjuntar.contains(evento.relatedTarget)) delete adjuntar.dataset.arrastre;
+        };
+        adjuntar.ondrop = evento => {
+          evento.preventDefault();
+          delete adjuntar.dataset.arrastre;
+          subir(evento.dataTransfer.files[0]);
+        };
+        adjuntar.append(campo(t("Processo"), destino), campo(t("Documento exigido"), requisito),
+          campo(t("Escolha um arquivo ou arraste aqui (até 25 MB)."), archivo), accion);
+        const lista = textoFaseIde("div", "", "crm-contenido");
+        const cargarDocumentos = async () => {
+          const grupos = await Promise.all(procesos.map(async proceso => {
+            const { documentos } = await pedir("documentos", "listar", { procesoId: proceso.id });
+            const grupo = textoFaseIde("section", "");
+            grupo.append(textoFaseIde("h3", nombreProcesoCrm(proceso)));
+            if (!comoLista(documentos).length) grupo.append(textoFaseIde("p", t("Nenhum documento anexado."), "muted"));
+            for (const documento of comoLista(documentos)) {
+              const fila = textoFaseIde("div", "", "crm-fila");
+              const acciones = textoFaseIde("div", "", "crm-barra");
+              acciones.append(botonCrm(t("Baixar"), () => accionCrm(panel, async () => {
+                const { nombre, b64 } = await pedir("documentos", "descargar", { id: documento.id }, 60000);
+                const binario = atob(b64);
+                const bytes = Uint8Array.from(binario, letra => letra.charCodeAt(0));
+                descargarBlob(nombre, new Blob([bytes], { type: "application/octet-stream" }));
+              })), botonCrm(t("Apagar documento"), () => confirmarCrm(t("Apagar documento"),
+                t("Deseja apagar este documento definitivamente?"), () => accionCrm(panel, async () => {
+                  await pedir("documentos", "borrar", { id: documento.id, confirmado: true });
+                  await cargarDocumentos();
+                }))));
+              fila.append(textoFaseIde("span", documento.nombre), acciones);
+              grupo.append(fila);
+            }
+            return grupo;
+          }));
+          lista.replaceChildren(...grupos);
+        };
+        panel.append(adjuntar, lista);
+        await Promise.all([actualizarRequisitos(), cargarDocumentos()]);
       }
 
 
