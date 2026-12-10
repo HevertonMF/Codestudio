@@ -1,0 +1,87 @@
+// Pruebas { todo: "bug: ..." } de la Revisión Muse 7 para el
+// programa de Linux (Electron, escritorio/; dueño: Claude).
+// Sin DOM ni Electron: se comprueba el código fuente, igual que
+// pruebas/crm_telas.test.mjs. Cada test falla hoy y debe pasar
+// cuando el bug se corrija.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const leer = (rel) => fs.readFileSync(path.join(raiz, rel), "utf8");
+
+// Cuerpo de un manejador ipcMain.handle("nombre", ...): desde su
+// «ipcMain.handle("nombre"» hasta el siguiente «ipcMain.handle(».
+function cuerpoManejador(fuente, nombre) {
+  const inicio = fuente.indexOf(`ipcMain.handle("${nombre}"`);
+  assert.notEqual(inicio, -1, `${nombre} no está en principal.mjs`);
+  const fin = fuente.indexOf("ipcMain.handle(", inicio + 1);
+  return fuente.slice(inicio, fin === -1 ? undefined : fin);
+}
+
+test("R7-7: Electron con soporte (major >= 43, no la 33 sin soporte desde 2025-04-28)", { todo: "bug: escritorio/package.json fija electron ^33.4.11, sin soporte (Chromium 130)" }, () => {
+  const pkg = JSON.parse(leer("escritorio/package.json"));
+  const version = String(pkg.devDependencies?.electron || pkg.dependencies?.electron || "");
+  const m = version.match(/(\d+)/);
+  assert.ok(m, `no se encontró la versión de electron en package.json: ${version}`);
+  assert.ok(Number(m[1]) >= 43, `electron ${version} no tiene soporte; actualizar a una versión con soporte (>= 43)`);
+});
+
+test("R7-8: la actualización verifica el contenido (hash/firma) antes de copiar la build", { todo: "bug: actualizar.mjs compara la build solo por tamaño+fecha (firma = size:mtime) y copia sin verificar nada" }, () => {
+  const fuente = leer("escritorio/actualizar.mjs");
+  const inicio = fuente.indexOf("const firma =");
+  assert.notEqual(inicio, -1, "firma no está en actualizar.mjs");
+  const fin = fuente.indexOf("};", inicio);
+  const firma = fuente.slice(inicio, fin === -1 ? undefined : fin + 2);
+  // La firma debe salir del contenido (hash) o de una verificación
+  // de firma, no solo del tamaño y la fecha de modificación.
+  assert.ok(/createHash|sha256|sha512|verify\(/.test(firma),
+    "firma debe calcular un hash del contenido (createHash/sha256) o verificar una firma, no solo tamaño+fecha");
+});
+
+test("R7-9: fuentesGrabacion no entrega títulos ni miniaturas sin gesto del usuario", { todo: "bug: principal.mjs devuelve la lista de ventanas/pantallas con miniaturas a cualquier script del origen del sitio, sin gesto del usuario" }, () => {
+  const fuente = leer("escritorio/principal.mjs");
+  const c = cuerpoManejador(fuente, "codestudio:fuentesGrabacion");
+  // Vale cualquiera de las dos correcciones: exigir gesto del
+  // usuario (o diálogo de grabación abierto) antes de listar, o
+  // no devolver miniaturas antes de la elección.
+  const exigeGesto = /gesto|userGesture|dialogoGrabacion|grabacionAbierta|grabando/.test(c);
+  const sinMiniaturas = !/miniatura/.test(c);
+  assert.ok(exigeGesto || sinMiniaturas,
+    "fuentesGrabacion debe exigir un gesto del usuario (o diálogo abierto) o no devolver miniaturas antes de la elección");
+});
+
+test("R7-10: micrófono/cámara y lectura del portapapeles no se conceden en silencio", { todo: "bug: principal.mjs aprueba automáticamente media y clipboard-read para el origen del sitio, sin avisar" }, () => {
+  const fuente = leer("escritorio/principal.mjs");
+  const inicio = fuente.indexOf("setPermissionRequestHandler");
+  assert.notEqual(inicio, -1, "setPermissionRequestHandler no está en principal.mjs");
+  const manejadores = fuente.slice(inicio, fuente.indexOf("setDisplayMediaRequestHandler", inicio));
+  // Vale cualquiera de las dos correcciones: pedir confirmación
+  // al usuario (diálogo) o sacar media/clipboard-read del
+  // conjunto que se aprueba automáticamente.
+  const pideConfirmacion = /showMessageBox|dialog\./.test(manejadores);
+  const conjunto = (fuente.match(/const permitidos = new Set\(\[([\s\S]*?)\]\)/) || [])[1] || "";
+  const fueraDelConjunto = !/"media"/.test(conjunto) && !/"clipboard-read"/.test(conjunto);
+  assert.ok(pideConfirmacion || fueraDelConjunto,
+    "media y clipboard-read deben pedir confirmación al usuario, no aprobarse en silencio");
+});
+
+test("R7-11: ia_local rechaza cuerpos demasiado grandes antes de leerlos", { todo: "bug: ia_local.mjs hace req.clone().json() y req.arrayBuffer() sin límite de tamaño" }, () => {
+  const fuente = leer("escritorio/ia_local.mjs");
+  // El límite debe comprobarse antes de leer el cuerpo (cabecera
+  // content-length o constante de tamaño máximo del cuerpo).
+  assert.ok(/content-length/i.test(fuente) || /MAX_(CUERPO|TAMANO|BODY)|LIMITE_CUERPO/.test(fuente),
+    "atenderIaLocal debe rechazar cuerpos por encima de un límite antes de json()/arrayBuffer()");
+});
+
+test("R7-12: CODESTUDIO_URL solo acepta https: (y http://127.0.0.1 en pruebas)", { todo: "bug: principal.mjs acepta CODESTUDIO_URL sin validar el esquema; un file: da origen \"null\"" }, () => {
+  const fuente = leer("escritorio/principal.mjs");
+  // La validación debe mirar el esquema de SITIO y rechazar
+  // cualquier cosa que no sea https: (o http local en pruebas).
+  assert.ok(/SITIO.*startsWith\(["']https:\/\//.test(fuente)
+    || /new URL\(SITIO\)\.protocol\s*!==?\s*["']https:["']/.test(fuente)
+    || /protocol.*https:/.test(fuente.slice(0, fuente.indexOf("const AYUDANTE"))),
+  "CODESTUDIO_URL debe validarse: solo https: (y http://127.0.0.1 en pruebas)");
+});
