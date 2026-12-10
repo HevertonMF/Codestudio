@@ -7,7 +7,7 @@
 //   /api/show que no es remoto. Sin modelo local: estado {disponible:false, motivo:"sin_modelo_local"} y pedir -> 503.
 // · Consentimiento: el cliente tiene que tener «consentimientoIa» (clientes:guardar); si no, 403 «sin_consentimiento»
 //   y no se hace ninguna petición.
-// · Seudonimización: el nombre y los apellidos (completos y cada palabra), el documento, el teléfono, el e-mail, la dirección
+// · Seudonimización: el nombre y los apellidos (completos y cada palabra, también las de 1–2 letras, menos partículas como «de»), el documento, el teléfono, el e-mail, la dirección
 //   y el expediente se sustituyen por [CLIENTE], [DOC], [TELEFONO], [EMAIL], [DIRECCION] y [EXPEDIENTE] en TODO el texto que
 //   se envía (también en las notas, nombres de documentos y en la indicación que escribe la persona), sin distinguir
 //   mayúsculas ni acentos y con separadores variables en números. La fecha de nacimiento y las observaciones no van en el
@@ -96,16 +96,21 @@ function patronNacimiento(iso) {
   ].join("|");
 }
 
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "lo", "da", "das", "do", "dos", "di", "du", "y", "e", "i", "van", "von", "der", "den", "le", "el"]);
+
 export function crearSeudonimos(cliente, proceso) {
   const reglas = [];   // [{re, marcador}]
-  const agregar = (valor, marcador, patron = patronTexto) => {
+  const agregar = (valor, marcador, patron = patronTexto, minimo = 2) => {
     valor = String(valor ?? "").trim();
-    if (valor.length < 2) return;
+    if (valor.length < minimo) return;
     reglas.push({ largo: valor.length, re: new RegExp(borde(patron(valor)), "giu"), marcador });
   };
   const nombreCompleto = `${cliente.nombre ?? ""} ${cliente.apellidos ?? ""}`.trim();
   agregar(nombreCompleto, "[CLIENTE]");
-  for (const palabra of nombreCompleto.split(/\s+/)) if (palabra.length >= 3) agregar(palabra, "[CLIENTE]");
+  // cada palabra del nombre, también las cortas («Li», «Wu», la inicial «J»), siempre como palabra entera (borde): «Li» no toca
+  // «Lima» ni «limón». Las partículas de los apellidos (de, la, y…) no identifican a nadie y romperían el texto: se quedan.
+  const palabras = nombreCompleto.split(/\s+/).flatMap(x => [x, ...x.split(/['’-]+/)]);   // «Cruz-Wu», «Cruz» y «Wu»
+  for (const palabra of new Set(palabras)) if (!PARTICULAS.has(sinAcentos(palabra).toLowerCase())) agregar(palabra, "[CLIENTE]", patronTexto, 1);
   agregar(cliente.documento?.numero, "[DOC]", patronNumero);
   agregar(cliente.telefono, "[TELEFONO]", patronNumero);
   const tel = String(cliente.telefono ?? "").replace(/\D/g, "");

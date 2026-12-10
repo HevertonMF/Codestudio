@@ -488,6 +488,11 @@ const { crearSeudonimos } = await import("./crm_ia.mjs");
 const sNac = crearSeudonimos({ nacimiento: "1990-03-07" }, null);
 assert.equal(sNac.ocultar("17/03/1990 7/3/1991 1990-03-17 70/3/90"), "17/03/1990 7/3/1991 1990-03-17 70/3/90");   // otras fechas parecidas, intactas
 assert.equal(sNac.restaurar("nació el [NACIMIENTO]"), "nació el 07/03/1990");
+// palabras cortas del nombre (R6-4): seudonimizadas, pero solo como palabra entera; las partículas («de», «la») se quedan
+const sCorto = crearSeudonimos({ nombre: "Li", apellidos: "de la Cruz-Wu" }, null);
+assert.equal(sCorto.ocultar("Li llamó a WU; Lí firmó en Lima, comió limón y Cruz-Wu; de la ciudad; Liliana, Wuhan"),
+  "[CLIENTE] llamó a [CLIENTE]; [CLIENTE] firmó en Lima, comió limón y [CLIENTE]; de la ciudad; Liliana, Wuhan");
+assert.equal(crearSeudonimos({ nombre: "J", apellidos: "Ng" }, null).ocultar("J. Ng y Ngozi"), "[CLIENTE]. [CLIENTE] y Ngozi"); paso("IA: palabras cortas del nombre («Li», «Wu», «J») seudonimizadas solo como palabra entera; «Lima», «limón» y partículas intactas");
 paso("IA: la fecha de nacimiento del cliente escrita en notas e indicación se cambia por [NACIMIENTO] en todos los formatos (ISO, DD/MM/AAAA, -, ., D/M/AA, «7 de marzo/março de 1990»); otras fechas no");
 for (const tarea of ["resumen", "faltantes", "requerimiento"]) assert.ok((await ok("ia", { accion: "pedir", clienteId: cf.id, tarea, idioma: "pt" })).texto.length > 0);
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "poema", idioma: "pt" })).status, 400);
