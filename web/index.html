@@ -2457,7 +2457,7 @@
       border-bottom:1px solid var(--line); margin-bottom:var(--espacio-3);
     }
     #crm [aria-current="true"] { border-color:var(--primary); background:var(--acento-suave); }
-    #crm .crm-contenido { display:grid; gap:var(--espacio-3); min-width:0; }
+    #crm .crm-contenido { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--espacio-3); min-width:0; }
     #crm .crm-fila {
       display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
       gap:var(--espacio-2); padding-block:var(--espacio-2); border-bottom:1px solid var(--line);
@@ -2473,6 +2473,15 @@
       display:flex; align-items:center;
     }
     #crm input[type="checkbox"] { width:auto; }
+    #crm input[role="switch"] {
+      appearance:none; width:2.4rem; height:1.35rem; padding:0; border-radius:1rem;
+      background:var(--line); display:inline-flex; align-items:center; flex:none; cursor:pointer;
+    }
+    #crm input[role="switch"]::after {
+      content:""; width:.85rem; height:.85rem; margin-inline:.2rem; border-radius:50%; background:var(--muted);
+    }
+    #crm input[role="switch"]:checked { background:var(--primary); justify-content:flex-end; }
+    #crm input[role="switch"]:checked::after { background:var(--panel); }
     #crm .crm-ancho { grid-column:1 / -1; }
     #crm .crm-aviso, .crm-vencido { color:var(--red); }
     #crm .crm-tabla { overflow:auto; }
@@ -2501,6 +2510,37 @@
       border:1px dashed var(--control-line); border-radius:var(--radio-control);
     }
     #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-cifras { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); gap:var(--espacio-3); }
+    #crm .crm-cifras strong, #crm .crm-serie-informe > :last-child { font-variant-numeric:tabular-nums; }
+    #crm .crm-mes-informe { border-bottom:1px solid var(--line); padding-block:var(--espacio-2); }
+    #crm .crm-serie-informe {
+      display:grid; grid-template-columns:5.5rem minmax(0,1fr) minmax(6rem,auto);
+      align-items:center; gap:var(--espacio-2); margin-block:var(--espacio-1);
+    }
+    #crm .crm-serie-informe > :last-child { text-align:end; }
+    #crm .crm-pista { display:block; min-height:.5rem; background:var(--line); }
+    #crm .crm-pista > span { display:block; height:.5rem; }
+    #crm .crm-facturado { background:var(--primary); }
+    #crm .crm-cobrado { background:var(--muted); }
+    #crm .crm-pista [data-negativo] { background:repeating-linear-gradient(45deg,var(--red) 0 3px,transparent 3px 6px); }
+    #crm .crm-linea-factura {
+      display:grid; grid-template-columns:minmax(0, 3fr) repeat(2, minmax(0, 1fr)) auto;
+      align-items:end; gap:var(--espacio-2);
+    }
+    #crm .crm-importes { width:min(100%, 22rem); margin-inline-start:auto; }
+    #crm .crm-importes strong, #crm .crm-facturas :is(td,th):nth-child(6) {
+      text-align:end; font-variant-numeric:tabular-nums; white-space:nowrap;
+    }
+    @media (max-width:680px) { #crm .crm-linea-factura { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    #crm .crm-editor-modelo {
+      display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:var(--espacio-3);
+    }
+    #crm .crm-marcadores { display:flex; flex-wrap:wrap; gap:var(--espacio-1); max-height:18rem; overflow:auto; }
+    #crm .crm-marcadores button { overflow-wrap:anywhere; white-space:normal; }
+    #crm .crm-editor-modelo textarea { min-height:16rem; }
+    #crm .crm-previa { width:100%; min-height:24rem; border:1px solid var(--line); background:white; }
+    #crm .crm-impresion { position:fixed; inset:auto; width:1px; min-height:0; height:1px; opacity:0; pointer-events:none; }
+    @media (max-width:680px) { #crm .crm-editor-modelo { grid-template-columns:minmax(0,1fr); } }
     #crm .crm-nota { white-space:pre-wrap; }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
@@ -5376,6 +5416,7 @@ SOFTWARE.
         "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
         "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
         "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+        "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3h12v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
         "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
         "square-minus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" />",
         "square-plus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" /><path d=\"M12 8v8\" />",
@@ -25552,7 +25593,15 @@ self.addEventListener("fetch", evento => {
       }
 
       function avisoCrm(error) {
-        if (error.estado === 404) return t("Atualize o programa");
+        if (error.estado === 404 || error.estado === 400 && error.message === "accion") return t("Atualize o programa");
+        if (error.estado === 403 && error.message === "sin_consentimiento")
+          return t("Ative e salve o consentimento para IA local na ficha do cliente.");
+        if (error.estado === 400 && error.message === "faltan")
+          return t("Confira o NIF da assessoria e o documento do cliente antes de emitir.");
+        if (error.estado === 409 && error.message === "fecha_anterior")
+          return t("Use uma data igual ou posterior à da última fatura emitida na série.");
+        if (error.estado === 409 && error.message === "no_editable")
+          return t("Esta fatura já foi emitida e não pode ser editada.");
         if (error.message === "cancelado_crm" || error.estado === 423) return "";
         if (error.message === "clave" || error.message === "clave_invalida" || error.estado === 401 && error.message !== "token")
           return t("Não foi possível abrir o cofre com esta senha.");
@@ -25737,7 +25786,7 @@ self.addEventListener("fetch", evento => {
         const menu = textoFaseIde("nav", "", "crm-barra");
         menu.setAttribute("aria-label", t("Navegação do CRM"));
         for (const [vista, rotulo] of [["clientes", t("Clientes")], ["procesos", t("Processos")],
-          ["plazos", t("Prazos")], ["ajustes", t("Configurações do CRM")]]) {
+          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["modelos", t("Modelos")], ["facturas", t("Faturas")], ["informes", t("Relatórios")], ["ajustes", t("Configurações do CRM")]]) {
           const boton = botonCrm(rotulo, () => abrirVistaCrm(vista));
           if (vistaCrm === vista || vista === "clientes" && vistaCrm === "cliente") boton.setAttribute("aria-current", "true");
           menu.append(boton);
@@ -25748,6 +25797,10 @@ self.addEventListener("fetch", evento => {
           case "cliente": void cargarCrm(contenido, mostrarFichaCrm); break;
           case "procesos": void cargarCrm(contenido, mostrarTableroCrm); break;
           case "plazos": void cargarCrm(contenido, mostrarAgendaCrm); break;
+          case "informes": void cargarCrm(contenido, mostrarInformesCrm); break;
+          case "facturas": void cargarCrm(contenido, mostrarFacturasCrm); break;
+          case "modelos": void cargarCrm(contenido, mostrarModelosCrm); break;
+          case "asesoria": void cargarCrm(contenido, mostrarAsesoriaCrm); break;
           case "ajustes": void cargarCrm(contenido, mostrarCopiasCrm); break;
           default: void cargarCrm(contenido, mostrarClientesCrm);
         }
@@ -25796,6 +25849,617 @@ self.addEventListener("fetch", evento => {
           $("#dialogConfirm").onclick = null;
         }, { once: true });
       }
+
+      async function mostrarAsesoriaCrm(contenido, pedir) {
+        const { asesoria } = await pedir("asesoria", "obtener");
+        const campos = [
+          ["nombre", t("Nome da assessoria")], ["nif", "NIF"],
+          ["direccion", t("Endereço")], ["ciudad", t("Cidade")],
+          ["email", t("E-mail"), "email"], ["telefono", t("Telefone"), "tel"],
+          ["iban", "IBAN"], ["colegiado", t("Número de registro profissional")],
+          ["serieFactura", t("Série da fatura"), "text", true],
+          ["ivaPorDefecto", t("IVA padrão (%)"), "number", true],
+          ["irpfPorDefecto", t("IRPF padrão (%)"), "number", true],
+          ["pieFactura", t("Rodapé da fatura"), "textarea"]
+        ];
+        const aviso = textoFaseIde("p", "", "crm-aviso");
+        const estado = textoFaseIde("p", "", "muted");
+        estado.setAttribute("role", "status");
+        const revisarNif = nif => {
+          aviso.textContent = nif?.trim() ? "" : t("Preencha o NIF para poder emitir faturas.");
+        };
+        revisarNif(asesoria.nif);
+        const formulario = crearFormularioCrm(campos, {
+          ...asesoria, serieFactura: asesoria.serieFactura || "A",
+          ivaPorDefecto: asesoria.ivaPorDefecto ?? 21, irpfPorDefecto: asesoria.irpfPorDefecto ?? 0
+        }, t("Salvar alterações"), async entrada => {
+          estado.textContent = "";
+          const { asesoria: guardada } = await pedir("asesoria", "guardar", { asesoria: {
+            ...Object.fromEntries(Object.entries(entrada).map(([clave, valor]) => [clave, valor.trim()])),
+            ivaPorDefecto: Number(entrada.ivaPorDefecto), irpfPorDefecto: Number(entrada.irpfPorDefecto)
+          } });
+          revisarNif(guardada.nif);
+          estado.textContent = t("Dados da assessoria salvos.");
+        });
+        for (const control of formulario.querySelectorAll('input[type="number"]')) {
+          control.min = 0;
+          control.max = 100;
+          control.step = "any";
+        }
+        contenido.replaceChildren(textoFaseIde("h2", t("Dados da assessoria")), aviso, formulario, estado);
+      }
+
+
+      function previsualizarHtmlCrm(titulo, html, imprimir = false) {
+        const marco = document.createElement("iframe");
+        marco.className = "crm-previa";
+        marco.title = titulo;
+        marco.setAttribute("sandbox", imprimir ? "allow-same-origin allow-modals" : "");
+        marco.referrerPolicy = "no-referrer";
+        const politica = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`;
+        marco.srcdoc = "<!doctype html>" + politica + html.replace(/^\s*<!doctype[^>]*>/i, "");
+        return marco;
+      }
+
+      function imprimirHtmlCrm(panel, titulo, html) {
+        const anterior = panel.querySelector(".crm-impresion");
+        anterior?.remove();
+        const marco = previsualizarHtmlCrm(titulo, html, true);
+        marco.classList.add("crm-impresion");
+        marco.addEventListener("load", () => {
+          if (marco.isConnected) marco.contentWindow.print();
+        }, { once: true });
+        panel.append(marco);
+      }
+
+      async function imprimirDocumentoCrm(panel, pedir, documento) {
+        const { b64 } = await pedir("documentos", "descargar", { id: documento.id }, 60000);
+        const html = new TextDecoder().decode(Uint8Array.from(atob(b64), letra => letra.charCodeAt(0)));
+        if (panel.isConnected) imprimirHtmlCrm(panel, documento.nombre, html);
+      }
+
+      function botonIconoCrm(rotulo, icono, accion, primario = false) {
+        const boton = botonCrm(rotulo, accion, primario);
+        boton.insertAdjacentHTML("afterbegin", ico(icono));
+        return boton;
+      }
+
+      function tiposModeloCrm() {
+        return [["contrato", t("Contrato")], ["carta", t("Carta")], ["otro", t("Outro")]];
+      }
+
+      function idiomasCrm() {
+        return [["pt", t("Português")], ["es", t("Espanhol")]];
+      }
+
+      async function mostrarModelosCrm(contenido, pedir, recargar) {
+        const { modelos } = await pedir("modelos", "listar");
+        const tipos = new Map(tiposModeloCrm());
+        const idiomas = new Map(idiomasCrm());
+        const lista = textoFaseIde("div", "", "crm-contenido");
+        const editar = id => accionCrm(lista, async () => {
+          const [{ variables }, datos] = await Promise.all([
+            pedir("modelos", "variables"), id ? pedir("modelos", "obtener", { id }) : {}
+          ]);
+          if (lista.isConnected) editarModeloCrm(contenido, pedir, recargar, variables, datos.modelo);
+        });
+        for (const modelo of modelos) {
+          const fila = textoFaseIde("div", "", "crm-fila");
+          const datos = textoFaseIde("div", "");
+          datos.append(textoFaseIde("strong", modelo.nombre),
+            textoFaseIde("p", [tipos.get(modelo.tipo), idiomas.get(modelo.idioma), fechaCrm(modelo.actualizado)].join(" / "), "muted"));
+          const acciones = textoFaseIde("div", "", "crm-barra");
+          acciones.append(botonCrm(t("Editar"), () => editar(modelo.id)),
+            botonCrm(t("Apagar"), () => confirmarCrm(t("Apagar modelo"), t("Deseja apagar este modelo?"),
+              () => accionCrm(lista, async () => {
+                await pedir("modelos", "borrar", { id: modelo.id, confirmado: true });
+                recargar();
+              }))));
+          fila.append(datos, acciones);
+          lista.append(fila);
+        }
+        if (!modelos.length) lista.append(textoFaseIde("p", t("Nenhum modelo cadastrado."), "muted"));
+        const barra = textoFaseIde("div", "", "crm-fila");
+        barra.append(textoFaseIde("h2", t("Modelos")),
+          botonIconoCrm(t("Novo modelo"), "plus", () => editar(), true));
+        contenido.replaceChildren(barra, lista);
+      }
+
+      function editarModeloCrm(contenido, pedir, recargar, variables, modelo = {}) {
+        const titulo = t("Prévia do modelo");
+        const formulario = crearFormularioCrm([
+          ["nombre", t("Nome"), "text", true],
+          ["idioma", t("Idioma"), "text", true, idiomasCrm()],
+          ["tipo", t("Tipo"), "text", true, tiposModeloCrm()],
+          ["cuerpo", t("Texto do modelo"), "textarea", true]
+        ], { idioma: idiomaActual, tipo: "contrato", ...modelo }, t("Salvar modelo"), async valores => {
+          await pedir("modelos", "guardar", { modelo: { ...valores, ...(modelo.id ? { id: modelo.id } : {}) } });
+          recargar();
+        });
+        const cuerpo = formulario.elements.cuerpo;
+        cuerpo.maxLength = 100000;
+        cuerpo.rows = 13;
+        const marcadores = textoFaseIde("aside", "", "crm-contenido");
+        marcadores.append(textoFaseIde("h3", t("Marcadores")));
+        const lista = textoFaseIde("div", "", "crm-marcadores");
+        const actualizar = () => previa.replaceChildren(previsualizarHtmlCrm(titulo,
+          '<style>body{margin:2rem;color:#18181b;font:16px/1.6 system-ui}main{white-space:pre-wrap;overflow-wrap:anywhere}mark{background:#ffed9f}</style><main>' +
+          escaparHtml(cuerpo.value).replace(/\{\{[^{}]+\}\}/g, '<mark>$&</mark>') + '</main>'));
+        for (const { clave, descripcion } of variables) {
+          const marca = "{{" + clave + "}}";
+          const boton = botonCrm(marca, () => {
+            const { selectionStart, selectionEnd } = cuerpo;
+            if (cuerpo.value.length + marca.length - (selectionEnd - selectionStart) > cuerpo.maxLength) return;
+            cuerpo.setRangeText(marca, selectionStart, selectionEnd, "end");
+            cuerpo.focus();
+            actualizar();
+          });
+          boton.title = descripcion || "";
+          lista.append(boton);
+        }
+        marcadores.append(lista);
+        const editor = textoFaseIde("div", "", "crm-editor-modelo");
+        editor.append(formulario, marcadores);
+        const previa = textoFaseIde("div", "");
+        const ver = botonCrm(titulo, actualizar);
+        contenido.replaceChildren(textoFaseIde("h2", modelo.id ? t("Editar modelo") : t("Novo modelo")),
+          editor, nodoDisenoIde("div", "crm-barra", ver, botonCrm(t("Voltar para modelos"), recargar)), previa);
+      }
+
+      async function generarContratoCrm(panel, pedir, proceso) {
+        const { modelos } = await pedir("modelos", "listar");
+        const contratos = modelos.filter(modelo => modelo.tipo === "contrato");
+        if (!contratos.length) falloCrm(t("Cadastre um modelo do tipo contrato para continuar."));
+        const resultado = textoFaseIde("div", "", "crm-contenido");
+        const formulario = crearFormularioCrm([["modeloId", t("Modelo"), "text", true,
+          contratos.map(modelo => [modelo.id, modelo.nombre])]], { modeloId: contratos[0].id }, t("Ver prévia"), async ({ modeloId }) => {
+          resultado.replaceChildren();
+          const campos = { modeloId, procesoId: proceso.id };
+          const { html, faltan } = await pedir("modelos", "vistaPrevia", campos);
+          const documento = new DOMParser().parseFromString(html, "text/html");
+          if (faltan.length) {
+            const estilo = documento.createElement("style");
+            estilo.textContent = "mark{background:#ffed9f;color:#18181b}";
+            documento.head.append(estilo);
+            const arbol = documento.createTreeWalker(documento.body, NodeFilter.SHOW_TEXT);
+            const textos = [];
+            while (arbol.nextNode()) textos.push(arbol.currentNode);
+            for (const texto of textos) {
+              if (!/_{6,}/.test(texto.data) || texto.parentElement.closest("style,script")) continue;
+              const partes = texto.data.split(/(_{6,})/);
+              texto.replaceWith(...partes.map((parte, indice) => indice % 2 ? textoFaseIde("mark", parte) : parte));
+            }
+          }
+          const selector = formulario.elements.modeloId;
+          if (!resultado.isConnected || selector.value !== modeloId) return;
+          const guardar = botonCrm(t("Salvar contrato"), () => accionCrm(resultado, async () => {
+            guardar.disabled = selector.disabled = formulario.querySelector('[type="submit"]').disabled = true;
+            try {
+              const { documento } = await pedir("modelos", "generar", campos);
+              const imprimir = botonIconoCrm(t("Imprimir / salvar PDF"), "printer",
+                () => accionCrm(resultado, () => imprimirDocumentoCrm(resultado, pedir, documento)));
+              resultado.replaceChildren(textoFaseIde("p", t("Contrato salvo nos documentos do processo.")), imprimir);
+            } finally {
+              guardar.disabled = selector.disabled = formulario.querySelector('[type="submit"]').disabled = false;
+            }
+          }), true);
+          resultado.append(previsualizarHtmlCrm(t("Prévia do contrato"), documento.documentElement.outerHTML), guardar);
+          if (faltan.length) resultado.prepend(textoFaseIde("p",
+            t("Campos faltantes: {campos}", { campos: faltan.join(", ") }), "crm-aviso"));
+        });
+        formulario.elements.modeloId.onchange = () => resultado.replaceChildren();
+        panel.replaceChildren(textoFaseIde("h3", t("Gerar contrato")), formulario, resultado);
+      }
+
+
+      function estadosFacturaCrm() {
+        return [["borrador", t("Rascunho")], ["emitida", t("Emitida")],
+          ["pagada", t("Paga")], ["anulada", t("Anulada")]];
+      }
+
+      function tablaDatosCrm(rotulos) {
+        const tabla = document.createElement("table");
+        const cabecera = tabla.createTHead().insertRow();
+        for (const rotulo of rotulos) {
+          const celda = textoFaseIde("th", rotulo);
+          celda.scope = "col";
+          cabecera.append(celda);
+        }
+        const cuerpo = tabla.createTBody();
+        const envoltura = nodoDisenoIde("div", "crm-tabla", tabla);
+        return { cuerpo, envoltura };
+      }
+
+      async function mostrarFacturasCrm(panel, pedir, recargar, cliente, procesoInicial) {
+        const { clientes } = cliente ? { clientes: [cliente] } : await pedir("clientes", "listar");
+        const estados = estadosFacturaCrm();
+        const rotulos = new Map(estados);
+        const nombres = new Map(clientes.map(persona => [persona.id, nombreClienteCrm(persona)]));
+        const lista = textoFaseIde("div", "", "crm-contenido");
+        const filtros = crearFormularioCrm([
+          ["anio", t("Ano"), "number"],
+          ["estado", t("Estado"), "text", false, [["", t("Todos")], ...estados]]
+        ], {}, t("Filtrar"), cargar);
+        filtros.elements.anio.min = 1;
+        filtros.elements.anio.max = 9999;
+        const editar = factura => editarFacturaCrm(panel, pedir, recargar, clientes, factura);
+        const titulo = textoFaseIde("h2", t("Faturas"));
+        const nuevo = botonIconoCrm(t("Nova fatura"), "plus", () => accionCrm(panel, () => editar()), true);
+        nuevo.disabled = !clientes.length;
+        if (!clientes.length) lista.append(textoFaseIde("p", t("Cadastre um cliente para criar uma fatura."), "muted"));
+        panel.replaceChildren(nodoDisenoIde("div", "crm-fila", titulo, nuevo), filtros, lista);
+
+        async function cargar({ anio, estado } = {}) {
+          const { facturas } = await pedir("facturas", "listar", {
+            ...(cliente ? { clienteId: cliente.id } : {}),
+            ...(anio ? { anio: Number(anio) } : {}), ...(estado ? { estado } : {})
+          });
+          if (!lista.isConnected) return;
+          const { cuerpo, envoltura } = tablaDatosCrm([
+            t("Fatura"), t("Cliente"), t("Data"), t("Vencimento"), t("Estado"), t("Total"), t("Ações")
+          ]);
+          envoltura.classList.add("crm-facturas");
+          for (const factura of facturas) {
+            const fila = cuerpo.insertRow();
+            for (const valor of [factura.codigo || t("Rascunho"), nombres.get(factura.clienteId) || "—",
+              fechaCrm(factura.fecha), fechaCrm(factura.vencimiento), rotulos.get(factura.estado), eurosCrm(factura.total)]) {
+              fila.insertCell().textContent = valor;
+            }
+            fila.insertCell().append(botonCrm(factura.estado === "borrador" ? t("Editar") : t("Abrir"),
+              () => accionCrm(lista, async () => {
+                const { factura: detalle } = await pedir("facturas", "obtener", { id: factura.id });
+                if (!lista.isConnected) return;
+                if (detalle.estado === "borrador") await editar(detalle);
+                else mostrarFacturaEmitidaCrm(panel, pedir, recargar, detalle);
+              })));
+          }
+          lista.replaceChildren(facturas.length ? envoltura : textoFaseIde("p", t("Nenhuma fatura encontrada."), "muted"));
+        }
+
+        if (procesoInicial) await editar({
+          clienteId: cliente.id, procesoId: procesoInicial.id,
+          lineas: procesoInicial.honorarios > 0
+            ? [{ concepto: nombreProcesoCrm(procesoInicial), cantidad: 1, precio: procesoInicial.honorarios }] : []
+        });
+        else if (clientes.length) await cargar();
+      }
+
+      function importeFacturaCrm(panel, factura) {
+        const importes = [
+          [t("Base"), factura.base], ["IVA", factura.iva], ["IRPF", -factura.irpf], [t("Total"), factura.total]
+        ];
+        panel.replaceChildren(...importes.map(([rotulo, valor]) =>
+          nodoDisenoIde("div", "crm-fila", textoFaseIde("span", rotulo), textoFaseIde("strong", eurosCrm(valor)))));
+      }
+
+      async function editarFacturaCrm(panel, pedir, recargar, clientes, factura = {}) {
+        const referencia = panel.firstElementChild;
+        const { asesoria } = factura.id ? {} : await pedir("asesoria", "obtener");
+        if (!referencia?.isConnected) return;
+        const formulario = crearFormularioCrm([
+          ["clienteId", t("Cliente"), "text", true, clientes.map(cliente => [cliente.id, nombreClienteCrm(cliente)])],
+          ["procesoId", t("Processo"), "text", false, [["", t("Sem processo")]]],
+          ["fecha", t("Data"), "date", true], ["vencimiento", t("Vencimento"), "date"],
+          ["ivaPct", t("IVA (%)"), "number", true], ["irpfPct", t("IRPF (%)"), "number", true],
+          ["notas", t("Observações"), "textarea"]
+        ], { clienteId: clientes[0]?.id, fecha: fechaLocalAdmin(),
+          ivaPct: asesoria?.ivaPorDefecto ?? 21, irpfPct: asesoria?.irpfPorDefecto ?? 0, ...factura },
+          t("Salvar rascunho"), async valores => {
+            const lineas = leerLineas(true);
+            if (!lineas.length) falloCrm(t("Adicione pelo menos um item à fatura."));
+            if (valores.vencimiento && valores.vencimiento < valores.fecha)
+              falloCrm(t("O vencimento deve ser igual ou posterior à data da fatura."));
+            await pedir("facturas", "guardar", { factura: {
+              ...(factura.id ? { id: factura.id } : {}), ...valores,
+              procesoId: valores.procesoId || null,
+              ivaPct: Number(valores.ivaPct), irpfPct: Number(valores.irpfPct), lineas
+            } });
+            recargar();
+          });
+        const { clienteId, procesoId, ivaPct, irpfPct } = formulario.elements;
+        for (const control of [ivaPct, irpfPct]) {
+          control.min = 0;
+          control.max = 100;
+          control.step = "any";
+        }
+        const enviar = formulario.querySelector('[type="submit"]');
+        const lineas = textoFaseIde("div", "", "crm-contenido crm-ancho");
+        const importes = textoFaseIde("div", "", "crm-importes crm-ancho");
+        importes.setAttribute("aria-live", "polite");
+        const leerLineas = estricto => [...lineas.children].map(fila => {
+          const [concepto, cantidad, precio] = fila.querySelectorAll("input");
+          if (estricto && !concepto.value.trim()) falloCrm(t("Informe a descrição de cada item."));
+          return { concepto: concepto.value.trim(), cantidad: Number(cantidad.value),
+            precio: estricto ? centimosCrm(precio.value) : Math.round((Number(precio.value.replace(",", ".")) || 0) * 100) };
+        });
+        const actualizar = () => {
+          const base = leerLineas(false).reduce((suma, linea) => suma + Math.round(linea.cantidad * linea.precio), 0);
+          const iva = Math.round(base * Number(ivaPct.value) / 100);
+          const irpf = Math.round(base * Number(irpfPct.value) / 100);
+          importeFacturaCrm(importes, { base, iva, irpf, total: base + iva - irpf });
+        };
+        function agregar(linea = {}) {
+          const fila = textoFaseIde("div", "", "crm-linea-factura");
+          const campos = [
+            [t("Descrição"), "text", linea.concepto ?? ""],
+            [t("Quantidade"), "number", linea.cantidad ?? 1],
+            [t("Preço unitário (€)"), "text", linea.precio == null ? "" : (linea.precio / 100).toFixed(2), "decimal"]
+          ];
+          for (const [rotulo, tipo, valor, modo] of campos) {
+            const campo = document.createElement("input");
+            campo.required = true;
+            campo.type = tipo;
+            campo.value = valor;
+            if (tipo === "number") {
+              campo.min = "0.01";
+              campo.step = "any";
+            }
+            if (modo) campo.inputMode = modo;
+            const etiqueta = textoFaseIde("label", rotulo);
+            etiqueta.append(campo);
+            fila.append(etiqueta);
+          }
+          fila.append(botonCrm(t("Remover item"), () => { fila.remove(); actualizar(); }));
+          lineas.append(fila);
+          actualizar();
+        }
+        for (const linea of factura.lineas?.length ? factura.lineas : [{}]) agregar(linea);
+        const cargarProcesos = async (seleccion = "") => {
+          const id = clienteId.value;
+          procesoId.replaceChildren(new Option(t("Sem processo"), ""));
+          procesoId.disabled = enviar.disabled = true;
+          const { procesos } = await pedir("procesos", "listar", { clienteId: id });
+          if (clienteId.value !== id || !formulario.isConnected) return;
+          for (const proceso of procesos) procesoId.add(new Option(nombreProcesoCrm(proceso), proceso.id));
+          procesoId.value = seleccion || "";
+          procesoId.disabled = enviar.disabled = false;
+        };
+        clienteId.onchange = () => accionCrm(panel, cargarProcesos);
+        formulario.addEventListener("input", actualizar);
+        formulario.querySelector(".crm-aviso").before(textoFaseIde("h3", t("Itens da fatura"), "crm-ancho"), lineas,
+          nodoDisenoIde("div", "crm-barra crm-ancho", botonIconoCrm(t("Adicionar item"), "plus", () => agregar())), importes);
+        const acciones = textoFaseIde("div", "", "crm-barra");
+        acciones.append(botonCrm(t("Voltar para faturas"), recargar));
+        if (factura.id) {
+          acciones.append(botonCrm(t("Emitir fatura"), () => confirmarCrm(t("Emitir fatura"),
+            t("Depois de emitir, você não poderá editar esta fatura. Deseja emitir o rascunho salvo?"),
+            () => accionCrm(panel, async () => {
+              await pedir("facturas", "emitir", { id: factura.id });
+              recargar();
+            })), true),
+          botonCrm(t("Apagar rascunho"), () => confirmarCrm(t("Apagar rascunho"), t("Deseja apagar este rascunho?"),
+            () => accionCrm(panel, async () => {
+              await pedir("facturas", "borrar", { id: factura.id, confirmado: true });
+              recargar();
+            }))));
+        }
+        panel.replaceChildren(textoFaseIde("h3", factura.id ? t("Rascunho") : t("Nova fatura")), formulario, acciones);
+        await cargarProcesos(factura.procesoId);
+      }
+
+      function mostrarFacturaEmitidaCrm(panel, pedir, recargar, factura) {
+        const importes = textoFaseIde("div", "", "crm-importes");
+        importeFacturaCrm(importes, factura);
+        const acciones = textoFaseIde("div", "", "crm-barra");
+        const editor = textoFaseIde("div", "", "crm-contenido");
+        const editar = (campos, valores, rotulo, guardar) => editor.replaceChildren(
+          crearFormularioCrm(campos, valores, rotulo, async entrada => {
+            await guardar(entrada);
+            recargar();
+          }), botonCrm(t("Cancelar"), () => editor.replaceChildren()));
+        acciones.append(botonCrm(t("Voltar para faturas"), recargar),
+          botonIconoCrm(t("Imprimir / salvar PDF"), "printer", () => accionCrm(panel, async () => {
+            const { html } = await pedir("facturas", "html", { id: factura.id });
+            if (acciones.isConnected) imprimirHtmlCrm(panel, factura.codigo, html);
+          })));
+        if (factura.estado === "emitida") acciones.append(botonCrm(t("Marcar como paga"), () => editar([
+          ["fecha", t("Data do pagamento"), "date", true], ["metodo", t("Forma de pagamento"), "text", true]
+        ], { fecha: fechaLocalAdmin() }, t("Marcar como paga"), valores =>
+          pedir("facturas", "pagar", { id: factura.id, ...valores })), true));
+        if (["emitida", "pagada"].includes(factura.estado)) acciones.append(botonCrm(t("Anular fatura"), () => {
+          editar([["motivo", t("Motivo da anulação"), "textarea", true]], {}, t("Confirmar anulação"), ({ motivo }) => {
+            if (!motivo.trim()) falloCrm(t("Informe o motivo da anulação."));
+            return pedir("facturas", "anular", { id: factura.id, motivo: motivo.trim(), confirmado: true });
+          });
+          editor.prepend(textoFaseIde("p", t("A anulação cria uma fatura retificativa com valores negativos e mantém a original como anulada.")));
+        }));
+        const { cuerpo, envoltura } = tablaDatosCrm([t("Descrição"), t("Quantidade"), t("Preço unitário (€)")]);
+        for (const linea of factura.lineas) {
+          const fila = cuerpo.insertRow();
+          for (const valor of [linea.concepto, linea.cantidad, eurosCrm(linea.precio)]) fila.insertCell().textContent = valor;
+        }
+        const estado = new Map(estadosFacturaCrm()).get(factura.estado);
+        panel.replaceChildren(textoFaseIde("h3", factura.codigo), textoFaseIde("p",
+          [estado, fechaCrm(factura.fecha), nombreClienteCrm(factura.datosCliente)].filter(Boolean).join(" / "), "muted"),
+          envoltura, importes, acciones, editor);
+      }
+
+
+      function datosInformeCrm(contenido, datos) {
+        for (const [rotulo, valor] of datos) {
+          contenido.append(nodoDisenoIde("div", "crm-fila",
+            textoFaseIde("span", rotulo), textoFaseIde("strong", valor)));
+        }
+        return contenido;
+      }
+
+      function graficoInformeCrm(meses) {
+        const mesesConImporte = meses.filter(({ facturado, cobrado }) => facturado !== 0 || cobrado !== 0);
+        const seccion = textoFaseIde("section", "", "crm-contenido crm-grafico");
+        seccion.append(textoFaseIde("h3", t("Faturado e recebido por mês")));
+        if (!mesesConImporte.length) {
+          seccion.append(textoFaseIde("p", t("Nenhuma fatura no período"), "muted"));
+          return seccion;
+        }
+        const escala = mesesConImporte.reduce((maximo, mes) => Math.max(maximo, Math.abs(mes.facturado), Math.abs(mes.cobrado)), 1);
+        for (const { mes, facturado, cobrado } of mesesConImporte) {
+          const grupo = textoFaseIde("div", "", "crm-mes-informe");
+          const fecha = /^\d{4}-\d{2}$/.test(mes) ? new Date(mes + "-15T12:00:00") : null;
+          grupo.append(textoFaseIde("strong", fecha ? fecha.toLocaleDateString(
+            idiomaActual === "es" ? "es-ES" : "pt-BR", { month: "short", year: "numeric" }) : mes));
+          for (const [rotulo, valor, clase] of [
+            [t("Faturado"), facturado, "crm-facturado"], [t("Recebido"), cobrado, "crm-cobrado"]
+          ]) {
+            const pista = textoFaseIde("span", "", "crm-pista");
+            pista.setAttribute("aria-hidden", "true");
+            const barra = textoFaseIde("span", "", clase);
+            barra.style.width = (100 * Math.abs(valor) / escala) + "%";
+            if (valor < 0) barra.dataset.negativo = "";
+            pista.append(barra);
+            grupo.append(nodoDisenoIde("div", "crm-serie-informe",
+              textoFaseIde("span", rotulo), pista, textoFaseIde("span", eurosCrm(valor))));
+          }
+          seccion.append(grupo);
+        }
+        return seccion;
+      }
+
+      async function mostrarInformesCrm(contenido, pedir) {
+        const hoy = fechaLocalAdmin();
+        const anio = Number(hoy.slice(0, 4));
+        const periodo = { desde: anio + "-01-01", hasta: hoy };
+        const resultado = textoFaseIde("div", "", "crm-contenido");
+        const fiscal = textoFaseIde("div", "", "crm-contenido");
+        const estadoCsv = textoFaseIde("p", "", "muted");
+        estadoCsv.setAttribute("role", "status");
+        const fechas = crearFormularioCrm([
+          ["desde", t("De"), "date", true], ["hasta", t("Até"), "date", true]
+        ], periodo, t("Aplicar período"), cargar);
+        const trimestre = crearFormularioCrm([
+          ["anio", t("Ano"), "number", true],
+          ["trimestre", t("Trimestre"), "text", true, [1, 2, 3, 4].map(numero => [numero, String(numero)])]
+        ], { anio, trimestre: Math.ceil(Number(hoy.slice(5, 7)) / 3) }, t("Consultar trimestre"), cargarTrimestre);
+        trimestre.elements.anio.min = 1;
+        trimestre.elements.anio.max = 9999;
+        const exportar = crearFormularioCrm([["tipo", t("Dados para exportar"), "text", true, [
+          ["facturas", t("Faturas")], ["pagos", t("Pagamentos")], ["procesos", t("Processos")]
+        ]]], { tipo: "facturas" }, t("Exportar CSV"), async ({ tipo }) => {
+          estadoCsv.textContent = "";
+          const { archivo, cancelado } = await pedir("informes", "exportarCsv", { tipo, ...periodo }, 120000);
+          if (!cancelado) estadoCsv.textContent = t("CSV salvo: {arquivo}", { arquivo: archivo });
+        });
+        contenido.replaceChildren(textoFaseIde("h2", t("Relatórios")), fechas, resultado,
+          textoFaseIde("h3", t("Trimestre · modelos 303 e 130")),
+          textoFaseIde("p", t("Apenas informativo. Confira com sua gestoria."), "muted"), trimestre, fiscal, exportar, estadoCsv);
+
+        async function cargar({ desde, hasta }) {
+          if (desde > hasta) falloCrm(t("A data inicial deve ser anterior ou igual à final."));
+          const datos = await pedir("informes", "resumen", { desde, hasta });
+          Object.assign(periodo, { desde, hasta });
+          estadoCsv.textContent = "";
+          exportar.querySelector('[type="submit"]').disabled = false;
+          const cifras = datosInformeCrm(textoFaseIde("section", "", "crm-cifras"), [
+            [t("Faturado"), eurosCrm(datos.facturado.total)], [t("Recebido"), eurosCrm(datos.cobrado)],
+            [t("Pendente"), eurosCrm(datos.pendiente)], [t("Faturas vencidas"), datos.vencidas],
+            [t("Prazos vencidos"), datos.plazosVencidos], [t("Novos clientes"), datos.clientesNuevos]
+          ]);
+          const desglose = datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+            [t("Base"), eurosCrm(datos.facturado.base)], ["IVA", eurosCrm(datos.facturado.iva)],
+            ["IRPF", eurosCrm(datos.facturado.irpf)]
+          ]);
+          const procesos = textoFaseIde("div", "", "crm-cifras");
+          for (const [titulo, grupos] of [[t("Processos por tipo"), datos.procesos.porTipo],
+            [t("Processos por estado"), datos.procesos.porEstado]]) {
+            const bloque = textoFaseIde("section", "");
+            bloque.append(textoFaseIde("h3", titulo));
+            const nombres = new Map(estadosCrm(Object.keys(datos.procesos.porEstado)));
+            const entradas = Object.entries(grupos).map(([clave, cantidad]) =>
+              [grupos === datos.procesos.porEstado ? nombres.get(clave) : t(clave), cantidad]);
+            if (entradas.length) datosInformeCrm(bloque, entradas);
+            else bloque.append(textoFaseIde("p", t("Nenhum processo no período."), "muted"));
+            procesos.append(bloque);
+          }
+          resultado.replaceChildren(textoFaseIde("h3", t("Resumo do período")),
+            textoFaseIde("p", fechaCrm(desde) + " – " + fechaCrm(hasta), "muted"),
+            cifras, desglose, graficoInformeCrm(datos.porMes), procesos,
+            datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+              [t("Decisões favoráveis"), datos.procesos.favorables], [t("Decisões desfavoráveis"), datos.procesos.desfavorables]
+            ]));
+        }
+
+        async function cargarTrimestre(valores) {
+          const { baseImponible, ivaRepercutido, irpfRetenido, facturas } = await pedir("informes", "trimestre",
+            { anio: Number(valores.anio), trimestre: Number(valores.trimestre) });
+          fiscal.replaceChildren(
+            textoFaseIde("p", valores.trimestre + " / " + valores.anio, "muted"),
+            datosInformeCrm(textoFaseIde("div", "", "crm-cifras"), [
+              [t("Base tributável"), eurosCrm(baseImponible)], [t("IVA repercutido"), eurosCrm(ivaRepercutido)],
+              [t("IRPF retido"), eurosCrm(irpfRetenido)], [t("Faturas"), facturas]
+            ]));
+        }
+
+        exportar.querySelector('[type="submit"]').disabled = true;
+        const controles = [fechas, trimestre].map(formulario => formulario.querySelector('[type="submit"]'));
+        for (const control of controles) control.disabled = true;
+        await Promise.all([
+          accionCrm(resultado, () => cargar(periodo)).finally(() => { controles[0].disabled = false; }),
+          accionCrm(fiscal, () => cargarTrimestre({ anio, trimestre: trimestre.elements.trimestre.value }))
+            .finally(() => { controles[1].disabled = false; })
+        ]);
+      }
+
+
+      function tareasIaCrm() {
+        return [
+          ["resumen", t("Resumo do processo")], ["faltantes", t("Documentos que faltam")],
+          ["correo", t("Rascunho de e-mail")], ["requerimiento", t("Resposta a requerimento")]
+        ];
+      }
+
+      function asistenteProcesoCrm(panel, pedir, cliente, proceso, modelo) {
+        const salida = textoFaseIde("div", "", "crm-contenido");
+        salida.setAttribute("aria-live", "polite");
+        const formulario = crearFormularioCrm([
+          ["tarea", t("Tarefa"), "text", true, tareasIaCrm()],
+          ["idioma", t("Idioma da resposta"), "text", true, idiomasCrm()],
+          ["indicacion", t("Orientação adicional (opcional)"), "textarea"]
+        ], { tarea: "resumen", idioma: idiomaActual }, t("Gerar com IA local"), async ({ tarea, idioma, indicacion }) => {
+          salida.replaceChildren(textoFaseIde("p", t("Gerando resposta no PC…"), "muted"));
+          try {
+            const respuesta = await pedir("ia", "pedir", {
+              clienteId: cliente.id, procesoId: proceso.id, tarea, idioma,
+              ...(indicacion.trim() ? { indicacion: indicacion.trim() } : {})
+            }, 120000);
+            const texto = textoFaseIde("textarea", "");
+            texto.readOnly = true;
+            texto.rows = 10;
+            texto.value = respuesta.texto;
+            const etiqueta = textoFaseIde("label", t("Resposta da IA local"));
+            etiqueta.append(texto);
+            salida.replaceChildren(etiqueta, textoFaseIde("p", respuesta.modelo || modelo || "", "muted"));
+          } catch (error) {
+            salida.replaceChildren();
+            throw error;
+          }
+        });
+        panel.replaceChildren(textoFaseIde("h3", t("Assistente")),
+          textoFaseIde("p", t("O assistente roda só neste PC com o Ollama."), "muted"), formulario, salida);
+      }
+
+      async function comprobarAsistentesCrm(pedir, estado, asistentes, reintentar) {
+        reintentar.disabled = true;
+        estado.textContent = t("Verificando o Ollama neste PC…");
+        asistentes.forEach(({ boton }) => { boton.disabled = true; });
+        try {
+          const { disponible, modelo, motivo } = await pedir("ia", "estado");
+          if (!estado.isConnected) return;
+          if (disponible) {
+            estado.textContent = t("O assistente roda só neste PC com o Ollama.");
+          } else if (motivo === "sin_modelo_local") {
+            estado.textContent = t("Nenhum modelo local do Ollama instalado. Modelos na nuvem não são usados para proteger os dados dos clientes.");
+          } else {
+            estado.textContent = t("O Ollama está indisponível neste PC.");
+          }
+          asistentes.forEach(asistente => {
+            asistente.boton.disabled = !disponible;
+            asistente.modelo = modelo;
+          });
+          reintentar.hidden = disponible;
+        } catch (error) {
+          if (estado.isConnected) estado.textContent = avisoCrm(error);
+        } finally { reintentar.disabled = false; }
+      }
+
 
       function nombreClienteCrm(cliente) {
         return [cliente?.nombre, cliente?.apellidos].filter(Boolean).join(" ");
@@ -25881,25 +26545,40 @@ self.addEventListener("fetch", evento => {
           ["observaciones", t("Observações"), "textarea"],
           ["consentimiento_fecha", t("Data do consentimento RGPD"), "date", true],
           ["consentimiento_finalidad", t("Finalidade do consentimento"), "text", true],
-          ["consentimiento_version", t("Versão do texto de consentimento"), "text", true]
+          ["consentimiento_version", t("Versão do texto de consentimento"), "text", true],
+          ["consentimientoIa", t("Consentimento para IA local"), "checkbox"]
         ];
         const formulario = crearFormularioCrm(campos, {
           ...cliente, documento_tipo: cliente.documento?.tipo, documento_numero: cliente.documento?.numero,
           consentimiento_fecha: cliente.consentimiento?.fecha, consentimiento_finalidad: cliente.consentimiento?.finalidad,
           consentimiento_version: cliente.consentimiento?.version
         }, t("Salvar cliente"), async entrada => {
+          const { consentimientoIa, ...textos } = entrada;
           const { documento_tipo, documento_numero, consentimiento_fecha, consentimiento_finalidad, consentimiento_version,
-            ...valores } = Object.fromEntries(Object.entries(entrada).map(([clave, valor]) => [clave, valor.trim()]));
+            ...valores } = Object.fromEntries(Object.entries(textos).map(([clave, valor]) => [clave, valor.trim()]));
           if (!valores.nombre || !consentimiento_fecha || !consentimiento_finalidad || !consentimiento_version)
             falloCrm(t("Preencha o nome e os dados do consentimento RGPD."));
           const guardado = await pedir("clientes", "guardar", { cliente: {
             ...valores, ...(cliente.id ? { id: cliente.id } : {}),
             documento: { tipo: documento_tipo, numero: documento_numero },
+            consentimientoIa,
+            consentimientoIaFecha: consentimientoIa ? cliente.consentimientoIaFecha || fechaLocalAdmin() : null,
             consentimiento: { fecha: consentimiento_fecha, finalidad: consentimiento_finalidad, version: consentimiento_version }
           } });
           const id = guardado.cliente?.id ?? guardado.id ?? cliente.id;
           abrirVistaCrm(id == null ? "clientes" : "cliente", id);
         });
+        const interruptor = formulario.elements.consentimientoIa;
+        interruptor.setAttribute("role", "switch");
+        const ayuda = textoFaseIde("p", t("A IA roda só neste PC. Salve a ficha para aplicar a alteração de consentimento."), "muted crm-ancho");
+        ayuda.id = "crmAyudaConsentimientoIa";
+        interruptor.setAttribute("aria-describedby", ayuda.id);
+        interruptor.parentElement.classList.add("crm-ancho");
+        interruptor.parentElement.after(ayuda);
+        if (cliente.consentimientoIa && cliente.consentimientoIaFecha) {
+          ayuda.append(document.createElement("br"), t("Consentimento para IA local registrado em {data}.",
+            { data: fechaCrm(cliente.consentimientoIaFecha) }));
+        }
         contenido.replaceChildren(
           textoFaseIde("h2", cliente.id ? t("Editar cliente") : t("Novo cliente")),
           formulario, botonCrm(t("Cancelar"), () => abrirVistaCrm(cliente.id ? "cliente" : "clientes", cliente.id))
@@ -25916,7 +26595,7 @@ self.addEventListener("fetch", evento => {
         const pestanas = textoFaseIde("nav", "", "crm-barra");
         pestanas.setAttribute("aria-label", t("Ficha do cliente"));
         for (const [area, rotulo] of [["datos", t("Dados")], ["procesos", t("Processos")],
-          ["documentos", t("Documentos")], ["pagos", t("Pagamentos")], ["historial", t("Histórico")]]) {
+          ["documentos", t("Documentos")], ["pagos", t("Pagamentos")], ["facturas", t("Faturas")], ["historial", t("Histórico")]]) {
           const boton = botonCrm(rotulo, () => abrirVistaCrm("cliente", id, area));
           if (fichaCrm === area) boton.setAttribute("aria-current", "true");
           pestanas.append(boton);
@@ -25926,6 +26605,7 @@ self.addEventListener("fetch", evento => {
         if (fichaCrm === "datos") mostrarFormularioClienteCrm(panel, pedir, cliente);
         if (fichaCrm === "procesos") await mostrarProcesosClienteCrm(panel, pedir, recargar, cliente, datos);
         if (fichaCrm === "documentos") await mostrarDocumentosCrm(panel, pedir, cliente, datos);
+        if (fichaCrm === "facturas") await mostrarFacturasCrm(panel, pedir, recargar, cliente);
         if (fichaCrm === "pagos") await mostrarPagosCrm(panel, pedir, recargar, cliente, datos);
         if (fichaCrm === "historial") await mostrarHistorialCrm(panel, pedir, recargar, cliente, datos);
         if (fichaCrm !== "datos") return;
@@ -26058,6 +26738,17 @@ self.addEventListener("fetch", evento => {
         const catalogo = await pedir("procesos", "tipos");
         panel.append(botonCrm(t("Novo processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo), true));
         if (!procesos.length) panel.append(textoFaseIde("p", t("Nenhum processo cadastrado."), "muted"));
+        const asistentes = [];
+        const estadoIa = textoFaseIde("p", "", "muted");
+        estadoIa.id = "crmEstadoIa";
+        estadoIa.setAttribute("role", "status");
+        const revisarIa = botonCrm(t("Verificar Ollama novamente"),
+          () => comprobarAsistentesCrm(pedir, estadoIa, asistentes, revisarIa));
+        if (procesos.length) {
+          panel.append(estadoIa);
+          if (cliente.consentimientoIa) panel.append(revisarIa);
+          else estadoIa.textContent = t("Ative e salve o consentimento para IA local na ficha do cliente.");
+        }
         for (const proceso of procesos) {
           const fila = textoFaseIde("div", "", "crm-proceso");
           const estado = estadosCrm(catalogo.estados).find(([id]) => id === proceso.estado)?.[1] || proceso.estado;
@@ -26067,9 +26758,34 @@ self.addEventListener("fetch", evento => {
           barra.append(botonCrm(t("Editar processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso)),
             botonCrm(t("Checklist de documentos"), () => accionCrm(panel, () => mostrarRequisitosCrm(fila, pedir, proceso))),
             botonCrm(t("Novo prazo"), () => formularioPlazoCrm(panel, pedir, recargar, proceso)));
-          fila.append(barra);
+          const contrato = textoFaseIde("div", "", "crm-contenido");
+          const generar = botonIconoCrm(t("Gerar contrato"), "archivo", async () => {
+            if (contrato.hasChildNodes()) {
+              contrato.replaceChildren();
+              return;
+            }
+            generar.disabled = true;
+            try { await accionCrm(contrato, () => generarContratoCrm(contrato, pedir, proceso)); }
+            finally { generar.disabled = false; }
+          });
+          barra.append(generar);
+          barra.append(botonIconoCrm(t("Nova fatura"), "plus", () => accionCrm(panel,
+            () => mostrarFacturasCrm(panel, pedir, recargar, cliente, proceso))));
+          const panelIa = textoFaseIde("div", "", "crm-contenido");
+          const asistente = {};
+          asistente.boton = botonIconoCrm(t("Assistente"), "notebook-pen", () => {
+            if (panelIa.hasChildNodes()) panelIa.replaceChildren();
+            else asistenteProcesoCrm(panelIa, pedir, cliente, proceso, asistente.modelo);
+          });
+          asistente.boton.disabled = true;
+          asistente.boton.setAttribute("aria-describedby", estadoIa.id);
+          asistentes.push(asistente);
+          barra.append(asistente.boton);
+          fila.append(barra, contrato, panelIa);
           panel.append(fila);
         }
+        if (asistentes.length && cliente.consentimientoIa)
+          await comprobarAsistentesCrm(pedir, estadoIa, asistentes, revisarIa);
       }
 
       function formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso = {}) {
@@ -26325,6 +27041,10 @@ self.addEventListener("fetch", evento => {
                   await pedir("documentos", "borrar", { id: documento.id, confirmado: true });
                   await cargarDocumentos();
                 }))));
+              if (/^contrato-.*\.html$/i.test(documento.nombre)) {
+                acciones.prepend(botonIconoCrm(t("Imprimir / salvar PDF"), "printer",
+                  () => accionCrm(lista, () => imprimirDocumentoCrm(lista, pedir, documento))));
+              }
               fila.append(textoFaseIde("span", documento.nombre), acciones);
               grupo.append(fila);
             }
