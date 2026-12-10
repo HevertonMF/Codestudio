@@ -1,4 +1,11 @@
 {
+ "Atividade do editor": "Actividad del editor",
+ "Estado do editor": "Estado del editor",
+ "Git: {ramo}": "Git: {ramo}",
+ "Git indisponível": "Git no disponible",
+ "Disponível em uma pasta do PC no aplicativo": "Disponible en una carpeta del PC en la aplicación",
+ "Problemas: {erros} erro(s), {avisos} aviso(s)": "Problemas: {erros} error(es), {avisos} aviso(s)",
+ "Publicar": "Publicar",
  "Selecionar perfil: {nome}": "Seleccionar perfil: {nome}",
  "Fechar pasta de trabalho": "Cerrar carpeta de trabajo",
  "Nenhuma pasta aberta": "Ninguna carpeta abierta",
