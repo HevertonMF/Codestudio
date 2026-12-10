@@ -2501,6 +2501,15 @@
       border:1px dashed var(--control-line); border-radius:var(--radio-control);
     }
     #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-editor-modelo {
+      display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:var(--espacio-3);
+    }
+    #crm .crm-marcadores { display:flex; flex-wrap:wrap; gap:var(--espacio-1); max-height:18rem; overflow:auto; }
+    #crm .crm-marcadores button { overflow-wrap:anywhere; white-space:normal; }
+    #crm .crm-editor-modelo textarea { min-height:16rem; }
+    #crm .crm-previa { width:100%; min-height:24rem; border:1px solid var(--line); background:white; }
+    #crm .crm-impresion { position:fixed; inset:auto; width:1px; min-height:0; height:1px; opacity:0; pointer-events:none; }
+    @media (max-width:680px) { #crm .crm-editor-modelo { grid-template-columns:minmax(0,1fr); } }
     #crm .crm-nota { white-space:pre-wrap; }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
@@ -5376,6 +5385,7 @@ SOFTWARE.
         "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
         "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
         "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+        "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3h12v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
         "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
         "square-minus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" />",
         "square-plus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" /><path d=\"M12 8v8\" />",
@@ -25737,7 +25747,7 @@ self.addEventListener("fetch", evento => {
         const menu = textoFaseIde("nav", "", "crm-barra");
         menu.setAttribute("aria-label", t("Navegação do CRM"));
         for (const [vista, rotulo] of [["clientes", t("Clientes")], ["procesos", t("Processos")],
-          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["ajustes", t("Configurações do CRM")]]) {
+          ["plazos", t("Prazos")], ["asesoria", t("Dados da assessoria")], ["modelos", t("Modelos")], ["ajustes", t("Configurações do CRM")]]) {
           const boton = botonCrm(rotulo, () => abrirVistaCrm(vista));
           if (vistaCrm === vista || vista === "clientes" && vistaCrm === "cliente") boton.setAttribute("aria-current", "true");
           menu.append(boton);
@@ -25748,6 +25758,7 @@ self.addEventListener("fetch", evento => {
           case "cliente": void cargarCrm(contenido, mostrarFichaCrm); break;
           case "procesos": void cargarCrm(contenido, mostrarTableroCrm); break;
           case "plazos": void cargarCrm(contenido, mostrarAgendaCrm); break;
+          case "modelos": void cargarCrm(contenido, mostrarModelosCrm); break;
           case "asesoria": void cargarCrm(contenido, mostrarAsesoriaCrm); break;
           case "ajustes": void cargarCrm(contenido, mostrarCopiasCrm); break;
           default: void cargarCrm(contenido, mostrarClientesCrm);
@@ -25835,6 +25846,168 @@ self.addEventListener("fetch", evento => {
           control.step = "any";
         }
         contenido.replaceChildren(textoFaseIde("h2", t("Dados da assessoria")), aviso, formulario, estado);
+      }
+
+
+      function previsualizarHtmlCrm(titulo, html, imprimir = false) {
+        const marco = document.createElement("iframe");
+        marco.className = "crm-previa";
+        marco.title = titulo;
+        marco.setAttribute("sandbox", imprimir ? "allow-same-origin allow-modals" : "");
+        marco.referrerPolicy = "no-referrer";
+        const politica = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`;
+        marco.srcdoc = "<!doctype html>" + politica + html.replace(/^\s*<!doctype[^>]*>/i, "");
+        return marco;
+      }
+
+      function imprimirHtmlCrm(panel, titulo, html) {
+        const anterior = panel.querySelector(".crm-impresion");
+        anterior?.remove();
+        const marco = previsualizarHtmlCrm(titulo, html, true);
+        marco.classList.add("crm-impresion");
+        marco.addEventListener("load", () => {
+          if (marco.isConnected) marco.contentWindow.print();
+        }, { once: true });
+        panel.append(marco);
+      }
+
+      async function imprimirDocumentoCrm(panel, pedir, documento) {
+        const { b64 } = await pedir("documentos", "descargar", { id: documento.id }, 60000);
+        const html = new TextDecoder().decode(Uint8Array.from(atob(b64), letra => letra.charCodeAt(0)));
+        if (panel.isConnected) imprimirHtmlCrm(panel, documento.nombre, html);
+      }
+
+      function botonIconoCrm(rotulo, icono, accion, primario = false) {
+        const boton = botonCrm(rotulo, accion, primario);
+        boton.insertAdjacentHTML("afterbegin", ico(icono));
+        return boton;
+      }
+
+      function tiposModeloCrm() {
+        return [["contrato", t("Contrato")], ["carta", t("Carta")], ["otro", t("Outro")]];
+      }
+
+      function idiomasCrm() {
+        return [["pt", t("Português")], ["es", t("Espanhol")]];
+      }
+
+      async function mostrarModelosCrm(contenido, pedir, recargar) {
+        const { modelos } = await pedir("modelos", "listar");
+        const tipos = new Map(tiposModeloCrm());
+        const idiomas = new Map(idiomasCrm());
+        const lista = textoFaseIde("div", "", "crm-contenido");
+        const editar = id => accionCrm(lista, async () => {
+          const [{ variables }, datos] = await Promise.all([
+            pedir("modelos", "variables"), id ? pedir("modelos", "obtener", { id }) : {}
+          ]);
+          if (lista.isConnected) editarModeloCrm(contenido, pedir, recargar, variables, datos.modelo);
+        });
+        for (const modelo of modelos) {
+          const fila = textoFaseIde("div", "", "crm-fila");
+          const datos = textoFaseIde("div", "");
+          datos.append(textoFaseIde("strong", modelo.nombre),
+            textoFaseIde("p", [tipos.get(modelo.tipo), idiomas.get(modelo.idioma), fechaCrm(modelo.actualizado)].join(" / "), "muted"));
+          const acciones = textoFaseIde("div", "", "crm-barra");
+          acciones.append(botonCrm(t("Editar"), () => editar(modelo.id)),
+            botonCrm(t("Apagar"), () => confirmarCrm(t("Apagar modelo"), t("Deseja apagar este modelo?"),
+              () => accionCrm(lista, async () => {
+                await pedir("modelos", "borrar", { id: modelo.id, confirmado: true });
+                recargar();
+              }))));
+          fila.append(datos, acciones);
+          lista.append(fila);
+        }
+        if (!modelos.length) lista.append(textoFaseIde("p", t("Nenhum modelo cadastrado."), "muted"));
+        const barra = textoFaseIde("div", "", "crm-fila");
+        barra.append(textoFaseIde("h2", t("Modelos")),
+          botonIconoCrm(t("Novo modelo"), "plus", () => editar(), true));
+        contenido.replaceChildren(barra, lista);
+      }
+
+      function editarModeloCrm(contenido, pedir, recargar, variables, modelo = {}) {
+        const titulo = t("Prévia do modelo");
+        const formulario = crearFormularioCrm([
+          ["nombre", t("Nome"), "text", true],
+          ["idioma", t("Idioma"), "text", true, idiomasCrm()],
+          ["tipo", t("Tipo"), "text", true, tiposModeloCrm()],
+          ["cuerpo", t("Texto do modelo"), "textarea", true]
+        ], { idioma: idiomaActual, tipo: "contrato", ...modelo }, t("Salvar modelo"), async valores => {
+          await pedir("modelos", "guardar", { modelo: { ...valores, ...(modelo.id ? { id: modelo.id } : {}) } });
+          recargar();
+        });
+        const cuerpo = formulario.elements.cuerpo;
+        cuerpo.maxLength = 100000;
+        cuerpo.rows = 13;
+        const marcadores = textoFaseIde("aside", "", "crm-contenido");
+        marcadores.append(textoFaseIde("h3", t("Marcadores")));
+        const lista = textoFaseIde("div", "", "crm-marcadores");
+        const actualizar = () => previa.replaceChildren(previsualizarHtmlCrm(titulo,
+          '<style>body{margin:2rem;color:#18181b;font:16px/1.6 system-ui}main{white-space:pre-wrap;overflow-wrap:anywhere}mark{background:#ffed9f}</style><main>' +
+          escaparHtml(cuerpo.value).replace(/\{\{[^{}]+\}\}/g, '<mark>$&</mark>') + '</main>'));
+        for (const { clave, descripcion } of variables) {
+          const marca = "{{" + clave + "}}";
+          const boton = botonCrm(marca, () => {
+            const { selectionStart, selectionEnd } = cuerpo;
+            if (cuerpo.value.length + marca.length - (selectionEnd - selectionStart) > cuerpo.maxLength) return;
+            cuerpo.setRangeText(marca, selectionStart, selectionEnd, "end");
+            cuerpo.focus();
+            actualizar();
+          });
+          boton.title = descripcion || "";
+          lista.append(boton);
+        }
+        marcadores.append(lista);
+        const editor = textoFaseIde("div", "", "crm-editor-modelo");
+        editor.append(formulario, marcadores);
+        const previa = textoFaseIde("div", "");
+        const ver = botonCrm(titulo, actualizar);
+        contenido.replaceChildren(textoFaseIde("h2", modelo.id ? t("Editar modelo") : t("Novo modelo")),
+          editor, nodoDisenoIde("div", "crm-barra", ver, botonCrm(t("Voltar para modelos"), recargar)), previa);
+      }
+
+      async function generarContratoCrm(panel, pedir, proceso) {
+        const { modelos } = await pedir("modelos", "listar");
+        const contratos = modelos.filter(modelo => modelo.tipo === "contrato");
+        if (!contratos.length) falloCrm(t("Cadastre um modelo do tipo contrato para continuar."));
+        const resultado = textoFaseIde("div", "", "crm-contenido");
+        const formulario = crearFormularioCrm([["modeloId", t("Modelo"), "text", true,
+          contratos.map(modelo => [modelo.id, modelo.nombre])]], { modeloId: contratos[0].id }, t("Ver prévia"), async ({ modeloId }) => {
+          resultado.replaceChildren();
+          const campos = { modeloId, procesoId: proceso.id };
+          const { html, faltan } = await pedir("modelos", "vistaPrevia", campos);
+          const documento = new DOMParser().parseFromString(html, "text/html");
+          if (faltan.length) {
+            const estilo = documento.createElement("style");
+            estilo.textContent = "mark{background:#ffed9f;color:#18181b}";
+            documento.head.append(estilo);
+            const arbol = documento.createTreeWalker(documento.body, NodeFilter.SHOW_TEXT);
+            const textos = [];
+            while (arbol.nextNode()) textos.push(arbol.currentNode);
+            for (const texto of textos) {
+              if (!/_{6,}/.test(texto.data) || texto.parentElement.closest("style,script")) continue;
+              const partes = texto.data.split(/(_{6,})/);
+              texto.replaceWith(...partes.map((parte, indice) => indice % 2 ? textoFaseIde("mark", parte) : parte));
+            }
+          }
+          const selector = formulario.elements.modeloId;
+          if (!resultado.isConnected || selector.value !== modeloId) return;
+          const guardar = botonCrm(t("Salvar contrato"), () => accionCrm(resultado, async () => {
+            guardar.disabled = selector.disabled = formulario.querySelector('[type="submit"]').disabled = true;
+            try {
+              const { documento } = await pedir("modelos", "generar", campos);
+              const imprimir = botonIconoCrm(t("Imprimir / salvar PDF"), "printer",
+                () => accionCrm(resultado, () => imprimirDocumentoCrm(resultado, pedir, documento)));
+              resultado.replaceChildren(textoFaseIde("p", t("Contrato salvo nos documentos do processo.")), imprimir);
+            } finally {
+              guardar.disabled = selector.disabled = formulario.querySelector('[type="submit"]').disabled = false;
+            }
+          }), true);
+          resultado.append(previsualizarHtmlCrm(t("Prévia do contrato"), documento.documentElement.outerHTML), guardar);
+          if (faltan.length) resultado.prepend(textoFaseIde("p",
+            t("Campos faltantes: {campos}", { campos: faltan.join(", ") }), "crm-aviso"));
+        });
+        formulario.elements.modeloId.onchange = () => resultado.replaceChildren();
+        panel.replaceChildren(textoFaseIde("h3", t("Gerar contrato")), formulario, resultado);
       }
 
 
@@ -26108,7 +26281,18 @@ self.addEventListener("fetch", evento => {
           barra.append(botonCrm(t("Editar processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso)),
             botonCrm(t("Checklist de documentos"), () => accionCrm(panel, () => mostrarRequisitosCrm(fila, pedir, proceso))),
             botonCrm(t("Novo prazo"), () => formularioPlazoCrm(panel, pedir, recargar, proceso)));
-          fila.append(barra);
+          const contrato = textoFaseIde("div", "", "crm-contenido");
+          const generar = botonIconoCrm(t("Gerar contrato"), "archivo", async () => {
+            if (contrato.hasChildNodes()) {
+              contrato.replaceChildren();
+              return;
+            }
+            generar.disabled = true;
+            try { await accionCrm(contrato, () => generarContratoCrm(contrato, pedir, proceso)); }
+            finally { generar.disabled = false; }
+          });
+          barra.append(generar);
+          fila.append(barra, contrato);
           panel.append(fila);
         }
       }
@@ -26366,6 +26550,10 @@ self.addEventListener("fetch", evento => {
                   await pedir("documentos", "borrar", { id: documento.id, confirmado: true });
                   await cargarDocumentos();
                 }))));
+              if (/^contrato-.*\.html$/i.test(documento.nombre)) {
+                acciones.prepend(botonIconoCrm(t("Imprimir / salvar PDF"), "printer",
+                  () => accionCrm(lista, () => imprimirDocumentoCrm(lista, pedir, documento))));
+              }
               fila.append(textoFaseIde("span", documento.nombre), acciones);
               grupo.append(fila);
             }
