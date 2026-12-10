@@ -24,9 +24,12 @@ function cuerpo(texto, inicio, fin) {
 
 const lenguajes = leer("scripts/puente_lenguajes.mjs");
 
-test("R7-1: el adaptador debugpy arranca con PYTHONSAFEPATH=1", { todo: "bug: un paquete debugpy/ en el proyecto hace sombra al adaptador y ejecuta al iniciar la depuración Python" }, () => {
+test("R7-1: el adaptador debugpy arranca con PYTHONSAFEPATH=1 y cwd fuera del proyecto", () => {
   const c = cuerpo(lenguajes, "async function arrancarAdaptadorPython(", "// se puede cambiar en las pruebas");
-  assert.ok(c.includes("PYTHONSAFEPATH"), "arrancarAdaptadorPython debe poner PYTHONSAFEPATH: \"1\" en el env, como entornoPyright()");
+  // el env puede armarse en línea o en entornoAdaptadorPython(); en los dos casos debe llevar PYTHONSAFEPATH: "1"
+  const env = c.includes("entornoAdaptadorPython()") ? cuerpo(lenguajes, "function entornoAdaptadorPython(", "async function arrancarAdaptadorPython(") : c;
+  assert.match(env, /PYTHONSAFEPATH:\s*"1"/, "el env del adaptador debe poner PYTHONSAFEPATH: \"1\", como entornoPyright()");
+  assert.match(c, /cwd:\s*cwdNeutro\(\)/, "el adaptador debe arrancar con cwd en la carpeta neutra, no en la raíz del proyecto");
 });
 
 test("R7-2: /pc/dap/conectar solo acepta puertos abiertos por la propia puente", { todo: "bug: conectarDap conecta a cualquier puerto de 127.0.0.1" }, () => {
