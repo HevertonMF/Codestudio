@@ -12,11 +12,16 @@
 // 5 errores seguidos -> espera creciente (30 s, 60 s, 120 s… hasta 1 h), guardada en el banco para que reiniciar no la borre.
 //
 // Qué va cifrado (campo a campo, AES-256-GCM, nonce aleatorio de 12 bytes, AAD = «tabla:campo:id» para que un valor no se
-// pueda mover a otra fila): documento (tipo y número), nacionalidad, nacimiento, teléfono, e-mail, dirección, observaciones,
-// nº de expediente, notas del proceso, título del plazo, nombre del documento y su contenido, concepto del pago y las notas de
-// atención. Qué queda en claro (hace falta para buscar, ordenar y filtrar en SQL): ids aleatorios, nombre y apellidos, idioma,
-// consentimiento (fecha, finalidad, versión), tipo y estado del proceso, oficina, fechas, honorarios e importes, tipo/vence/hecho
-// del plazo, tipo MIME y tamaño de los documentos, método y estado del pago, y el historial (que nunca lleva datos sensibles).
+// pueda mover a otra fila): TODO lo que dice algo del cliente o de su caso. Cliente: nombre, apellidos, idioma, consentimiento,
+// documento, nacionalidad, nacimiento, teléfono, e-mail, dirección, observaciones. Proceso: tipo, estado, expediente, oficina,
+// fechas, honorarios, notas. Plazo: título y tipo. Documento: nombre original, tipo MIME y contenido. Pago: concepto, importe,
+// fecha y método. Historial: la nota de atención y el detalle de cada evento. También el checklist y la lista de tipos editados.
+// Qué queda en claro: ids aleatorios, fechas técnicas (creado/actualizado y la fecha de cada evento del historial), el «vence»
+// de los plazos (para ordenar y filtrar en SQL), las marcas hecho/pagado, el tamaño de los documentos y, en el historial,
+// entidad/acción/resumen con textos genéricos fijos («Proceso actualizado», «Estado cambiado»…), sin ningún dato.
+// Buscar, filtrar por estado/tipo, el kanban, «próximos» y los totales de pagos descifran en memoria (el volumen es pequeño).
+// Bancos de la versión anterior (nombre, tipo, estado… en claro) se convierten al abrir el cofre: copia cifrada antes,
+// conversión en una transacción, y VACUUM después para que no queden restos en las páginas libres.
 // Aun así, todas las rutas (menos el estado del cofre) exigen el cofre abierto.
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -62,34 +67,40 @@ async function cargarSqlite() {
   try { sqlite = await import("node:sqlite"); } catch { throw fallo("sin_sqlite", 503); } finally { process.emitWarning = avisos; }
   return sqlite;
 }
-const ESQUEMA = `
-CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS clientes (
-  id TEXT PRIMARY KEY, nombre TEXT NOT NULL, apellidos TEXT NOT NULL DEFAULT '', busqueda TEXT NOT NULL DEFAULT '',
-  idioma TEXT NOT NULL DEFAULT '', consentimiento TEXT NOT NULL DEFAULT '{}',
+// Esquema 2: todo lo del cliente en columnas «_c» (cifradas). «sufijo» sirve para crear las tablas nuevas de la migración.
+const ESQUEMA_VERSION = 2;
+const TABLAS = ["clientes", "procesos", "plazos", "documentos", "pagos", "historial"];
+const tablasDatos = (sufijo = "") => `
+CREATE TABLE IF NOT EXISTS clientes${sufijo} (
+  id TEXT PRIMARY KEY, nombre_c TEXT, apellidos_c TEXT, idioma_c TEXT, consentimiento_c TEXT,
   documento_c TEXT, nacionalidad_c TEXT, nacimiento_c TEXT, telefono_c TEXT, email_c TEXT, direccion_c TEXT, observaciones_c TEXT,
   creado TEXT NOT NULL, actualizado TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS procesos (
-  id TEXT PRIMARY KEY, cliente_id TEXT NOT NULL REFERENCES clientes(id), tipo TEXT NOT NULL, estado TEXT NOT NULL,
-  expediente_c TEXT, oficina TEXT NOT NULL DEFAULT '', inicio TEXT, presentacion TEXT, resolucion TEXT,
-  honorarios INTEGER NOT NULL DEFAULT 0, notas_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS procesos_cliente ON procesos(cliente_id);
-CREATE TABLE IF NOT EXISTS plazos (
-  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), titulo_c TEXT, vence TEXT NOT NULL, tipo TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS procesos${sufijo} (
+  id TEXT PRIMARY KEY, cliente_id TEXT NOT NULL REFERENCES clientes(id), tipo_c TEXT, estado_c TEXT, expediente_c TEXT, oficina_c TEXT,
+  fechas_c TEXT, honorarios_c TEXT, notas_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS plazos${sufijo} (
+  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), titulo_c TEXT, tipo_c TEXT, vence TEXT NOT NULL,
   hecho INTEGER NOT NULL DEFAULT 0, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS plazos_vence ON plazos(vence);
-CREATE TABLE IF NOT EXISTS documentos (
-  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), nombre_c TEXT, tipo TEXT NOT NULL, tamano INTEGER NOT NULL,
+CREATE TABLE IF NOT EXISTS documentos${sufijo} (
+  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), nombre_c TEXT, tipo_c TEXT, tamano INTEGER NOT NULL,
   creado TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS pagos (
-  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), concepto_c TEXT, importe INTEGER NOT NULL, fecha TEXT NOT NULL,
-  metodo TEXT NOT NULL DEFAULT '', pagado INTEGER NOT NULL DEFAULT 0, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS historial (
+CREATE TABLE IF NOT EXISTS pagos${sufijo} (
+  id TEXT PRIMARY KEY, proceso_id TEXT NOT NULL REFERENCES procesos(id), concepto_c TEXT, importe_c TEXT, fecha_c TEXT, metodo_c TEXT,
+  pagado INTEGER NOT NULL DEFAULT 0, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS historial${sufijo} (
   id TEXT PRIMARY KEY, cliente_id TEXT, fecha TEXT NOT NULL, entidad TEXT NOT NULL, entidad_id TEXT NOT NULL, accion TEXT NOT NULL,
-  resumen TEXT NOT NULL DEFAULT '', texto_c TEXT);
-CREATE INDEX IF NOT EXISTS historial_cliente ON historial(cliente_id);
-CREATE TABLE IF NOT EXISTS requisitos (tipo TEXT PRIMARY KEY, items TEXT NOT NULL);
+  resumen TEXT NOT NULL DEFAULT '', texto_c TEXT, detalle_c TEXT);
 `;
+const INDICES = `
+CREATE INDEX IF NOT EXISTS procesos_cliente ON procesos(cliente_id);
+CREATE INDEX IF NOT EXISTS plazos_proceso ON plazos(proceso_id);
+CREATE INDEX IF NOT EXISTS plazos_vence ON plazos(vence);
+CREATE INDEX IF NOT EXISTS documentos_proceso ON documentos(proceso_id);
+CREATE INDEX IF NOT EXISTS pagos_proceso ON pagos(proceso_id);
+CREATE INDEX IF NOT EXISTS historial_cliente ON historial(cliente_id);
+`;
+// en un banco viejo las tablas ya existen (CREATE … IF NOT EXISTS no hace nada) y los índices usan columnas que también existían
+const ESQUEMA = `CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);\n${tablasDatos()}\n${INDICES}`;
 async function abrirDb() {
   if (db) return db;
   const { DatabaseSync } = await cargarSqlite();
@@ -174,6 +185,7 @@ async function crearCofre(clave) {
       ponerMeta("fallos", 0);
     });
     llave = k; ultimoUso = Date.now();
+    try { migrarEsquema(); } catch (e) { cerrarCofre(); throw e; }   // un banco viejo sin cofre todavía (tablas vacías)
     return { ok: true, sinRecuperacion: true, aviso: AVISO_SIN_RECUPERACION, ...estadoCofre() };
   } finally { abriendo = false; }
 }
@@ -200,6 +212,8 @@ async function abrirCofre(clave) {
   if (!kdf) throw fallo("sin_cofre", 404);
   const k = await comprobarClave(clave, kdf, leerMeta("verificador"));
   cerrarCofre(); llave = k; ultimoUso = Date.now();
+  // banco de la versión anterior: primero una copia cifrada de cómo estaba, luego la conversión
+  try { if (necesitaMigrar()) { exportarCopia("antes-migrar"); migrarEsquema(); } } catch (e) { cerrarCofre(); throw e; }
   setTimeout(() => { try { copiaAutomatica(); } catch {} }, 50).unref();   // copia diaria al abrir
   return { ok: true, ...estadoCofre() };
 }
@@ -268,24 +282,46 @@ const REQUISITOS_BASE = {
   "recurso": ["Resolución recurrida", "Escrito de recurso", "Pruebas que se aportan"],
   "otro": [],
 };
-function tiposProceso() { const t = leerMeta("tipos_proceso"); return t ? JSON.parse(t) : TIPOS_PROCESO; }
+// la lista de tipos y el checklist editados también van cifrados (en «meta»): el nombre de un tipo no debe quedar en claro
+const leerMetaCifrada = clave => { const t = leerMeta(clave); return t == null ? null : descifrar("meta", clave, "1", t); };
+const ponerMetaCifrada = (clave, valor) => ponerMeta(clave, cifrar("meta", clave, "1", valor));
+function tiposProceso() { return leerMetaCifrada("tipos_proceso_c") ?? TIPOS_PROCESO; }
 function requisitos(tipo, items) {
   tipo = texto(tipo, "tipo", 80, { requerido: true });
   if (items !== undefined) {
     if (!Array.isArray(items) || items.length > 100) throw fallo("datos", 400, { campo: "items" });
     const limpios = items.map((x, i) => texto(x, `items.${i}`, 300, { requerido: true }));
-    db.prepare("INSERT INTO requisitos (tipo, items) VALUES (?, ?) ON CONFLICT(tipo) DO UPDATE SET items = excluded.items").run(tipo, JSON.stringify(limpios));
-    anotar(null, "requisitos", tipo.slice(0, 16), "guardar", `Checklist editado: ${tipo}`);
+    transaccion(() => {
+      const todos = new Map(leerMetaCifrada("requisitos_c") ?? []);
+      todos.set(tipo, limpios);
+      ponerMetaCifrada("requisitos_c", [...todos]);
+      anotar(null, "requisitos", "checklist", "guardar", { detalle: tipo });
+    });
   }
-  const fila = db.prepare("SELECT items FROM requisitos WHERE tipo = ?").get(tipo);
-  return { tipo, items: fila ? JSON.parse(fila.items) : (REQUISITOS_BASE[tipo] || []), editado: !!fila };
+  const editados = new Map(leerMetaCifrada("requisitos_c") ?? []);
+  const items2 = editados.get(tipo) ?? (Object.hasOwn(REQUISITOS_BASE, tipo) ? REQUISITOS_BASE[tipo] : []);
+  return { tipo, items: items2, editado: editados.has(tipo) };
 }
 
-// ---- historial (auditoría: nunca lleva datos sensibles en claro) ----
-function anotar(clienteId, entidad, entidadId, accion, resumen, textoCifrable) {
+// ---- historial (auditoría) ----
+// El «resumen» en claro es siempre uno de estos textos fijos: no dice qué cliente, qué tipo de proceso, qué estado ni qué importe.
+// Lo concreto (p. ej. «arraigo social: documentación → presentado») va cifrado en «detalle»; la nota de atención, en «texto».
+const RESUMENES = {
+  "cliente:crear": "Cliente creado", "cliente:actualizar": "Ficha del cliente actualizada", "cliente:borrar": "Cliente borrado con todos sus datos (RGPD)",
+  "cliente:nota": "Nota de atención",
+  "proceso:crear": "Proceso abierto", "proceso:actualizar": "Proceso actualizado", "proceso:estado": "Estado cambiado", "proceso:borrar": "Proceso borrado",
+  "plazo:crear": "Plazo creado", "plazo:actualizar": "Plazo actualizado", "plazo:hecho": "Plazo hecho", "plazo:pendiente": "Plazo pendiente otra vez",
+  "plazo:borrar": "Plazo borrado",
+  "documento:subir": "Documento adjuntado", "documento:descargar": "Documento abierto", "documento:borrar": "Documento borrado",
+  "pago:crear": "Pago registrado", "pago:actualizar": "Pago actualizado", "pago:borrar": "Pago borrado",
+  "requisitos:guardar": "Checklist editado", "copia:importar": "Copia de seguridad restaurada",
+};
+const resumenDe = (entidad, accion) => RESUMENES[`${entidad}:${accion}`] ?? "Cambio registrado";
+function anotar(clienteId, entidad, entidadId, accion, { texto: nota, detalle } = {}) {
   const hid = nuevoId();
-  db.prepare("INSERT INTO historial (id, cliente_id, fecha, entidad, entidad_id, accion, resumen, texto_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(hid, clienteId, ahora(), entidad, entidadId, accion, String(resumen).slice(0, 300), textoCifrable ? cifrar("historial", "texto", hid, textoCifrable) : null);
+  db.prepare("INSERT INTO historial (id, cliente_id, fecha, entidad, entidad_id, accion, resumen, texto_c, detalle_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(hid, clienteId, ahora(), entidad, entidadId, accion, resumenDe(entidad, accion),
+      nota ? cifrar("historial", "texto", hid, nota) : null, detalle ? cifrar("historial", "detalle", hid, String(detalle).slice(0, 300)) : null);
   return hid;
 }
 const clienteDeProceso = pid => db.prepare("SELECT cliente_id FROM procesos WHERE id = ?").get(pid)?.cliente_id;
@@ -293,8 +329,10 @@ function exigirProceso(pid) { const c = clienteDeProceso(id(pid, "procesoId")); 
 
 // ---- clientes ----
 const CAMPOS_CLIENTE = ["documento", "nacionalidad", "nacimiento", "telefono", "email", "direccion", "observaciones"];
+const nombreDe = f => ({ nombre: descifrar("clientes", "nombre", f.id, f.nombre_c) ?? "", apellidos: descifrar("clientes", "apellidos", f.id, f.apellidos_c) ?? "" });
 function filaACliente(f, { completo = true } = {}) {
-  const c = { id: f.id, nombre: f.nombre, apellidos: f.apellidos, idioma: f.idioma, consentimiento: JSON.parse(f.consentimiento || "{}"), creado: f.creado, actualizado: f.actualizado };
+  const c = { id: f.id, ...nombreDe(f), idioma: descifrar("clientes", "idioma", f.id, f.idioma_c) ?? "",
+    consentimiento: descifrar("clientes", "consentimiento", f.id, f.consentimiento_c) ?? {}, creado: f.creado, actualizado: f.actualizado };
   if (completo) for (const k of CAMPOS_CLIENTE) c[k] = descifrar("clientes", k, f.id, f[`${k}_c`]) ?? (k === "documento" ? { tipo: "", numero: "" } : "");
   return c;
 }
@@ -318,48 +356,51 @@ function validarCliente(c) {
     observaciones: texto(c.observaciones, "observaciones", 20_000),
   };
 }
+const COLUMNAS_CLIENTE = ["nombre", "apellidos", "idioma", "consentimiento", ...CAMPOS_CLIENTE];
 function guardarCliente(entrada) {
   const c = validarCliente(entrada), t = ahora();
   return transaccion(() => {
     const existe = c.id && db.prepare("SELECT id FROM clientes WHERE id = ?").get(c.id);
     if (c.id && !existe) throw fallo("no_existe", 404);
     const cid = c.id || nuevoId();
-    const cif = Object.fromEntries(CAMPOS_CLIENTE.map(k => [k, cifrar("clientes", k, cid, k === "documento" ? (c.documento.numero || c.documento.tipo ? c.documento : null) : c[k])]));
-    const busqueda = normalizar(`${c.nombre} ${c.apellidos}`);
+    const valores = COLUMNAS_CLIENTE.map(k => cifrar("clientes", k, cid, k === "documento" ? (c.documento.numero || c.documento.tipo ? c.documento : null) : c[k]));
     if (existe) {
-      db.prepare(`UPDATE clientes SET nombre=?, apellidos=?, busqueda=?, idioma=?, consentimiento=?, documento_c=?, nacionalidad_c=?, nacimiento_c=?,
-        telefono_c=?, email_c=?, direccion_c=?, observaciones_c=?, actualizado=? WHERE id=?`)
-        .run(c.nombre, c.apellidos, busqueda, c.idioma, JSON.stringify(c.consentimiento), cif.documento, cif.nacionalidad, cif.nacimiento,
-          cif.telefono, cif.email, cif.direccion, cif.observaciones, t, cid);
-      anotar(cid, "cliente", cid, "actualizar", "Ficha del cliente actualizada");
+      db.prepare(`UPDATE clientes SET ${COLUMNAS_CLIENTE.map(k => `${k}_c=?`).join(", ")}, actualizado=? WHERE id=?`).run(...valores, t, cid);
+      anotar(cid, "cliente", cid, "actualizar");
     } else {
-      db.prepare(`INSERT INTO clientes (id, nombre, apellidos, busqueda, idioma, consentimiento, documento_c, nacionalidad_c, nacimiento_c, telefono_c,
-        email_c, direccion_c, observaciones_c, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .run(cid, c.nombre, c.apellidos, busqueda, c.idioma, JSON.stringify(c.consentimiento), cif.documento, cif.nacionalidad, cif.nacimiento,
-          cif.telefono, cif.email, cif.direccion, cif.observaciones, t, t);
-      anotar(cid, "cliente", cid, "crear", "Cliente creado");
+      db.prepare(`INSERT INTO clientes (id, ${COLUMNAS_CLIENTE.map(k => `${k}_c`).join(", ")}, creado, actualizado) VALUES (?, ${COLUMNAS_CLIENTE.map(() => "?").join(", ")}, ?, ?)`)
+        .run(cid, ...valores, t, t);
+      anotar(cid, "cliente", cid, "crear");
     }
     return { cliente: filaACliente(db.prepare("SELECT * FROM clientes WHERE id = ?").get(cid)) };
   });
 }
+const ESTADOS_CERRADOS = new Set(["archivado", "resuelto favorable", "resuelto desfavorable"]);
+const porNombre = (a, b) => a.orden.localeCompare(b.orden) || a.id.localeCompare(b.id);
 function listarClientes(buscar) {
   usarLlave();
   const q = buscar == null || buscar === "" ? "" : normalizar(texto(buscar, "buscar", 120));
-  const filas = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM procesos p WHERE p.cliente_id = c.id) AS procesos,
-    (SELECT COUNT(*) FROM procesos p WHERE p.cliente_id = c.id AND p.estado NOT IN ('archivado','resuelto favorable','resuelto desfavorable')) AS activos
-    FROM clientes c ORDER BY c.busqueda`).all();
+  // cuántos procesos (y activos) tiene cada cliente: el estado está cifrado, se cuenta en memoria
+  const cuentas = new Map();
+  for (const p of db.prepare("SELECT id, cliente_id, estado_c FROM procesos").all()) {
+    const n = cuentas.get(p.cliente_id) ?? { procesos: 0, activos: 0 };
+    n.procesos++;
+    if (!ESTADOS_CERRADOS.has(descifrar("procesos", "estado", p.id, p.estado_c))) n.activos++;
+    cuentas.set(p.cliente_id, n);
+  }
   const salida = [];
-  for (const f of filas) {
-    if (q && !f.busqueda.includes(q)) {
-      // también por nº de documento, teléfono o e-mail: se descifran en memoria (nunca hay índice en claro de esos datos)
+  for (const f of db.prepare("SELECT * FROM clientes").all()) {
+    const c = filaACliente(f, { completo: false }), orden = normalizar(`${c.nombre} ${c.apellidos}`);
+    if (q && !orden.includes(q)) {
+      // también por nº de documento, teléfono o e-mail
       const extra = [descifrar("clientes", "documento", f.id, f.documento_c)?.numero, descifrar("clientes", "telefono", f.id, f.telefono_c),
         descifrar("clientes", "email", f.id, f.email_c)].filter(Boolean).map(normalizar);
       const qCompacto = q.replace(/[\s.-]/g, "");
       if (!extra.some(x => x.includes(q) || (qCompacto && x.replace(/[\s.-]/g, "").includes(qCompacto)))) continue;
     }
-    salida.push({ ...filaACliente(f, { completo: false }), procesos: f.procesos, activos: f.activos });
+    salida.push({ ...c, ...(cuentas.get(f.id) ?? { procesos: 0, activos: 0 }), orden });
   }
-  return { clientes: salida };
+  return { clientes: salida.sort(porNombre).map(({ orden, ...c }) => c) };
 }
 function obtenerCliente(cid) {
   const f = db.prepare("SELECT * FROM clientes WHERE id = ?").get(id(cid));
@@ -382,7 +423,7 @@ function borrarCliente(cid, confirmado) {
     db.prepare("DELETE FROM historial WHERE cliente_id = ?").run(cid);
     db.prepare("DELETE FROM procesos WHERE cliente_id = ?").run(cid);
     db.prepare("DELETE FROM clientes WHERE id = ?").run(cid);
-    anotar(null, "cliente", cid, "borrar", "Cliente borrado con todos sus datos (RGPD)");
+    anotar(null, "cliente", cid, "borrar");
     return docs;
   });
   for (const d of archivos) borrarBin(d);
@@ -403,11 +444,14 @@ function exportarCliente(cid) {
 }
 
 // ---- procesos ----
+const FECHAS_VACIAS = { inicio: null, presentacion: null, resolucion: null };
 function filaAProceso(f) {
-  return { id: f.id, clienteId: f.cliente_id, tipo: f.tipo, estado: f.estado, expediente: descifrar("procesos", "expediente", f.id, f.expediente_c) ?? "",
-    oficina: f.oficina, fechas: { inicio: f.inicio, presentacion: f.presentacion, resolucion: f.resolucion }, honorarios: f.honorarios,
-    notas: descifrar("procesos", "notas", f.id, f.notas_c) ?? "", creado: f.creado, actualizado: f.actualizado };
+  const d = campo => descifrar("procesos", campo, f.id, f[`${campo}_c`]);
+  return { id: f.id, clienteId: f.cliente_id, tipo: d("tipo") ?? "", estado: d("estado") ?? "", expediente: d("expediente") ?? "",
+    oficina: d("oficina") ?? "", fechas: { ...FECHAS_VACIAS, ...(d("fechas") ?? {}) }, honorarios: d("honorarios") ?? 0,
+    notas: d("notas") ?? "", creado: f.creado, actualizado: f.actualizado };
 }
+const COLUMNAS_PROCESO = ["tipo", "estado", "expediente", "oficina", "fechas", "honorarios", "notas"];
 function guardarProceso(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw fallo("datos", 400, { campo: "proceso" });
   const pid = p.id == null || p.id === "" ? null : id(p.id), cid = id(p.clienteId, "clienteId");
@@ -416,7 +460,7 @@ function guardarProceso(p) {
   const v = {
     tipo: enumerado(p.tipo, "tipo", tiposProceso()), estado: enumerado(p.estado ?? "consulta", "estado", ESTADOS_PROCESO),
     expediente: texto(p.expediente, "expediente", 80), oficina: texto(p.oficina, "oficina", 160),
-    inicio: fecha(fechas.inicio, "fechas.inicio"), presentacion: fecha(fechas.presentacion, "fechas.presentacion"), resolucion: fecha(fechas.resolucion, "fechas.resolucion"),
+    fechas: { inicio: fecha(fechas.inicio, "fechas.inicio"), presentacion: fecha(fechas.presentacion, "fechas.presentacion"), resolucion: fecha(fechas.resolucion, "fechas.resolucion") },
     honorarios: entero(p.honorarios ?? 0, "honorarios"), notas: texto(p.notas, "notas", 20_000),
   };
   const t = ahora();
@@ -426,39 +470,46 @@ function guardarProceso(p) {
     if (pid && !antes) throw fallo("no_existe", 404);
     if (antes && antes.cliente_id !== cid) throw fallo("datos", 400, { campo: "clienteId" });
     const nid = pid || nuevoId();
-    const exp = cifrar("procesos", "expediente", nid, v.expediente), notas = cifrar("procesos", "notas", nid, v.notas);
+    const valores = COLUMNAS_PROCESO.map(k => cifrar("procesos", k, nid, v[k]));
     if (antes) {
-      db.prepare("UPDATE procesos SET tipo=?, estado=?, expediente_c=?, oficina=?, inicio=?, presentacion=?, resolucion=?, honorarios=?, notas_c=?, actualizado=? WHERE id=?")
-        .run(v.tipo, v.estado, exp, v.oficina, v.inicio, v.presentacion, v.resolucion, v.honorarios, notas, t, nid);
-      anotar(cid, "proceso", nid, "actualizar", antes.estado !== v.estado ? `Proceso ${v.tipo}: ${antes.estado} → ${v.estado}` : `Proceso ${v.tipo} actualizado`);
+      const estadoAntes = descifrar("procesos", "estado", nid, antes.estado_c);
+      db.prepare(`UPDATE procesos SET ${COLUMNAS_PROCESO.map(k => `${k}_c=?`).join(", ")}, actualizado=? WHERE id=?`).run(...valores, t, nid);
+      if (estadoAntes !== v.estado) anotar(cid, "proceso", nid, "estado", { detalle: `${v.tipo}: ${estadoAntes} → ${v.estado}` });
+      else anotar(cid, "proceso", nid, "actualizar", { detalle: v.tipo });
     } else {
-      db.prepare("INSERT INTO procesos (id, cliente_id, tipo, estado, expediente_c, oficina, inicio, presentacion, resolucion, honorarios, notas_c, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(nid, cid, v.tipo, v.estado, exp, v.oficina, v.inicio, v.presentacion, v.resolucion, v.honorarios, notas, t, t);
-      anotar(cid, "proceso", nid, "crear", `Proceso ${v.tipo} abierto (${v.estado})`);
+      db.prepare(`INSERT INTO procesos (id, cliente_id, ${COLUMNAS_PROCESO.map(k => `${k}_c`).join(", ")}, creado, actualizado) VALUES (?, ?, ${COLUMNAS_PROCESO.map(() => "?").join(", ")}, ?, ?)`)
+        .run(nid, cid, ...valores, t, t);
+      anotar(cid, "proceso", nid, "crear", { detalle: `${v.tipo} (${v.estado})` });
     }
     return { proceso: filaAProceso(db.prepare("SELECT * FROM procesos WHERE id = ?").get(nid)) };
   });
 }
+// también el kanban: filtra por estado/tipo después de descifrar
 function listarProcesos(c) {
   usarLlave();
   const donde = [], args = [];
   if (c.clienteId) { donde.push("p.cliente_id = ?"); args.push(id(c.clienteId, "clienteId")); }
-  if (c.estado) { donde.push("p.estado = ?"); args.push(enumerado(c.estado, "estado", ESTADOS_PROCESO)); }
-  if (c.tipo) { donde.push("p.tipo = ?"); args.push(texto(c.tipo, "tipo", 80)); }
-  const filas = db.prepare(`SELECT p.*, c.nombre AS cliente_nombre, c.apellidos AS cliente_apellidos FROM procesos p JOIN clientes c ON c.id = p.cliente_id
-    ${donde.length ? "WHERE " + donde.join(" AND ") : ""} ORDER BY p.actualizado DESC`).all(...args);
-  return { procesos: filas.map(f => ({ ...filaAProceso(f), cliente: { nombre: f.cliente_nombre, apellidos: f.cliente_apellidos } })) };
+  const estado = c.estado ? enumerado(c.estado, "estado", ESTADOS_PROCESO) : "", tipo = c.tipo ? texto(c.tipo, "tipo", 80) : "";
+  const filas = db.prepare(`SELECT p.*, c.nombre_c AS cliente_nombre_c, c.apellidos_c AS cliente_apellidos_c FROM procesos p JOIN clientes c ON c.id = p.cliente_id
+    ${donde.length ? "WHERE " + donde.join(" AND ") : ""} ORDER BY p.actualizado DESC, p.id`).all(...args);
+  const procesos = [];
+  for (const f of filas) {
+    const p = filaAProceso(f);
+    if ((estado && p.estado !== estado) || (tipo && p.tipo !== tipo)) continue;
+    procesos.push({ ...p, cliente: nombreDe({ id: f.cliente_id, nombre_c: f.cliente_nombre_c, apellidos_c: f.cliente_apellidos_c }) });
+  }
+  return { procesos };
 }
 function borrarProceso(pid, confirmado) {
   id(pid);
   if (confirmado !== true) throw fallo("confirmar", 428);
   const docs = transaccion(() => {
-    const p = db.prepare("SELECT cliente_id, tipo FROM procesos WHERE id = ?").get(pid);
+    const p = db.prepare("SELECT cliente_id FROM procesos WHERE id = ?").get(pid);
     if (!p) throw fallo("no_existe", 404);
     const docs = db.prepare("SELECT id FROM documentos WHERE proceso_id = ?").all(pid).map(x => x.id);
     for (const t of ["documentos", "plazos", "pagos"]) db.prepare(`DELETE FROM ${t} WHERE proceso_id = ?`).run(pid);
     db.prepare("DELETE FROM procesos WHERE id = ?").run(pid);
-    anotar(p.cliente_id, "proceso", pid, "borrar", `Proceso ${p.tipo} borrado`);
+    anotar(p.cliente_id, "proceso", pid, "borrar");
     return docs;
   });
   for (const d of docs) borrarBin(d);
@@ -468,13 +519,14 @@ function cambiarTipos(tipos) {
   if (tipos === undefined) return { tipos: tiposProceso(), estados: ESTADOS_PROCESO };
   if (!Array.isArray(tipos) || !tipos.length || tipos.length > 100) throw fallo("datos", 400, { campo: "tipos" });
   const limpios = [...new Set(tipos.map((x, i) => texto(x, `tipos.${i}`, 80, { requerido: true })))];
-  ponerMeta("tipos_proceso", JSON.stringify(limpios));
+  ponerMetaCifrada("tipos_proceso_c", limpios);
   return { tipos: limpios, estados: ESTADOS_PROCESO };
 }
 
 // ---- plazos ----
 function filaAPlazo(f) {
-  return { id: f.id, procesoId: f.proceso_id, titulo: descifrar("plazos", "titulo", f.id, f.titulo_c) ?? "", vence: f.vence, tipo: f.tipo, hecho: !!f.hecho, creado: f.creado, actualizado: f.actualizado };
+  return { id: f.id, procesoId: f.proceso_id, titulo: descifrar("plazos", "titulo", f.id, f.titulo_c) ?? "", vence: f.vence,
+    tipo: descifrar("plazos", "tipo", f.id, f.tipo_c) ?? "otro", hecho: !!f.hecho, creado: f.creado, actualizado: f.actualizado };
 }
 function guardarPlazo(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw fallo("datos", 400, { campo: "plazo" });
@@ -486,16 +538,17 @@ function guardarPlazo(p) {
     const cid = exigirProceso(v.procesoId);
     const antes = pid && db.prepare("SELECT * FROM plazos WHERE id = ?").get(pid);
     if (pid && !antes) throw fallo("no_existe", 404);
-    const nid = pid || nuevoId(), titulo = cifrar("plazos", "titulo", nid, v.titulo);
-    if (antes) db.prepare("UPDATE plazos SET proceso_id=?, titulo_c=?, vence=?, tipo=?, hecho=?, actualizado=? WHERE id=?").run(v.procesoId, titulo, v.vence, v.tipo, v.hecho ? 1 : 0, t, nid);
-    else db.prepare("INSERT INTO plazos (id, proceso_id, titulo_c, vence, tipo, hecho, creado, actualizado) VALUES (?,?,?,?,?,?,?,?)").run(nid, v.procesoId, titulo, v.vence, v.tipo, v.hecho ? 1 : 0, t, t);
-    anotar(cid, "plazo", nid, antes ? "actualizar" : "crear", `Plazo (${v.tipo}) para ${v.vence.slice(0, 10)}`);
+    const nid = pid || nuevoId(), titulo = cifrar("plazos", "titulo", nid, v.titulo), tipo = cifrar("plazos", "tipo", nid, v.tipo);
+    if (antes) db.prepare("UPDATE plazos SET proceso_id=?, titulo_c=?, tipo_c=?, vence=?, hecho=?, actualizado=? WHERE id=?").run(v.procesoId, titulo, tipo, v.vence, v.hecho ? 1 : 0, t, nid);
+    else db.prepare("INSERT INTO plazos (id, proceso_id, titulo_c, tipo_c, vence, hecho, creado, actualizado) VALUES (?,?,?,?,?,?,?,?)").run(nid, v.procesoId, titulo, tipo, v.vence, v.hecho ? 1 : 0, t, t);
+    anotar(cid, "plazo", nid, antes ? "actualizar" : "crear", { detalle: `${v.tipo} para ${v.vence.slice(0, 10)}` });
     return { plazo: filaAPlazo(db.prepare("SELECT * FROM plazos WHERE id = ?").get(nid)) };
   });
 }
-const SELECT_PLAZO = `SELECT pl.*, p.tipo AS proceso_tipo, p.cliente_id, c.nombre AS cliente_nombre, c.apellidos AS cliente_apellidos
+const SELECT_PLAZO = `SELECT pl.*, p.tipo_c AS proceso_tipo_c, p.cliente_id, c.nombre_c AS cliente_nombre_c, c.apellidos_c AS cliente_apellidos_c
   FROM plazos pl JOIN procesos p ON p.id = pl.proceso_id JOIN clientes c ON c.id = p.cliente_id`;
-const conContexto = f => ({ ...filaAPlazo(f), proceso: { tipo: f.proceso_tipo }, cliente: { id: f.cliente_id, nombre: f.cliente_nombre, apellidos: f.cliente_apellidos } });
+const conContexto = f => ({ ...filaAPlazo(f), proceso: { tipo: descifrar("procesos", "tipo", f.proceso_id, f.proceso_tipo_c) ?? "" },
+  cliente: { id: f.cliente_id, ...nombreDe({ id: f.cliente_id, nombre_c: f.cliente_nombre_c, apellidos_c: f.cliente_apellidos_c }) } });
 function listarPlazos(c) {
   usarLlave();
   const donde = [], args = [];
@@ -503,14 +556,14 @@ function listarPlazos(c) {
   if (c.desde) { donde.push("pl.vence >= ?"); args.push(fechaHora(c.desde, "desde").slice(0, 10)); }
   if (c.hasta) { donde.push("pl.vence <= ?"); args.push(fechaHora(c.hasta, "hasta")); }
   if (c.hecho !== undefined) { donde.push("pl.hecho = ?"); args.push(booleano(c.hecho, "hecho") ? 1 : 0); }
-  return { plazos: db.prepare(`${SELECT_PLAZO} ${donde.length ? "WHERE " + donde.join(" AND ") : ""} ORDER BY pl.vence`).all(...args).map(conContexto) };
+  return { plazos: db.prepare(`${SELECT_PLAZO} ${donde.length ? "WHERE " + donde.join(" AND ") : ""} ORDER BY pl.vence, pl.id`).all(...args).map(conContexto) };
 }
 // «O meu dia»: lo que vence en los próximos N días y lo que ya venció sin hacer
 function plazosProximos(dias) {
   usarLlave();
   dias = entero(dias ?? 14, "dias", { min: 0, max: 366 });
   const hoy = horaLocal(), limite = horaLocal(new Date(Date.now() + dias * 86_400_000)).slice(0, 10) + "T23:59";
-  const filas = db.prepare(`${SELECT_PLAZO} WHERE pl.hecho = 0 AND pl.vence <= ? ORDER BY pl.vence`).all(limite);
+  const filas = db.prepare(`${SELECT_PLAZO} WHERE pl.hecho = 0 AND pl.vence <= ? ORDER BY pl.vence, pl.id`).all(limite);
   return { ahora: hoy, plazos: filas.map(f => ({ ...conContexto(f), vencido: f.vence < hoy })) };
 }
 function plazoHecho(pid, hecho) {
@@ -520,7 +573,7 @@ function plazoHecho(pid, hecho) {
     const f = db.prepare("SELECT * FROM plazos WHERE id = ?").get(pid);
     if (!f) throw fallo("no_existe", 404);
     db.prepare("UPDATE plazos SET hecho = ?, actualizado = ? WHERE id = ?").run(valor ? 1 : 0, ahora(), pid);
-    anotar(clienteDeProceso(f.proceso_id), "plazo", pid, valor ? "hecho" : "pendiente", valor ? `Plazo (${f.tipo}) hecho` : `Plazo (${f.tipo}) pendiente otra vez`);
+    anotar(clienteDeProceso(f.proceso_id), "plazo", pid, valor ? "hecho" : "pendiente");
     return { plazo: filaAPlazo(db.prepare("SELECT * FROM plazos WHERE id = ?").get(pid)) };
   });
 }
@@ -530,7 +583,7 @@ function borrarSimple(tabla, entidad, pid) {
     const f = db.prepare(`SELECT proceso_id FROM ${tabla} WHERE id = ?`).get(pid);
     if (!f) throw fallo("no_existe", 404);
     db.prepare(`DELETE FROM ${tabla} WHERE id = ?`).run(pid);
-    anotar(clienteDeProceso(f.proceso_id), entidad, pid, "borrar", `${entidad[0].toUpperCase()}${entidad.slice(1)} borrado`);
+    anotar(clienteDeProceso(f.proceso_id), entidad, pid, "borrar");
     return { ok: true };
   });
 }
@@ -542,7 +595,8 @@ function borrarBin(did) {
   try { const fd = fs.openSync(r, "r+"); const n = fs.fstatSync(fd).size; fs.writeSync(fd, Buffer.alloc(n)); fs.closeSync(fd); fs.unlinkSync(r); } catch {}
 }
 function filaADocumento(f) {
-  return { id: f.id, procesoId: f.proceso_id, nombre: descifrar("documentos", "nombre", f.id, f.nombre_c) ?? "", tipo: f.tipo, tamano: f.tamano, creado: f.creado };
+  return { id: f.id, procesoId: f.proceso_id, nombre: descifrar("documentos", "nombre", f.id, f.nombre_c) ?? "",
+    tipo: descifrar("documentos", "tipo", f.id, f.tipo_c) ?? "application/octet-stream", tamano: f.tamano, creado: f.creado };
 }
 function subirDocumento(c) {
   const procesoId = id(c.procesoId, "procesoId"), nombre = texto(c.nombre, "nombre", 200, { requerido: true });
@@ -551,13 +605,14 @@ function subirDocumento(c) {
   if (typeof c.b64 !== "string" || c.b64.length > Math.ceil(MAX_DOC / 3) * 4 + 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(c.b64)) throw fallo("datos", 400, { campo: "b64" });
   const datos = Buffer.from(c.b64, "base64");
   if (datos.length > MAX_DOC) throw fallo("grande", 413);
-  const did = nuevoId(), cid = exigirProceso(procesoId);
+  const did = nuevoId(), cid = exigirProceso(procesoId), tamano = datos.length;
   escribirPrivado(rutaBin(did), cifrarCon(usarLlave(), datos, `doc:${did}`));
   datos.fill(0);
   try {
     transaccion(() => {
-      db.prepare("INSERT INTO documentos (id, proceso_id, nombre_c, tipo, tamano, creado) VALUES (?,?,?,?,?,?)").run(did, procesoId, cifrar("documentos", "nombre", did, nombre), tipo, Buffer.byteLength(c.b64, "base64"), ahora());
-      anotar(cid, "documento", did, "subir", `Documento adjuntado (${tipo}, ${Math.ceil(Buffer.byteLength(c.b64, "base64") / 1024)} KB)`);
+      db.prepare("INSERT INTO documentos (id, proceso_id, nombre_c, tipo_c, tamano, creado) VALUES (?,?,?,?,?,?)")
+        .run(did, procesoId, cifrar("documentos", "nombre", did, nombre), cifrar("documentos", "tipo", did, tipo), tamano, ahora());
+      anotar(cid, "documento", did, "subir", { detalle: `${tipo}, ${Math.ceil(tamano / 1024)} KB` });
     });
   } catch (e) { borrarBin(did); throw e; }
   return { documento: filaADocumento(db.prepare("SELECT * FROM documentos WHERE id = ?").get(did)) };
@@ -567,8 +622,9 @@ function descargarDocumento(did) {
   if (!f) throw fallo("no_existe", 404);
   let caja; try { caja = fs.readFileSync(rutaBin(did)); } catch { throw fallo("no_existe", 404, { campo: "archivo" }); }
   let datos; try { datos = descifrarCon(usarLlave(), caja, `doc:${did}`); } catch (e) { if (e.status) throw e; throw fallo("corrupto", 500); }
-  anotar(clienteDeProceso(f.proceso_id), "documento", did, "descargar", "Documento abierto");
-  return { nombre: descifrar("documentos", "nombre", did, f.nombre_c) ?? "", tipo: f.tipo, b64: datos.toString("base64") };
+  anotar(clienteDeProceso(f.proceso_id), "documento", did, "descargar");
+  const { nombre, tipo } = filaADocumento(f);
+  return { nombre, tipo, b64: datos.toString("base64") };
 }
 function borrarDocumento(did) {
   const r = borrarSimple("documentos", "documento", did);
@@ -576,11 +632,13 @@ function borrarDocumento(did) {
   return r;
 }
 
-// ---- pagos (importes en céntimos, enteros) ----
+// ---- pagos (importes en céntimos, enteros; todo cifrado, se suma en memoria) ----
 function filaAPago(f) {
-  return { id: f.id, procesoId: f.proceso_id, concepto: descifrar("pagos", "concepto", f.id, f.concepto_c) ?? "", importe: f.importe, fecha: f.fecha,
-    metodo: f.metodo, pagado: !!f.pagado, creado: f.creado, actualizado: f.actualizado };
+  const d = campo => descifrar("pagos", campo, f.id, f[`${campo}_c`]);
+  return { id: f.id, procesoId: f.proceso_id, concepto: d("concepto") ?? "", importe: d("importe") ?? 0, fecha: d("fecha") ?? "",
+    metodo: d("metodo") ?? "", pagado: !!f.pagado, creado: f.creado, actualizado: f.actualizado };
 }
+const COLUMNAS_PAGO = ["concepto", "importe", "fecha", "metodo"];
 function guardarPago(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw fallo("datos", 400, { campo: "pago" });
   const pid = p.id == null || p.id === "" ? null : id(p.id);
@@ -591,29 +649,36 @@ function guardarPago(p) {
     const cid = exigirProceso(v.procesoId);
     const antes = pid && db.prepare("SELECT id FROM pagos WHERE id = ?").get(pid);
     if (pid && !antes) throw fallo("no_existe", 404);
-    const nid = pid || nuevoId(), concepto = cifrar("pagos", "concepto", nid, v.concepto);
-    if (antes) db.prepare("UPDATE pagos SET proceso_id=?, concepto_c=?, importe=?, fecha=?, metodo=?, pagado=?, actualizado=? WHERE id=?").run(v.procesoId, concepto, v.importe, v.fecha, v.metodo, v.pagado ? 1 : 0, t, nid);
-    else db.prepare("INSERT INTO pagos (id, proceso_id, concepto_c, importe, fecha, metodo, pagado, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?)").run(nid, v.procesoId, concepto, v.importe, v.fecha, v.metodo, v.pagado ? 1 : 0, t, t);
-    anotar(cid, "pago", nid, antes ? "actualizar" : "crear", `Pago de ${(v.importe / 100).toFixed(2)} € ${v.pagado ? "recibido" : "pendiente"}`);
+    const nid = pid || nuevoId(), valores = COLUMNAS_PAGO.map(k => cifrar("pagos", k, nid, v[k]));
+    if (antes) db.prepare(`UPDATE pagos SET proceso_id=?, ${COLUMNAS_PAGO.map(k => `${k}_c=?`).join(", ")}, pagado=?, actualizado=? WHERE id=?`).run(v.procesoId, ...valores, v.pagado ? 1 : 0, t, nid);
+    else db.prepare(`INSERT INTO pagos (id, proceso_id, ${COLUMNAS_PAGO.map(k => `${k}_c`).join(", ")}, pagado, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?)`).run(nid, v.procesoId, ...valores, v.pagado ? 1 : 0, t, t);
+    anotar(cid, "pago", nid, antes ? "actualizar" : "crear", { detalle: `${(v.importe / 100).toFixed(2)} € ${v.pagado ? "recibido" : "pendiente"}` });
     return { pago: filaAPago(db.prepare("SELECT * FROM pagos WHERE id = ?").get(nid)) };
   });
 }
+const porFechaDesc = (a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado) || a.id.localeCompare(b.id);
 function listarPagos(c) {
   usarLlave();
   const donde = [], args = [];
   if (c.procesoId) { donde.push("pa.proceso_id = ?"); args.push(id(c.procesoId, "procesoId")); }
   if (c.clienteId) { donde.push("p.cliente_id = ?"); args.push(id(c.clienteId, "clienteId")); }
-  if (c.mes) { donde.push("substr(pa.fecha, 1, 7) = ?"); args.push(mes(c.mes)); }
-  return { pagos: db.prepare(`SELECT pa.* FROM pagos pa JOIN procesos p ON p.id = pa.proceso_id ${donde.length ? "WHERE " + donde.join(" AND ") : ""} ORDER BY pa.fecha DESC`).all(...args).map(filaAPago) };
+  const m = c.mes ? mes(c.mes) : "";
+  const pagos = db.prepare(`SELECT pa.* FROM pagos pa JOIN procesos p ON p.id = pa.proceso_id ${donde.length ? "WHERE " + donde.join(" AND ") : ""}`).all(...args)
+    .map(filaAPago).filter(x => !m || x.fecha.startsWith(m + "-"));
+  return { pagos: pagos.sort(porFechaDesc) };
 }
 function mes(v) { if (typeof v !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw fallo("datos", 400, { campo: "mes" }); return v; }
 function resumenPagos(m) {
   usarLlave();
   m = mes(m ?? horaLocal().slice(0, 7));
-  const s = db.prepare(`SELECT COALESCE(SUM(CASE WHEN pagado = 1 THEN importe END), 0) AS recibido, COALESCE(SUM(CASE WHEN pagado = 0 THEN importe END), 0) AS pendiente,
-    COUNT(*) AS pagos FROM pagos WHERE substr(fecha, 1, 7) = ?`).get(m);
-  const total = db.prepare("SELECT COALESCE(SUM(importe), 0) AS pendiente FROM pagos WHERE pagado = 0").get();
-  return { mes: m, recibido: s.recibido, pendiente: s.pendiente, pagos: s.pagos, pendienteTotal: total.pendiente };
+  const r = { mes: m, recibido: 0, pendiente: 0, pagos: 0, pendienteTotal: 0 };
+  for (const p of db.prepare("SELECT * FROM pagos").all().map(filaAPago)) {
+    if (!p.pagado) r.pendienteTotal += p.importe;
+    if (!p.fecha.startsWith(m + "-")) continue;
+    r.pagos++;
+    r[p.pagado ? "recibido" : "pendiente"] += p.importe;
+  }
+  return r;
 }
 
 // ---- historial y notas de atención ----
@@ -623,15 +688,98 @@ function historialCliente(cid) {
   usarLlave();
   return { historial: db.prepare("SELECT * FROM historial WHERE cliente_id = ? ORDER BY fecha DESC, rowid DESC").all(cid).map(f => ({
     id: f.id, fecha: f.fecha, entidad: f.entidad, entidadId: f.entidad_id, accion: f.accion, resumen: f.resumen,
-    ...(f.texto_c ? { texto: descifrar("historial", "texto", f.id, f.texto_c) } : {}) })) };
+    ...(f.texto_c ? { texto: descifrar("historial", "texto", f.id, f.texto_c) } : {}),
+    ...(f.detalle_c ? { detalle: descifrar("historial", "detalle", f.id, f.detalle_c) } : {}) })) };
 }
 function notaAtencion(cid, t) {
   id(cid, "clienteId");
   const nota = texto(t, "texto", 20_000, { requerido: true });
   return transaccion(() => {
     if (!db.prepare("SELECT id FROM clientes WHERE id = ?").get(cid)) throw fallo("no_existe", 404);
-    return { id: anotar(cid, "cliente", cid, "nota", "Nota de atención", nota) };
+    return { id: anotar(cid, "cliente", cid, "nota", { texto: nota }) };
   });
+}
+
+// ---- migración del esquema 1 (nombre, tipo, estado… en claro) al 2 (todo cifrado) ----
+const columnas = tabla => db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
+function necesitaMigrar() {
+  const tablas = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(t => t.name));
+  return tablas.has("requisitos") || leerMeta("tipos_proceso") != null || columnas("clientes").includes("nombre") || !columnas("historial").includes("detalle_c");
+}
+// Con el cofre abierto. Todo en una transacción: tablas nuevas con los valores cifrados, se borran las viejas y se renombran.
+// Si algo falla, ROLLBACK y el banco queda como estaba. Después, VACUUM reescribe el archivo entero: no quedan restos en
+// claro en las páginas libres (secure_delete ya pone a cero lo que se borra, VACUUM además compacta).
+function migrarEsquema() {
+  if (!necesitaMigrar()) { if (Number(leerMeta("esquema") || 0) < ESQUEMA_VERSION) ponerMeta("esquema", ESQUEMA_VERSION); return false; }
+  usarLlave();
+  const viejas = {};
+  for (const t of TABLAS) viejas[t] = new Set(columnas(t));
+  const de = (t, f, campo) => (viejas[t].has(campo) ? f[campo] : undefined);
+  // columnas «_c» que ya estaban cifradas en el esquema 1 pasan tal cual (mismo id, misma AAD)
+  const ya = (t, f, campo) => (viejas[t].has(`${campo}_c`) ? f[`${campo}_c`] ?? null : undefined);
+  const nuevo = (t, campo, idFila, valor) => cifrar(t, campo, idFila, valor);
+  const insertar = (tabla, fila) => {
+    const k = Object.keys(fila);
+    db.prepare(`INSERT INTO ${tabla}_nuevo (${k.join(", ")}) VALUES (${k.map(() => "?").join(", ")})`).run(...k.map(x => fila[x] ?? null));
+  };
+  db.exec("PRAGMA foreign_keys = OFF");   // no se puede cambiar dentro de la transacción
+  try {
+    transaccion(() => {
+      for (const t of TABLAS) db.exec(`DROP TABLE IF EXISTS ${t}_nuevo`);
+      db.exec(tablasDatos("_nuevo"));
+      for (const f of db.prepare("SELECT * FROM clientes").all()) {
+        const consentimiento = viejas.clientes.has("consentimiento") ? JSON.parse(f.consentimiento || "{}") : null;
+        insertar("clientes", {
+          id: f.id, creado: f.creado, actualizado: f.actualizado,
+          nombre_c: ya("clientes", f, "nombre") ?? nuevo("clientes", "nombre", f.id, de("clientes", f, "nombre")),
+          apellidos_c: ya("clientes", f, "apellidos") ?? nuevo("clientes", "apellidos", f.id, de("clientes", f, "apellidos")),
+          idioma_c: ya("clientes", f, "idioma") ?? nuevo("clientes", "idioma", f.id, de("clientes", f, "idioma")),
+          consentimiento_c: ya("clientes", f, "consentimiento") ?? nuevo("clientes", "consentimiento", f.id, consentimiento),
+          ...Object.fromEntries(CAMPOS_CLIENTE.map(k => [`${k}_c`, f[`${k}_c`]])),
+        });
+      }
+      for (const f of db.prepare("SELECT * FROM procesos").all()) {
+        const fechas = viejas.procesos.has("inicio") ? { inicio: f.inicio ?? null, presentacion: f.presentacion ?? null, resolucion: f.resolucion ?? null } : null;
+        insertar("procesos", {
+          id: f.id, cliente_id: f.cliente_id, creado: f.creado, actualizado: f.actualizado, expediente_c: f.expediente_c, notas_c: f.notas_c,
+          ...Object.fromEntries(["tipo", "estado", "oficina", "honorarios"].map(k => [`${k}_c`, ya("procesos", f, k) ?? nuevo("procesos", k, f.id, de("procesos", f, k))])),
+          fechas_c: ya("procesos", f, "fechas") ?? nuevo("procesos", "fechas", f.id, fechas),
+        });
+      }
+      for (const f of db.prepare("SELECT * FROM plazos").all())
+        insertar("plazos", { id: f.id, proceso_id: f.proceso_id, titulo_c: f.titulo_c, vence: f.vence, hecho: f.hecho, creado: f.creado, actualizado: f.actualizado,
+          tipo_c: ya("plazos", f, "tipo") ?? nuevo("plazos", "tipo", f.id, de("plazos", f, "tipo")) });
+      for (const f of db.prepare("SELECT * FROM documentos").all())
+        insertar("documentos", { id: f.id, proceso_id: f.proceso_id, nombre_c: f.nombre_c, tamano: f.tamano, creado: f.creado,
+          tipo_c: ya("documentos", f, "tipo") ?? nuevo("documentos", "tipo", f.id, de("documentos", f, "tipo")) });
+      for (const f of db.prepare("SELECT * FROM pagos").all())
+        insertar("pagos", { id: f.id, proceso_id: f.proceso_id, concepto_c: f.concepto_c, pagado: f.pagado, creado: f.creado, actualizado: f.actualizado,
+          ...Object.fromEntries(["importe", "fecha", "metodo"].map(k => [`${k}_c`, ya("pagos", f, k) ?? nuevo("pagos", k, f.id, de("pagos", f, k))])) });
+      // historial: el resumen viejo podía llevar tipo, estado, fechas o importes -> pasa cifrado a «detalle» y queda el texto genérico
+      for (const f of db.prepare("SELECT * FROM historial").all()) {
+        const generico = resumenDe(f.entidad, f.accion), viejo = f.resumen || "";
+        insertar("historial", { id: f.id, cliente_id: f.cliente_id, fecha: f.fecha, entidad: f.entidad, accion: f.accion, resumen: generico, texto_c: f.texto_c,
+          entidad_id: f.entidad === "requisitos" ? "checklist" : f.entidad_id,
+          detalle_c: ya("historial", f, "detalle") ?? (viejo && viejo !== generico ? nuevo("historial", "detalle", f.id, viejo.slice(0, 300)) : null) });
+      }
+      // checklist y tipos editados: de la tabla/meta en claro a «meta» cifrada
+      if (new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(t => t.name)).has("requisitos")) {
+        const editados = new Map(leerMetaCifrada("requisitos_c") ?? []);
+        for (const r of db.prepare("SELECT tipo, items FROM requisitos").all()) editados.set(r.tipo, JSON.parse(r.items));
+        if (editados.size) ponerMetaCifrada("requisitos_c", [...editados]);
+        db.exec("DROP TABLE requisitos");
+      }
+      const tiposViejos = leerMeta("tipos_proceso");
+      if (tiposViejos != null) { ponerMetaCifrada("tipos_proceso_c", JSON.parse(tiposViejos)); db.prepare("DELETE FROM meta WHERE clave = 'tipos_proceso'").run(); }
+      for (const t of TABLAS) db.exec(`DROP TABLE ${t}`);
+      for (const t of TABLAS) db.exec(`ALTER TABLE ${t}_nuevo RENAME TO ${t}`);
+      db.exec(INDICES);
+      if (db.prepare("PRAGMA foreign_key_check").all().length) throw fallo("corrupto", 500);
+      ponerMeta("esquema", ESQUEMA_VERSION);
+    });
+  } finally { db.exec("PRAGMA foreign_keys = ON"); }
+  db.exec("VACUUM");
+  return true;
 }
 
 // ---- copias de seguridad .crmbak ----
@@ -758,9 +906,10 @@ async function importarCopia(c) {
     if (!kdf || kdf.sal !== cab.kdf.sal) throw fallo("copia_invalida", 500);
     ponerMeta("fallos", 0); ponerMeta("espera_hasta", 0);
     llave = k; ultimoUso = Date.now();
-    anotar(null, "copia", "importar", "importar", "Copia de seguridad restaurada");
+    migrarEsquema();   // una copia de la versión anterior se convierte al restaurarla
+    anotar(null, "copia", "importar", "importar");
     return { ok: true, copiaAnterior: anterior, ...estadoCofre() };
-  } catch (e) { k.fill(0); throw e; }
+  } catch (e) { if (llave === k) cerrarCofre(); else k.fill(0); throw e; }
   finally { fs.rmSync(trabajo, { recursive: true, force: true }); }
 }
 
