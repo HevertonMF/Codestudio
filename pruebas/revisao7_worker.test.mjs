@@ -107,37 +107,16 @@ test("R7-15: con sesión válida, Respuesta-Local sigue valiendo (IA del PC en e
   assert.equal(llamadas.length, 0);
 });
 
-// Decisión del dueño: su cuenta es admin directo (web y programa), sin contraseña extra. La única protección es la sesión
-// de esa cuenta; la cabecera X-Codestudio-Programa no da nada a nadie.
-const cuerpoLinkedin = { archivos: [{ ruta: "app.py", contenido: "print(1)" }], titulo: "Mi app", resumen: "Una app" };
-
-test("R7-16: la cuenta del dueño es admin sin cabecera y sin contraseña", async (t) => {
+test("R7-16: la cabecera X-Codestudio-Programa no sustituye a la contraseña de admin", async (t) => {
   nuevoEntorno(t, { ADMIN_EMAIL: "dueno@teste.com" });
   const sesion = await registrar("dueno@teste.com");
-  const estado = await pedir(worker, "GET", "/api/admin", { cookie: sesion.cookie });
-  assert.equal(estado.status, 200);
-  assert.equal(estado.cuerpo?.admin, true);
-  const r = await pedir(worker, "POST", "/api/admin/linkedin", { cookie: sesion.cookie, cuerpo: cuerpoLinkedin });
-  // pasa el control de admin y solo falla por la clave de Groq (no configurada en la prueba)
-  assert.equal(r.status, 503, JSON.stringify(r.cuerpo));
-  assert.equal(r.cuerpo?.error, "sin_clave");
-});
-
-test("R7-16: otro usuario (con o sin X-Codestudio-Programa) y sin sesión dan 401", async (t) => {
-  nuevoEntorno(t, { ADMIN_EMAIL: "dueno@teste.com" });
-  await registrar("dueno@teste.com");
-  const otro = await registrar("otro@teste.com");
-  for (const cabeceras of [{}, { "X-Codestudio-Programa": "1" }]) {
-    const r = await pedir(worker, "POST", "/api/admin/linkedin", { cookie: otro.cookie, cabeceras, cuerpo: cuerpoLinkedin });
-    assert.equal(r.status, 401, JSON.stringify(r.cuerpo));
-    assert.equal(r.cuerpo?.error, "admin");
-    assert.equal((await pedir(worker, "GET", "/api/admin", { cookie: otro.cookie, cabeceras })).cuerpo?.admin, false);
-  }
-  for (const cabeceras of [{}, { "X-Codestudio-Programa": "1" }]) {
-    const r = await pedir(worker, "POST", "/api/admin/linkedin", { cabeceras, cuerpo: cuerpoLinkedin });
-    assert.equal(r.status, 401, JSON.stringify(r.cuerpo));
-    assert.equal(r.cuerpo?.error, "admin");
-  }
+  const r = await pedir(worker, "POST", "/api/admin/linkedin", {
+    cookie: sesion.cookie,
+    cabeceras: { "X-Codestudio-Programa": "1" },
+    cuerpo: { archivos: [{ ruta: "app.py", contenido: "print(1)" }], titulo: "Mi app", resumen: "Una app" },
+  });
+  assert.equal(r.status, 401, JSON.stringify(r.cuerpo));
+  assert.equal(r.cuerpo?.error, "admin");
 });
 
 // ADMIN_CLAVE de prueba con la misma forma que genera scripts/clave_admin.py (solo para esta prueba)

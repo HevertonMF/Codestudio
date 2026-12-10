@@ -139,7 +139,6 @@ e R7-17.
 - Correção sugerida: exigir também a cookie de admin (senha) no fluxo do programa, ou assinar a cabecera com um segredo compartilhado (HMAC) em vez de aceitar o valor literal `"1"`.
 - Dono sugerido: Claude (worker).
 - Teste: `pruebas/revisao7_worker.test.mjs` — R7-16.
-- **Decisão (dez/2026):** o dono pediu admin sem senha. Agora `esAdmin` dá `true` para quem tem a sessão da conta do dono (`ADMIN_EMAIL`), na web e no programa, sem senha extra; a cookie de admin por senha continua valendo como alternativa. A cabecera `X-Codestudio-Programa` não conta para nada: outro usuário (com ou sem ela) e quem não tem sessão recebem 401. A proteção do admin passa a ser só a sessão da conta do dono (risco aceito: sessão roubada = admin). Testes em `pruebas/revisao7_worker.test.mjs` — R7-16.
 
 ### R7-17 — MÉDIA — Gasto da chave da Groq por quem não tem conta, e contas falsas multiplicam os limites por usuário
 - Arquivos: `worker.js:66` (`entrevistador`, sem checagem de sessão), `worker.js:945` (`codePublico`, sem sessão), `worker.js:193` (`registro`, sem verificação de e-mail), `wrangler.toml` (limites por IP/usuário).
