@@ -26273,9 +26273,22 @@ self.addEventListener("fetch", evento => {
           for (const valor of [linea.concepto, linea.cantidad, eurosCrm(linea.precio)]) fila.insertCell().textContent = valor;
         }
         const estado = new Map(estadosFacturaCrm()).get(factura.estado);
+        const datos = textoFaseIde("div", "");
+        const rectificativa = textoFaseIde("span", "—");
+        if (factura.motivo) datosInformeCrm(datos, [[t("Motivo da anulação"), factura.motivo]]);
+        if (factura.rectificativa) datos.append(nodoDisenoIde("div", "crm-fila",
+          textoFaseIde("span", t("Fatura retificativa")), rectificativa));
+        if (factura.pago) datosInformeCrm(datos, [
+          [t("Data do pagamento"), fechaCrm(factura.pago.fecha)],
+          [t("Forma de pagamento"), factura.pago.metodo || "—"]
+        ]);
         panel.replaceChildren(textoFaseIde("h3", factura.codigo), textoFaseIde("p",
           [estado, fechaCrm(factura.fecha), nombreClienteCrm(factura.datosCliente)].filter(Boolean).join(" / "), "muted"),
-          envoltura, importes, acciones, editor);
+          ...(datos.childElementCount ? [datos] : []), envoltura, importes, acciones, editor);
+        if (factura.rectificativa) void accionCrm(datos, async () => {
+          const { factura: vinculada } = await pedir("facturas", "obtener", { id: factura.rectificativa });
+          rectificativa.textContent = vinculada.codigo || "—";
+        });
       }
 
 

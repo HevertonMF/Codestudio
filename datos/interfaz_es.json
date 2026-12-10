@@ -2378,6 +2378,7 @@
  "Forma de pagamento": "Forma de pago",
  "Anular fatura": "Anular factura",
  "Motivo da anulação": "Motivo de la anulación",
+ "Fatura retificativa": "Factura rectificativa",
  "Confirmar anulação": "Confirmar anulación",
  "A anulação cria uma fatura retificativa com valores negativos e mantém a original como anulada.": "La anulación crea una factura rectificativa con importes negativos y conserva la original como anulada.",
  "Confira o NIF da assessoria e o documento do cliente antes de emitir.": "Comprueba el NIF de la asesoría y el documento del cliente antes de emitir.",
