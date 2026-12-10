@@ -25477,16 +25477,219 @@ self.addEventListener("fetch", evento => {
         pintarEntornoEscritorio();
       }
 
-      let vistaCrm = "clientes", turnoCrm = 0;
+      let cofreCrm = "desconocido", vistaCrm = "clientes", turnoCrm = 0, sesionCrm = 0;
+      let relojCrm, operacionCofreCrm = false, venceCrm = 0;
+      const esperaCofreCrm = 15 * 60 * 1000;
+
       function vaciarCrm() {
         turnoCrm++;
         $("#crm")?.replaceChildren();
+        const dialogo = $("#confirmDialog[data-crm]");
+        if (dialogo) {
+          if (dialogo.open) dialogo.close();
+          $("#dialogConfirm").onclick = null;
+          delete dialogo.dataset.crm;
+        }
+      }
+
+      function pintarEstadoCrm() {
+        const abierto = cofreCrm === "abierto";
+        $("#bloquearCofreCrm").hidden = !abierto;
+        const estado = $("#estadoCofreCrm");
+        estado.hidden = !abierto;
+        estado.textContent = abierto
+          ? t("Bloqueio automático em {min} min", { min: Math.max(0, Math.ceil((venceCrm - Date.now()) / 60000)) }) : "";
+      }
+
+      function cambiarCofreCrm(estado) {
+        if (estado !== cofreCrm) sesionCrm++;
+        cofreCrm = estado;
+        if (estado !== "abierto") {
+          vistaCrm = "clientes";
+          clearInterval(relojCrm);
+          relojCrm = null;
+          vaciarCrm();
+          refrescarDiaCrm();
+        }
+        pintarEstadoCrm();
+      }
+
+      function refrescarDiaCrm() {
+        // La agenda añade su sección aquí.
+      }
+
+      function avisoCrm(error) {
+        if (error.estado === 404) return t("Atualize o programa");
+        if (error.message === "cancelado_crm" || error.estado === 423) return "";
+        if (error.message === "clave" || error.message === "clave_invalida" || error.estado === 401 && error.message !== "token")
+          return t("Não foi possível abrir o cofre com esta senha.");
+        return t("Não foi possível concluir a operação no CRM.");
+      }
+
+      async function pedirCrm(recurso, accion, campos = {}, espera, vigente = () => true) {
+        if (!window.codestudioNativo) throw new Error("cancelado_crm");
+        const sesion = sesionCrm;
+        try {
+          await accesoNativoIde;
+          if (!vigente() || sesion !== sesionCrm) throw new Error("cancelado_crm");
+          const resultado = await solicitarPuenteIde("/crm/" + recurso, { datos: { ...campos, accion }, espera });
+          if (sesion !== sesionCrm || !vigente()) throw new Error("cancelado_crm");
+          if (cofreCrm === "abierto" && !(recurso === "cofre" && accion === "estado")) {
+            venceCrm = Date.now() + esperaCofreCrm;
+            pintarEstadoCrm();
+          }
+          return resultado;
+        } catch (error) {
+          if (error.estado === 423 && sesion === sesionCrm) {
+            cambiarCofreCrm("cerrado");
+            if ($("#crm.active")) mostrarAccesoCrm($("#crm"));
+          }
+          throw error;
+        }
+      }
+
+      async function consultarCofreCrm() {
+        const datos = await pedirCrm("cofre", "estado");
+        const estado = datos.estado ?? (datos.abierto ? "abierto" : datos.existe ? "cerrado" : "nuevo");
+        if (estado === "abierto") {
+          if (cofreCrm !== "abierto") {
+            cambiarCofreCrm("abierto");
+            venceCrm = Date.now() + esperaCofreCrm;
+          }
+          if (!relojCrm) relojCrm = setInterval(revisarBloqueoCrm, 1000);
+          pintarEstadoCrm();
+        } else if (cofreCrm !== estado) {
+          cambiarCofreCrm(estado);
+        }
+      }
+
+      function revisarBloqueoCrm() {
+        pintarEstadoCrm();
+        if (venceCrm <= Date.now()) void bloquearCofreCrm();
+      }
+
+      async function bloquearCofreCrm() {
+        if (operacionCofreCrm || cofreCrm !== "abierto") return;
+        operacionCofreCrm = true;
+        cambiarCofreCrm("cerrado");
+        if ($("#crm.active")) mostrarAccesoCrm($("#crm"));
+        try {
+          await pedirCrm("cofre", "cerrar");
+        } catch (error) {
+          const aviso = avisoCrm(error);
+          if ($("#crm.active") && aviso) $("#crm").replaceChildren(textoFaseIde("p", aviso, "crm-aviso"));
+        } finally { operacionCofreCrm = false; }
+      }
+
+      function botonCrm(rotulo, accion, primario = false) {
+        const boton = botonFaseIde(rotulo, accion);
+        if (primario) boton.className = "btn small primary";
+        return boton;
+      }
+
+      function crearFormularioCrm(campos, valores, rotulo, guardar) {
+        const formulario = textoFaseIde("form", "", "crm-formulario");
+        formulario.autocomplete = "off";
+        for (const [clave, etiqueta, tipo = "text", obligatorio = false, opciones] of campos) {
+          const etiquetaNodo = textoFaseIde("label", etiqueta, tipo === "textarea" ? "crm-ancho" : "");
+          const control = document.createElement(opciones ? "select" : tipo === "textarea" ? "textarea" : "input");
+          control.name = clave;
+          if (opciones) for (const [valor, texto] of opciones) control.add(new Option(texto, valor));
+          else if (control instanceof HTMLInputElement) control.type = tipo;
+          if (tipo === "password") control.autocomplete = "off";
+          control.required = obligatorio;
+          if (tipo === "checkbox") control.checked = !!valores[clave];
+          else control.value = valores[clave] ?? "";
+          etiquetaNodo.append(control);
+          formulario.append(etiquetaNodo);
+        }
+        const aviso = textoFaseIde("p", "", "crm-aviso crm-ancho");
+        aviso.setAttribute("role", "alert");
+        const barra = textoFaseIde("div", "", "crm-barra crm-ancho");
+        const boton = botonCrm(rotulo, null, true);
+        boton.type = "submit";
+        barra.append(boton);
+        formulario.append(aviso, barra);
+        formulario.onsubmit = async evento => {
+          evento.preventDefault();
+          if (boton.disabled) return;
+          const valores = Object.fromEntries(new FormData(formulario));
+          for (const campo of formulario.querySelectorAll('input[type="checkbox"]')) valores[campo.name] = campo.checked;
+          aviso.textContent = "";
+          boton.disabled = true;
+          try { await guardar(valores); }
+          catch (error) { aviso.textContent = error.textoCrm || avisoCrm(error); }
+          finally {
+            for (const campo of formulario.querySelectorAll('input[type="password"]')) campo.value = "";
+            boton.disabled = false;
+          }
+        };
+        return formulario;
+      }
+
+      function falloCrm(texto) {
+        throw Object.assign(new Error("datos_crm"), { textoCrm: texto });
+      }
+
+      function mostrarAccesoCrm(seccion) {
+        const nuevo = cofreCrm === "nuevo" || cofreCrm === "sin_cofre" || cofreCrm === "inexistente";
+        const titulo = nuevo ? t("Criar cofre do CRM") : t("Abrir cofre");
+        const campos = [["clave", t("Senha mestra"), "password", true]];
+        if (nuevo) campos.push(["repeticion", t("Confirme a senha mestra"), "password", true]);
+        const formulario = crearFormularioCrm(campos, {}, titulo, async ({ clave, repeticion }) => {
+          if (operacionCofreCrm) return;
+          if (nuevo && clave !== repeticion) falloCrm(t("As senhas precisam ser iguais."));
+          operacionCofreCrm = true;
+          try { await pedirCrm("cofre", nuevo ? "crear" : "abrir", { clave }); }
+          finally { operacionCofreCrm = false; }
+          await mostrarCrm();
+        });
+        const contenido = textoFaseIde("div", "", "crm-contenido");
+        contenido.append(textoFaseIde("h2", titulo));
+        if (nuevo) {
+          const aviso = textoFaseIde("p", t("Não existe recuperação: se esquecer a senha, os dados não podem ser abertos. Guarde-a num gerenciador de senhas."));
+          const clave = formulario.elements.clave;
+          clave.minLength = 12;
+          clave.autocomplete = formulario.elements.repeticion.autocomplete = "new-password";
+          const fuerza = document.createElement("meter");
+          fuerza.max = 4;
+          fuerza.setAttribute("aria-label", t("Força da senha"));
+          const leyenda = textoFaseIde("span", t("Mínimo de 12 caracteres"), "muted");
+          const indicador = textoFaseIde("div", "", "crm-barra crm-ancho");
+          clave.addEventListener("input", () => {
+            const valor = clave.value;
+            fuerza.value = valor.length < 12 ? 0 : 1 + Number(valor.length >= 16) +
+              Number(/[0-9]/.test(valor)) + Number(/[^\p{L}\p{N}\s]/u.test(valor));
+          });
+          indicador.append(fuerza, leyenda);
+          formulario.querySelector(".crm-aviso").before(indicador);
+          contenido.append(aviso);
+        } else {
+          formulario.elements.clave.autocomplete = "current-password";
+        }
+        contenido.append(formulario);
+        seccion.replaceChildren(contenido);
       }
 
       async function mostrarCrm() {
-        if (!window.codestudioNativo || !$("#crm.active")) return;
+        const seccion = $("#crm.active");
+        if (!window.codestudioNativo || !seccion) return;
         vaciarCrm();
-        $("#crm").append(textoFaseIde("h2", t("Clientes")));
+        const carga = esqueletoEscritorio();
+        seccion.append(carga);
+        try {
+          await consultarCofreCrm();
+          if (!seccion.classList.contains("active")) return;
+          if (cofreCrm !== "abierto") mostrarAccesoCrm(seccion);
+          else mostrarContenidoCrm(seccion);
+        } catch (error) {
+          const aviso = avisoCrm(error);
+          if (carga.isConnected && aviso) carga.replaceWith(textoFaseIde("p", aviso, "crm-aviso"));
+        }
+      }
+
+      function mostrarContenidoCrm(seccion) {
+        seccion.replaceChildren(textoFaseIde("h2", t("Clientes")));
       }
 
 
@@ -25545,6 +25748,14 @@ self.addEventListener("fetch", evento => {
           const campo = document.createElement("span");
           campo.id = "estado" + nombre + "Escritorio"; estado.append(campo);
         }
+        const cofre = textoFaseIde("span", "");
+        cofre.id = "estadoCofreCrm";
+        cofre.hidden = true;
+        const bloquear = botonFaseIde(t("Bloquear agora"), bloquearCofreCrm);
+        bloquear.id = "bloquearCofreCrm";
+        bloquear.dataset.i18n = "Bloquear agora";
+        bloquear.hidden = true;
+        estado.append(cofre, bloquear);
         estado.append(boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio));
         $("#app").append(barra, estado);
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
