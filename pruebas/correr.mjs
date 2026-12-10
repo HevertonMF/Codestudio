@@ -48,16 +48,24 @@ if (hacerNode) {
 }
 
 if (hacerPython) {
-  const archivo = path.join(raiz, "pruebas", "sqlite_puente.test.py");
+  // Todos los *.test.py de pruebas/, cada uno en su propio proceso
+  // (aislamiento: p. ej. local.test.py levanta un Ollama falso en
+  // 127.0.0.1:11434). unittest imprime «Ran N tests» y «OK» por archivo.
+  const archivos = fs.readdirSync(path.join(raiz, "pruebas")).filter((f) => f.endsWith(".test.py")).sort()
+    .map((f) => path.join("pruebas", f));
   const inicio = Date.now();
-  const r = await correr("python3", [archivo]);
+  let total = 0, okReal = archivos.length > 0, salida = "";
+  for (const archivo of archivos) {
+    const r = await correr("python3", [archivo]);
+    const s = r.stdout + r.stderr;
+    salida += `\n--- ${archivo} ---\n${s}`;
+    total += numero(s, /Ran (\d+) tests?/) ?? 0;
+    // «OK» solo, o «OK (expected failures=N)» cuando hay fallos esperados.
+    if (r.codigo !== 0 || !/^OK( \([^)]*\))?$/m.test(s)) { okReal = false; salida += `\n>>> FALLA ${archivo} (código ${r.codigo})\n`; }
+  }
   const duracion = ((Date.now() - inicio) / 1000).toFixed(1);
-  const salida = r.stdout + r.stderr;
-  const total = numero(salida, /Ran (\d+) tests?/);
-  // unittest imprime «OK» en su propia línea cuando todo pasa.
-  const okReal = r.codigo === 0 && /^OK$/m.test(salida);
   if (!okReal) fallo = true;
-  resumen.push({ parte: "Python (sqlite_puente)", total: total ?? "?", pasan: okReal ? total : 0, fallan: okReal ? 0 : "?", duracion: `${duracion} s`, ok: okReal });
+  resumen.push({ parte: "Python (unittest)", total, pasan: okReal ? total : 0, fallan: okReal ? 0 : "?", duracion: `${duracion} s`, ok: okReal });
   if (!okReal) process.stdout.write(salida);
 }
 

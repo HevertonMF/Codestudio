@@ -118,3 +118,70 @@ python3 pruebas/sqlite_puente.test.py
 - `revisao7_web.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
   R7-24 (self-XSS na busca avançada do editor) e R7-25 (CodeMirror
   via CDN sem SRI). Testes de código-fonte em `web/index.html`.
+- `plantillas.test.mjs` — Testes parte 7: os 6 modelos, id
+  desconhecido → 400, `.gitignore` com `.env` em todos, conteúdo em
+  disco de cada modelo e nomes com `<script>` ou `..` neutralizados.
+- `copias_local.test.mjs` — Testes parte 7: criar/listar ponto de
+  restauração, sem mudanças → `null`, exclusões (node_modules/dist/
+  .venv fora, `.db` guardada), diff, restaurar (volta o arquivo,
+  guarda ponto "Antes de restaurar", só rotas pedidas), id inválido
+  → 400 e `POST /pc/copias/ahora`. HOME falso; o bug R7-3 (.env no
+  ponto) não é retestado aqui (já está em revisao7_ponte).
+- `puente_disco.test.mjs` — Testes parte 7: `dentroReal` (traversal
+  e symlinks para fora → 400, symlink para dentro aceite) e rotas
+  `/pc/fs/` (árvore, ler texto/binário, escrever com `mtimeEsperado`
+  → 409, criar, renomear, borrar para a papelera do HOME falso).
+- `puente_lenguajes.test.mjs` — Testes parte 7: `leerTsv`,
+  `sqlSoloLectura` (embrulho READ ONLY…ROLLBACK e rejeições),
+  `exigirConfirmacion` (428), MySQL com cliente `mysql` falso no
+  PATH (registra args/stdin; `--skip-commands`, senha só em
+  `MYSQL_PWD`), rotas `/pc/mysql/*` (428 sem confirmado) e SQLite
+  real (migrações aplicar/estado/seed/reverter com confirmado).
+- `publicar_web.test.mjs` — Testes parte 7: `listarSitio` (segredos
+  e symlinks fora), `secretosEnCopia`, publicar com wrangler FALSO
+  no PATH (nunca publica de verdade), secreto → 422 com a cópia
+  apagada, `volver` e `variables` (valor redigido com `•••`).
+- `requisitos_pc.test.mjs` — Testes parte 7: a sonda devolve 22
+  itens com estado; ferramentas reais detetadas com versão,
+  ausentes com o detalhe certo; ferramentas falsas no PATH/HOME
+  falso detetadas; a sonda nunca instala nem escreve.
+- `java_pruebas.test.mjs` — Testes parte 7: sem Java nesta VM,
+  404 sem JUnit, só `*Test.java`/`*Tests.java`, cobertura sem
+  JaCoCo → 404, arquivo/método inválidos → 400, `.java` válido sem
+  `javac` falha suave sem deixar temporais.
+- `claude_local.test.mjs` — Testes parte 7: 503 `sin_claude` sem
+  binário e, com um `claude` falso, formato do pedido, `json=true`,
+  `result` com erro → 502, cancelada → 499, máximo 3 ao mesmo tempo
+  (429). Inclui 1 teste `{ todo: "bug: ..." }`: `pedirClaude` toma
+  o processo quente morto e dá 502 em vez de reintentar.
+- `ia_completar.test.mjs` — Testes parte 7: cortes de
+  `pedidoCompletar`, limpeza de `limpiarCompletado` e volta completa
+  com Ollama SIMULADO em 127.0.0.1 (o módulo é puro; o Ollama vive
+  no chamador).
+- `voz_local.test.mjs` — Testes parte 7: estado sem motor, `sin_voz`/
+  `sin_texto`, cortes (30 cenas, 300 caracteres), idioma inválido
+  vira `pt`, `POST /pc/voz/muestra` (WAV com modo 0600, curta ou
+  com magia má → 400, mais de 12 MB → 413). Sem modelo nem microfone.
+- `ayudante.test.mjs` — Testes parte 7: roteamento e autenticação
+  do ajudante como processo filho na porta 8790 (se a porta estiver
+  ocupada, os testes saltam): `/pc/*` sem token ou com token errado
+  → 401, Origin estranha → 403, Host distinto → 403, `/estado` sem
+  token → 200, `/archivo` com traversal → 404. A autenticação de
+  `/pulir` não é testada aqui (bug R7-5, em revisao7_ponte).
+- `local.test.py` — Testes parte 7 (unittest): `scripts/local.py`
+  como subprocesso contra Ollama falso em 127.0.0.1:11434 (modelo por
+  defeito, `-m`, `--json`, stdin, unicode, Ollama em baixo → erro sem
+  travar). Se a porta 11434 estiver ocupada, os testes saltam.
+- `clave_admin.test.py` — Testes parte 7 (unittest):
+  `scripts/clave_admin.py`: `cifrar()` (formato, sal, verificação),
+  `pedir_contrasena()` com `getpass` simulado e `main()` (`--mostrar`
+  imprime o valor cifrado; sem wrangler avisa e não envia nada).
+- `narrar_voz.test.py` — Testes parte 7 (unittest):
+  `scripts/narrar_voz.py` só com a lógica que não precisa do modelo:
+  sem texto/guion avisa e sai antes de importar torch; guion txt e
+  JSON (ordem e silêncios), `--idioma` e `--pausa`, amostra existente
+  ou inexistente. Nunca baixa nem carrega modelo (torch falso via
+  `PYTHONPATH` temporário).
+- `correr.mjs` — a secção Python agora corre TODOS os
+  `pruebas/*.test.py` (antes só `sqlite_puente.test.py`), cada um no
+  seu processo, somando os totais; o rótulo passou a `Python (unittest)`.
