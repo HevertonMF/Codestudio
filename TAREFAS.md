@@ -10,6 +10,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## A fazer
 ### CRM da assessoria — leva 2 (10/12/2026)
+- [x] Localização do histórico do cliente — GPT worker — Títulos dos 37 eventos, detalhes de pagamento e tarefas de IA traduzidos em PT/ES, inclusive em registros antigos. Suite completa passou (110 Node, 11 Python). Revisão pelo Claude pendente.
 - [x] R6-9 — Exclusão de cópias do CRM — GPT worker — Permite apagar cada cópia após confirmação irreversível.
 - [x] R6-7 — Erros da IA local — GPT worker — Exibe mensagens específicas em português e espanhol.
 - [x] R6-6 — Histórico do cliente — GPT worker — Mostra o detalhe do evento como texto secundário.
