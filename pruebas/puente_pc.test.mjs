@@ -1,0 +1,233 @@
+// Pruebas de scripts/puente_pc.mjs (atenderPuente): Host estrito,
+// token, bilhete SSE (30 s, uso único, ligado ao canal) e allowlist
+// de portas do /pc/http.
+// HOME falso (o módulo lê a configuração de ~/.config/codestudio/
+// puente.json no import, por isso o import é dinâmico, depois de
+// trocar o HOME). Nunca zenity/Electron: as rotas testadas não
+// chamam o PC gráfico. Rede só para 127.0.0.1.
+import { before, after, test } from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const sha256 = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+const tokenValido = () => crypto.randomBytes(32).toString("base64url");
+
+let puente;
+let casa;
+let casaAntes;
+let configPath;
+let token;
+let projetoDir;
+
+function lerConfig() { return JSON.parse(fs.readFileSync(configPath, "utf8")); }
+function escreverConfig(c) { fs.mkdirSync(path.dirname(configPath), { recursive: true }); fs.writeFileSync(configPath, JSON.stringify(c, null, 1), { mode: 0o600 }); }
+function comToken(novoToken) {
+  const c = lerConfig();
+  c.tokens = [...(c.tokens || []), { h: sha256(novoToken), creado: Date.now() }];
+  escreverConfig(c);
+  return novoToken;
+}
+function comProjeto(id, portas = []) {
+  const c = lerConfig();
+  c.proyectos = { ...(c.proyectos || {}), [id]: { nombre: "Projeto Teste", ruta: projetoDir, puertosHttp: portas } };
+  escreverConfig(c);
+}
+
+// Petición falsa para atenderPuente (req/res mínimos de node:http).
+function peticion({ metodo = "GET", rota = "/pc/hola", host = "127.0.0.1:8790", token: tk, corpo } = {}) {
+  return {
+    method: metodo,
+    url: rota,
+    headers: { host, ...(tk ? { "x-codestudio-token": tk } : {}) },
+    on: () => {},
+    async *[Symbol.asyncIterator]() {
+      if (corpo !== undefined) yield Buffer.from(JSON.stringify(corpo));
+    },
+  };
+}
+function resposta() {
+  const res = {
+    status: null, cabeceras: {}, corpo: "",
+    writeHead(codigo, cab) { this.status = codigo; this.cabeceras = cab; },
+    write(d) { this.corpo += d; },
+    end(d) { if (d) this.corpo += d; },
+  };
+  return res;
+}
+async function chamar(opcoes) {
+  const req = peticion(opcoes);
+  const res = resposta();
+  await puente.atenderPuente(req, res, {});
+  let corpo = null;
+  try { corpo = JSON.parse(res.corpo); } catch {}
+  return { status: res.status, corpo, texto: res.corpo, cabeceras: res.cabeceras };
+}
+
+before(async () => {
+  casaAntes = process.env.HOME;
+  casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-puente-casa-"));
+  process.env.HOME = casa;
+  process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
+  configPath = path.join(casa, ".config", "codestudio", "puente.json");
+  projetoDir = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-puente-projeto-"));
+  fs.writeFileSync(path.join(projetoDir, "hola.txt"), "hola\n");
+  token = tokenValido();
+  escreverConfig({ tokens: [{ h: sha256(token), creado: Date.now() }], proyectos: {} });
+  puente = await import("../scripts/puente_pc.mjs");
+});
+
+after(() => {
+  if (casaAntes === undefined) delete process.env.HOME; else process.env.HOME = casaAntes;
+  try { fs.rmSync(casa, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(projetoDir, { recursive: true, force: true }); } catch {}
+});
+
+test("Host estrito: só 127.0.0.1:8790 e localhost:8790 entram", async () => {
+  assert.equal((await chamar({ host: "evil.com:8790" })).corpo.error, "host");
+  assert.equal((await chamar({ host: "evil.com:8790" })).status, 403);
+  assert.equal((await chamar({ host: "127.0.0.1:9999" })).status, 403);
+  assert.equal((await chamar({ host: "127.0.0.1" })).status, 403);
+  assert.equal((await chamar({ host: "" })).status, 403);
+  assert.equal((await chamar({ host: "localhost:8790" })).status, 200);
+});
+
+test("/pc/hola responde sem token; rotas protegidas sem token dão 401", async () => {
+  const hola = await chamar({ rota: "/pc/hola" });
+  assert.equal(hola.status, 200);
+  assert.deepEqual(hola.corpo, { ok: true, version: 1 });
+  assert.equal((await chamar({ rota: "/pc/proyectos" })).status, 401);
+  assert.equal((await chamar({ rota: "/pc/proyectos" })).corpo.error, "token");
+  assert.equal((await chamar({ metodo: "POST", rota: "/pc/http", corpo: { url: "http://127.0.0.1:8000/" } })).status, 401);
+});
+
+test("token curto ou desconhecido dá 401; token válido entra", async () => {
+  assert.equal((await chamar({ rota: "/pc/proyectos", token: "curto" })).status, 401);
+  assert.equal((await chamar({ rota: "/pc/proyectos", token: tokenValido() })).status, 401);
+  const ok = await chamar({ rota: "/pc/proyectos", token });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.corpo.proyectos, []);
+});
+
+test("token expirado (31 dias) dá 401 e é podado da configuração", async () => {
+  const velho = tokenValido();
+  const c = lerConfig();
+  c.tokens = [...c.tokens, { h: sha256(velho), creado: Date.now() - 31 * 24 * 3600_000 }];
+  escreverConfig(c);
+  assert.equal((await chamar({ rota: "/pc/proyectos", token: velho })).status, 401);
+  assert.ok(!lerConfig().tokens.some((x) => x.h === sha256(velho)));
+  assert.equal((await chamar({ rota: "/pc/proyectos", token })).status, 200);
+});
+
+test("CANALES_SSE e novoToken: canais conhecidos e formato do token", () => {
+  for (const canal of ["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida", "/pc/video/trabajo"]) {
+    assert.ok(puente.CANALES_SSE.has(canal), canal);
+  }
+  assert.ok(!puente.CANALES_SSE.has("/pc/http"));
+  const t = puente.nuevoToken("abc");
+  assert.equal(t.h, "abc");
+  assert.ok(typeof t.creado === "number" && Date.now() - t.creado < 5000);
+});
+
+test("/pc/bilhete: cria bilhete de 30 s; canal inválido dá 400", async () => {
+  const r = await chamar({ metodo: "POST", rota: "/pc/bilhete", token, corpo: { canal: "/pc/salida" } });
+  assert.equal(r.status, 200);
+  assert.ok(typeof r.corpo.bilhete === "string" && r.corpo.bilhete.length >= 32);
+  assert.ok(r.corpo.vence > Date.now() + 25000 && r.corpo.vence <= Date.now() + 30000);
+  const mau = await chamar({ metodo: "POST", rota: "/pc/bilhete", token, corpo: { canal: "/pc/http" } });
+  assert.equal(mau.status, 400);
+  assert.equal(mau.corpo.error, "datos");
+  const sem = await chamar({ metodo: "POST", rota: "/pc/bilhete", token, corpo: {} });
+  assert.equal(sem.status, 400);
+});
+
+test("bilhete SSE: vale uma vez, só para o canal, e sem bilhete dá 401", async () => {
+  assert.equal((await chamar({ rota: "/pc/salida?bilhete=inventado&id=x" })).status, 401);
+  const { corpo } = await chamar({ metodo: "POST", rota: "/pc/bilhete", token, corpo: { canal: "/pc/salida" } });
+  // Bilhete certo, processo inexistente: 404 (não 401) prova que o bilhete foi aceite.
+  assert.equal((await chamar({ rota: `/pc/salida?bilhete=${corpo.bilhete}&id=inexistente` })).status, 404);
+  // Segundo uso do mesmo bilhete: já não vale.
+  assert.equal((await chamar({ rota: `/pc/salida?bilhete=${corpo.bilhete}&id=inexistente` })).status, 401);
+  // Bilhete de um canal não vale noutro.
+  const outro = await chamar({ metodo: "POST", rota: "/pc/bilhete", token, corpo: { canal: "/pc/salida" } });
+  assert.equal((await chamar({ rota: `/pc/pty/salida?bilhete=${outro.corpo.bilhete}&id=inexistente` })).status, 401);
+  // Com token no cabeçalho, o canal SSE não precisa de bilhete.
+  assert.equal((await chamar({ rota: "/pc/salida?id=inexistente", token })).status, 404);
+});
+
+test("/pc/http/portas: listar, permitir, remover e validar", async () => {
+  comProjeto("proj1", [8000]);
+  const lista = await chamar({ rota: "/pc/http/portas?proyecto=proj1", token });
+  assert.equal(lista.status, 200);
+  assert.deepEqual(lista.corpo.portas, [8000]);
+  assert.ok(Array.isArray(lista.corpo.automaticas));
+  const permitir = await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 8001, accion: "permitir" } });
+  assert.deepEqual(permitir.corpo.portas, [8000, 8001]);
+  const remover = await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 8000, accion: "remover" } });
+  assert.deepEqual(remover.corpo.portas, [8001]);
+  assert.equal((await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 8790, accion: "permitir" } })).status, 400);
+  assert.equal((await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 0, accion: "permitir" } })).status, 400);
+  assert.equal((await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 70000, accion: "permitir" } })).status, 400);
+  assert.equal((await chamar({ metodo: "POST", rota: "/pc/http/portas", token, corpo: { proyecto: "proj1", puerto: 8002, accion: "banir" } })).status, 400);
+  assert.equal((await chamar({ rota: "/pc/http/portas?proyecto=inexistente", token })).status, 404);
+});
+
+test("/pc/http: porta não permitida dá 403; porta 8790 dá 403", async () => {
+  comProjeto("proj1", [8001]);
+  const r = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://127.0.0.1:9999/", metodo: "GET" } });
+  assert.equal(r.status, 403);
+  assert.equal(r.corpo.error, "puerto_no_permitido");
+  assert.equal(r.corpo.puerto, 9999);
+  const proprio = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://127.0.0.1:8790/", metodo: "GET" } });
+  assert.equal(proprio.status, 403);
+});
+
+test("/pc/http: host externo, userinfo e método inválido dão 400", async () => {
+  comProjeto("proj1", [8001]);
+  // Porta permitida mas host externo: passa na allowlist e cai na validação do peticionLocal.
+  const externo = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://example.com:8001/", metodo: "GET" } });
+  assert.equal(externo.status, 400);
+  const userinfo = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://user:pass@127.0.0.1:8001/", metodo: "GET" } });
+  assert.equal(userinfo.status, 400);
+  assert.equal(userinfo.corpo.detalle, "userinfo");
+  const metodo = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://127.0.0.1:8001/", metodo: "TRACE" } });
+  assert.equal(metodo.status, 400);
+  const invalida = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "nao-e-url", metodo: "GET" } });
+  assert.equal(invalida.status, 400);
+});
+
+test("/pc/http: porta permitida sem servidor dá erro sem lançar; com servidor responde", async (t) => {
+  comProjeto("proj1", [8001]);
+  const sem = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: "http://127.0.0.1:8001/", metodo: "GET" } });
+  assert.equal(sem.status, 200);
+  assert.equal(sem.corpo.error, true);
+  assert.match(sem.corpo.mensaje, /Nada respondendo/);
+
+  let hostVisto = "";
+  const servidor = http.createServer((req, res) => { hostVisto = req.headers.host || ""; res.writeHead(200, { "Content-Type": "text/plain" }); res.end("ola do servidor"); });
+  await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
+  t.after(() => new Promise((ok) => servidor.close(ok)));
+  const porta = servidor.address().port;
+  comProjeto("proj1", [porta]);
+  const com = await chamar({ metodo: "POST", rota: "/pc/http", token, corpo: { proyecto: "proj1", url: `http://127.0.0.1:${porta}/hola`, metodo: "GET", cabeceras: [["Host", "evil.com"], ["X-Teste", "1"]] } });
+  assert.equal(com.status, 200);
+  assert.equal(com.corpo.estado, 200);
+  assert.equal(com.corpo.texto, "ola do servidor");
+  // O Host que o cliente mandou é ignorado: sai sempre da URL.
+  assert.notEqual(hostVisto, "evil.com");
+  assert.match(hostVisto, /^127\.0\.0\.1:/);
+});
+
+test("/pc/desconectar: tira só esse token; os outros continuam", async () => {
+  const outroToken = comToken(tokenValido());
+  assert.equal((await chamar({ rota: "/pc/proyectos", token: outroToken })).status, 200);
+  const r = await chamar({ metodo: "POST", rota: "/pc/desconectar", token: outroToken, corpo: { todos: false } });
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.ok, true);
+  assert.equal(r.corpo.quedan, 1);
+  assert.equal((await chamar({ rota: "/pc/proyectos", token: outroToken })).status, 401);
+  assert.equal((await chamar({ rota: "/pc/proyectos", token })).status, 200);
+});
