@@ -3,8 +3,9 @@
 //
 // Criterios del resumen (desde/hasta inclusive, por la fecha de la factura o del pago):
 //   facturado  = facturas emitidas, pagadas, anuladas y rectificativas (la anulada y su rectificativa se compensan)
-//   cobrado    = pagos marcados como recibidos (tabla «pagos» de la leva 1, donde también van los de las facturas con proceso)
-//                + facturas pagadas sin proceso (su pago no está en «pagos»)
+//   cobrado    = LÍQUIDO: pagos marcados como recibidos (tabla «pagos» de la leva 1, donde también van los de las facturas con
+//                proceso y sus reembolsos, en negativo) + facturas pagadas sin proceso (su pago no está en «pagos»; sigue contando
+//                aunque después se anule) − el reembolso de esas facturas si se anularon con reembolso (por su fecha)
 //   pendiente  = total de las facturas emitidas todavía sin pagar; vencidas = de ellas, las que tienen el vencimiento pasado
 //   procesos   = los iniciados en el período (fecha de inicio, o de alta si no hay) por tipo y por estado;
 //                favorables/desfavorables = resueltos con fecha de resolución en el período
@@ -54,7 +55,10 @@ export function crearInformes(n, { facturas }) {
         const m = meses.get(f.fecha.slice(0, 7)); if (m) m.facturado += f.total;
         if (f.estado === "emitida" && !f.rectificaA) { r.pendiente += f.total; if (f.vencimiento && f.vencimiento < hoy) r.vencidas++; }
       }
-      if (f.estado === "pagada" && f.pago && !f.pago.pagoId) cobro(f.pago.fecha, f.total);
+      if (f.pago && !f.pago.pagoId) {   // cobro fuera de «pagos» (pagada, o anulada después de pagada)
+        cobro(f.pago.fecha, f.total);
+        if (f.reembolso && !f.reembolso.pagoId) cobro(f.reembolso.fecha, -f.reembolso.importe);
+      }
     }
     for (const p of n.listarPagos({}).pagos) if (p.pagado) cobro(p.fecha, p.importe);
     const procesos = { porTipo: {}, porEstado: {}, favorables: 0, desfavorables: 0 };

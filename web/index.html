@@ -26262,6 +26262,8 @@ self.addEventListener("fetch", evento => {
             return pedir("facturas", "anular", { id: factura.id, motivo: motivo.trim(), confirmado: true });
           });
           editor.prepend(textoFaseIde("p", t("A anulação cria uma fatura retificativa com valores negativos e mantém a original como anulada.")));
+          if (factura.estado === "pagada") editor.querySelector("p").after(textoFaseIde("p",
+            t("Esta fatura já foi paga: será registrado um reembolso de {valor}.", { valor: eurosCrm(factura.total) })));
         }));
         const { cuerpo, envoltura } = tablaDatosCrm([t("Descrição"), t("Quantidade"), t("Preço unitário (€)")]);
         for (const linea of factura.lineas) {

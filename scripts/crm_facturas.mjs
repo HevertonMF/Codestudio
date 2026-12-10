@@ -4,6 +4,9 @@
 //   · emitir congela los datos del cliente y de la asesoría tal como estaban (la factura ya no cambia si cambia la ficha);
 //   · una factura emitida o pagada no se edita ni se borra: se anula con una RECTIFICATIVA (serie «R», importes negativos,
 //     «rectificaA» apunta a la original), que ya nace emitida; la original queda «anulada»;
+//   · al anular una factura PAGADA se registra a la vez un reembolso (pago negativo del mismo total, «Reembolso factura <código>»,
+//     fecha de hoy): en «pagos» si el cobro está allí (factura con proceso), si no dentro de la propia factura. Con
+//     «reembolso:false» (el dinero se queda, p. ej. compensación) no se registra;
 //   · solo los borradores se editan y se borran;
 //   · retención legal: un cliente con facturas emitidas no se puede borrar (409 «tiene_facturas»): exportar antes
 //     (clientes:exportarCliente o informes:exportarCsv) y conservar las facturas el plazo legal.
@@ -52,7 +55,8 @@ export function crearFacturas(n, { leerAsesoria }) {
       const congelado = d(f, "congelado"), anulacion = d(f, "anulacion"), pago = d(f, "pago");
       Object.assign(r, { lineas: d(f, "lineas") ?? [], ivaPct: imp.ivaPct, irpfPct: imp.irpfPct, notas: d(f, "notas") ?? "",
         datosCliente: congelado?.cliente ?? null, datosAsesoria: congelado?.asesoria ?? null,
-        motivo: anulacion?.motivo ?? null, rectificativa: anulacion?.rectificativa ?? null, pago: pago ?? null });
+        motivo: anulacion?.motivo ?? null, rectificativa: anulacion?.rectificativa ?? null, pago: pago ?? null,
+        reembolso: anulacion?.reembolso ?? null });
     }
     return r;
   }
@@ -195,6 +199,7 @@ export function crearFacturas(n, { leerAsesoria }) {
     return n.transaccion(() => {
       const f = filaFactura(fid);
       if (!["emitida", "pagada"].includes(f.estado) || f.rectifica_a) throw n.fallo("estado", 409, { estado: f.estado });
+      if (c.reembolso != null && typeof c.reembolso !== "boolean") throw n.fallo("datos", 400, { campo: "reembolso" });
       const original = filaAFactura(f, true), hoy = n.horaLocal().slice(0, 10);
       const fecha = hoy < original.fecha ? original.fecha : hoy;
       const numero = numerar(SERIE_RECTIFICATIVA, fecha), rid = n.nuevoId(), t = n.ahora();
@@ -204,7 +209,16 @@ export function crearFacturas(n, { leerAsesoria }) {
       escribir(rid, { serie: SERIE_RECTIFICATIVA, numero, fecha, vencimiento: null, lineas,
         importes: calcularImportes(lineas, original.ivaPct, original.irpfPct), notas: "",
         congelado: { cliente: original.datosCliente, asesoria: datosAsesoria() }, anulacion: { motivo, rectifica: original.codigo } });
-      escribir(fid, { anulacion: { motivo, rectificativa: rid, fecha } });
+      // factura pagada: el dinero vuelve al cliente (salvo «reembolso:false»), en la misma transacción
+      let reembolso = null;
+      if (f.estado === "pagada" && c.reembolso !== false) {
+        const concepto = `Reembolso factura ${original.codigo}`;
+        reembolso = { fecha: hoy, importe: original.total, concepto, pagoId: null };
+        if (f.proceso_id && original.pago?.pagoId) reembolso.pagoId = n.guardarPago({ procesoId: f.proceso_id, concepto, importe: -original.total,
+          fecha: hoy, metodo: original.pago.metodo ?? "", pagado: true }, { negativo: true }).pago.id;
+        n.anotar(f.cliente_id, "factura", fid, "reembolsar", { detalle: `${original.codigo}: ${euros(-original.total)}` });
+      }
+      escribir(fid, { anulacion: { motivo, rectificativa: rid, fecha, reembolso } });
       q("UPDATE facturas SET estado = 'anulada' WHERE id = ?").run(fid);
       const codigoR = codigoFactura(SERIE_RECTIFICATIVA, fecha, numero);
       n.anotar(f.cliente_id, "factura", fid, "anular", { detalle: `${original.codigo} → ${codigoR}` });

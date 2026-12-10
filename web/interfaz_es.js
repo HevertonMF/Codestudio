@@ -2434,5 +2434,6 @@ window.INTERFAZ_ES = {
  "Verificar Ollama novamente": "Volver a comprobar Ollama",
  "Espanhol": "Español",
  "Português": "Portugués",
- "Tarefa": "Tarea"
+ "Tarefa": "Tarea",
+ "Esta fatura já foi paga: será registrado um reembolso de {valor}.": "Esta factura ya se ha pagado: se registrará un reembolso de {valor}."
 };

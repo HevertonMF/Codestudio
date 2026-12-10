@@ -362,7 +362,7 @@ const RESUMENES = {
   "asesoria:guardar": "Datos de la asesoría guardados",
   "modelo:crear": "Modelo creado", "modelo:actualizar": "Modelo actualizado", "modelo:borrar": "Modelo borrado",
   "factura:crear": "Factura en borrador", "factura:actualizar": "Borrador de factura actualizado", "factura:emitir": "Factura emitida",
-  "factura:pagar": "Factura pagada", "factura:anular": "Factura anulada", "factura:rectificar": "Factura rectificativa emitida",
+  "factura:pagar": "Factura pagada", "factura:anular": "Factura anulada", "factura:reembolsar": "Reembolso registrado", "factura:rectificar": "Factura rectificativa emitida",
   "factura:borrar": "Borrador de factura borrado",
   "informe:exportar": "Informe exportado a CSV",
   // la tarea («requerimiento»…) diría algo del caso: va cifrada en «detalle» («IA: correo»); en claro solo esto
@@ -714,10 +714,11 @@ function filaAPago(f) {
     metodo: d("metodo") ?? "", pagado: !!f.pagado, creado: f.creado, actualizado: f.actualizado };
 }
 const COLUMNAS_PAGO = ["concepto", "importe", "fecha", "metodo"];
-function guardarPago(p) {
+// «negativo» solo lo usan otros módulos (el reembolso al anular una factura pagada); la acción «pagos:guardar» no lo permite
+function guardarPago(p, { negativo = false } = {}) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw fallo("datos", 400, { campo: "pago" });
   const pid = p.id == null || p.id === "" ? null : id(p.id);
-  const v = { procesoId: id(p.procesoId, "procesoId"), concepto: texto(p.concepto, "concepto", 300, { requerido: true }), importe: entero(p.importe, "importe"),
+  const v = { procesoId: id(p.procesoId, "procesoId"), concepto: texto(p.concepto, "concepto", 300, { requerido: true }), importe: entero(p.importe, "importe", { min: negativo ? -1e11 : 0 }),
     fecha: fecha(p.fecha, "fecha", { requerido: true }), metodo: texto(p.metodo, "metodo", 60), pagado: booleano(p.pagado, "pagado") };
   const t = ahora();
   return transaccion(() => {

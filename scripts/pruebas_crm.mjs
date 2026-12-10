@@ -214,7 +214,7 @@ const ANIO_HOY = String(new Date().getFullYear()), HOY = (() => { const d = new 
 // lo de la leva 2 que tampoco puede quedar en claro en crm.db
 const EN_CLARO_2 = ["Valentina", "Rocha Lima", "Avenida Oculta", "Nueva Direcci", "Y7654321Z", "EXP-LEVA2", "Unidad de Grandes", "nómada", "Honorarios-SECRETOS",
   "Traducción jurada", "NOTAS-FACTURA", "Asesoría Secreta", "B12345678", "Plaza Escondida", "PIE-SECRETO", "ES91", "CLAUSULA-SECRETA", "Contrato de prestación",
-  "MOTIVO-SECRETO", "A-2026-000", "B-2026-000", "Factura A-", "valen@example", "=CMD", "alert(1)", "contrato-arraigo", "Consentimiento de IA", "Modelo-PT-SECRETO", "IA: ", "faltantes"];
+  "MOTIVO-SECRETO", "A-2026-000", "B-2026-000", "Factura A-", "valen@example", "=CMD", "alert(1)", "contrato-arraigo", "Consentimiento de IA", "Modelo-PT-SECRETO", "IA: ", "faltantes", "Reembolso factura"];
 
 // asesoría
 let as = (await ok("asesoria", { accion: "obtener" })).asesoria;
@@ -475,6 +475,45 @@ assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: false, mode
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "resumen", idioma: "pt" })).status, 503);
 _pruebas.puertoIa(11434);
 paso("IA: las 4 tareas, respuesta demasiado grande -> 502, sin Ollama -> disponible:false y 503");
+
+// anular una factura PAGADA: reembolso automático (pago negativo) y cobrado líquido en los informes
+// (va aquí, después de todo lo demás, porque emite facturas con fecha de hoy y la numeración no admite fechas anteriores)
+const enHoy = () => ok("informes", { accion: "resumen", desde: HOY, hasta: HOY });
+const antesR = await enHoy();
+assert.deepEqual([antesR.cobrado, antesR.pendiente], [0, 0]);
+const pagada = async (extra = {}) => {
+  const fx = await borrador(HOY, { lineas: [{ concepto: "Consulta", precio: 10000 }], ivaPct: 21, irpfPct: 0, ...extra });
+  await ok("facturas", { accion: "emitir", id: fx.id });
+  return (await ok("facturas", { accion: "pagar", id: fx.id, fecha: HOY, metodo: "bizum" })).factura;
+};
+const fPag = await pagada({ procesoId: pf.id });
+assert.equal(fPag.total, 12100);
+assert.deepEqual([(await enHoy()).cobrado, (await enHoy()).pendiente], [12100, 0]);
+const anP = await ok("facturas", { accion: "anular", id: fPag.id, motivo: "MOTIVO-SECRETO devolución", confirmado: true });
+assert.deepEqual([anP.factura.estado, anP.factura.reembolso.fecha, anP.factura.reembolso.importe, anP.rectificativa.total], ["anulada", HOY, 12100, -12100]);
+const pagoR = (await ok("pagos", { accion: "listar", procesoId: pf.id })).pagos.find(p => p.id === anP.factura.reembolso.pagoId);
+assert.deepEqual([pagoR.concepto, pagoR.importe, pagoR.fecha, pagoR.pagado], [`Reembolso factura ${fPag.codigo}`, -12100, HOY, true]);
+let resR = await enHoy();
+assert.deepEqual([resR.cobrado, resR.pendiente], [0, 0]);
+assert.equal(resR.facturado.total - antesR.facturado.total, 0);   // 121,00 de la original − 121,00 de la rectificativa
+assert.ok((await ok("facturas", { accion: "listar" })).facturas.some(f => f.id === anP.rectificativa.id && f.total === -12100 && f.fecha === HOY));
+assert.ok((await ok("clientes", { accion: "historial", clienteId: cf.id })).historial.some(x => x.resumen === "Reembolso registrado"));
+// sin proceso: el cobro y el reembolso quedan en la factura (no hay pago en «pagos») y el informe los compensa
+const fPagSin = await pagada();
+assert.equal((await enHoy()).cobrado, 12100);
+const anS = await ok("facturas", { accion: "anular", id: fPagSin.id, motivo: "x", confirmado: true });
+assert.deepEqual([anS.factura.reembolso.importe, anS.factura.reembolso.pagoId], [12100, null]);
+assert.deepEqual([(await enHoy()).cobrado, (await enHoy()).pendiente], [0, 0]);
+// reembolso:false (el dinero se queda, p. ej. compensación): sin reembolso y el cobro sigue contando
+const fComp = await pagada({ procesoId: pf.id });
+assert.equal((await pedir("facturas", { accion: "anular", id: fComp.id, motivo: "x", confirmado: true, reembolso: "no" })).body.campo, "reembolso");
+const anC = await ok("facturas", { accion: "anular", id: fComp.id, motivo: "compensación", confirmado: true, reembolso: false });
+assert.equal(anC.factura.reembolso, null);
+assert.equal((await ok("pagos", { accion: "listar", procesoId: pf.id })).pagos.filter(p => p.importe < 0).length, 1);
+assert.deepEqual([(await enHoy()).cobrado, (await enHoy()).pendiente], [12100, 0]);
+// la acción pagos:guardar sigue sin aceptar importes negativos
+assert.equal((await pedir("pagos", { accion: "guardar", pago: { procesoId: pf.id, concepto: "x", importe: -1, fecha: HOY, pagado: true } })).body.campo, "importe");
+paso("anular una factura pagada registra el reembolso (pago negativo «Reembolso factura <código>», hoy) y el cobrado queda en 0,00; sin proceso también; reembolso:false lo mantiene");
 
 // nada nuevo en claro en crm.db
 sinClaro(path.join(base, "crm.db"), [...EN_CLARO, ...EN_CLARO_2], "leva 2:");
