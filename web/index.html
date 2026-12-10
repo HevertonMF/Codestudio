@@ -2438,6 +2438,70 @@
     .ide-regla-previa .ide-mini:disabled { opacity:.55; }
     .ide-icono-ok { color:var(--green); }
     .ide-icono-aviso { color:var(--yellow); }
+    #crm { max-width:1440px; margin-inline:auto; }
+    #crm h2, #crm h3, #crm p { margin-block:0; overflow-wrap:anywhere; }
+    #crm :is(input, select, textarea) {
+      width:100%; min-width:0; background:var(--surface);
+      color:var(--text); border:1px solid var(--control-line);
+      border-radius:var(--radio-control); padding:var(--espacio-2);
+      font:inherit;
+    }
+    #crm :is(input, select, textarea):focus-visible {
+      outline:2px solid var(--primary); outline-offset:2px;
+    }
+    #crm .crm-barra {
+      display:flex; flex-wrap:wrap; align-items:center;
+      gap:var(--espacio-2); padding-block:var(--espacio-2);
+    }
+    #crm nav.crm-barra {
+      border-bottom:1px solid var(--line); margin-bottom:var(--espacio-3);
+    }
+    #crm [aria-current="true"] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-contenido { display:grid; gap:var(--espacio-3); min-width:0; }
+    #crm .crm-fila {
+      display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
+      gap:var(--espacio-2); padding-block:var(--espacio-2); border-bottom:1px solid var(--line);
+      overflow-wrap:anywhere;
+    }
+    #crm .crm-formulario {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr));
+      gap:var(--espacio-3); max-width:760px;
+    }
+    #crm .crm-formulario label { display:grid; align-content:start; gap:var(--espacio-1); }
+    #crm .crm-formulario textarea { min-height:7rem; resize:vertical; }
+    #crm .crm-formulario label:has(input[type="checkbox"]) {
+      display:flex; align-items:center;
+    }
+    #crm input[type="checkbox"] { width:auto; }
+    #crm .crm-ancho { grid-column:1 / -1; }
+    #crm .crm-aviso, .crm-vencido { color:var(--red); }
+    #crm .crm-tabla { overflow:auto; }
+    #crm table { width:100%; border-collapse:collapse; text-align:start; }
+    #crm :is(td, th) { padding:var(--espacio-2); border-bottom:1px solid var(--line); text-align:start; }
+    #crm th { background:var(--panel); color:var(--muted); font-weight:600; }
+    #crm td { overflow-wrap:anywhere; }
+    #crm .crm-barra input[type="search"] { flex:1 1 14rem; width:auto; }
+    #crm .crm-peligro { color:var(--red); }
+    #crm .crm-tablero {
+      display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px,1fr);
+      gap:var(--espacio-2); overflow:auto; padding-bottom:var(--espacio-2);
+    }
+    #crm .crm-columna {
+      border-top:2px solid var(--control-line); padding:var(--espacio-2);
+      background:var(--panel); min-height:160px;
+    }
+    #crm .crm-columna[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-proceso {
+      display:grid; gap:var(--espacio-1); padding-block:var(--espacio-2);
+      border-bottom:1px solid var(--line); overflow-wrap:anywhere;
+    }
+    #crm .crm-proceso[draggable="true"] { cursor:grab; }
+    #crm .crm-adjuntar {
+      display:grid; gap:var(--espacio-2); padding:var(--espacio-3);
+      border:1px dashed var(--control-line); border-radius:var(--radio-control);
+    }
+    #crm .crm-adjuntar[data-arrastre] { border-color:var(--primary); background:var(--acento-suave); }
+    #crm .crm-nota { white-space:pre-wrap; }
     .escritorio-nativo #app {
       --margen-seccion: var(--espacio-4);
       display:grid; height:100dvh; min-height:0;
@@ -5328,6 +5392,7 @@ SOFTWARE.
         "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
         "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />",
         "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+        "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
         "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\" /><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\" />",
         "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"
       };
@@ -5353,6 +5418,10 @@ SOFTWARE.
       function registrarDia() { const d=new Date().toISOString().slice(0,10); if (!progreso.dias.includes(d)) { progreso.dias.push(d); progreso.dias=progreso.dias.slice(-60); guardar(); } }
 
       function actualizarTituloSeccion() {
+        if ($("#crm.active")) {
+          $("#tituloSeccion").textContent = t("Clientes");
+          return;
+        }
         const activo = $(".nav-btn.active [data-i18n]");
         $("#tituloSeccion").textContent = activo ? activo.textContent : $("#cuenta").classList.contains("active") ? t("Minha conta") : "";
       }
@@ -5383,6 +5452,8 @@ SOFTWARE.
       }
 
       function cambiarVista(vista) {
+        if (vista === "crm" && !window.codestudioNativo) return;
+        if (vista !== "crm" && $("#crm")?.childElementCount) vaciarCrm();
         if (vista !== "editor") {
           if (window.codestudioNativo) alternarFocoEscritorio(true);
           cancelarReaperturaPcIde();
@@ -5404,6 +5475,7 @@ SOFTWARE.
         $$(".nav-btn").forEach(b => { const activo = b.dataset.view === vista; b.classList.toggle("active", activo); if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
         actualizarTituloSeccion();
         if (vista === "inicio") mostrarInicio();
+        if (vista === "crm") void mostrarCrm();
         if (vista === "problemas") mostrarProblemas();
         if (vista === "progreso") mostrarProgreso();
         if (vista === "quiz" && !quiz) iniciarQuiz();
@@ -5579,7 +5651,13 @@ SOFTWARE.
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
         conectarMetroInicio(); cargarLineasMetro(); encajarInicio();
-        if (window.codestudioNativo) void pintarOficinaInicio();
+        if (window.codestudioNativo) {
+          void pintarOficinaInicio();
+          const agenda = textoFaseIde("section", "", "inicio-oficina");
+          agenda.id = "diaPlazosCrm";
+          $("#inicio").prepend(agenda);
+          queueMicrotask(refrescarDiaCrm);
+        }
       }
 
       async function pintarOficinaInicio() {
@@ -15952,6 +16030,7 @@ SOFTWARE.
       // --- Herramientas de proyectos del programa ---
       function mensajeHerramientaPcIde(error) {
         if (error.estado === 404) return t("Atualize o programa");
+        if (error.estado === 429) return t("Muitas tentativas. Aguarde antes de tentar novamente.");
         const mensaje = error.detalle || (error.message === "sin_down" ? t("A última migração não tem arquivo de reversão.")
           : error.estado || ["token", "conexion", "timeout", "edicion"].includes(error.message) ? mensajePuenteIde(error) : error.message);
         return [error.id, mensaje].filter(Boolean).join(" · ");
@@ -25433,8 +25512,972 @@ self.addEventListener("fetch", evento => {
         pintarEntornoEscritorio();
       }
 
+      let cofreCrm = "desconocido", vistaCrm = "clientes", turnoCrm = 0, sesionCrm = 0;
+      let relojCrm, operacionCofreCrm = false, venceCrm = 0;
+      const esperaCofreCrm = 15 * 60 * 1000;
+
+      function vaciarCrm() {
+        turnoCrm++;
+        $("#crm")?.replaceChildren();
+        const dialogo = $("#confirmDialog[data-crm]");
+        if (dialogo) {
+          if (dialogo.open) dialogo.close();
+          $("#dialogConfirm").onclick = null;
+          delete dialogo.dataset.crm;
+        }
+      }
+
+      function pintarEstadoCrm() {
+        const abierto = cofreCrm === "abierto";
+        $("#bloquearCofreCrm").hidden = !abierto;
+        const estado = $("#estadoCofreCrm");
+        estado.hidden = !abierto;
+        estado.textContent = abierto
+          ? t("Bloqueio automático em {min} min", { min: Math.max(0, Math.ceil((venceCrm - Date.now()) / 60000)) }) : "";
+      }
+
+      function cambiarCofreCrm(estado) {
+        if (estado !== cofreCrm) sesionCrm++;
+        cofreCrm = estado;
+        if (estado !== "abierto") {
+          vistaCrm = "clientes";
+          clienteCrm = null;
+          fichaCrm = "datos";
+          clearInterval(relojCrm);
+          relojCrm = null;
+          vaciarCrm();
+          refrescarDiaCrm();
+        }
+        pintarEstadoCrm();
+      }
+
+      function avisoCrm(error) {
+        if (error.estado === 404) return t("Atualize o programa");
+        if (error.message === "cancelado_crm" || error.estado === 423) return "";
+        if (error.message === "clave" || error.message === "clave_invalida" || error.estado === 401 && error.message !== "token")
+          return t("Não foi possível abrir o cofre com esta senha.");
+        return t("Não foi possível concluir a operação no CRM.");
+      }
+
+      async function pedirCrm(recurso, accion, campos = {}, espera, vigente = () => true) {
+        if (!window.codestudioNativo) throw new Error("cancelado_crm");
+        const sesion = sesionCrm;
+        try {
+          await accesoNativoIde;
+          if (!vigente() || sesion !== sesionCrm) throw new Error("cancelado_crm");
+          const resultado = await solicitarPuenteIde("/crm/" + recurso, { datos: { ...campos, accion }, espera });
+          if (sesion !== sesionCrm || !vigente()) throw new Error("cancelado_crm");
+          if (cofreCrm === "abierto" && !(recurso === "cofre" && accion === "estado")) {
+            venceCrm = Date.now() + esperaCofreCrm;
+            pintarEstadoCrm();
+          }
+          return resultado;
+        } catch (error) {
+          if (error.estado === 423 && sesion === sesionCrm) {
+            cambiarCofreCrm("cerrado");
+            if ($("#crm.active")) mostrarAccesoCrm($("#crm"));
+          }
+          throw error;
+        }
+      }
+
+      function aplicarEstadoCofreCrm(datos) {
+        const estado = datos.abierto ? "abierto" : datos.creado ? "cerrado" : "nuevo";
+        if (estado !== cofreCrm) cambiarCofreCrm(estado);
+        if (estado === "abierto") {
+          venceCrm = Date.parse(datos.bloqueaEn) || Date.now() + esperaCofreCrm;
+          if (!relojCrm) relojCrm = setInterval(revisarBloqueoCrm, 1000);
+          pintarEstadoCrm();
+        }
+      }
+
+      function revisarBloqueoCrm() {
+        pintarEstadoCrm();
+        if (venceCrm <= Date.now()) void bloquearCofreCrm();
+      }
+
+      async function bloquearCofreCrm() {
+        if (operacionCofreCrm) return;
+        operacionCofreCrm = true;
+        cambiarCofreCrm("cerrado");
+        try {
+          await pedirCrm("cofre", "cerrar");
+          if ($("#crm.active")) mostrarAccesoCrm($("#crm"));
+        } catch (error) {
+          const aviso = avisoCrm(error);
+          if ($("#crm.active") && aviso) $("#crm").replaceChildren(textoFaseIde("p", aviso, "crm-aviso"),
+            botonCrm(t("Bloquear agora"), bloquearCofreCrm));
+        } finally { operacionCofreCrm = false; }
+      }
+
+      function botonCrm(rotulo, accion, primario = false) {
+        const boton = botonFaseIde(rotulo, accion);
+        if (primario) boton.className = "btn small primary";
+        return boton;
+      }
+
+      function crearFormularioCrm(campos, valores, rotulo, guardar) {
+        const formulario = textoFaseIde("form", "", "crm-formulario");
+        formulario.autocomplete = "off";
+        formulario.spellcheck = false;
+        for (const [clave, etiqueta, tipo = "text", obligatorio = false, opciones] of campos) {
+          const etiquetaNodo = textoFaseIde("label", etiqueta, tipo === "textarea" ? "crm-ancho" : "");
+          const control = document.createElement(opciones ? "select" : tipo === "textarea" ? "textarea" : "input");
+          control.name = clave;
+          if (opciones) for (const [valor, texto] of opciones) control.add(new Option(texto, valor));
+          else if (control instanceof HTMLInputElement) control.type = tipo;
+          if (tipo === "password") control.autocomplete = "off";
+          control.required = obligatorio;
+          if (tipo === "checkbox") control.checked = !!valores[clave];
+          else control.value = valores[clave] ?? "";
+          etiquetaNodo.append(control);
+          formulario.append(etiquetaNodo);
+        }
+        const aviso = textoFaseIde("p", "", "crm-aviso crm-ancho");
+        aviso.setAttribute("role", "alert");
+        const barra = textoFaseIde("div", "", "crm-barra crm-ancho");
+        const boton = botonCrm(rotulo, null, true);
+        boton.type = "submit";
+        barra.append(boton);
+        formulario.append(aviso, barra);
+        formulario.onsubmit = async evento => {
+          evento.preventDefault();
+          if (boton.disabled) return;
+          const valores = Object.fromEntries(new FormData(formulario));
+          for (const campo of formulario.querySelectorAll('input[type="checkbox"]')) valores[campo.name] = campo.checked;
+          aviso.textContent = "";
+          boton.disabled = true;
+          try { await guardar(valores); }
+          catch (error) { aviso.textContent = error.textoCrm || avisoCrm(error); }
+          finally {
+            for (const campo of formulario.querySelectorAll('input[type="password"]')) campo.value = "";
+            boton.disabled = false;
+          }
+        };
+        return formulario;
+      }
+
+      function falloCrm(texto) {
+        throw Object.assign(new Error("datos_crm"), { textoCrm: texto });
+      }
+
+      function mostrarAccesoCrm(seccion) {
+        const nuevo = cofreCrm === "nuevo" || cofreCrm === "sin_cofre" || cofreCrm === "inexistente";
+        const titulo = nuevo ? t("Criar cofre do CRM") : t("Abrir cofre");
+        const campos = [["clave", t("Senha mestra"), "password", true]];
+        if (nuevo) campos.push(["repeticion", t("Confirme a senha mestra"), "password", true]);
+        const formulario = crearFormularioCrm(campos, {}, titulo, async ({ clave, repeticion }) => {
+          if (operacionCofreCrm) return;
+          if (nuevo && [...clave].length < 12) falloCrm(t("Mínimo de 12 caracteres"));
+          if (nuevo && clave !== repeticion) falloCrm(t("As senhas precisam ser iguais."));
+          operacionCofreCrm = true;
+          try {
+            const datos = await pedirCrm("cofre", nuevo ? "crear" : "abrir", { clave });
+            aplicarEstadoCofreCrm(datos);
+            if ($("#inicio.active")) refrescarDiaCrm();
+          } finally { operacionCofreCrm = false; }
+          await mostrarCrm();
+        });
+        const contenido = textoFaseIde("div", "", "crm-contenido");
+        contenido.append(textoFaseIde("h2", titulo));
+        if (nuevo) {
+          const aviso = textoFaseIde("p", t("Não existe recuperação: se esquecer a senha, os dados não podem ser abertos. Guarde-a num gerenciador de senhas."));
+          const clave = formulario.elements.clave;
+          clave.minLength = 12;
+          clave.autocomplete = formulario.elements.repeticion.autocomplete = "new-password";
+          const fuerza = document.createElement("meter");
+          fuerza.max = 4;
+          fuerza.setAttribute("aria-label", t("Força da senha"));
+          const leyenda = textoFaseIde("span", t("Mínimo de 12 caracteres"), "muted");
+          const indicador = textoFaseIde("div", "", "crm-barra crm-ancho");
+          clave.addEventListener("input", () => {
+            const valor = clave.value;
+            fuerza.value = valor.length < 12 ? 0 : 1 + Number(valor.length >= 16) +
+              Number(/[0-9]/.test(valor)) + Number(/[^\p{L}\p{N}\s]/u.test(valor));
+          });
+          indicador.append(fuerza, leyenda);
+          formulario.querySelector(".crm-aviso").before(indicador);
+          contenido.append(aviso);
+        } else {
+          formulario.elements.clave.autocomplete = "current-password";
+        }
+        contenido.append(formulario);
+        seccion.replaceChildren(contenido);
+      }
+
+      async function mostrarCrm() {
+        const seccion = $("#crm.active");
+        if (!window.codestudioNativo || !seccion) return;
+        vaciarCrm();
+        const carga = esqueletoEscritorio();
+        seccion.append(carga);
+        try {
+          const datos = await pedirCrm("cofre", "estado", {}, undefined, () => carga.isConnected);
+          aplicarEstadoCofreCrm(datos);
+          if (cofreCrm !== "abierto") mostrarAccesoCrm(seccion);
+          else mostrarContenidoCrm(seccion);
+        } catch (error) {
+          const aviso = avisoCrm(error);
+          if (carga.isConnected && aviso) carga.replaceWith(textoFaseIde("p", aviso, "crm-aviso"));
+        }
+      }
+
+      let clienteCrm = null, fichaCrm = "datos";
+
+      function abrirVistaCrm(vista, cliente = null, ficha = "datos") {
+        vistaCrm = vista;
+        clienteCrm = cliente;
+        fichaCrm = ficha;
+        mostrarContenidoCrm($("#crm"));
+      }
+
+      function mostrarContenidoCrm(seccion) {
+        if (!seccion?.classList.contains("active") || cofreCrm !== "abierto") return;
+        vaciarCrm();
+        const menu = textoFaseIde("nav", "", "crm-barra");
+        menu.setAttribute("aria-label", t("Navegação do CRM"));
+        for (const [vista, rotulo] of [["clientes", t("Clientes")], ["procesos", t("Processos")],
+          ["plazos", t("Prazos")], ["ajustes", t("Configurações do CRM")]]) {
+          const boton = botonCrm(rotulo, () => abrirVistaCrm(vista));
+          if (vistaCrm === vista || vista === "clientes" && vistaCrm === "cliente") boton.setAttribute("aria-current", "true");
+          menu.append(boton);
+        }
+        const contenido = textoFaseIde("div", "", "crm-contenido");
+        seccion.append(menu, contenido);
+        switch (vistaCrm) {
+          case "cliente": void cargarCrm(contenido, mostrarFichaCrm); break;
+          case "procesos": void cargarCrm(contenido, mostrarTableroCrm); break;
+          case "plazos": void cargarCrm(contenido, mostrarAgendaCrm); break;
+          case "ajustes": void cargarCrm(contenido, mostrarCopiasCrm); break;
+          default: void cargarCrm(contenido, mostrarClientesCrm);
+        }
+      }
+
+      async function cargarCrm(contenido, cargar) {
+        const turno = turnoCrm;
+        const vigente = () => contenido.isConnected && turno === turnoCrm;
+        const pedir = (recurso, accion, campos, espera) => pedirCrm(recurso, accion, campos, espera, vigente);
+        const recargar = () => { if (vigente()) void cargarCrm(contenido, cargar); };
+        const carga = esqueletoEscritorio();
+        contenido.replaceChildren(carga);
+        try { await cargar(contenido, pedir, recargar); }
+        catch (error) {
+          const aviso = avisoCrm(error);
+          if (vigente() && aviso) contenido.replaceChildren(textoFaseIde("p", aviso, "crm-aviso"),
+            botonCrm(t("Tentar novamente"), recargar));
+        } finally { carga.remove(); }
+      }
+
+      async function accionCrm(contenido, accion) {
+        const aviso = textoFaseIde("p", "", "crm-aviso");
+        aviso.setAttribute("role", "alert");
+        const anterior = contenido.querySelector(":scope > .crm-aviso");
+        anterior?.remove();
+        try { await accion(); }
+        catch (error) {
+          aviso.textContent = error.textoCrm || avisoCrm(error);
+          if (aviso.textContent && contenido.isConnected) contenido.prepend(aviso);
+        }
+      }
+
+      function fechaCrm(fecha) {
+        if (typeof fecha === "string" && fecha.includes("T")) return fechaHoraCrm(fecha);
+        return typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+          ? new Date(fecha + "T12:00:00").toLocaleDateString(idiomaActual === "es" ? "es-ES" : "pt-BR") : fecha || "—";
+      }
+
+      function confirmarCrm(titulo, mensaje, accion) {
+        confirm(titulo, mensaje, accion);
+        const dialogo = $("#confirmDialog");
+        dialogo.dataset.crm = "";
+        dialogo.addEventListener("close", () => {
+          if (dialogo.open || !dialogo.hasAttribute("data-crm")) return;
+          delete dialogo.dataset.crm;
+          $("#dialogConfirm").onclick = null;
+        }, { once: true });
+      }
+
+      function nombreClienteCrm(cliente) {
+        return [cliente?.nombre, cliente?.apellidos].filter(Boolean).join(" ");
+      }
+
+      async function mostrarClientesCrm(contenido, pedir) {
+        const barra = textoFaseIde("div", "", "crm-barra");
+        const buscar = document.createElement("input");
+        buscar.type = "search";
+        buscar.autocomplete = "off";
+        buscar.spellcheck = false;
+        buscar.maxLength = 120;
+        buscar.placeholder = t("Buscar por nome ou documento");
+        buscar.setAttribute("aria-label", buscar.placeholder);
+        barra.append(buscar, botonCrm(t("Novo cliente"), () => mostrarFormularioClienteCrm(contenido, pedir), true));
+        const envoltura = textoFaseIde("div", "", "crm-tabla");
+        const tabla = document.createElement("table");
+        const cabecera = tabla.createTHead().insertRow();
+        for (const rotulo of [t("Nome"), t("Nacionalidade"), t("Processos ativos"), t("Próximo prazo")]) {
+          const columna = textoFaseIde("th", rotulo);
+          columna.scope = "col";
+          cabecera.append(columna);
+        }
+        const cuerpo = tabla.createTBody();
+        const vacio = textoFaseIde("p", "", "muted");
+        vacio.setAttribute("role", "status");
+        const paginacion = textoFaseIde("div", "", "crm-barra");
+        const porPagina = 30;
+        let peticion = 0, demora;
+        const filtrar = async (inicio = 0) => {
+          const revision = ++peticion;
+          const termino = buscar.value.trim();
+          paginacion.replaceChildren();
+          cuerpo.replaceChildren();
+          vacio.textContent = t("Carregando…");
+          const [{ clientes }, { plazos }] = await Promise.all([
+            pedir("clientes", "listar", { buscar: termino }), pedir("plazos", "listar", { hecho: false })
+          ]);
+          if (revision !== peticion || !tabla.isConnected) return;
+          const siguientes = new Map();
+          for (const plazo of comoLista(plazos)) {
+            const id = plazo.cliente?.id;
+            if (id && (!siguientes.has(id) || fechaPlazoCrm(plazo) < siguientes.get(id)))
+              siguientes.set(id, fechaPlazoCrm(plazo));
+          }
+          const lista = comoLista(clientes);
+          const pagina = lista.slice(inicio, inicio + porPagina);
+          const detalles = await Promise.all(pagina.map(async cliente => cliente.nacionalidad !== undefined
+            ? cliente : { ...cliente, ...(await pedir("clientes", "obtener", { id: cliente.id })).cliente }));
+          if (revision !== peticion || !tabla.isConnected) return;
+          for (const cliente of detalles) {
+            const fila = cuerpo.insertRow();
+            fila.insertCell().append(botonCrm(nombreClienteCrm(cliente), () => abrirVistaCrm("cliente", cliente.id)));
+            for (const valor of [cliente.nacionalidad || "—", cliente.activos ?? 0,
+              fechaCrm(cliente.proximoPlazo ?? siguientes.get(cliente.id))]) fila.insertCell().textContent = valor;
+          }
+          vacio.textContent = lista.length ? "" : t(termino ? "Nenhum cliente encontrado." : "Cadastre seu primeiro cliente.");
+          const ir = posicion => accionCrm(envoltura, () => filtrar(posicion));
+          if (inicio) paginacion.append(botonCrm(t("Página anterior"), () => ir(inicio - porPagina)));
+          if (lista.length > inicio + porPagina) paginacion.append(botonCrm(t("Próxima página"), () => ir(inicio + porPagina)));
+        };
+        buscar.addEventListener("input", () => {
+          peticion++;
+          clearTimeout(demora);
+          demora = setTimeout(() => {
+            if (tabla.isConnected) void accionCrm(envoltura, filtrar);
+          }, 200);
+        });
+        envoltura.append(tabla, vacio, paginacion);
+        contenido.replaceChildren(textoFaseIde("h2", t("Clientes")), barra, envoltura);
+        await filtrar();
+      }
+
+      function mostrarFormularioClienteCrm(contenido, pedir, cliente = {}) {
+        const campos = [
+          ["nombre", t("Nome"), "text", true], ["apellidos", t("Sobrenome")],
+          ["documento_tipo", t("Tipo de documento"), "text", false,
+            [["", t("Escolher")], ["pasaporte", t("Passaporte")], ["NIE", "NIE"], ["DNI", "DNI"], ["otro", t("Outro")]]],
+          ["documento_numero", t("Número do documento")],
+          ["nacionalidad", t("Nacionalidade")], ["nacimiento", t("Data de nascimento"), "date"],
+          ["telefono", t("Telefone"), "tel"], ["email", t("E-mail"), "email"],
+          ["direccion", t("Endereço")], ["idioma", t("Idioma de atendimento")],
+          ["observaciones", t("Observações"), "textarea"],
+          ["consentimiento_fecha", t("Data do consentimento RGPD"), "date", true],
+          ["consentimiento_finalidad", t("Finalidade do consentimento"), "text", true],
+          ["consentimiento_version", t("Versão do texto de consentimento"), "text", true]
+        ];
+        const formulario = crearFormularioCrm(campos, {
+          ...cliente, documento_tipo: cliente.documento?.tipo, documento_numero: cliente.documento?.numero,
+          consentimiento_fecha: cliente.consentimiento?.fecha, consentimiento_finalidad: cliente.consentimiento?.finalidad,
+          consentimiento_version: cliente.consentimiento?.version
+        }, t("Salvar cliente"), async entrada => {
+          const { documento_tipo, documento_numero, consentimiento_fecha, consentimiento_finalidad, consentimiento_version,
+            ...valores } = Object.fromEntries(Object.entries(entrada).map(([clave, valor]) => [clave, valor.trim()]));
+          if (!valores.nombre || !consentimiento_fecha || !consentimiento_finalidad || !consentimiento_version)
+            falloCrm(t("Preencha o nome e os dados do consentimento RGPD."));
+          const guardado = await pedir("clientes", "guardar", { cliente: {
+            ...valores, ...(cliente.id ? { id: cliente.id } : {}),
+            documento: { tipo: documento_tipo, numero: documento_numero },
+            consentimiento: { fecha: consentimiento_fecha, finalidad: consentimiento_finalidad, version: consentimiento_version }
+          } });
+          const id = guardado.cliente?.id ?? guardado.id ?? cliente.id;
+          abrirVistaCrm(id == null ? "clientes" : "cliente", id);
+        });
+        contenido.replaceChildren(
+          textoFaseIde("h2", cliente.id ? t("Editar cliente") : t("Novo cliente")),
+          formulario, botonCrm(t("Cancelar"), () => abrirVistaCrm(cliente.id ? "cliente" : "clientes", cliente.id))
+        );
+        formulario.elements.nombre.focus();
+      }
+
+      async function mostrarFichaCrm(contenido, pedir, recargar) {
+        const id = clienteCrm;
+        const datos = await pedir("clientes", "obtener", { id });
+        const cliente = datos.cliente;
+        const barra = textoFaseIde("div", "", "crm-barra");
+        barra.append(botonCrm(t("Voltar para clientes"), () => abrirVistaCrm("clientes")));
+        const pestanas = textoFaseIde("nav", "", "crm-barra");
+        pestanas.setAttribute("aria-label", t("Ficha do cliente"));
+        for (const [area, rotulo] of [["datos", t("Dados")], ["procesos", t("Processos")],
+          ["documentos", t("Documentos")], ["pagos", t("Pagamentos")], ["historial", t("Histórico")]]) {
+          const boton = botonCrm(rotulo, () => abrirVistaCrm("cliente", id, area));
+          if (fichaCrm === area) boton.setAttribute("aria-current", "true");
+          pestanas.append(boton);
+        }
+        const panel = textoFaseIde("div", "", "crm-contenido");
+        contenido.replaceChildren(barra, textoFaseIde("h2", nombreClienteCrm(cliente)), pestanas, panel);
+        if (fichaCrm === "datos") mostrarFormularioClienteCrm(panel, pedir, cliente);
+        if (fichaCrm === "procesos") await mostrarProcesosClienteCrm(panel, pedir, recargar, cliente, datos);
+        if (fichaCrm === "documentos") await mostrarDocumentosCrm(panel, pedir, cliente, datos);
+        if (fichaCrm === "pagos") await mostrarPagosCrm(panel, pedir, recargar, cliente, datos);
+        if (fichaCrm === "historial") await mostrarHistorialCrm(panel, pedir, recargar, cliente, datos);
+        if (fichaCrm !== "datos") return;
+        const acciones = textoFaseIde("div", "", "crm-barra");
+        acciones.append(botonCrm(t("Exportar dados do cliente (RGPD)"), () => accionCrm(panel, async () => {
+          const exportacion = await pedir("clientes", "exportarCliente", { id }, 60000);
+          descargar("cliente-rgpd.json", JSON.stringify(exportacion.datos ?? exportacion, null, 2), "application/json");
+        })));
+        const borrar = botonCrm(t("Apagar cliente"), () => {
+          const titulo = t("Apagar cliente");
+          const formulario = crearFormularioCrm([["nombre", t("Digite o nome completo do cliente"), "text", true]],
+            {}, t("Continuar"), ({ nombre }) => {
+              if (nombre.trim() !== nombreClienteCrm(cliente)) falloCrm(t("O nome digitado não corresponde ao cadastro."));
+              confirmarCrm(titulo, {
+                destaque: t("Esta ação apaga o cliente e seus dados vinculados."),
+                aviso: t("Deseja apagar este cliente definitivamente?"),
+                aceitar: titulo
+              }, () => accionCrm(panel, async () => {
+                await pedir("clientes", "borrar", { id, confirmado: true });
+                abrirVistaCrm("clientes");
+              }));
+            });
+          panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
+          formulario.elements.nombre.focus();
+        });
+        borrar.classList.add("crm-peligro");
+        acciones.append(borrar);
+        panel.append(acciones);
+      }
+
+
+      function estadosCrm(estados) {
+        const rotulos = new Map([
+          ["consulta", t("Consulta")], ["documentación", t("Documentação")],
+          ["presentado", t("Apresentado")], ["requerimiento", t("Requerimento")],
+          ["resuelto favorable", t("Resolvido favoravelmente")], ["resuelto desfavorable", t("Resolvido desfavoravelmente")],
+          ["recurso", t("Recurso")], ["archivado", t("Arquivado")]
+        ]);
+        return estados.map(estado => [estado, rotulos.get(estado) || estado]);
+      }
+
+      function eurosCrm(centimos) {
+        return new Intl.NumberFormat(idiomaActual === "es" ? "es-ES" : "pt-BR", {
+          style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2
+        }).format((Number(centimos) || 0) / 100);
+      }
+
+      function centimosCrm(valor) {
+        if (!/^\d+([.,]\d{1,2})?$/.test(valor.trim())) falloCrm(t("Informe um valor em euros com até duas casas decimais."));
+        const [euros, fraccion = ""] = valor.trim().replace(",", ".").split(".");
+        const centimos = Number(euros) * 100 + Number(fraccion.padEnd(2, "0"));
+        if (!Number.isSafeInteger(centimos) || centimos > 1e11) falloCrm(t("O valor informado é muito alto."));
+        return centimos;
+      }
+
+      async function procesosClienteCrm(pedir, cliente, datos) {
+        return comoLista(datos.procesos ?? (await pedir("procesos", "listar", { clienteId: cliente.id })).procesos);
+      }
+
+      function nombreProcesoCrm(proceso) {
+        return [proceso.tipo_nombre || proceso.tipo, proceso.expediente].filter(Boolean).join(" / ");
+      }
+
+      async function mostrarTableroCrm(contenido, pedir, recargar) {
+        const [{ procesos }, catalogo] = await Promise.all([pedir("procesos", "listar"), pedir("procesos", "tipos")]);
+        const estados = estadosCrm(catalogo.estados);
+        for (const proceso of comoLista(procesos)) {
+          if (proceso.estado && !estados.some(([id]) => id === proceso.estado)) estados.push([proceso.estado, proceso.estado]);
+        }
+        const tablero = textoFaseIde("div", "", "crm-tablero");
+        let arrastrado = null, moviendo = false;
+        const mover = (proceso, estado) => {
+          if (!proceso || moviendo || proceso.estado === estado) return;
+          moviendo = true;
+          void accionCrm(contenido, async () => {
+            try {
+              await pedir("procesos", "guardar", { proceso: { ...proceso, estado } });
+              recargar();
+            } finally { moviendo = false; }
+          });
+        };
+        for (const [estado, rotulo] of estados) {
+          const columna = textoFaseIde("section", "", "crm-columna");
+          columna.append(textoFaseIde("h3", rotulo));
+          columna.ondragover = evento => {
+            if (!arrastrado) return;
+            evento.preventDefault();
+            evento.dataTransfer.dropEffect = "move";
+            columna.dataset.arrastre = "";
+          };
+          columna.ondragleave = evento => {
+            if (!columna.contains(evento.relatedTarget)) delete columna.dataset.arrastre;
+          };
+          columna.ondrop = evento => {
+            evento.preventDefault();
+            delete columna.dataset.arrastre;
+            mover(arrastrado, estado);
+            arrastrado = null;
+          };
+          for (const proceso of comoLista(procesos).filter(p => (p.estado || "consulta") === estado)) {
+            const tarjeta = textoFaseIde("div", "", "crm-proceso");
+            tarjeta.draggable = true;
+            tarjeta.ondragstart = evento => {
+              arrastrado = proceso;
+              evento.dataTransfer.effectAllowed = "move";
+              evento.dataTransfer.setData("text/plain", t("Processo"));
+            };
+            tarjeta.ondragend = () => {
+              arrastrado = null;
+              for (const zona of tablero.querySelectorAll("[data-arrastre]")) delete zona.dataset.arrastre;
+            };
+            tarjeta.append(botonCrm(nombreProcesoCrm(proceso), () => abrirVistaCrm("cliente", proceso.clienteId, "procesos")),
+              textoFaseIde("span", nombreClienteCrm(proceso.cliente), "muted"));
+            const destino = document.createElement("select");
+            destino.setAttribute("aria-label", t("Alterar estado do processo"));
+            for (const [id, nombre] of estados) destino.add(new Option(nombre, id));
+            destino.value = estado;
+            destino.onchange = () => { const nuevo = destino.value; destino.value = estado; mover(proceso, nuevo); };
+            tarjeta.append(destino);
+            columna.append(tarjeta);
+          }
+          tablero.append(columna);
+        }
+        contenido.replaceChildren(textoFaseIde("h2", t("Processos")), tablero);
+        if (!comoLista(procesos).length) contenido.append(textoFaseIde("p", t("Adicione um processo na ficha de um cliente."), "muted"));
+      }
+
+      async function mostrarProcesosClienteCrm(panel, pedir, recargar, cliente, datos) {
+        const procesos = await procesosClienteCrm(pedir, cliente, datos);
+        const catalogo = await pedir("procesos", "tipos");
+        panel.append(botonCrm(t("Novo processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo), true));
+        if (!procesos.length) panel.append(textoFaseIde("p", t("Nenhum processo cadastrado."), "muted"));
+        for (const proceso of procesos) {
+          const fila = textoFaseIde("div", "", "crm-proceso");
+          const estado = estadosCrm(catalogo.estados).find(([id]) => id === proceso.estado)?.[1] || proceso.estado;
+          fila.append(textoFaseIde("strong", nombreProcesoCrm(proceso)),
+            textoFaseIde("p", [estado, proceso.oficina, eurosCrm(proceso.honorarios)].filter(Boolean).join(" / ")));
+          const barra = textoFaseIde("div", "", "crm-barra");
+          barra.append(botonCrm(t("Editar processo"), () => formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso)),
+            botonCrm(t("Checklist de documentos"), () => accionCrm(panel, () => mostrarRequisitosCrm(fila, pedir, proceso))),
+            botonCrm(t("Novo prazo"), () => formularioPlazoCrm(panel, pedir, recargar, proceso)));
+          fila.append(barra);
+          panel.append(fila);
+        }
+      }
+
+      function formularioProcesoCrm(panel, pedir, recargar, cliente, catalogo, proceso = {}) {
+        const opciones = catalogo.tipos.map(tipo => [tipo, tipo]);
+        const tipoActual = proceso.tipo;
+        if (tipoActual && !opciones.some(([id]) => id === tipoActual)) opciones.push([tipoActual, tipoActual]);
+        const estados = estadosCrm(catalogo.estados);
+        if (proceso.estado && !estados.some(([id]) => id === proceso.estado)) estados.push([proceso.estado, proceso.estado]);
+        const campos = [
+          ["tipo", t("Tipo de processo"), "text", true, opciones.length ? [["", t("Escolher")], ...opciones] : undefined],
+          ["estado", t("Estado"), "text", true, estados],
+          ["expediente", t("Número do expediente")], ["oficina", t("Órgão responsável")],
+          ["fecha_inicio", t("Data de início"), "date"], ["fecha_presentacion", t("Data de apresentação"), "date"],
+          ["fecha_resolucion", t("Data da decisão"), "date"],
+          ["honorarios", t("Honorários (€)")], ["notas", t("Notas"), "textarea"]
+        ];
+        const formulario = crearFormularioCrm(campos, {
+          ...proceso, tipo: tipoActual, estado: proceso.estado || "consulta",
+          fecha_inicio: proceso.fechas?.inicio, fecha_presentacion: proceso.fechas?.presentacion,
+          fecha_resolucion: proceso.fechas?.resolucion, honorarios: ((proceso.honorarios || 0) / 100).toFixed(2)
+        }, t("Salvar processo"), async ({ honorarios, fecha_inicio, fecha_presentacion, fecha_resolucion, ...valores }) => {
+          await pedir("procesos", "guardar", { proceso: {
+            ...valores, ...(proceso.id ? { id: proceso.id } : {}), clienteId: cliente.id,
+            fechas: { inicio: fecha_inicio, presentacion: fecha_presentacion, resolucion: fecha_resolucion },
+            honorarios: centimosCrm(honorarios || "0")
+          } });
+          recargar();
+        });
+        formulario.elements.honorarios.inputMode = "decimal";
+        panel.replaceChildren(textoFaseIde("h3", proceso.id ? t("Editar processo") : t("Novo processo")),
+          formulario, botonCrm(t("Cancelar"), recargar));
+        formulario.elements.tipo.focus();
+      }
+
+      async function mostrarRequisitosCrm(fila, pedir, proceso) {
+        const anterior = fila.querySelector(".crm-requisitos");
+        if (anterior) { anterior.remove(); return; }
+        const lista = textoFaseIde("div", "", "crm-requisitos");
+        fila.append(lista);
+        try {
+          const [{ documentos }, { items }] = await Promise.all([
+            pedir("documentos", "listar", { procesoId: proceso.id }),
+            pedir("procesos", "requisitos", { tipo: proceso.tipo })
+          ]);
+          const requisitos = comoLista(items);
+          for (const nombre of requisitos) {
+            const etiqueta = textoFaseIde("label", "", "crm-fila");
+            const marca = document.createElement("input");
+            marca.type = "checkbox";
+            marca.disabled = true;
+            marca.checked = comoLista(documentos).some(documento =>
+              documento.requisito === nombre || adjuntoRequisitoCrm(documento.nombre, nombre));
+            etiqueta.append(textoFaseIde("span", nombre), marca);
+            lista.append(etiqueta);
+          }
+          if (!requisitos.length) lista.append(textoFaseIde("p", t("Este tipo de processo não tem documentos exigidos."), "muted"));
+        } catch (error) {
+          lista.remove();
+          throw error;
+        }
+      }
+
+
+      let turnoDiaCrm = 0;
+
+      function fechaPlazoCrm(plazo) {
+        return plazo.vence;
+      }
+
+      function pintarPlazoCrm(plazo, acciones) {
+        const fecha = fechaPlazoCrm(plazo);
+        const fila = textoFaseIde("div", "", "crm-fila");
+        const datos = textoFaseIde("div", "");
+        datos.append(textoFaseIde("strong", plazo.titulo ?? plazo.concepto ?? plazo.descripcion),
+          textoFaseIde("p", [fechaCrm(fecha), nombreClienteCrm(plazo.cliente)].filter(Boolean).join(" / "),
+            plazoVencidoCrm(plazo) ? "crm-vencido" : "muted"));
+        fila.append(datos);
+        if (acciones) fila.append(acciones);
+        return fila;
+      }
+
+      function plazoVencidoCrm(plazo) {
+        return plazo.vencido ?? (!plazo.hecho && new Date(fechaPlazoCrm(plazo)).getTime() < Date.now());
+      }
+
+      function formularioPlazoCrm(panel, pedir, recargar, proceso) {
+        const campos = [["titulo", t("Título do prazo"), "text", true],
+          ["vence", t("Vencimento"), "datetime-local", true],
+          ["tipo", t("Tipo"), "text", true, [["otro", t("Outro")], ["requerimiento", t("Requerimento")],
+            ["cita", t("Agendamento")], ["renovación", t("Renovação")], ["recurso", t("Recurso")]]]];
+        const formulario = crearFormularioCrm(campos, { tipo: "otro" }, t("Salvar prazo"), async valores => {
+          if (!valores.titulo.trim()) falloCrm(t("Preencha o título do prazo."));
+          await pedir("plazos", "guardar", { plazo: { ...valores, procesoId: proceso.id } });
+          recargar();
+        });
+        panel.replaceChildren(textoFaseIde("h3", t("Novo prazo")), formulario, botonCrm(t("Cancelar"), recargar));
+        formulario.elements.titulo.focus();
+      }
+
+      async function mostrarAgendaCrm(contenido, pedir, recargar) {
+        const { plazos } = await pedir("plazos", "listar");
+        const limite = new Date();
+        limite.setDate(limite.getDate() + 14);
+        const final = fechaLocalAdmin(limite) + "T23:59";
+        const pendientes = comoLista(plazos).filter(plazo => !plazo.hecho)
+          .sort((a, b) => fechaPlazoCrm(a).localeCompare(fechaPlazoCrm(b)));
+        contenido.replaceChildren(textoFaseIde("h2", t("Prazos")));
+        for (const [titulo, grupo] of [
+          [t("Vencidos"), pendientes.filter(plazoVencidoCrm)],
+          [t("Próximos 14 dias"), pendientes.filter(plazo => !plazoVencidoCrm(plazo) && fechaPlazoCrm(plazo) <= final)],
+          [t("Depois dos próximos 14 dias"), pendientes.filter(plazo => fechaPlazoCrm(plazo) > final)]
+        ]) {
+          const lista = textoFaseIde("section", "");
+          lista.append(textoFaseIde("h3", titulo));
+          if (!grupo.length) lista.append(textoFaseIde("p", t("Nenhum prazo neste período."), "muted"));
+          for (const plazo of grupo) {
+            const boton = botonCrm(t("Marcar como feito"), () => accionCrm(contenido, async () => {
+              boton.disabled = true;
+              try { await pedir("plazos", "hecho", { id: plazo.id }); }
+              finally { boton.disabled = false; }
+              recargar();
+            }));
+            lista.append(pintarPlazoCrm(plazo, boton));
+          }
+          contenido.append(lista);
+        }
+      }
+
+      function refrescarDiaCrm() {
+        const agenda = $("#diaPlazosCrm");
+        if (!agenda) return;
+        const turno = ++turnoDiaCrm;
+        const vigente = () => turno === turnoDiaCrm && agenda.isConnected && !!$("#inicio.active");
+        agenda.replaceChildren(textoFaseIde("h2", t("Prazos da assessoria")));
+        const acceso = botonCrm(t("Abrir cofre"), () => cambiarVista("crm"));
+        if (cofreCrm !== "abierto") {
+          agenda.append(textoFaseIde("p", t("Abra o cofre para ver os prazos."), "muted"), acceso);
+          if (cofreCrm === "desconocido" && vigente()) {
+            void accionCrm(agenda, async () => {
+              const datos = await pedirCrm("cofre", "estado", {}, undefined, vigente);
+              aplicarEstadoCofreCrm(datos);
+              if (cofreCrm === "abierto") refrescarDiaCrm();
+            });
+          }
+          return;
+        }
+        if (!vigente()) return;
+        void accionCrm(agenda, async () => {
+          const { plazos } = await pedirCrm("plazos", "proximos", {}, undefined, vigente);
+          for (const plazo of comoLista(plazos)) agenda.append(pintarPlazoCrm(plazo));
+          if (!comoLista(plazos).length) agenda.append(textoFaseIde("p", t("Nenhum prazo neste período."), "muted"));
+          agenda.append(botonCrm(t("Ver todos os prazos"), () => {
+            vistaCrm = "plazos";
+            cambiarVista("crm");
+          }));
+        });
+      }
+
+
+      const limiteDocumentoCrm = 25 * 1024 * 1024;
+
+      function archivoB64Crm(archivo) {
+        return new Promise((resolver, rechazar) => {
+          const lector = new FileReader();
+          lector.onload = () => resolver(String(lector.result).split(",", 2)[1]);
+          lector.onerror = () => rechazar(lector.error);
+          lector.readAsDataURL(archivo);
+        });
+      }
+
+      function adjuntoRequisitoCrm(nombre, requisito) {
+        return nombre === requisito || nombre.startsWith(requisito + " — ");
+      }
+
+      async function mostrarDocumentosCrm(panel, pedir, cliente, datos) {
+        const procesos = await procesosClienteCrm(pedir, cliente, datos);
+        if (!procesos.length) {
+          panel.append(textoFaseIde("p", t("Crie um processo para anexar documentos."), "muted"));
+          return;
+        }
+        const adjuntar = textoFaseIde("div", "", "crm-adjuntar");
+        const destino = document.createElement("select"), requisito = document.createElement("select");
+        const campo = (rotulo, control) => {
+          const etiqueta = textoFaseIde("label", rotulo);
+          etiqueta.append(control);
+          return etiqueta;
+        };
+        for (const proceso of procesos) destino.add(new Option(nombreProcesoCrm(proceso), proceso.id));
+        const archivo = document.createElement("input");
+        archivo.type = "file";
+        const accion = botonCrm(t("Anexar arquivo"), () => subir(archivo.files[0]), true);
+        let cargando = false;
+        const actualizarRequisitos = async () => {
+          const id = destino.value;
+          const proceso = procesos.find(p => p.id === id);
+          requisito.replaceChildren(new Option(t("Sem vínculo com o checklist"), ""));
+          requisito.disabled = accion.disabled = true;
+          const { items } = await pedir("procesos", "requisitos", { tipo: proceso.tipo });
+          if (destino.value !== id || !panel.isConnected) return;
+          for (const item of comoLista(items)) requisito.add(new Option(item, item));
+          requisito.disabled = accion.disabled = false;
+        };
+        destino.onchange = () => accionCrm(panel, actualizarRequisitos);
+        const subir = fichero => {
+          if (!fichero || cargando || accion.disabled) return;
+          void accionCrm(panel, async () => {
+            if (fichero.size > limiteDocumentoCrm) falloCrm(t("O arquivo deve ter até 25 MB."));
+            const procesoId = destino.value;
+            const nombre = requisito.value ? requisito.value + " — " + fichero.name : fichero.name;
+            if (nombre.length > 200) falloCrm(t("Diminua o nome do arquivo para anexá-lo."));
+            cargando = accion.disabled = true;
+            try {
+              const b64 = await archivoB64Crm(fichero);
+              await pedir("documentos", "subir", { procesoId, nombre, tipo: fichero.type || "application/octet-stream", b64 }, 60000);
+              await cargarDocumentos();
+              archivo.value = "";
+            } finally { cargando = accion.disabled = false; }
+          });
+        };
+        adjuntar.ondragover = evento => {
+          if (!evento.dataTransfer.types.includes("Files")) return;
+          evento.preventDefault();
+          adjuntar.dataset.arrastre = "";
+        };
+        adjuntar.ondragleave = evento => {
+          if (!adjuntar.contains(evento.relatedTarget)) delete adjuntar.dataset.arrastre;
+        };
+        adjuntar.ondrop = evento => {
+          evento.preventDefault();
+          delete adjuntar.dataset.arrastre;
+          subir(evento.dataTransfer.files[0]);
+        };
+        adjuntar.append(campo(t("Processo"), destino), campo(t("Documento exigido"), requisito),
+          campo(t("Escolha um arquivo ou arraste aqui (até 25 MB)."), archivo), accion);
+        const lista = textoFaseIde("div", "", "crm-contenido");
+        const cargarDocumentos = async () => {
+          const grupos = await Promise.all(procesos.map(async proceso => {
+            const { documentos } = await pedir("documentos", "listar", { procesoId: proceso.id });
+            const grupo = textoFaseIde("section", "");
+            grupo.append(textoFaseIde("h3", nombreProcesoCrm(proceso)));
+            if (!comoLista(documentos).length) grupo.append(textoFaseIde("p", t("Nenhum documento anexado."), "muted"));
+            for (const documento of comoLista(documentos)) {
+              const fila = textoFaseIde("div", "", "crm-fila");
+              const acciones = textoFaseIde("div", "", "crm-barra");
+              acciones.append(botonCrm(t("Baixar"), () => accionCrm(panel, async () => {
+                const { nombre, b64 } = await pedir("documentos", "descargar", { id: documento.id }, 60000);
+                const binario = atob(b64);
+                const bytes = new Uint8Array(binario.length);
+                for (let indice = 0; indice < binario.length; indice++) bytes[indice] = binario.charCodeAt(indice);
+                descargarBlob(nombre, new Blob([bytes], { type: "application/octet-stream" }));
+              })), botonCrm(t("Apagar documento"), () => confirmarCrm(t("Apagar documento"),
+                t("Deseja apagar este documento definitivamente?"), () => accionCrm(panel, async () => {
+                  await pedir("documentos", "borrar", { id: documento.id, confirmado: true });
+                  await cargarDocumentos();
+                }))));
+              fila.append(textoFaseIde("span", documento.nombre), acciones);
+              grupo.append(fila);
+            }
+            return grupo;
+          }));
+          lista.replaceChildren(...grupos);
+        };
+        panel.append(adjuntar, lista);
+        await Promise.all([actualizarRequisitos(), cargarDocumentos()]);
+      }
+
+
+      async function mostrarPagosCrm(panel, pedir, recargar, cliente, datos) {
+        const [procesos, { pagos }, resumen] = await Promise.all([
+          procesosClienteCrm(pedir, cliente, datos),
+          pedir("pagos", "listar", { clienteId: cliente.id }),
+          pedir("pagos", "resumen")
+        ]);
+        const mensual = textoFaseIde("section", "", "crm-contenido");
+        const mes = new Date(resumen.mes + "-15T12:00:00").toLocaleDateString(idiomaActual === "es" ? "es-ES" : "pt-BR",
+          { month: "long", year: "numeric" });
+        mensual.append(textoFaseIde("h3", t("Resumo da assessoria em {mes}", { mes })),
+          textoFaseIde("p", t("Recebido: {recebido} · Pendente: {pendente}", {
+            recebido: eurosCrm(resumen.recibido), pendente: eurosCrm(resumen.pendiente)
+          })));
+        panel.append(mensual);
+        if (!procesos.length) panel.append(textoFaseIde("p", t("Crie um processo para registrar pagamentos."), "muted"));
+        for (const proceso of procesos) {
+          const grupo = textoFaseIde("section", "");
+          const barra = textoFaseIde("div", "", "crm-fila");
+          barra.append(textoFaseIde("h3", nombreProcesoCrm(proceso)),
+            botonCrm(t("Novo pagamento"), () => formularioPagoCrm(panel, pedir, recargar, proceso), true));
+          grupo.append(barra);
+          const lista = comoLista(pagos).filter(pago => pago.procesoId === proceso.id);
+          for (const pago of lista) {
+            const fila = textoFaseIde("div", "", "crm-fila");
+            const info = textoFaseIde("div", "");
+            info.append(textoFaseIde("strong", pago.concepto),
+              textoFaseIde("p", [fechaCrm(pago.fecha), pago.metodo, eurosCrm(pago.importe),
+                pago.pagado ? t("Pago") : t("Pendente")].filter(Boolean).join(" / "), "muted"));
+            fila.append(info, botonCrm(t("Editar pagamento"), () => formularioPagoCrm(panel, pedir, recargar, proceso, pago)));
+            grupo.append(fila);
+          }
+          if (!lista.length) grupo.append(textoFaseIde("p", t("Nenhum pagamento registrado."), "muted"));
+          panel.append(grupo);
+        }
+      }
+
+      function formularioPagoCrm(panel, pedir, recargar, proceso, pago = {}) {
+        const campos = [["concepto", t("Conceito"), "text", true], ["valor", t("Valor (€)"), "text", true],
+          ["fecha", t("Data do pagamento"), "date", true], ["metodo", t("Método de pagamento")],
+          ["pagado", t("Pago"), "checkbox"]];
+        const titulo = pago.id ? t("Editar pagamento") : t("Novo pagamento");
+        const formulario = crearFormularioCrm(campos, {
+          ...pago, fecha: pago.fecha || fechaLocalAdmin(), valor: pago.id ? (pago.importe / 100).toFixed(2) : ""
+        }, t("Salvar pagamento"), async ({ valor, ...valores }) => {
+          if (!valores.concepto.trim()) falloCrm(t("Preencha o conceito do pagamento."));
+          await pedir("pagos", "guardar", { pago: {
+            ...valores, ...(pago.id ? { id: pago.id } : {}), procesoId: proceso.id, importe: centimosCrm(valor)
+          } });
+          recargar();
+        });
+        formulario.elements.valor.inputMode = "decimal";
+        panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
+        formulario.elements.concepto.focus();
+      }
+
+
+      function fechaHoraCrm(valor) {
+        const fecha = new Date(valor);
+        return Number.isNaN(fecha.getTime()) ? "—" : fecha.toLocaleString(idiomaActual === "es" ? "es-ES" : "pt-BR",
+          { dateStyle: "short", timeStyle: "short" });
+      }
+
+      async function mostrarHistorialCrm(panel, pedir, recargar, cliente) {
+        const { historial } = await pedir("historial", "listar", { clienteId: cliente.id });
+        const titulo = t("Nova nota de atendimento");
+        panel.append(botonCrm(titulo, () => {
+          const formulario = crearFormularioCrm([["texto", t("Nota de atendimento"), "textarea", true]],
+            {}, t("Salvar nota"), async ({ texto }) => {
+              if (!texto.trim()) falloCrm(t("Escreva a nota de atendimento."));
+              await pedir("historial", "nota", { clienteId: cliente.id, texto });
+              recargar();
+            });
+          panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
+          formulario.elements.texto.focus();
+        }, true));
+        if (!comoLista(historial).length) panel.append(textoFaseIde("p", t("Nenhum atendimento registrado."), "muted"));
+        for (const evento of comoLista(historial)) {
+          const fila = textoFaseIde("div", "", "crm-proceso");
+          fila.append(textoFaseIde("span", fechaHoraCrm(evento.fecha), "muted"),
+            textoFaseIde("strong", evento.texto ? t("Nota de atendimento") : evento.resumen));
+          if (evento.texto) fila.append(textoFaseIde("p", evento.texto, "crm-nota"));
+          panel.append(fila);
+        }
+      }
+
+
+      async function mostrarCopiasCrm(contenido, pedir, recargar) {
+        const { copias } = await pedir("copia", "listar");
+        const crear = botonCrm(t("Fazer cópia agora"), () => accionCrm(contenido, async () => {
+          crear.disabled = true;
+          try { await pedir("copia", "exportar", {}, 120000); }
+          finally { crear.disabled = false; }
+          recargar();
+        }), true);
+        contenido.replaceChildren(textoFaseIde("h2", t("Configurações do CRM")),
+          textoFaseIde("h3", t("Cópias de segurança")), crear);
+        if (!comoLista(copias).length) contenido.append(textoFaseIde("p", t("Nenhuma cópia disponível."), "muted"));
+        for (const copia of comoLista(copias)) {
+          const fila = textoFaseIde("div", "", "crm-fila");
+          const info = textoFaseIde("div", "");
+          info.append(textoFaseIde("strong", copia.archivo), textoFaseIde("p", fechaHoraCrm(copia.fecha), "muted"));
+          fila.append(info, botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)));
+          contenido.append(fila);
+        }
+      }
+
+      function prepararRestauracionCrm(contenido, pedir, recargar, copia) {
+        const titulo = t("Restaurar cópia…");
+        const formulario = crearFormularioCrm([
+          ["frase", t("Digite RESTAURAR para continuar"), "text", true]
+        ], {}, t("Continuar"), ({ frase }) => {
+          if (frase !== "RESTAURAR") falloCrm(t("Digite RESTAURAR exatamente como aparece."));
+          confirmarCrm(titulo, {
+            destaque: t("Restaurar esta cópia substitui os dados atuais do CRM."),
+            aviso: t("O programa fará uma cópia dos dados atuais antes de restaurar."),
+            aceitar: t("Restaurar cópia")
+          }, () => {
+            const formularioClave = crearFormularioCrm([["clave", t("Senha mestra da cópia"), "password", true]],
+              {}, t("Restaurar cópia"), async ({ clave }) => {
+                await pedir("copia", "importar", { archivo: copia.archivo, clave, confirmado: true }, 120000);
+                sesionCrm++;
+                await mostrarCrm();
+              });
+            contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), formularioClave,
+              botonCrm(t("Cancelar"), recargar));
+            formularioClave.elements.clave.focus();
+          });
+        });
+        contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), formulario,
+          botonCrm(t("Cancelar"), recargar));
+        formulario.elements.frase.focus();
+      }
+
+
+
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
+        const modulo = textoFaseIde("section", "", "view");
+        modulo.id = "crm";
+        $("#app > main").append(modulo);
         const contextoEscritorio = $("#app > aside");
         contextoEscritorio.id = "contextoEscritorio";
         contextoEscritorio.tabIndex = -1;
@@ -25468,7 +26511,7 @@ self.addEventListener("fetch", evento => {
         const contexto = boton("actividadContexto", "panel-left", "Alternar barra lateral", alternarContextoEscritorio, "Ctrl+B");
         contexto.setAttribute("aria-controls", "contextoEscritorio");
         barra.append(contexto);
-        for (const [vista, icono, rotulo] of [["inicio", "house", "O meu dia"], ["editor", "code-xml", "Editor"], ["admin", "megaphone", "Publicações"]]) {
+        for (const [vista, icono, rotulo] of [["inicio", "house", "O meu dia"], ["editor", "code-xml", "Editor"], ["crm", "users", "Clientes"], ["admin", "megaphone", "Publicações"]]) {
           const acceso = boton("actividad-" + vista, icono, rotulo, () => cambiarVista(vista));
           acceso.dataset.destino = vista;
           barra.append(acceso);
@@ -25485,6 +26528,14 @@ self.addEventListener("fetch", evento => {
           const campo = document.createElement("span");
           campo.id = "estado" + nombre + "Escritorio"; estado.append(campo);
         }
+        const cofre = textoFaseIde("span", "");
+        cofre.id = "estadoCofreCrm";
+        cofre.hidden = true;
+        const bloquear = botonFaseIde(t("Bloquear agora"), bloquearCofreCrm);
+        bloquear.id = "bloquearCofreCrm";
+        bloquear.dataset.i18n = "Bloquear agora";
+        bloquear.hidden = true;
+        estado.append(cofre, bloquear);
         estado.append(boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio));
         $("#app").append(barra, estado);
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
