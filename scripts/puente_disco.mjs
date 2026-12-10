@@ -5,9 +5,10 @@ import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)(\/|$)/;
+export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)(\/|$)/;
 const MAX_ENTRADAS = 50_000, MAX_LEER = 50_000_000;
-const EXT_BINARIAS = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|rar|mp3|mp4|webm|wav|ogg|ttf|otf|woff2?|db|sqlite3?|exe|bin|class|jar|pyc|so|o)$/i;
+// IGNORAR y EXT_BINARIAS también los usa la búsqueda en varias carpetas (puente_espacios.mjs)
+export const EXT_BINARIAS = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|rar|mp3|mp4|webm|wav|ogg|ttf|otf|woff2?|db|sqlite3?|exe|bin|class|jar|pyc|so|o)$/i;
 const error = (codigo, status) => Object.assign(new Error(codigo), { status });
 
 // ruta real dentro de la carpeta del proyecto (sin salir por «..» ni por un enlace simbólico); la usan también
