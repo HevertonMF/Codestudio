@@ -731,7 +731,8 @@ async function presentar(solicitud, entorno) {
 // tiene la forma "pbkdf2$iteraciones$sal_b64$hash_b64" (lo genera scripts/clave_admin.py).
 // La sesión de admin es una cookie firmada con HMAC (la clave sale del propio ADMIN_CLAVE: al cambiar la contraseña, se cierran todas).
 const COOKIE_ADMIN = "admin";
-const ADMIN_SEG = 12 * 3600;
+// 30 días: el programa de Linux ya no entra como admin solo con la sesión del dueño (R7-16) y la contraseña se pide poco
+const ADMIN_SEG = 30 * 24 * 3600;
 function leerClaveAdmin(entorno) {
   const p = String(entorno.ADMIN_CLAVE || "").split("$");
   if (p.length !== 4 || p[0] !== "pbkdf2") return null;
@@ -743,9 +744,9 @@ async function firmaAdmin(entorno, texto) {
   const clave = await crypto.subtle.importKey("raw", codificador.encode("admin:" + entorno.ADMIN_CLAVE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64(await crypto.subtle.sign("HMAC", clave, codificador.encode(texto))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+// Siempre exige la cookie de admin (contraseña), también en el programa de Linux: la cabecera X-Codestudio-Programa la pone
+// la propia página y cualquiera puede enviarla, así que no prueba nada (R7-16)
 async function esAdmin(solicitud, entorno) {
-  // En el programa de Linux (cabecera X-Codestudio-Programa) basta con estar en la cuenta del dueño: no pide la contraseña de admin
-  if (solicitud.headers.get("X-Codestudio-Programa") === "1" && esCuentaAdmin(await usuarioDeLaSesion(solicitud, entorno), entorno)) return true;
   if (!leerClaveAdmin(entorno)) return false;
   const v = leerCookie(solicitud, COOKIE_ADMIN);
   const m = v && v.match(/^(\d{1,12})\.([A-Za-z0-9_-]{20,100})$/);
@@ -842,21 +843,27 @@ async function adminLinkedin(solicitud, entorno) {
 //  2. el programa se lo pasa al Claude del PC y repite el pedido con la respuesta en «X-Codestudio-Respuesta-Local»
 //     (base64 de UTF-8): aquí se usa esa respuesta en lugar de la de Groq y la ruta sigue igual que siempre.
 // Solo cambia de dónde sale el texto del modelo: la sesión, los límites y lo que se guarda son los mismos.
+// Las dos cabeceras solo valen con una sesión válida (R7-14 y R7-15): sin sesión se ignoran y el pedido sigue a Groq
+// (así nadie sin cuenta lee los prompts del sistema ni fija la «respuesta del modelo» en las rutas públicas).
+// Cada llamada real a Groq cuenta para el tope diario de todo el sitio (R7-17, ver contarLlamadaGroq).
 const preparados = new WeakMap();
+const cortados = new WeakMap();   // pedido -> respuesta con la que fetch() corta la ruta (tope diario alcanzado)
 function respuestaComoGroq(texto) {
   return new Response(JSON.stringify({ choices: [{ message: { content: texto }, finish_reason: "stop" }] }), { headers: { "Content-Type": "application/json" } });
 }
 async function llamarGroq(solicitud, entorno, cuerpo, extra) {
   const local = solicitud.headers.get("X-Codestudio-Respuesta-Local");
-  if (local != null) {
-    try { return respuestaComoGroq(new TextDecoder().decode(Uint8Array.from(atob(local), c => c.charCodeAt(0)))); }
-    catch { return new Response("respuesta local", { status: 400 }); }
-  }
-  if (solicitud.headers.get("X-Codestudio-Ia") === "preparar") {
+  const preparar = solicitud.headers.get("X-Codestudio-Ia") === "preparar";
+  if ((local != null || preparar) && await usuarioDeLaSesion(solicitud, entorno)) {
+    if (local != null) {
+      try { return respuestaComoGroq(new TextDecoder().decode(Uint8Array.from(atob(local), c => c.charCodeAt(0)))); }
+      catch { return new Response("respuesta local", { status: 400 }); }
+    }
     preparados.set(solicitud, { mensajes: cuerpo.messages, json: extra?.response_format?.type === "json_object",
       rapido: cuerpo.model === (entorno.MODELO_RAPIDO || "openai/gpt-oss-20b") });
     return new Response("preparado", { status: 503 });   // la ruta corta aquí y fetch() devuelve { preparado }
   }
+  if (!(await contarLlamadaGroq(solicitud, entorno))) return new Response("tope diario", { status: 429 });   // fetch() devuelve la respuesta de cortados
   const pedir = c => fetch(GROQ_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${entorno.GROQ_API_KEY}`, "Content-Type": "application/json" },
@@ -864,6 +871,24 @@ async function llamarGroq(solicitud, entorno, cuerpo, extra) {
   });
   const r = await pedir({ ...cuerpo, ...extra });
   return r.status === 400 && extra ? pedir(cuerpo) : r;
+}
+
+// Tope diario de llamadas a Groq para todo el sitio (R7-17): el límite por IP o por usuario no protege una cuota compartida
+// (muchas IP o muchas cuentas falsas). Contador por día UTC en la tabla uso_groq (migrations/0008_uso_groq.sql); el valor sale
+// de la variable GROQ_TETO_DIARIO (wrangler.toml). Sin la variable no hay tope (pruebas y wrangler dev sin [vars]).
+// Si el contador falla (tabla sin crear, D1 caído) se corta con 503: sin contador, la cuota no estaría protegida.
+async function contarLlamadaGroq(solicitud, entorno) {
+  const tope = Number(entorno.GROQ_TETO_DIARIO);
+  if (!(tope > 0)) return true;
+  const dia = new Date().toISOString().slice(0, 10);
+  let fila = null;
+  try {
+    fila = await entorno.DB.prepare("INSERT INTO uso_groq (dia, llamadas) VALUES (?, 1) ON CONFLICT(dia) DO UPDATE SET llamadas = llamadas + 1 RETURNING llamadas")
+      .bind(dia).first();
+  } catch (e) { console.log("contador de Groq", String(e).slice(0, 300)); }
+  if (fila && Number(fila.llamadas) <= tope) return true;
+  cortados.set(solicitud, fila ? responderJson({ error: "teto_diario" }, 429) : responderJson({ error: "contador" }, 503));
+  return false;
 }
 
 // El pedido y la limpieza del autocompletar están en scripts/ia_completar.mjs (también los usa el programa de Linux)
@@ -945,7 +970,7 @@ Não invente funções, preços, prazos nem dados. Respostas curtas (até 5 linh
 async function codePublico(solicitud, entorno) {
   if (!entorno.GROQ_API_KEY) return responderJson({ error: "sin_clave" }, 503);
   const ip = solicitud.headers.get("CF-Connecting-IP") || "anon";
-  if (!(await limitar(entorno, "LIMITE_ASISTENTE", "publico:" + ip))) return responderJson({ error: "limite" }, 429);
+  if (!(await limitar(entorno, "LIMITE_PUBLICO", "publico:" + ip))) return responderJson({ error: "limite" }, 429);
   const { valor, error } = await leerJson(solicitud, 8000); if (error) return error;
   const mensajes = (Array.isArray(valor.mensajes) ? valor.mensajes : []).slice(-6)
     .filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
@@ -1101,6 +1126,7 @@ export default {
       if (solicitud.method !== "GET" && origen !== url.origin) return responderJson({ error: "origen" }, 403);
       try {
         const respuesta = await manejador(solicitud, entorno);
+        if (cortados.has(solicitud)) return cortados.get(solicitud);
         return preparados.has(solicitud) ? responderJson({ preparado: preparados.get(solicitud) }) : respuesta;
       }
       catch (e) { console.log("erro em", url.pathname, String(e).slice(0, 300)); return responderJson({ error: "interno" }, 500); }
