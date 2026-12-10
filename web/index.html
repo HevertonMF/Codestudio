@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css" integrity="sha512-W/cvA9Wiaq79wGy/VOkgMpOILyqxqIMU+rkneDUW2uqiUT53I6DKmrF4lmCbRG+/YrW0J69ecvanKCCyb+sIWA==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 400 15px/1.6 Inter, system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 400 15px/1.6 var(--fuente); }
     button, select, input, textarea { font: inherit; }
     button { cursor: pointer; border: 0; }
     :is(button, select, input, textarea, a[href], summary, [tabindex]):focus-visible {
@@ -1689,7 +1689,7 @@
     .cuenta-foto-grande { box-shadow: 0 0 0 5px var(--tinta), 0 0 0 9px var(--acento); color: #c4b5fd; }
     .mapa-estacion.proxima .anillo { stroke: var(--acento-2); }
     /* Globo "Olá, eu sou o Code" junto al botón flotante */
-    .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px Overpass, system-ui, sans-serif; box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
+    .codi-globo { position: relative; margin: 0 6px 2px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--surface); color: var(--text); font: 600 14px var(--fuente); box-shadow: 0 6px 18px #0003; cursor: pointer; white-space: nowrap; }
     .codi-globo:hover { border-color: #f5b700; }
     .codi-globo[hidden] { display: none; }
     .codi-globo { min-width: 64px; text-align: left; }
@@ -1707,7 +1707,7 @@
     /* Modo prova: nada de IA a la vista */
     html.modo-prova :is(#codiFlotante, .codi-boton, .codi-ventana, #ideCodi, .ide-codi, #ideAbrirChat, #ideAutoIA, #ideMenuBusca, #ideBiblioIa, #ideBuscarIa, .ide-ia-busqueda, #ejBuscarIa, #formularioIA, #formularioIAStatus, #iaBtn, #softIa, #softIaBox, .ia-box, .ide-chat, #presRegenerar, .ej-ia-motivos) { display: none !important; }
     html.modo-prova #ideMenuAsistenteBtn .codi-icone { display: none; }
-    .aviso-modo-prova { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 12px; padding: 4px 10px; border: 0; border-radius: 6px; background: #f5b700; color: #18233a; font: 600 13px Overpass, system-ui, sans-serif; cursor: pointer; }
+    .aviso-modo-prova { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 12px; padding: 4px 10px; border: 0; border-radius: 6px; background: #f5b700; color: #18233a; font: 600 13px var(--fuente); cursor: pointer; }
     .cuenta-interruptor { display: inline-flex; align-items: center; gap: 12px; margin-top: 12px; font-weight: 600; cursor: pointer; }
     .cuenta-interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .cuenta-interruptor span { width: 44px; height: 24px; border-radius: 12px; background: var(--line); position: relative; transition: background-color .15s ease-out; flex: none; }
@@ -1744,7 +1744,7 @@
     .progreso-numeros { margin: 0; border-top: 3px solid var(--text); }
     .progreso-numeros div { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 2px; border-bottom: 1px solid var(--line); }
     .progreso-numeros dt { color: var(--muted); font-size: 14px; }
-    .progreso-numeros dd { margin: 0; font: 600 22px/1 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    .progreso-numeros dd { margin: 0; font: 600 22px/1 var(--fuente); font-variant-numeric: tabular-nums; }
     .progreso-numeros dd span { color: var(--muted); font-size: 15px; font-weight: 500; }
     #progreso > .card { margin-top: 28px; }
     @media (max-width: 900px) { .progreso-bajo { grid-template-columns: minmax(0, 1fr); gap: 24px; } .progreso-lineas .metro-fila { grid-template-columns: 30px minmax(0, 1fr) 48px; } .progreso-linea-barra { display: none; } }
@@ -2144,7 +2144,7 @@
     @keyframes admLatido { 50% { opacity: .35; } }
     @media (prefers-reduced-motion: reduce) { .adm-punto { animation: none; } }
     .adm-previa-titulo { margin: 0 0 12px; font-size: 19px; }
-    .adm-post { background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 16px 0 0; font: 14px/1.5 Inter, system-ui, sans-serif; overflow: hidden; }
+    .adm-post { background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 16px 0 0; font: 14px/1.5 var(--fuente); overflow: hidden; }
     .adm-post-autor { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
     .adm-post-autor b { display: block; font-size: 15px; }
     .adm-post-autor small { color: #6b6b75; font-size: 12px; }
@@ -2318,12 +2318,12 @@
     .demo-cursor.clic::after { content: ""; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; animation: demoOnda .45s ease-out forwards; }
     @keyframes demoOnda { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.6); } }
     .demo-leyenda { position: fixed; left: 50%; bottom: 40px; transform: translate(-50%, 12px); opacity: 0; max-width: 80vw; padding: 14px 26px; border-radius: 12px;
-      background: rgba(12,12,18,.92); color: #f4f4f6; border: 1px solid rgba(255,255,255,.14); font: 500 clamp(18px, 1.8vw, 28px)/1.25 Inter, system-ui, sans-serif;
+      background: rgba(12,12,18,.92); color: #f4f4f6; border: 1px solid rgba(255,255,255,.14); font: 500 clamp(18px, 1.8vw, 28px)/1.25 var(--fuente);
       box-shadow: 0 8px 30px rgba(0,0,0,.45); transition: opacity .35s, transform .35s; text-align: center; }
     .demo-leyenda.ver { opacity: 1; transform: translate(-50%, 0); }
     .demo-leyenda.arriba { bottom: auto; top: 84px; }
     .demo-tarjeta { position: fixed; inset: 0; background: #0d0e17; color: #f4f4f6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      opacity: 0; transition: opacity .5s; padding: 24px; text-align: center; font-family: Inter, system-ui, sans-serif; }
+      opacity: 0; transition: opacity .5s; padding: 24px; text-align: center; font-family: var(--fuente); }
     .demo-tarjeta.ver { opacity: 1; }
     .demo-marca { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; color: #c9c9d6; }
     .demo-marca .brand-mark { width: 40px; height: 40px; }
@@ -2438,6 +2438,64 @@
     .ide-regla-previa .ide-mini:disabled { opacity:.55; }
     .ide-icono-ok { color:var(--green); }
     .ide-icono-aviso { color:var(--yellow); }
+    .escritorio-nativo #app {
+      --margen-seccion: var(--espacio-4);
+      display:grid; height:100dvh; min-height:0;
+      grid-template: minmax(0,1fr) auto / 48px 184px minmax(0,1fr);
+    }
+    .escritorio-nativo #app > main { grid-area:1 / 3; min-width:0; overflow:auto; }
+    .escritorio-nativo #app > aside {
+      grid-area:1 / 2; display:block; min-width:0; overflow:auto; padding:var(--espacio-2);
+      border-right:1px solid var(--line); background:var(--panel); box-shadow:none;
+    }
+    .escritorio-nativo #app > aside .nav-btn { width:100%; min-height:34px; color:var(--muted); box-shadow:none; }
+    .escritorio-nativo #app > aside .nav-btn.active { color:var(--text); background:var(--acento-suave); }
+    .escritorio-nativo #app > aside :is(.brand, .cuenta-btn, .cuenta-etiqueta) { color:var(--text); }
+    .escritorio-nativo #app > aside .nav-btn[hidden] { display:none; }
+    .escritorio-nativo .barra-actividad {
+      grid-area:1 / 1; background:var(--panel); border-right:1px solid var(--line);
+      display:flex; flex-direction:column; align-items:center; gap:var(--espacio-1); padding:var(--espacio-2) 0;
+      overflow:auto;
+    }
+    .escritorio-nativo .boton-actividad {
+      display:grid; place-items:center; flex:none; width:34px; height:34px; padding:0;
+      background:transparent; color:var(--muted); border:1px solid transparent;
+      border-radius:var(--radio-control); cursor:pointer;
+      transition:background-color var(--duracion-control), color var(--duracion-control);
+    }
+    .escritorio-nativo .boton-actividad:hover, .escritorio-nativo .boton-actividad[aria-current] {
+      color:var(--text); background:var(--surface-2);
+    }
+    .escritorio-nativo .boton-actividad[aria-current] { border-color:var(--primary); }
+    .escritorio-nativo .boton-actividad:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+    .escritorio-nativo .boton-actividad[hidden] { display:none; }
+    .escritorio-nativo .barra-estado {
+      grid-area:2 / 1 / 3 / -1; display:flex; align-items:center; gap:var(--espacio-3);
+      min-width:0; min-height:28px; padding:0 var(--espacio-3); font-size:var(--texto-pequeno);
+      border-top:1px solid var(--line); background:var(--panel); color:var(--muted);
+    }
+    .barra-estado > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .barra-estado > span:last-of-type { margin-inline-start:auto; }
+    .barra-estado .boton-actividad { height:26px; }
+    .escritorio-nativo #app.con-lateral-plegado { grid-template-columns:48px 0 minmax(0,1fr); }
+    .escritorio-nativo #app.con-lateral-plegado > aside { display:none; }
+    .escritorio-nativo #app.en-foco { grid-template: minmax(0,1fr) / 0 0 minmax(0,1fr); }
+    #app.en-foco > :is(aside,.barra-actividad,.barra-estado),
+    #app.en-foco main > header, #app.en-foco :is(.ide-panel,.ide-barra,.ide-lateral,#ideRodape,#ideProyectosAbiertos) { display:none !important; }
+    #app.en-foco main { padding:0; }
+    #app.en-foco .ide-cuerpo { grid-template-columns:minmax(0,1fr) !important; }
+    #app.en-foco :is(.ide-chat,.ide-profesor,.ide-tirador) { display:none !important; }
+    .escritorio-nativo #app > aside nav { display:flex; flex-direction:column; background:transparent; }
+    .escritorio-nativo #app > aside .contexto-editor { display:grid; gap:var(--espacio-1); }
+    .escritorio-nativo #app > aside .contexto-editor[hidden] { display:none; }
+    .escritorio-nativo #app[data-vista-escritorio="editor"] > aside .nav-btn[data-view]:not([data-view="ejercicios"]) { display:none; }
+    #app.en-foco #ide { --alto-editor:calc(100dvh - 52px) !important; }
+    @media (max-width:680px) {
+      .escritorio-nativo #app { grid-template-columns:44px 140px minmax(0,1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
+    }
     /* Sistema de diseño: superficies, texto, estados y medidas. */
     :root {
       color-scheme: dark;
@@ -4801,6 +4859,7 @@ json.dumps(_resultado)
       function cambiarIdioma(l) {
         idiomaActual = l; try { localStorage.setItem("entrenamiento-idioma", l); } catch (_) {}
         aplicarTextosFijos(); actualizarTituloSeccion(); if ($("#codiFlotante")) crearCodiFlotante(); cambiarTema(document.documentElement.dataset.theme === "light"); actualizarCuenta();
+        actualizarRotulosEscritorio();
         const v = ($(".view.active") || {}).id || "inicio";
         if (v === "quiz" && quiz) mostrarQuiz(); else if (v === "quiz" && puntajeFinalQuiz != null) mostrarFinQuiz(puntajeFinalQuiz); else if (v === "simulacro" && !sim && !resultadoSim) mostrarInicioSim(); else cambiarVista(v);
       }
@@ -5187,6 +5246,7 @@ json.dumps(_resultado)
 
       function cambiarVista(vista) {
         if (vista !== "editor") {
+          if (window.codestudioNativo) alternarFocoEscritorio(true);
           cancelarReaperturaPcIde();
           if (window.codestudioNativo) detenerTiempoProyectoIde();
         }
@@ -5221,6 +5281,7 @@ json.dumps(_resultado)
         $("#cuentaBtn").classList.toggle("active", vista === "cuenta");
         if (vista === "simulacro") { if (sim) mostrarProblemaSim(); else if (resultadoSim) mostrarFinSim(); else if (!$("#simulacro").innerHTML.trim()) mostrarInicioSim(); }
         recordarLugar(); mostrarCodiFlotante(vista);
+        if (window.codestudioNativo) pintarEntornoEscritorio();
       }
       $$(".nav-btn").forEach(b => { b.onclick = () => { if (b.dataset.view === "ejercicios") { ejSel = null; } cambiarVista(b.dataset.view); }; if (b.classList.contains("active")) b.setAttribute("aria-current", "page"); });
 
@@ -6782,7 +6843,7 @@ json.dumps(_resultado)
               </details>
               <div class="ide-tirador" id="ideTirador" role="separator" aria-orientation="vertical" tabindex="0" title="${t("Arraste para mudar a largura da lista de arquivos (duplo clique volta ao normal)")}" aria-label="${t("Largura da lista de arquivos")}"></div>
               <div class="ide-centro">
-                <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">⛶</button>
+                <button class="ide-mini ide-tela-editor" id="ideTelaEditor" aria-pressed="false" title="${t("Janela inteira do editor na tela cheia (Esc sai)")}" aria-label="${t("Janela inteira do editor na tela cheia (Esc sai)")}">${iconoLucide("maximize-2")}</button>
                 <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
                 <button class="ide-mini ide-texto-boton ide-abrir-markdown" id="ideAbrirMarkdown" type="button" aria-pressed="false" hidden>${t("Prévia")}</button>
                 <nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>
@@ -9708,6 +9769,7 @@ json.dumps(_resultado)
 
       function comandosConAtajoIde() {
         return [
+          ...(window.codestudioNativo ? [["foco", t("Modo foco"), [], () => alternarFocoEscritorio()]] : []),
           ["paleta", t("Paleta de comandos"), ["Ctrl+Shift+P", "F1"], abrirPaletaIde],
           ["preferencias", t("Preferências: abrir configurações"), ["Ctrl+,"], abrirPreferenciasIde],
           ["ejecutar", t("Executar"), ["F5", "Ctrl+Enter"], () => ejecutarIde(ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : undefined)],
@@ -9928,13 +9990,13 @@ json.dumps(_resultado)
         const posicion = [...est.posiciones].filter(([ruta]) => abiertos.has(ruta));
         guardarAjusteIde(claveSesionIde(est), {
           abiertos: est.abiertos, activo: est.activo, derecha: est.derecha || null,
-          vista: (herramientasProyectoPcIde(est) && est.soloApp ? est.antesTelaApp?.vista : est.vista) || "normal",
+          vista: ($("#app").classList.contains("en-foco") && est === ide ? vistaAntesDelFocoEscritorio : null) || (herramientasProyectoPcIde(est) && est.soloApp ? est.antesTelaApp?.vista : est.vista) || "normal",
           panel: est.panel || "terminal",
           carpetas: [...carpetasIde(est)].filter(ruta => !est.cerradas.has(ruta)),
           ...(herramientasProyectoPcIde(est) ? { layout: {
             anchoLateral: est.anchoLateral, altoPanel: est.altoPanel, altoEditor: est.altoEditor,
             fraccionEditor: est.fraccionEditor, anchoChat: est.anchoChat, modoChat: est.modoChat,
-            chatAbierto: !!est.chatAbierto, lateralCerrado: !!est.lateralCerrado,
+            chatAbierto: !!est.chatAbierto, lateralCerrado: !!est.lateralCerrado, contextoPlegado: !!est.contextoPlegado,
             pantallaCompleta: !!(est.soloApp ? est.antesTelaApp?.pantallaCompleta : est.pantallaCompleta)
           } } : {}),
           posiciones: posicion, posicionesDerecha: [...est.posicionesDerecha].filter(([ruta]) => ruta === est.derecha)
@@ -9951,6 +10013,7 @@ json.dumps(_resultado)
         est.modoChat = layout?.modoChat === "rapido" ? "rapido" : "agente";
         est.chatAbierto = layout?.chatAbierto === true;
         est.lateralCerrado = layout?.lateralCerrado === true;
+        est.contextoPlegado = layout?.contextoPlegado === true;
         est.pantallaCompleta = typeof layout?.pantallaCompleta === "boolean" ? layout.pantallaCompleta : true;
       }
 
@@ -20165,7 +20228,7 @@ self.addEventListener("fetch", evento => {
           const b = $(id); if (!b) continue;
           const activo = !!el && el === $(sel);
           if (id === "#ideTelaPanel") b.innerHTML = ico("pantalla") + `<span>${activo ? t("Sair da tela cheia") : t("Tela cheia")}</span>`;
-          else b.textContent = activo ? t("Sair") : "⛶";
+          else b.innerHTML = activo ? escaparHtml(t("Sair")) : iconoLucide("maximize-2");
           b.setAttribute("aria-pressed", String(activo));
           b.title = activo ? t("Sair da tela inteira (Esc)") : t(texto);
         }
@@ -24931,6 +24994,208 @@ self.addEventListener("fetch", evento => {
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
+      /*
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+      */
+      const ICONOS_LUCIDE = {
+        "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
+        "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
+        "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
+        "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
+        "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />",
+        "megaphone": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /><path d=\"M8 6v8\" />",
+        "notebook-pen": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" /><path d=\"M2 6h4\" /><path d=\"M2 10h4\" /><path d=\"M2 14h4\" /><path d=\"M2 18h4\" /><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />",
+        "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" />",
+        "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />",
+        "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
+        "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+        "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />",
+        "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\" /><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\" />",
+        "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"
+      };
+      function iconoLucide(nombre) {
+        return '<svg class="icono-linea" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+          ICONOS_LUCIDE[nombre] + '</svg>';
+      }
+
+      let vistaAntesDelFocoEscritorio;
+      function alternarContextoEscritorio() {
+        const est = $(".view.active")?.id === "editor" ? ide : null;
+        const cerrado = !$("#app").classList.contains("con-lateral-plegado");
+        if (herramientasProyectoPcIde(est)) {
+          est.contextoPlegado = cerrado;
+          programarSesionIde();
+        } else guardarAjusteIde("codestudioContextoPlegado", cerrado);
+        pintarEntornoEscritorio();
+      }
+
+      function alternarFocoEscritorio(salir = false) {
+        const app = $("#app");
+        const activo = !salir && !app.classList.contains("en-foco");
+        if (activo && (!ide || !$("#editor").classList.contains("active") || !$("#editor #ide"))) return;
+        if (activo) {
+          vistaAntesDelFocoEscritorio = ide.vista;
+          app.classList.add("en-foco");
+          ponerModoIde("editor");
+        } else {
+          if (!app.classList.contains("en-foco")) return;
+          app.classList.remove("en-foco");
+          if (ide) ponerModoIde(vistaAntesDelFocoEscritorio || "normal");
+        }
+        requestAnimationFrame(() => { ide?.cm?.refresh(); ide?.cm2?.refresh(); ide?.cm?.focus(); });
+      }
+
+      function pintarEntornoEscritorio() {
+        const barra = $("#barraActividad"), estado = $("#barraEstadoEscritorio");
+        if (!barra || !estado) return;
+        const vista = $(".view.active")?.id;
+        const est = vista === "editor" && $("#editor #ide") ? ide : null;
+        $("#app").dataset.vistaEscritorio = vista || "inicio";
+        $("#contextoEditorEscritorio").hidden = vista !== "editor";
+        $("#contextoGitEscritorio").hidden = !est || !vinculoPuenteIde(est) || !tokenPuenteIde();
+        const cerrado = herramientasProyectoPcIde(est) ? est.contextoPlegado
+          : leerAjusteIde("codestudioContextoPlegado", false);
+        $("#app").classList.toggle("con-lateral-plegado", !!cerrado);
+        $("#actividadContexto").setAttribute("aria-expanded", String(!cerrado));
+        for (const boton of barra.querySelectorAll("[data-destino]")) {
+          if (boton.dataset.destino === vista) boton.setAttribute("aria-current", "page");
+          else boton.removeAttribute("aria-current");
+        }
+        const disco = herramientasDiscoNativoIde(est);
+        $("#actividadVideo").hidden = !disco;
+        $("#actividadNotas").hidden = !herramientasProyectoPcIde(est);
+        $("#actividadDatos").hidden = !est || !tokenPuenteIde();
+        const ruta = est?.ladoActivo === "derecha" ? est.derecha : est?.activo;
+        const { errores, avisos } = est ? totalesProblemasIde() : {};
+        $("#estadoProyectoEscritorio").textContent = est?.ej.titulo || "";
+        $("#estadoRamaEscritorio").textContent = est?.ramaEscritorio || "";
+        $("#estadoProblemasEscritorio").textContent = est ? t("{erros} erros · {avisos} avisos", { erros: errores, avisos }) : "";
+        $("#estadoLenguajeEscritorio").textContent = ruta ? ext(ruta).toUpperCase() : "";
+        $("#estadoPonteEscritorio").textContent = t(tokenPuenteIde() ? "Ponte conectada" : "Ponte desconectada") + " / " +
+          t(disponibleClaudeIde() ? "IA disponível" : "IA indisponível");
+        if (disco && !est.consultandoRamaEscritorio && Date.now() - (est.ramaConsultadaEscritorio || 0) > 15000) {
+          est.consultandoRamaEscritorio = true;
+          pedirGitPcIde(est, "estado").then(datos => { est.ramaEscritorio = datos.rama || ""; })
+            .catch(() => { est.ramaEscritorio = ""; }).finally(() => {
+              est.ramaConsultadaEscritorio = Date.now();
+              est.consultandoRamaEscritorio = false;
+              if (ide === est) pintarEntornoEscritorio();
+            });
+        }
+      }
+
+      function abrirDatosEscritorio() {
+        const dialogo = dialogoFaseIde(t("Bancos de dados"));
+        if (herramientasDiscoNativoIde(ide)) dialogo.append(botonFaseIde(t("Abrir banco SQLite"), () => {
+          dialogo.close(); abrirSelectorSqlitePcIde();
+        }));
+        dialogo.append(botonFaseIde(t("MySQL: conectar…"), () => { dialogo.close(); abrirMysqlIde(); }));
+        dialogo.showModal();
+      }
+
+      function iniciarEntornoEscritorio() {
+        document.body.classList.add("escritorio-nativo");
+        $("#app > aside").id = "contextoEscritorio";
+        const contextual = textoFaseIde("div", "", "contexto-editor");
+        contextual.id = "contextoEditorEscritorio";
+        const proyectos = botonFaseIde(t("Abrir pasta do PC…"), abrirCarpetasPcIde);
+        proyectos.dataset.i18n = "Abrir pasta do PC…";
+        const git = botonFaseIde(t("Git"), () => abrirGitPuenteIde());
+        git.id = "contextoGitEscritorio"; git.dataset.i18n = "Git";
+        contextual.append(proyectos, git);
+        $("#contextoEscritorio nav").after(contextual);
+        const barra = textoFaseIde("nav", "", "barra-actividad");
+        barra.id = "barraActividad";
+        barra.setAttribute("aria-label", t("Navegação principal"));
+        const boton = (id, icono, rotulo, accion, atajo) => {
+          const nodo = textoFaseIde("button", "", "boton-actividad");
+          nodo.id = id; nodo.type = "button"; nodo.innerHTML = iconoLucide(icono);
+          nodo.dataset.i18nAria = rotulo;
+          nodo.dataset.rotuloEscritorio = rotulo;
+          if (atajo) nodo.dataset.atajoEscritorio = atajo;
+          nodo.onclick = accion;
+          return nodo;
+        };
+        const contexto = boton("actividadContexto", "panel-left", "Alternar barra lateral", alternarContextoEscritorio, "Ctrl+B");
+        contexto.setAttribute("aria-controls", "contextoEscritorio");
+        barra.append(contexto);
+        for (const [vista, icono, rotulo] of [["inicio", "house", "O meu dia"], ["editor", "code-xml", "Editor"], ["admin", "megaphone", "Publicações"]]) {
+          const acceso = boton("actividad-" + vista, icono, rotulo, () => cambiarVista(vista));
+          acceso.dataset.destino = vista;
+          barra.append(acceso);
+        }
+        barra.append(
+          boton("actividadDatos", "database", "Bancos de dados", abrirDatosEscritorio),
+          boton("actividadVideo", "video", "Editor de vídeo…", () => abrirEditorVideoIde()),
+          boton("actividadNotas", "notebook-pen", "Notas do projeto…", abrirNotasProyectoIde),
+          boton("actividadAjustes", "settings", "Preferências: abrir configurações", abrirPreferenciasIde, "Ctrl+,"),
+          boton("actividadBuscar", "search", "Busca global", () => abrirPaletaIde(true), "Ctrl+K"));
+        const estado = textoFaseIde("footer", "", "barra-estado");
+        estado.id = "barraEstadoEscritorio";
+        for (const nombre of ["Proyecto", "Rama", "Problemas", "Lenguaje", "Ponte"]) {
+          const campo = document.createElement("span");
+          campo.id = "estado" + nombre + "Escritorio"; estado.append(campo);
+        }
+        $("#app").append(barra, estado);
+        actualizarRotulosEscritorio();
+        pintarEntornoEscritorio();
+        setInterval(pintarEntornoEscritorio, 2000);
+        document.addEventListener("keydown", evento => {
+          if ($("dialog[open]") || evento.repeat) return;
+          const tecla = teclaIde(evento);
+          if (tecla === "Ctrl+B") { evento.preventDefault(); evento.stopPropagation(); alternarContextoEscritorio(); }
+          if (tecla === "Ctrl+Shift+F11" || (tecla === "Escape" && $("#app").classList.contains("en-foco"))) {
+            evento.preventDefault(); evento.stopPropagation(); alternarFocoEscritorio();
+          }
+        }, true);
+      }
+
+      function actualizarRotulosEscritorio() {
+        for (const boton of $$("[data-rotulo-escritorio]")) {
+          const texto = t(boton.dataset.rotuloEscritorio);
+          boton.setAttribute("aria-label", texto);
+          boton.title = [texto, boton.dataset.atajoEscritorio].filter(Boolean).join(" · ");
+        }
+      }
+
       // en el programa de Linux la pestaña Admin se llama «Publicações»
       if (window.codestudioNativo) {
         const inicio = $('.nav-btn[data-view="inicio"] [data-i18n]');
@@ -24939,6 +25204,7 @@ self.addEventListener("fetch", evento => {
       if (window.codestudioNativo) { const r = $("#navAdmin [data-i18n]"); if (r) { r.dataset.i18n = "Publicações"; r.textContent = t("Publicações"); } }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
+      if (window.codestudioNativo) iniciarEntornoEscritorio();
       iniciarCuenta();
       const inicioAdmin = consultarAdmin();
       if (window.codestudioNativo) {

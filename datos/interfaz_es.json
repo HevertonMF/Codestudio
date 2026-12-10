@@ -2160,5 +2160,13 @@
  "Escolher de novo": "Elegir de nuevo",
  "Usar este elemento": "Usar este elemento",
  "A porta do servidor precisa estar permitida e ativa.": "El puerto del servidor debe estar permitido y activo.",
- "Cancelado.": "Cancelado."
+ "Cancelado.": "Cancelado.",
+  "Alternar barra lateral": "Alternar barra lateral",
+  "Busca global": "Búsqueda global",
+  "Modo foco": "Modo concentración",
+  "{erros} erros · {avisos} avisos": "{erros} errores · {avisos} avisos",
+  "Ponte conectada": "Puente conectado",
+  "Ponte desconectada": "Puente desconectado",
+  "IA disponível": "IA disponible",
+  "IA indisponível": "IA no disponible"
 }
