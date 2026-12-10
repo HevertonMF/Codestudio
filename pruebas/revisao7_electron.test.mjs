@@ -21,7 +21,7 @@ function cuerpoManejador(fuente, nombre) {
   return fuente.slice(inicio, fin === -1 ? undefined : fin);
 }
 
-test("R7-7: Electron con soporte (major >= 43, no la 33 sin soporte desde 2025-04-28)", { todo: "bug: escritorio/package.json fija electron ^33.4.11, sin soporte (Chromium 130)" }, () => {
+test("R7-7: Electron con soporte (major >= 43, no la 33 sin soporte desde 2025-04-28)", () => {
   const pkg = JSON.parse(leer("escritorio/package.json"));
   const version = String(pkg.devDependencies?.electron || pkg.dependencies?.electron || "");
   const m = version.match(/(\d+)/);
@@ -29,19 +29,26 @@ test("R7-7: Electron con soporte (major >= 43, no la 33 sin soporte desde 2025-0
   assert.ok(Number(m[1]) >= 43, `electron ${version} no tiene soporte; actualizar a una versión con soporte (>= 43)`);
 });
 
-test("R7-8: la actualización verifica el contenido (hash/firma) antes de copiar la build", { todo: "bug: actualizar.mjs compara la build solo por tamaño+fecha (firma = size:mtime) y copia sin verificar nada" }, () => {
+test("R7-8: la actualización verifica el contenido (hash/firma) antes de copiar la build", () => {
   const fuente = leer("escritorio/actualizar.mjs");
-  const inicio = fuente.indexOf("const firma =");
-  assert.notEqual(inicio, -1, "firma no está en actualizar.mjs");
-  const fin = fuente.indexOf("};", inicio);
-  const firma = fuente.slice(inicio, fin === -1 ? undefined : fin + 2);
+  // La firma sale de firmas.mjs (la misma al compilar en copiar_scripts.mjs y al actualizar).
+  assert.match(fuente, /const \{ firma, firmaArbol \} = crearFirmas\(fs\)/, "actualizar.mjs debe usar las firmas de firmas.mjs");
+  assert.doesNotMatch(fuente, /mtimeMs\)?\}`|\.size\}:/, "la firma no puede ser tamaño+fecha");
+  const firmas = leer("escritorio/firmas.mjs");
+  const inicio = firmas.indexOf("const firma =");
+  assert.notEqual(inicio, -1, "firma no está en firmas.mjs");
+  const fin = firmas.indexOf("};", inicio);
+  const firma = firmas.slice(inicio, fin === -1 ? undefined : fin + 2);
   // La firma debe salir del contenido (hash) o de una verificación
   // de firma, no solo del tamaño y la fecha de modificación.
   assert.ok(/createHash|sha256|sha512|verify\(/.test(firma),
     "firma debe calcular un hash del contenido (createHash/sha256) o verificar una firma, no solo tamaño+fecha");
+  // y el hash esperado viene de actualizar.json (lo graba copiar_scripts.mjs): sin él no se actualiza
+  assert.match(fuente, /nueva !== sha256/, "el app.asar de la origen debe coincidir con el sha256 grabado");
+  assert.match(leer("escritorio/copiar_scripts.mjs"), /sha256/, "copiar_scripts.mjs debe grabar el sha256 esperado");
 });
 
-test("R7-9: fuentesGrabacion no entrega títulos ni miniaturas sin gesto del usuario", { todo: "bug: principal.mjs devuelve la lista de ventanas/pantallas con miniaturas a cualquier script del origen del sitio, sin gesto del usuario" }, () => {
+test("R7-9: fuentesGrabacion no entrega títulos ni miniaturas sin gesto del usuario", () => {
   const fuente = leer("escritorio/principal.mjs");
   const c = cuerpoManejador(fuente, "codestudio:fuentesGrabacion");
   // Vale cualquiera de las dos correcciones: exigir gesto del
@@ -53,7 +60,7 @@ test("R7-9: fuentesGrabacion no entrega títulos ni miniaturas sin gesto del usu
     "fuentesGrabacion debe exigir un gesto del usuario (o diálogo abierto) o no devolver miniaturas antes de la elección");
 });
 
-test("R7-10: micrófono/cámara y lectura del portapapeles no se conceden en silencio", { todo: "bug: principal.mjs aprueba automáticamente media y clipboard-read para el origen del sitio, sin avisar" }, () => {
+test("R7-10: micrófono/cámara y lectura del portapapeles no se conceden en silencio", () => {
   const fuente = leer("escritorio/principal.mjs");
   const inicio = fuente.indexOf("setPermissionRequestHandler");
   assert.notEqual(inicio, -1, "setPermissionRequestHandler no está en principal.mjs");

@@ -10,7 +10,7 @@
   "scripts": {
     "iniciar": "electron .",
     "copiar": "node copiar_scripts.mjs",
-    "empaquetar": "node copiar_scripts.mjs && electron-builder --linux AppImage"
+    "empaquetar": "node copiar_scripts.mjs && electron-builder --linux AppImage && node copiar_scripts.mjs --registrar"
   },
   "build": {
     "appId": "dev.hmfapps.codestudio",
@@ -21,11 +21,16 @@
       "sin_red.mjs",
       "ia_local.mjs",
       "actualizar.mjs",
+      "firmas.mjs",
+      "origen_actualizacion.json",
       "ayudante/**",
       "build/icon.png"
     ],
     "linux": {
-      "target": ["AppImage", "dir"],
+      "target": [
+        "AppImage",
+        "dir"
+      ],
       "icon": "build/icon.png",
       "category": "Development",
       "executableName": "codestudio",
@@ -42,7 +47,7 @@
     }
   },
   "devDependencies": {
-    "electron": "^33.4.11",
+    "electron": "45.7.0",
     "electron-builder": "^25.1.8"
   }
 }
