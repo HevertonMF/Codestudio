@@ -24,6 +24,10 @@ python3 pruebas/sqlite_puente.test.py
 > `node --test` (descubre los `*.test.mjs` desde la raíz) o el glob
 > entre comillas. `pruebas/correr.mjs` corre Node y Python y
 > resume: sale 0 si todo pasa, 1 si algo falla.
+> `correr.mjs` pasa `--test-reporter=spec` explícito y acepta
+> también el formato TAP (`# tests N`): sin él, Node 22 con la
+> salida por pipe usa TAP por defecto y el resumen salía `?/?`
+> aunque todo pasara.
 
 ## Reglas
 
@@ -73,3 +77,17 @@ python3 pruebas/sqlite_puente.test.py
 - `sqlite_puente.test.py` — puente SQLite por subproceso:
   esquema, filas, consulta solo lectura, exportar/importar,
   migraciones (BEGIN/COMMIT, SAVEPOINT, `;` en textos) y CRUD.
+- `ayuda_crm.mjs` — ayuda del CRM: HOME falso, cofre y asesoría
+  ficticios, `pedir`/`ok` contra `atenderCrm` y `reiniciarCrm()`
+  (cofre nuevo por prueba, para que ninguna contamine a otra).
+- `crm_facturas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-1 (anular fatura paga deixa o cobrado) e R6-3 (fatura de
+  total negativo emite e paga).
+- `crm_ia.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-2 (a data de nascimento vaza no prompt da IA, com Ollama
+  falso em 127.0.0.1) e R6-4 (palavra de 2 letras do nome vaza só).
+- `crm_rgpd.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-8 (a exportação RGPD não inclui o conteúdo dos documentos).
+- `crm_telas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
+  R6-5, R6-6 e R6-7 (telas que ignoram dados que a ponte já
+  devolve); sem DOM na suite, checam o código em `web/index.html`.

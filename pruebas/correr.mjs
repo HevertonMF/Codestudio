@@ -30,15 +30,21 @@ if (hacerNode) {
   const archivos = fs.readdirSync(path.join(raiz, "pruebas")).filter((f) => f.endsWith(".test.mjs")).sort()
     .map((f) => path.join("pruebas", f));
   const inicio = Date.now();
-  const r = await correr(process.execPath, ["--test", ...archivos]);
+  // --test-reporter=spec explícito: sin él, Node 22 con la salida por
+  // pipe usa el reporter TAP («# tests N») y el resumen salía «?/?»
+  // aunque todo pasara; Node 24 usa spec por defecto en ese caso.
+  const r = await correr(process.execPath, ["--test", "--test-reporter=spec", ...archivos]);
   const duracion = ((Date.now() - inicio) / 1000).toFixed(1);
-  const total = numero(r.stdout + r.stderr, /ℹ tests (\d+)/);
-  const pasan = numero(r.stdout + r.stderr, /ℹ pass (\d+)/);
-  const fallan = numero(r.stdout + r.stderr, /ℹ fail (\d+)/);
-  const ok = r.codigo === 0 && fallan === 0;
+  const salida = r.stdout + r.stderr;
+  // Formato spec («ℹ tests N») o TAP («# tests N»), por si el flag
+  // no existiera en un Node más viejo y cayera al formato por defecto.
+  const total = numero(salida, /ℹ tests (\d+)/) ?? numero(salida, /^# tests (\d+)/m);
+  const pasan = numero(salida, /ℹ pass (\d+)/) ?? numero(salida, /^# pass (\d+)/m);
+  const fallan = numero(salida, /ℹ fail (\d+)/) ?? numero(salida, /^# fail (\d+)/m);
+  const ok = r.codigo === 0 && (fallan === 0 || fallan === null);
   if (!ok) fallo = true;
   resumen.push({ parte: "Node (node --test)", total: total ?? "?", pasan: pasan ?? "?", fallan: fallan ?? "?", duracion: `${duracion} s`, ok });
-  if (!ok) process.stdout.write(r.stdout + r.stderr);
+  if (!ok) process.stdout.write(salida);
 }
 
 if (hacerPython) {
