@@ -144,6 +144,8 @@ async function abrirDb() {
 // esquema 2 -> 3: solo añade (tablas de la leva 2 ya creadas arriba y la columna del consentimiento de IA); los datos no cambian
 function subirEsquema3() {
   if (!columnas("clientes").includes("consentimiento_ia_c")) db.exec("ALTER TABLE clientes ADD COLUMN consentimiento_ia_c TEXT");
+  // un banco del esquema 1 sigue marcado así hasta su conversión (abrir el cofre); uno nuevo lo marca crearCofre
+  if (leerMeta("esquema") === "2") ponerMeta("esquema", ESQUEMA_VERSION);
 }
 function cerrarDb() { try { db?.close(); } catch {} db = null; }
 const leerMeta = clave => db.prepare("SELECT valor FROM meta WHERE clave = ?").get(clave)?.valor ?? null;
