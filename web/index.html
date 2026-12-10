@@ -2499,13 +2499,31 @@
     #app.en-foco main { padding:0; }
     #app.en-foco .ide-cuerpo { grid-template-columns:minmax(0,1fr) !important; }
     #app.en-foco :is(.ide-chat,.ide-profesor,.ide-tirador) { display:none !important; }
-    .escritorio-nativo #app > aside nav { display:flex; flex-direction:column; background:transparent; }
+    .escritorio-nativo #app > aside nav { position:static; display:flex; flex-direction:column; background:transparent; }
     .escritorio-nativo #app > aside .contexto-editor { display:grid; gap:var(--espacio-1); }
     .escritorio-nativo #app > aside .contexto-editor[hidden] { display:none; }
     .escritorio-nativo #app[data-vista-escritorio="editor"] > aside .nav-btn[data-view]:not([data-view="ejercicios"]) { display:none; }
     #app.en-foco #ide { --alto-editor:calc(100dvh - 52px) !important; }
-    @media (max-width:680px) {
-      .escritorio-nativo #app { grid-template-columns:44px 140px minmax(0,1fr); }
+    @media (width < 680px) {
+      .escritorio-nativo #app:not(.en-foco) { grid-template-columns:44px minmax(0,1fr); }
+      .escritorio-nativo #app:not(.en-foco) > main { grid-column:2; }
+      .escritorio-nativo #app > aside { display:none; }
+      .escritorio-nativo #app.con-cajon-contextual > aside {
+        grid-area:1 / 2; display:block; position:relative; z-index:7; justify-self:start;
+        width:min(240px, 100%); min-height:0;
+        box-shadow:6px 0 18px rgb(0 0 0 / .24);
+      }
+    }
+    @media (width < 420px) {
+      .escritorio-nativo #app:not(.en-foco) {
+        grid-template:minmax(0,1fr) auto auto / minmax(0,1fr);
+      }
+      .escritorio-nativo #app:not(.en-foco) > main,
+      .escritorio-nativo #app.con-cajon-contextual > aside { grid-area:1 / 1; }
+      .escritorio-nativo .barra-actividad {
+        grid-area:3 / 1; flex-direction:row; padding:var(--espacio-1) var(--espacio-2);
+        border-right:0; border-top:1px solid var(--line);
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
@@ -25242,7 +25260,25 @@ self.addEventListener("fetch", evento => {
         return carga;
       }
 
+      const anchoContextoEscritorio = matchMedia("(width < 680px)");
+
+      function mostrarCajonContextualEscritorio(abierto) {
+        const app = $("#app");
+        const contexto = $("#contextoEscritorio");
+        const devolverFoco = contexto.contains(document.activeElement);
+        app.classList.toggle("con-cajon-contextual", abierto);
+        pintarEntornoEscritorio();
+        if (abierto) contexto.focus();
+        else if (devolverFoco) $("#actividadContexto").focus();
+      }
+
       function alternarContextoEscritorio() {
+        const app = $("#app");
+        if (app.classList.contains("en-foco")) return;
+        if (anchoContextoEscritorio.matches) {
+          mostrarCajonContextualEscritorio(!app.classList.contains("con-cajon-contextual"));
+          return;
+        }
         const est = $(".view.active")?.id === "editor" ? ide : null;
         const cerrado = !$("#app").classList.contains("con-lateral-plegado");
         if (herramientasProyectoPcIde(est)) {
@@ -25257,6 +25293,7 @@ self.addEventListener("fetch", evento => {
         const activo = !salir && !app.classList.contains("en-foco");
         if (activo && (!ide || !$("#editor").classList.contains("active") || !$("#editor #ide"))) return;
         if (activo) {
+          if (app.classList.contains("con-cajon-contextual")) mostrarCajonContextualEscritorio(false);
           vistaAntesDelFocoEscritorio = ide.vista;
           app.classList.add("en-foco");
           ponerModoIde("editor");
@@ -25278,8 +25315,11 @@ self.addEventListener("fetch", evento => {
         $("#contextoGitEscritorio").hidden = !est || !vinculoPuenteIde(est) || !tokenPuenteIde();
         const cerrado = herramientasProyectoPcIde(est) ? est.contextoPlegado
           : leerAjusteIde("codestudioContextoPlegado", false);
-        $("#app").classList.toggle("con-lateral-plegado", !!cerrado);
-        $("#actividadContexto").setAttribute("aria-expanded", String(!cerrado));
+        const app = $("#app");
+        const estrecho = anchoContextoEscritorio.matches;
+        app.classList.toggle("con-lateral-plegado", !estrecho && !!cerrado);
+        $("#actividadContexto").setAttribute("aria-expanded", String(estrecho
+          ? app.classList.contains("con-cajon-contextual") : !cerrado));
         for (const boton of barra.querySelectorAll("[data-destino]")) {
           if (boton.dataset.destino === vista) boton.setAttribute("aria-current", "page");
           else boton.removeAttribute("aria-current");
@@ -25395,7 +25435,16 @@ self.addEventListener("fetch", evento => {
 
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
-        $("#app > aside").id = "contextoEscritorio";
+        const contextoEscritorio = $("#app > aside");
+        contextoEscritorio.id = "contextoEscritorio";
+        contextoEscritorio.tabIndex = -1;
+        anchoContextoEscritorio.addEventListener("change", () => mostrarCajonContextualEscritorio(false));
+        $("#app").addEventListener("click", evento => {
+          if ($("#app").classList.contains("con-cajon-contextual")
+            && evento.target.closest("#contextoEscritorio :is(button, a[href]), .barra-actividad [data-destino]")) {
+            mostrarCajonContextualEscritorio(false);
+          }
+        });
         const contextual = textoFaseIde("div", "", "contexto-editor");
         contextual.id = "contextoEditorEscritorio";
         const proyectos = botonFaseIde(t("Abrir pasta do PC…"), abrirCarpetasPcIde);
@@ -25439,7 +25488,8 @@ self.addEventListener("fetch", evento => {
         estado.append(boton("actividadAvisos", "bell", "Notificações", abrirAvisosEscritorio));
         $("#app").append(barra, estado);
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
-          .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)).slice(0, 60);
+          .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)
+            && Number.isFinite(new Date(aviso.fecha).getTime())).slice(0, 60);
         guardarAvisosEscritorio();
         const version = window.codestudioNativo.version;
         if (typeof version === "string" && version) {
@@ -25471,6 +25521,9 @@ self.addEventListener("fetch", evento => {
             }
           }
           if (tecla === "Ctrl+B") { evento.preventDefault(); evento.stopPropagation(); alternarContextoEscritorio(); }
+          if (tecla === "Escape" && $("#app").classList.contains("con-cajon-contextual")) {
+            evento.preventDefault(); evento.stopPropagation(); mostrarCajonContextualEscritorio(false);
+          }
           if (tecla === "Ctrl+Shift+F11" || (tecla === "Escape" && $("#app").classList.contains("en-foco"))) {
             evento.preventDefault(); evento.stopPropagation(); alternarFocoEscritorio();
           }

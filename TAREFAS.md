@@ -10,6 +10,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## A fazer
 ### Design — Fase 1 (10/12/2026)
+- [x] Correções do Copilot — GPT worker → (GPT worker) correções pós-revisão. Gaveta responsiva e descarte de datas inválidas conferidos no Brave com ponte simulada.
 - [x] Design do Codestudio — GPT worker → (GPT worker) Tokens, Geist, Lucide, barra de atividades e status, lateral por projeto, busca global, notificações, foco, dicas e skeletons. Guia de estilo com 13 pares AA em cada tema. Brave validou navegação por teclado, busca, foco, notificações e carregamento do Git com ponte simulada, além da página web. Revisão pelo Claude e teste no Electron com ponte real pendentes.
 
 ### Revisão Muse 5 — 09/12/2026
