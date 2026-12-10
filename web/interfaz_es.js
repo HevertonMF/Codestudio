@@ -2429,6 +2429,7 @@ window.INTERFAZ_ES = {
  "O assistente roda só neste PC com o Ollama.": "El asistente se ejecuta solo en este PC con Ollama.",
  "Verificando o Ollama neste PC…": "Comprobando Ollama en este PC…",
  "O Ollama está indisponível neste PC.": "Ollama no está disponible en este PC.",
+ "Nenhum modelo local do Ollama instalado. Modelos na nuvem não são usados para proteger os dados dos clientes.": "No hay ningún modelo local de Ollama instalado. Para proteger los datos de los clientes, no se usan modelos en la nube.",
  "Ative e salve o consentimento para IA local na ficha do cliente.": "Activa y guarda el consentimiento para la IA local en la ficha del cliente.",
  "Verificar Ollama novamente": "Volver a comprobar Ollama",
  "Espanhol": "Español",

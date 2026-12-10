@@ -26441,10 +26441,15 @@ self.addEventListener("fetch", evento => {
         estado.textContent = t("Verificando o Ollama neste PC…");
         asistentes.forEach(({ boton }) => { boton.disabled = true; });
         try {
-          const { disponible, modelo } = await pedir("ia", "estado");
+          const { disponible, modelo, motivo } = await pedir("ia", "estado");
           if (!estado.isConnected) return;
-          estado.textContent = disponible ? t("O assistente roda só neste PC com o Ollama.")
-            : t("O Ollama está indisponível neste PC.");
+          if (disponible) {
+            estado.textContent = t("O assistente roda só neste PC com o Ollama.");
+          } else if (motivo === "sin_modelo_local") {
+            estado.textContent = t("Nenhum modelo local do Ollama instalado. Modelos na nuvem não são usados para proteger os dados dos clientes.");
+          } else {
+            estado.textContent = t("O Ollama está indisponível neste PC.");
+          }
           asistentes.forEach(asistente => {
             asistente.boton.disabled = !disponible;
             asistente.modelo = modelo;

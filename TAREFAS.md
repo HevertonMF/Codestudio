@@ -16,7 +16,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ### CRM da assessoria — leva 2 (10/12/2026)
 - [x] Ajustar meses exibidos em Relatórios — GPT worker — gráfico omite meses zerados e mostra uma mensagem curta quando vazio.
-- [ ] Identificar ausência de modelo local do Ollama — GPT worker
+- [x] Identificar ausência de modelo local do Ollama — GPT worker — aviso em PT/ES quando a ponte responde sin_modelo_local.
 - [x] Telas da leva 2 — GPT worker — assessoria, modelos e contratos, faturas, relatórios e IA local em PT/ES, um commit por item. Fluxos verificados no Brave com ponte simulada, incluindo os avisos de atualização e o layout de relatórios em três larguras. Integração com a ponte real e revisão pelo Claude pendentes.
 
 ### Design — Fase 1 (10/12/2026)
