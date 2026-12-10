@@ -26256,6 +26256,62 @@ self.addEventListener("fetch", evento => {
       }
 
 
+      async function mostrarPagosCrm(panel, pedir, recargar, cliente, datos) {
+        const [procesos, { pagos }, resumen] = await Promise.all([
+          procesosClienteCrm(pedir, cliente, datos),
+          pedir("pagos", "listar", { clienteId: cliente.id }),
+          pedir("pagos", "resumen")
+        ]);
+        const mensual = textoFaseIde("section", "", "crm-contenido");
+        const mes = new Date(resumen.mes + "-15T12:00:00").toLocaleDateString(idiomaActual === "es" ? "es-ES" : "pt-BR",
+          { month: "long", year: "numeric" });
+        mensual.append(textoFaseIde("h3", t("Resumo da assessoria em {mes}", { mes })),
+          textoFaseIde("p", t("Recebido: {recebido} · Pendente: {pendente}", {
+            recebido: eurosCrm(resumen.recibido), pendente: eurosCrm(resumen.pendiente)
+          })));
+        panel.append(mensual);
+        if (!procesos.length) panel.append(textoFaseIde("p", t("Crie um processo para registrar pagamentos."), "muted"));
+        for (const proceso of procesos) {
+          const grupo = textoFaseIde("section", "");
+          const barra = textoFaseIde("div", "", "crm-fila");
+          barra.append(textoFaseIde("h3", nombreProcesoCrm(proceso)),
+            botonCrm(t("Novo pagamento"), () => formularioPagoCrm(panel, pedir, recargar, proceso), true));
+          grupo.append(barra);
+          const lista = comoLista(pagos).filter(pago => pago.procesoId === proceso.id);
+          for (const pago of lista) {
+            const fila = textoFaseIde("div", "", "crm-fila");
+            const info = textoFaseIde("div", "");
+            info.append(textoFaseIde("strong", pago.concepto),
+              textoFaseIde("p", [fechaCrm(pago.fecha), pago.metodo, eurosCrm(pago.importe),
+                pago.pagado ? t("Pago") : t("Pendente")].filter(Boolean).join(" / "), "muted"));
+            fila.append(info, botonCrm(t("Editar pagamento"), () => formularioPagoCrm(panel, pedir, recargar, proceso, pago)));
+            grupo.append(fila);
+          }
+          if (!lista.length) grupo.append(textoFaseIde("p", t("Nenhum pagamento registrado."), "muted"));
+          panel.append(grupo);
+        }
+      }
+
+      function formularioPagoCrm(panel, pedir, recargar, proceso, pago = {}) {
+        const campos = [["concepto", t("Conceito"), "text", true], ["valor", t("Valor (€)"), "text", true],
+          ["fecha", t("Data do pagamento"), "date", true], ["metodo", t("Método de pagamento")],
+          ["pagado", t("Pago"), "checkbox"]];
+        const titulo = pago.id ? t("Editar pagamento") : t("Novo pagamento");
+        const formulario = crearFormularioCrm(campos, {
+          ...pago, fecha: pago.fecha || fechaLocalAdmin(), valor: pago.id ? (pago.importe / 100).toFixed(2) : ""
+        }, t("Salvar pagamento"), async ({ valor, ...valores }) => {
+          if (!valores.concepto.trim()) falloCrm(t("Preencha o conceito do pagamento."));
+          await pedir("pagos", "guardar", { pago: {
+            ...valores, ...(pago.id ? { id: pago.id } : {}), procesoId: proceso.id, importe: centimosCrm(valor)
+          } });
+          recargar();
+        });
+        formulario.elements.valor.inputMode = "decimal";
+        panel.replaceChildren(textoFaseIde("h3", titulo), formulario, botonCrm(t("Cancelar"), recargar));
+        formulario.elements.concepto.focus();
+      }
+
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
         const modulo = textoFaseIde("section", "", "view");
