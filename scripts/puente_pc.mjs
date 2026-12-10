@@ -74,6 +74,29 @@ function desconectar(t, todos) {
   return { ok: true, quedan: c.tokens.length };
 }
 
+// ---- billetes para los canales SSE (revisión Muse 4, R4-6) ----
+// POST /pc/bilhete {canal:"/pc/pty/salida"} (con el token en la cabecera) -> { bilhete, vence }: vale 30 s, una sola vez y solo
+// para ese canal; el token no viaja nunca en una url (historial, registros, Referer). Si el token se borra, el billete cae con él.
+export const CANALES_SSE = new Set(["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida", "/pc/video/trabajo"]);
+const DURACION_BILHETE = 30_000, MAX_BILHETES = 200;
+const bilhetes = new Map();   // hash del billete -> { canal, vence, token: hash del token }
+function crearBilhete(token, canal) {
+  if (typeof canal !== "string" || !CANALES_SSE.has(canal)) throw Object.assign(new Error("datos"), { status: 400, detalle: "canal" });
+  const ahora = Date.now();
+  for (const [h, b] of bilhetes) if (b.vence <= ahora) bilhetes.delete(h);
+  if (bilhetes.size >= MAX_BILHETES) bilhetes.delete(bilhetes.keys().next().value);
+  const bilhete = crypto.randomBytes(32).toString("base64url");
+  bilhetes.set(hash(bilhete), { canal, vence: ahora + DURACION_BILHETE, token: hash(token) });
+  return { bilhete, vence: ahora + DURACION_BILHETE };
+}
+function usarBilhete(bilhete, canal) {
+  if (typeof bilhete !== "string" || bilhete.length < 32) return false;
+  const h = hash(bilhete), b = bilhetes.get(h);
+  if (!b) return false;
+  bilhetes.delete(h);   // un solo uso, valga o no
+  return b.canal === canal && b.vence > Date.now() && tokensVigentes(leerConfig()).some(x => x.h === b.token);
+}
+
 // ---- utilidades ----
 const ejecutarArchivo = (exe, args, opciones = {}) => new Promise(ok => {
   execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", ...ENTORNO_GRAFICO }, ...opciones },
@@ -717,10 +740,16 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { token });
     }
     if (await atenderPermisoInterno({ req, ruta, responder, leerCuerpo })) return;   // el gancho del agente Claude (con su secreto)
-    const token = req.headers["x-codestudio-token"] || (["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida", "/pc/video/trabajo"].includes(ruta) ? url.searchParams.get("token") : null);
-    if (!tokenValido(token)) return responder(401, { error: "token" });
+    // EventSource no manda cabeceras: los canales SSE entran con un billete de un solo uso (?bilhete=), nunca con el token
+    if (req.method === "GET" && CANALES_SSE.has(ruta) && !req.headers["x-codestudio-token"]) {
+      if (!usarBilhete(url.searchParams.get("bilhete"), ruta)) return responder(401, { error: "bilhete" });
+    } else {
+      const token = req.headers["x-codestudio-token"];
+      if (!tokenValido(token)) return responder(401, { error: "token" });
+      if (req.method === "POST" && ruta === "/pc/bilhete") { const c = await leerCuerpo(req); return responder(200, crearBilhete(token, c.canal)); }
+      if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
+    }
 
-    if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
     if (req.method === "GET" && ruta === "/pc/estado") {
       const v = await ejecutarGit(os.homedir(), ["--version"], { timeout: 5000 });
       const ollama = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
@@ -833,6 +862,6 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     return responder(404, { error: "ruta" });
   } catch (e) {
-    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato", "no_confiable", "no_soportado", "sin_servidor", "demo_fallo", "demo_tiempo"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
+    return responder(e.status || 500, { error: ["cambiado", "existe", "no_existe", "terminal", "grande", "ruta", "mysql", "lenguaje", "sesion", "datos", "dap", "git", "sin_claude", "claude", "copias", "sqlite", "flask", "build", "publicar", "sin_index", "cancelado", "cambio", "segredos", "sin_aplicadas", "sin_seed", "venv_roto", "confirmar", "formato", "no_confiable", "no_soportado", "bilhete", "sin_servidor", "demo_fallo", "demo_tiempo"].includes(e.message) ? e.message : e.status === 404 ? "proyecto" : e.status === 409 ? "ocupado" : e.message || "error", detalle: e.detalle });
   }
 }
