@@ -5,20 +5,21 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import http from "node:http";
 import { fileURLToPath } from "node:url";
 
 if (!os.homedir().startsWith("/tmp/")) { console.error("usa un HOME falso en /tmp"); process.exit(1); }
 const { atenderCrm, _pruebas } = await import("./crm_local.mjs");
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 
-async function pedir(grupo, cuerpo) {
+async function pedir(grupo, cuerpo, ctx = {}) {
   const datos = Buffer.from(JSON.stringify(cuerpo));
   const req = { method: "POST", async *[Symbol.asyncIterator]() { yield datos; } };
   let r;
-  await atenderCrm({ req, ruta: `/pc/crm/${grupo}`, responder: (status, body) => { r = { status, body }; } });
+  await atenderCrm({ req, ruta: `/pc/crm/${grupo}`, responder: (status, body) => { r = { status, body }; }, ...ctx });
   return r;
 }
-const ok = async (grupo, cuerpo) => { const r = await pedir(grupo, cuerpo); assert.equal(r.status, 200, `${grupo}/${cuerpo.accion}: ${JSON.stringify(r.body)}`); return r.body; };
+const ok = async (grupo, cuerpo, ctx) => { const r = await pedir(grupo, cuerpo, ctx); assert.equal(r.status, 200, `${grupo}/${cuerpo.accion}: ${JSON.stringify(r.body)}`); return r.body; };
 const CLAVE = "una clave larga de prueba", base = path.join(os.homedir(), ".local/share/codestudio-crm");
 let n = 0; const paso = t => console.log(`ok ${++n} - ${t}`);
 // Nada que diga quién es el cliente o en qué proceso está puede aparecer en claro en el archivo (lectura binaria y `strings`)
@@ -180,11 +181,13 @@ assert.equal((await ok("documentos", { accion: "descargar", id: d1.id })).b64, c
 // restaurar en un PC nuevo (sin cofre): con la clave del momento de la copia
 const homeNuevo = fs.mkdtempSync("/tmp/crm-nuevo-");
 fs.mkdirSync(path.join(homeNuevo, "x"));
-const b64 = bak.toString("base64");
+const b64 = path.join(homeNuevo, "copia.b64");   // por archivo: en una variable de entorno pasa del límite de 128 KB
+fs.writeFileSync(b64, bak.toString("base64"));
 const salida = execFileSync(process.execPath, ["--input-type=module", "-e",
   `const { atenderCrm } = await import(${JSON.stringify(path.join(AQUI, "crm_local.mjs"))});
    const pedir = async (g, c) => { const d = Buffer.from(JSON.stringify(c)); let r; await atenderCrm({ req: { method: "POST", async *[Symbol.asyncIterator]() { yield d; } }, ruta: "/pc/crm/" + g, responder: (s, b) => { r = { s, b }; } }); return r; };
-   const i = await pedir("copia", { accion: "importar", b64: process.env.B64, clave: process.env.CLAVE, confirmado: true });
+   const fs = await import("node:fs");
+   const i = await pedir("copia", { accion: "importar", b64: fs.readFileSync(process.env.B64, "utf8"), clave: process.env.CLAVE, confirmado: true });
    const l = await pedir("clientes", { accion: "listar" });
    console.log(JSON.stringify({ i: i.s, n: l.b.clientes?.length }));`],
   { env: { ...process.env, HOME: homeNuevo, B64: b64, CLAVE }, stdio: ["ignore", "pipe", "inherit"] }).toString();
@@ -205,6 +208,276 @@ _pruebas.cerrarDb();
 const limpio = fs.readFileSync(path.join(base, "crm.db"));
 assert.ok(!limpio.includes("Ana María") && !limpio.includes("Pérez")); sinClaro(path.join(base, "crm.db"));
 paso("borrar cliente en cascada: procesos, plazos, pagos, documentos, historial y sin restos en el archivo");
+
+// ======================= leva 2: asesoría, modelos, facturas, informes, IA =======================
+const ANIO_HOY = String(new Date().getFullYear()), HOY = (() => { const d = new Date(), p = x => String(x).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
+// lo de la leva 2 que tampoco puede quedar en claro en crm.db
+const EN_CLARO_2 = ["Valentina", "Rocha Lima", "Avenida Oculta", "Nueva Direcci", "Y7654321Z", "EXP-LEVA2", "Unidad de Grandes", "nómada", "Honorarios-SECRETOS",
+  "Traducción jurada", "NOTAS-FACTURA", "Asesoría Secreta", "B12345678", "Plaza Escondida", "PIE-SECRETO", "ES91", "CLAUSULA-SECRETA", "Contrato de prestación",
+  "MOTIVO-SECRETO", "A-2026-000", "B-2026-000", "Factura A-", "valen@example", "=CMD", "alert(1)", "contrato-arraigo", "Consentimiento de IA", "Modelo-PT-SECRETO", "IA: ", "faltantes"];
+
+// asesoría
+let as = (await ok("asesoria", { accion: "obtener" })).asesoria;
+assert.deepEqual([as.nombre, as.nif, as.serieFactura, as.ivaPorDefecto, as.irpfPorDefecto], ["", "", "A", 21, 0]);
+assert.equal((await pedir("asesoria", { accion: "guardar", asesoria: { serieFactura: "R" } })).body.campo, "serieFactura");
+assert.equal((await pedir("asesoria", { accion: "guardar", asesoria: { iban: "ES00 0000 0000 0000 0000 0000" } })).body.campo, "iban");
+assert.equal((await pedir("asesoria", { accion: "guardar", asesoria: { irpfPorDefecto: 150 } })).body.campo, "irpfPorDefecto");
+paso("asesoría: vacía al principio; serie R, IBAN inválido y porcentaje fuera de rango rechazados");
+
+// cliente sin documento todavía
+const cf = (await ok("clientes", { accion: "guardar", cliente: { nombre: "Valentina", apellidos: "Rocha Lima", direccion: "Avenida Oculta 7, Sevilla",
+  email: "valen@example.com", telefono: "+34 611 222 333", nacionalidad: "brasileña" } })).cliente;
+assert.deepEqual([cf.consentimientoIa, cf.consentimientoIaFecha], [false, null]);
+const pf = (await ok("procesos", { accion: "guardar", proceso: { clienteId: cf.id, tipo: "nómada digital", estado: "documentación", expediente: "EXP-LEVA2-55",
+  oficina: "Unidad de Grandes Empresas", honorarios: 120000, fechas: { inicio: "2026-01-15" } } })).proceso;
+
+// facturas: cálculo por línea en céntimos
+// línea 1: 333,33 € -> IVA 69,9993 -> 70,00; IRPF 49,9995 -> 50,00 · línea 2: 3 × 19,99 = 59,97 -> IVA 12,5937 -> 12,59; IRPF 8,9955 -> 9,00
+// línea 3: 0,5 × 0,03 = 0,015 -> 0,02; IVA 0,0042 -> 0; IRPF 0,003 -> 0
+const lineas = [{ concepto: "Honorarios-SECRETOS de gestión", cantidad: 1, precio: 33333 }, { concepto: "Traducción jurada", cantidad: 3, precio: 1999 },
+  { concepto: "Media hora", cantidad: 0.5, precio: 3 }];
+let f1 = (await ok("facturas", { accion: "guardar", factura: { clienteId: cf.id, procesoId: pf.id, fecha: "2026-02-01", vencimiento: "2026-02-15", lineas,
+  ivaPct: 21, irpfPct: 15, notas: "NOTAS-FACTURA-SECRETAS" } })).factura;
+assert.deepEqual([f1.estado, f1.codigo, f1.numero, f1.base, f1.iva, f1.irpf, f1.total], ["borrador", null, null, 39332, 8259, 5900, 41691]);
+// la mitad se redondea hacia arriba en cada línea: 2 × (0,50 € con IVA 0,105 -> 0,11 e IRPF 0,075 -> 0,08); sobre el total sería 0,21 / 0,15
+const fMitad = (await ok("facturas", { accion: "guardar", factura: { clienteId: cf.id, fecha: "2026-02-01", lineas: [{ concepto: "a", precio: 50 }, { concepto: "b", precio: 50 }], ivaPct: 21, irpfPct: 15 } })).factura;
+assert.deepEqual([fMitad.base, fMitad.iva, fMitad.irpf, fMitad.total], [100, 22, 16, 106]);
+assert.equal((await pedir("facturas", { accion: "guardar", factura: { clienteId: cf.id, fecha: "2026-02-01", lineas: [{ concepto: "x", precio: 12.5 }] } })).status, 400);
+assert.equal((await pedir("facturas", { accion: "guardar", factura: { clienteId: cf.id, fecha: "2026-02-01", lineas: [] } })).body.campo, "lineas");
+assert.equal((await pedir("facturas", { accion: "guardar", factura: { clienteId: cf.id, procesoId: p2.id, fecha: "2026-02-01", lineas } })).body.campo, "procesoId");
+paso("facturas: IVA 21 % e IRPF 15 % en céntimos, redondeo correcto por línea; validación de líneas y del proceso");
+
+// emitir exige NIF de la asesoría y documento del cliente
+r = await pedir("facturas", { accion: "emitir", id: f1.id });
+assert.equal(r.status, 400); assert.equal(r.body.error, "faltan"); assert.deepEqual(r.body.faltan, ["asesoria.nombre", "asesoria.nif", "cliente.documento"]);
+as = (await ok("asesoria", { accion: "guardar", asesoria: { nombre: "Asesoría Secreta SL", nif: "b-12345678", direccion: "Plaza Escondida 3", ciudad: "Madrid",
+  email: "hola@asesoria.example", iban: "es91 2100 0418 4502 0005 1332", serieFactura: "A", ivaPorDefecto: 21, irpfPorDefecto: 15, pieFactura: "PIE-SECRETO Registro Mercantil" } })).asesoria;
+assert.deepEqual([as.nif, as.iban], ["B12345678", "ES91 2100 0418 4502 0005 1332"]);
+assert.deepEqual((await pedir("facturas", { accion: "emitir", id: f1.id })).body.faltan, ["cliente.documento"]);
+await ok("clientes", { accion: "guardar", cliente: { ...(await ok("clientes", { accion: "obtener", id: cf.id })).cliente, documento: { tipo: "NIE", numero: "Y7654321Z" } } });
+f1 = (await ok("facturas", { accion: "emitir", id: f1.id })).factura;
+assert.deepEqual([f1.estado, f1.serie, f1.numero, f1.codigo], ["emitida", "A", 1, "A-2026-0001"]);
+assert.equal(f1.datosCliente.direccion, "Avenida Oculta 7, Sevilla"); assert.equal(f1.datosAsesoria.nif, "B12345678"); paso("emitir: exige NIF y documento (400 faltan) y numera A-2026-0001");
+
+// numeración sin huecos, fecha no anterior, dos series
+const borrador = async (fecha, extra = {}) => (await ok("facturas", { accion: "guardar", factura: { clienteId: cf.id, fecha, lineas: [{ concepto: "Consulta", precio: 5000 }], ...extra } })).factura;
+const f2 = await borrador("2026-02-10", { procesoId: pf.id });
+assert.deepEqual([f2.ivaPct, f2.irpfPct], [21, 15]);   // sin porcentajes: los de la asesoría
+assert.equal((await ok("facturas", { accion: "emitir", id: f2.id })).factura.codigo, "A-2026-0002");
+let f3 = await borrador("2026-02-05", { vencimiento: "2026-02-25" });
+r = await pedir("facturas", { accion: "emitir", id: f3.id });
+assert.equal(r.status, 409); assert.equal(r.body.error, "fecha_anterior"); assert.equal(r.body.ultima, "2026-02-10");
+assert.equal((await ok("facturas", { accion: "obtener", id: f3.id })).factura.estado, "borrador");
+f3 = (await ok("facturas", { accion: "guardar", factura: { ...(await ok("facturas", { accion: "obtener", id: f3.id })).factura, fecha: "2026-02-20" } })).factura;
+assert.equal((await ok("facturas", { accion: "emitir", id: f3.id })).factura.codigo, "A-2026-0003");
+await ok("asesoria", { accion: "guardar", asesoria: { ...as, serieFactura: "B" } });
+const f4 = await borrador("2026-02-21");
+assert.equal((await ok("facturas", { accion: "emitir", id: f4.id })).factura.codigo, "B-2026-0001");
+assert.equal((await ok("facturas", { accion: "siguienteNumero" })).codigo, `B-${ANIO_HOY}-${ANIO_HOY === "2026" ? "0002" : "0001"}`);
+assert.equal((await ok("facturas", { accion: "siguienteNumero", serie: "A" })).codigo, `A-${ANIO_HOY}-${ANIO_HOY === "2026" ? "0004" : "0001"}`);
+await ok("asesoria", { accion: "guardar", asesoria: { ...as, serieFactura: "A" } });
+const codigosA = (await ok("facturas", { accion: "listar", anio: 2026 })).facturas.filter(f => f.serie === "A").map(f => f.numero).sort();
+assert.deepEqual(codigosA, [1, 2, 3]); paso("numeración sin huecos (un intento con fecha anterior -> 409 y no gasta número) y dos series A/B independientes");
+
+// emitida: congelada, no se edita ni se borra
+await ok("clientes", { accion: "guardar", cliente: { ...(await ok("clientes", { accion: "obtener", id: cf.id })).cliente, direccion: "Nueva Dirección 99", apellidos: "Rocha Lima" } });
+const f1b = (await ok("facturas", { accion: "obtener", id: f1.id })).factura;
+assert.equal(f1b.datosCliente.direccion, "Avenida Oculta 7, Sevilla"); assert.deepEqual(f1b.lineas, lineas);
+let h = (await ok("facturas", { accion: "html", id: f1.id })).html;
+assert.ok(h.includes("Avenida Oculta 7, Sevilla") && !h.includes("Nueva Dirección")); paso("emitir congela los datos del cliente y de la asesoría");
+r = await pedir("facturas", { accion: "guardar", factura: { ...f1b, notas: "otra" } });
+assert.deepEqual([r.status, r.body.error], [409, "no_editable"]);
+assert.equal((await pedir("facturas", { accion: "borrar", id: f1.id, confirmado: true })).status, 409);
+assert.equal((await pedir("facturas", { accion: "borrar", id: fMitad.id })).status, 428);
+await ok("facturas", { accion: "borrar", id: fMitad.id, confirmado: true });
+assert.equal((await pedir("facturas", { accion: "obtener", id: fMitad.id })).status, 404); paso("emitida no se edita ni se borra (409); borrador sí se borra (con confirmación)");
+
+// HTML de la factura: escapado, sin scripts, CSP, IVA y retención
+assert.ok(h.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`));
+assert.ok(!/<script/i.test(h) && !/\son\w+=/i.test(h));
+assert.ok(h.includes("A-2026-0001") && h.includes("IVA (21 %)") && h.includes("Retención IRPF (15 %)") && h.includes("416,91 €") && h.includes("PIE-SECRETO"));
+assert.ok(!(await ok("facturas", { accion: "html", id: (await borrador("2026-03-01", { irpfPct: 0 })).id })).html.includes("Retención")); paso("html de la factura: CSP, sin scripts, IVA y retención solo si > 0");
+
+// pagar (con proceso: crea el pago vinculado; sin proceso: solo la factura)
+const f2p = (await ok("facturas", { accion: "pagar", id: f2.id, fecha: "2026-02-12", metodo: "transferencia" })).factura;
+assert.equal(f2p.estado, "pagada"); assert.ok(f2p.pago.pagoId);
+const pagoF2 = (await ok("pagos", { accion: "listar", clienteId: cf.id })).pagos;
+assert.deepEqual(pagoF2.map(p => [p.id, p.concepto, p.importe, p.pagado]), [[f2p.pago.pagoId, "Factura A-2026-0002", 5300, true]]);
+assert.equal((await ok("facturas", { accion: "pagar", id: f4.id, fecha: "2026-02-22", metodo: "efectivo" })).factura.pago.pagoId, null);
+assert.equal((await pedir("facturas", { accion: "pagar", id: f2.id, fecha: "2026-02-12" })).status, 409); paso("pagar: estado pagada y pago vinculado en la tabla de pagos (si hay proceso)");
+
+// anular: rectificativa negativa en la serie R
+assert.equal((await pedir("facturas", { accion: "anular", id: f1.id, motivo: "MOTIVO-SECRETO" })).status, 428);
+const an = await ok("facturas", { accion: "anular", id: f1.id, motivo: "MOTIVO-SECRETO error en el importe", confirmado: true });
+assert.equal(an.factura.estado, "anulada"); assert.equal(an.factura.rectificativa, an.rectificativa.id);
+const fr = an.rectificativa;
+assert.deepEqual([fr.estado, fr.serie, fr.codigo, fr.rectificaA, fr.fecha], ["emitida", "R", `R-${ANIO_HOY}-0001`, f1.id, HOY]);
+assert.deepEqual([fr.base, fr.iva, fr.irpf, fr.total], [-39332, -8259, -5900, -41691]);
+assert.deepEqual(fr.lineas.map(l => l.cantidad), [-1, -3, -0.5]); assert.equal(fr.datosCliente.direccion, "Avenida Oculta 7, Sevilla");
+assert.equal((await pedir("facturas", { accion: "anular", id: fr.id, motivo: "x", confirmado: true })).status, 409);
+assert.equal((await pedir("facturas", { accion: "anular", id: f3.id, motivo: "x", confirmado: true })).status, 200);
+h = (await ok("facturas", { accion: "html", id: fr.id })).html;
+assert.ok(h.includes("Factura rectificativa") && h.includes("Rectifica la factura <strong>A-2026-0001</strong>") && h.includes("-416,91 €") && !/<script/i.test(h));
+assert.deepEqual((await ok("facturas", { accion: "listar", estado: "anulada" })).facturas.map(f => f.codigo).sort(), ["A-2026-0001", "A-2026-0003"]);
+assert.deepEqual((await ok("facturas", { accion: "listar", clienteId: cf.id })).facturas.filter(f => f.serie === "R").map(f => f.codigo).sort(), [`R-${ANIO_HOY}-0001`, `R-${ANIO_HOY}-0002`]);
+paso("anular: crea la rectificativa R (negativa, ya emitida, rectificaA) y la original queda anulada; una rectificativa no se anula");
+
+// borrar cliente con facturas emitidas -> 409 (retención legal); sin facturas emitidas borra también los borradores
+r = await pedir("clientes", { accion: "borrar", id: cf.id, confirmado: true });
+assert.deepEqual([r.status, r.body.error], [409, "tiene_facturas"]); assert.ok(r.body.facturas >= 5);
+assert.equal((await ok("clientes", { accion: "obtener", id: cf.id })).cliente.nombre, "Valentina");
+const cb = (await ok("clientes", { accion: "guardar", cliente: { nombre: "Borrable", apellidos: "Temporal" } })).cliente;
+await ok("facturas", { accion: "guardar", factura: { clienteId: cb.id, fecha: "2026-05-01", lineas: [{ concepto: "BORRADOR-BORRABLE", precio: 100 }] } });
+await ok("clientes", { accion: "borrar", id: cb.id, confirmado: true });
+assert.equal((await ok("facturas", { accion: "listar", clienteId: cb.id })).facturas.length, 0);
+assert.ok(exp && (await ok("clientes", { accion: "exportarCliente", id: cf.id })).facturas.length >= 6);
+paso("borrar cliente: 409 tiene_facturas con facturas emitidas; sin ellas borra también los borradores; exportarCliente trae las facturas");
+
+// modelos
+let mods = (await ok("modelos", { accion: "listar" })).modelos;
+assert.deepEqual(mods.map(m => [m.nombre, m.idioma, m.tipo]), [["Contrato de prestación de servicios", "es", "contrato"]]);
+assert.equal((await ok("modelos", { accion: "listar" })).modelos.length, 1);
+const vars = (await ok("modelos", { accion: "variables" })).variables.map(v => v.clave);
+for (const k of ["cliente.nombre", "cliente.documento", "proceso.honorarios", "asesoria.nif", "fecha.hoy", "fecha.hoyLarga"]) assert.ok(vars.includes(k), k);
+const inicial = (await ok("modelos", { accion: "obtener", id: mods[0].id })).modelo;
+assert.ok(inicial.cuerpo.includes("{{cliente.nombre}}"));
+paso("modelos: el inicial «Contrato de prestación de servicios» se crea una vez; variables");
+const cInj = (await ok("clientes", { accion: "guardar", cliente: { nombre: "<script>alert(1)</script>Eva", apellidos: "\"><img src=x onerror=alert(2)>" } })).cliente;
+const pInj = (await ok("procesos", { accion: "guardar", proceso: { clienteId: cInj.id, tipo: "arraigo social", honorarios: 120000 } })).proceso;
+const mPt = (await ok("modelos", { accion: "guardar", modelo: { nombre: "Modelo-PT-SECRETO", idioma: "pt", tipo: "contrato",
+  cuerpo: "CLAUSULA-SECRETA para {{cliente.nombre}} {{ cliente.apellidos }}\nDoc: {{cliente.documento}} — {{inventado.x}}\n\n<b>negrita</b> {{proceso.honorarios}} — {{fecha.hoyLarga}} — {{fecha.hoy}}" } })).modelo;
+assert.equal((await pedir("modelos", { accion: "guardar", modelo: { nombre: "x", cuerpo: "x".repeat(100_001) } })).body.campo, "cuerpo");
+const vp = await ok("modelos", { accion: "vistaPrevia", modeloId: mPt.id, procesoId: pInj.id });
+assert.ok(!/<script|<img|<b>/i.test(vp.html), "HTML del usuario sin escapar");
+assert.ok(vp.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;Eva") && vp.html.includes("&quot;&gt;&lt;img src=x onerror=alert(2)&gt;") && vp.html.includes("&lt;b&gt;negrita&lt;/b&gt;"));
+assert.ok(vp.html.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`) && vp.html.includes('lang="pt"'));
+assert.ok(vp.html.includes("1.200,00 €") && vp.html.includes(` de ${["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][new Date().getMonth()]} de ${ANIO_HOY}`));
+assert.ok(vp.html.includes(`${HOY.slice(8)}/${HOY.slice(5, 7)}/${HOY.slice(0, 4)}`));
+assert.deepEqual(vp.faltan.sort(), ["cliente.documento", "inventado.x"]); assert.ok(vp.html.includes("______") && !vp.html.includes("{{"));
+paso("vistaPrevia: <script> en el nombre del cliente sale escapado, CSP, marcadores faltantes (y desconocidos) como ______, honorarios y fecha larga en pt");
+const gen = await ok("modelos", { accion: "generar", modeloId: inicial.id, procesoId: pf.id });
+assert.match(gen.documento.nombre, /^contrato-nomada-digital-\d{4}-\d{2}-\d{2}\.html$/); assert.equal(gen.documento.tipo, "text/html");
+assert.ok(gen.faltan.includes("asesoria.telefono") === false && Array.isArray(gen.faltan));
+const genHtml = Buffer.from((await ok("documentos", { accion: "descargar", id: gen.documento.id })).b64, "base64").toString();
+assert.ok(genHtml.includes("Valentina Rocha Lima") && genHtml.includes("Y7654321Z") && genHtml.includes("Asesoría Secreta SL") && !/<script/i.test(genHtml));
+assert.ok(!fs.readFileSync(path.join(base, "docs", `${gen.documento.id}.bin`)).includes("Valentina"));
+const genInj = await ok("modelos", { accion: "generar", modeloId: mPt.id, procesoId: pInj.id });
+assert.deepEqual(genInj.faltan.sort(), ["cliente.documento", "inventado.x"]);
+assert.ok(!/<script/i.test(Buffer.from((await ok("documentos", { accion: "descargar", id: genInj.documento.id })).b64, "base64").toString()));
+assert.ok((await ok("clientes", { accion: "historial", clienteId: cf.id })).historial.some(x => x.resumen === "Documento generado desde un modelo"));
+paso("generar: guarda el contrato como documento cifrado del proceso (contrato-<tipo>-<fecha>.html), escapado y con faltan");
+assert.equal((await pedir("modelos", { accion: "borrar", id: inicial.id })).status, 428);
+await ok("modelos", { accion: "borrar", id: inicial.id, confirmado: true });
+assert.deepEqual((await ok("modelos", { accion: "listar" })).modelos.map(m => m.id), [mPt.id]); paso("borrar modelo (con confirmación); el inicial no vuelve a aparecer");
+
+// informes
+const todasF = (await ok("facturas", { accion: "listar" })).facturas.filter(f => f.estado !== "borrador");
+const suma = (lista, k) => lista.reduce((s, f) => s + f[k], 0);
+const t1 = await ok("informes", { accion: "trimestre", anio: 2026, trimestre: 1 });
+const q1 = todasF.filter(f => f.fecha >= "2026-01-01" && f.fecha <= "2026-03-31");
+assert.deepEqual([t1.baseImponible, t1.ivaRepercutido, t1.irpfRetenido, t1.facturas], [suma(q1, "base"), suma(q1, "iva"), suma(q1, "irpf"), q1.length]);
+assert.deepEqual([t1.facturas, t1.baseImponible], [4, 39332 + 5000 + 5000 + 5000]); paso("trimestre: base, IVA repercutido e IRPF retenido de las facturas emitidas");
+const f5 = await borrador("2026-03-02", { vencimiento: "2026-03-10" });
+await ok("facturas", { accion: "emitir", id: f5.id });
+const res2 = await ok("informes", { accion: "resumen", desde: "2026-01-01", hasta: "2026-03-31" });
+assert.deepEqual(res2.facturado, { base: 59332, iva: 12459, irpf: 8900, total: 62891 });
+assert.equal(res2.cobrado, 5300 + 5300); assert.equal(res2.pendiente, 5300); assert.equal(res2.vencidas, HOY > "2026-03-10" ? 1 : 0);
+assert.deepEqual(res2.porMes.map(m => [m.mes, m.facturado, m.cobrado]), [["2026-01", 0, 0], ["2026-02", 57591, 10600], ["2026-03", 5300, 0]]);
+assert.deepEqual(res2.procesos.porTipo, { "nómada digital": 1 }); assert.equal(typeof res2.plazosVencidos, "number"); assert.equal(typeof res2.clientesNuevos, "number");
+assert.equal((await pedir("informes", { accion: "resumen", desde: "2026-03-01", hasta: "2026-01-01" })).status, 400);
+paso("resumen: facturado, cobrado (pagos y facturas sin proceso), pendiente, vencidas, por mes y procesos");
+
+// CSV: inyección de fórmulas, O_EXCL, 0600
+const cCsv = (await ok("clientes", { accion: "guardar", cliente: { nombre: "=CMD()|' /C calc'!A0", apellidos: "@SUMA", documento: { tipo: "NIE", numero: "+X0000000T" } } })).cliente;
+const pCsv = (await ok("procesos", { accion: "guardar", proceso: { clienteId: cCsv.id, tipo: "recurso", expediente: "-2+3+cmd|' /C calc'!A0", fechas: { inicio: "2026-03-01" } } })).proceso;
+await ok("pagos", { accion: "guardar", pago: { procesoId: pCsv.id, concepto: "\t=1+1", importe: 100, fecha: "2026-03-03", metodo: "\rcmd", pagado: true } });
+const fCsv = (await ok("facturas", { accion: "guardar", factura: { clienteId: cCsv.id, fecha: "2026-03-05", lineas: [{ concepto: "x", precio: 100 }] } })).factura;
+await ok("facturas", { accion: "emitir", id: fCsv.id });
+const carpetaCsv = fs.mkdtempSync("/tmp/crm-csv-"), elegir = { elegirCarpeta: async () => carpetaCsv };
+const csv = {};
+for (const tipo of ["facturas", "pagos", "procesos"]) {
+  const x = await ok("informes", { accion: "exportarCsv", tipo, desde: "2026-01-01", hasta: "2026-12-31" }, elegir);
+  assert.equal(x.carpeta, carpetaCsv); assert.equal(modo(path.join(carpetaCsv, x.archivo)), "600");
+  csv[tipo] = fs.readFileSync(path.join(carpetaCsv, x.archivo), "utf8");
+  assert.ok(csv[tipo].startsWith("﻿"));
+  for (const linea of csv[tipo].split("\r\n")) for (const celda of linea.split(";")) assert.ok(!/^"?[=+\-@\t\r]/.test(celda) || /^"?-\d+,\d\d$/.test(celda), `${tipo}: celda peligrosa ${JSON.stringify(celda)}`);
+}
+assert.ok(csv.facturas.includes(`'=CMD()|' /C calc'!A0 @SUMA`) && csv.facturas.includes(";'+X0000000T;") && csv.facturas.includes(";-416,91;"));
+assert.ok(csv.pagos.includes(";'=1+1;"));   // la API recorta los espacios; tabulador y CR al principio se prueban abajo con celdaCsv
+assert.ok(csv.procesos.includes(`'-2+3+cmd|' /C calc'!A0`));
+const otraVez = await ok("informes", { accion: "exportarCsv", tipo: "facturas", desde: "2026-01-01", hasta: "2026-12-31" }, elegir);
+assert.equal(otraVez.archivo, "crm-facturas-2026-01-01_2026-12-31-2.csv");
+assert.deepEqual(await ok("informes", { accion: "exportarCsv", tipo: "pagos", desde: "2026-01-01", hasta: "2026-12-31" }, { elegirCarpeta: async () => null }), { cancelado: true });
+assert.equal((await pedir("informes", { accion: "exportarCsv", tipo: "otros", desde: "2026-01-01", hasta: "2026-12-31" }, elegir)).status, 400);
+fs.rmSync(carpetaCsv, { recursive: true, force: true });
+const { celdaCsv } = await import("./crm_informes.mjs");
+assert.deepEqual(["\t=1+1", "\rcmd", " =A1", "-2+3", "+1", "@x", "normal", 'con "comillas";'].map(celdaCsv),
+  ["'\t=1+1", "\"'\rcmd\"", "' =A1", "'-2+3", "'+1", "'@x", "normal", '"con ""comillas"";"']);
+paso("exportarCsv: =CMD() y + - @ tab CR con apóstrofo, importes negativos como número, O_EXCL (no pisa: -2), 0600, cancelar");
+
+// IA: solo 127.0.0.1, con consentimiento y seudonimizada (servidor falso, nunca el Ollama real)
+const recibidas = [];
+let modoFalso = "normal";
+const falso = http.createServer((q, s) => {
+  let cuerpo = ""; q.on("data", d => { cuerpo += d; }); q.on("end", () => {
+    recibidas.push({ ruta: q.url, cuerpo });
+    s.setHeader("content-type", "application/json");
+    if (q.url === "/api/tags") return s.end(JSON.stringify({ models: [{ name: "qwen2.5-coder:1.5b-base" }, { name: "nomic-embed-text" }, { name: "llama3.1:8b" }] }));
+    if (modoFalso === "grande") return s.end(JSON.stringify({ response: "x".repeat(400_000) }));
+    s.end(JSON.stringify({ response: "<think>pensando</think>Hola [CLIENTE]: tu NIE [DOC] y el expediente [EXPEDIENTE] están en trámite. Escríbenos a [EMAIL]." }));
+  });
+});
+await new Promise(listo => falso.listen(0, "127.0.0.1", listo));
+_pruebas.puertoIa(falso.address().port);
+assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: true, modelo: "llama3.1:8b" });
+r = await pedir("ia", { accion: "pedir", clienteId: cf.id, procesoId: pf.id, tarea: "correo", idioma: "es" });
+assert.deepEqual([r.status, r.body.error], [403, "sin_consentimiento"]);
+assert.ok(!recibidas.some(x => x.ruta === "/api/generate")); paso("IA: sin consentimiento -> 403 y no se envía nada");
+const cfIa = (await ok("clientes", { accion: "guardar", cliente: { ...(await ok("clientes", { accion: "obtener", id: cf.id })).cliente, consentimientoIa: true } })).cliente;
+assert.deepEqual([cfIa.consentimientoIa, cfIa.consentimientoIaFecha], [true, HOY]);
+const cfSin = (await ok("clientes", { accion: "guardar", cliente: { ...cfIa, consentimientoIa: undefined, observaciones: "otra" } })).cliente;
+assert.equal(cfSin.consentimientoIa, true);   // si no viene, se mantiene
+await ok("procesos", { accion: "guardar", proceso: { ...pf, notas: "Valentina ROCHA llamó desde el 611222333; NIE y-7654321-z; exp. EXP-LEVA2-55; vive en Nueva Dirección 99" } });
+await ok("plazos", { accion: "guardar", plazo: { procesoId: pf.id, titulo: "Cita para Valentina", vence: "2026-12-20", tipo: "cita" } });
+await ok("documentos", { accion: "subir", procesoId: pf.id, nombre: "nie_valentina_rocha.pdf", tipo: "application/pdf", b64: Buffer.from("x").toString("base64") });
+const ia = await ok("ia", { accion: "pedir", clienteId: cf.id, procesoId: pf.id, tarea: "correo", idioma: "es", indicacion: "Menciona que Rocha Lima debe escribir a valen@example.com o al +34 611 222 333" });
+assert.equal(ia.modelo, "llama3.1:8b");
+assert.equal(ia.texto, "Hola Valentina Rocha Lima: tu NIE Y7654321Z y el expediente EXP-LEVA2-55 están en trámite. Escríbenos a valen@example.com.");
+const enviado = recibidas.filter(x => x.ruta === "/api/generate").at(-1).cuerpo;
+for (const s of ["Valentina", "valentina", "ROCHA", "Rocha", "Lima", "Y7654321Z", "y-7654321-z", "7654321", "611", "valen@", "Avenida Oculta", "Nueva Direcci", "EXP-LEVA2", "1990"])
+  assert.ok(!enviado.includes(s), `enviado a la IA: ${s}`);
+for (const s of ["[CLIENTE]", "[DOC]", "[TELEFONO]", "[EMAIL]", "[DIRECCION]", "[EXPEDIENTE]", "nómada digital"]) assert.ok(enviado.includes(s), `falta ${s}`);
+const histIa = (await ok("clientes", { accion: "historial", clienteId: cf.id })).historial.find(x => x.entidad === "ia");
+assert.deepEqual([histIa.resumen, histIa.accion, histIa.detalle, histIa.texto], ["Asistente de IA usado", "pedir", "IA: correo", undefined]);
+paso("IA: con consentimiento envía todo seudonimizado (nombre, documento, teléfono, e-mail, dirección y expediente, también en notas y nombres) y restaura solo en la respuesta; historial «IA: correo» (cifrado) sin contenido");
+for (const tarea of ["resumen", "faltantes", "requerimiento"]) assert.ok((await ok("ia", { accion: "pedir", clienteId: cf.id, tarea, idioma: "pt" })).texto.length > 0);
+assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "poema", idioma: "pt" })).status, 400);
+modoFalso = "grande";
+assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "resumen", idioma: "pt" })).body.error, "ia_respuesta_grande");
+await new Promise(listo => falso.close(listo));
+assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: false, modelo: null });
+assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "resumen", idioma: "pt" })).status, 503);
+_pruebas.puertoIa(11434);
+paso("IA: las 4 tareas, respuesta demasiado grande -> 502, sin Ollama -> disponible:false y 503");
+
+// nada nuevo en claro en crm.db
+sinClaro(path.join(base, "crm.db"), [...EN_CLARO, ...EN_CLARO_2], "leva 2:");
+paso("crm.db sin nada de la leva 2 en claro (asesoría, modelos, facturas, contratos, consentimiento de IA)");
+
+// copias .crmbak con las tablas nuevas
+const copia2 = await ok("copia", { accion: "exportar" });
+const bak2 = fs.readFileSync(path.join(base, "copias", copia2.archivo));
+assert.ok(!bak2.includes("Valentina") && !bak2.includes("Asesoría Secreta"));
+const fDespues = await borrador("2026-06-01");
+await ok("modelos", { accion: "borrar", id: mPt.id, confirmado: true });
+await ok("asesoria", { accion: "guardar", asesoria: { ...as, nombre: "Otra asesoría" } });
+await ok("copia", { accion: "importar", archivo: copia2.archivo, clave: CLAVE, confirmado: true });
+assert.equal((await pedir("facturas", { accion: "obtener", id: fDespues.id })).status, 404);
+assert.equal((await ok("facturas", { accion: "obtener", id: fr.id })).factura.codigo, `R-${ANIO_HOY}-0001`);
+assert.deepEqual((await ok("modelos", { accion: "listar" })).modelos.map(m => m.id), [mPt.id]);
+assert.equal((await ok("asesoria", { accion: "obtener" })).asesoria.nombre, "Asesoría Secreta SL");
+assert.equal((await ok("clientes", { accion: "obtener", id: cf.id })).cliente.consentimientoIa, true);
+paso("copias .crmbak: llevan y restauran facturas, modelos, asesoría y consentimiento de IA (cifrados)");
 
 // migración: un banco creado por la versión anterior (nombre, tipo, estado… en claro) se convierte al abrir el cofre
 {
@@ -276,7 +549,7 @@ paso("borrar cliente en cascada: procesos, plazos, pagos, documentos, historial 
     paso("migración al abrir el cofre: datos, kanban, próximos, pagos, documentos, checklist e historial siguen iguales (y solo una vez)");
     sinClaro(dbViejo, CLARO_VIEJO, "tras migrar:");
     const tablas = execFileSync("python3", ["-c", `import sqlite3;c=sqlite3.connect(${JSON.stringify(dbViejo)});print(sorted(r[0] for r in c.execute("select name from sqlite_master where type='table'")));print(c.execute("pragma freelist_count").fetchone()[0])`]).toString();
-    assert.match(tablas, /\['clientes', 'documentos', 'historial', 'meta', 'pagos', 'plazos', 'procesos'\]\n0\n/);
+    assert.match(tablas, /\['clientes', 'documentos', 'facturas', 'historial', 'meta', 'modelos', 'pagos', 'plazos', 'procesos'\]\n0\n/);
     assert.deepEqual(fs.readdirSync(path.dirname(dbViejo)).filter(f => f.endsWith("-journal")), []);
     paso("tras migrar: ningún nombre, tipo, estado, expediente ni concepto en claro (binario y strings), sin tabla requisitos y sin páginas libres (VACUUM)");
     // restaurar la copia «antes-migrar» (esquema 1) también la convierte
@@ -288,6 +561,74 @@ paso("borrar cliente en cascada: procesos, plazos, pagos, documentos, historial 
     assert.deepEqual(r2.kanban, [["requerimiento", "Lucía"]]);
     sinClaro(dbViejo, CLARO_VIEJO, "tras importar copia vieja:"); paso("importar una copia de la versión anterior la convierte (nada en claro)");
     fs.rmSync(homeViejo, { recursive: true, force: true });
+  }
+}
+
+// leva 1 (esquema 2, el banco que ya está en uso) -> leva 2 (esquema 3): abre sin cofre nuevo, gana tablas y columna, nada se pierde
+{
+  let leva1 = null;
+  try { leva1 = execFileSync("git", ["-C", AQUI, "show", "d6cdfef:scripts/crm_local.mjs"], { stdio: ["ignore", "pipe", "ignore"] }).toString(); } catch {}
+  if (!leva1) console.log("# sin git: se salta la prueba de migración de la leva 1");
+  else {
+    const homeL1 = fs.mkdtempSync("/tmp/crm-leva1-");
+    fs.writeFileSync(path.join(homeL1, "crm_leva1.mjs"), leva1);
+    const enHome = (modulo, codigo) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+      `const { atenderCrm } = await import(${JSON.stringify(modulo)});
+       const pedir = async (g, c) => { const d = Buffer.from(JSON.stringify(c)); let r; await atenderCrm({ req: { method: "POST", async *[Symbol.asyncIterator]() { yield d; } }, ruta: "/pc/crm/" + g, responder: (s, b) => { r = { s, b }; } }); if (r.s !== 200) throw new Error(g + "/" + c.accion + ": " + JSON.stringify(r.b)); return r.b; };
+       const salida = await (async () => { ${codigo} })(); await new Promise(ok => setTimeout(ok, 200)); console.log(JSON.stringify(salida ?? {}));`],
+      { env: { ...process.env, HOME: homeL1, CLAVE }, stdio: ["ignore", "pipe", "inherit"] }).toString().trim().split("\n").pop());
+    const dbL1 = path.join(homeL1, ".local/share/codestudio-crm/crm.db");
+    const sql = consulta => execFileSync("python3", ["-c", `import sqlite3,json;c=sqlite3.connect(${JSON.stringify(dbL1)});print(json.dumps(${consulta}))`]).toString().trim();
+    const ids = enHome(path.join(homeL1, "crm_leva1.mjs"), `
+      const clave = process.env.CLAVE;
+      await pedir("cofre", { accion: "crear", clave });
+      const c = (await pedir("clientes", { accion: "guardar", cliente: { nombre: "Ismael", apellidos: "Benítez Duarte", nacionalidad: "paraguaya",
+        documento: { tipo: "pasaporte", numero: "PY998877" }, direccion: "Calle Leva Uno 1" } })).cliente;
+      const p = (await pedir("procesos", { accion: "guardar", proceso: { clienteId: c.id, tipo: "arraigo laboral", estado: "presentado", expediente: "EXP-LEVA1-3", honorarios: 50000 } })).proceso;
+      await pedir("pagos", { accion: "guardar", pago: { procesoId: p.id, concepto: "Provisión leva uno", importe: 25000, fecha: "2026-11-20", metodo: "bizum", pagado: true } });
+      const d = (await pedir("documentos", { accion: "subir", procesoId: p.id, nombre: "contrato_ismael.pdf", tipo: "application/pdf", b64: Buffer.from("DOC-LEVA1").toString("base64") })).documento;
+      const copia = (await pedir("copia", { accion: "exportar" })).archivo;
+      return { c: c.id, p: p.id, d: d.id, copia };`);
+    assert.equal(sql(`[r[0] for r in c.execute("select name from sqlite_master where type='table' and name in ('facturas','modelos')")]`), "[]");
+    assert.equal(sql(`c.execute("select valor from meta where clave='esquema'").fetchone()[0]`), '"2"');
+    assert.ok(!sql(`[r[1] for r in c.execute("pragma table_info(clientes)")]`).includes("consentimiento_ia_c"));
+    paso("control: el banco de la leva 1 (esquema 2) no tiene tablas de la leva 2");
+    const r = enHome(path.join(AQUI, "crm_local.mjs"), `
+      const clave = process.env.CLAVE, ids = ${JSON.stringify(ids)};
+      await pedir("cofre", { accion: "abrir", clave });
+      const antes = (await pedir("clientes", { accion: "obtener", id: ids.c })).cliente;
+      const cli = (await pedir("clientes", { accion: "guardar", cliente: { ...antes, consentimientoIa: true } })).cliente;
+      await pedir("asesoria", { accion: "guardar", asesoria: { nombre: "Asesoría Leva Uno", nif: "B87654321" } });
+      const f = (await pedir("facturas", { accion: "guardar", factura: { clienteId: ids.c, procesoId: ids.p, fecha: "2026-12-01", lineas: [{ concepto: "Honorarios leva uno", precio: 50000 }], ivaPct: 21, irpfPct: 15 } })).factura;
+      const e = (await pedir("facturas", { accion: "emitir", id: f.id })).factura;
+      const modelos = (await pedir("modelos", { accion: "listar" })).modelos.length;
+      const pagos = (await pedir("pagos", { accion: "resumen", mes: "2026-11" }));
+      const doc = Buffer.from((await pedir("documentos", { accion: "descargar", id: ids.d })).b64, "base64").toString();
+      const kanban = (await pedir("procesos", { accion: "listar", estado: "presentado" })).procesos.map(p => [p.id, p.tipo, p.expediente, p.cliente.nombre]);
+      const copias = (await pedir("copia", { accion: "listar" })).copias.filter(c => c.archivo.includes("antes-migrar")).length;
+      return { antes: [antes.nombre, antes.documento.numero, antes.consentimientoIa, antes.consentimientoIaFecha], ia: cli.consentimientoIa, codigo: e.codigo, total: e.total, modelos, recibido: pagos.recibido, doc, kanban, copias };`);
+    assert.deepEqual(r.antes, ["Ismael", "PY998877", false, null]); assert.equal(r.ia, true);
+    assert.deepEqual([r.codigo, r.total, r.modelos, r.recibido, r.doc, r.copias], ["A-2026-0001", 53000, 1, 25000, "DOC-LEVA1", 0]);
+    assert.deepEqual(r.kanban, [[ids.p, "arraigo laboral", "EXP-LEVA1-3", "Ismael"]]);
+    assert.equal(sql(`c.execute("select valor from meta where clave='esquema'").fetchone()[0]`), '"3"');
+    assert.ok(sql(`[r[1] for r in c.execute("pragma table_info(clientes)")]`).includes("consentimiento_ia_c"));
+    assert.equal(sql(`c.execute("pragma foreign_key_check").fetchall()`), "[]");
+    paso("banco de la leva 1 abre con la leva 2: mismos datos, consentimientoIa=false, factura, modelos y pagos funcionan; esquema 3 sin copia «antes-migrar» (solo añade)");
+    const r2 = enHome(path.join(AQUI, "crm_local.mjs"), `
+      const clave = process.env.CLAVE, ids = ${JSON.stringify(ids)};
+      await pedir("cofre", { accion: "abrir", clave });
+      await pedir("copia", { accion: "importar", archivo: ids.copia, clave, confirmado: true });
+      const facturas = (await pedir("facturas", { accion: "listar" })).facturas.length;
+      const cli = (await pedir("clientes", { accion: "obtener", id: ids.c })).cliente;
+      await pedir("asesoria", { accion: "guardar", asesoria: { nombre: "Asesoría Leva Uno", nif: "B87654321" } });
+      const f = (await pedir("facturas", { accion: "guardar", factura: { clienteId: ids.c, fecha: "2026-12-02", lineas: [{ concepto: "Otra", precio: 100 }] } })).factura;
+      const codigo = (await pedir("facturas", { accion: "emitir", id: f.id })).factura.codigo;
+      return { facturas, ia: cli.consentimientoIa, codigo };`);
+    assert.deepEqual(r2, { facturas: 0, ia: false, codigo: "A-2026-0001" });
+    sinClaro(dbL1, ["Ismael", "Benítez", "paraguaya", "PY998877", "Calle Leva Uno", "arraigo laboral", "presentado", "EXP-LEVA1", "Provisión leva",
+      "contrato_ismael", "Asesoría Leva Uno", "B87654321", "Honorarios leva uno", "A-2026-0001", "Contrato de prestación"], "leva 1 -> 2:");
+    paso("restaurar una copia .crmbak de la leva 1 también funciona (tablas nuevas vacías); nada en claro en crm.db");
+    fs.rmSync(homeL1, { recursive: true, force: true });
   }
 }
 
