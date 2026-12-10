@@ -27186,7 +27186,21 @@ self.addEventListener("fetch", evento => {
           const fila = textoFaseIde("div", "", "crm-fila");
           const info = textoFaseIde("div", "");
           info.append(textoFaseIde("strong", copia.archivo), textoFaseIde("p", fechaHoraCrm(copia.fecha), "muted"));
-          fila.append(info, botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)));
+          const tituloBorrar = t("Apagar cópia");
+          const borrar = botonCrm(tituloBorrar, () => confirmarCrm(tituloBorrar, {
+            destaque: t("Esta ação não pode ser desfeita."),
+            aviso: t("Deseja apagar a cópia {arquivo}?", { arquivo: copia.archivo }),
+            aceitar: tituloBorrar
+          }, () => accionCrm(contenido, async () => {
+            borrar.disabled = true;
+            try {
+              await pedir("copia", "borrar", { archivo: copia.archivo, confirmado: true });
+              recargar();
+            } finally { borrar.disabled = false; }
+          })));
+          borrar.classList.add("crm-peligro");
+          fila.append(info, nodoDisenoIde("div", "crm-barra",
+            botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)), borrar));
           contenido.append(fila);
         }
       }
