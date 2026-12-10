@@ -10,6 +10,15 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## A fazer
 ### Revisão Muse 5 — 09/12/2026
+- [ ] Segurança R5-1 (URGENTE) — git da ponte sem executar nada do .git/config do projeto — Claude worker — scripts/git_seguro.mjs, scripts/puente_pc.mjs, scripts/copias_local.mjs, scripts/puente_claude.mjs, scripts/publicar_web.mjs → (Claude worker) em andamento
+- [ ] Segurança R5-2 — demo com segredo por demo (cookie HttpOnly) e Host só 127.0.0.1:porta — Claude worker — scripts/demo_local.mjs → (Claude worker) em andamento
+- [ ] Segurança R5-5 — demo estático com a mesma denylist do publicar (+ chaves, credenciais, .ssh/.aws/.gnupg) — Claude worker — scripts/demo_local.mjs, scripts/publicar_web.mjs → (Claude worker) em andamento
+- [ ] Bug R5-1 — "Confiar neste projeto?" e demo Flask — mesma huella de /pc/tareas, confiar sem tarefas — Claude worker — scripts/puente_pc.mjs, scripts/demo_local.mjs → (Claude worker) em andamento
+- [ ] Bug R5-4 — sonda de prontidão sem GET / (só porta escutando) — Claude worker — scripts/demo_local.mjs → (Claude worker) em andamento
+- [ ] R4-6 / S2 (ponte) — bilhetes de uso único para os SSE — Claude worker — scripts/puente_pc.mjs → (Claude worker) em andamento
+- [ ] R4-7 (ponte) — /pc/http só para portas permitidas — Claude worker — scripts/puente_pc.mjs → (Claude worker) em andamento
+- [ ] R4-10 (ponte) — scanner de segredos em fluxo, janelas sobrepostas, achados separados de testes — Claude worker — scripts/secretos.mjs, scripts/publicar_web.mjs → (Claude worker) em andamento
+- [ ] R4-4 (ponte) — SQLite importar/migrações com confirmado (428) e MySQL soloLectura — Claude worker — scripts/puente_pc.mjs, scripts/migraciones.mjs, scripts/puente_lenguajes.mjs → (Claude worker) em andamento
 - [x] R5-3 — confirmação de elemento e validação da prévia — GPT worker → (GPT worker) Escolha explícita, seletor limitado a 200 caracteres e respostas da prévia validadas. Brave confirmou rejeição de seletor, retângulo e clique inválidos e renderização literal do texto.
 - [x] R5-1 — confiança na demo Flask — GPT worker → (GPT worker) Confirmar aprova a huella do projeto e tenta iniciar novamente. Confirmado no Brave com ponte simulada e na ponte real com um projeto Flask sem tarefas.
 - [x] R4-6 / S2 — bilhetes SSE e token em memória — GPT worker → (GPT worker) Os cinco canais SSE usam bilhetes. O token fica em memória e o valor antigo do localStorage é removido. URL verificada com ponte simulada.
