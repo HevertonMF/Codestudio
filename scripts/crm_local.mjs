@@ -28,6 +28,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { crearModelos } from "./crm_modelos.mjs";
+import { crearFacturas } from "./crm_facturas.mjs";
 
 // ---- rutas (se calculan cada vez: las pruebas cambian HOME) ----
 const base = () => path.join(os.homedir(), ".local", "share", "codestudio-crm");
@@ -105,6 +106,13 @@ CREATE INDEX IF NOT EXISTS historial_cliente ON historial(cliente_id);
 const TABLAS_LEVA2 = `
 CREATE TABLE IF NOT EXISTS modelos (
   id TEXT PRIMARY KEY, nombre_c TEXT, idioma_c TEXT, tipo_c TEXT, cuerpo_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS facturas (
+  id TEXT PRIMARY KEY, cliente_id TEXT NOT NULL REFERENCES clientes(id), proceso_id TEXT REFERENCES procesos(id),
+  estado TEXT NOT NULL, rectifica_a TEXT REFERENCES facturas(id),
+  serie_c TEXT, numero_c TEXT, fecha_c TEXT, vencimiento_c TEXT, lineas_c TEXT, importes_c TEXT, notas_c TEXT,
+  congelado_c TEXT, anulacion_c TEXT, pago_c TEXT, creado TEXT NOT NULL, actualizado TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS facturas_cliente ON facturas(cliente_id);
+CREATE INDEX IF NOT EXISTS facturas_proceso ON facturas(proceso_id);
 `;
 // en un banco viejo las tablas ya existen (CREATE … IF NOT EXISTS no hace nada) y los índices usan columnas que también existían
 const ESQUEMA = `CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);\n${tablasDatos()}\n${TABLAS_LEVA2}\n${INDICES}`;
@@ -335,6 +343,9 @@ const RESUMENES = {
   "documento:generar": "Documento generado desde un modelo",
   "asesoria:guardar": "Datos de la asesoría guardados",
   "modelo:crear": "Modelo creado", "modelo:actualizar": "Modelo actualizado", "modelo:borrar": "Modelo borrado",
+  "factura:crear": "Factura en borrador", "factura:actualizar": "Borrador de factura actualizado", "factura:emitir": "Factura emitida",
+  "factura:pagar": "Factura pagada", "factura:anular": "Factura anulada", "factura:rectificar": "Factura rectificativa emitida",
+  "factura:borrar": "Borrador de factura borrado",
 };
 const resumenDe = (entidad, accion) => RESUMENES[`${entidad}:${accion}`] ?? "Cambio registrado";
 function anotar(clienteId, entidad, entidadId, accion, { texto: nota, detalle } = {}) {
@@ -427,14 +438,19 @@ function obtenerCliente(cid) {
   if (!f) throw fallo("no_existe", 404);
   return { cliente: filaACliente(f) };
 }
-// RGPD (derecho de supresión): borra de verdad el cliente, sus procesos, plazos, pagos, documentos (y sus .bin) e historial.
-// Queda solo un evento anónimo «cliente borrado» (sin nombre ni datos) para la auditoría. Las copias .crmbak anteriores
-// todavía lo contienen hasta que roten (10) o se borren con /pc/crm/copia {accion:"borrar"}.
+// RGPD (derecho de supresión): borra de verdad el cliente, sus procesos, plazos, pagos, documentos (y sus .bin), borradores de
+// factura e historial. Queda solo un evento anónimo «cliente borrado» (sin nombre ni datos) para la auditoría. Las copias .crmbak
+// anteriores todavía lo contienen hasta que roten (10) o se borren con /pc/crm/copia {accion:"borrar"}.
+// Retención legal (leva 2): las facturas emitidas (también anuladas y rectificativas) hay que conservarlas, así que un cliente
+// que las tenga NO se borra: 409 «tiene_facturas» con cuántas son. La persona exporta antes (exportarCliente / informes:exportarCsv).
 function borrarCliente(cid, confirmado) {
   id(cid);
   if (confirmado !== true) throw fallo("confirmar", 428);
   const archivos = transaccion(() => {
     if (!db.prepare("SELECT id FROM clientes WHERE id = ?").get(cid)) throw fallo("no_existe", 404);
+    const emitidas = db.prepare("SELECT count(*) AS n FROM facturas WHERE cliente_id = ? AND estado <> 'borrador'").get(cid).n;
+    if (emitidas) throw fallo("tiene_facturas", 409, { facturas: emitidas });
+    db.prepare("DELETE FROM facturas WHERE cliente_id = ?").run(cid);   // solo quedan borradores
     const docs = db.prepare("SELECT d.id FROM documentos d JOIN procesos p ON p.id = d.proceso_id WHERE p.cliente_id = ?").all(cid).map(x => x.id);
     const sub = "SELECT id FROM procesos WHERE cliente_id = ?";
     db.prepare(`DELETE FROM documentos WHERE proceso_id IN (${sub})`).run(cid);
@@ -459,6 +475,7 @@ function exportarCliente(cid) {
     exportado: ahora(), formato: "codestudio-crm/cliente-v1", cliente, procesos,
     plazos: porProceso("plazos", filaAPlazo), pagos: porProceso("pagos", filaAPago),
     documentos: porProceso("documentos", filaADocumento),
+    facturas: db.prepare("SELECT * FROM facturas WHERE cliente_id = ? ORDER BY creado").all(cid).map(f => facturas.filaAFactura(f, true)),
     historial: historialCliente(cid).historial,
   };
 }
@@ -528,6 +545,7 @@ function borrarProceso(pid, confirmado) {
     if (!p) throw fallo("no_existe", 404);
     const docs = db.prepare("SELECT id FROM documentos WHERE proceso_id = ?").all(pid).map(x => x.id);
     for (const t of ["documentos", "plazos", "pagos"]) db.prepare(`DELETE FROM ${t} WHERE proceso_id = ?`).run(pid);
+    db.prepare("UPDATE facturas SET proceso_id = NULL WHERE proceso_id = ?").run(pid);   // las facturas son del cliente: se quedan
     db.prepare("DELETE FROM procesos WHERE id = ?").run(pid);
     anotar(p.cliente_id, "proceso", pid, "borrar");
     return docs;
@@ -946,9 +964,10 @@ function obtenerProceso(pid) {
 const nucleo = {
   db: () => db, fallo, transaccion, cifrar, descifrar, usarLlave, leerMeta, ponerMeta, leerMetaCifrada, ponerMetaCifrada, anotar,
   nuevoId, ahora, horaLocal, normalizar, texto, id, enumerado, fecha, entero, booleano, porcentaje,
-  obtenerCliente, exigirProceso, obtenerProceso, guardarDocumentoInterno, requisitos, filaADocumento,
+  obtenerCliente, exigirProceso, obtenerProceso, guardarDocumentoInterno, requisitos, filaADocumento, guardarPago,
 };
 const modelos = crearModelos(nucleo);
+const facturas = crearFacturas(nucleo, modelos);
 
 // ---- rutas: POST /pc/crm/<grupo> {accion, …} ----
 async function leerJson(req, limite) {
@@ -1005,6 +1024,7 @@ const ACCIONES = {
     },
   },
   ...modelos.acciones,
+  ...facturas.acciones,
 };
 // sin cofre abierto solo se puede: ver el estado, crear, abrir, cerrar, e importar una copia cuando aún no hay cofre
 const SIN_LLAVE = new Set(["cofre:estado", "cofre:crear", "cofre:abrir", "cofre:cerrar", "copia:importar"]);
