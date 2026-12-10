@@ -10,7 +10,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## A fazer
 ### CRM da assessoria — leva 1 (10/12/2026)
-- [ ] Telas do CRM — GPT worker — web/index.html e traduções
+- [x] Telas do CRM — GPT worker → (GPT worker) Nove itens implementados em português e espanhol. Fluxos verificados no Brave com dados fictícios e o módulo real da ponte em diretório isolado, incluindo bloqueio, kanban por arraste, mudança de idioma, erro 404, exportação RGPD e restauração. O vínculo com o checklist usa o nome do anexo enquanto a ponte não oferece um campo próprio. Revisão pelo Claude e teste no Electron pendentes.
 
 ### Design — Fase 1 (10/12/2026)
 - [x] Correções do Copilot — GPT worker → (GPT worker) correções pós-revisão. Gaveta responsiva e descarte de datas inválidas conferidos no Brave com ponte simulada.
