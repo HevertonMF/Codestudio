@@ -62,7 +62,7 @@ export function crearFacturas(n, { leerAsesoria }) {
     return f;
   }
   const obtener = fid => ({ factura: filaAFactura(filaFactura(fid), true) });
-  function todas() { n.usarLlave(); return q("SELECT * FROM facturas").all().map(f => filaAFactura(f)); }
+  function todas(completo = false) { n.usarLlave(); return q("SELECT * FROM facturas").all().map(f => filaAFactura(f, completo)); }
   function escribir(fid, valores) {   // valores: {columna: valor en claro} (solo las que cambian)
     const k = Object.keys(valores);
     q(`UPDATE facturas SET ${k.map(c => `${c}_c = ?`).join(", ")}, actualizado = ? WHERE id = ?`)
