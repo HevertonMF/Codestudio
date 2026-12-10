@@ -2168,5 +2168,9 @@
   "Ponte conectada": "Puente conectado",
   "Ponte desconectada": "Puente desconectado",
   "IA disponível": "IA disponible",
-  "IA indisponível": "IA no disponible"
+  "IA indisponível": "IA no disponible",
+ "Buscar comandos, arquivos, projetos e notas": "Buscar comandos, archivos, proyectos y notas",
+ "Comandos": "Comandos",
+ "Nenhum resultado encontrado.": "No se encontraron resultados.",
+ "Não foi possível carregar todos os resultados.": "No se pudieron cargar todos los resultados."
 }

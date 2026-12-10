@@ -2496,6 +2496,14 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
     }
+    .escritorio-busqueda { width:min(600px, calc(100vw - var(--espacio-5))); }
+    .escritorio-busqueda input { width:100%; margin-block:var(--espacio-2); }
+    .escritorio-busqueda .ide-fase-lista { max-height:min(480px, 55vh); overflow:auto; }
+    .escritorio-busqueda-grupo + .escritorio-busqueda-grupo { border-top:1px solid var(--line); }
+    .escritorio-busqueda-titulo { color:var(--muted); font-size:var(--texto-pequeno); padding:var(--espacio-2); }
+    .escritorio-busqueda-grupo [role="option"] { cursor:pointer; padding:var(--espacio-2); border-radius:var(--radio-control); overflow-wrap:anywhere; }
+    .escritorio-busqueda-grupo [aria-selected="true"] { color:var(--text); background:var(--acento-suave); }
+    .escritorio-busqueda-estado:empty { display:none; }
     /* Sistema de diseño: superficies, texto, estados y medidas. */
     :root {
       color-scheme: dark;
@@ -9765,7 +9773,7 @@ json.dumps(_resultado)
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
       const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+/", "Ctrl+Shift+K",
-        "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
+        ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
 
       function comandosConAtajoIde() {
         return [
@@ -9794,7 +9802,7 @@ json.dumps(_resultado)
             ["proyectoSiguiente", t("Próximo projeto"), ["Ctrl+Alt+ArrowRight"], () => recorrerProyectosAbiertosIde(1)]
           ] : []),
           ["markdown", t("Markdown: abrir prévia"), ["Ctrl+Shift+V"], () => alternarMarkdownIde("lugar")],
-          ["markdownLado", t("Markdown: abrir prévia ao lado"), ["Ctrl+K V"], () => alternarMarkdownIde("lado")],
+          ["markdownLado", t("Markdown: abrir prévia ao lado"), window.codestudioNativo ? [] : ["Ctrl+K V"], () => alternarMarkdownIde("lado")],
           ...(disponibleClaudeIde() ? [["claude", t("Claude: pedir ao agente"), ["Ctrl+Shift+I"], abrirClaudeIde]] : [])
         ];
       }
@@ -11381,7 +11389,7 @@ json.dumps(_resultado)
               if (!dialogo.open || !espacioPcVisible(est)) return;
               if (nota.pendientePc || nota.actualizarPc) await leerArchivoPcIde(est, nota);
               const contenido = est.docs.get(nota.ruta)?.getValue() ?? nota.contenido ?? "";
-              const nombre = contenido.match(/^\uFEFF?#[ \t]+([^\r\n]+)/)?.[1]?.trim() || nota.ruta.split("/").at(-1);
+              const nombre = tituloNotaEscritorio(nota.ruta, contenido);
               const fila = textoFaseIde("li", ""), datos = document.createElement("div");
               const dia = nota.ruta.split("/").at(-1).match(/^\d{4}-\d{2}-\d{2}(?=-)/)?.[0];
               const fecha = dia || (nota.mtime ? new Date(nota.mtime).toLocaleDateString(idiomaActual) : "");
@@ -11446,19 +11454,22 @@ json.dumps(_resultado)
         });
       }
 
-      function abrirPaletaIde() {
-        const dialogo = dialogoFaseIde(t("Paleta de comandos"));
+      function abrirPaletaIde(global = false) {
+        global = global === true && !!window.codestudioNativo;
+        const est = global ? ($("#editor.active #ide") ? ide : null) : ide;
+        const titulo = t(global ? "Busca global" : "Paleta de comandos");
+        const dialogo = dialogoFaseIde(titulo, global ? "escritorio-busqueda" : "");
         const campo = document.createElement("input"), lista = document.createElement("div");
         campo.type = "search"; campo.autocomplete = "off"; campo.spellcheck = false;
-        campo.placeholder = t("Buscar comando ou arquivo");
+        campo.placeholder = t(global ? "Buscar comandos, arquivos, projetos e notas" : "Buscar comando ou arquivo");
         campo.setAttribute("aria-label", campo.placeholder);
         campo.setAttribute("role", "combobox"); campo.setAttribute("aria-expanded", "true");
         campo.setAttribute("aria-controls", "ideComandos"); campo.setAttribute("aria-autocomplete", "list");
         lista.id = "ideComandos"; lista.className = "ide-fase-lista";
-        lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", t("Paleta de comandos"));
+        lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", titulo);
         const pulsar = id => () => $(id)?.click();
         const cambios = leerAjusteIde(CLAVE_ATAJOS_IDE, {});
-        const comandos = [
+        const comandos = est ? [
           ...comandosConAtajoIde().filter(([id]) => id !== "paleta")
             .map(comando => [comando[1], teclasComandoIde(comando, cambios).join(" / "), comando[3]]),
           ...(herramientasProyectoPcIde(ide) ? [[t("Projeto: trocar para…"), "", elegirProyectoAbiertoIde]] : []),
@@ -11513,13 +11524,36 @@ json.dumps(_resultado)
               ? [[t("Executar no MySQL"), "", ejecutarArchivoMysqlIde]] : [])] : []),
           ...(puenteDisponibleIde() ? [[t("Git: abrir painel"), "", abrirGitPuenteIde], [t("Pedir mudança a uma IA…"), "", abrirIaPuenteIde]] : []),
           [t("Perfis de execução"), "", gestionarPerfilesIde],
-          ...ide.archivos.filter(a => a.ruta.split("/").pop() !== ".gitkeep")
-            .map(a => [t("Abrir arquivo: {caminho}", { caminho: a.ruta }), "", () => abrirArchivoIde(a.ruta)])
-        ];
+          ...(!global ? est.archivos.filter(a => a.ruta.split("/").pop() !== ".gitkeep")
+            .map(a => [t("Abrir arquivo: {caminho}", { caminho: a.ruta }), "", () => abrirArchivoIde(a.ruta)]) : [])
+        ] : [];
+        const acciones = global ? [
+          [t("O meu dia"), "", () => cambiarVista("inicio")],
+          [t("Editor"), "", () => cambiarVista("editor")],
+          [t("Publicações"), "", () => cambiarVista("admin")],
+          [t("Preferências: abrir configurações"), "Ctrl+,", abrirPreferenciasIde],
+          [t("Alternar barra lateral"), "Ctrl+B", alternarContextoEscritorio],
+          ...(est ? [[t("Modo foco"), "Ctrl+Shift+F11", () => alternarFocoEscritorio()]] : []),
+          ...(tokenPuenteIde() ? [[t("Novo projeto…"), "", abrirNuevoProyectoIde]] : []),
+          ...(herramientasDiscoNativoIde(est) ? [
+            [t("Publicar site…"), "", abrirPublicarSitioIde],
+            [t("Gravar tela…"), "Ctrl+Alt+R", abrirGrabacionVideoIde]
+          ] : [])
+        ] : [];
+        const archivos = global && est ? est.archivos
+          .filter(a => !a.faltaPc && a.ruta.split("/").at(-1) !== ".gitkeep")
+          .map(a => [a.ruta, "", () => abrirArchivoIde(a.ruta)]) : [];
+        const secciones = global ? [
+          ["Ações", acciones], ["Comandos", comandos.filter(([nombre]) => !acciones.some(([accion]) => accion === nombre))],
+          ["Arquivos", archivos], ["Projetos do PC", []], ["Notas", []]
+        ] : [[null, comandos]];
+        const avisoCarga = textoFaseIde("p", "", "muted escritorio-busqueda-estado");
+        avisoCarga.setAttribute("role", "status");
         let filtrados = [], indice = 0;
         function marcar(desplazar) {
-          for (const [i, opcion] of Array.from(lista.children).entries()) opcion.setAttribute("aria-selected", String(i === indice));
-          const opcion = lista.children[indice];
+          const opciones = lista.querySelectorAll('[role="option"]');
+          for (const [i, opcion] of opciones.entries()) opcion.setAttribute("aria-selected", String(i === indice));
+          const opcion = opciones[indice];
           if (filtrados.length && opcion) {
             campo.setAttribute("aria-activedescendant", opcion.id);
             if (desplazar) opcion.scrollIntoView({ block: "nearest" });
@@ -11532,18 +11566,35 @@ json.dumps(_resultado)
         }
         campo.oninput = () => {
           const palabras = normalizarBusqueda(campo.value).split(/\s+/).filter(Boolean);
-          filtrados = comandos.filter(([nombre]) => palabras.every(p => normalizarBusqueda(nombre).includes(p)));
-          indice = 0; lista.replaceChildren();
-          for (const [i, [nombre, tecla]] of filtrados.entries()) {
-            const opcion = document.createElement("div");
-            opcion.id = "ideComando-" + i; opcion.setAttribute("role", "option"); opcion.textContent = nombre;
-            if (tecla) { const atajo = document.createElement("kbd"); atajo.textContent = tecla; opcion.append(atajo); }
-            opcion.onmousedown = evento => evento.preventDefault();
-            opcion.onclick = () => ejecutar(i); lista.append(opcion);
+          const anterior = filtrados[indice];
+          filtrados = []; lista.replaceChildren();
+          for (const [rotulo, entradas] of secciones) {
+            const resultados = entradas.filter(([nombre, , , detalle]) =>
+              palabras.every(p => normalizarBusqueda(nombre + " " + (detalle || "")).includes(p)));
+            if (!resultados.length) continue;
+            const grupo = rotulo ? textoFaseIde("div", "", "escritorio-busqueda-grupo") : lista;
+            if (rotulo) {
+              grupo.setAttribute("role", "group");
+              grupo.setAttribute("aria-label", t(rotulo));
+              const cabecera = textoFaseIde("div", t(rotulo), "escritorio-busqueda-titulo");
+              cabecera.setAttribute("aria-hidden", "true");
+              grupo.append(cabecera); lista.append(grupo);
+            }
+            for (const resultado of resultados) {
+              const [nombre, tecla, , detalle] = resultado;
+              const i = filtrados.push(resultado) - 1;
+              const opcion = textoFaseIde("div", nombre);
+              opcion.id = "ideComando-" + i; opcion.setAttribute("role", "option");
+              if (detalle) opcion.title = detalle;
+              if (tecla) opcion.append(textoFaseIde("kbd", tecla));
+              opcion.onmousedown = evento => evento.preventDefault();
+              opcion.onclick = () => ejecutar(i); grupo.append(opcion);
+            }
           }
+          indice = Math.max(0, filtrados.indexOf(anterior));
           if (!filtrados.length) {
             const aviso = document.createElement("div"); aviso.setAttribute("role", "status");
-            aviso.textContent = t("Nenhum comando encontrado."); lista.append(aviso);
+            aviso.textContent = t(global ? "Nenhum resultado encontrado." : "Nenhum comando encontrado."); lista.append(aviso);
           }
           lista.scrollTop = 0; marcar(false);
         };
@@ -11553,18 +11604,51 @@ json.dumps(_resultado)
             if (filtrados.length) { indice = (indice + (evento.key === "ArrowDown" ? 1 : -1) + filtrados.length) % filtrados.length; marcar(true); }
           } else if (evento.key === "Enter" && !evento.isComposing) { evento.preventDefault(); ejecutar(indice); }
         };
-        const est = ide;
-        cargarTareasPuenteIde(est, dialogo, ({ tareas, huella }) => {
-          comandos.unshift(...tareas.map(tarea =>
+        if (est) cargarTareasPuenteIde(est, dialogo, ({ tareas, huella }) => {
+          const destino = global ? secciones[1][1] : comandos;
+          destino.unshift(...tareas.map(tarea =>
             [t("Tarefa: {nome}", { nome: tarea.nombre }), tarea.origen, () => window.codestudioNativo && huella
               ? ejecutarTareaPuenteIde(est, tarea) : ejecutarPuenteIde(tarea.comando)]));
-          const seleccionado = filtrados[indice];
           campo.oninput();
-          indice = Math.max(0, filtrados.indexOf(seleccionado));
-          marcar(false);
         });
-        dialogo.addEventListener("keydown", evento => atenderAtajoIde(evento, dialogo), true);
-        dialogo.append(campo, lista); campo.oninput(); dialogo.showModal(); campo.focus();
+        if (!global) dialogo.addEventListener("keydown", evento => atenderAtajoIde(evento, dialogo), true);
+        dialogo.append(campo, lista);
+        if (global) dialogo.append(avisoCarga);
+        campo.oninput(); dialogo.showModal(); campo.focus();
+        if (global) void cargarBusquedaEscritorio(est, dialogo, secciones, campo, avisoCarga);
+      }
+
+      async function cargarBusquedaEscritorio(est, dialogo, secciones, campo, aviso) {
+        aviso.textContent = t("Carregando…");
+        const proyectos = async () => {
+          await accesoNativoIde;
+          if (!tokenPuenteIde() || !dialogo.open) return;
+          const { proyectos } = await solicitarPuenteIde("/proyectos");
+          if (!dialogo.open) return;
+          secciones[3][1].push(...comoLista(proyectos).map(proyecto =>
+            [proyecto.nombre, "", () => abrirEspacioPcIde(proyecto), proyecto.ruta]));
+          campo.oninput();
+        };
+        const notas = async () => {
+          if (!est || !herramientasProyectoPcIde(est)) return;
+          const entradas = est.archivos.filter(a => !a.faltaPc && !a.binario && a.ruta.startsWith("notas/") && ext(a.ruta) === "md");
+          for (const nota of entradas) {
+            if (!dialogo.open || ide !== est) return;
+            if (nota.pendientePc || nota.actualizarPc) {
+              try { await leerArchivoPcIde(est, nota); } catch (_) { /* Se conserva la ruta como título. */ }
+            }
+            const contenido = est.docs.get(nota.ruta)?.getValue() ?? nota.contenido ?? "";
+            const titulo = tituloNotaEscritorio(nota.ruta, contenido);
+            secciones[4][1].push([titulo, "", () => abrirArchivoIde(nota.ruta), nota.ruta]);
+          }
+          if (dialogo.open) campo.oninput();
+        };
+        const resultados = await Promise.allSettled([proyectos(), notas()]);
+        if (dialogo.open) aviso.textContent = resultados.some(r => r.status === "rejected") ? t("Não foi possível carregar todos os resultados.") : "";
+      }
+
+      function tituloNotaEscritorio(ruta, contenido) {
+        return contenido.match(/^\uFEFF?#[ \t]+([^\r\n]+)/)?.[1]?.trim() || ruta.split("/").at(-1);
       }
 
       const LENGUAJES_FRAGMENTOS_IDE = [["py", "Python"], ["html", "HTML"], ["js", "JavaScript"], ["sql", "SQL"]];
@@ -25181,6 +25265,7 @@ SOFTWARE.
         document.addEventListener("keydown", evento => {
           if ($("dialog[open]") || evento.repeat) return;
           const tecla = teclaIde(evento);
+          if (tecla === "Ctrl+K") { evento.preventDefault(); evento.stopPropagation(); abrirPaletaIde(true); }
           if (tecla === "Ctrl+B") { evento.preventDefault(); evento.stopPropagation(); alternarContextoEscritorio(); }
           if (tecla === "Ctrl+Shift+F11" || (tecla === "Escape" && $("#app").classList.contains("en-foco"))) {
             evento.preventDefault(); evento.stopPropagation(); alternarFocoEscritorio();
