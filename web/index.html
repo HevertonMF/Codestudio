@@ -2455,6 +2455,8 @@
     .escritorio-nativo #editor #ide .btn.primary { background:var(--relleno-primario); box-shadow:none; }
     .escritorio-nativo #editor #ideProyectosAbiertos [aria-current="true"] { border-color:var(--primary); }
     .escritorio-nativo .barra-estado { z-index:6; }
+    .escritorio-nativo #avisoSinRed { bottom:calc(28px + var(--espacio-2)) !important; }
+    .ide-mini > .icono-linea, .adm-quitar > .icono-linea { vertical-align:middle; }
     .escritorio-nativo #app.en-foco > main { padding:0; }
     .escritorio-nativo #app > aside {
       grid-area:1 / 2; display:block; min-width:0; overflow:auto; padding:var(--espacio-2);
@@ -5289,6 +5291,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
       */
       const ICONOS_LUCIDE = {
+        "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
+        "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
+        "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+        "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
+        "square-minus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" />",
+        "square-plus": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 12h8\" /><path d=\"M12 8v8\" />",
+        "trash": "<path d=\"M10 11v6\" /><path d=\"M14 11v6\" /><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /><path d=\"M3 6h18\" /><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />",
         "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
         "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
         "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
@@ -6943,7 +6952,7 @@ SOFTWARE.
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
             ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
-              <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">⊟</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">⊞</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6"/></svg></button></span></summary>
+              <details class="ide-lateral" open><summary>${t("Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">${iconoLucide("square-minus")}</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">${iconoLucide("square-plus")}</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}">${iconoLucide("trash")}</button></span></summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
                 <button class="btn small ghost" id="ideGit">${t("Git")}</button>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
@@ -6968,7 +6977,7 @@ SOFTWARE.
                   <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                   <div class="ide-vista" id="ideVista" hidden></div>
                   <div class="ide-editor ide-editor-derecho" id="ideEditor2" hidden>
-                    <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">⧉</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">${iconoLucide("x")}</button></div>
+                    <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">${iconoLucide("copy")}</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">${iconoLucide("plus")}</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">${iconoLucide("x")}</button></div>
                     <textarea id="ideTexto2"></textarea>
                   </div>
                   <section class="ide-markdown" id="ideMarkdown" aria-label="${t("Prévia Markdown")}" hidden>
@@ -7220,11 +7229,11 @@ SOFTWARE.
           if (k.endsWith("/")) {
             const carpeta = prefijo + k.slice(0, -1), c = escaparHtml(carpeta);
             return `<details ${filtrando || !ide.cerradas.has(carpeta) ? "open" : ""} style="--n:${nivel}" data-carpeta="${c}"><summary draggable="true" title="${c}"><span class="ide-carpeta-icono" aria-hidden="true"></span><span class="ide-carpeta-nombre">${ico("carpeta")}${resaltarIde(k.slice(0, -1))}</span>
-              <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-sub="${c}" title="${t("Nova pasta dentro desta")}" aria-label="${t("Nova pasta dentro desta")}">📁</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">✎</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">🗑</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
+              <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-sub="${c}" title="${t("Nova pasta dentro desta")}" aria-label="${t("Nova pasta dentro desta")}">${iconoLucide("folder-plus")}</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">${iconoLucide("pencil")}</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">${iconoLucide("trash")}</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
           }
           const r = nodo[k];
           return `<div class="ide-fila ${r === ide.activo ? "active" : ""}${r === ide.derecha ? " lado" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
-            <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">✎</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">🗑</button></span></div>`;
+            <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">${iconoLucide("pencil")}</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">${iconoLucide("trash")}</button></span></div>`;
         }).join("");
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
         }
@@ -8991,7 +9000,7 @@ SOFTWARE.
           const titulo = e.titulo || t("Sem título"), archivos = comoLista(e.archivos).filter(a => rutaValida(a.ruta));
           return `<details class="ide-biblio-ej" open><summary title="${escaparHtml(titulo)}">${ico("libro")}${escaparHtml(titulo)} <span class="ide-prob-num">${archivos.length}</span></summary>
             <div class="ide-biblio-acciones"><button class="ide-biblio-btn" data-biblio="${accion(() => abrirExternoIde(e, e.archivo_principal, 0))}">${ico("ojo")}${t("Ver arquivos")}</button><button class="ide-biblio-btn" data-biblio="${accion(() => copiarEjercicioIde(e))}">${t("＋ Copiar tudo")}</button></div>
-            ${lineas.map(l => `<div class="ide-biblio-fila"><button class="ide-resultado" data-biblio="${accion(() => l.binario ? agregarDeBibliotecaIde(e, [l.ruta]) : abrirExternoIde(e, l.ruta, l.n))}" title="${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}"><span class="ide-resultado-ruta">${iconoArchivo(l.ruta)} ${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}</span>${l.texto ? `<span class="ide-resultado-texto">${resaltarFraseIde(l.texto, q)}</span>` : ""}</button><button class="ide-mini" data-biblio="${accion(() => agregarDeBibliotecaIde(e, [l.ruta]))}" title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button></div>`).join("")}
+            ${lineas.map(l => `<div class="ide-biblio-fila"><button class="ide-resultado" data-biblio="${accion(() => l.binario ? agregarDeBibliotecaIde(e, [l.ruta]) : abrirExternoIde(e, l.ruta, l.n))}" title="${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}"><span class="ide-resultado-ruta">${iconoArchivo(l.ruta)} ${escaparHtml(l.ruta)}${l.n ? ":" + l.n : ""}</span>${l.texto ? `<span class="ide-resultado-texto">${resaltarFraseIde(l.texto, q)}</span>` : ""}</button><button class="ide-mini" data-biblio="${accion(() => agregarDeBibliotecaIde(e, [l.ruta]))}" title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">${iconoLucide("plus")}</button></div>`).join("")}
           </details>`;
         }).join("");
         caja.querySelectorAll("[data-biblio]").forEach(b => b.onclick = ev => { ev.preventDefault(); acciones[+b.dataset.biblio](); });
@@ -11680,8 +11689,9 @@ SOFTWARE.
           const anterior = filtrados[indice];
           filtrados = []; lista.replaceChildren();
           for (const [rotulo, entradas] of secciones) {
-            const resultados = entradas.filter(([nombre, , , detalle]) =>
+            const coincidencias = entradas.filter(([nombre, , , detalle]) =>
               palabras.every(p => normalizarBusqueda(nombre + " " + (detalle || "")).includes(p)));
+            const resultados = global ? coincidencias.slice(0, 100) : coincidencias;
             if (!resultados.length) continue;
             const grupo = rotulo ? textoFaseIde("div", "", "escritorio-busqueda-grupo") : lista;
             if (rotulo) {
@@ -15530,8 +15540,9 @@ SOFTWARE.
           const nodo = carpetaPara(partes);
           if (nombre !== ".gitkeep") nodo.set(nombre, a.ruta);
         }
-        const accion = (simbolo, titulo, dato, ruta) => {
-          const boton = textoFaseIde("button", simbolo, "ide-mini");
+        const accion = (icono, titulo, dato, ruta) => {
+          const boton = textoFaseIde("button", "", "ide-mini");
+          boton.innerHTML = iconoLucide(icono);
           boton.type = "button"; boton.title = titulo; boton.setAttribute("aria-label", titulo);
           boton.dataset[dato] = ruta;
           return boton;
@@ -15547,10 +15558,10 @@ SOFTWARE.
               resumen.draggable = true; resumen.title = ruta;
               const acciones = textoFaseIde("span", "", "ide-acciones");
               acciones.append(
-                accion("+", t("Novo arquivo nesta pasta"), "carpNuevo", ruta),
-                accion("📁", t("Nova pasta dentro desta"), "carpSub", ruta),
-                accion("✎", t("Renomear pasta"), "carpRen", ruta),
-                accion("×", t("Apagar pasta"), "carpDel", ruta)
+                accion("plus", t("Novo arquivo nesta pasta"), "carpNuevo", ruta),
+                accion("folder-plus", t("Nova pasta dentro desta"), "carpSub", ruta),
+                accion("pencil", t("Renomear pasta"), "carpRen", ruta),
+                accion("trash", t("Apagar pasta"), "carpDel", ruta)
               );
               resumen.append(textoFaseIde("span", "", "ide-carpeta-icono"), textoFaseIde("span", nombre, "ide-carpeta-nombre"), acciones);
               detalles.append(resumen); dibujar(valor, detalles, nivel + 1, ruta + "/"); destino.append(detalles);
@@ -15560,7 +15571,7 @@ SOFTWARE.
               fila.classList.toggle("active", valor === ide.activo); fila.classList.toggle("lado", valor === ide.derecha);
               abrir.type = "button"; abrir.dataset.ideArch = valor; abrir.title = valor;
               const acciones = textoFaseIde("span", "", "ide-acciones");
-              acciones.append(accion("✎", t("Renomear arquivo"), "ideRen", valor), accion("×", t("Apagar arquivo"), "ideDel", valor));
+              acciones.append(accion("pencil", t("Renomear arquivo"), "ideRen", valor), accion("trash", t("Apagar arquivo"), "ideDel", valor));
               if (ide.sucios.has(valor)) abrir.append(document.createTextNode(" ●"));
               fila.append(abrir, acciones); destino.append(fila);
             }
@@ -25279,7 +25290,9 @@ self.addEventListener("fetch", evento => {
         $("#estadoProyectoEscritorio").textContent = est?.ej.titulo || "";
         $("#estadoRamaEscritorio").textContent = est?.ramaEscritorio || "";
         $("#estadoProblemasEscritorio").textContent = est ? t("{erros} erros · {avisos} avisos", { erros: errores, avisos }) : "";
-        $("#estadoLenguajeEscritorio").textContent = ruta ? ext(ruta).toUpperCase() : "";
+        const extension = ruta ? ext(ruta) : "";
+        $("#estadoLenguajeEscritorio").textContent = extension
+          ? NOMBRES_LSP_IDE[lenguajeLspIde(ruta)] || NOMBRE_LENGUAJE[extension] || extension.toUpperCase() : "";
         $("#estadoPonteEscritorio").textContent = estadoPuenteEscritorio === null ? t("Verificando a ponte…")
           : t(estadoPuenteEscritorio ? "Ponte conectada" : "Ponte desconectada") + " / " +
             t(estadoPuenteEscritorio?.ias?.claude && !modoProva ? "IA disponível" : "IA indisponível");
