@@ -238,17 +238,19 @@ async function iniciarServidorPython(raiz, c) {
   // Si el adaptador no llega a escuchar (sale antes o no abre el puerto a tiempo), se prueba otra vez con otros puertos (hasta 3 veces)
   for (let intento = 1; intento <= 3; intento++) {
     const puerto = await puertoLibre();
-    if (!(await arrancarAdaptadorPython(puerto, raiz, intento === 3 ? 10_000 : 8_000))) continue;
+    if (!(await arrancarAdaptadorPython(puerto, intento === 3 ? 10_000 : 8_000))) continue;
     // el puerto de Flask se elige con el adaptador ya escuchando (no pueden coincidir) y se comprueba que siga libre
     let puertoApp = null;
     if (flask) for (let i = 0; i < 3 && !puertoApp; i++) { const p = await puertoLibre(); if (p !== puerto && await puertoSigueLibre(p)) puertoApp = p; }
     if (flask && !puertoApp) { cerrarServidorPython(puerto); continue; }
     // el programa corre con el python del .venv del proyecto si existe (sus paquetes); el adaptador sigue con el python3 que tiene debugpy
+    // PYTHONSAFEPATH: null lo quita del entorno del programa (debugpy borra las variables en null): el adaptador lo lleva (R7-1),
+    // pero el programa depurado debe tener su carpeta en sys.path como al correrlo sin depurar (import de sus propios módulos)
     const python = pythonDelProyecto(raiz) || "python3";
     const configuracion = flask
       ? { type: "python", request: "launch", module: "flask", args: ["--app", relativo, "run", "--no-debugger", "--no-reload", "--port", String(puertoApp), ...args],
-          cwd: raiz, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } }
-      : { type: "python", request: "launch", program: archivo, args, cwd: raiz, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1" } };
+          cwd: raiz, jinja: true, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1", PYTHONSAFEPATH: null } }
+      : { type: "python", request: "launch", program: archivo, args, cwd: raiz, justMyCode: true, console: "internalConsole", python: [python], env: { PYTHONUNBUFFERED: "1", PYTHONSAFEPATH: null } };
     const servidor = servidoresPython.get(String(puerto)); if (servidor && puertoApp) servidor.puertoApp = puertoApp;
     return { puerto, puertoApp, archivo: relativo, configuracion, pythonVenv: python !== "python3" };
   }
@@ -258,9 +260,16 @@ async function iniciarServidorPython(raiz, c) {
 export const puertosDepuracion = () => [...servidoresPython.values()].map(x => x.puertoApp).filter(Boolean);
 // lanza «python3 -m debugpy.adapter» en ese puerto y espera a que escuche; false si sale antes o no escucha en «espera» ms.
 // Sin conectarse: debugpy acepta un solo cliente y se cierra si ese se va, así que se mira la lista de puertos en escucha (ss)
-async function arrancarAdaptadorPython(puerto, carpeta, espera) {
+// R7-1: «python3 -m debugpy.adapter» pone el cwd primero en sys.path; con el cwd en el proyecto, una carpeta debugpy/ del
+// proyecto haría sombra al debugpy real y se ejecutaría al arrancar. Por eso el adaptador corre con PYTHONSAFEPATH=1
+// (Python 3.11+) y, además, con cwd en la carpeta vacía propia (cwdNeutro), que también protege en Python 3.10 o anterior.
+// El programa depurado sigue con cwd = raíz del proyecto (lo dice la configuración del launch, no el cwd del adaptador).
+function entornoAdaptadorPython() {
+  return { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: DEBUGPY, PYTHONSAFEPATH: "1" };
+}
+async function arrancarAdaptadorPython(puerto, espera) {
   const hijo = spawn(COMANDO_DEBUGPY[0], [...COMANDO_DEBUGPY.slice(1), "--host", "127.0.0.1", "--port", String(puerto)],
-    { cwd: carpeta, env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: DEBUGPY }, stdio: ["ignore", "pipe", "pipe"] });
+    { cwd: cwdNeutro(), env: entornoAdaptadorPython(), stdio: ["ignore", "pipe", "pipe"] });
   hijo.on("error", () => {});
   const ahora = Date.now();
   servidoresPython.set(String(puerto), { hijo, inicio: ahora, ultimoUso: ahora });

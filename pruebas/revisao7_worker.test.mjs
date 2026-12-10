@@ -4,6 +4,7 @@
 // y las llamadas a fetch se sustituyen por un doble local.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ import { D1Falso, entornoFalso, pedir } from "./d1_falso.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fuente = fs.readFileSync(path.join(raiz, "worker.js"), "utf8");
+const wrangler = fs.readFileSync(path.join(raiz, "wrangler.toml"), "utf8");
 
 // Cuerpo de una función del Worker: desde su declaración hasta el marcador que sigue.
 function cuerpo(texto, inicio, fin) {
@@ -49,27 +51,63 @@ function dobleGroq(t, contenido = "resposta real do modelo") {
   return llamadas;
 }
 
-test("R7-14: preparar no devuelve el prompt del sistema sin sesión ni secreto del programa", { todo: "bug: X-Codestudio-Ia: preparar devuelve los mensajes (prompt del sistema) a cualquiera, sin sesión" }, async (t) => {
+// Corrección elegida: las cabeceras del programa solo valen con sesión válida; sin sesión se ignoran y el pedido va a Groq
+// (aquí un doble local, para que la prueba no salga a la red).
+test("R7-14: preparar no devuelve el prompt del sistema sin sesión ni secreto del programa", async (t) => {
   nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
+  dobleGroq(t);
+  for (const ruta of ["/api/entrevistador", "/api/code-publico"]) {
+    const r = await pedir(worker, "POST", ruta, {
+      cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
+      cabeceras: { "X-Codestudio-Ia": "preparar" },
+    });
+    assert.ok(!r.cuerpo?.preparado?.mensajes, `${ruta}: el prompt del sistema no debe salir sin probar que el pedido viene del programa`);
+    assert.ok(!JSON.stringify(r.cuerpo).includes("entrevistador técnico simulado"), `${ruta}: nada del prompt en la respuesta`);
+  }
+});
+
+test("R7-14: con sesión válida, preparar sigue devolviendo los mensajes (programa de Linux) sin llamar a Groq", async (t) => {
+  nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
+  const llamadas = dobleGroq(t);
+  const sesion = await registrar();
   const r = await pedir(worker, "POST", "/api/entrevistador", {
+    cookie: sesion.cookie,
     cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
     cabeceras: { "X-Codestudio-Ia": "preparar" },
   });
-  assert.ok(!r.cuerpo?.preparado?.mensajes, "el prompt del sistema no debe salir sin probar que el pedido viene del programa");
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.ok(Array.isArray(r.cuerpo?.preparado?.mensajes) && r.cuerpo.preparado.mensajes.length > 0);
+  assert.equal(llamadas.length, 0);
 });
 
-test("R7-15: Respuesta-Local no inventa la respuesta del modelo", { todo: "bug: X-Codestudio-Respuesta-Local deja al cliente inventar la respuesta del modelo" }, async (t) => {
+test("R7-15: Respuesta-Local no inventa la respuesta del modelo", async (t) => {
   nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
-  dobleGroq(t);
+  const llamadas = dobleGroq(t);
   const inventada = Buffer.from("resposta inventada pelo cliente", "utf8").toString("base64");
   const r = await pedir(worker, "POST", "/api/entrevistador", {
     cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
     cabeceras: { "X-Codestudio-Respuesta-Local": inventada },
   });
   assert.notEqual(r.cuerpo?.respuesta, "resposta inventada pelo cliente", "la cabecera local no debe fijar la respuesta del modelo");
+  assert.equal(r.cuerpo?.respuesta, "resposta real do modelo", "sin sesión la cabecera se ignora y responde Groq");
+  assert.equal(llamadas.length, 1);
 });
 
-test("R7-16: la cabecera X-Codestudio-Programa no sustituye a la contraseña de admin", { todo: "bug: esAdmin acepta la sesión de la cuenta del dueño + la cabecera forjable, sin la contraseña de admin" }, async (t) => {
+test("R7-15: con sesión válida, Respuesta-Local sigue valiendo (IA del PC en el programa) y no llama a Groq", async (t) => {
+  nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
+  const llamadas = dobleGroq(t);
+  const sesion = await registrar();
+  const local = Buffer.from("resposta do Claude do PC", "utf8").toString("base64");
+  const r = await pedir(worker, "POST", "/api/entrevistador", {
+    cookie: sesion.cookie,
+    cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
+    cabeceras: { "X-Codestudio-Respuesta-Local": local },
+  });
+  assert.equal(r.cuerpo?.respuesta, "resposta do Claude do PC");
+  assert.equal(llamadas.length, 0);
+});
+
+test("R7-16: la cabecera X-Codestudio-Programa no sustituye a la contraseña de admin", async (t) => {
   nuevoEntorno(t, { ADMIN_EMAIL: "dueno@teste.com" });
   const sesion = await registrar("dueno@teste.com");
   const r = await pedir(worker, "POST", "/api/admin/linkedin", {
@@ -81,14 +119,99 @@ test("R7-16: la cabecera X-Codestudio-Programa no sustituye a la contraseña de 
   assert.equal(r.cuerpo?.error, "admin");
 });
 
-test("R7-17: el entrevistador exige sesión antes de gastar la clave de Groq", { todo: "bug: /api/entrevistador es público (sin sesión) y llega a llamar a Groq" }, async (t) => {
-  nuevoEntorno(t, { GROQ_API_KEY: "falsa" });
-  const llamadas = dobleGroq(t);
-  const r = await pedir(worker, "POST", "/api/entrevistador", {
-    cuerpo: { mensajes: [{ role: "user", content: "Olá" }] },
+// ADMIN_CLAVE de prueba con la misma forma que genera scripts/clave_admin.py (solo para esta prueba)
+function claveAdminDePrueba(contrasena) {
+  const sal = crypto.randomBytes(16);
+  const hash = crypto.pbkdf2Sync(contrasena, sal, 10000, 32, "sha256");
+  return `pbkdf2$10000$${sal.toString("base64")}$${hash.toString("base64")}`;
+}
+
+test("R7-16: con la contraseña de admin, la cookie (30 días, HttpOnly/Secure/SameSite=Strict) abre las rutas de admin", async (t) => {
+  nuevoEntorno(t, { ADMIN_EMAIL: "dueno@teste.com", ADMIN_USUARIO: "heverton", ADMIN_CLAVE: claveAdminDePrueba("contrasena-de-prueba") });
+  const sesion = await registrar("dueno@teste.com");
+  const mala = await pedir(worker, "POST", "/api/admin/entrar", { cookie: sesion.cookie, cuerpo: { usuario: "heverton", contrasena: "otra" } });
+  assert.equal(mala.status, 401);
+  const entrar = await pedir(worker, "POST", "/api/admin/entrar", { cookie: sesion.cookie, cuerpo: { usuario: "heverton", contrasena: "contrasena-de-prueba" } });
+  assert.equal(entrar.status, 200, JSON.stringify(entrar.cuerpo));
+  const c = entrar.setCookie;
+  assert.match(c, /^admin=\d+\.[A-Za-z0-9_-]+;/);
+  assert.match(c, /Max-Age=2592000/);
+  for (const atributo of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) assert.ok(c.includes(atributo), `falta ${atributo}`);
+  const cookieAdmin = c.split(";")[0];
+  const r = await pedir(worker, "POST", "/api/admin/linkedin", {
+    cookie: `${sesion.cookie}; ${cookieAdmin}`,
+    cuerpo: { archivos: [{ ruta: "app.py", contenido: "print(1)" }], titulo: "Mi app", resumen: "Una app" },
   });
-  assert.equal(r.status, 401, JSON.stringify(r.cuerpo));
-  assert.equal(llamadas.length, 0, "sin sesión no debe llamarse a Groq");
+  // pasa el control de admin y solo falla por la clave de Groq (no configurada en la prueba)
+  assert.equal(r.status, 503, JSON.stringify(r.cuerpo));
+  assert.equal(r.cuerpo?.error, "sin_clave");
+});
+
+// Corrección elegida (con el usuario): el entrevistador y el code-publico siguen públicos, pero con un tope diario de
+// llamadas a Groq para todo el sitio (GROQ_TETO_DIARIO, contador en D1) y límites por IP más estrictos.
+// CAPTCHA y verificación de correo en el registro quedan como seguimiento.
+
+// D1 falso con la tabla uso_groq (upsert con RETURNING, como en worker.js)
+class D1ConUso extends D1Falso {
+  constructor() { super(); this.uso_groq = new Map(); }
+  prepare(sql) {
+    const s = String(sql).replace(/\s+/g, " ").trim().toLowerCase();
+    if (s.startsWith("insert into uso_groq")) {
+      assert.ok(s.includes("on conflict(dia) do update set llamadas = llamadas + 1 returning llamadas"), s);
+      return { bind: (dia) => ({ first: async () => { const n = (this.uso_groq.get(dia) ?? 0) + 1; this.uso_groq.set(dia, n); return { llamadas: n }; } }) };
+    }
+    return super.prepare(sql);
+  }
+}
+const mensaje = { mensajes: [{ role: "user", content: "Olá" }] };
+
+test("R7-17: tope diario global de Groq: al pasarlo, 429 teto_diario sin llamar a Groq (entrevistador y code-publico)", async (t) => {
+  const db = new D1ConUso();
+  pedir.entorno = { ...entornoFalso(db), GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "3" };
+  t.after(() => { pedir.entorno = entornoFalso(); });
+  const llamadas = dobleGroq(t);
+  for (let i = 0; i < 2; i++) assert.equal((await pedir(worker, "POST", "/api/entrevistador", { cuerpo: mensaje })).status, 200);
+  assert.equal((await pedir(worker, "POST", "/api/code-publico", { cuerpo: mensaje })).status, 200);
+  for (const ruta of ["/api/entrevistador", "/api/code-publico"]) {
+    const r = await pedir(worker, "POST", ruta, { cuerpo: mensaje });
+    assert.equal(r.status, 429, JSON.stringify(r.cuerpo));
+    assert.deepEqual(r.cuerpo, { error: "teto_diario" });
+  }
+  assert.equal(llamadas.length, 3, "solo las llamadas dentro del tope llegan a Groq");
+  assert.equal(db.uso_groq.get(new Date().toISOString().slice(0, 10)), 5, "contador por día UTC");
+});
+
+test("R7-17: el tope cuenta también las rutas con sesión, y la respuesta local del programa no gasta tope", async (t) => {
+  const db = new D1ConUso();
+  pedir.entorno = { ...entornoFalso(db), GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "1" };
+  t.after(() => { pedir.entorno = entornoFalso(); });
+  const llamadas = dobleGroq(t);
+  const sesion = await registrar();
+  const local = Buffer.from("resposta local", "utf8").toString("base64");
+  const r1 = await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje, cabeceras: { "X-Codestudio-Respuesta-Local": local } });
+  assert.equal(r1.cuerpo?.respuesta, "resposta local");
+  assert.equal(db.uso_groq.size, 0, "la respuesta local no toca el contador");
+  assert.equal((await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje })).status, 200);
+  const r3 = await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje });
+  assert.deepEqual([r3.status, r3.cuerpo], [429, { error: "teto_diario" }]);
+  assert.equal(llamadas.length, 1);
+});
+
+test("R7-17: si el contador falla (tabla sin crear), corta con 503 y no llama a Groq", async (t) => {
+  nuevoEntorno(t, { GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "2000" });   // D1Falso lanza en SQL desconocido, como una tabla que no existe
+  const llamadas = dobleGroq(t);
+  const r = await pedir(worker, "POST", "/api/entrevistador", { cuerpo: mensaje });
+  assert.deepEqual([r.status, r.cuerpo], [503, { error: "contador" }]);
+  assert.equal(llamadas.length, 0);
+});
+
+test("R7-17: wrangler.toml configura el tope y límites por IP más estrictos en las rutas públicas", () => {
+  assert.match(wrangler, /^GROQ_TETO_DIARIO\s*=\s*"\d+"/m);
+  const limite = (nombre) => Number(new RegExp(`name = "${nombre}"[\\s\\S]*?limit = (\\d+)`).exec(wrangler)?.[1]);
+  assert.ok(limite("LIMITE") <= 8, "entrevistador: como máximo 8 por minuto por IP");
+  assert.ok(limite("LIMITE_PUBLICO") <= 3, "code-publico: como máximo 3 por minuto por IP");
+  assert.ok(cuerpo(fuente, "async function codePublico(", "\n}\n").includes('"LIMITE_PUBLICO"'), "codePublico usa LIMITE_PUBLICO");
+  assert.ok(fs.existsSync(path.join(raiz, "migrations", "0008_uso_groq.sql")), "migración de la tabla uso_groq");
 });
 
 test("R7-18: GET /api/medios/:id no sirve el archivo sin sesión", { todo: "bug: servirMedio devuelve el archivo a cualquiera que conozca el id, sin sesión ni dueño" }, async (t) => {

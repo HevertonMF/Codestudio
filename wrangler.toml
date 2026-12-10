@@ -14,13 +14,16 @@ MODELO = "openai/gpt-oss-120b"
 MODELO_RAPIDO = "openai/gpt-oss-20b"
 # Usuario de la pestaña de administración (la contraseña va cifrada en el secreto ADMIN_CLAVE)
 ADMIN_USUARIO = "heverton"
+# Tope de llamadas a Groq por día (UTC) para todo el sitio; al pasarlo, las rutas de IA responden 429 teto_diario.
+# El contador está en la tabla uso_groq (migrations/0008_uso_groq.sql). La cuota gratis de Groq es de ~1K pedidos/día por modelo.
+GROQ_TETO_DIARIO = "2000"
 
-# Como máximo 12 mensajes por minuto por IP en el entrevistador (protege la cuota de la clave)
+# Como máximo 8 mensajes por minuto por IP en el entrevistador (protege la cuota de la clave; es público, sin sesión)
 [[ratelimits]]
 name = "LIMITE"
 namespace_id = "1001"
   [ratelimits.simple]
-  limit = 12
+  limit = 8
   period = 60
 
 # Base de datos de las cuentas, el progreso y los ejercicios
@@ -68,4 +71,12 @@ name = "LIMITE_ASISTENTE"
 namespace_id = "1006"
   [ratelimits.simple]
   limit = 6
+  period = 60
+
+# Code de la pantalla de entrada (/api/code-publico, sin sesión): como máximo 3 mensajes por minuto por IP
+[[ratelimits]]
+name = "LIMITE_PUBLICO"
+namespace_id = "1007"
+  [ratelimits.simple]
+  limit = 3
   period = 60
