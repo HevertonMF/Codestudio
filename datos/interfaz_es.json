@@ -2179,5 +2179,8 @@
  "Nenhuma notificação.": "No hay notificaciones.",
  "Marcar como lida": "Marcar como leída",
  "A compilação dos testes falhou.": "Falló la compilación de las pruebas.",
- "Testes concluídos. Falhas: {n}.": "Pruebas finalizadas. Fallos: {n}."
+ "Testes concluídos. Falhas: {n}.": "Pruebas finalizadas. Fallos: {n}.",
+ "Notificações não lidas": "Notificaciones sin leer",
+ "Versão do programa: {versao}": "Versión del programa: {versao}",
+ "Verificando a ponte…": "Comprobando el puente…"
 }

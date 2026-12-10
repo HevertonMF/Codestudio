@@ -2443,7 +2443,19 @@
       display:grid; height:100dvh; min-height:0;
       grid-template: minmax(0,1fr) auto / 48px 184px minmax(0,1fr);
     }
-    .escritorio-nativo #app > main { grid-area:1 / 3; min-width:0; overflow:auto; }
+    .escritorio-nativo #app > main { grid-area:1 / 3; align-self:stretch; min-width:0; min-height:0; overflow:auto; }
+    .escritorio-nativo #app:has(#editor.active #ide) > main { padding:0; }
+    .escritorio-nativo #app > main > .barra-seccion {
+      margin:0; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:var(--espacio-1) var(--espacio-3);
+      background:var(--panel);
+    }
+    .escritorio-nativo #app > main > .barra-seccion .theme-btn { --alto-control:30px; }
+    .escritorio-nativo #app #editor:has(#ide) { padding:0; }
+    .escritorio-nativo #editor #ide { border-radius:0; border-inline:0; border-top:0; box-shadow:none; }
+    .escritorio-nativo #editor #ide .btn.primary { background:var(--relleno-primario); box-shadow:none; }
+    .escritorio-nativo #editor #ideProyectosAbiertos [aria-current="true"] { border-color:var(--primary); }
+    .escritorio-nativo .barra-estado { z-index:6; }
+    .escritorio-nativo #app.en-foco > main { padding:0; }
     .escritorio-nativo #app > aside {
       grid-area:1 / 2; display:block; min-width:0; overflow:auto; padding:var(--espacio-2);
       border-right:1px solid var(--line); background:var(--panel); box-shadow:none;
@@ -2521,6 +2533,18 @@
       border-radius:var(--radio-control); font-size:var(--texto-base); white-space:pre-wrap;
       overflow-wrap:anywhere; pointer-events:none;
     }
+    .esqueleto-escritorio {
+      display:grid; gap:var(--espacio-2); padding:var(--espacio-3);
+      min-width:0; border:1px solid var(--line); border-radius:var(--radio-control);
+    }
+    .esqueleto-escritorio span { width:80%; height:12px; border-radius:var(--radio-control); background:var(--surface-2); }
+    .esqueleto-escritorio span:nth-child(2) { width:60%; }
+    .esqueleto-escritorio span:nth-child(3) { width:70%; }
+    .globo-atajo-escritorio {
+      position:fixed; z-index:220; max-width:calc(100vw - var(--espacio-4)); pointer-events:none;
+      padding:var(--espacio-1) var(--espacio-2); color:var(--text); background:var(--surface);
+      border:1px solid var(--control-line); border-radius:var(--radio-control); font-size:var(--texto-pequeno);
+    }
     /* Sistema de diseño: superficies, texto, estados y medidas. */
     :root {
       color-scheme: dark;
@@ -2542,7 +2566,7 @@
       --primary: #a78bfa;
       --primary-2: #c4b5fd;
       --green: var(--exito);
-      --red: #fa7777;
+      --red: var(--error);
       --yellow: var(--aviso);
       --blue: var(--acento-2);
       --acento-suave: rgba(139, 92, 246, .14);
@@ -5223,7 +5247,69 @@ json.dumps(_resultado)
         azar: '<path d="M16 3h5v5M4 20 21 3m0 13v5h-5m-1-6 6 6M4 4l5 5"/>',
         reloj: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
       };
-      const ico = (nombre, clase = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea ${clase}">${TRAZOS[nombre] || TRAZOS.archivo}</svg>`;
+      /*
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for icons derived from Feather)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+      */
+      const ICONOS_LUCIDE = {
+        "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
+        "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
+        "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
+        "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
+        "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />",
+        "megaphone": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /><path d=\"M8 6v8\" />",
+        "notebook-pen": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" /><path d=\"M2 6h4\" /><path d=\"M2 10h4\" /><path d=\"M2 14h4\" /><path d=\"M2 18h4\" /><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />",
+        "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" />",
+        "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />",
+        "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
+        "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />",
+        "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+        "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\" /><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\" />",
+        "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"
+      };
+      function iconoLucide(nombre) {
+        return '<svg class="icono-linea" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+          ICONOS_LUCIDE[nombre] + '</svg>';
+      }
+
+      const ico = (nombre, clase = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea ${clase}">${ICONOS_LUCIDE[{ ejecutar: "play", buscar: "search", pantalla: "maximize-2" }[nombre]] || TRAZOS[nombre] || TRAZOS.archivo}</svg>`;
       // Luz que sigue el cursor: marca las tarjetas y actualiza la posición al mover el ratón (un solo oyente para toda la página)
       const SELECTOR_LUZ = ".card, .problem-card, .mode, .inicio-editor, .mapa-red, .metro-fila, .metro-parada";
       document.addEventListener("pointermove", ev => {
@@ -5471,6 +5557,8 @@ json.dumps(_resultado)
 
       async function pintarOficinaInicio() {
         const inicio = $("#inicio"), contenido = inicio.firstElementChild;
+        const carga = esqueletoEscritorio();
+        contenido?.before(carga);
         try {
           await accesoNativoIde;
           if (!tokenPuenteIde() || !contenido?.isConnected || !inicio.classList.contains("active")) return;
@@ -5576,8 +5664,9 @@ json.dumps(_resultado)
           encajarInicio();
         } catch (_) {
           // El Inicio de estudio sigue disponible si la puente está apagada.
-        }
+        } finally { carga.remove(); }
       }
+
       function pintarAyerOficinaIde(seccion, ayer, proyectos, abrir) {
         const bloque = textoFaseIde("section", "", "inicio-oficina-ayer");
         bloque.append(textoFaseIde("h3", t("Ficou a meio ontem")));
@@ -6522,7 +6611,7 @@ json.dumps(_resultado)
           if (!caja.childElementCount) caja.append(textoFaseIde("p", t("Nenhuma pasta aberta ainda."), "muted"));
           return;
         }
-        caja.innerHTML = lista.map((x, i) => `<div class="espacio-fila"><button class="espacio-abrir" data-espacio="${i}">${ico("carpeta")} <strong>${escaparHtml(x.nombre)}</strong> <span class="muted">${new Date(x.abierto).toLocaleString()}</span></button><button class="ide-mini" data-espacio-quitar="${i}" title="${t("Tirar da lista")}" aria-label="${t("Tirar da lista")}">×</button></div>`).join("");
+        caja.innerHTML = lista.map((x, i) => `<div class="espacio-fila"><button class="espacio-abrir" data-espacio="${i}">${ico("carpeta")} <strong>${escaparHtml(x.nombre)}</strong> <span class="muted">${new Date(x.abierto).toLocaleString()}</span></button><button class="ide-mini" data-espacio-quitar="${i}" title="${t("Tirar da lista")}" aria-label="${t("Tirar da lista")}">${iconoLucide("x")}</button></div>`).join("");
         caja.querySelectorAll("[data-espacio]").forEach(b => b.onclick = () => abrirEspacioLocal(lista[+b.dataset.espacio].dir));
         reabrir();
         caja.querySelectorAll("[data-espacio-quitar]").forEach(b => b.onclick = async () => { await olvidarEspacio(lista[+b.dataset.espacioQuitar].clave); pintarEspaciosRecientes(); });
@@ -6825,7 +6914,7 @@ json.dumps(_resultado)
               <button class="btn small ghost" id="idePaleta" title="Ctrl+Shift+P / F1">${t("Paleta de comandos")}</button>
               <button class="btn small ghost" id="ideAbrirMysql"${puenteDisponibleIde() ? "" : " hidden"}>${t("Banco de dados")}</button>
               <button class="btn small ghost" id="idePuente"${puenteDisponibleIde() ? "" : " hidden"} title="${t("Conectar ao PC")}">${ico("computadora")} PC</button>
-              <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${t("■ Parar")}</button>
+              <button class="btn small" id="ideDetener" title="Shift+F5" hidden>${iconoLucide("square")}${t("Parar")}</button>
               <button class="btn small" id="ideGuardar" title="Ctrl+S">${ico("guardar")}${t("Salvar")}</button>
               <button class="btn small ghost" id="ideNuevo">${t("+ Arquivo")}</button>
               <button class="btn small ghost" id="ideNuevaCarpeta">${t("+ Pasta")}</button>
@@ -6879,11 +6968,11 @@ json.dumps(_resultado)
                   <div class="ide-editor" id="ideEditor"><textarea id="ideTexto"></textarea></div>
                   <div class="ide-vista" id="ideVista" hidden></div>
                   <div class="ide-editor ide-editor-derecho" id="ideEditor2" hidden>
-                    <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">⧉</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">×</button></div>
+                    <div class="ide-derecho-barra"><span class="ide-externo-titulo" id="ideExternoTitulo" hidden></span><select id="ideArchivo2" aria-label="${t("Arquivo à direita")}"></select><button class="ide-mini" id="ideExternoCopiar" hidden title="${t("Copiar (a seleção ou o arquivo todo)")}" aria-label="${t("Copiar (a seleção ou o arquivo todo)")}">⧉</button><button class="ide-mini" id="ideExternoAgregar" hidden title="${t("Copiar este arquivo para o projeto")}" aria-label="${t("Copiar este arquivo para o projeto")}">＋</button><button class="ide-mini" id="ideCerrar2" title="${t("Fechar a divisão")} (Ctrl+\\)" aria-label="${t("Fechar a divisão")}">${iconoLucide("x")}</button></div>
                     <textarea id="ideTexto2"></textarea>
                   </div>
                   <section class="ide-markdown" id="ideMarkdown" aria-label="${t("Prévia Markdown")}" hidden>
-                    <div class="ide-derecho-barra"><strong>${t("Prévia Markdown")}</strong><button class="ide-mini" id="ideCerrarMarkdown" type="button" aria-label="${t("Fechar prévia")}">×</button></div>
+                    <div class="ide-derecho-barra"><strong>${t("Prévia Markdown")}</strong><button class="ide-mini" id="ideCerrarMarkdown" type="button" aria-label="${t("Fechar prévia")}">${iconoLucide("x")}</button></div>
                     <div id="ideDesplazarMarkdown">
                       <p class="muted" id="ideEstadoMarkdown" role="status"></p>
                       <iframe id="ideMarcoMarkdown" title="${t("Prévia Markdown")}" sandbox="" hidden></iframe>
@@ -6913,7 +7002,7 @@ json.dumps(_resultado)
                       <span class="ide-buscar-cuenta" id="ideBuscarCuenta" aria-live="polite"></span>
                       <button class="ide-mini" id="ideBuscarAnt" title="${t("Anterior")} (Shift+Enter)" aria-label="${t("Anterior")}">↑</button>
                       <button class="ide-mini" id="ideBuscarSig" title="${t("Próximo")} (Enter)" aria-label="${t("Próximo")}">↓</button>
-                      <button class="ide-mini" id="ideBuscarCerrar" title="${t("Fechar")} (Esc)" aria-label="${t("Fechar")}">×</button>
+                      <button class="ide-mini" id="ideBuscarCerrar" title="${t("Fechar")} (Esc)" aria-label="${t("Fechar")}">${iconoLucide("x")}</button>
                     </div>
                     <div class="ide-buscar-fila" id="ideReemplazarFila" hidden>
                       <input id="ideReemplazarTexto" spellcheck="false" autocomplete="off" placeholder="${t("Substituir")}" aria-label="${t("Substituir")}">
@@ -7165,7 +7254,7 @@ json.dumps(_resultado)
         if (ide.pc) pintarPestanasPcIde(el);
         else el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
             <button class="ide-pestana-nombre" data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(r.split("/").pop())}${ide.sucios.has(r) ? " ●" : ""}</button>
-            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">×</button></div>`).join("");
+            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
           if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
@@ -8263,7 +8352,7 @@ json.dumps(_resultado)
         ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
-          <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">×</button></div>
+          <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
           <button type="button" class="btn small ghost" id="ideConfigurar">${t("Configurações do editor")}</button>
           <dl>${ATAJOS_IDE.map(([k, d]) => `<dt><kbd>${escaparHtml(t(k))}</kbd></dt><dd>${t(d)}</dd>`).join("")}</dl>
           <p class="muted" style="font-size:12px;margin:8px 0 0">${t("Arraste arquivos ou pastas do seu computador para dentro do editor para adicioná-los ao projeto.")}</p>
@@ -9685,7 +9774,8 @@ json.dumps(_resultado)
         dialogo.setAttribute("role", "dialog"); dialogo.setAttribute("aria-label", titulo);
         const cabecera = document.createElement("div"), encabezado = document.createElement("h3");
         cabecera.className = "ide-fase-cabecera"; encabezado.textContent = titulo;
-        const cerrar = botonFaseIde("×", () => dialogo.close());
+        const cerrar = botonFaseIde("", () => dialogo.close());
+        cerrar.innerHTML = iconoLucide("x");
         cerrar.setAttribute("aria-label", t("Fechar"));
         cabecera.append(encabezado, cerrar); dialogo.append(cabecera);
         dialogo.onkeydown = evento => evento.stopPropagation();
@@ -9808,7 +9898,7 @@ json.dumps(_resultado)
           ["panel", t("Execução"), ["Ctrl+Shift+J"], evento => evento ? cambiarVistaIde("panel") : ponerModoIde("panel")],
           ["division", t("Dividir o editor"), ["Ctrl+\\"], () => alternarDivisionIde()],
           ["problemas", t("Problemas"), ["Ctrl+Shift+M"], () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
-          ["detener", t("■ Parar"), ["Shift+F5"], () => { if (sesionDepuracionIde?.est === ide) detenerDepuracionIde(sesionDepuracionIde); else detenerEjecucionIde(); }],
+          ["detener", t("Parar"), ["Shift+F5"], () => { if (sesionDepuracionIde?.est === ide) detenerDepuracionIde(sesionDepuracionIde); else detenerEjecucionIde(); }],
           ["buscar", t("Buscar no projeto"), ["Ctrl+Shift+F"], abrirReemplazoProyectoIde],
           ["terminalAlternar", window.codestudioNativo ? t("Alternar Terminal do PC") : t("Alternar Saída"), ["Ctrl+`"], alternarTerminalBarraIde],
           ["definicion", t("Ir para definição"), ["F12"], () => buscarSimboloIde("definicion", editorActivoLspIde())],
@@ -9961,6 +10051,7 @@ json.dumps(_resultado)
           cambios[comando[0]] = tecla;
           guardarAjusteIde(CLAVE_ATAJOS_IDE, cambios);
           estado.textContent = ""; dibujarAtajos();
+          actualizarRotulosEscritorio();
           lista.querySelector(`[data-atajo-ide="${comando[0]}"]`).focus();
         }, true);
         atajos.append(lista, estado, botonFaseIde(t("Restaurar padrão"), () => {
@@ -10023,6 +10114,7 @@ json.dumps(_resultado)
             anchoLateral: est.anchoLateral, altoPanel: est.altoPanel, altoEditor: est.altoEditor,
             fraccionEditor: est.fraccionEditor, anchoChat: est.anchoChat, modoChat: est.modoChat,
             chatAbierto: !!est.chatAbierto, lateralCerrado: !!est.lateralCerrado, contextoPlegado: !!est.contextoPlegado,
+            marcoEscritorio: true,
             pantallaCompleta: !!(est.soloApp ? est.antesTelaApp?.pantallaCompleta : est.pantallaCompleta)
           } } : {}),
           posiciones: posicion, posicionesDerecha: [...est.posicionesDerecha].filter(([ruta]) => ruta === est.derecha)
@@ -10040,7 +10132,8 @@ json.dumps(_resultado)
         est.chatAbierto = layout?.chatAbierto === true;
         est.lateralCerrado = layout?.lateralCerrado === true;
         est.contextoPlegado = layout?.contextoPlegado === true;
-        est.pantallaCompleta = typeof layout?.pantallaCompleta === "boolean" ? layout.pantallaCompleta : true;
+        // El diseño anterior iniciaba en pantalla completa y cubría la barra de actividad.
+        est.pantallaCompleta = layout?.marcoEscritorio === true && layout.pantallaCompleta === true;
       }
 
       function restablecerLayoutProyectoIde() {
@@ -12045,7 +12138,7 @@ json.dumps(_resultado)
         return [...contexto.getImageData(0, 0, 1, 1).data].slice(0, 3);
       }
 
-      const COLORES_DISENO_IDE = ["bg", "surface", "surface-2", "text", "muted", "line", "control-line",
+      const COLORES_DISENO_IDE = ["bg", "panel", "surface", "surface-2", "text", "muted", "line", "control-line",
         "primary", "relleno-primario", "green", "red", "yellow", "blue"];
       const GRUPOS_DISENO_IDE = [
         ["Espaçamento", ["espacio-1", "espacio-2", "espacio-3", "espacio-4", "espacio-5", "espacio-6"]],
@@ -12114,7 +12207,7 @@ json.dumps(_resultado)
             cuerpo.append(textoFaseIde("h4", t(grupo)), nodoDisenoIde("div", "ide-diseno-muestras", ...muestras));
           }
           cuerpo.append(panel);
-          const pares = [["text", "bg"], ["text", "surface"], ["muted", "surface"], ["muted", "surface-2"],
+          const pares = [["text", "bg"], ["text", "panel"], ["text", "surface"], ["muted", "panel"], ["muted", "surface"], ["muted", "surface-2"],
             ["primary", "surface"], [".btn.primary", "relleno-primario"], ...["green", "red", "yellow", "blue", "control-line"].map(nombre => [nombre, "surface"])];
           const filas = tabla.createTBody();
           for (const [frente, fondo] of pares) {
@@ -14851,7 +14944,7 @@ json.dumps(_resultado)
       }
 
       async function seleccionarBaseMysqlIde(panel) {
-        const conexion = conexionMysqlIde, { base, estado } = panel.mysql;
+        const conexion = conexionMysqlIde, { base, estado, arbol } = panel.mysql;
         if (!conexion || consultaActivaMysqlIde) return;
         const nombre = base.value;
         conexion.base = nombre; conexion.tablas = {}; conexion.foraneas = new Map();
@@ -14863,6 +14956,8 @@ json.dumps(_resultado)
         estado.classList.remove("con-errores");
         estado.textContent = nombre ? t("Carregando esquema…") : t("Conexão MySQL aberta.");
         if (!nombre) return;
+        const carga = window.codestudioNativo ? esqueletoEscritorio() : null;
+        if (carga) arbol.replaceChildren(carga);
         try {
           const datos = datosMysqlIde(conexion);
           const { tablas, local } = await solicitarPuenteIde("/mysql/esquema", { datos, espera: 35000 });
@@ -14883,7 +14978,7 @@ json.dumps(_resultado)
           actualizarMysqlIde(panel);
         } catch (error) {
           if (conexion === conexionMysqlIde && conexion.turno === turno && consultaActivaMysqlIde !== panel) mostrarErrorMysqlIde(estado, error);
-        }
+        } finally { carga?.remove(); }
       }
 
       function datosMysqlIde({ host, puerto, usuario, clave, base }) {
@@ -16657,11 +16752,14 @@ self.addEventListener("fetch", evento => {
         dialogo.append(acciones, estado, resultado, historial);
         dialogo.addEventListener("cancel", evento => { if (publicacionIdeEnCurso) evento.preventDefault(); });
         dialogo.showModal();
+        const carga = esqueletoEscritorio();
+        historial.before(carga);
 
         let info;
         try {
           info = await solicitarPuenteIde("/publicar/info", { datos: { proyecto, nombreProyecto }, espera: 30000 });
-        } catch (error) { estado.textContent = mensajePublicacionIde(error); return; }
+        } catch (error) { estado.textContent = mensajePublicacionIde(error); avisarEscritorio(estado.textContent); return; }
+        finally { carga.remove(); }
         if (!dialogo.open) return;
         const wranglerDisponible = info.wrangler !== false;
         const avisoWrangler = wranglerDisponible ? "" : t("O Wrangler não está disponível no PC.");
@@ -18527,6 +18625,8 @@ self.addEventListener("fetch", evento => {
           if (ocupado || !dialogo.open) return;
           ocupado = true; solicitudDiff++; detalle.replaceChildren(); controles();
           aviso.textContent = t("Trabalhando…");
+          const carga = window.codestudioNativo && !listo ? esqueletoEscritorio() : null;
+          if (carga) archivos.append(carga);
           let avisoAccion = "";
           try {
             if (accion) {
@@ -18558,6 +18658,7 @@ self.addEventListener("fetch", evento => {
             avisoAccion ||= mensajePuenteIde(error);
             rama.value = actual;
           } finally {
+            carga?.remove();
             aviso.textContent = avisoAccion; ocupado = false; controles();
           }
         }
@@ -19723,6 +19824,8 @@ self.addEventListener("fetch", evento => {
           const actual = ++turnoEsquema;
           ++turno;
           estado.textContent = t("Carregando…");
+          const carga = esqueletoEscritorio();
+          lateral.append(carga);
           try {
             const respuesta = await pedir("esquema");
             if (!vigente() || actual !== turnoEsquema) return;
@@ -19748,7 +19851,7 @@ self.addEventListener("fetch", evento => {
             if (!vigente() || actual !== turnoEsquema) return;
             estado.replaceChildren(textoFaseIde("div", mensajeSqlitePcIde(error)),
               botonFaseIde(t("Tentar novamente"), cargarEsquema));
-          }
+          } finally { carga.remove(); }
         }
 
         function seleccionarTabla(ficha) {
@@ -21605,7 +21708,7 @@ self.addEventListener("fetch", evento => {
       function htmlProfesorIde() {
         return `<aside class="ide-chat ide-profesor" id="ideProfesor" aria-labelledby="ideProfesorTitulo" hidden>
           <div class="ide-chat-barra"><strong id="ideProfesorTitulo">${t("Modo professor")}</strong>
-            <button type="button" class="ide-mini" id="ideCerrarProfesor" aria-label="${t("Fechar")}">×</button></div>
+            <button type="button" class="ide-mini" id="ideCerrarProfesor" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
           <div class="ide-profesor-contenido" id="ideProfesorContenido"></div>
         </aside>`;
       }
@@ -22026,7 +22129,7 @@ self.addEventListener("fetch", evento => {
 
       function htmlChatIde() {
         return `<aside class="ide-chat" id="ideChat" hidden aria-label="Code">
-            <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">×</button></div>
+            <div class="ide-chat-barra"><strong class="codi-titulo"><img class="codi-icone" src="codi.svg" alt="" width="18" height="18"> Code</strong><span class="muted" style="font-size:11px">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="ideChatCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
             <div class="ide-chat-acciones" id="ideClaudeBarra" hidden>
               <select id="ideClaudeModo" aria-label="${t("Modo do Code")}"><option value="agente">${t("Claude (agente)")}</option><option value="rapido">${t("Code (rápido)")}</option></select>
               <button type="button" id="ideClaudeNueva">${t("Nova conversa")}</button>
@@ -23046,7 +23149,7 @@ self.addEventListener("fetch", evento => {
         const viejo = $("#codiFlotante"); if (viejo) viejo.remove();
         const d = document.createElement("div"); d.id = "codiFlotante"; d.className = "codi-flotante"; d.hidden = true;
         d.innerHTML = `<section class="codi-ventana" id="codiVentana" role="dialog" aria-label="Code" hidden>
-            <header class="codi-ventana-cab"><img src="codi.svg" alt="" width="22" height="22"><strong>Code</strong><span class="muted" data-i18n="Respostas automáticas, podem errar">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="codiCerrar" aria-label="${t("Fechar")}">×</button></header>
+            <header class="codi-ventana-cab"><img src="codi.svg" alt="" width="22" height="22"><strong>Code</strong><span class="muted" data-i18n="Respostas automáticas, podem errar">${t("Respostas automáticas, podem errar")}</span><button class="ide-mini" id="codiCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></header>
             <div class="codi-mensajes chat" id="codiMensajes" aria-live="polite"></div>
             <form class="codi-form" id="codiForm"><textarea id="codiTexto" rows="2" placeholder="${t("Pergunte ao Code… (Enter envia)")}" aria-label="${t("Pergunte ao Code… (Enter envia)")}"></textarea><button class="btn primary small" id="codiEnviar" type="submit">${t("Enviar")}</button></form>
           </section>
@@ -23249,7 +23352,9 @@ self.addEventListener("fetch", evento => {
               .catch(() => { adm.proyectosPc ||= []; })
               .finally(() => { adm.cargandoPc = null; adm.proyectosPcActualizado = Date.now(); });
           }
-          await adm.cargandoPc;
+          const carga = !caja.querySelector(".adm, .esqueleto-escritorio") && adm.cargandoPc ? esqueletoEscritorio() : null;
+          if (carga) caja.append(carga);
+          try { await adm.cargandoPc; } finally { carga?.remove(); }
           const abierto = espacioLocal?.e?.pc;
           if (abierto && !adm.proyectosPc.some(p => p.id === abierto.id))
             adm.proyectosPc.push({ id: abierto.id, nombre: abierto.nombre || espacioLocal.e.titulo });
@@ -23328,7 +23433,7 @@ self.addEventListener("fetch", evento => {
       function htmlTareasAdmin() {
         const tareas = planAdmin.tareas.map(tarea => `<li>
           <label><input type="checkbox" data-tarea="${escaparHtml(tarea.id)}"${tarea.hecha ? " checked" : ""}> <span>${escaparHtml(tarea.texto)}${tarea.proyecto ? `<small>${escaparHtml(tarea.proyecto)}</small>` : ""}</span></label>
-          <button type="button" class="btn ghost small" data-quitar-tarea="${escaparHtml(tarea.id)}" aria-label="${escaparHtml(t("Remover tarefa {nome}", { nome: tarea.texto }))}">×</button></li>`).join("");
+          <button type="button" class="btn ghost small" data-quitar-tarea="${escaparHtml(tarea.id)}" aria-label="${escaparHtml(t("Remover tarefa {nome}", { nome: tarea.texto }))}">${iconoLucide("x")}</button></li>`).join("");
         return `<form id="admTareaForm" class="adm-forma-rapida">
           <label class="campo">${t("Nova tarefa")}<input name="tarea" required maxlength="160" autocomplete="off"></label>
           <button type="submit" class="btn">${t("Adicionar tarefa")}</button>
@@ -23352,7 +23457,7 @@ self.addEventListener("fetch", evento => {
         }).join("");
         const formato = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" });
         const lista = entradas.filter(entrada => !pcAdmin(entrada.clave)).map(entrada => `<li><span><time datetime="${escaparHtml(entrada.fecha)}">${formato.format(new Date(entrada.fecha + "T12:00:00"))}</time> · ${escaparHtml(entrada.proyecto)}</span>
-          <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(entrada.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: entrada.proyecto }))}">×</button></li>`).join("");
+          <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(entrada.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: entrada.proyecto }))}">${iconoLucide("x")}</button></li>`).join("");
         return `<label class="campo">${t("Mês")}<input id="admMes" type="month" value="${mesAdmin}" min="2000-01" max="2099-12"></label>
           <div class="adm-calendario">${columnas}${"<span></span>".repeat((primero.getDay() + 6) % 7)}${cuadricula}</div>
           ${lista ? `<ul class="adm-registros">${lista}</ul>` : entradas.length ? "" : `<p class="muted adm-vacio">${t("Nenhuma publicação planejada neste mês.")}</p>`}
@@ -23445,11 +23550,11 @@ self.addEventListener("fetch", evento => {
         const deRaiz = adm.raiz ? adm.raiz.proyectos.filter(p => pasa(p.ruta) || "r:" + p.ruta === adm.sel) : [];
         // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
         const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
-        const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">×</button>` : ""}</p>${html}</div>` : "";
+        const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">${iconoLucide("x")}</button>` : ""}</p>${html}</div>` : "";
         const delPc = comoLista(adm.proyectosPc).filter(p => pasa(p.nombre) || adm.sel === "pc:" + p.id);
         const opciones = grupo(t("Projetos do PC"), delPc.map(p => item("pc:" + p.id, p.nombre)).join(""))
           + grupo(adm.raiz ? t("Pasta {nombre}", { nombre: adm.raiz.nombre }) : "", deRaiz.length ? deRaiz.map(p => { const partes = p.ruta.split("/").slice(1); return item("r:" + p.ruta, partes[partes.length - 1], partes.length > 1 ? partes.slice(0, -1).join(" / ") : ""); }).join("") : adm.raiz ? `<p class="muted adm-lista-vacia">${t("Nenhum projeto nesta pasta. Se ela for um projeto só, use «Um projeto (uma pasta)».")}</p>` : "", "raiz")
-          + grupo(t("Pastas do computador (Editor)"), locales.map(x => `<div class="adm-item-fila">${item("l:" + x.clave, x.nombre)}<button type="button" class="adm-quitar" data-ocultar="${escaparHtml(x.nombre)}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar {nome} da lista", { nome: x.nombre }))}">×</button></div>`).join(""), locales.length ? "locales" : "")
+          + grupo(t("Pastas do computador (Editor)"), locales.map(x => `<div class="adm-item-fila">${item("l:" + x.clave, x.nombre)}<button type="button" class="adm-quitar" data-ocultar="${escaparHtml(x.nombre)}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar {nome} da lista", { nome: x.nombre }))}">${iconoLucide("x")}</button></div>`).join(""), locales.length ? "locales" : "")
           + (carpetasOcultasAdmin().length ? `<p class="adm-ocultas"><button type="button" class="btn ghost small" data-mostrar-ocultas>${t("Mostrar as pastas tiradas ({n})", { n: carpetasOcultasAdmin().length })}</button></p>` : "")
           + grupo(t("Projetos da conta"), cuentaLista.map(p => item(p.id, p.titulo)).join(""));
         return delPc.length || deRaiz.length || locales.length || cuentaLista.length || adm.raiz ? opciones :
@@ -23486,12 +23591,12 @@ self.addEventListener("fetch", evento => {
           <div class="adm-cuerpo">
               <section class="adm-paso adm-proyecto">
                 <h2 id="admPaso0" tabindex="-1">${t(pasos[0])}</h2>
-                <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"><button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}"${adm.filtro ? "" : " hidden"}>×</button></span></label>
+                <label class="campo">${t("Buscar projeto")}<span class="adm-busca"><input id="admFiltro" type="search" value="${escaparHtml(adm.filtro)}" placeholder="${escaparHtml(t("Nome do projeto ou da pasta"))}" autocomplete="off"><button type="button" class="adm-busca-limpar" id="admFiltroLimpar" aria-label="${escaparHtml(t("Limpar a busca"))}"${adm.filtro ? "" : " hidden"}>${iconoLucide("x")}</button></span></label>
                 <div class="adm-fila adm-elegir"><button class="btn ghost" type="button" id="admElegirCarpeta">${ico("carpeta")}${t("Um projeto (uma pasta)…")}</button>
                   <button class="btn ghost" type="button" id="admElegirRaiz">${ico("carpeta")}${t("Pasta com vários projetos…")}</button>
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
                 <p class="muted adm-pista">${t("Para a pasta Claude, use «Pasta com vários projetos»: cada projeto dela aparece separado na lista.")}</p>
-                <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">×</button>` : t("Escolha um projeto na lista.")}</p>
+                <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">${iconoLucide("x")}</button>` : t("Escolha um projeto na lista.")}</p>
                 <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${htmlListaProyectosAdmin()}</div>
                 <div class="adm-auto">
                   <div id="admProyectoPc"></div>
@@ -24693,7 +24798,7 @@ self.addEventListener("fetch", evento => {
             ${lista.length ? `<ul class="adm-registros">${lista.map(e => `<li>
               <span>${escaparHtml(e.fecha + (e.hora ? " " + e.hora : ""))} · ${escaparHtml(e.proyecto)}<small>${escaparHtml(e.red || "")}</small></span>
               <button type="button" class="btn ghost small" data-marcar-publicada="${escaparHtml(e.id)}">${t(publicada ? "Marcar como pendente" : "Marcar como publicado")}</button>
-              <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(e.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: e.proyecto }))}">×</button>
+              <button type="button" class="btn ghost small" data-quitar-fecha="${escaparHtml(e.id)}" aria-label="${escaparHtml(t("Remover data de {nome}", { nome: e.proyecto }))}">${iconoLucide("x")}</button>
             </li>`).join("")}</ul>` : `<p class="muted">${t("Nenhuma publicação.")}</p>`}`;
         }).join("");
       }
@@ -25114,69 +25219,15 @@ self.addEventListener("fetch", evento => {
         const estado = $("#admAutoEstado");
         if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
       }
-      /*
-ISC License
-
-Copyright (c) 2026 Lucide Icons and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
----
-
-The MIT License (MIT) (for the icons listed above)
-
-Copyright (c) 2013-present Cole Bemis
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-      */
-      const ICONOS_LUCIDE = {
-        "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
-        "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
-        "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
-        "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
-        "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />",
-        "megaphone": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /><path d=\"M8 6v8\" />",
-        "notebook-pen": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" /><path d=\"M2 6h4\" /><path d=\"M2 10h4\" /><path d=\"M2 14h4\" /><path d=\"M2 18h4\" /><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />",
-        "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" />",
-        "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />",
-        "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
-        "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
-        "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />",
-        "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\" /><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\" />",
-        "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"
-      };
-      function iconoLucide(nombre) {
-        return '<svg class="icono-linea" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
-          ICONOS_LUCIDE[nombre] + '</svg>';
+      let vistaAntesDelFocoEscritorio;
+      function esqueletoEscritorio() {
+        const carga = textoFaseIde("div", "", "esqueleto-escritorio");
+        carga.setAttribute("role", "status");
+        carga.setAttribute("aria-label", t("Carregando…"));
+        for (let fila = 0; fila < 3; fila++) carga.append(textoFaseIde("span", ""));
+        return carga;
       }
 
-      let vistaAntesDelFocoEscritorio;
       function alternarContextoEscritorio() {
         const est = $(".view.active")?.id === "editor" ? ide : null;
         const cerrado = !$("#app").classList.contains("con-lateral-plegado");
@@ -25187,7 +25238,7 @@ SOFTWARE.
         pintarEntornoEscritorio();
       }
 
-      function alternarFocoEscritorio(salir = false) {
+      function alternarFocoEscritorio(salir = false, enfocar = true) {
         const app = $("#app");
         const activo = !salir && !app.classList.contains("en-foco");
         if (activo && (!ide || !$("#editor").classList.contains("active") || !$("#editor #ide"))) return;
@@ -25200,7 +25251,7 @@ SOFTWARE.
           app.classList.remove("en-foco");
           if (ide) ponerModoIde(vistaAntesDelFocoEscritorio || "normal");
         }
-        requestAnimationFrame(() => { ide?.cm?.refresh(); ide?.cm2?.refresh(); ide?.cm?.focus(); });
+        requestAnimationFrame(() => { ide?.cm?.refresh(); ide?.cm2?.refresh(); if (enfocar) ide?.cm?.focus(); });
       }
 
       function pintarEntornoEscritorio() {
@@ -25229,8 +25280,9 @@ SOFTWARE.
         $("#estadoRamaEscritorio").textContent = est?.ramaEscritorio || "";
         $("#estadoProblemasEscritorio").textContent = est ? t("{erros} erros · {avisos} avisos", { erros: errores, avisos }) : "";
         $("#estadoLenguajeEscritorio").textContent = ruta ? ext(ruta).toUpperCase() : "";
-        $("#estadoPonteEscritorio").textContent = t(tokenPuenteIde() ? "Ponte conectada" : "Ponte desconectada") + " / " +
-          t(disponibleClaudeIde() ? "IA disponível" : "IA indisponível");
+        $("#estadoPonteEscritorio").textContent = estadoPuenteEscritorio === null ? t("Verificando a ponte…")
+          : t(estadoPuenteEscritorio ? "Ponte conectada" : "Ponte desconectada") + " / " +
+            t(estadoPuenteEscritorio?.ias?.claude && !modoProva ? "IA disponível" : "IA indisponível");
         if (disco && !est.consultandoRamaEscritorio && Date.now() - (est.ramaConsultadaEscritorio || 0) > 15000) {
           est.consultandoRamaEscritorio = true;
           pedirGitPcIde(est, "estado").then(datos => { est.ramaEscritorio = datos.rama || ""; })
@@ -25273,9 +25325,11 @@ SOFTWARE.
       }
 
       function guardarAvisosEscritorio() {
-        guardarAjusteIde("codestudioAvisos", historialAvisosEscritorio);
+        guardarAjusteIde("codestudioAvisos", historialAvisosEscritorio, true);
         const campana = $("#actividadAvisos");
         campana.toggleAttribute("data-no-leidos", historialAvisosEscritorio.some(aviso => !aviso.leido));
+        campana.dataset.rotuloEscritorio = campana.hasAttribute("data-no-leidos") ? "Notificações não lidas" : "Notificações";
+        actualizarRotulosEscritorio();
         $("#listaAvisosEscritorio")?.repintar();
       }
 
@@ -25315,6 +25369,14 @@ SOFTWARE.
         dialogo.showModal();
       }
 
+      let estadoPuenteEscritorio = null;
+
+      async function comprobarPuenteEscritorio() {
+        await accesoNativoIde;
+        estadoPuenteEscritorio = tokenPuenteIde() ? await solicitarPuenteIde("/estado").catch(() => false) : false;
+        pintarEntornoEscritorio();
+      }
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
         $("#app > aside").id = "contextoEscritorio";
@@ -25350,7 +25412,7 @@ SOFTWARE.
           boton("actividadDatos", "database", "Bancos de dados", abrirDatosEscritorio),
           boton("actividadVideo", "video", "Editor de vídeo…", () => abrirEditorVideoIde()),
           boton("actividadNotas", "notebook-pen", "Notas do projeto…", abrirNotasProyectoIde),
-          boton("actividadAjustes", "settings", "Preferências: abrir configurações", abrirPreferenciasIde, "Ctrl+,"),
+          boton("actividadAjustes", "settings", "Preferências: abrir configurações", abrirPreferenciasIde),
           boton("actividadBuscar", "search", "Busca global", () => abrirPaletaIde(true), "Ctrl+K"));
         const estado = textoFaseIde("footer", "", "barra-estado");
         estado.id = "barraEstadoEscritorio";
@@ -25363,13 +25425,35 @@ SOFTWARE.
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
           .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)).slice(0, 60);
         guardarAvisosEscritorio();
-        actualizarRotulosEscritorio();
+        const version = window.codestudioNativo.version;
+        if (typeof version === "string" && version) {
+          const anterior = leerAjusteIde("codestudioVersionVista", null);
+          guardarAjusteIde("codestudioVersionVista", version, true);
+          if (anterior && anterior !== version) avisarEscritorio(t("Versão do programa: {versao}", { versao: version }));
+        }
+        conectarAyudasBotones();
         pintarEntornoEscritorio();
         setInterval(pintarEntornoEscritorio, 2000);
+        void comprobarPuenteEscritorio();
+        setInterval(comprobarPuenteEscritorio, 30000);
         document.addEventListener("keydown", evento => {
           if ($("dialog[open]") || evento.repeat) return;
           const tecla = teclaIde(evento);
-          if (tecla === "Ctrl+K") { evento.preventDefault(); evento.stopPropagation(); abrirPaletaIde(true); }
+          const editor = $("#editor.active #ide");
+          if (tecla === "Ctrl+K" || (tecla === "Ctrl+Shift+P" && editor)) {
+            evento.preventDefault(); evento.stopPropagation(); abrirPaletaIde(tecla === "Ctrl+K");
+          }
+          if (tecla === "Ctrl+P" && editor) {
+            evento.preventDefault(); evento.stopPropagation();
+            if ($("#app").classList.contains("en-foco")) alternarFocoEscritorio(true, false);
+            enfocarFiltroIde();
+          }
+          if (tecla === "Ctrl+,") {
+            const ajustes = comandosConAtajoIde().find(([id]) => id === "preferencias");
+            if (teclasComandoIde(ajustes, leerAjusteIde(CLAVE_ATAJOS_IDE, {})).includes(tecla)) {
+              evento.preventDefault(); evento.stopPropagation(); abrirPreferenciasIde();
+            }
+          }
           if (tecla === "Ctrl+B") { evento.preventDefault(); evento.stopPropagation(); alternarContextoEscritorio(); }
           if (tecla === "Ctrl+Shift+F11" || (tecla === "Escape" && $("#app").classList.contains("en-foco"))) {
             evento.preventDefault(); evento.stopPropagation(); alternarFocoEscritorio();
@@ -25377,11 +25461,43 @@ SOFTWARE.
         }, true);
       }
 
+      function conectarAyudasBotones() {
+        const atajos = { ideTelaEditor: "Esc", ideCerrar2: "Ctrl+\\", ideBuscarCerrar: "Esc",
+          ideCerrarMarkdown: "Ctrl+Shift+V", ideChatCerrar: "Esc", ideCerrarProfesor: "Esc" };
+        let ayuda;
+        const quitar = () => { ayuda?.remove(); ayuda = null; };
+        const describir = evento => {
+          const boton = evento.target.closest?.("button");
+          if (!boton || (!boton.querySelector("svg, img") && /[\p{L}\p{N}]/u.test(boton.textContent))) return;
+          const etiqueta = boton.getAttribute("aria-label") || boton.textContent.trim() || boton.title;
+          if (!etiqueta) return;
+          const atajo = atajos[boton.id];
+          const titulo = boton.title;
+          const texto = /^(?:(?:Ctrl|Alt|Shift)\+|F\d+)/.test(titulo) && titulo !== etiqueta
+            ? etiqueta + " · " + titulo : titulo || [etiqueta, atajo].filter(Boolean).join(" · ");
+          if (boton.title !== texto) boton.title = texto;
+          if (evento.type !== "focusin" || !boton.matches(":focus-visible")) return;
+          quitar();
+          ayuda = textoFaseIde("div", texto, "globo-atajo-escritorio");
+          ayuda.setAttribute("aria-hidden", "true");
+          (boton.closest("dialog:modal") || document.fullscreenElement || document.body).append(ayuda);
+          const caja = boton.getBoundingClientRect();
+          ayuda.style.left = Math.max(4, Math.min(caja.left, innerWidth - ayuda.offsetWidth - 4)) + "px";
+          ayuda.style.top = (caja.bottom + ayuda.offsetHeight + 8 < innerHeight ? caja.bottom + 4 : caja.top - ayuda.offsetHeight - 4) + "px";
+        };
+        document.addEventListener("pointerover", describir);
+        document.addEventListener("focusin", describir);
+        document.addEventListener("focusout", quitar);
+        document.addEventListener("scroll", quitar, true);
+        document.addEventListener("keydown", evento => { if (evento.key === "Escape") quitar(); });
+      }
+
       function actualizarRotulosEscritorio() {
         for (const boton of $$("[data-rotulo-escritorio]")) {
           const texto = t(boton.dataset.rotuloEscritorio);
+          const ajustes = boton.id === "actividadAjustes" ? leerAjusteIde(CLAVE_ATAJOS_IDE, {}).preferencias || "Ctrl+," : "";
           boton.setAttribute("aria-label", texto);
-          boton.title = [texto, boton.dataset.atajoEscritorio].filter(Boolean).join(" · ");
+          boton.title = [texto, boton.dataset.atajoEscritorio || ajustes].filter(Boolean).join(" · ");
         }
       }
 
