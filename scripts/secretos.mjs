@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import { StringDecoder } from "node:string_decoder";
+
 // Lo que suele ser una clave o contraseña puesta en el código. Lo usan la revisión antes del commit (puente_claude.mjs)
 // y «Publicar site» (publicar_web.mjs), con las mismas reglas.
 const PATRONES = [
@@ -31,12 +34,64 @@ export function buscarSecretos(diff) {
   return hallados.slice(0, 20);
 }
 
+// Las líneas muy largas (JS minificado, JSON en una línea) se miran en ventanas que se solapan: una clave que cae en el corte
+// entre dos ventanas entra entera en una de ellas (el solape es mayor que cualquier clave que buscan los patrones).
+const VENTANA = 20_000, SOLAPE = 4_096;
+function tipoEnLinea(linea) {
+  if (linea.length <= VENTANA) return tipoSecreto(linea);
+  for (let i = 0; i < linea.length; i += VENTANA - SOLAPE) {
+    const tipo = tipoSecreto(linea.slice(i, i + VENTANA));
+    if (tipo || i + VENTANA >= linea.length) return tipo;
+  }
+  return null;
+}
+
 // en el texto entero de un archivo: [{ archivo, linea, tipo }]
 export function buscarSecretosEnTexto(archivo, texto, max = 20) {
   const hallados = [], lineas = String(texto).split("\n");
   for (let i = 0; i < lineas.length && hallados.length < max; i++) {
-    const tipo = tipoSecreto(lineas[i].slice(0, 20_000));   // líneas enormes (JS minificado): se mira el principio
+    const tipo = tipoEnLinea(lineas[i]);
     if (tipo) hallados.push({ archivo, linea: i + 1, tipo });
   }
+  return hallados;
+}
+
+// un archivo del disco leído en trozos (sin cargarlo entero): los de texto, sea cual sea su tamaño; los binarios (un byte 0 en
+// los primeros 8 KB) también, como latin1 para ver las claves escritas en ASCII, hasta LIMITE_BINARIO.
+// Una línea sin fin (archivo minificado enorme) se va mirando por ventanas sin guardar más que la última ventana.
+export const LIMITE_BINARIO = 200_000_000;
+const TROZO = 1 << 20;
+export function buscarSecretosEnArchivo(abs, archivo, max = 20) {
+  const hallados = [];
+  let fd;
+  try { fd = fs.openSync(abs, "r"); } catch { return hallados; }
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) return hallados;
+    const buf = Buffer.alloc(TROZO);
+    let n = fs.readSync(fd, buf, 0, TROZO, null);
+    const binario = buf.subarray(0, Math.min(n, 8000)).includes(0);
+    if (binario && st.size > LIMITE_BINARIO) return hallados;
+    const decodificador = new StringDecoder(binario ? "latin1" : "utf8");
+    let resto = "", linea = 1, yaEnLinea = false;
+    const mirar = texto => {
+      if (yaEnLinea || hallados.length >= max) return;
+      const tipo = tipoEnLinea(texto);
+      if (tipo) { hallados.push({ archivo, linea, tipo }); yaEnLinea = true; }
+    };
+    const procesar = (texto, final) => {
+      const partes = (resto + texto).split("\n");
+      resto = final ? "" : partes.pop();
+      for (const l of partes) { mirar(l); linea++; yaEnLinea = false; if (hallados.length >= max) return; }
+      // línea todavía abierta y muy larga: se mira lo que hay y se guarda solo el solape para la ventana siguiente
+      if (resto.length > 2 * VENTANA) { mirar(resto); resto = resto.slice(-SOLAPE); }
+    };
+    while (n > 0 && hallados.length < max) {
+      procesar(decodificador.write(buf.subarray(0, n)), false);
+      n = fs.readSync(fd, buf, 0, TROZO, null);
+    }
+    if (hallados.length < max) procesar(decodificador.end(), true);
+  } catch { /* archivo que desaparece o no se puede leer: lo que se encontró hasta ahí */ }
+  finally { fs.closeSync(fd); }
   return hallados;
 }

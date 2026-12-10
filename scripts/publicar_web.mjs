@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
 import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
-import { buscarSecretosEnTexto, esSensible as esSensibleComun } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
+import { buscarSecretosEnArchivo, esSensible as esSensibleComun } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
 import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_pruebas.mjs";
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
@@ -95,22 +95,13 @@ function resumenArchivos(raiz, carpeta) {
     return { archivos: [], totalArchivos: 0, excluidos: [] };
   }
 }
-// claves o contraseñas en los archivos de texto de la copia que se va a subir (hasta 20 hallazgos)
-const TEXTO = /\.(html?|css|m?js|cjs|jsx|tsx?|json|webmanifest|map|txt|xml|svg|ya?ml|toml|ini|cfg|conf|env|properties|vue|svelte)$/i;
+// claves o contraseñas en los archivos de la copia que se va a subir (hasta 20 hallazgos): todos los archivos, leídos en trozos,
+// sin saltar los grandes; los binarios hasta LIMITE_BINARIO (secretos.mjs)
 export function secretosEnCopia(copia, archivos) {
   const achados = [];
   for (const r of archivos) {
     if (achados.length >= 20) break;
-    const abs = path.join(copia, ...r.split("/"));
-    let texto;
-    try {
-      const st = fs.statSync(abs);
-      if (st.size > 5_000_000) continue;
-      const buf = fs.readFileSync(abs);
-      if (!TEXTO.test(r) && buf.subarray(0, 8000).includes(0)) continue;   // binario (imagen, fuente…)
-      texto = buf.toString("utf8");
-    } catch { continue; }
-    achados.push(...buscarSecretosEnTexto(r, texto, 20 - achados.length));
+    achados.push(...buscarSecretosEnArchivo(path.join(copia, ...r.split("/")), r, 20 - achados.length));
   }
   return achados;
 }
