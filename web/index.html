@@ -25596,6 +25596,16 @@ self.addEventListener("fetch", evento => {
         if (error.estado === 404 || error.estado === 400 && error.message === "accion") return t("Atualize o programa");
         if (error.estado === 403 && error.message === "sin_consentimiento")
           return t("Ative e salve o consentimento para IA local na ficha do cliente.");
+        if (error.estado === 503 && error.message === "sin_modelo_local")
+          return t("Instale um modelo local no Ollama e tente novamente.");
+        if (error.estado === 503 && ["ia_no_disponible", "sin_ollama"].includes(error.message))
+          return t("O Ollama está indisponível neste PC. Abra o Ollama e tente novamente.");
+        if (error.estado === 504 && error.message === "ia_tiempo")
+          return t("O tempo de espera pela IA local acabou. Tente novamente.");
+        if (error.estado === 502 && error.message === "ia_error")
+          return t("O Ollama não conseguiu gerar uma resposta válida. Tente novamente.");
+        if (error.estado === 502 && error.message === "ia_respuesta_grande")
+          return t("A resposta da IA local ficou grande demais. Peça uma resposta mais curta.");
         if (error.estado === 400 && error.message === "faltan")
           return t("Confira o NIF da assessoria e o documento do cliente antes de emitir.");
         if (error.estado === 400 && error.message === "total_invalido")
@@ -26273,9 +26283,22 @@ self.addEventListener("fetch", evento => {
           for (const valor of [linea.concepto, linea.cantidad, eurosCrm(linea.precio)]) fila.insertCell().textContent = valor;
         }
         const estado = new Map(estadosFacturaCrm()).get(factura.estado);
+        const datos = textoFaseIde("div", "");
+        const rectificativa = textoFaseIde("span", "—");
+        if (factura.motivo) datosInformeCrm(datos, [[t("Motivo da anulação"), factura.motivo]]);
+        if (factura.rectificativa) datos.append(nodoDisenoIde("div", "crm-fila",
+          textoFaseIde("span", t("Fatura retificativa")), rectificativa));
+        if (factura.pago) datosInformeCrm(datos, [
+          [t("Data do pagamento"), fechaCrm(factura.pago.fecha)],
+          [t("Forma de pagamento"), factura.pago.metodo || "—"]
+        ]);
         panel.replaceChildren(textoFaseIde("h3", factura.codigo), textoFaseIde("p",
           [estado, fechaCrm(factura.fecha), nombreClienteCrm(factura.datosCliente)].filter(Boolean).join(" / "), "muted"),
-          envoltura, importes, acciones, editor);
+          ...(datos.childElementCount ? [datos] : []), envoltura, importes, acciones, editor);
+        if (factura.rectificativa) void accionCrm(datos, async () => {
+          const { factura: vinculada } = await pedir("facturas", "obtener", { id: factura.rectificativa });
+          rectificativa.textContent = vinculada.codigo || "—";
+        });
       }
 
 
@@ -27141,6 +27164,7 @@ self.addEventListener("fetch", evento => {
           const fila = textoFaseIde("div", "", "crm-proceso");
           fila.append(textoFaseIde("span", fechaHoraCrm(evento.fecha), "muted"),
             textoFaseIde("strong", evento.texto ? t("Nota de atendimento") : evento.resumen));
+          if (evento.detalle) fila.append(textoFaseIde("p", evento.detalle, "muted"));
           if (evento.texto) fila.append(textoFaseIde("p", evento.texto, "crm-nota"));
           panel.append(fila);
         }
@@ -27162,7 +27186,21 @@ self.addEventListener("fetch", evento => {
           const fila = textoFaseIde("div", "", "crm-fila");
           const info = textoFaseIde("div", "");
           info.append(textoFaseIde("strong", copia.archivo), textoFaseIde("p", fechaHoraCrm(copia.fecha), "muted"));
-          fila.append(info, botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)));
+          const tituloBorrar = t("Apagar cópia");
+          const borrar = botonCrm(tituloBorrar, () => confirmarCrm(tituloBorrar, {
+            destaque: t("Esta ação não pode ser desfeita."),
+            aviso: t("Deseja apagar a cópia {arquivo}?", { arquivo: copia.archivo }),
+            aceitar: tituloBorrar
+          }, () => accionCrm(contenido, async () => {
+            borrar.disabled = true;
+            try {
+              await pedir("copia", "borrar", { archivo: copia.archivo, confirmado: true });
+              recargar();
+            } finally { borrar.disabled = false; }
+          })));
+          borrar.classList.add("crm-peligro");
+          fila.append(info, nodoDisenoIde("div", "crm-barra",
+            botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)), borrar));
           contenido.append(fila);
         }
       }
