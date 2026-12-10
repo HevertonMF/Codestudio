@@ -165,6 +165,24 @@ ipcMain.handle("codestudio:carpetaPendiente", evento => {
 });
 { const r = carpetaDeArgumentos(process.argv); if (r) carpetaPendiente = vincularCarpeta(r); }
 
+// ---- «Abrir pasta de trabalho…» (layout del editor, L3): selector nativo de carpetas en la ventana del programa ----
+// Se vincula por el mismo camino que «codestudio .» (vincularCarpeta, mismo id que /pc/vincular). Solo para el propio sitio.
+// Este canal es de invoke (página → programa); el aviso «codestudio:abrirCarpeta» de la segunda instancia va por send
+// (programa → página) y Electron los mantiene separados.
+let dialogoCarpetaAbierto = false;
+ipcMain.handle("codestudio:abrirCarpeta", async evento => {
+  if (!delSitio(evento.senderFrame?.url) || dialogoCarpetaAbierto) return null;
+  dialogoCarpetaAbierto = true;
+  try {
+    const opciones = { title: "Abrir pasta de trabalho", properties: ["openDirectory"], defaultPath: os.homedir() };
+    const r = ventana && !ventana.isDestroyed() ? await dialog.showOpenDialog(ventana, opciones) : await dialog.showOpenDialog(opciones);
+    if (r.canceled || !r.filePaths?.[0]) return null;
+    const real = fs.realpathSync(r.filePaths[0]);
+    return fs.statSync(real).isDirectory() ? vincularCarpeta(real) : null;
+  } catch (e) { console.error("abrirCarpeta:", e.message); return null; }
+  finally { dialogoCarpetaAbierto = false; }
+});
+
 // ---- micrófono, cámara y lectura del portapapeles: se pregunta a la persona (R7-10) ----
 // Una pregunta por tipo y por sesión; la respuesta (sí o no) solo queda en memoria, al cerrar el programa se olvida.
 const decisionesPermisos = new Map();   // "microfono" | "camara" | "portapapeles" → true/false

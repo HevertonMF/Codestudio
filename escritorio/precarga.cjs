@@ -20,4 +20,7 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   // carpetas abiertas desde el terminal («codestudio .»)
   carpetaPendiente: () => ipcRenderer.invoke("codestudio:carpetaPendiente"),
   alAbrirCarpeta: llamada => { ipcRenderer.on("codestudio:abrirCarpeta", (_e, v) => llamada(v)); },
+  // «Abrir pasta de trabalho…»: selector de carpetas del propio sistema en la ventana del programa; la carpeta elegida
+  // queda vinculada a la puente (mismo id que /pc/vincular) → { id, nombre, ruta }, o null si se cancela
+  abrirCarpeta: () => ipcRenderer.invoke("codestudio:abrirCarpeta"),
 });

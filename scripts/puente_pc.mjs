@@ -6,6 +6,21 @@
 //  - la primera conexión la aprueba la persona en una ventana del propio PC (zenity); se guarda solo el hash del token;
 //  - cada carpeta se vincula eligiéndola en el PC: el navegador nunca manda rutas, solo el id de una carpeta ya aprobada;
 //  - Git se llama sin shell y las rutas de archivos se comprueban dentro de la carpeta del proyecto.
+//
+// Rutas del layout del editor (L3, L4, L18), todas con el token (X-Codestudio-Token), como las demás /pc/*:
+//  - GET  /pc/espacios → { actual: { nombre|null, proyectos: [P] }, recientes: [{ tipo: "carpeta"|"espacio", nombre|null, proyectos: [P], usado: ms }] (hasta 10),
+//                          guardados: [{ nombre, proyectos: [P] }] }, con P = { id, nombre, ruta, existe: true }. Lo guarda puente_espacios.mjs en
+//                          ~/.config/codestudio/espacios.json (0600). Las carpetas borradas, movidas o desvinculadas no salen, y la entrada que se queda
+//                          sin carpetas desaparece (sin error).
+//  - POST /pc/espacios { accion: "abrir", proyectos: [ids], nombre? } cambia el espacio actual y lo pone primero en recientes;
+//                      { accion: "agregar", proyecto: id } | { accion: "quitar", proyecto: id } (solo lo saca del espacio, el disco no se toca);
+//                      { accion: "guardar", nombre } guarda el conjunto actual con ese nombre; { accion: "borrar", nombre } borra un guardado.
+//                      Responde lo mismo que GET. Errores: 400 { error: "datos", detalle: "proyectos"|"nombre"|"vacio"|"limite"|"accion" }, 404 "proyecto".
+//  - GET  /pc/buscar?proyectos=id1,id2&q=texto[&mayusculas=1] (o ?proyecto=id) → { proyectos: [P], archivos: [{ proyecto, nombreProyecto, ruta }],
+//                      coincidencias: [{ proyecto, nombreProyecto, ruta, linea, columna, texto }], truncado }: texto literal en nombres y contenidos.
+//  - GET  /pc/git/ramas?proyectos=id1,id2 → { ramas: [{ id, nombre, rama: "main"|"(abc1234)"|null }] } (null: la carpeta no es un repositorio Git).
+// El selector nativo de carpetas del programa (Electron) es window.codestudioNativo.abrirCarpeta() → { id, nombre, ruta } | null; fuera del
+// programa la página sigue usando POST /pc/vincular (zenity). El git y la terminal de cada carpeta van con su ?proyecto= / { proyecto } de siempre.
 import { spawn, execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -29,6 +44,7 @@ import { formatear } from "./formatear.mjs";   // «Formatar documento» de Pyth
 import { atenderVideo } from "./video_local.mjs";   // grabar y editar vídeo (ffmpeg): /pc/video/*
 import { atenderDemo, puertosDemo } from "./demo_local.mjs";   // resumen del proyecto y servidor de demostración: /pc/proyecto/*, /pc/demo/*
 import { atenderCrm } from "./crm_local.mjs";   // CRM de la asesoría (cofre cifrado, solo en este PC): /pc/crm/*
+import { atenderEspacios } from "./puente_espacios.mjs";   // espacios de trabajo, búsqueda en varias carpetas y ramas: /pc/espacios, /pc/buscar, /pc/git/ramas
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -821,6 +837,7 @@ export async function atenderPuente(req, res, cabeceras) {
       conf.proyectos[id] = { nombre, ruta: real }; guardarConfig(conf);
       return responder(200, { id, nombre, ruta: real, principal });
     }
+    if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");

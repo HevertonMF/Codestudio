@@ -57,6 +57,28 @@ python3 pruebas/sqlite_puente.test.py
   Worker; las rutas de IA solo por su camino de error sin clave.
 - `puente_pc.test.mjs` — Host estrito, token, bilhete SSE (30 s,
   uso único, ligado ao canal) y allowlist de portas do `/pc/http`.
+- `puente_espacios.test.mjs` — layout del editor (L3, L4, L18):
+  espacios de trabajo en `~/.config/codestudio/espacios.json` (0600),
+  recientes (10, sin repetir), guardados con nombre, carpetas borradas
+  o desvinculadas filtradas sin error, archivo roto → `.corrompido`;
+  búsqueda en varias carpetas y rama de cada carpeta; selector nativo
+  del programa (código fuente, sin Electron). Rutas nuevas, todas con
+  el token:
+  - `GET /pc/espacios` → `{ actual: { nombre|null, proyectos: [P] },
+    recientes: [{ tipo: "carpeta"|"espacio", nombre|null, proyectos:
+    [P], usado }], guardados: [{ nombre, proyectos: [P] }] }`, con
+    `P = { id, nombre, ruta, existe }`.
+  - `POST /pc/espacios` `{ accion: "abrir", proyectos, nombre? }`,
+    `{ accion: "agregar"|"quitar", proyecto }`,
+    `{ accion: "guardar"|"borrar", nombre }` → lo mismo que `GET`.
+  - `GET /pc/buscar?proyectos=id1,id2&q=texto[&mayusculas=1]` (o
+    `?proyecto=id`) → `{ proyectos: [P], archivos: [{ proyecto,
+    nombreProyecto, ruta }], coincidencias: [{ proyecto,
+    nombreProyecto, ruta, linea, columna, texto }], truncado }`.
+  - `GET /pc/git/ramas?proyectos=id1,id2` → `{ ramas: [{ id, nombre,
+    rama|null }] }`.
+  - Programa: `window.codestudioNativo.abrirCarpeta()` (IPC
+    `codestudio:abrirCarpeta`) → `{ id, nombre, ruta }` o `null`.
 - `demo_local.test.mjs` — resumen del proyecto, publicación
   (guion) y servidor de demo web: secreto + cookies, Host estrito,
   archivos sensibles 404, una demo por vez, métodos que cambian
