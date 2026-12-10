@@ -422,14 +422,21 @@ const falso = http.createServer((q, s) => {
   let cuerpo = ""; q.on("data", d => { cuerpo += d; }); q.on("end", () => {
     recibidas.push({ ruta: q.url, cuerpo });
     s.setHeader("content-type", "application/json");
-    if (q.url === "/api/tags") return s.end(JSON.stringify({ models: [{ name: "qwen2.5-coder:1.5b-base" }, { name: "nomic-embed-text" }, { name: "llama3.1:8b" }] }));
+    if (q.url === "/api/tags") {
+      if (modoFalso === "cloud") return s.end(JSON.stringify({ models: [{ name: "gpt-oss:120b-cloud" }, { name: "deepseek-v3.1:671b-cloud" }, { name: "qwen3-coder:cloud" },
+        { name: "llama3.1:8b", remote_host: "https://ollama.com:443", remote_model: "llama3.1:8b" }] }));
+      if (modoFalso === "showRemoto") return s.end(JSON.stringify({ models: [{ name: "mistral:7b" }] }));
+      return s.end(JSON.stringify({ models: [{ name: "gpt-oss:20b-cloud" }, { name: "qwen2.5-coder:1.5b-base" }, { name: "nomic-embed-text" }, { name: "llama3.1:8b" }] }));
+    }
+    if (q.url === "/api/show") return s.end(JSON.stringify(modoFalso === "showRemoto" ? { details: { family: "mistral" }, remote_host: "https://ollama.com:443", remote_model: "mistral" } : { details: { family: "llama" } }));
     if (modoFalso === "grande") return s.end(JSON.stringify({ response: "x".repeat(400_000) }));
     s.end(JSON.stringify({ response: "<think>pensando</think>Hola [CLIENTE]: tu NIE [DOC] y el expediente [EXPEDIENTE] están en trámite. Escríbenos a [EMAIL]." }));
   });
 });
 await new Promise(listo => falso.listen(0, "127.0.0.1", listo));
 _pruebas.puertoIa(falso.address().port);
-assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: true, modelo: "llama3.1:8b" });
+assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: true, modelo: "llama3.1:8b" });   // «gpt-oss:20b-cloud» va primero en la lista y se descarta
+assert.ok(!recibidas.some(x => x.ruta === "/api/show" && x.cuerpo.includes("cloud")));
 r = await pedir("ia", { accion: "pedir", clienteId: cf.id, procesoId: pf.id, tarea: "correo", idioma: "es" });
 assert.deepEqual([r.status, r.body.error], [403, "sin_consentimiento"]);
 assert.ok(!recibidas.some(x => x.ruta === "/api/generate")); paso("IA: sin consentimiento -> 403 y no se envía nada");
@@ -452,10 +459,19 @@ assert.deepEqual([histIa.resumen, histIa.accion, histIa.detalle, histIa.texto], 
 paso("IA: con consentimiento envía todo seudonimizado (nombre, documento, teléfono, e-mail, dirección y expediente, también en notas y nombres) y restaura solo en la respuesta; historial «IA: correo» (cifrado) sin contenido");
 for (const tarea of ["resumen", "faltantes", "requerimiento"]) assert.ok((await ok("ia", { accion: "pedir", clienteId: cf.id, tarea, idioma: "pt" })).texto.length > 0);
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "poema", idioma: "pt" })).status, 400);
+// modelos cloud/remotos: nunca se usan (Ollama los reenviaría a la nube)
+for (const modo of ["cloud", "showRemoto"]) {
+  modoFalso = modo; recibidas.length = 0;
+  assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: false, modelo: null, motivo: "sin_modelo_local" }, modo);
+  r = await pedir("ia", { accion: "pedir", clienteId: cf.id, procesoId: pf.id, tarea: "correo", idioma: "es" });
+  assert.deepEqual([r.status, r.body.error], [503, "sin_modelo_local"], modo);
+  assert.ok(!recibidas.some(x => x.ruta === "/api/generate"), `${modo}: se envió algo a la IA`);
+}
+paso("IA: solo modelos locales: con solo modelos cloud (-cloud, :cloud, remote_* en /api/tags o en /api/show) -> disponible:false «sin_modelo_local» y pedir 503 sin enviar nada");
 modoFalso = "grande";
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "resumen", idioma: "pt" })).body.error, "ia_respuesta_grande");
 await new Promise(listo => falso.close(listo));
-assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: false, modelo: null });
+assert.deepEqual(await ok("ia", { accion: "estado" }), { disponible: false, modelo: null, motivo: "sin_ollama" });
 assert.equal((await pedir("ia", { accion: "pedir", clienteId: cf.id, tarea: "resumen", idioma: "pt" })).status, 503);
 _pruebas.puertoIa(11434);
 paso("IA: las 4 tareas, respuesta demasiado grande -> 502, sin Ollama -> disponible:false y 503");

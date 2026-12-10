@@ -2,6 +2,9 @@
 //
 // · Destino fijo: http://127.0.0.1:11434 (host y puerto escritos aquí; no hay configuración ni variable que los cambie,
 //   y no se siguen redirecciones). Nada sale del PC.
+// · Solo modelos LOCALES: Ollama puede tener modelos «cloud» que reenvía a la nube (nombre «…-cloud»/«…:cloud», o campos
+//   remote_host/remote_model en /api/tags o /api/show). Esos se descartan siempre, y antes de usar un modelo se confirma con
+//   /api/show que no es remoto. Sin modelo local: estado {disponible:false, motivo:"sin_modelo_local"} y pedir -> 503.
 // · Consentimiento: el cliente tiene que tener «consentimientoIa» (clientes:guardar); si no, 403 «sin_consentimiento»
 //   y no se hace ninguna petición.
 // · Seudonimización: el nombre y los apellidos (completos y cada palabra), el documento, el teléfono, el e-mail, la dirección
@@ -23,7 +26,7 @@ const TIEMPO_ESTADO = 1500, TIEMPO_RESPUESTA = 120_000;
 // modelos preferidos para redactar (si están instalados); si no, el primero que no sea de solo autocompletar
 const PREFERIDOS = ["qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "mistral", "gemma2", "qwen2.5-coder:7b", "qwen2.5"];
 
-function pedirOllama(ruta, cuerpo, tiempo, fallo) {
+function pedirOllama(ruta, cuerpo, tiempo, fallo, max = MAX_RESPUESTA) {
   return new Promise((ok, mal) => {
     const datos = cuerpo ? Buffer.from(JSON.stringify(cuerpo)) : null;
     let terminado = false;
@@ -33,7 +36,7 @@ function pedirOllama(ruta, cuerpo, tiempo, fallo) {
       let total = 0; const trozos = [];
       res.on("data", t => {
         total += t.length;
-        if (total > MAX_RESPUESTA) { req.destroy(); fin(mal, fallo("ia_respuesta_grande", 502)); } else trozos.push(t);
+        if (total > max) { req.destroy(); fin(mal, fallo("ia_respuesta_grande", 502)); } else trozos.push(t);
       });
       res.on("end", () => {
         if (res.statusCode !== 200) return fin(mal, fallo("ia_error", 502));   // también 3xx: no se siguen redirecciones
@@ -46,11 +49,20 @@ function pedirOllama(ruta, cuerpo, tiempo, fallo) {
     req.end(datos ?? undefined);
   });
 }
-function elegirModelo(tags) {
-  // los modelos «-base» (solo autocompletar) y los de embeddings no sirven para redactar
-  const nombres = (Array.isArray(tags?.models) ? tags.models : []).map(m => String(m?.name ?? "")).filter(x => x && !/-base\b|embed/.test(x));
-  for (const p of PREFERIDOS) { const m = nombres.find(x => x.startsWith(p)); if (m) return m; }
-  return nombres[0] ?? null;
+// un modelo es remoto si el nombre acaba en -cloud/:cloud o si lleva cualquier campo remote_* (en la raíz o en «details»)
+const CAMPO_REMOTO = /^remote_/i;
+function tieneRemoto(o) {
+  if (!o || typeof o !== "object") return false;
+  return [o, o.details].some(x => x && typeof x === "object" && Object.keys(x).some(k => CAMPO_REMOTO.test(k) && x[k] != null && x[k] !== ""));
+}
+export const esModeloRemoto = m => /[-:]cloud$/i.test(String(m?.name ?? m?.model ?? "")) || /[-:]cloud$/i.test(String(m?.model ?? "")) || tieneRemoto(m);
+// candidatos en orden de preferencia: solo locales; los «-base» (solo autocompletar) y los de embeddings no sirven para redactar
+function candidatos(tags) {
+  const nombres = (Array.isArray(tags?.models) ? tags.models : []).filter(m => m && typeof m === "object" && !esModeloRemoto(m))
+    .map(m => String(m.name ?? "")).filter(x => x && !/-base\b|embed/.test(x));
+  const orden = [];
+  for (const p of PREFERIDOS) for (const x of nombres) if (x.startsWith(p) && !orden.includes(x)) orden.push(x);
+  return [...orden, ...nombres.filter(x => !orden.includes(x))];
 }
 
 // ---- seudonimización ----
@@ -117,9 +129,20 @@ const PEDIDOS = {
 };
 
 export function crearIa(n) {
+  // el primer candidato local que /api/show también confirma como local (sin remote_*)
+  async function modeloLocal() {
+    let tags;
+    try { tags = await pedirOllama("/api/tags", null, TIEMPO_ESTADO, n.fallo); } catch { return { modelo: null, motivo: "sin_ollama" }; }
+    for (const nombre of candidatos(tags).slice(0, 10)) {
+      let info;
+      try { info = await pedirOllama("/api/show", { model: nombre, name: nombre }, TIEMPO_ESTADO * 2, n.fallo, 8 * 1024 * 1024); } catch { continue; }
+      if (!esModeloRemoto({ ...info, name: nombre })) return { modelo: nombre, motivo: null };
+    }
+    return { modelo: null, motivo: "sin_modelo_local" };
+  }
   async function estado() {
-    try { const modelo = elegirModelo(await pedirOllama("/api/tags", null, TIEMPO_ESTADO, n.fallo)); return { disponible: !!modelo, modelo }; }
-    catch { return { disponible: false, modelo: null }; }
+    const { modelo, motivo } = await modeloLocal();
+    return modelo ? { disponible: true, modelo } : { disponible: false, modelo: null, motivo };
   }
   function contexto(cliente, procesos, extra) {
     const l = [`Cliente: [CLIENTE]${cliente.nacionalidad ? `; nacionalidad: ${cliente.nacionalidad}` : ""}${cliente.idioma ? `; idioma: ${cliente.idioma}` : ""}`];
@@ -157,8 +180,8 @@ export function crearIa(n) {
     const seudo = [crearSeudonimos(cliente, null), ...procesos.map(p => crearSeudonimos({}, p.proceso))];
     const ocultar = t => seudo.reduce((s, x) => x.ocultar(s), t), restaurar = t => seudo.reduce((s, x) => x.restaurar(s), t);
     const prompt = ocultar(`${contexto(cliente, procesos, indicacion)}`).slice(0, MAX_CONTEXTO) + `\n\nTarea: ${PEDIDOS[idioma][tarea]}`;
-    const modelo = (await estado()).modelo;
-    if (!modelo) throw n.fallo("ia_no_disponible", 503);
+    const { modelo, motivo } = await modeloLocal();
+    if (!modelo) throw n.fallo(motivo === "sin_modelo_local" ? "sin_modelo_local" : "ia_no_disponible", 503);
     const r = await pedirOllama("/api/generate", { model: modelo, system: SISTEMA[idioma], prompt, stream: false,
       options: { temperature: 0.3, num_predict: 1200 } }, TIEMPO_RESPUESTA, n.fallo);
     const texto = String(r?.response ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim().slice(0, MAX_TEXTO);
