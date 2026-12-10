@@ -787,7 +787,7 @@ function migrarEsquema() {
 // Los datos (AES-256-GCM con la misma llave del cofre; AAD = la cabecera) son entradas [u16 largo del nombre | nombre | u64 largo | bytes]:
 // «crm.db» (instantánea con VACUUM INTO) y «docs/<id>.bin» (ya cifrados). Para importar basta la clave maestra de cuando se hizo.
 const MAGIA = Buffer.from("CRMBAK01");
-const NOMBRE_COPIA = /^crm-\d{8}-\d{6}(-[\w]{1,20})?\.crmbak$/;
+const NOMBRE_COPIA = /^crm-\d{8}-\d{6}(-[\w-]{1,20})?\.crmbak$/;   // «-antes-importar», «-antes-migrar»…
 function nombreCopia(motivo) {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   return `crm-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${motivo ? "-" + motivo : ""}.crmbak`;
