@@ -32,9 +32,9 @@ function ollamaFalso() {
   return { server, prompt: () => visto?.prompt ?? "" };
 }
 
-test("R6-2: el prompt enviado a la IA no contiene la fecha de nacimiento del cliente", { todo: "bug: crearSeudonimos (crm_ia.mjs:84) no tiene regla para cliente.nacimiento y contexto (crm_ia.mjs:147) incluye proceso.notas entero; con nacimiento 1985-03-15 en las notas, el prompt lo lleva en claro" }, async () => {
+test("R6-2: el prompt enviado a la IA no contiene la fecha de nacimiento del cliente", async () => {
   await reiniciarCrm(ok, _pruebas);
-  const cli = await nuevoCliente(ok, { nacimiento: "1985-03-15", consentimientoIa: true });
+  const cli = await nuevoCliente(ok, { apellidos: "Li Bo", nacimiento: "1985-03-15", consentimientoIa: true });
   const proc = await nuevoProceso(ok, cli.id, { notas: "Ana nasceu em 1985-03-15. Contactar Li em ana.li@example.com." });
   const falso = ollamaFalso();
   await new Promise((r) => falso.server.listen(0, "127.0.0.1", r));
@@ -50,7 +50,7 @@ test("R6-2: el prompt enviado a la IA no contiene la fecha de nacimiento del cli
   }
 });
 
-test("R6-4: una palabra de 2 letras del nombre también se seudonimiza sola", { todo: "bug: crearSeudonimos (crm_ia.mjs:94) solo agrega palabras de longitud >= 3; con apellidos 'Li Bo', 'Li' queda en claro en el prompt cuando aparece solo" }, () => {
+test("R6-4: una palabra de 2 letras del nombre también se seudonimiza sola", () => {
   const { ocultar } = crearSeudonimos({ nombre: "Ana", apellidos: "Li Bo" }, null);
   assert.equal(ocultar("Ana Li Bo"), "[CLIENTE]");
   assert.ok(!ocultar("Contactar Li em Madrid").includes("Li"), "la palabra 'Li' sola no debe quedar en claro (hoy: queda)");

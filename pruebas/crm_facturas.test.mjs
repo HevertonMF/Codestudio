@@ -10,7 +10,7 @@ import { HOY, prepararCrm, reiniciarCrm, nuevoCliente, nuevoProceso, nuevaFactur
 
 const { pedir, ok, _pruebas } = await prepararCrm();
 
-test("R6-1: anular una factura pagada deja el cobrado en 0", { todo: "bug: anular (crm_facturas.mjs:191) no toca el pago ligado; resumen (crm_informes.mjs:59) sigue sumando pagos pagado=true, así que cobrado queda en 12100 tras anular" }, async () => {
+test("R6-1: anular una factura pagada deja el cobrado en 0", async () => {
   await reiniciarCrm(ok, _pruebas);
   const cli = await nuevoCliente(ok);
   const proc = await nuevoProceso(ok, cli.id);
@@ -25,7 +25,7 @@ test("R6-1: anular una factura pagada deja el cobrado en 0", { todo: "bug: anula
   assert.equal(despues.cobrado, 0, "la factura anulada ya no debe contar como cobrada (hoy: 12100)");
 });
 
-test("R6-3: emitir una factura de total negativo es rechazado", { todo: "bug: emitir (crm_facturas.mjs:158) no valida total > 0; una línea de -5000 € con IVA 21% se emite como A-AAAA-NNNN con total -6050" }, async () => {
+test("R6-3: emitir una factura de total negativo es rechazado", async () => {
   await reiniciarCrm(ok, _pruebas);
   const cli = await nuevoCliente(ok);
   const f = await nuevaFactura(ok, cli.id, null, [{ concepto: "Descuento", cantidad: 1, precio: -5000, ivaPct: 21, irpfPct: 0 }]);
@@ -33,7 +33,7 @@ test("R6-3: emitir una factura de total negativo es rechazado", { todo: "bug: em
   assert.notEqual(em.s, 200, "emitir un total negativo debe fallar (hoy: 200, total -6050)");
 });
 
-test("R6-3: pagar una factura de total negativo es rechazado", { todo: "bug: pagar (crm_facturas.mjs:175) solo exige estado emitida; si la factura negativa se emitió, pagar la marca pagada (sin proceso) o falla con un 400 confuso (con proceso, porque guardarPago rechaza importes negativos)" }, async () => {
+test("R6-3: pagar una factura de total negativo es rechazado", async () => {
   await reiniciarCrm(ok, _pruebas);
   const cli = await nuevoCliente(ok);
   const f = await nuevaFactura(ok, cli.id, null, [{ concepto: "Descuento", cantidad: 1, precio: -5000, ivaPct: 21, irpfPct: 0 }]);

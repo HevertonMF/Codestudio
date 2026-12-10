@@ -11,7 +11,7 @@ import { prepararCrm, reiniciarCrm, nuevoCliente, nuevoProceso } from "./ayuda_c
 
 const { ok, _pruebas } = await prepararCrm();
 
-test("R6-8: exportarCliente incluye el contenido de los documentos", { todo: "bug: exportarCliente (crm_local.mjs:502) usa filaADocumento (crm_local.mjs:668), que solo devuelve id/procesoId/nombre/tipo/tamano/creado; el contenido cifrado nunca sale en la exportación" }, async () => {
+test("R6-8: exportarCliente incluye el contenido de los documentos", async () => {
   await reiniciarCrm(ok, _pruebas);
   const cli = await nuevoCliente(ok);
   const proc = await nuevoProceso(ok, cli.id);
