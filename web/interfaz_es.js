@@ -1,4 +1,5 @@
 window.INTERFAZ_ES = {
+ "Outro": "Otro",
  "Muitas tentativas. Aguarde antes de tentar novamente.": "Demasiados intentos. Espera antes de volver a intentarlo.",
  "Sobrenome": "Apellidos",
  "Tipo de documento": "Tipo de documento",

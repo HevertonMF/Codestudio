@@ -2468,6 +2468,7 @@
       gap:var(--espacio-3); max-width:760px;
     }
     #crm .crm-formulario label { display:grid; align-content:start; gap:var(--espacio-1); }
+    #crm .crm-formulario textarea { min-height:7rem; resize:vertical; }
     #crm .crm-formulario label:has(input[type="checkbox"]) {
       display:flex; align-items:center;
     }
@@ -5655,7 +5656,7 @@ SOFTWARE.
           const agenda = textoFaseIde("section", "", "inicio-oficina");
           agenda.id = "diaPlazosCrm";
           $("#inicio").prepend(agenda);
-          refrescarDiaCrm();
+          queueMicrotask(refrescarDiaCrm);
         }
       }
 
@@ -25618,6 +25619,7 @@ self.addEventListener("fetch", evento => {
       function crearFormularioCrm(campos, valores, rotulo, guardar) {
         const formulario = textoFaseIde("form", "", "crm-formulario");
         formulario.autocomplete = "off";
+        formulario.spellcheck = false;
         for (const [clave, etiqueta, tipo = "text", obligatorio = false, opciones] of campos) {
           const etiquetaNodo = textoFaseIde("label", etiqueta, tipo === "textarea" ? "crm-ancho" : "");
           const control = document.createElement(opciones ? "select" : tipo === "textarea" ? "textarea" : "input");
@@ -25804,6 +25806,7 @@ self.addEventListener("fetch", evento => {
         const buscar = document.createElement("input");
         buscar.type = "search";
         buscar.autocomplete = "off";
+        buscar.spellcheck = false;
         buscar.maxLength = 120;
         buscar.placeholder = t("Buscar por nome ou documento");
         buscar.setAttribute("aria-label", buscar.placeholder);
@@ -26204,6 +26207,13 @@ self.addEventListener("fetch", evento => {
         const acceso = botonCrm(t("Abrir cofre"), () => cambiarVista("crm"));
         if (cofreCrm !== "abierto") {
           agenda.append(textoFaseIde("p", t("Abra o cofre para ver os prazos."), "muted"), acceso);
+          if (cofreCrm === "desconocido" && vigente()) {
+            void accionCrm(agenda, async () => {
+              const datos = await pedirCrm("cofre", "estado", {}, undefined, vigente);
+              aplicarEstadoCofreCrm(datos);
+              if (cofreCrm === "abierto") refrescarDiaCrm();
+            });
+          }
           return;
         }
         if (!vigente()) return;
@@ -26307,7 +26317,8 @@ self.addEventListener("fetch", evento => {
               acciones.append(botonCrm(t("Baixar"), () => accionCrm(panel, async () => {
                 const { nombre, b64 } = await pedir("documentos", "descargar", { id: documento.id }, 60000);
                 const binario = atob(b64);
-                const bytes = Uint8Array.from(binario, letra => letra.charCodeAt(0));
+                const bytes = new Uint8Array(binario.length);
+                for (let indice = 0; indice < binario.length; indice++) bytes[indice] = binario.charCodeAt(indice);
                 descargarBlob(nombre, new Blob([bytes], { type: "application/octet-stream" }));
               })), botonCrm(t("Apagar documento"), () => confirmarCrm(t("Apagar documento"),
                 t("Deseja apagar este documento definitivamente?"), () => accionCrm(panel, async () => {
@@ -26443,21 +26454,22 @@ self.addEventListener("fetch", evento => {
             aviso: t("O programa fará uma cópia dos dados atuais antes de restaurar."),
             aceitar: t("Restaurar cópia")
           }, () => {
-            const senha = crearFormularioCrm([["clave", t("Senha mestra da cópia"), "password", true]],
+            const formularioClave = crearFormularioCrm([["clave", t("Senha mestra da cópia"), "password", true]],
               {}, t("Restaurar cópia"), async ({ clave }) => {
                 await pedir("copia", "importar", { archivo: copia.archivo, clave, confirmado: true }, 120000);
                 sesionCrm++;
                 await mostrarCrm();
               });
-            contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), senha,
+            contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), formularioClave,
               botonCrm(t("Cancelar"), recargar));
-            senha.elements.clave.focus();
+            formularioClave.elements.clave.focus();
           });
         });
         contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), formulario,
           botonCrm(t("Cancelar"), recargar));
         formulario.elements.frase.focus();
       }
+
 
 
 
