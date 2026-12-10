@@ -26284,14 +26284,15 @@ self.addEventListener("fetch", evento => {
       }
 
       function graficoInformeCrm(meses) {
+        const mesesConImporte = meses.filter(({ facturado, cobrado }) => facturado !== 0 || cobrado !== 0);
         const seccion = textoFaseIde("section", "", "crm-contenido crm-grafico");
         seccion.append(textoFaseIde("h3", t("Faturado e recebido por mês")));
-        if (!meses.length) {
-          seccion.append(textoFaseIde("p", t("Sem movimento no período."), "muted"));
+        if (!mesesConImporte.length) {
+          seccion.append(textoFaseIde("p", t("Nenhuma fatura no período"), "muted"));
           return seccion;
         }
-        const escala = meses.reduce((maximo, mes) => Math.max(maximo, Math.abs(mes.facturado), Math.abs(mes.cobrado)), 1);
-        for (const { mes, facturado, cobrado } of meses) {
+        const escala = mesesConImporte.reduce((maximo, mes) => Math.max(maximo, Math.abs(mes.facturado), Math.abs(mes.cobrado)), 1);
+        for (const { mes, facturado, cobrado } of mesesConImporte) {
           const grupo = textoFaseIde("div", "", "crm-mes-informe");
           const fecha = /^\d{4}-\d{2}$/.test(mes) ? new Date(mes + "-15T12:00:00") : null;
           grupo.append(textoFaseIde("strong", fecha ? fecha.toLocaleDateString(

@@ -2386,7 +2386,7 @@ window.INTERFAZ_ES = {
  "Informe o motivo da anulação.": "Indica el motivo de la anulación.",
  "Esta fatura já foi emitida e não pode ser editada.": "Esta factura ya está emitida y no se puede editar.",
  "Faturado e recebido por mês": "Facturado y cobrado por mes",
- "Sem movimento no período.": "Sin movimientos en el período.",
+ "Nenhuma fatura no período": "Ninguna factura en el período",
  "Faturado": "Facturado",
  "Recebido": "Cobrado",
  "De": "Desde",

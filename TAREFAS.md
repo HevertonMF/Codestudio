@@ -15,6 +15,8 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [x] Telas do CRM — GPT worker → (GPT worker) Nove itens implementados em português e espanhol. Fluxos verificados no Brave com dados fictícios e o módulo real da ponte em diretório isolado, incluindo bloqueio, kanban por arraste, mudança de idioma, erro 404, exportação RGPD e restauração. O vínculo com o checklist usa o nome do anexo enquanto a ponte não oferece um campo próprio. Revisão pelo Claude e teste no Electron pendentes.
 
 ### CRM da assessoria — leva 2 (10/12/2026)
+- [x] Ajustar meses exibidos em Relatórios — GPT worker — gráfico omite meses zerados e mostra uma mensagem curta quando vazio.
+- [ ] Identificar ausência de modelo local do Ollama — GPT worker
 - [x] Telas da leva 2 — GPT worker — assessoria, modelos e contratos, faturas, relatórios e IA local em PT/ES, um commit por item. Fluxos verificados no Brave com ponte simulada, incluindo os avisos de atualização e o layout de relatórios em três larguras. Integração com a ponte real e revisão pelo Claude pendentes.
 
 ### Design — Fase 1 (10/12/2026)
