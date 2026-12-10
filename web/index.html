@@ -26343,6 +26343,54 @@ self.addEventListener("fetch", evento => {
       }
 
 
+      async function mostrarCopiasCrm(contenido, pedir, recargar) {
+        const { copias } = await pedir("copia", "listar");
+        const crear = botonCrm(t("Fazer cópia agora"), () => accionCrm(contenido, async () => {
+          crear.disabled = true;
+          try { await pedir("copia", "exportar", {}, 120000); }
+          finally { crear.disabled = false; }
+          recargar();
+        }), true);
+        contenido.replaceChildren(textoFaseIde("h2", t("Configurações do CRM")),
+          textoFaseIde("h3", t("Cópias de segurança")), crear);
+        if (!comoLista(copias).length) contenido.append(textoFaseIde("p", t("Nenhuma cópia disponível."), "muted"));
+        for (const copia of comoLista(copias)) {
+          const fila = textoFaseIde("div", "", "crm-fila");
+          const info = textoFaseIde("div", "");
+          info.append(textoFaseIde("strong", copia.archivo), textoFaseIde("p", fechaHoraCrm(copia.fecha), "muted"));
+          fila.append(info, botonCrm(t("Restaurar cópia…"), () => prepararRestauracionCrm(contenido, pedir, recargar, copia)));
+          contenido.append(fila);
+        }
+      }
+
+      function prepararRestauracionCrm(contenido, pedir, recargar, copia) {
+        const titulo = t("Restaurar cópia…");
+        const formulario = crearFormularioCrm([
+          ["frase", t("Digite RESTAURAR para continuar"), "text", true]
+        ], {}, t("Continuar"), ({ frase }) => {
+          if (frase !== "RESTAURAR") falloCrm(t("Digite RESTAURAR exatamente como aparece."));
+          confirmarCrm(titulo, {
+            destaque: t("Restaurar esta cópia substitui os dados atuais do CRM."),
+            aviso: t("O programa fará uma cópia dos dados atuais antes de restaurar."),
+            aceitar: t("Restaurar cópia")
+          }, () => {
+            const senha = crearFormularioCrm([["clave", t("Senha mestra da cópia"), "password", true]],
+              {}, t("Restaurar cópia"), async ({ clave }) => {
+                await pedir("copia", "importar", { archivo: copia.archivo, clave, confirmado: true }, 120000);
+                sesionCrm++;
+                await mostrarCrm();
+              });
+            contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), senha,
+              botonCrm(t("Cancelar"), recargar));
+            senha.elements.clave.focus();
+          });
+        });
+        contenido.replaceChildren(textoFaseIde("h3", titulo), textoFaseIde("p", copia.archivo), formulario,
+          botonCrm(t("Cancelar"), recargar));
+        formulario.elements.frase.focus();
+      }
+
+
       function iniciarEntornoEscritorio() {
         document.body.classList.add("escritorio-nativo");
         const modulo = textoFaseIde("section", "", "view");
