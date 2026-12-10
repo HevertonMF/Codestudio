@@ -240,6 +240,9 @@ de 1.000,00 € con IVA 21 % y sin IRPF → base 1.000,00 €, IVA
    número solo nace al emitir: los borradores no gastan número.
 
 **Reglas de la emisión:**
+- Una factura con total cero o negativo no se emite: solo la
+  rectificativa puede tener valores negativos. Si el total sale
+  cero o negativo, revise las líneas antes de emitir.
 - La fecha de la factura nunca puede ser anterior a la de la última
   factura emitida de la misma serie. Si lo intenta, la pantalla
   avisa y el número no se gasta.
@@ -400,8 +403,8 @@ de IA, y solo funcionan modelos instalados localmente en Ollama.
 **Antes de enviar, el programa oculta los datos personales:**
 nombre y apellidos, documento, teléfono, correo, dirección, número
 de expediente y **fecha de nacimiento** se sustituyen por marcadores
-antes de llegar al modelo, incluso cuando aparecen en el texto de
-las notas. La nacionalidad y el idioma del cliente, el tipo y el
+antes de llegar al modelo, incluso las palabras cortas del nombre
+y cuando aparecen en el texto de las notas. La nacionalidad y el idioma del cliente, el tipo y el
 estado de los procesos, la oficina, las fechas, los plazos, la lista
 de documentos y los nombres de los documentos adjuntados van en el
 contexto. En la respuesta, los marcadores vuelven a ser los datos
@@ -431,6 +434,14 @@ borran solas cuando se crea una nueva. Una copia solo se abre con
 la **clave maestra de la época en que se hizo**: guardar la copia
 sin la clave no sirve.
 
+### Borrar una copia
+
+1. En **Configuración del CRM**, junto a la copia, pulse
+   **"Borrar copia"**.
+2. Confirme en la pantalla.
+3. Listo: la copia se borra. **No se puede deshacer**: borre una
+   copia solo si está seguro de que no la va a necesitar.
+
 ### Restaurar una copia
 
 1. En **Configuración del CRM**, junto a la copia, pulse
@@ -458,10 +469,8 @@ copia automática a la nube: la copia extra siempre es manual.
    y el historial del cliente.
 
 Use la exportación antes de borrar un cliente con facturas y cuando
-un cliente pida una copia de sus datos. Tenga en cuenta que **los
-archivos de los documentos no vienen dentro de la exportación**,
-solo los datos sobre ellos. Para descargar cada documento, vaya a
-la pestaña **Documentos** y descárguelos uno por uno.
+un cliente pida una copia de sus datos. **La exportación incluye
+el contenido de los documentos**, hasta 50 MB en total.
 
 ## 15. Borrar un cliente (RGPD)
 
@@ -544,9 +553,12 @@ solo en memoria; bloqueo tras 15 minutos sin uso; 5 errores seguidos
 `facturas`, `informes`, `ia`).
 
 Notas de la Revisión Muse 6 (10/12/2026): anular una factura pagada
-registra la devolución automáticamente (corrección R6-1, confirmada
-por el coordinador); la fecha de nacimiento pasó a ocultarse incluso
-cuando está en las notas del proceso (corrección R6-2). En corrección
-cuando se escribió este manual: incluir el contenido de los documentos
-en la exportación RGPD (R6-8) y el botón de borrar copia en la pantalla
-(R6-9).
+registra la devolución automáticamente (R6-1); la fecha de nacimiento
+pasó a ocultarse incluso cuando está en las notas del proceso (R6-2);
+una factura con total cero o negativo se rechaza al emitir: solo la
+rectificativa es negativa (R6-3); las palabras cortas del nombre
+también se ocultan a la IA (R6-4); la exportación RGPD incluye el
+contenido de los documentos, hasta 50 MB en total (R6-8); cada copia
+tiene el botón "Borrar copia" en la pantalla (R6-9). Las pantallas
+R6-5, R6-6 y R6-7 estaban en corrección en la última confirmación
+del coordinador.

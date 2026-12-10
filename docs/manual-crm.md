@@ -235,6 +235,9 @@ total 1.210,00 €.
    só nasce na hora de emitir: rascunhos não gastam número.
 
 **Regras da emissão:**
+- Uma fatura com total zero ou negativo não é emitida: só a
+  retificativa pode ter valores negativos. Se o total der zero
+  ou negativo, confira os itens antes de emitir.
 - A data da fatura nunca pode ser anterior à da última fatura
   emitida da mesma série. Se tentar, a tela avisa e o número não
   é gasto.
@@ -394,8 +397,8 @@ localmente no Ollama.
 **Antes de enviar, o programa esconde os dados pessoais:**
 nome e apelidos, documento, telefone, e-mail, endereço, número do
 processo e **data de nascimento** são trocados por marcadores
-antes de chegar ao modelo — inclusive quando aparecem no texto
-das notas. A nacionalidade e o idioma do cliente, o tipo e o
+antes de chegar ao modelo — inclusive as palavras curtas do nome
+e quando aparecem no texto das notas. A nacionalidade e o idioma do cliente, o tipo e o
 estado dos processos, o escritório, as datas, os prazos, o
 checklist e os nomes dos documentos anexados vão no contexto.
 Na resposta, os marcadores voltam a ser os dados reais, só na
@@ -425,6 +428,14 @@ apagadas sozinhas quando uma nova é criada. Uma cópia só abre com
 a **senha mestra da época em que foi feita**: guardar a cópia sem
 a senha não serve.
 
+### Apagar uma cópia
+
+1. Em **Configurações do CRM**, ao lado da cópia, clique em
+   **"Apagar cópia"**.
+2. Confirme na tela.
+3. Pronto: a cópia é apagada. **Não dá para desfazer** — só apague
+   uma cópia se tiver certeza de que não vai precisar dela.
+
 ### Restaurar uma cópia
 
 1. Em **Configurações do CRM**, ao lado da cópia, clique em
@@ -451,10 +462,8 @@ cópia automática para a nuvem — a cópia extra é sempre manual.
    e o histórico do cliente.
 
 Use a exportação antes de apagar um cliente com faturas e quando
-um cliente pedir uma cópia dos dados dele. Atenção: **os arquivos
-dos documentos não vêm dentro da exportação** — só os dados sobre
-eles. Para baixar cada documento, vá até a aba **Documentos** e
-baixe um por um.
+um cliente pedir uma cópia dos dados dele. **A exportação inclui
+o conteúdo dos documentos**, até 50 MB no total.
 
 ## 15. Apagar um cliente (RGPD)
 
@@ -536,9 +545,11 @@ só na memória; bloqueio após 15 minutos sem uso; 5 erros seguidos
 `facturas`, `informes`, `ia`).
 
 Notas da Revisão Muse 6 (10/12/2026): anular uma fatura paga
-registra o reembolso automaticamente (correção R6-1, confirmada
-pelo coordenador); a data de nascimento passou a ser escondida
-mesmo quando está nas notas do processo (correção R6-2). Em
-correção quando este manual foi escrito: incluir o conteúdo dos
-documentos na exportação RGPD (R6-8) e o botão de apagar cópia
-na tela (R6-9).
+registra o reembolso automaticamente (R6-1); a data de nascimento
+passou a ser escondida mesmo quando está nas notas do processo
+(R6-2); fatura com total zero ou negativo é recusada ao emitir —
+só a retificativa é negativa (R6-3); as palavras curtas do nome
+também são escondidas da IA (R6-4); a exportação RGPD inclui o
+conteúdo dos documentos, até 50 MB no total (R6-8); cada cópia
+tem o botão "Apagar cópia" na tela (R6-9). As telas R6-5, R6-6
+e R6-7 estavam em correção na última confirmação do coordenador.
