@@ -33,6 +33,20 @@ test("R6-6: el historial muestra el detalle del evento", () => {
   assert.ok(c.includes("evento.detalle"), "la pantalla debe mostrar evento.detalle");
 });
 
+test("el historial localiza todos los resúmenes de la puente", () => {
+  const puente = fs.readFileSync(path.join(raiz, "scripts", "crm_local.mjs"), "utf8");
+  const resumenes = puente.match(/const RESUMENES = \{([\s\S]*?)^\};/m)[1];
+  const titulos = html.match(/const titulosHistorialCrm = (\{[\s\S]*?^      \});/m)[1];
+  const interfaz = JSON.parse(fs.readFileSync(path.join(raiz, "datos", "interfaz_es.json"), "utf8"));
+  const porEvento = JSON.parse(titulos.replace(/,\s*}$/, "}"));
+  const eventos = [...resumenes.matchAll(/"([^"]+)": "([^"]+)"/g)];
+  assert.ok(eventos.length > 0);
+  for (const [, clave, resumen] of eventos) {
+    assert.ok(Object.hasOwn(porEvento, clave), `falta el título para ${clave}`);
+    assert.equal(interfaz[porEvento[clave]], resumen, clave);
+  }
+});
+
 test("R6-7: los errores de la IA tienen mensaje propio en la pantalla", () => {
   const c = cuerpo("avisoCrm");
   assert.ok(c.includes("ia_no_disponible"), "la pantalla debe traducir ia_no_disponible");

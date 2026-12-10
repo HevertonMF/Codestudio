@@ -27146,6 +27146,70 @@ self.addEventListener("fetch", evento => {
           { dateStyle: "short", timeStyle: "short" });
       }
 
+      const titulosHistorialCrm = {
+        "cliente:crear": "Cliente criado",
+        "cliente:actualizar": "Ficha do cliente atualizada",
+        "cliente:borrar": "Cliente excluído com todos os seus dados (RGPD)",
+        "cliente:nota": "Nota de atendimento",
+        "cliente:exportar": "Dados do cliente exportados (RGPD)",
+        "proceso:crear": "Processo aberto",
+        "proceso:actualizar": "Processo atualizado",
+        "proceso:estado": "Estado alterado",
+        "proceso:borrar": "Processo excluído",
+        "plazo:crear": "Prazo criado",
+        "plazo:actualizar": "Prazo atualizado",
+        "plazo:hecho": "Prazo concluído",
+        "plazo:pendiente": "Prazo voltou a ficar pendente",
+        "plazo:borrar": "Prazo excluído",
+        "documento:subir": "Documento anexado",
+        "documento:descargar": "Documento aberto",
+        "documento:borrar": "Documento excluído",
+        "pago:crear": "Pagamento registrado",
+        "pago:actualizar": "Pagamento atualizado",
+        "pago:borrar": "Pagamento excluído",
+        "requisitos:guardar": "Checklist editado",
+        "copia:importar": "Cópia de segurança restaurada",
+        "documento:generar": "Documento gerado a partir de um modelo",
+        "asesoria:guardar": "Dados da assessoria salvos",
+        "modelo:crear": "Modelo criado",
+        "modelo:actualizar": "Modelo atualizado",
+        "modelo:borrar": "Modelo excluído",
+        "factura:crear": "Fatura em rascunho",
+        "factura:actualizar": "Rascunho de fatura atualizado",
+        "factura:emitir": "Fatura emitida",
+        "factura:pagar": "Fatura paga",
+        "factura:anular": "Fatura anulada",
+        "factura:reembolsar": "Reembolso registrado",
+        "factura:rectificar": "Fatura retificativa emitida",
+        "factura:borrar": "Rascunho de fatura excluído",
+        "informe:exportar": "Relatório exportado para CSV",
+        "ia:pedir": "Assistente de IA usado",
+      };
+
+      function tituloHistorialCrm(evento) {
+        const titulo = titulosHistorialCrm[`${evento.entidad}:${evento.accion}`];
+        if (titulo) return t(titulo);
+        const { resumen } = evento;
+        return resumen ? t(resumen) ?? resumen : resumen;
+      }
+
+      function detalleHistorialCrm(detalle) {
+        const pago = detalle.match(/^(-?\d+(?:[.,]\d+)?) € (recibido|pendiente)$/);
+        if (pago) {
+          const [, valor, estado] = pago;
+          return t(estado === "recibido" ? "{valor} € recebido" : "{valor} € pendente", { valor });
+        }
+        if (detalle === "pendiente") return t("pendente");
+
+        const tareas = {
+          "IA: resumen": "Resumo do caso",
+          "IA: faltantes": "Documentos que faltam",
+          "IA: correo": "Rascunho de e-mail",
+          "IA: requerimiento": "Resposta a requerimento",
+        };
+        return Object.hasOwn(tareas, detalle) ? `IA: ${t(tareas[detalle])}` : detalle;
+      }
+
       async function mostrarHistorialCrm(panel, pedir, recargar, cliente) {
         const { historial } = await pedir("historial", "listar", { clienteId: cliente.id });
         const titulo = t("Nova nota de atendimento");
@@ -27163,8 +27227,8 @@ self.addEventListener("fetch", evento => {
         for (const evento of comoLista(historial)) {
           const fila = textoFaseIde("div", "", "crm-proceso");
           fila.append(textoFaseIde("span", fechaHoraCrm(evento.fecha), "muted"),
-            textoFaseIde("strong", evento.texto ? t("Nota de atendimento") : evento.resumen));
-          if (evento.detalle) fila.append(textoFaseIde("p", evento.detalle, "muted"));
+            textoFaseIde("strong", tituloHistorialCrm(evento)));
+          if (evento.detalle) fila.append(textoFaseIde("p", detalleHistorialCrm(evento.detalle), "muted"));
           if (evento.texto) fila.append(textoFaseIde("p", evento.texto, "crm-nota"));
           panel.append(fila);
         }
