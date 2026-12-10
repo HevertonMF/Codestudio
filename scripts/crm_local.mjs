@@ -50,6 +50,7 @@ const carpetaCopias = () => path.join(base(), "copias");
 const KDF = { n: 2 ** 17, r: 8, p: 1 };
 const MIN_CLAVE = 12, MAX_CLAVE = 1024;
 const INACTIVIDAD = 15 * 60_000;
+let MAX_EXPORTAR_DOCS = 50 * 1024 * 1024;   // exportarCliente: contenido de los documentos, en total (solo las pruebas lo cambian)
 const MAX_DOC = 25 * 1024 * 1024, MAX_CUERPO_DOC = 36_000_000, MAX_CUERPO = 1_000_000;
 const MAX_COPIAS = 10, CADA_COPIA = 24 * 3600_000;
 const VERIFICADOR = "codestudio-crm-v1";
@@ -350,7 +351,7 @@ function requisitos(tipo, items) {
 // Lo concreto (p. ej. «arraigo social: documentación → presentado») va cifrado en «detalle»; la nota de atención, en «texto».
 const RESUMENES = {
   "cliente:crear": "Cliente creado", "cliente:actualizar": "Ficha del cliente actualizada", "cliente:borrar": "Cliente borrado con todos sus datos (RGPD)",
-  "cliente:nota": "Nota de atención",
+  "cliente:nota": "Nota de atención", "cliente:exportar": "Datos del cliente exportados (RGPD)",
   "proceso:crear": "Proceso abierto", "proceso:actualizar": "Proceso actualizado", "proceso:estado": "Estado cambiado", "proceso:borrar": "Proceso borrado",
   "plazo:crear": "Plazo creado", "plazo:actualizar": "Plazo actualizado", "plazo:hecho": "Plazo hecho", "plazo:pendiente": "Plazo pendiente otra vez",
   "plazo:borrar": "Plazo borrado",
@@ -499,18 +500,38 @@ function borrarCliente(cid, confirmado) {
   return { ok: true, documentosBorrados: archivos.length };
 }
 // RGPD (acceso y portabilidad): todo lo del cliente en un JSON legible
+// RGPD (derecho de acceso y portabilidad): todo lo del cliente, también el CONTENIDO de los documentos, descifrado, en base64
+// con nombre y tipo. Límite: MAX_EXPORTAR_DOCS (50 MB en total, sin contar el base64) para que la respuesta quepa en memoria.
+// Los documentos van en orden de alta; el que ya no cabe sale sin contenido («b64: null, omitido: "limite"») y se cuenta en
+// «documentosOmitidos»: la persona los descarga uno a uno (documentos:descargar). Un .bin que falta o no se descifra sale con
+// «omitido: "no_existe" | "corrupto"». No se anota cada documento como «abierto»: la exportación entera ya queda en el historial.
 function exportarCliente(cid) {
   const { cliente } = obtenerCliente(cid);
+  transaccion(() => anotar(cid, "cliente", cid, "exportar"));
   const procesos = db.prepare("SELECT * FROM procesos WHERE cliente_id = ? ORDER BY creado").all(cid).map(filaAProceso);
   const ids = procesos.map(p => p.id);
   const porProceso = (tabla, conv) => ids.flatMap(pid => db.prepare(`SELECT * FROM ${tabla} WHERE proceso_id = ? ORDER BY creado`).all(pid).map(conv));
   return {
     exportado: ahora(), formato: "codestudio-crm/cliente-v1", cliente, procesos,
     plazos: porProceso("plazos", filaAPlazo), pagos: porProceso("pagos", filaAPago),
-    documentos: porProceso("documentos", filaADocumento),
+    ...documentosParaExportar(porProceso("documentos", filaADocumento)),
     facturas: db.prepare("SELECT * FROM facturas WHERE cliente_id = ? ORDER BY creado").all(cid).map(f => facturas.filaAFactura(f, true)),
     historial: historialCliente(cid).historial,
   };
+}
+
+function documentosParaExportar(lista) {
+  let total = 0, omitidos = 0;
+  const documentos = lista.map(doc => {
+    if (total + doc.tamano > MAX_EXPORTAR_DOCS) { omitidos++; return { ...doc, b64: null, omitido: "limite" }; }
+    let caja; try { caja = fs.readFileSync(rutaBin(doc.id)); } catch { omitidos++; return { ...doc, b64: null, omitido: "no_existe" }; }
+    let datos; try { datos = descifrarCon(usarLlave(), caja, `doc:${doc.id}`); } catch { omitidos++; return { ...doc, b64: null, omitido: "corrupto" }; }
+    total += datos.length;
+    const b64 = datos.toString("base64");
+    datos.fill(0);
+    return { ...doc, b64 };
+  });
+  return { documentos, documentosOmitidos: omitidos, limiteDocumentos: MAX_EXPORTAR_DOCS };
 }
 
 // ---- procesos ----
@@ -1092,4 +1113,4 @@ export async function atenderCrm({ req, ruta, responder, elegirCarpeta }) {
 
 // para las pruebas
 export const _pruebas = { cerrarCofre, cerrarDb, forzarInactividad: () => { ultimoUso = Date.now() - INACTIVIDAD - 1; }, rutaDb, carpetaDocs, carpetaCopias,
-  puertoIa: _puertoIa };
+  puertoIa: _puertoIa, limiteExportar: b => { MAX_EXPORTAR_DOCS = b; } };

@@ -138,6 +138,28 @@ sinClaro(path.join(base, "crm.db"), [...EN_CLARO, "nacionalidad espa", "Jorgito"
 paso("editar y borrar: nada en claro en crm.db");
 const exp = await ok("clientes", { accion: "exportarCliente", id: c1.id });
 assert.equal(exp.cliente.email, "ana@example.com"); assert.equal(exp.procesos.length, 1); assert.equal(exp.documentos.length, 1); assert.equal(exp.pagos.length, 2); paso("exportarCliente (RGPD) completo");
+// R6-8: el export lleva el contenido de los documentos (descifrado, base64, con nombre y tipo), hasta el límite total
+const docOrig = await ok("documentos", { accion: "descargar", id: exp.documentos[0].id });
+assert.deepEqual([exp.documentos[0].nombre, exp.documentos[0].tipo, exp.documentos[0].b64, exp.documentos[0].omitido],
+  [docOrig.nombre, docOrig.tipo, docOrig.b64, undefined]);
+assert.ok(Buffer.from(exp.documentos[0].b64, "base64").length === exp.documentos[0].tamano && exp.documentos[0].tamano > 0);
+assert.deepEqual([exp.documentosOmitidos, exp.limiteDocumentos], [0, 50 * 1024 * 1024]);
+assert.ok(exp.historial.some(h => h.resumen === "Datos del cliente exportados (RGPD)"));
+const docGrande = (await ok("documentos", { accion: "subir", procesoId: p1.id, nombre: "EXPORT-GRANDE.bin", tipo: "application/octet-stream",
+  b64: Buffer.alloc(3000, 7).toString("base64") })).documento;
+_pruebas.limiteExportar(exp.documentos[0].tamano + 100);   // cabe el primero, no el de 3000 bytes
+let expL = await ok("clientes", { accion: "exportarCliente", id: c1.id });
+assert.deepEqual(expL.documentos.map(d => [d.id, !!d.b64, d.omitido ?? null]), [[exp.documentos[0].id, true, null], [docGrande.id, false, "limite"]]);
+assert.equal(expL.documentosOmitidos, 1);
+_pruebas.limiteExportar(50 * 1024 * 1024);
+fs.renameSync(path.join(base, "docs", `${docGrande.id}.bin`), path.join(base, "docs", `${docGrande.id}.tmp`));
+expL = await ok("clientes", { accion: "exportarCliente", id: c1.id });
+assert.deepEqual([expL.documentos[1].omitido, expL.documentosOmitidos], ["no_existe", 1]);
+fs.renameSync(path.join(base, "docs", `${docGrande.id}.tmp`), path.join(base, "docs", `${docGrande.id}.bin`));
+expL = await ok("clientes", { accion: "exportarCliente", id: c1.id });
+assert.equal(Buffer.from(expL.documentos[1].b64, "base64").equals(Buffer.alloc(3000, 7)), true);
+await ok("documentos", { accion: "borrar", id: docGrande.id });
+paso("exportarCliente lleva el contenido de los documentos (base64, nombre y tipo) hasta 50 MB en total; lo que no cabe o falta sale con «omitido» y se cuenta");
 
 // cerrar, clave errada, espera, inactividad
 await ok("cofre", { accion: "cerrar" });
