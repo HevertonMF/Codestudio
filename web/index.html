@@ -2791,6 +2791,16 @@
     .ide-carpeta-acciones .btn, .ide-zoom .btn { margin:0; }
     .ide-carpeta-abierta { font-size:13px; color:var(--text); background:var(--surface-2); padding:3px 8px; border-radius:var(--radio-control); }
     .ide-carpeta-abierta::before { content:"●"; color:var(--exito); margin-inline-end:6px; }
+    .ide-raiz-espacio { border-block-end:1px solid var(--line); }
+    .ide-raiz-espacio > summary { display:flex; align-items:center; gap:6px; padding:4px 8px; }
+    .ide-raiz-espacio > summary::before { content:"›"; }
+    .ide-raiz-espacio[open] > summary::before { content:"⌄"; }
+    .ide-raiz-espacio > summary .ide-mini { margin-inline-start:auto; }
+    .ide-raiz-espacio > summary .ide-carpeta-nombre { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
+    .ide-acciones-espacio { display:flex; flex-wrap:wrap; gap:4px; padding:4px 8px; }
+    .ide-migas-espacio { flex:none; padding:4px 10px; font-size:13px; overflow:hidden; text-overflow:ellipsis;
+      white-space:nowrap; color:var(--muted); border-bottom:1px solid var(--line); }
+    #ideProyectoTerminalPc { max-width:42%; }
     .ide-vacia { background:var(--surface); }
     .ide-vacia-cuerpo { flex:1; min-height:0; overflow:auto; display:grid; align-items:center; padding:clamp(16px,5vw,64px); }
     .ide-vacia-cuerpo h2 { font-size:clamp(22px,3vw,32px); margin:0 0 8px; }
@@ -5788,7 +5798,7 @@ SOFTWARE.
           const abrir = (proyecto, despues) => {
             cambiarVista("editor");
             if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
-            else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, false, null, despues);
+            else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, despues);
           };
           cabecera.append(textoFaseIde("h2", t(actualizado ? "O meu dia" : "Seu escritório")));
           if (actualizado && recientes.some(proyecto => proyecto.existe)) {
@@ -6733,6 +6743,11 @@ SOFTWARE.
         return (await dir.requestPermission(op)) === "granted";   // hace falta un clic del usuario (lo es: viene de un botón)
       }
       async function abrirEspacioLocal(dir, sinDisco, forzar, claveReciente, reabrir = false) {
+        if (espaciosOcupadosIde) return;
+        if (!forzar && espacioLocal?.e.pc) {
+          return confirmarSalidaEspacioIde([...espaciosPcIde.values()], () =>
+            abrirEspacioLocal(dir, sinDisco, true, claveReciente, reabrir));
+        }
         if (!forzar && espacioLocal && espacioLocal.est && espacioLocal.est.sucios.size) {
           confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), () => abrirEspacioLocal(dir, sinDisco, true, claveReciente));
           return;
@@ -6764,7 +6779,7 @@ SOFTWARE.
         const e = { id: "local:" + (clave || nombre), titulo: nombre, local: true, archivos,
           archivo_principal: (archivos.find(a => /^(app|main|index)\.(py|html)$/i.test(a.ruta)) || archivos.find(a => !a.binario && !a.ruta.endsWith(".gitkeep")) || {}).ruta || "" };
         if (espacioLocal?.est) guardarSesionIde(espacioLocal.est);
-        if (espacioLocal?.e.pc) liberarEspacioPcIde(espacioLocal.est);
+        if (espacioLocal?.e.pc) limpiarEspaciosPcIde();
         estadosIde.delete(e.id);
         espacioLocal = { e, dir: sinDisco ? null : dir, enDisco: new Set(archivos.map(a => a.ruta)), fechas, omitidos, ignoradas: ignoradas || [] };
         espacioLocal.primeraVez = true;
@@ -6805,15 +6820,18 @@ SOFTWARE.
       }
 
       function htmlCarpetaTrabajoIde(e) {
+        const actual = e?.pc && datosEspacioIde?.actual;
+        const nombre = actual?.nombre || (actual?.proyectos.length > 1 ? t("Workspace ({n} pastas)", { n: actual.proyectos.length }) : e?.titulo);
         const ruta = e?.pc?.ruta;
         return `<div class="ide-carpeta-trabajo" role="group" aria-label="${t("Pasta de trabalho")}">
           <div class="ide-carpeta-identidad">
-            <strong>${e ? escaparHtml(e.titulo) : t("Nenhuma pasta aberta")}</strong>
+            <strong>${nombre ? escaparHtml(nombre) : t("Nenhuma pasta aberta")}</strong>
             ${ruta ? `<span class="ide-ruta-trabajo">${escaparHtml(ruta)}</span>` : ""}
           </div>
           ${e ? `<span class="ide-carpeta-abierta">${t("Aberta — pronta para trabalhar")}</span>` : ""}
           <div class="ide-carpeta-acciones">
             <button type="button" class="btn primary" id="ideAbrirCarpetaTrabajo">${ico("carpeta")}${t("Abrir pasta de trabalho…")}</button>
+            ${puenteDisponibleIde() ? `<button type="button" class="btn ghost" id="ideAgregarCarpetaTrabajo">${t("Adicionar pasta à workspace…")}</button>` : ""}
             <button type="button" class="btn ghost" id="ideCarpetasRecientes" aria-haspopup="dialog">${t("Recentes")}</button>
           </div>
         </div>`;
@@ -6821,6 +6839,8 @@ SOFTWARE.
 
       function conectarCarpetaTrabajoIde() {
         $("#ideAbrirCarpetaTrabajo").onclick = elegirCarpetaTrabajoIde;
+        const agregar = $("#ideAgregarCarpetaTrabajo");
+        if (agregar) agregar.onclick = () => elegirCarpetaEspacioIde("agregar");
         $("#ideCarpetasRecientes").onclick = () => abrirCarpetasRecientesIde();
       }
 
@@ -6828,10 +6848,14 @@ SOFTWARE.
 
       function elegirCarpetaTrabajoIde() {
         cancelarReaperturaPcIde();
-        if (window.codestudioNativo && tokenPuenteIde()) { abrirCarpetasPcIde(); return; }
+        if (puenteDisponibleIde()) return elegirCarpetaEspacioIde("abrir");
+        return elegirCarpetaNavegadorIde();
+      }
+
+      function elegirCarpetaNavegadorIde() {
         const dialogo = dialogoFaseIde(t("Abrir pasta de trabalho…"));
         const cerrarY = accion => () => { dialogo.close(); return accion(); };
-        if (puenteDisponibleIde()) dialogo.append(botonFaseIde(t("Abrir pasta do PC…"), cerrarY(abrirCarpetasPcIde)));
+        dialogo.append(botonFaseIde(t("Abrir pasta do PC…"), cerrarY(abrirCarpetasPcIde)));
         if (PUEDE_DISCO) {
           dialogo.append(botonFaseIde(t("Abrir pasta do computador"), cerrarY(async () => {
             let dir;
@@ -6872,6 +6896,29 @@ SOFTWARE.
       }
 
       async function carpetasRecientesIde() {
+        if (tokenPuenteIde()) {
+          try {
+            const { actual, recientes, guardados } = await solicitarPuenteIde("/espacios", { espera: 2500 });
+            const clave = entrada => JSON.stringify([entrada.nombre, entrada.proyectos.map(p => p.id).sort()]);
+            const vistas = new Set();
+            const sinRepetir = entrada => {
+              const id = clave(entrada);
+              if (!entrada.proyectos.length || vistas.has(id)) return false;
+              vistas.add(id);
+              return true;
+            };
+            const historial = actual.proyectos.length > 1 || actual.nombre ? [actual, ...recientes] : recientes;
+            const principales = historial.filter(sinRepetir).slice(0, 5);
+            vistas.clear();
+            principales.forEach(sinRepetir);
+            return [...principales, ...guardados.filter(sinRepetir)].map(entrada => ({
+              nombre: entrada.nombre || entrada.proyectos.map(p => p.nombre).join(", "),
+              ruta: entrada.proyectos.map(p => p.ruta).join("\n"),
+              espacio: !!entrada.nombre || entrada.proyectos.length > 1,
+              abrir: () => abrirConjuntoIde(entrada.proyectos, entrada.nombre)
+            }));
+          } catch (_) { /* La lista del navegador sigue disponible sin la puente. */ }
+        }
         const navegador = PUEDE_DISCO ? await espaciosRecientes() : [];
         const ultimoPc = leerAjusteIde(CLAVE_ESPACIO_PC, null), pc = recientesPcIde();
         if (ultimoPc?.id && !pc.some(p => p.id === ultimoPc.id)) pc.unshift({ ...ultimoPc, abierto: 0 });
@@ -6879,7 +6926,7 @@ SOFTWARE.
           ...carpeta, abrir: () => abrirEspacioLocal(carpeta.dir, null, false, carpeta.clave),
           quitar: () => quitarCarpetaNavegadorIde(carpeta.clave)
         })), ...(puenteDisponibleIde() ? pc.map(carpeta => ({
-          ...carpeta, abrir: () => herramientasProyectoPcIde(ide) ? cambiarProyectoAbiertoIde(carpeta) : abrirEspacioPcIde(carpeta),
+          ...carpeta, abrir: () => abrirEspacioPcIde(carpeta),
           quitar: () => quitarCarpetaPcRecienteIde(carpeta.id)
         })) : [])].sort((a, b) => b.abierto - a.abierto).slice(0, 5);
       }
@@ -6895,9 +6942,12 @@ SOFTWARE.
             const fila = textoFaseIde("div", "", "espacio-fila");
             const abrir = botonFaseIde(carpeta.nombre, () => { dialogo.close(); void carpeta.abrir(); });
             abrir.title = carpeta.ruta || carpeta.nombre;
-            const quitar = botonFaseIde(t("Tirar da lista"), async () => { await carpeta.quitar(); void pintar(); });
-            quitar.setAttribute("aria-label", t("Tirar da lista: {nome}", { nome: carpeta.nombre }));
-            fila.append(abrir, quitar);
+            fila.append(abrir);
+            if (carpeta.quitar) {
+              const quitar = botonFaseIde(t("Tirar da lista"), async () => { await carpeta.quitar(); void pintar(); });
+              quitar.setAttribute("aria-label", t("Tirar da lista: {nome}", { nome: carpeta.nombre }));
+              fila.append(quitar);
+            }
             return fila;
           }));
           if (!carpetas.length) lista.append(textoFaseIde("p", t("Nenhuma pasta aberta ainda.")));
@@ -6915,7 +6965,7 @@ SOFTWARE.
       let intentoReaperturaNavegadorIde = false;
       async function reabrirCarpetaNavegadorIde() {
         const clave = leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null);
-        if (!PUEDE_DISCO || !clave || intentoReaperturaNavegadorIde) return;
+        if (!PUEDE_DISCO || !clave || intentoReaperturaNavegadorIde || reaperturaPcIde) return;
         intentoReaperturaNavegadorIde = true;
         const carpeta = (await espaciosRecientes()).find(carpeta => carpeta.clave === clave);
         if (!carpeta || espacioLocal || !$("#editor").classList.contains("active") || $("dialog[open]")) return;
@@ -6926,12 +6976,12 @@ SOFTWARE.
       }
 
       function cerrarEspacioLocal() {
+        if (espacioLocal?.e.pc) return cerrarConjuntoIde();
         const est = espacioLocal && espacioLocal.est;
         const cerrar = () => {
           guardarAjusteIde(CLAVE_ESPACIO_PC, null);
           guardarAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null);
           if (profesorIde) cerrarProfesorIde(); guardarSesionIde(est);
-          if (herramientasProyectoPcIde(est)) proyectosAbiertosIde.delete(est.ej.pc.id);
           liberarEspacioPcIde(est); if (ide && ide.pantallaCompleta) { ide.pantallaCompleta = false; ajustarAlturasIde(); } estadosIde.delete(espacioLocal.e.id); espacioLocal = null; ide = null; document.documentElement.classList.remove("ide-bloqueo"); mostrarEditorLocal(); };
         if (est && est.sucios.size) confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: espacioLocal.e.titulo }), cerrar);
         else cerrar();
@@ -7026,16 +7076,20 @@ SOFTWARE.
       function abrirIde(e) {
         const previo = estadosIde.get(e.id);
         if (previo && (previo.sucios.size || previo.ej === e || sesionDepuracionIde?.est === previo)) { ide = previo; return; }
+        ide = crearEstadoIde(e);
+      }
+
+      function crearEstadoIde(e, carpetasPc = [], omitidos) {
         const archivos = JSON.parse(JSON.stringify(comoLista(e.archivos))).filter(a => rutaValida(a.ruta));
         const visibles = archivos.filter(a => !a.ruta.endsWith(".gitkeep"));   // el .gitkeep solo guarda carpetas vacías: no se abre
         const primero = (visibles.find(a => a.ruta === e.archivo_principal) || visibles.find(a => !a.binario) || visibles[0] || {}).ruta;
-        ide = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
-        if (e.pc) ide.pc = { carpetas: espacioLocal?.carpetasPc || new Set(), omitidos: espacioLocal?.omitidos, conflictos: new Set() };
-        restaurarSesionIde(ide);
-        estadosIde.set(e.id, ide);
+        const est = { ej: e, archivos, abiertos: primero ? [primero] : [], activo: primero || null, sucios: new Set(), docs: new Map(), ejecutando: false };
+        if (e.pc) est.pc = { carpetas: new Set(carpetasPc), omitidos, conflictos: new Set() };
+        restaurarSesionIde(est);
+        estadosIde.set(e.id, est);
+        return est;
       }
-      function docDe(ruta) {
-        const est = ide;
+      function docDe(ruta, est = ide) {
         if (!est.docs.has(ruta)) {
           const a = est.archivos.find(x => x.ruta === ruta);
           const d = CodeMirror.Doc(a && !a.binario ? a.contenido : "", modoCM(ruta) || "text/plain");
@@ -7258,6 +7312,7 @@ SOFTWARE.
               <details class="ide-lateral" open><summary>${t(c.id === "editor" ? "Pasta de trabalho" : "Arquivos")}<span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">${iconoLucide("square-minus")}</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">${iconoLucide("square-plus")}</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}">${iconoLucide("trash")}</button></span></summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
                 <button class="btn small ghost" id="ideGit">${t("Git")}</button>
+                <div class="ide-acciones-espacio" id="ideAccionesEspacio" ${e.pc ? "" : "hidden"}></div>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
                 <div class="ide-biblio">
@@ -7278,6 +7333,7 @@ SOFTWARE.
                 </div>
                 <nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>
                 <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
+                ${e.pc ? `<div class="ide-migas-espacio" id="ideMigasEspacio" aria-label="${t("Caminho do arquivo")}" hidden></div>` : ""}
                 <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
                 <div class="ide-editores">
                   <div id="ideBarraDepuracion" role="toolbar" aria-label="${t("Depuração")}" hidden></div>
@@ -7346,6 +7402,7 @@ SOFTWARE.
                 <div class="ide-puente-fila ide-terminal-pc-barra">
                   <div id="idePestanasTerminalPc" role="group" aria-label="${t("Terminais do PC")}"></div>
                   <button class="ide-mini" id="ideNuevoTerminalPc" title="${t("Novo terminal")}" aria-label="${t("Novo terminal")}">+</button>
+                  <select id="ideProyectoTerminalPc" aria-label="${t("Pasta do terminal")}" hidden></select>
                   <span class="muted ide-puente-ruta" id="ideRutaPc"></span>
                   <button class="btn small ghost" id="ideCarpetaPc">${t("Conectar ao PC")}</button>
                 </div>
@@ -7411,8 +7468,21 @@ SOFTWARE.
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
-        $("#ideRecolher").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(carpetasIde(ide)); pintarArbolIde(); };   // dentro del <summary>: no cierra la lista
-        $("#ideExpandir").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); ide.cerradas = new Set(); pintarArbolIde(); };
+        const plegarArbol = cerrar => evento => {
+          evento.preventDefault(); evento.stopPropagation();
+          const estados = ide.pc ? [...espaciosPcIde.values()].map(({ est }) => est) : [ide];
+          for (const est of estados) {
+            est.cerradas = new Set(cerrar ? carpetasIde(est) : []);
+            if (est.pc) {
+              if (cerrar) raicesCerradasEspacioIde.add(est.ej.pc.id);
+              else raicesCerradasEspacioIde.delete(est.ej.pc.id);
+            }
+            programarSesionIde(est);
+          }
+          pintarArbolIde();
+        };
+        $("#ideRecolher").onclick = plegarArbol(true);
+        $("#ideExpandir").onclick = plegarArbol(false);
         $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); borrarTodoIde(); };   // dentro del <summary>: no cierra la lista
         if ($("#ideEspacios")) {
           $("#ideEspacios").onclick = cerrarEspacioLocal;
@@ -7451,6 +7521,10 @@ SOFTWARE.
         conectarPuntosIde(ide.cm, () => ide.activo);
         pintarBarraDepuracionIde();
         if (c.id === "editor") conectarCarpetaTrabajoIde();
+        if (e.pc) $("#ideAccionesEspacio").append(
+          botonFaseIde(t("Adicionar pasta à workspace…"), () => elegirCarpetaEspacioIde("agregar")),
+          botonFaseIde(t("Salvar workspace como…"), guardarConjuntoIde)
+        );
         $("#ideReducirLetra").onclick = () => cambiarTamanoLetraIde(-1);
         $("#ideAumentarLetra").onclick = () => cambiarTamanoLetraIde(1);
         pintarZoomIde();
@@ -7525,7 +7599,7 @@ SOFTWARE.
         ide.cerradas = ide.cerradas || new Set();
         programarSesionIde();
         const filtrando = !!(ide.filtro && ide.filtro.trim());
-        if (ide.pc) pintarArbolPcIde(el, filtrando);
+        if (ide.pc) pintarRaicesEspacioIde(el, filtrando);
         else {
         const arbol = Object.create(null);
         for (const a of archivosFiltradosIde()) {
@@ -7546,21 +7620,25 @@ SOFTWARE.
         }).join("");
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
         }
+        const activarRaiz = b => activarProyectoEspacioIde(b.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz);
         el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = ev => {
+          activarRaiz(b);
           const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
           // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
           if (texto && (ev.ctrlKey || ev.metaKey || (ide.derecha && ide.ladoActivo === "derecha"))) { alternarDivisionIde(r); pintarArbolIde(); return; }
           abrirArchivoIde(r);
         });
-        el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => renombrarArchivoIde(b.dataset.ideRen));
-        el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => borrarArchivoIde(b.dataset.ideDel));
-        const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
+        el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => { activarRaiz(b); renombrarArchivoIde(b.dataset.ideRen); });
+        el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => { activarRaiz(b); borrarArchivoIde(b.dataset.ideDel); });
+        const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); activarRaiz(b); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
         el.querySelectorAll("[data-carp-nuevo]").forEach(boton(b => nuevoArchivoIde(b.dataset.carpNuevo)));
         el.querySelectorAll("[data-carp-sub]").forEach(boton(b => nuevaCarpetaIde(b.dataset.carpSub)));
         el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
         el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
         el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando || !d.isConnected) return;   // el aviso de un árbol ya redibujado no cuenta
-          d.open ? ide.cerradas.delete(d.dataset.carpeta) : ide.cerradas.add(d.dataset.carpeta); programarSesionIde(); });
+          const id = d.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz;
+          const est = espaciosPcIde.get(id)?.est || ide;
+          d.open ? est.cerradas.delete(d.dataset.carpeta) : est.cerradas.add(d.dataset.carpeta); programarSesionIde(est); });
         // arrastrar dentro del árbol: archivos y carpetas a otra carpeta (o a la raíz)
         el.querySelectorAll("[data-ide-mover]").forEach(f => f.ondragstart = ev => { ev.dataTransfer.setData("application/x-ide-ruta", f.dataset.ideMover); ev.dataTransfer.effectAllowed = "move"; });
         el.querySelectorAll("details[data-carpeta] > summary").forEach(s => s.ondragstart = ev => { ev.stopPropagation(); ev.dataTransfer.setData("application/x-ide-ruta", s.parentElement.dataset.carpeta + "/"); ev.dataTransfer.effectAllowed = "move"; });
@@ -7569,15 +7647,14 @@ SOFTWARE.
         programarSesionIde();
         pintarProyectosAbiertosIde();
         const el = $("#idePestanas"); if (!el) return;
-        if (ide.pc) pintarPestanasPcIde(el);
-        else el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
+        if (ide.pc) { pintarPestanasPcIde(el); return; }
+        el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
             <button class="ide-pestana-nombre" data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${escaparHtml(r.split("/").pop())}${ide.sucios.has(r) ? " ●" : ""}</button>
             <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
           if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
-          if (ide.pc && ide.derecha === b.dataset.ideCerrar) ide.derecha = null;
           if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
@@ -7665,6 +7742,12 @@ SOFTWARE.
       }
       function mostrarArchivoIde(enfocar = true) {
         cancelarFantasma();
+        const migas = $("#ideMigasEspacio");
+        if (migas) {
+          const partes = ide.activo ? [rotuloProyectoEspacioIde(ide.ej.pc), ...ide.activo.split("/")] : [];
+          migas.hidden = !partes.length;
+          migas.title = migas.textContent = partes.join(" › ");
+        }
         const a = ide.archivos.find(x => x.ruta === ide.activo), editor = $("#ideEditor"), vista = $("#ideVista");
         if (!editor) return;
         if (ide.ladoActivo === "derecha" && !ide.derecha) ide.ladoActivo = "izquierda";
@@ -8717,6 +8800,10 @@ SOFTWARE.
           if (!tieneArchivos(ev) && !mover) return;
           if (mover && !arbol.contains(ev.target)) return;
           ev.preventDefault(); ev.stopPropagation();
+          const destino = ev.target.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz;
+          if (mover && destino && destino !== ide.ej.pc?.id) {
+            limpiar(); ev.dataTransfer.dropEffect = "none"; return;
+          }
           ev.dataTransfer.dropEffect = mover ? "move" : "copy";
           if (!mover) raiz.classList.add("soltando");
           marcarDestino(ev);
@@ -8724,9 +8811,16 @@ SOFTWARE.
         raiz.addEventListener("dragleave", ev => { if (!ev.relatedTarget || !raiz.contains(ev.relatedTarget)) limpiar(); });
         raiz.addEventListener("drop", async ev => {
           const ruta = ev.dataTransfer.getData("application/x-ide-ruta"), carpeta = carpetaBajo(ev);
-          if (ruta) { if (!arbol.contains(ev.target)) return; ev.preventDefault(); ev.stopPropagation(); limpiar(); moverAIde(ruta, carpeta); return; }
+          const destino = ev.target.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz;
+          if (ruta) {
+            if (!arbol.contains(ev.target)) return;
+            ev.preventDefault(); ev.stopPropagation(); limpiar();
+            if (!destino || destino === ide.ej.pc?.id) moverAIde(ruta, carpeta);
+            return;
+          }
           if (!tieneArchivos(ev)) return;
           ev.preventDefault(); ev.stopPropagation(); limpiar();   // sin esto el editor pegaría el texto del archivo
+          activarProyectoEspacioIde(destino);
           const est = ide, lista = await archivosDeArrastreIde(ev.dataTransfer);
           if (ide !== est) return;
           await subirArchivosIde(lista, carpeta);
@@ -10549,28 +10643,31 @@ SOFTWARE.
       }
 
       let reaperturaPcIde = null, intentoReaperturaPcIde = false;
-      function reabrirUltimoPcIde() {
+      async function reabrirUltimoPcIde() {
         const aviso = $("#espaciosEstado"), vinculo = leerAjusteIde(CLAVE_ESPACIO_PC, null);
-        if (!aviso || espacioLocal || !$("#editor").classList.contains("active") || !vinculo?.id || !tokenPuenteIde()) return;
-        if (reaperturaPcIde?.aviso === aviso) return;
-        if (intentoReaperturaPcIde && !reaperturaPcIde) return;
-        aviso.append(textoFaseIde("span", t("Reabrindo {nome}…", { nome: vinculo.nombre })), botonFaseIde(t("Cancelar"), cancelarReaperturaPcIde));
-        if (reaperturaPcIde) { reaperturaPcIde.aviso = aviso; return; }
+        if (!aviso || espacioLocal || !$("#editor").classList.contains("active") || !tokenPuenteIde() ||
+            intentoReaperturaPcIde || leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null)) return;
         intentoReaperturaPcIde = true;
-        const reabrir = { aviso };
-        reaperturaPcIde = reabrir;
-        reabrir.reloj = setTimeout(async () => {
-          await abrirEspacioPcIde(vinculo, false, reabrir);
-          if (reaperturaPcIde === reabrir) reaperturaPcIde = null;
-        }, 650);
+        const reapertura = reaperturaPcIde = { aviso };
+        aviso.append(textoFaseIde("span", t("Carregando…")), botonFaseIde(t("Cancelar"), cancelarReaperturaPcIde));
+        try {
+          const datos = await solicitarPuenteIde("/espacios", { espera: 2500 });
+          if (reaperturaPcIde !== reapertura || espacioLocal) return;
+          if (datos.actual.proyectos.length) {
+            reapertura.datos = datos;
+            await abrirConjuntoIde(datos.actual.proyectos, datos.actual.nombre, { reapertura, preferido: vinculo?.id });
+          } else if (vinculo?.id && !datos.recientes.length) {
+            // Migra la última carpeta que guardaba la primera versión del editor.
+            await abrirConjuntoIde([vinculo], null, { reapertura });
+          } else if (vinculo?.id) quitarCarpetaPcRecienteIde(vinculo.id);
+        } catch (_) { /* Si la puente no responde, queda el aviso dentro del editor. */ }
+        finally { if (reaperturaPcIde === reapertura) cancelarReaperturaPcIde(); }
       }
 
       function cancelarReaperturaPcIde() {
         if (!reaperturaPcIde) return;
-        clearTimeout(reaperturaPcIde.reloj);
         reaperturaPcIde.aviso.replaceChildren();
         reaperturaPcIde = null;
-        aperturaEspacioPc++;
       }
 
       function guardarSesionesPendientesIde() {
@@ -11963,7 +12060,7 @@ SOFTWARE.
           ...comandosDisenoIde(),
           ...dispositivosActivosIde().map(([modo, nombre, , rotulo]) => [t(rotulo ?? nombre), "", () => elegirDispositivoIde(modo)]),
           [t("Conectar ao PC"), "", abrirPuenteIde],
-          ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")], [t("Abrir pasta do PC…"), "", abrirCarpetasPcIde], [t("Executar no PC"), "", ejecutarArchivoPcIde]] : []),
+          ...(puenteDisponibleIde() ? [[t("Terminal do PC"), "", () => mostrarPanelIde("pc")], [t("Executar no PC"), "", ejecutarArchivoPcIde]] : []),
           [t("Testes: rodar todos"), "", () => probarProyectoIde()],
           [t("Testes: rodar arquivo atual"), "", () => probarProyectoIde(true)],
           [t("Requisições"), "", () => mostrarPanelIde("requisiciones")],
@@ -11994,6 +12091,12 @@ SOFTWARE.
           ...comandosEditor,
           [t("Abrir pasta de trabalho…"), "", elegirCarpetaTrabajoIde],
           [t("Trocar de pasta de trabalho"), "", () => abrirCarpetasRecientesIde("Trocar de pasta de trabalho")],
+          ...(puenteDisponibleIde() ? [
+            [t("Adicionar pasta à workspace…"), "", () => elegirCarpetaEspacioIde("agregar")],
+            [t("Abrir pasta do PC…"), "", abrirCarpetasPcIde],
+            [t("Abrir pasta pelo navegador…"), "", elegirCarpetaNavegadorIde]
+          ] : []),
+          ...(est?.pc ? [[t("Salvar workspace como…"), "", guardarConjuntoIde]] : []),
           [t("Abrir um projeto da conta"), "", abrirProyectosCuentaIde]
         ];
         const acciones = global ? [
@@ -12020,7 +12123,7 @@ SOFTWARE.
         void carpetasRecientesIde().then(carpetas => {
           if (!dialogo.open) return;
           seccionComandos.push(...carpetas.map(carpeta => [
-            t("Pasta recente: {nome}", { nome: carpeta.nombre }), "", carpeta.abrir, carpeta.ruta
+            t(carpeta.espacio ? "Workspace recente: {nome}" : "Pasta recente: {nome}", { nome: carpeta.nombre }), "", carpeta.abrir, carpeta.ruta
           ]));
           campo.oninput();
         });
@@ -14219,7 +14322,7 @@ SOFTWARE.
           if (profesor) profesor.hidden = !tokenPuenteIde();
           reabrirUltimoPcIde();
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
-          if (espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
+          for (const { est } of espaciosPcIde.values()) vigilarEspacioPcIde(est);
           ajustarDocumentosLspIde();
         }).catch(() => {});
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
@@ -15855,6 +15958,7 @@ SOFTWARE.
                 const { token } = await solicitarPuenteIde("/emparejar", { publico: true, datos: {}, espera: 65000 });
                 if (!token) throw new Error("operacion");
                 tokenPuenteActualIde = token;
+                if (!espacioLocal) { intentoReaperturaPcIde = false; void reabrirUltimoPcIde(); }
                 const profesor = $("#ideAbrirProfesor");
                 if (profesor) profesor.hidden = false;
                 ajustarDocumentosLspIde();
@@ -15878,7 +15982,7 @@ SOFTWARE.
       }
 
       // --- Espacio de trabajo en la carpeta vinculada ---
-      function pintarArbolPcIde(el, filtrando) {
+      function pintarArbolPcIde(el, filtrando, est) {
         const raiz = new Map(), terminos = terminosIde();
         const carpetaPara = partes => {
           let nivel = raiz;
@@ -15889,10 +15993,10 @@ SOFTWARE.
           }
           return nivel;
         };
-        for (const carpeta of ide.pc.carpetas) {
+        for (const carpeta of est.pc.carpetas) {
           if (terminos.every(termino => normalizarBusqueda(carpeta).includes(termino))) carpetaPara(carpeta.split("/"));
         }
-        for (const a of archivosFiltradosIde()) {
+        for (const a of archivosFiltradosIde(est)) {
           const partes = a.ruta.split("/"), nombre = partes.pop();
           const nodo = carpetaPara(partes);
           if (nombre !== ".gitkeep") nodo.set(nombre, a.ruta);
@@ -15911,8 +16015,8 @@ SOFTWARE.
               const nombre = clave.slice(0, -1), ruta = prefijo + nombre;
               const detalles = document.createElement("details"), resumen = document.createElement("summary");
               detalles.style.setProperty("--n", nivel); detalles.dataset.carpeta = ruta;
-              detalles.open = filtrando || !ide.cerradas.has(ruta);
-              resumen.draggable = true; resumen.title = ruta;
+              detalles.open = filtrando || !est.cerradas.has(ruta);
+              resumen.draggable = est === ide; resumen.title = ruta;
               const acciones = textoFaseIde("span", "", "ide-acciones");
               acciones.append(
                 accion("plus", t("Novo arquivo nesta pasta"), "carpNuevo", ruta),
@@ -15924,12 +16028,12 @@ SOFTWARE.
               detalles.append(resumen); dibujar(valor, detalles, nivel + 1, ruta + "/"); destino.append(detalles);
             } else {
               const fila = textoFaseIde("div", "", "ide-fila"), abrir = textoFaseIde("button", clave, "ide-arch");
-              fila.style.setProperty("--n", nivel); fila.draggable = true; fila.dataset.ideMover = valor;
-              fila.classList.toggle("active", valor === ide.activo); fila.classList.toggle("lado", valor === ide.derecha);
+              fila.style.setProperty("--n", nivel); fila.draggable = est === ide; fila.dataset.ideMover = valor;
+              fila.classList.toggle("active", est === ide && valor === est.activo); fila.classList.toggle("lado", est === ide && valor === est.derecha);
               abrir.type = "button"; abrir.dataset.ideArch = valor; abrir.title = valor;
               const acciones = textoFaseIde("span", "", "ide-acciones");
               acciones.append(accion("pencil", t("Renomear arquivo"), "ideRen", valor), accion("trash", t("Apagar arquivo"), "ideDel", valor));
-              if (ide.sucios.has(valor)) abrir.append(document.createTextNode(" ●"));
+              if (est.sucios.has(valor)) abrir.append(document.createTextNode(" ●"));
               fila.append(abrir, acciones); destino.append(fila);
             }
           }
@@ -15941,20 +16045,33 @@ SOFTWARE.
       }
 
       function pintarPestanasPcIde(el) {
-        const est = ide, fragmento = document.createDocumentFragment();
-        for (const ruta of est.abiertos) {
-          const activa = ruta === est.activo;
+        const fragmento = document.createDocumentFragment();
+        for (const { est } of espaciosPcIde.values()) for (const ruta of est.abiertos) {
+          const activa = est === ide && ruta === est.activo;
           const grupo = textoFaseIde("div", "", "ide-pestana" + (activa ? " active" : ""));
           grupo.setAttribute("role", "tab"); grupo.setAttribute("aria-selected", String(activa));
-          const abrir = textoFaseIde("button", ruta.split("/").at(-1) + (est.sucios.has(ruta) ? " ●" : ""), "ide-pestana-nombre");
-          abrir.type = "button"; abrir.title = ruta; abrir.dataset.ideTab = ruta; grupo.append(abrir);
+          const proyecto = est.ej.pc;
+          const abrir = textoFaseIde("button", rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1) +
+            (est.sucios.has(ruta) ? " ●" : ""), "ide-pestana-nombre");
+          abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
+          abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
+          grupo.append(abrir);
           if (est.pc.conflictos.has(ruta)) {
             const a = est.archivos.find(a => a.ruta === ruta);
-            const conflicto = botonFaseIde(t("Mudou no disco"), () => abrirConflictoPcIde(est, a));
+            const conflicto = botonFaseIde(t("Mudou no disco"), () => { activarProyectoEspacioIde(proyecto.id); abrirConflictoPcIde(est, a); });
             conflicto.className = "ide-mini ide-conflicto-pc"; grupo.append(conflicto);
           }
           const cerrar = textoFaseIde("button", "×", "ide-mini");
-          cerrar.type = "button"; cerrar.dataset.ideCerrar = ruta; cerrar.setAttribute("aria-label", t("Fechar"));
+          cerrar.type = "button"; cerrar.setAttribute("aria-label", t("Fechar"));
+          cerrar.onclick = () => {
+            if (activa) programarAutoguardadoIde(est, true);
+            est.abiertos = est.abiertos.filter(r => r !== ruta);
+            if (est.derecha === ruta) est.derecha = null;
+            if (est.activo === ruta) est.activo = est.abiertos.at(-1) || null;
+            guardarSesionIde(est);
+            pintarPestanasIde();
+            if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
+          };
           grupo.append(cerrar); fragmento.append(grupo);
         }
         el.replaceChildren(fragmento);
@@ -16026,7 +16143,6 @@ SOFTWARE.
       }
 
       const CLAVE_ESPACIO_PC = "codestudioUltimoEspacioPc", LIMITE_TEXTO_PC = 2_000_000;
-      let aperturaEspacioPc = 0;
       const discoPcIde = (est, accion, datos) => solicitarPuenteIde("/fs/" + accion, {
         datos: { proyecto: est.ej.pc.id, ...datos }
       });
@@ -16036,7 +16152,7 @@ SOFTWARE.
         if (typeof bilhete !== "string" || !bilhete || token !== tokenPuenteIde()) throw new Error("token");
         return new EventSource(AYUDANTE + "/pc" + ruta + "?" + new URLSearchParams({ ...parametros, bilhete }));
       }
-      const espacioPcVivo = est => espacioLocal?.est === est;
+      const espacioPcVivo = est => !!est && espaciosPcIde.get(est.ej.pc?.id)?.est === est;
       const espacioPcVisible = est => espacioPcVivo(est) && ide === est && $("#editor").classList.contains("active") && $("#editor").contains($("#ide"));
       const lecturasPcIde = new WeakMap();
       const bajoRutaPc = (ruta, raiz) => ruta === raiz || ruta.startsWith(raiz + "/");
@@ -16069,95 +16185,367 @@ SOFTWARE.
         }).catch(error => { aviso.textContent = mensajePuenteIde(error); });
       }
 
-      const proyectosAbiertosIde = new Map();
+      // Cada raíz conserva sus documentos, sesiones y rutas relativas. El proyecto activo
+      // sigue siendo el destino de las herramientas que operan sobre un solo proyecto.
+      const espaciosPcIde = new Map(), raicesCerradasEspacioIde = new Set();
+      let datosEspacioIde = null, espaciosOcupadosIde = false, proyectoTerminalEspacioIde = null;
+      const estadoTerminalEspacioIde = est => est?.pc ? espaciosPcIde.get(proyectoTerminalEspacioIde)?.est || est : est;
+      const consultaEspacioIde = extras => new URLSearchParams({ proyectos: [...espaciosPcIde.keys()].join(","), ...extras });
+      const rotuloProyectoEspacioIde = proyecto => [...espaciosPcIde.values()].filter(({ e }) => e.pc.nombre === proyecto.nombre).length > 1
+        ? proyecto.ruta : proyecto.nombre;
 
       function pintarProyectosAbiertosIde() {
         const barra = $("#ideProyectosAbiertos");
         if (!barra) return;
-        barra.hidden = !herramientasProyectoPcIde(ide) || proyectosAbiertosIde.size < 2;
+        barra.hidden = !ide?.pc || espaciosPcIde.size < 2;
         if (barra.hidden) return;
-        barra.replaceChildren(...[...proyectosAbiertosIde.values()].map(proyecto => {
-          const boton = botonFaseIde(proyecto.nombre, () => cambiarProyectoAbiertoIde(proyecto));
-          boton.title = proyecto.ruta;
-          if (proyecto.id === ide.ej.pc.id) boton.setAttribute("aria-current", "true");
+        barra.replaceChildren(...[...espaciosPcIde.values()].map(({ e: { pc } }) => {
+          const boton = botonFaseIde(rotuloProyectoEspacioIde(pc), () => activarProyectoEspacioIde(pc.id));
+          boton.title = pc.ruta;
+          if (pc.id === ide.ej.pc.id) boton.setAttribute("aria-current", "true");
           return boton;
         }));
       }
 
-      async function cambiarProyectoAbiertoIde(proyecto) {
-        const est = ide;
-        if (!herramientasProyectoPcIde(est) || est.ej.pc.id === proyecto?.id || !proyecto || est.cambiandoProyecto) return;
-        est.cambiandoProyecto = true;
-        try {
-          if (est.sucios.size) await guardarEspacioPcIde(est);
-          if (ide !== est || est.sucios.size) return;
-          await abrirEspacioPcIde(proyecto);
-        } catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); }
-        finally { est.cambiandoProyecto = false; }
+      function activarProyectoEspacioIde(id) {
+        const espacio = espaciosPcIde.get(id);
+        if (!espacio || ide === espacio.est) return;
+        const anterior = ide;
+        if (anterior?.pc) {
+          guardarSesionIde(anterior);
+          espacio.est.filtro = anterior.filtro;
+          espacio.est.lateralCerrado = anterior.lateralCerrado;
+          espacio.est.contextoPlegado = anterior.contextoPlegado;
+          if (anterior.panel === "pc") espacio.est.panel = "pc";
+        }
+        espacioLocal = espacio;
+        guardarAjusteIde(CLAVE_ESPACIO_PC, espacio.e.pc);
+        cambiarVista("editor");
+        void cargarTextosPcIde(espacio.est);
       }
 
       function recorrerProyectosAbiertosIde(paso) {
-        const proyectos = [...proyectosAbiertosIde.values()];
-        if (proyectos.length < 2) return;
-        const actual = proyectos.findIndex(proyecto => proyecto.id === ide.ej.pc.id);
-        void cambiarProyectoAbiertoIde(proyectos[(actual + paso + proyectos.length) % proyectos.length]);
+        const ids = [...espaciosPcIde.keys()];
+        if (ids.length < 2) return;
+        const actual = ids.indexOf(ide.ej.pc.id);
+        activarProyectoEspacioIde(ids[(actual + paso + ids.length) % ids.length]);
       }
 
       function elegirProyectoAbiertoIde() {
         const dialogo = dialogoFaseIde(t("Projeto: trocar para…"));
         const lista = textoFaseIde("div", "", "ide-fase-lista");
-        for (const proyecto of proyectosAbiertosIde.values()) {
-          const boton = botonFaseIde(proyecto.nombre, () => {
-            dialogo.close();
-            void cambiarProyectoAbiertoIde(proyecto);
-          });
-          boton.title = proyecto.ruta;
-          boton.disabled = proyecto.id === ide.ej.pc.id;
+        for (const { e: { pc } } of espaciosPcIde.values()) {
+          const boton = botonFaseIde(rotuloProyectoEspacioIde(pc), () => { dialogo.close(); activarProyectoEspacioIde(pc.id); });
+          boton.title = pc.ruta;
+          boton.disabled = pc.id === ide.ej.pc.id;
           lista.append(boton);
         }
         dialogo.append(lista);
         dialogo.showModal();
       }
 
-      async function abrirEspacioPcIde(vinculo, forzar = false, reapertura = null, despues = null) {
-        intentoReaperturaPcIde = true;
-        if (!reapertura) cancelarReaperturaPcIde();
+      function confirmarSalidaEspacioIde(espacios, continuar) {
+        const sucios = espacios.filter(({ est }) => est?.sucios.size).map(({ e }) => e.pc?.ruta || e.titulo);
+        if (!sucios.length) return continuar();
+        confirm(t("Descartar alterações não salvas?"), {
+          aviso: t("Há alterações não salvas nas pastas abaixo. Se continuar, elas se perdem."),
+          lista: sucios.join("\n"),
+          aceitar: t("Descartar alterações")
+        }, continuar);
+      }
+
+      async function cargarRaizEspacioIde(vinculo) {
+        const arbol = await arbolPcIde(vinculo.id);
+        const archivos = arbol.archivos.filter(a => rutaValida(a.ruta)).map(prepararArchivoPcIde);
+        const e = { id: "pc:" + vinculo.id, titulo: vinculo.nombre, local: true, pc: vinculo, archivos,
+          archivo_principal: archivos.find(a => !a.binario && a.ruta === vinculo.principal)?.ruta ||
+            archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
+        return { e, carpetas: arbol.carpetas.filter(rutaValida), omitidos: arbol.omitidos, primeraVez: true };
+      }
+
+      function soltarRaizEspacioIde(id, espacio) {
+        guardarSesionIde(espacio.est);
+        liberarEspacioPcIde(espacio.est);
+        estadosIde.delete(espacio.e.id);
+        espaciosPcIde.delete(id);
+        raicesCerradasEspacioIde.delete(id);
+      }
+
+      function limpiarEspaciosPcIde() {
+        for (const [id, espacio] of espaciosPcIde) soltarRaizEspacioIde(id, espacio);
+        datosEspacioIde = proyectoTerminalEspacioIde = null;
+      }
+
+      function aplicarConjuntoIde(datos, cargados, preferido, reemplazar = false) {
         const anterior = espacioLocal;
-        if (!forzar && anterior?.est?.sucios.size) {
-          confirm(t("Fechar a pasta atual?"), t("Há alterações não salvas em \"{nome}\". Se continuar, elas se perdem.", { nome: anterior.e.titulo }),
-            () => abrirEspacioPcIde(vinculo, true, null, despues));
-          return;
+        if (anterior?.est && !anterior.e.pc) guardarSesionIde(anterior.est);
+        if (profesorIde && (reemplazar || !datos.actual.proyectos.some(p => p.id === anterior?.e.pc?.id))) cerrarProfesorIde();
+        const ids = new Set(datos.actual.proyectos.map(p => p.id));
+        for (const [id, espacio] of espaciosPcIde) {
+          if (reemplazar || !ids.has(id)) soltarRaizEspacioIde(id, espacio);
         }
-        const turno = ++aperturaEspacioPc;
-        try {
-          const arbol = await arbolPcIde(vinculo.id);
-          if (turno !== aperturaEspacioPc || anterior !== espacioLocal || (reapertura && reaperturaPcIde !== reapertura)) return;
-          const archivos = arbol.archivos.filter(a => rutaValida(a.ruta)).map(prepararArchivoPcIde);
-          const e = { id: "pc:" + vinculo.id, titulo: vinculo.nombre, local: true, pc: vinculo, archivos,
-            archivo_principal: (window.codestudioNativo && archivos.find(a => !a.binario && a.ruta === vinculo.principal)?.ruta) ||
-              archivos.find(a => !a.binario && /^(app|main|index)\.(py|html)$/i.test(a.ruta))?.ruta || "" };
-          if (anterior?.est) guardarSesionIde(anterior.est);
-          if (anterior?.e.pc) liberarEspacioPcIde(anterior.est);
-          estadosIde.delete(e.id);
-          espacioLocal = { e, primeraVez: true, carpetasPc: new Set(arbol.carpetas.filter(rutaValida)), omitidos: arbol.omitidos };
-          guardarAjusteIde(CLAVE_ESPACIO_PC, vinculo);
-          guardarAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null);
+        const ordenados = datos.actual.proyectos.flatMap(p => {
+          const espacio = espaciosPcIde.get(p.id) || cargados.get(p.id);
+          if (!espacio) return [];
+          if (!espacio.est) espacio.est = crearEstadoIde(espacio.e, espacio.carpetas, espacio.omitidos);
+          return [[p.id, espacio]];
+        });
+        espaciosPcIde.clear();
+        for (const [id, espacio] of ordenados) espaciosPcIde.set(id, espacio);
+        datosEspacioIde = datos;
+        espacioLocal = espaciosPcIde.get(preferido) || ordenados[0]?.[1] || null;
+        if (!espaciosPcIde.has(proyectoTerminalEspacioIde) || reemplazar) proyectoTerminalEspacioIde = espacioLocal?.e.pc.id || null;
+        guardarAjusteIde(CLAVE_ESPACIO_PC, espacioLocal?.e.pc || null);
+        guardarAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null);
+        if (espacioLocal && reemplazar) {
+          const vinculo = espacioLocal.e.pc;
           guardarAjusteIde(CLAVE_RECIENTES_PC_IDE, [{ ...vinculo, abierto: Date.now() },
             ...recientesPcIde().filter(p => p.id !== vinculo.id)].slice(0, 5));
-          const teniaSesion = window.codestudioNativo && leerAjusteIde("codestudioSesion:" + e.id, null);
-          if (window.codestudioNativo) proyectosAbiertosIde.set(vinculo.id, vinculo);
-          cambiarVista("editor");
-          if (window.codestudioNativo && !teniaSesion && vinculo.principal && e.archivo_principal && ide?.ej === e) abrirArchivoIde(e.archivo_principal);
-          cargarTextosPcIde(ide);
-          if (ide?.ej === e) despues?.();
-        } catch (error) {
-          if (turno !== aperturaEspacioPc) return;
-          if (error.estado === 404 || error.message === "ENOENT") {
-            quitarCarpetaPcRecienteIde(vinculo.id);
-            if (reapertura) { estadoEspacios(""); return; }
-          }
-          estadoEspacios(mensajePuenteIde(error)); if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
         }
+        if (!espacioLocal) document.documentElement.classList.remove("ide-bloqueo");
+        if (ide && anterior?.est === ide && anterior.e.pc && !espacioPcVivo(ide)) ide = null;
+        if (!espacioLocal || espacioLocal !== anterior || !$("#editor").classList.contains("active")) cambiarVista("editor");
+        else {
+          $(".ide-carpeta-trabajo").outerHTML = htmlCarpetaTrabajoIde(espacioLocal.e);
+          conectarCarpetaTrabajoIde();
+          pintarArbolIde(); pintarPestanasIde(); pintarTerminalPuenteIde();
+          if (ide.filtro) pintarBusquedaContenidoIde();
+          if (window.codestudioNativo) pintarEntornoEscritorio();
+        }
+        for (const { est } of espaciosPcIde.values()) void vigilarEspacioPcIde(est);
+        if (espacioLocal) void cargarTextosPcIde(espacioLocal.est);
+      }
+
+      async function operarConjuntoIde(operar, { silencioso = false } = {}) {
+        if (espaciosOcupadosIde) return;
+        espaciosOcupadosIde = true;
+        const control = $("#editor");
+        control.inert = true;
+        try { await operar(); }
+        catch (error) {
+          if (!silencioso) {
+            if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
+            else estadoEspacios(mensajePuenteIde(error));
+          }
+        } finally {
+          control.inert = false;
+          espaciosOcupadosIde = false;
+        }
+      }
+
+      function abrirConjuntoIde(proyectos, nombre = null, { reapertura = null, despues, preferido = proyectos[0]?.id } = {}) {
+        const abrir = () => operarConjuntoIde(async () => {
+          const cargados = new Map();
+          await Promise.all(proyectos.map(async proyecto => {
+            try { cargados.set(proyecto.id, await cargarRaizEspacioIde(proyecto)); }
+            catch (error) {
+              if (error.estado !== 404 && error.message !== "ENOENT") throw error;
+              quitarCarpetaPcRecienteIde(proyecto.id);
+            }
+          }));
+          if (reapertura && (reaperturaPcIde !== reapertura || !$("#editor").classList.contains("active") || espacioLocal)) return;
+          const vigentes = proyectos.filter(p => cargados.has(p.id));
+          if (!vigentes.length) return;
+          const datos = reapertura?.datos || await solicitarPuenteIde("/espacios", {
+            datos: { accion: "abrir", proyectos: vigentes.map(p => p.id), nombre }
+          });
+          aplicarConjuntoIde(datos, cargados, preferido, true);
+          if (espacioLocal) despues?.();
+        }, { silencioso: !!reapertura });
+        if (reapertura) return abrir();
+        cancelarReaperturaPcIde();
+        intentoReaperturaPcIde = true;
+        return confirmarSalidaEspacioIde(espacioLocal?.e.pc ? [...espaciosPcIde.values()] : [espacioLocal].filter(Boolean), abrir);
+      }
+
+      function abrirEspacioPcIde(vinculo, despues) {
+        return abrirConjuntoIde([vinculo], null, { despues });
+      }
+
+      async function elegirCarpetaEspacioIde(accion) {
+        cancelarReaperturaPcIde();
+        if (espaciosOcupadosIde || selectorEspacioIde) return;
+        selectorEspacioIde = true;
+        intentoReaperturaPcIde = true;
+        const anterior = espacioLocal;
+        try {
+          await accesoNativoIde;
+          if (!tokenPuenteIde()) { abrirPuenteIde(); return; }
+          const vinculo = window.codestudioNativo?.abrirCarpeta
+            ? await window.codestudioNativo.abrirCarpeta()
+            : await solicitarPuenteIde("/vincular", { datos: {}, espera: 125000 });
+          if (!vinculo || espacioLocal !== anterior) return;
+          if (accion === "abrir" || !anterior?.e.pc) return abrirEspacioPcIde(vinculo);
+          if (espaciosPcIde.has(vinculo.id)) return;
+          await operarConjuntoIde(async () => {
+            const espacio = await cargarRaizEspacioIde(vinculo);
+            const datos = await solicitarPuenteIde("/espacios", { datos: { accion: "agregar", proyecto: vinculo.id } });
+            const registrados = await registrarConjuntoRecienteIde(datos);
+            aplicarConjuntoIde(registrados, new Map([[vinculo.id, espacio]]), anterior.e.pc.id);
+          });
+        } catch (error) {
+          if (error.message !== "cancelado") {
+            if ($("#ideEstado")) estadoIde(mensajePuenteIde(error));
+            else estadoEspacios(mensajePuenteIde(error));
+          }
+        } finally { selectorEspacioIde = false; }
+      }
+      let selectorEspacioIde = false;
+
+      async function registrarConjuntoRecienteIde(datos) {
+        const { nombre, proyectos } = datos.actual;
+        if (!proyectos.length) return datos;
+        // «abrir» registra el conjunto en Recientes. Si falla, la edición anterior ya quedó guardada.
+        return solicitarPuenteIde("/espacios", {
+          datos: { accion: "abrir", nombre, proyectos: proyectos.map(p => p.id) }
+        }).catch(() => datos);
+      }
+
+      function quitarRaizEspacioIde(id) {
+        const espacio = espaciosPcIde.get(id);
+        if (!espacio || espaciosOcupadosIde) return;
+        confirmarSalidaEspacioIde([espacio], () => operarConjuntoIde(async () => {
+          const datos = await solicitarPuenteIde("/espacios", { datos: { accion: "quitar", proyecto: id } });
+          aplicarConjuntoIde(await registrarConjuntoRecienteIde(datos), new Map(), espacioLocal?.e.pc.id);
+        }));
+      }
+
+      function cerrarConjuntoIde() {
+        const espacios = [...espaciosPcIde.values()];
+        confirmarSalidaEspacioIde(espacios, () => operarConjuntoIde(async () => {
+          let datos;
+          try {
+            for (const { e } of espacios) datos = await solicitarPuenteIde("/espacios", { datos: { accion: "quitar", proyecto: e.pc.id } });
+          } finally {
+            if (datos) aplicarConjuntoIde(datos, new Map(), espacioLocal?.e.pc.id);
+          }
+        }));
+      }
+
+      function guardarConjuntoIde() {
+        if (!ide?.pc || espaciosOcupadosIde) return;
+        const dialogo = dialogoFaseIde(t("Salvar workspace como…"));
+        const formulario = document.createElement("form");
+        const etiqueta = textoFaseIde("label", t("Nome"), "campo");
+        const campo = document.createElement("input");
+        campo.required = true; campo.maxLength = 80;
+        campo.value = datosEspacioIde?.actual.nombre || "";
+        etiqueta.append(campo);
+        const guardar = botonFaseIde(t("Salvar"), null);
+        guardar.type = "submit";
+        formulario.append(etiqueta, guardar); dialogo.append(formulario);
+        formulario.onsubmit = evento => {
+          evento.preventDefault();
+          const nombre = campo.value.trim();
+          if (!nombre) return;
+          dialogo.close();
+          const salvar = () => operarConjuntoIde(async () => {
+            const datos = await solicitarPuenteIde("/espacios", { datos: { accion: "guardar", nombre } });
+            aplicarConjuntoIde(await registrarConjuntoRecienteIde(datos), new Map(), espacioLocal?.e.pc.id);
+          });
+          if (datosEspacioIde?.guardados.some(g => g.nombre === nombre)) {
+            confirm(t("Substituir workspace salva?"), nombre, salvar);
+          } else void salvar();
+        };
+        dialogo.showModal(); campo.select();
+      }
+
+      function pintarRaicesEspacioIde(el, filtrando) {
+        const fragmento = document.createDocumentFragment(), desplazamiento = el.scrollTop;
+        for (const [id, { est, e: { pc } }] of espaciosPcIde) {
+          const raiz = document.createElement("details"), resumen = document.createElement("summary");
+          raiz.className = "ide-raiz-espacio"; raiz.dataset.proyectoRaiz = id;
+          raiz.open = filtrando || !raicesCerradasEspacioIde.has(id);
+          resumen.title = pc.ruta;
+          const nombre = textoFaseIde("strong", rotuloProyectoEspacioIde(pc), "ide-carpeta-nombre");
+          const quitar = botonFaseIde("", () => quitarRaizEspacioIde(id));
+          quitar.className = "ide-mini"; quitar.innerHTML = iconoLucide("x");
+          quitar.title = t("Remover da workspace");
+          quitar.setAttribute("aria-label", t("Remover {nome} da workspace", { nome: rotuloProyectoEspacioIde(pc) }));
+          resumen.append(nombre, quitar);
+          const archivos = document.createElement("div");
+          pintarArbolPcIde(archivos, filtrando, est);
+          raiz.append(resumen, archivos); fragmento.append(raiz);
+          raiz.ontoggle = () => {
+            if (filtrando || !raiz.isConnected) return;
+            if (raiz.open) raicesCerradasEspacioIde.delete(id);
+            else raicesCerradasEspacioIde.add(id);
+          };
+        }
+        el.replaceChildren(fragmento);
+        el.scrollTop = desplazamiento;
+      }
+
+      const busquedasEspacioIde = new WeakMap();
+      function actualizarResultadosEspacioIde() {
+        const caja = $("#ideBusqueda");
+        clearTimeout(busquedasEspacioIde.get(caja)?.reloj);
+        busquedasEspacioIde.delete(caja);
+        pintarBusquedaContenidoIde();
+      }
+      function buscarContenidoEspacioIde(caja, pregunta) {
+        const consulta = consultaEspacioIde({ q: pregunta }).toString();
+        let peticion = busquedasEspacioIde.get(caja);
+        if (peticion?.consulta !== consulta) {
+          clearTimeout(peticion?.reloj);
+          peticion = { consulta };
+          busquedasEspacioIde.set(caja, peticion);
+          peticion.reloj = setTimeout(async () => {
+            try {
+              peticion.resultados = await solicitarPuenteIde("/buscar?" + consulta);
+              pintar();
+            } catch (_) { /* Quedan los resultados de los documentos cargados. */ }
+          }, 220);
+        }
+        pintar();
+        function pintar() {
+          const datos = peticion.resultados;
+          if (!datos || !caja.isConnected || caja.hidden || busquedasEspacioIde.get(caja) !== peticion ||
+              (ide.filtro || "").trim() !== pregunta) return;
+          const destino = (r, archivo = false) => {
+            const proyecto = espaciosPcIde.get(r.proyecto)?.e.pc;
+            if (!proyecto) return;
+            const boton = botonFaseIde("", () => {
+              activarProyectoEspacioIde(proyecto.id);
+              if (archivo) abrirArchivoIde(r.ruta);
+              else void irALineaIde(r.ruta, r.linea, r.columna - 1);
+            });
+            boton.className = "ide-resultado";
+            boton.dataset.res = "";
+            boton.append(textoFaseIde("span", rotuloProyectoEspacioIde(proyecto) + " / " + r.ruta +
+              (archivo ? "" : ":" + r.linea), "ide-resultado-ruta"));
+            if (!archivo) boton.append(textoFaseIde("span", r.texto, "ide-resultado-texto"));
+            caja.append(boton);
+          };
+          caja.replaceChildren(textoFaseIde("div", t("Arquivos: {n} resultado(s)", { n: datos.archivos.length }), "ide-busqueda-titulo"));
+          datos.archivos.forEach(r => destino(r, true));
+          caja.append(textoFaseIde("div", t("No conteúdo: {n} resultado(s)", { n: datos.coincidencias.length }), "ide-busqueda-titulo"));
+          datos.coincidencias.forEach(r => destino(r));
+          if (datos.truncado) caja.append(textoFaseIde("p", t("Há mais resultados. Refine a busca."), "muted"));
+        }
+      }
+
+      function pintarRamasEspacioIde(dialogo, est) {
+        const lista = textoFaseIde("div", "", "ide-fase-lista");
+        const consulta = consultaEspacioIde().toString();
+        const pintar = async () => {
+          try {
+            const { ramas } = await solicitarPuenteIde("/git/ramas?" + consulta);
+            if (!dialogo.open) return;
+            lista.replaceChildren(...ramas.flatMap(({ id, rama }) => {
+              const proyecto = espaciosPcIde.get(id)?.e.pc;
+              if (!proyecto) return [];
+              const boton = botonFaseIde(rotuloProyectoEspacioIde(proyecto) + " / " + (rama || t("Sem repositório Git")), () => {
+                dialogo.close(); activarProyectoEspacioIde(id); abrirGitPuenteIde();
+              });
+              boton.title = proyecto.ruta;
+              boton.disabled = id === est.ej.pc.id;
+              return [boton];
+            }));
+          } catch (_) { /* El panel del repositorio activo sigue disponible. */ }
+        };
+        dialogo.append(lista);
+        return pintar;
       }
 
       const DESCRIPCIONES_PLANTILLAS_IDE = {
@@ -17347,11 +17735,10 @@ self.addEventListener("fetch", evento => {
           const turno = ++turnoCarpetaNativaIde;
           intentoReaperturaPcIde = true;
           cancelarReaperturaPcIde();
-          ++aperturaEspacioPc;
           await accesoNativoIde;
           if (turno !== turnoCarpetaNativaIde) return;
-          cambiarVista("editor");
-          if (espacioLocal?.e.pc?.id !== vinculo.id) await abrirEspacioPcIde(vinculo);
+          if (espaciosPcIde.size === 1 && espacioLocal?.e.pc?.id === vinculo.id) cambiarVista("editor");
+          else await abrirEspacioPcIde(vinculo);
         };
         nativo.alAbrirCarpeta?.(abrir);
         nativo.carpetaPendiente?.().then(vinculo => {
@@ -17471,9 +17858,15 @@ self.addEventListener("fetch", evento => {
       }
 
       function repintarDiscoPcIde(est) {
-        if (!espacioPcVisible(est)) return;
+        if (!espacioPcVisible(est)) {
+          if (espacioPcVisible(ide) && espacioPcVivo(est)) {
+            pintarArbolIde(); pintarPestanasIde();
+            if (ide.filtro) actualizarResultadosEspacioIde();
+          }
+          return;
+        }
         pintarArbolIde(); pintarPestanasIde(); mostrarArchivoIde(false); estadoIde();
-        if (est.filtro) pintarBusquedaContenidoIde();
+        if (est.filtro) actualizarResultadosEspacioIde();
         if (herramientasProyectoPcIde(est) && est.panel === "mysql") pintarBancosIde();
       }
 
@@ -17597,7 +17990,9 @@ self.addEventListener("fetch", evento => {
         for (const sesion of est.pc.lsp?.sesiones.values() || []) cerrarLspIde(est, sesion);
         est.pc.lsp = null;
         est.pc.flujo?.close();
+        est.pc.flujo = null;
         clearTimeout(est.pc.relojArbol);
+        clearTimeout(est.relojAutoguardado);
         cerrarTerminalesPcIde(est);
       }
 
@@ -17796,11 +18191,23 @@ self.addEventListener("fetch", evento => {
         // en el programa el menú también guarda Depurar y el perfil: solo se esconde «Ejecutar en el PC»
         if (window.codestudioNativo) $("#ideEjecutarPc").hidden = !puenteDisponibleIde(); else $("#ideEjecutarPcMenu").hidden = !puenteDisponibleIde();
         if (panel.hidden) return;
-        const sesiones = terminalesPcIde(est), barra = $("#idePestanasTerminalPc"), cuerpo = $("#ideConsolasPc");
-        const ruta = $("#ideRutaPc");
-        ruta.textContent = vinculo?.ruta || t("Nenhuma pasta vinculada");
-        ruta.title = vinculo?.ruta || "";
-        $("#ideNuevoTerminalPc").disabled = !conectado || !vinculo;
+        const selector = $("#ideProyectoTerminalPc");
+        selector.hidden = !est.pc || espaciosPcIde.size < 2;
+        const destino = estadoTerminalEspacioIde(est);
+        if (!selector.hidden) {
+          const ids = [...espaciosPcIde.keys()].join(",");
+          if (selector.dataset.proyectos !== ids) {
+            selector.replaceChildren(...[...espaciosPcIde.values()].map(({ e }) => new Option(rotuloProyectoEspacioIde(e.pc), e.pc.id)));
+            selector.dataset.proyectos = ids;
+          }
+          selector.value = destino.ej.pc.id;
+        }
+        const sesiones = terminalesPcIde(destino), barra = $("#idePestanasTerminalPc"), cuerpo = $("#ideConsolasPc");
+        const ruta = $("#ideRutaPc"), carpeta = vinculoPuenteIde(destino);
+        ruta.textContent = carpeta?.ruta || t("Nenhuma pasta vinculada");
+        ruta.title = carpeta?.ruta || "";
+        $("#ideNuevoTerminalPc").disabled = !conectado || !carpeta;
+        for (const caja of cuerpo.children) caja.hidden = true;
         $("#ideCarpetaPc").textContent = !conectado ? t("Conectar ao PC") : vinculo ? t("Trocar pasta") : t("Vincular pasta");
         $("#ideCarpetaPc").hidden = !!est.pc && conectado;
         barra.replaceChildren();
@@ -17812,7 +18219,7 @@ self.addEventListener("fetch", evento => {
           });
           abrir.className = "ide-pestana-nombre";
           abrir.setAttribute("aria-pressed", String(sesion === sesiones.activo));
-          const cerrar = botonFaseIde("×", () => cerrarTerminalPcIde(est, sesion));
+          const cerrar = botonFaseIde("×", () => cerrarTerminalPcIde(destino, sesion));
           cerrar.className = "ide-mini";
           cerrar.setAttribute("aria-label", t("Fechar terminal"));
           grupo.append(abrir, cerrar); barra.append(grupo);
@@ -17820,7 +18227,7 @@ self.addEventListener("fetch", evento => {
           sesion.caja.hidden = sesion !== sesiones.activo;
         }
         if (sesiones.activo) ajustarTerminalPcIde(sesiones.activo);
-        else if (conectado && vinculo && !sesiones.serie) nuevoTerminalPcIde(est);
+        else if (conectado && carpeta && !sesiones.serie) nuevoTerminalPcIde(destino);
       }
 
       async function nuevoTerminalPcIde(est) {
@@ -17940,7 +18347,7 @@ self.addEventListener("fetch", evento => {
         const sesiones = terminalesPcIde(est);
         sesiones.lista = sesiones.lista.filter(s => s !== sesion);
         if (sesiones.activo === sesion) sesiones.activo = sesiones.lista.at(-1) || null;
-        if (repintar && ide === est) pintarTerminalPuenteIde();
+        if (repintar && estadoTerminalEspacioIde(ide) === est) pintarTerminalPuenteIde();
       }
 
       function cerrarTerminalesPcIde(est) {
@@ -17950,6 +18357,7 @@ self.addEventListener("fetch", evento => {
       async function ejecutarPuenteIde(comando, seguirResultado = false) {
         const est = ide, vinculo = vinculoPuenteIde(est);
         if (!tokenPuenteIde() || !vinculo) { abrirPuenteIde(); return; }
+        if (est.pc) proyectoTerminalEspacioIde = est.ej.pc.id;
         mostrarPanelIde("pc");
         if ($("#ideTerminalPc").hidden) return;
         const activa = terminalesPcIde(est).activo;
@@ -18110,7 +18518,12 @@ self.addEventListener("fetch", evento => {
         }
         $("#ideAbrirCarpetaPc").onclick = evento => { evento.currentTarget.closest("details").open = false; abrirCarpetasPcIde(); };
         $("#ideEjecutarPc").onclick = () => { $("#ideEjecutarPcMenu").open = false; ejecutarArchivoPcIde(); };
-        $("#ideNuevoTerminalPc").onclick = () => nuevoTerminalPcIde(ide);
+        $("#ideNuevoTerminalPc").onclick = () => nuevoTerminalPcIde(estadoTerminalEspacioIde(ide));
+        $("#ideProyectoTerminalPc").onchange = evento => {
+          proyectoTerminalEspacioIde = evento.target.value;
+          pintarTerminalPuenteIde();
+          $("#ideProyectoTerminalPc").focus();
+        };
         if (window.codestudioNativo && ide.pc) {
           const barra = textoFaseIde("span", "");
           barra.id = "ideClaudeCorregirBarra";
@@ -18126,11 +18539,12 @@ self.addEventListener("fetch", evento => {
 
       addEventListener("pagehide", () => {
         for (const est of estadosIde.values()) cerrarTerminalesPcIde(est);
-        const pc = espacioLocal?.est?.pc;
-        if (pc) { pc.flujo?.close(); pc.flujo = null; clearTimeout(pc.relojArbol); }
+        for (const { est: { pc } } of espaciosPcIde.values()) {
+          pc.flujo?.close(); pc.flujo = null; clearTimeout(pc.relojArbol);
+        }
       });
       addEventListener("pageshow", evento => {
-        if (evento.persisted && espacioLocal?.est?.pc) vigilarEspacioPcIde(espacioLocal.est);
+        if (evento.persisted) for (const { est } of espaciosPcIde.values()) vigilarEspacioPcIde(est);
       });
 
       const consultarTareasPuenteIde = proyecto => solicitarPuenteIde("/tareas?" + new URLSearchParams({ proyecto }));
@@ -18845,6 +19259,7 @@ self.addEventListener("fetch", evento => {
           <div class="ide-puente-fila" data-acciones></div>
           <div role="status" data-aviso></div>
           <pre class="ide-diff" data-salida hidden></pre>`;
+        const pintarRamas = est.pc ? pintarRamasEspacioIde(dialogo, est) : null;
         dialogo.append(cuerpo);
         const buscar = marca => cuerpo.querySelector("[data-" + marca + "]");
         const rama = buscar("rama"), archivos = buscar("archivos"), detalle = buscar("diff");
@@ -18858,6 +19273,7 @@ self.addEventListener("fetch", evento => {
         const refrescarGit = async () => {
           invalidarHistorial();
           await operar();
+          void pintarRamas?.();
           await actualizarMergeGitIde(est, cuerpo.lastElementChild, refrescarGit);
         };
         const invalidarHistorial = est.pc ? instalarPestanasGitIde(est, cuerpo, git, hashInicial, refrescarGit) : null;
@@ -19042,6 +19458,7 @@ self.addEventListener("fetch", evento => {
           }
         }
         dialogo.showModal();
+        void pintarRamas?.();
         operar();
       }
 
@@ -20958,9 +21375,9 @@ self.addEventListener("fetch", evento => {
       // ---- Buscar archivos: filtro del árbol (Ctrl+P) y búsqueda en el contenido ----
       const normalizarBusqueda = v => String(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
       const terminosIde = () => normalizarBusqueda(ide.filtro || "").split(/\s+/).filter(Boolean);
-      function archivosFiltradosIde() {
-        const ts = terminosIde(); if (!ts.length) return ide.archivos;
-        return ide.archivos.filter(a => { const r = normalizarBusqueda(a.ruta); return ts.every(x => r.includes(x)); });
+      function archivosFiltradosIde(est = ide) {
+        const ts = terminosIde(); if (!ts.length) return est.archivos;
+        return est.archivos.filter(a => { const r = normalizarBusqueda(a.ruta); return ts.every(x => r.includes(x)); });
       }
       function resaltarIde(texto) {   // marca los términos buscados (sin acentos ni mayúsculas); siempre escapa el HTML
         const ts = terminosIde(); if (!ts.length) return escaparHtml(texto);
@@ -20991,7 +21408,11 @@ self.addEventListener("fetch", evento => {
           }
         }
         caja.hidden = false;
-        if (ide.pc) { pintarResultadosPcIde(caja, encontrados, total); return; }
+        if (ide.pc) {
+          pintarResultadosPcIde(caja, encontrados, total);
+          void buscarContenidoEspacioIde(caja, pregunta);
+          return;
+        }
         caja.innerHTML = htmlBusquedaIa(pregunta) + `<div class="ide-busqueda-titulo">${t("No conteúdo: {n} resultado(s)", { n: total })}</div>` + encontrados.map((r, i) =>
           `<button class="ide-resultado" data-res="${i}" title="${escaparHtml(r.ruta)}:${r.n}"><span class="ide-resultado-ruta">${escaparHtml(r.ruta.split("/").pop())}:${r.n}</span> <span class="ide-resultado-texto">${resaltarFraseIde(r.texto, q)}</span></button>`).join("");
         caja.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const r = encontrados[+b.dataset.res]; irALineaIde(r.ruta, r.n); });
@@ -21055,6 +21476,7 @@ self.addEventListener("fetch", evento => {
       }
       function abrirReemplazoProyectoIde() {
         const est = ide;
+        const proyectos = est.pc ? [...espaciosPcIde.values()].map(espacio => espacio.est) : [est];
         const dialogo = dialogoFaseIde(t("Buscar no projeto"));
         const form = textoFaseIde("form", "", "ide-reemplazo-controles");
         const entrada = (nombre, tipo, valor = "") => {
@@ -21103,18 +21525,22 @@ self.addEventListener("fetch", evento => {
           const desmarcadas = new Set(coincidenConsultas ? resultados.filter(r => !r.marca.checked).map(r => r.clave) : []);
           lista.replaceChildren(); aplicar.disabled = true; mas.hidden = true;
           if (!patron) { resultados = []; consulta = ""; aviso.textContent = patron === false ? t("Regex inválida") : ""; return; }
-          if (window.codestudioNativo && est.pc) {
+          if (est.pc) {
             aviso.textContent = t("Buscando…");
-            await cargarTextosPcIde(est);
+            // Los documentos se cargan por raíz para conservar el límite de lecturas simultáneas.
+            for (const proyecto of proyectos) {
+              if (!dialogo.open || solicitud !== turno) return;
+              await cargarTextosPcIde(proyecto);
+            }
           }
           if (!dialogo.open || ide !== est || solicitud !== turno) return;
           consulta = patron.toString(); resultados = [];
           let incompletos = 0, truncado = false;
           const filas = document.createDocumentFragment();
-          for (const archivo of est.archivos) {
+          for (const { proyecto, archivo } of proyectos.flatMap(proyecto => proyecto.archivos.map(archivo => ({ proyecto, archivo })))) {
             if (archivo.binario) continue;
             if (archivo.pendientePc || archivo.actualizarPc || archivo.faltaPc) { incompletos++; continue; }
-            const doc = est.docs.get(archivo.ruta);
+            const doc = proyecto.docs.get(archivo.ruta);
             const texto = doc?.getValue() ?? archivo.contenido.replace(/\r\n?/g, "\n");
             let linea = 1, inicioLinea = 0, salto = texto.indexOf("\n");
             for (const coincidencia of texto.matchAll(patron)) {
@@ -21128,18 +21554,25 @@ self.addEventListener("fetch", evento => {
               const prefijo = texto.slice(Math.max(inicioLinea, desde - 80), desde);
               const sufijo = texto.slice(hasta, Math.min(finLinea < 0 ? texto.length : finLinea, hasta + 80));
               const fila = textoFaseIde("div", "", "ide-reemplazo-fila"), marca = document.createElement("input");
-              const etiqueta = textoFaseIde("label", archivo.ruta + ":" + linea);
-              const clave = archivo.ruta + "\0" + desde + ":" + hasta;
+              const origen = proyecto.pc ? rotuloProyectoEspacioIde(proyecto.ej.pc) + " / " : "";
+              const etiqueta = textoFaseIde("label", origen + archivo.ruta + ":" + linea);
+              const clave = JSON.stringify([proyecto.ej.id, archivo.ruta, desde, hasta]);
               marca.type = "checkbox"; marca.checked = !desmarcadas.has(clave); etiqueta.prepend(marca);
               marca.onchange = () => { aplicar.disabled = !resultados.some(r => r.marca.checked); };
-              fila.append(etiqueta);
+              const numero = linea, columna = desde - inicioLinea;
+              const abrir = botonFaseIde(t("Abrir arquivo"), () => {
+                dialogo.close();
+                activarProyectoEspacioIde(proyecto.ej.pc?.id);
+                void irALineaIde(archivo.ruta, numero, columna);
+              });
+              fila.append(etiqueta, abrir);
               for (const [tipo, fragmento, nombre] of [["del", coincidencia[0], t("Antes")], ["ins", nuevo, t("Depois")]]) {
                 const previa = textoFaseIde("pre", "");
                 previa.setAttribute("aria-label", nombre);
                 previa.append(prefijo, textoFaseIde(tipo, fragmento.length > 200 ? fragmento.slice(0, 200) + "…" : fragmento), sufijo);
                 fila.append(previa);
               }
-              resultados.push({ archivo, ruta: archivo.ruta, texto, desde, hasta, nuevo, marca, clave });
+              resultados.push({ archivo, proyecto, origen, ruta: archivo.ruta, texto, desde, hasta, nuevo, marca, clave });
               filas.append(fila);
             }
             if (truncado) break;
@@ -21156,44 +21589,48 @@ self.addEventListener("fetch", evento => {
           if (aplicar.disabled || aplicando) return;
           const grupos = new Map(), elegidos = resultados.filter(r => r.marca.checked);
           for (const resultado of elegidos) {
-            if (!grupos.has(resultado.ruta)) grupos.set(resultado.ruta, []);
-            grupos.get(resultado.ruta).push(resultado);
+            if (!grupos.has(resultado.archivo)) grupos.set(resultado.archivo, []);
+            grupos.get(resultado.archivo).push(resultado);
           }
           confirm(t("Substituir selecionadas"), t("Aplicar {n} substituição(ões) em {arquivos} arquivo(s)?", {
             n: elegidos.length, arquivos: grupos.size
           }), async () => {
             if (ide !== est || !dialogo.open) return;
             aplicando = true; aplicar.disabled = true; iniciar.disabled = true; mas.disabled = true;
-            if (window.codestudioNativo && est.pc) clearTimeout(est.relojAutoguardado);
             const fallos = [];
-            const aplicarCambios = async () => {
-              for (const [ruta, coincidencias] of grupos) {
-                if (ide !== est || (est.pc && !espacioPcVivo(est))) break;
-                const { archivo, texto } = coincidencias[0];
-                const anterior = est.docs.get(ruta)?.getValue() ?? archivo.contenido.replace(/\r\n?/g, "\n");
-                if (anterior !== texto || archivo.ruta !== ruta || !est.archivos.includes(archivo)
-                  || archivo.actualizarPc || archivo.faltaPc || est.pc?.conflictos.has(ruta)) { fallos.push(ruta); continue; }
-                const guardar = window.codestudioNativo && est.pc && !est.sucios.has(ruta);
-                const doc = docDe(ruta);
+            const aplicarCambios = async (proyecto, archivos) => {
+              clearTimeout(proyecto.relojAutoguardado);
+              for (const coincidencias of archivos) {
+                if (ide !== est || (proyecto.pc && !espacioPcVivo(proyecto))) break;
+                const { archivo, ruta, origen, texto } = coincidencias[0];
+                const anterior = proyecto.docs.get(ruta)?.getValue() ?? archivo.contenido.replace(/\r\n?/g, "\n");
+                if (anterior !== texto || archivo.ruta !== ruta || !proyecto.archivos.includes(archivo)
+                  || archivo.actualizarPc || archivo.faltaPc || proyecto.pc?.conflictos.has(ruta)) { fallos.push(origen + ruta); continue; }
+                const guardar = window.codestudioNativo && proyecto.pc && !proyecto.sucios.has(ruta);
+                const doc = docDe(ruta, proyecto);
                 const editar = () => {
                   for (const { desde, hasta, nuevo } of coincidencias.slice().reverse()) {
                     if (texto.slice(desde, hasta) !== nuevo)
                       doc.replaceRange(nuevo, doc.posFromIndex(desde), doc.posFromIndex(hasta), "+reemplazoProyecto");
                   }
                 };
-                est.reemplazandoProyecto = true;
+                proyecto.reemplazandoProyecto = true;
                 try { (doc.getEditor() || est.cm).operation(editar); }
-                finally { est.reemplazandoProyecto = false; }
-                if (!guardar || !est.sucios.has(ruta)) continue;
+                finally { proyecto.reemplazandoProyecto = false; }
+                if (!guardar || !proyecto.sucios.has(ruta)) continue;
                 try {
-                  await escribirArchivoPcIde(est, archivo);
-                  if (est.pc.conflictos.has(ruta)) fallos.push(ruta);
-                } catch (_) { fallos.push(ruta); }
+                  await escribirArchivoPcIde(proyecto, archivo);
+                  if (proyecto.pc.conflictos.has(ruta)) fallos.push(origen + ruta);
+                } catch (_) { fallos.push(origen + ruta); }
               }
             };
             try {
-              if (window.codestudioNativo && est.pc) await encolarDiscoPcIde(est, aplicarCambios, true);
-              else await aplicarCambios();
+              for (const proyecto of proyectos) {
+                const archivos = [...grupos.values()].filter(([r]) => r.proyecto === proyecto);
+                if (!archivos.length) continue;
+                if (window.codestudioNativo && proyecto.pc) await encolarDiscoPcIde(proyecto, () => aplicarCambios(proyecto, archivos), true);
+                else await aplicarCambios(proyecto, archivos);
+              }
             } catch (error) {
               aviso.textContent = mensajePuenteIde(error);
               return;
@@ -25645,7 +26082,7 @@ self.addEventListener("fetch", evento => {
         const est = vista === "editor" && $("#editor #ide") ? ide : null;
         $("#app").dataset.vistaEscritorio = vista || "inicio";
         $("#contextoEditorEscritorio").hidden = vista !== "editor";
-        $("#contextoCarpetaTrabajoIde").textContent = est?.ej.titulo || t("Pasta de trabalho");
+        $("#contextoCarpetaTrabajoIde").textContent = (est?.pc && datosEspacioIde?.actual.nombre) || est?.ej.titulo || t("Pasta de trabalho");
         $("#contextoGitEscritorio").hidden = !est || !vinculoPuenteIde(est) || !tokenPuenteIde();
         const cerrado = herramientasProyectoPcIde(est) ? est.contextoPlegado
           : leerAjusteIde("codestudioContextoPlegado", vista === "editor");
