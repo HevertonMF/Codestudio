@@ -363,7 +363,8 @@ const RESUMENES = {
   "factura:pagar": "Factura pagada", "factura:anular": "Factura anulada", "factura:rectificar": "Factura rectificativa emitida",
   "factura:borrar": "Borrador de factura borrado",
   "informe:exportar": "Informe exportado a CSV",
-  "ia:resumen": "IA: resumen", "ia:faltantes": "IA: faltantes", "ia:correo": "IA: correo", "ia:requerimiento": "IA: requerimiento",
+  // la tarea («requerimiento»…) diría algo del caso: va cifrada en «detalle» («IA: correo»); en claro solo esto
+  "ia:pedir": "Asistente de IA usado",
 };
 const resumenDe = (entidad, accion) => RESUMENES[`${entidad}:${accion}`] ?? "Cambio registrado";
 function anotar(clienteId, entidad, entidadId, accion, { texto: nota, detalle } = {}) {

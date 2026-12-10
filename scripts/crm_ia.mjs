@@ -11,7 +11,8 @@
 //   Límite: un dato de otra persona escrito en las notas (otro nombre, otro teléfono) no se reconoce.
 // · La respuesta llega con los marcadores y la puente los cambia por los datos reales solo en la respuesta a la pantalla.
 // · Límites: 1,5 s para ver si Ollama está; 120 s por respuesta; 256 KB de respuesta como mucho; 24 000 caracteres de contexto.
-// · Nunca se registra el contenido (ni en consola ni en el historial): el historial anota solo «IA: <tarea>».
+// · Nunca se registra el contenido (ni en consola ni en el historial): el historial anota «Asistente de IA usado» y, cifrado en
+//   «detalle», «IA: <tarea>» (la tarea, p. ej. «requerimiento», diría algo del caso).
 import http from "node:http";
 
 const HOST = "127.0.0.1";
@@ -162,8 +163,8 @@ export function crearIa(n) {
       options: { temperature: 0.3, num_predict: 1200 } }, TIEMPO_RESPUESTA, n.fallo);
     const texto = String(r?.response ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim().slice(0, MAX_TEXTO);
     if (!texto) throw n.fallo("ia_error", 502);
-    // el historial anota solo que se usó (sin contenido)
-    n.transaccion(() => n.anotar(cid, "ia", c.procesoId ? pids[0] : cid, tarea));
+    // el historial anota solo que se usó y para qué tarea (cifrada en «detalle»), nunca el contenido
+    n.transaccion(() => n.anotar(cid, "ia", c.procesoId ? pids[0] : cid, "pedir", { detalle: `IA: ${tarea}` }));
     return { texto: restaurar(texto), modelo };
   }
   return { acciones: { ia: { estado: () => estado(), pedir: c => pedir(c) } } };
