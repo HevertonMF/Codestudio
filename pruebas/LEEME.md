@@ -91,3 +91,30 @@ python3 pruebas/sqlite_puente.test.py
 - `crm_telas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
   R6-5, R6-6 e R6-7 (telas que ignoram dados que a ponte já
   devolve); sem DOM na suite, checam o código em `web/index.html`.
+- `revisao7_ponte.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+  R7-1 (um `debugpy/` no projeto faz sombra ao adaptador), R7-2
+  (`/pc/dap/conectar` liga a qualquer porta local), R7-3 (os pontos
+  de restauração copiam o `.env`), R7-4 (modelos Flask com
+  `debug=True`), R7-5 (rotas do ajudante sem token, só o Origin) e
+  R7-6 (`pedirIa` passa o código sem limite como argv). R7-3 é
+  comportamental, com HOME temporário e a trava de `reiniciarCrm`.
+- `revisao7_electron.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+  R7-7 (Electron 33 sem suporte), R7-8 (a atualização copia sem
+  verificar hash/assinatura), R7-9 (a lista de janelas/telas vai para
+  o site sem gesto), R7-10 (microfone/câmera/área de transferência
+  liberados em silêncio), R7-11 (`ia_local` lê o corpo sem limite) e
+  R7-12 (`CODESTUDIO_URL` sem validar o esquema). Testes de
+  código-fonte em `escritorio/`, sem Electron.
+- `revisao7_worker.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+  R7-14 (a cabecera `preparar` devolve o prompt do sistema), R7-15
+  (`Respuesta-Local` inventa a resposta do modelo), R7-16 (o bypass
+  de admin confia na cabecera forjável), R7-17 (o entrevistador é
+  público e gasta a chave da Groq), R7-18 (a mídia é servida sem
+  sessão), R7-19 (os rate limits falham abertos), R7-20 (o registro
+  enumera e-mails), R7-21 (progresso aninhado dá 500), R7-22 (o
+  limite de login de admin usa chave global) e R7-23 (rotas de
+  escrita sem rate limit). Comportamentais com o D1 falso, sem rede
+  e sem chamar a Groq; R7-22 e R7-23 são de código-fonte.
+- `revisao7_web.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
+  R7-24 (self-XSS na busca avançada do editor) e R7-25 (CodeMirror
+  via CDN sem SRI). Testes de código-fonte em `web/index.html`.
