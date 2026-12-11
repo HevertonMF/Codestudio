@@ -2442,7 +2442,7 @@
       --cristal:#1d1d1ded; border-color:var(--borde);
       user-select:none;
     }
-    #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:152px; }
+    #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:182px; }
     #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
     #orquestacion .orq-nodo:not([data-orq-nodo="inicio"]):active { cursor:grabbing; }
     #orquestacion .orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
@@ -2559,6 +2559,18 @@
       overflow-wrap:anywhere; background:#171717; padding:10px; border:1px solid #ffffff25; border-radius:6px; }
     #orquestacion .orq-dialogo { width:min(520px,calc(100vw - 32px)); max-height:calc(100vh - 40px); overflow:auto;
       background:#242424; color:#f2f2f2; border:1px solid #777; border-radius:10px; padding:16px; }
+    #orquestacion [data-orq-nodo="inicio"] .orq-modelo {
+      width:auto; padding-inline:0; background:none; color:#b5edcb; white-space:normal;
+    }
+    #orquestacion .orq-dialogo.orq-dialogo-tarea { width:620px; max-width:calc(100% - 32px); }
+    #orquestacion .orq-dialogo-tarea .orq-panel-cabecera { margin-bottom:12px; }
+    #orquestacion .orq-dialogo-tarea button[type="submit"]:enabled { background:#93e4e0; color:#121212; }
+    #orquestacion .orq-dialogo-tarea .orq-formulario { gap:14px; }
+    #orquestacion .orq-dialogo-tarea textarea { min-height:9em; resize:vertical; }
+    #orquestacion .orq-destino-tarea { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:10px; }
+    #orquestacion .orq-eleccion-tarea { margin:0; border-inline-start:2px solid #93e4e0; padding-inline-start:10px; }
+    #orquestacion .orq-dialogo-tarea .orq-formulario > p:empty { display:none; }
+    #orquestacion .orq-dialogo-tarea button[type="submit"] { justify-self:end; }
     #orquestacion .orq-dialogo::backdrop { background:#0009; }
     #orquestacion .orq-fila { padding:8px 0; border-bottom:1px solid #ffffff28; display:grid; gap:4px; }
     #orquestacion .orq-fila .orq-sello { width:max-content; }
@@ -3030,7 +3042,7 @@
     .ide.panel-nativo .ide-terminal-entrada:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
     .ide.panel-nativo :is(.ide-problemas,#ideTerminalPc) { flex:1 1 auto; min-height:0; max-height:none; }
     .ide.panel-nativo #ideConsolasPc { flex:1 1 auto; min-height:80px; height:auto; }
-    .ide.panel-nativo.panel-maximizado :is(.ide-cuerpo,.ide-divisor,#ideActividad) { display:none; }
+    .ide.panel-nativo.panel-maximizado:where(:not(.panel-en-columna)) :is(.ide-cuerpo,.ide-divisor,#ideActividad) { display:none; }
     .ide.panel-nativo.panel-maximizado .ide-panel:not([hidden]) { flex:1 1 auto; height:0; }
     .ide.panel-nativo.panel-maximizado #ideMarcoPrevia:not([hidden]) { flex:1 1 auto; }
     .ide.panel-nativo.panel-maximizado #ideMarcoPrevia:not(.dispositivo) .ide-previa { height:100%; min-height:0; }
@@ -3039,10 +3051,10 @@
     .ide.ver-previa-panel :is(#ideSalida,#ideEntrada,.ide-panel-barra > .muted),
     .ide.ver-salida-panel :is(#ideEntrada,.ide-terminal-linea,.ide-panel-barra > .muted),
     .ide:not(.ver-previa-panel) :is(#ideNav,#ideMarcoPrevia) { display:none !important; }
-    .ide.previa-ampliada :is(.ide-cuerpo,.ide-divisor) { display:none; }
+    .ide.previa-ampliada:where(:not(.panel-en-columna)) :is(.ide-cuerpo,.ide-divisor) { display:none; }
     .ide.previa-ampliada .ide-panel:not([hidden]) { flex:1; height:auto; }
     .ide.previa-ampliada :is(.ide-marco-previa,.ide-previa) { --alto-previa:calc(100dvh - 180px); }
-    #app:not(.en-foco) .ide[data-modo="publicar"] .ide-centro > :not(.ide-zoom,#idePublicacionModo,.ide-atajos),
+    #app:not(.en-foco) .ide[data-modo="publicar"] .ide-centro > :not(.ide-zoom,#idePublicacionModo,.ide-atajos,.ide-panel,.ide-divisor),
     #app.en-foco #idePublicacionModo { display:none; }
     .ide[data-modo="publicar"] #idePublicar { background:var(--surface-2); color:var(--text); }
     #idePublicacionModo { container-type:inline-size; flex:1; min-height:0; overflow:auto; padding:var(--espacio-4); background:var(--surface); }
@@ -3435,6 +3447,23 @@
       border-color:var(--programa-borde);
     }
     .es-programa #editor :is(.ide-lateral,.ide-chat,.ide-barra,.ide-panel,.ide-rodape) { background:var(--programa-panel); }
+    #editor .panel-en-columna .ide-lateral { min-height:0; overflow:auto; }
+    #editor .panel-en-columna .ide-panel { min-width:0; }
+    #editor .panel-en-columna:is(.panel-maximizado,.previa-ampliada) .ide-centro > :not(.ide-zoom,.ide-panel) { display:none; }
+    #editor .panel-en-columna.previa-ampliada .ide-panel:not([hidden]):not(:fullscreen) { flex:1; height:0; }
+    #editor .ide-modos [data-panel-barra][aria-pressed="true"] { box-shadow:inset 0 -2px var(--programa-editor); }
+    @media (min-width:851px) and (max-width:1250px) {
+      #editor .panel-en-columna .ide-cuerpo.con-chat > .ide-lateral { grid-row:1 / -1; }
+      #editor .panel-en-columna .ide-cuerpo.con-chat > .ide-chat { grid-column:2; grid-row:2; }
+    }
+    @media (min-width:851px) and (max-width:1020px) {
+      #editor .panel-en-columna .ide-cuerpo.con-profesor:not(:has(.ide-lateral:not([open]))) {
+        grid-template-columns:min(var(--ancho-lateral, 180px), 25%) minmax(0,1fr) minmax(285px,36%);
+        grid-template-rows:minmax(0,1fr);
+      }
+      #editor .panel-en-columna .ide-cuerpo.con-profesor > .ide-lateral { grid-column:1; max-height:none; }
+      #editor .panel-en-columna .ide-cuerpo.con-profesor:has(.ide-lateral[open]) > .ide-centro { grid-column:2; grid-row:1; }
+    }
     .es-programa .view:not(#editor,#orquestacion) :is(.stat-value,.adm-indicador strong,.crm-cifras strong,.progreso-numeros dd) {
       font:600 24px/1.2 var(--programa-fuente); font-variant-numeric:tabular-nums;
       color:var(--programa-texto); letter-spacing:0;
@@ -8518,6 +8547,10 @@ SOFTWARE.
         agruparBarraIde();
         conectarFijadosIde();
         organizarBarraEditorIde();
+        if (window.codestudioNativo && c.id === "editor") {
+          $("#ide").classList.add("panel-en-columna");
+          $("#ide .ide-centro").append($("#ideDivisor"), $("#idePanel"));
+        }
         $("#ideReemplazoProyecto").onclick = abrirReemplazoProyectoIde;
         if (ide.cm2) { soltarDerechaIde(); ide.cm2 = null; }   // el editor de la derecha anterior ya no existe
         if (ide.cm) ide.cm.swapDoc(CodeMirror.Doc(""));   // suelta el documento del editor anterior (un Doc solo puede estar en un editor)
@@ -9507,8 +9540,11 @@ SOFTWARE.
 
       async function ejecutarIde(rutaPedida, depuracion = null, comprobar = false) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
         if (proyectoEnPruebasIde || sesionDepuracionIde?.dap || (sesionDepuracionIde?.llamada && !servidorIde)) return;
-        if (ide && ide.panel !== "terminal") mostrarPanelIde("terminal");
-        if (ide) abrirPanelEjecucionIde();
+        if (ide) {
+          const panel = window.codestudioNativo ? "salida" : "terminal";
+          if (ide.panel !== panel) mostrarPanelIde(panel);
+          abrirPanelEjecucionIde();
+        }
         const est = ide, perfilActivo = perfilActivoIde(est);
         const rutaEjecutar = (!comprobar && perfilActivo?.ruta) || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         const perfil = !comprobar || perfilActivo?.ruta === rutaEjecutar ? perfilActivo : null;
@@ -10570,11 +10606,24 @@ SOFTWARE.
         caja.querySelectorAll("[data-grupo]").forEach(d => d.ontoggle = () => { d.open ? ide.gruposCerrados.delete(d.dataset.grupo) : ide.gruposCerrados.add(d.dataset.grupo); });
       }
       function alternarTerminalBarraIde() {
-        const panel = window.codestudioNativo ? "pc" : "terminal";
-        if (panel === "pc" && !puenteDisponibleIde()) { abrirPuenteIde(); return; }
-        if (ide.panelAbierto && ide.panel === panel) {
-          alternarPanelInferiorIde(false); editorActivoLspIde()?.focus();
-        } else mostrarPanelIde(panel);
+        const abierto = ide.panel === "terminal" && (ide.panelAbierto || (window.codestudioNativo && ide.panelMaximizado));
+        if (window.codestudioNativo) mostrarPanelBarraIde("terminal");
+        else if (abierto) alternarPanelInferiorIde(false);
+        else mostrarPanelIde("terminal");
+        if (abierto) editorActivoLspIde()?.focus();
+      }
+
+      function mostrarPanelBarraIde(panel) {
+        if (!ide || !window.codestudioNativo) return;
+        if (ide.panel === panel && (ide.panelAbierto || ide.panelMaximizado)) {
+          alternarPanelInferiorIde(false);
+          return;
+        }
+        ide.previaAmpliada = false;
+        ide.ampliarPanelEjecucion = false;
+        ide.panelMaximizado = panel === "salida";
+        ide.panelAbierto = true;
+        mostrarPanelIde(panel);
       }
 
       function mostrarPanelIde(cual, abrir = true) {
@@ -11630,7 +11679,7 @@ SOFTWARE.
           ["problemas", t("Problemas"), ["Ctrl+Shift+M"], () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas")],
           ["detener", t("Parar"), ["Shift+F5"], () => { if (sesionDepuracionIde?.est === ide) detenerDepuracionIde(sesionDepuracionIde); else detenerEjecucionIde(); }],
           ["buscar", t("Buscar no projeto"), ["Ctrl+Shift+F"], abrirReemplazoProyectoIde],
-          ["terminalAlternar", window.codestudioNativo ? t("Alternar Terminal do PC") : t("Alternar Saída"), ["Ctrl+`"], alternarTerminalBarraIde],
+          ["terminalAlternar", window.codestudioNativo ? t("Alternar Terminal") : t("Alternar Saída"), ["Ctrl+`"], alternarTerminalBarraIde],
           ["definicion", t("Ir para definição"), ["F12"], () => buscarSimboloIde("definicion", editorActivoLspIde())],
           ["referencias", t("Referências do símbolo"), ["Shift+F12"], () => buscarSimboloIde("referencias", editorActivoLspIde())],
           ["renombrar", t("Renomear símbolo"), ["F2"], evento => evento?.target?.closest("#ideArbol") ? renombrarArchivoIde(ide.activo) : renombrarDesdeEditorIde(editorActivoLspIde())],
@@ -20015,7 +20064,7 @@ self.addEventListener("fetch", evento => {
         const barra = $("#ideClaudeCorregirBarra");
         if (!barra || ide !== est) return;
         const error = est.errorEjecucionClaude;
-        barra.hidden = !error || !["terminal", "pc"].includes(est.panel);
+        barra.hidden = !error || !["terminal", "pc", "salida"].includes(est.panel);
         barra.firstElementChild.textContent = Number.isInteger(error?.codigo) && error.codigo !== 0
           ? t("A execução deu erro (código {n}).", { n: error.codigo }) : t("A execução deu erro.");
         barra.lastElementChild.disabled = !!(est.claude?.corrigiendo || est.claude?.capturando || est.claude?.trabajo || est.claude?.deshaciendo || est.chatEnviando);
@@ -20107,6 +20156,8 @@ self.addEventListener("fetch", evento => {
         }
         if (window.codestudioNativo && est.pc) {
           const entrada = perfil?.ruta === ruta && perfil.entrada ? perfil.entrada : $("#ideEntrada").value;
+          mostrarPanelIde("salida");
+          abrirPanelEjecucionIde();
           return ejecutarConSalidaPcIde(est, comando, entrada);
         }
         ejecutarPuenteIde(comando, true);
@@ -20116,8 +20167,10 @@ self.addEventListener("fetch", evento => {
         if (!window.codestudioNativo || est !== ide || est.ejecutando) return;
         const vinculo = vinculoPuenteIde(est), token = tokenPuenteIde();
         if (!vinculo || !token) { abrirPuenteIde(); return; }
-        mostrarPanelIde("terminal");
-        abrirPanelEjecucionIde();
+        if (grabacion) {
+          mostrarPanelIde("terminal");
+          abrirPanelEjecucionIde();
+        }
         const proceso = { token };
         est.procesoSalidaPc = proceso;
         est.ejecutando = true;
@@ -22873,8 +22926,13 @@ self.addEventListener("fetch", evento => {
       const panelValidoIde = valor => ["terminal", "salida", "previa", "problemas", "pc", "mysql", "pruebas", "requisiciones", "depuracion"].includes(valor);
 
       function htmlModosIde() {
+        const controlesPanel = window.codestudioNativo ? [
+          ["terminal", "Terminal", '<path d="m4 6 6 6-6 6m8 0h8"/>', " (Ctrl+`)", "Ctrl+`"],
+          ["salida", "Saída", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 14h7"/>', "", ""]
+        ].map(([panel, nombre, dibujo, atajo, tecla]) =>
+          `<button type="button" data-panel-barra="${panel}" aria-controls="idePanel" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}${atajo}"${tecla ? ` aria-keyshortcuts="${tecla}"` : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>`).join("") : "";
         return `<span class="ide-modos" role="group" aria-label="${t("Modo do editor")}">${MODOS_IDE.map(([modo, nombre, dibujo]) =>
-          `<button type="button" data-modo-ide="${modo}" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>`).join("")}</span>`;
+          `<button type="button" data-modo-ide="${modo}" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>${modo === "ejecutar" ? controlesPanel : ""}`).join("")}</span>`;
       }
 
       function guardarModoIde() {
@@ -22904,9 +22962,8 @@ self.addEventListener("fetch", evento => {
           if ($("#ideActividad")) pintarLateralEditorIde();
           const panel = guardado?.panel ?? (modo === "editor" ? est.panel : "terminal");
           mostrarPanelIde(panelValidoIde(panel) ? panel : "terminal", false);
-          est.panelAbierto = guardado?.panelAbierto ?? (modo === "ejecutar" ||
-            (modo === "editor" && (!raiz.closest("#editor") || est.panelAbiertoInicial === true)));
-          if (window.codestudioNativo && modo === "ejecutar") est.panelAbierto = true;
+          est.panelAbierto = guardado?.panelAbierto ?? (!window.codestudioNativo && (modo === "ejecutar" ||
+            (modo === "editor" && (!raiz.closest("#editor") || est.panelAbiertoInicial === true))));
           alternarChatIde(guardado?.chat ?? (modo === "editor" && est.chatAbiertoInicial === true), false);
         } finally { est.restaurandoModo = false; }
         ajustarAlturasIde();
@@ -22935,7 +22992,10 @@ self.addEventListener("fetch", evento => {
 
       function alternarPanelInferiorIde(abrir = !(ide?.panelAbierto || (window.codestudioNativo && ide?.panelMaximizado))) {
         if (!ide) return;
-        if (window.codestudioNativo) ide.panelMaximizado = false;
+        if (window.codestudioNativo) {
+          ide.panelMaximizado = false;
+          if (!abrir) ide.previaAmpliada = false;
+        }
         ide.panelAbierto = abrir;
         ajustarAlturasIde();
         guardarModoIde();
@@ -22956,6 +23016,8 @@ self.addEventListener("fetch", evento => {
         raiz.classList.toggle("panel-maximizado", maximizado);
         panel.hidden = !maximizado && !ide.panelAbierto && document.fullscreenElement !== panel;
         $("#ideAlternarPanel").setAttribute("aria-expanded", String(!panel.hidden));
+        raiz.querySelectorAll("[data-panel-barra]").forEach(b =>
+          b.setAttribute("aria-pressed", String(!panel.hidden && b.dataset.panelBarra === ide.panel)));
         divisor.hidden = panel.hidden || maximizado;
         const disponible = raiz.closest("#editor") || ide.pantallaCompleta ? raiz.clientHeight || innerHeight : innerHeight;
         const maximo = Math.max(100, Math.round(disponible * .65));
@@ -23031,6 +23093,7 @@ self.addEventListener("fetch", evento => {
         est.lateralAbiertaInicial ??= est.lateralCerrado === false || !raiz.closest("#editor");
         raiz.querySelectorAll("[data-modo-ide]").forEach(b => b.onclick = () => ponerModoIde(b.dataset.modoIde));
         $("#ideAlternarPanel").onclick = () => alternarPanelInferiorIde();
+        raiz.querySelectorAll("[data-panel-barra]").forEach(b => b.onclick = () => mostrarPanelBarraIde(b.dataset.panelBarra));
         if (window.codestudioNativo) {
           raiz.classList.add("panel-nativo");
           $(".ide-panel-barra").ondblclick = evento => {
@@ -23457,15 +23520,16 @@ self.addEventListener("fetch", evento => {
       function terminalPedirEntrada(est) {
         est.esperandoEntrada = true;
         if (ide !== est) return;
-        if (ide.panel !== "terminal") mostrarPanelIde("terminal");
-        else if (window.codestudioNativo && !ide.panelAbierto && !ide.panelMaximizado) alternarPanelInferiorIde(true);
+        const panelVisible = !$("#idePanel").hidden;
+        if (ide.panel !== "terminal") mostrarPanelIde("terminal", !window.codestudioNativo || panelVisible);
         const s = $("#ideSalida"); if (!s || s.querySelector(".ide-terminal-linea")) return;
         est.historialEntradas = est.historialEntradas || [];
         const caja = document.createElement("span"); caja.className = "ide-terminal-linea";
         const campo = document.createElement("input"); campo.className = "ide-terminal-entrada"; campo.spellcheck = false; campo.autocomplete = "off";
         campo.setAttribute("aria-label", t("Resposta para o input() do programa"));
         caja.append(campo); s.append(caja);
-        campo.focus({ preventScroll: true }); s.scrollTop = s.scrollHeight;
+        if (!window.codestudioNativo || panelVisible) campo.focus({ preventScroll: true });
+        s.scrollTop = s.scrollHeight;
         let pos = est.historialEntradas.length;
         campo.onkeydown = ev => {
           const tecla = ev.key.toLowerCase();
@@ -25013,7 +25077,9 @@ self.addEventListener("fetch", evento => {
         const nav = $("#ideNav"), previa = $("#idePrevia"); if (!nav) return;
         nav.hidden = !visible; previa.hidden = !visible;
         $("#ideSinPrevia").hidden = visible || ide.panel !== "previa";
-        if (visible && ["terminal", "salida"].includes(ide.panel)) mostrarPanelIde("previa");
+        if (visible && ["terminal", "salida"].includes(ide.panel)) {
+          mostrarPanelIde("previa", !window.codestudioNativo || !$("#idePanel").hidden);
+        }
         previa.classList.toggle("ide-previa-servidor", visible && servidor);
         for (const id of ["#ideAtras", "#ideRecargar", "#ideDireccion", "#ideParar"]) $(id).hidden = !servidor;
         ajustarAlturasIde();
@@ -30047,6 +30113,19 @@ self.addEventListener("fetch", evento => {
 
 
 
+      function elegirAgenteOrquestacion(prompt) {
+        const texto = prompt.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+        const reglas = [
+          [/\b(tela|pantalla|interface|interfaz|css|html|layout|botao|boton)\b/, "codex", "O pedido envolve tela ou interface."],
+          [/\b(revisar|revisao|revision|segunda opini(?:ao|on))\b/, "gemini", "O pedido envolve revisão ou segunda opinião."],
+          [/\b(rapido|explica|explicar|resumo|resumen|local|privado)\b/, "ollama", "O pedido indica uma resposta rápida, explicação, resumo ou trabalho local."]
+        ];
+        for (const [patron, agente, motivo] of reglas) {
+          if (patron.test(texto)) return { agente, motivo };
+        }
+        return { agente: "claude", motivo: "O pedido segue a rota geral de implementação." };
+      }
+
       // El puente es la fuente de las tareas, la actividad y las posiciones del flujo.
       function crearOrquestacion(seccion) {
         const agentes = {
@@ -30269,16 +30348,20 @@ self.addEventListener("fetch", evento => {
         }
 
         let proyeccionMapa;
+        let agenteEnInicio;
         function dibujar() {
           for (const { origen, destino, curva } of aristas) {
-            curva.toggleAttribute("hidden", origen === "code" && editandoFlujo);
+            const activa = origen === "inicio"
+              ? trabajadores.some(agente => agenteEnInicio === agente || agenteActivo(agente))
+              : agenteEnInicio === destino || agenteActivo(agentes[destino].tipo);
+            curva.toggleAttribute("hidden", origen === "code" && editandoFlujo && !activa);
 
             const a = agentes[origen], b = agentes[destino];
             const x1 = a.actual.x + a.boton.offsetWidth, y1 = a.actual.y + a.boton.offsetHeight / 2;
             const x2 = b.actual.x, y2 = b.actual.y + b.boton.offsetHeight / 2;
             const radio = Math.max(36, Math.abs(x2 - x1) * .52);
             curva.setAttribute("d", `M ${x1} ${y1} C ${x1 + radio} ${y1}, ${x2 - radio} ${y2}, ${x2} ${y2}`);
-            curva.toggleAttribute("data-activa", agenteActivo(agentes[destino].tipo));
+            curva.toggleAttribute("data-activa", activa);
           }
           for (const { origen, destino, curva } of enlaces.values()) {
             const inicio = extremo(origen, true), fin = extremo(destino, false);
@@ -30474,7 +30557,7 @@ self.addEventListener("fetch", evento => {
             const vivo = porAgente(agente.tipo), tareas = datos?.tareas.filter(tarea => tarea.agente === agente.tipo) || [];
             const actuales = tareas.filter(tarea => tarea.fase !== "resuelto");
             const titulo = id === "code" ? `Code · ${t("Orquestrador")}` : nombreAgente(id);
-            const modelo = id === "inicio" ? t("Heverton pede") : id === "code"
+            const modelo = id === "inicio" ? t("Clique para pedir uma tarefa") : id === "code"
               ? t("{total} tarefas", { total: datos?.tareas.length || 0 })
               : (agente.tipo === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || agente.tipo;
             agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
@@ -30840,15 +30923,21 @@ self.addEventListener("fetch", evento => {
         }
 
         async function pedirEjecucion(configuracion, origen) {
-          const flujo = Boolean(configuracion.flujo);
+          const flujo = Boolean(configuracion.flujo), desdeInicio = configuracion.desdeInicio === true;
           let agente = configuracion.agente || "claude";
-          const dialogo = dialogoOrquestacion(flujo ? "Executar fluxo" : "Executar", origen);
+          const dialogo = dialogoOrquestacion(desdeInicio ? "O que você quer fazer?" : flujo ? "Executar fluxo" : "Executar", origen);
+          if (desdeInicio) dialogo.classList.add("orq-dialogo-tarea");
           const formulario = nodo("form", "", "orq-formulario");
           const proyecto = nodo("select", ""), titulo = nodo("input", ""), prompt = nodo("textarea", "");
-          const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar("Executar");
+          const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar(desdeInicio ? "Mandar" : "Executar");
+          const eleccion = nodo("p", "", "orq-eleccion-tarea");
+          eleccion.setAttribute("role", "status");
           let requiereProyecto = flujo || agente !== "ollama";
           const selectorAgente = nodo("select", "");
-          if (!flujo && !configuracion.agente) {
+          if (desdeInicio) {
+            opciones(selectorAgente, [["", t("Deixar o Code escolher")],
+              ...trabajadores.map(id => [id, nombreAgente(id)])], "");
+          } else if (!flujo && !configuracion.agente) {
             opciones(selectorAgente, trabajadores.map(id => [id, nombreAgente(id)]), agente);
             formulario.append(campo("Agente", selectorAgente));
           }
@@ -30857,12 +30946,20 @@ self.addEventListener("fetch", evento => {
           titulo.value = (configuracion.titulo || "").slice(0, titulo.maxLength);
           prompt.value = configuracion.prompt || "";
           prompt.maxLength = 20000;
-          prompt.rows = 6;
+          prompt.rows = desdeInicio ? 9 : 6;
           prompt.required = true;
           enviar.disabled = true;
-          formulario.append(campo("Projeto", proyecto));
-          if (!flujo) formulario.append(campo("Título", titulo));
-          formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt), confirmacion, aviso, enviar);
+          if (desdeInicio) {
+            const destino = nodo("div", "", "orq-destino-tarea");
+            destino.append(campo("Projeto", proyecto), campo("Agente", selectorAgente));
+            eleccion.hidden = true;
+            formulario.append(campo("Prompt", prompt), destino, eleccion);
+          } else {
+            formulario.append(campo("Projeto", proyecto));
+            if (!flujo) formulario.append(campo("Título", titulo));
+            formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
+          }
+          formulario.append(confirmacion, aviso, enviar);
           dialogo.append(formulario);
           dialogo.showModal();
           prompt.focus();
@@ -30875,13 +30972,24 @@ self.addEventListener("fetch", evento => {
                 { agente: nombreAgente(agente), projeto: nombre });
           }
           proyecto.onchange = confirmarProyecto;
-          selectorAgente.onchange = () => {
-            agente = selectorAgente.value;
+          function actualizarAgente() {
+            const automatico = desdeInicio && !selectorAgente.value;
+            const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value) : null;
+            agente = sugerencia?.agente || selectorAgente.value;
+            if (desdeInicio) {
+              eleccion.hidden = !automatico || !prompt.value.trim();
+              const propuesta = eleccion.hidden ? "" : t("Code escolheu {agente}. {motivo}", {
+                agente: nombreAgente(agente), motivo: t(sugerencia.motivo)
+              });
+              if (eleccion.textContent !== propuesta) eleccion.textContent = propuesta;
+            }
             requiereProyecto = proyecto.required = agente !== "ollama";
             if (proyecto.options[0]?.value === "") proyecto.options[0].text = t(requiereProyecto ? "Escolha o projeto" : "Sem projeto");
             if (!enviando && proyectosCargados) enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
             confirmarProyecto();
-          };
+          }
+          selectorAgente.onchange = actualizarAgente;
+          if (desdeInicio) prompt.oninput = actualizarAgente;
           let enviando = false, proyectosCargados = false;
           dialogo.addEventListener("cancel", evento => { if (enviando) evento.preventDefault(); });
           dialogo.querySelector("button").onclick = () => { if (!enviando) dialogo.close(); };
@@ -30890,6 +30998,11 @@ self.addEventListener("fetch", evento => {
             if (enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
             enviar.disabled = enviando = true;
             aviso.textContent = t("Iniciando…");
+            if (desdeInicio) {
+              agenteEnInicio = agente;
+              proyecto.disabled = selectorAgente.disabled = prompt.disabled = true;
+              dibujar();
+            }
             try {
               if (flujo) {
                 const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
@@ -30915,7 +31028,14 @@ self.addEventListener("fetch", evento => {
               pintar();
               void consultarEjecuciones();
             } catch (error) { aviso.textContent = errorOrquestacion(error, agente); }
-            finally { enviar.disabled = enviando = false; }
+            finally {
+              enviar.disabled = enviando = false;
+              if (desdeInicio) {
+                agenteEnInicio = undefined;
+                proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
+                dibujar();
+              }
+            }
           };
           aviso.textContent = t("Carregando projetos…");
           try {
@@ -30933,7 +31053,8 @@ self.addEventListener("fetch", evento => {
             enviar.disabled = requiereProyecto;
           }
           proyectosCargados = true;
-          confirmarProyecto();
+          if (desdeInicio) actualizarAgente();
+          else confirmarProyecto();
         }
 
         function abrirEjecucionNodo(id, origen) {
@@ -30943,6 +31064,10 @@ self.addEventListener("fetch", evento => {
         }
 
         function abrirNodo(id, origen) {
+          if (id === "inicio") {
+            void pedirEjecucion({ desdeInicio: true }, origen);
+            return;
+          }
           if (editandoFlujo && trabajadores.includes(agentes[id].tipo) && cadena().includes(id)) {
             editarInstruccion(id, origen);
             return;

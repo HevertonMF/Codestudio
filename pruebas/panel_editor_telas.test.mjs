@@ -94,3 +94,38 @@ test("Enter usa la ruta de entrada del PC solo en el terminal nativo", async () 
   assert.equal(peticiones.length, 1);
   assert.deepEqual(respuestas, ["Bia"]);
 });
+
+test("Terminal y Salida alternan la pestaña elegida y solo Salida se maximiza", () => {
+  const ide = { panel: "previa", previaAmpliada: true, panelAbierto: false };
+  const entorno = {
+    ide, window: {},
+    mostrarPanelIde(panel) { ide.panel = panel; },
+    ajustarAlturasIde() {}, guardarModoIde() {}
+  };
+  for (const nombre of ["mostrarPanelBarraIde", "alternarPanelInferiorIde"]) {
+    entorno[nombre] = funcion(nombre, entorno);
+  }
+
+  entorno.mostrarPanelBarraIde("terminal");
+  assert.equal(ide.panel, "previa");
+  entorno.window.codestudioNativo = {};
+  entorno.mostrarPanelBarraIde("terminal");
+  assert.equal(ide.panel, "terminal");
+  assert.equal(ide.panelAbierto, true);
+  assert.equal(ide.panelMaximizado, false);
+  assert.equal(ide.previaAmpliada, false);
+  entorno.mostrarPanelBarraIde("salida");
+  assert.equal(ide.panel, "salida");
+  assert.equal(ide.panelMaximizado, true);
+  entorno.mostrarPanelBarraIde("salida");
+  assert.equal(ide.panelAbierto, false);
+  assert.equal(ide.panelMaximizado, false);
+});
+
+test("El programa conserva los modos guardados y coloca el panel en la columna del código", () => {
+  assert.match(html, /est\.panelAbierto = guardado\?\.panelAbierto \?\? \(!window\.codestudioNativo/);
+  assert.match(html, /window\.codestudioNativo && c\.id === "editor"\) \{\s*\$\("#ide"\)\.classList\.add\("panel-en-columna"\);\s*\$\("#ide \.ide-centro"\)\.append\(\$\("#ideDivisor"\), \$\("#idePanel"\)\)/);
+  assert.match(html, /"terminalAlternar"[^\n]*\["Ctrl\+`"\], alternarTerminalBarraIde/);
+  assert.match(html, /const panel = window\.codestudioNativo \? "salida" : "terminal";\s*if \(ide\.panel !== panel\) mostrarPanelIde\(panel\);\s*abrirPanelEjecucionIde\(\)/);
+  assert.match(html, /\.panel-en-columna \.ide-lateral \{ min-height:0; overflow:auto; \}/);
+});
