@@ -26175,7 +26175,7 @@ self.addEventListener("fetch", evento => {
         const parametros = new URLSearchParams({ proyecto: x.proyecto });
         if (entrada) parametros.set("entrada", entrada);
         try {
-          const datos = await solicitarPuenteIde("/proyecto/roteiro-auto?" + parametros, { espera: 30000 });
+          const datos = await solicitarPuenteIde("/proyecto/roteiro-auto?" + parametros, { espera: 45000 });
           if (entrada && datos.entrada !== entrada) throw new Error("entrada_demo");
           return datos;
         } catch (error) {
@@ -26406,7 +26406,7 @@ self.addEventListener("fetch", evento => {
           const resumen = await resumenProyectoAdmin(x);
           if (adm.sel !== sel || (modo === "todo" && !await exigirFinalizadoAdmin(x, resumen))) return;
           if (x.tipo !== "pc" || !pcAdmin(sel)) return;
-          estado(t("Gerando roteiro…"));
+          estado(t("Gerando roteiro… a IA está escrevendo as legendas"));
           const entrada = entradaPedida || resumen.entrada;
           const alternativa = entrada !== resumen.entrada ? entrada : "";
           const guardado = resumen.guion && (resumen.guion.entrada || resumen.entrada) === entrada ? resumen.guion : null;
@@ -26467,6 +26467,7 @@ self.addEventListener("fetch", evento => {
             informacion.hidden = !datos;
             if (!datos) return;
             if (datos.explicacion) informacion.append(textoFaseIde("p", datos.explicacion, "muted"));
+            if (datos.ia === "tempo") informacion.append(textoFaseIde("p", t("Legendas automáticas (a IA demorou)"), "muted"));
             if (datos.paginas?.length) {
               const paginas = document.createElement("ul");
               for (const { ruta, titulo } of datos.paginas) {
@@ -26573,7 +26574,7 @@ self.addEventListener("fetch", evento => {
           const generar = botonFaseIde(t("Gerar roteiro completo"), async () => {
             generar.disabled = guardar.disabled = grabar.disabled = archivoFinal.disabled = true;
             formulario.inert = true;
-            aviso.textContent = t("Gerando roteiro…");
+            aviso.textContent = t("Gerando roteiro… a IA está escrevendo as legendas");
             try {
               const datos = await generarGuionPcAdmin(x, alternativa);
               if (!dialogo.open) return;

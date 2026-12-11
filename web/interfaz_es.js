@@ -1,6 +1,8 @@
 window.INTERFAZ_ES = {
  "A ponte ainda não confirmou a troca do arquivo final.": "El puente todavía no ha confirmado el cambio de archivo final.",
  "Gerando roteiro…": "Generando el guion…",
+ "Gerando roteiro… a IA está escrevendo as legendas": "Generando el guion… la IA está escribiendo los subtítulos",
+ "Legendas automáticas (a IA demorou)": "Subtítulos automáticos (la IA tardó demasiado)",
  "Páginas do projeto": "Páginas del proyecto",
  "Comando da gravação": "Comando de la grabación",
  "Respostas de exemplo": "Respuestas de ejemplo",
