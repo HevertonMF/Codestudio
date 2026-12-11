@@ -3247,6 +3247,52 @@
       color:var(--programa-texto); font:600 var(--programa-titulo)/1.25 var(--programa-fuente);
     }
     .es-programa #app:has(#orquestacion.active) > main > .barra-seccion { display:none; }
+    .es-programa #app:has(#editor.active) > main > .barra-seccion { display:none; }
+    .es-programa #editor .ide-carpeta-trabajo {
+      display:flex; flex-wrap:wrap; gap:4px; padding:4px 8px; z-index:auto;
+      background:var(--programa-panel);
+    }
+    .es-programa #editor .ide-carpeta-identidad {
+      display:flex; flex:1 1 96px; align-items:center; gap:6px; min-width:0;
+      font:600 13px/1.35 var(--programa-fuente); color:var(--programa-texto);
+    }
+    .es-programa #editor .ide-punto-carpeta {
+      flex:none; width:6px; height:6px; border-radius:50%; background:var(--exito);
+    }
+    .es-programa #editor .ide-nombre-carpeta {
+      display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      padding:0; border:0; background:none; color:inherit; font:inherit; text-align:start;
+    }
+    .es-programa #editor button.ide-nombre-carpeta { cursor:copy; }
+    .es-programa #editor .ide-carpeta-acciones { flex:none; gap:2px; }
+    .es-programa #editor .ide-herramientas-programa {
+      display:flex; flex-wrap:wrap; align-items:center; gap:2px; padding:4px 8px;
+      border-bottom:1px solid var(--programa-borde); background:var(--programa-panel);
+    }
+    .es-programa #editor .ide-herramientas-programa :is(.acciones-programa,.controles-anotacion) {
+      display:flex; flex-wrap:wrap; gap:2px;
+    }
+    .es-programa #editor :is(.ide-carpeta-acciones,.ide-herramientas-programa) .boton-programa:not([hidden]) {
+      position:relative; display:grid; place-items:center; width:28px; height:28px; min-height:0;
+      margin:0; padding:0; color:var(--programa-secundario); border-radius:var(--programa-radio);
+    }
+    .es-programa #editor :is(.ide-carpeta-acciones,.ide-herramientas-programa) .boton-programa:hover {
+      color:var(--programa-texto); background:var(--programa-elevado);
+    }
+    .es-programa #editor .ide-herramientas-programa .boton-programa[aria-pressed="true"] { color:var(--programa-editor); }
+    .es-programa #editor .ide-herramientas-programa svg { width:16px; height:16px; }
+    .es-programa #editor .ide-herramientas-programa .controles-anotacion button > span {
+      position:absolute; inset:0 0 auto auto; min-width:12px; padding-inline:2px;
+      color:var(--programa-texto); background:var(--programa-elevado); border-radius:999px;
+      font:600 10px/13px var(--programa-fuente); font-variant-numeric:tabular-nums;
+    }
+    .es-programa #editor .ide-actividad .ide-herramientas-programa {
+      justify-content:center; flex:none; margin-top:4px; padding:4px 0;
+      border-top:1px solid var(--programa-borde); border-bottom:0;
+    }
+    .es-programa #editor .ide-actividad .ide-herramientas-programa > span { flex-direction:column; }
+    .es-programa #editor .ide-herramientas-programa:empty,
+    .es-programa #editor .ide-herramientas-programa .acciones-programa:not(:has(button:not([hidden]))) { display:none; }
     .es-programa :is(#iconoSeccionPrograma,.icono-orquestacion-programa) { display:flex; color:var(--programa-acento); }
     .es-programa :is(.barra-seccion,.orq-barra) .acciones-programa {
       display:flex; align-items:center; gap:var(--programa-paso); margin-inline-start:auto;
@@ -6307,6 +6353,8 @@ SOFTWARE.
         "files": '<rect x="8" y="6" width="12" height="15" rx="2"/><path d="M16 3H6a2 2 0 0 0-2 2v12"/>',
         "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
         "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
+        "folder-input": '<path d="M3 9V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2m0-4h10m-3-3 3 3-3 3"/>',
+        "history": '<path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/>',
         "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
         "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3h12v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
         "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
@@ -7817,16 +7865,17 @@ SOFTWARE.
           return;
         }
         ide = null;
+        const programa = document.body.classList.contains("es-programa");
         caja.innerHTML = `<div class="ide-vacia">
-          ${htmlCarpetaTrabajoIde()}
+          ${programa ? '<div class="ide-herramientas-programa"></div>' : htmlCarpetaTrabajoIde()}
           <div class="ide-vacia-cuerpo"><div>
             <h2>${t("Nenhuma pasta aberta")}</h2>
-            <button type="button" class="btn primary" id="ideAbrirCarpetaVacia">${ico("carpeta")}${t("Abrir pasta de trabalho…")}</button>
+            ${programa ? htmlCarpetaTrabajoIde() : `<button type="button" class="btn primary" id="ideAbrirCarpetaVacia">${ico("carpeta")}${t("Abrir pasta de trabalho…")}</button>`}
             <div class="muted" id="espaciosEstado" aria-live="polite"></div>
           </div></div>
         </div>`;
         conectarCarpetaTrabajoIde();
-        $("#ideAbrirCarpetaVacia").onclick = elegirCarpetaTrabajoIde;
+        if (!programa) $("#ideAbrirCarpetaVacia").onclick = elegirCarpetaTrabajoIde;
         reabrirUltimoPcIde();
         void reabrirCarpetaNavegadorIde();
       }
@@ -7835,6 +7884,26 @@ SOFTWARE.
         const actual = e?.pc && datosEspacioIde?.actual;
         const nombre = actual?.nombre || (actual?.proyectos.length > 1 ? t("Workspace ({n} pastas)", { n: actual.proyectos.length }) : e?.titulo);
         const ruta = e?.pc?.ruta;
+        if (document.body.classList.contains("es-programa")) {
+          const cantidad = actual?.proyectos.length || 0;
+          const titulo = escaparHtml(cantidad > 1 ? t("Workspace ({n} pastas)", { n: cantidad }) : e?.titulo || "");
+          const rutaCompleta = (cantidad > 1 ? actual.proyectos.map(proyecto => proyecto.ruta).filter(Boolean).join("\n") : ruta) || "";
+          const boton = (id, rotulo, icono, atributos = "") =>
+            `<button type="button" class="boton-programa fantasma" id="${id}" title="${t(rotulo)}" aria-label="${t(rotulo)}" ${atributos}>${iconoLucide(icono)}</button>`;
+          return `<div class="ide-carpeta-trabajo" role="group" aria-label="${t("Pasta de trabalho")}">
+            ${e ? `<div class="ide-carpeta-identidad">
+              <span class="ide-punto-carpeta" role="img" aria-label="${t("Aberta — pronta para trabalhar")}" title="${t("Aberta — pronta para trabalhar")}"></span>
+              ${rutaCompleta ? `<button type="button" class="ide-nombre-carpeta" data-ruta="${escaparHtml(rutaCompleta)}"
+                title="${escaparHtml(rutaCompleta)}" aria-label="${titulo} · ${t("Copiar caminho da pasta")}">${titulo}</button>` :
+                `<strong class="ide-nombre-carpeta" title="${titulo}">${titulo}</strong>`}
+            </div>` : ""}
+            <div class="ide-carpeta-acciones">
+              ${boton("ideAbrirCarpetaTrabajo", "Abrir pasta de trabalho…", "folder-plus")}
+              ${puenteDisponibleIde() ? boton("ideAgregarCarpetaTrabajo", "Adicionar pasta à workspace…", "folder-input") : ""}
+              ${boton("ideCarpetasRecientes", "Recentes", "history", 'aria-haspopup="dialog"')}
+            </div>
+          </div>`;
+        }
         return `<div class="ide-carpeta-trabajo" role="group" aria-label="${t("Pasta de trabalho")}">
           <div class="ide-carpeta-identidad">
             <strong>${nombre ? escaparHtml(nombre) : t("Nenhuma pasta aberta")}</strong>
@@ -7854,6 +7923,12 @@ SOFTWARE.
         const agregar = $("#ideAgregarCarpetaTrabajo");
         if (agregar) agregar.onclick = () => elegirCarpetaEspacioIde("agregar");
         $("#ideCarpetasRecientes").onclick = () => abrirCarpetasRecientesIde();
+        const nombre = $("#editor button.ide-nombre-carpeta");
+        if (nombre) nombre.onclick = async () => {
+          const referencia = nombre.closest("details")?.open ? nombre : $("#idePaleta");
+          const copiado = await copiarTexto(nombre.dataset.ruta, referencia);
+          avisarEscritorio(t(copiado ? "Texto copiado." : "Não deu para copiar o caminho."));
+        };
       }
 
       function abrirProyectosCuentaIde() { ejSel = null; cambiarVista("ejercicios"); }
@@ -8378,8 +8453,9 @@ SOFTWARE.
         if (ide && ide.ej.id !== e.id) guardarSesionIde();
         const otro = $("#ide"); if (otro && !c.contains(otro)) { const sec = otro.closest(".view"); if (sec) sec.innerHTML = ""; }   // un solo editor en la página (pestaña Editor o Proyectos)
         abrirIde(e);
+        const editorPrograma = c.id === "editor" && document.body.classList.contains("es-programa");
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
-            ${c.id === "editor" ? htmlCarpetaTrabajoIde(e) : ""}
+            ${c.id === "editor" && !editorPrograma ? htmlCarpetaTrabajoIde(e) : ""}
             <div class="ide-barra">
               ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar pasta de trabalho")}">${ico("carpeta")}${e.pc ? "" : escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${ico("ejecutar")}${t("Executar")}</button>
@@ -8425,6 +8501,7 @@ SOFTWARE.
             <div class="ide-cuerpo">
               ${c.id === "editor" ? htmlActividadEditorIde() : ""}
               <details class="ide-lateral" id="ideLateral" open><summary><span id="ideTituloLateral">${t("Arquivos")}</span><span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">${iconoLucide("square-minus")}</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">${iconoLucide("square-plus")}</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}">${iconoLucide("trash")}</button></span></summary>
+                ${editorPrograma ? htmlCarpetaTrabajoIde(e) + '<div class="ide-herramientas-programa"></div>' : ""}
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
                 <button class="btn small ghost" id="ideGit">${t("Git")}</button>
                 ${c.id === "editor" ? '<div id="ideGitLateral" class="ide-dialogo-git" tabindex="-1"></div>' : ""}
@@ -8890,15 +8967,17 @@ SOFTWARE.
       function htmlActividadEditorIde() {
         return `<nav id="ideActividad" class="ide-actividad" aria-label="${t("Atividade do editor")}">${ACTIVIDADES_EDITOR_IDE.map(([vista, rotulo, icono]) =>
           `<button type="button" data-actividad-editor="${vista}" aria-controls="ideLateral" aria-pressed="false"
-            title="${escaparHtml(t(rotulo))}" aria-label="${escaparHtml(t(rotulo))}">${iconoLucide(icono)}</button>`).join("")}</nav>`;
+            title="${escaparHtml(t(rotulo))}" aria-label="${escaparHtml(t(rotulo))}">${iconoLucide(icono)}</button>`).join("")}${document.body.classList.contains("es-programa") ?
+            '<div class="ide-herramientas-programa"></div>' : ""}</nav>`;
       }
 
       function pintarLateralEditorIde() {
         const lateral = $("#ideLateral"), vista = ide.vistaLateral ||= "archivos";
         lateral.dataset.vistaLateral = vista;
         $("#ideTituloLateral").textContent = t(ACTIVIDADES_EDITOR_IDE.find(([clave]) => clave === vista)[1]);
-        $("#ideActividad").querySelectorAll("button").forEach(boton =>
+        $("#ideActividad").querySelectorAll("[data-actividad-editor]").forEach(boton =>
           boton.setAttribute("aria-pressed", String(lateral.open && boton.dataset.actividadEditor === vista)));
+        if (document.body.classList.contains("es-programa")) colocarHerramientasEditorPrograma();
       }
 
       function mostrarLateralEditorIde(vista, alternar = false) {
@@ -13459,6 +13538,12 @@ SOFTWARE.
           ...(window.codestudioNativo ? [
             ...destinosPrograma().flat().map(([vista, rotulo]) => [t(rotulo), "", () => abrirDestinoPrograma(vista)]),
             [t("Anotar tela"), "Ctrl+Shift+A", () => anotacionesPantalla?.alternar()],
+            ...($("#editor.active") ? [
+              [t("Anotações"), "", () => anotacionesPantalla?.abrirPanel()],
+              [t("Recentes"), "", () => abrirCarpetasRecientesIde()],
+              ...($("#editor button.ide-nombre-carpeta") ?
+                [[t("Copiar caminho da pasta"), "", pulsar("#editor button.ide-nombre-carpeta")]] : [])
+            ] : []),
             [t("Minha conta"), "", pulsar("#cuentaBtn")],
             [t("Bancos de dados"), "", abrirDatosEscritorio],
             [t("Editor de vídeo…"), "", () => abrirEditorVideoIde()],
@@ -28239,6 +28324,23 @@ self.addEventListener("fetch", evento => {
         }
       }
 
+      let accionesEditorPrograma;
+
+      function destinoHerramientasEditorPrograma() {
+        return $("#editor.active :is(#ideLateral[open],.ide-vacia) > .ide-herramientas-programa") ||
+          $("#editor.active #ideActividad > .ide-herramientas-programa");
+      }
+
+      function colocarHerramientasEditorPrograma() {
+        const herramientas = destinoHerramientasEditorPrograma();
+        if (herramientas) {
+          if (accionesEditorPrograma.parentElement !== herramientas) herramientas.prepend(accionesEditorPrograma);
+        } else {
+          const aviso = $("#avisoModoProva");
+          if (accionesEditorPrograma.parentElement !== aviso.parentElement) aviso.before(accionesEditorPrograma);
+        }
+      }
+
       function pintarEntornoEscritorio() {
         const barra = $("#barraActividad"), estado = $("#barraEstadoEscritorio");
         if (!barra || !estado) return;
@@ -28253,7 +28355,8 @@ self.addEventListener("fetch", evento => {
           else boton.removeAttribute("aria-current");
         }
         const disco = herramientasDiscoNativoIde(est);
-        const [datos, video, notas] = $("#accionesEditorPrograma").children;
+        colocarHerramientasEditorPrograma();
+        const [datos, video, notas] = accionesEditorPrograma.children;
         datos.hidden = !est || !tokenPuenteIde();
         video.hidden = !disco;
         notas.hidden = !herramientasProyectoPcIde(est);
@@ -31949,7 +32052,7 @@ self.addEventListener("fetch", evento => {
             ultimaVista = vista;
             salir(false);
           }
-          const destino = $("#orquestacion.active .orq-barra-acciones") || cabecera;
+          const destino = destinoHerramientasEditorPrograma() || $("#orquestacion.active .orq-barra-acciones") || cabecera;
           if (controles.parentElement !== destino) destino.append(controles);
           const nuevosObservados = new Set(modo || editor || marcas.size ? [$("#app > main")] : []);
           const seleccionando = modo && !editor;
@@ -32356,7 +32459,7 @@ self.addEventListener("fetch", evento => {
         }, true);
         pintarGeometria();
         void cargarNotas();
-        return { alternar };
+        return { alternar, abrirPanel };
       }
 
       function iniciarEntornoEscritorio() {
@@ -32421,6 +32524,7 @@ self.addEventListener("fetch", evento => {
         };
         const herramientas = textoFaseIde("span", "", "acciones-programa");
         herramientas.id = "accionesEditorPrograma";
+        accionesEditorPrograma = herramientas;
         herramientas.append(
           accionEditor("database", "Bancos de dados", abrirDatosEscritorio),
           accionEditor("video", "Editor de vídeo…", () => abrirEditorVideoIde()),
