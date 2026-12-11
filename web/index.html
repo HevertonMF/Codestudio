@@ -2405,8 +2405,6 @@
     #orquestacion button{background:var(--violet);border:1px solid var(--violet);color:#fff;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:700}
     #orquestacion button.ghost{background:transparent;border-color:#65718c;color:var(--fg)}
     #orquestacion button.teal{background:var(--teal);border-color:var(--teal);color:#06281e}
-    #orquestacion .orq-cuadricula{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:16px;padding:16px 20px}
-    @media (max-width:900px){#orquestacion .orq-cuadricula{grid-template-columns:1fr}}
     #orquestacion .tarjeta{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:16px}
     #orquestacion .tarjeta h2{margin:0 0 12px;font-size:20px}
     #orquestacion .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -2424,9 +2422,6 @@
     #orquestacion form#nueva-tarea{display:flex;flex-direction:column;gap:10px;margin-top:16px}
     #orquestacion form#nueva-tarea label{font-weight:700}
     #orquestacion .pista{color:var(--muted);font-size:16px}
-    #orquestacion #marco-orbita{position:relative}
-    #orquestacion #orbita{width:100%;height:520px;display:block;position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 49%,#1c2040,#080e19 72%)}
-    #orquestacion .pista-orbita{position:absolute;left:12px;bottom:10px;color:var(--muted);font-size:16px;background:rgba(8,14,25,.75);padding:6px 10px;border-radius:8px}
     #orquestacion .contadores{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 20px 16px}
     @media (max-width:700px){#orquestacion .contadores{grid-template-columns:repeat(2,1fr)}}
     #orquestacion .contador{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
@@ -2440,9 +2435,7 @@
     #orquestacion [hidden] { display:none !important; }
     #orquestacion :focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
     #app #orquestacion.view { padding:0; container-type:inline-size; }
-    @container (max-width:900px) { #orquestacion .orq-cuadricula { grid-template-columns:minmax(0,1fr); } }
     @container (max-width:700px) { #orquestacion .contadores { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    #orquestacion #orbita { container-type:inline-size; }
     #orquestacion header { background:none; position:static; color:inherit; box-shadow:none; }
     #orquestacion .orq-aviso { margin:0; padding:4px 20px; color:var(--muted); font-size:16px; }
     #orquestacion .orq-aviso:empty { display:none; }
@@ -2452,28 +2445,64 @@
     #orquestacion .filtros button[style] { border-color:var(--color-agente); color:var(--color-agente); }
     #orquestacion .filtros button[style][aria-pressed="true"] { background:var(--color-agente); color:#080e19; }
     #orquestacion .filtros button { line-height:inherit; }
+    #orquestacion .orq-cuadricula { display:grid; gap:20px; padding:24px clamp(14px,2.7cqi,32px) 16px; }
+    #orquestacion #marco-orbita { min-width:0; }
+    #orquestacion .orq-cabecera-orbita, #orquestacion .orq-cabecera-tareas {
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+    }
+    #orquestacion .orq-cabecera-orbita h2, #orquestacion .orq-cabecera-tareas h2 {
+      margin:0; font-size:23px; font-weight:800;
+    }
+    #orquestacion .orq-cabecera-orbita .controles { font-weight:700; }
+    #orquestacion .orq-cabecera-orbita select { inline-size:166px; }
+    #orquestacion .pista-orbita { color:#b5c8e0; margin:8px 0 12px; line-height:1.45; }
+    #orquestacion #orbita {
+      position:relative; height:760px; overflow:hidden; border-radius:28px; border:1px solid #44406e;
+      background:#121624; container-type:inline-size;
+    }
     #orquestacion .orq-lienzo { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-    #orquestacion .orq-plano { position:absolute; inset:19% 23% 22%; }
+    #orquestacion .orq-plano { position:absolute; inset:14% 23% 29% 21.5%; }
     #orquestacion button.orq-nodo {
       position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
-      width:min(25cqi,90px); aspect-ratio:1; padding:0; border-radius:50%;
-      background:transparent; color:var(--color-agente); border:0;
-      cursor:grab; touch-action:none;
+      width:clamp(54px,15.25cqi,180px); aspect-ratio:1; padding:0; border-radius:50%;
+      background:transparent; color:var(--color-agente); border:0; cursor:grab; touch-action:none;
     }
     #orquestacion button.orq-nodo:active { cursor:grabbing; }
     #orquestacion button.orq-nodo:focus { z-index:3; }
-    #orquestacion button.orq-nodo[aria-pressed="true"] { outline:2px solid white; outline-offset:11px; }
-    #orquestacion button.orq-nodo:focus-visible { outline:2px solid var(--teal); outline-offset:11px; }
-    #orquestacion .orq-simbolo { font:36px/1 system-ui,sans-serif; pointer-events:none; }
-    #orquestacion .orq-etiqueta {
-      position:absolute; top:calc(100% + 13px); left:50%; transform:translateX(-50%);
-      font:700 14px/1.35 system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none;
+    #orquestacion button.orq-nodo[aria-pressed="true"] { outline:2px solid white; outline-offset:8px; }
+    #orquestacion button.orq-nodo:focus-visible { outline:2px solid var(--teal); outline-offset:8px; }
+    #orquestacion .orq-simbolo {
+      font:clamp(28px,6.1cqi,72px)/1 system-ui,sans-serif; text-shadow:0 0 19px var(--color-agente); pointer-events:none;
     }
-    #orquestacion .orq-estado { display:block; font-size:10px; font-weight:400; margin-top:3px; color:var(--muted); }
-    #orquestacion button.orq-nodo[data-agente="code"] { z-index:2; width:70px; cursor:pointer; color:white; }
-    #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { font:700 27px/1 monospace; }
-    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 13px); color:#d5b9ff; }
-    #orquestacion .pista-orbita { margin:0; bottom:26px; left:26px; right:26px; pointer-events:none; }
+    #orquestacion .orq-etiqueta {
+      position:absolute; top:calc(100% + 12px); left:50%; transform:translateX(-50%);
+      width:clamp(94px,27cqi,208px); padding:8px 6px 10px; border:1px solid #344d6a; border-radius:16px;
+      background:#152338; box-shadow:0 8px 24px #080e1955; color:#b8c8dd; pointer-events:none;
+      text-align:center; font:clamp(10px,2.25cqi,14px)/1.45 system-ui,sans-serif;
+    }
+    #orquestacion .orq-etiqueta > span, #orquestacion .orq-etiqueta > strong { display:block; }
+    #orquestacion .orq-nombre { color:var(--color-agente); font-size:clamp(13px,3.8cqi,24px); line-height:1.2; margin-bottom:3px; }
+    #orquestacion .orq-cantidad, #orquestacion .orq-estado { font-weight:650; }
+    #orquestacion button.orq-nodo[data-agente="code"] {
+      z-index:2; width:clamp(46px,10.5cqi,112px); cursor:pointer; color:white;
+    }
+    #orquestacion button.orq-nodo[data-agente="code"]:focus { z-index:3; }
+    #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { font:700 clamp(20px,4cqi,39px)/1 monospace; text-shadow:none; }
+    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 12px); width:clamp(124px,28cqi,258px); }
+    #orquestacion .orq-nodo[data-agente="code"] .orq-nombre { color:#d5b9ff; }
+    #orquestacion .orq-panel-tareas {
+      min-width:0; padding:16px 20px; border-radius:24px; border-color:#373961;
+      background:linear-gradient(135deg,#182842,#121926 65%);
+    }
+    #orquestacion .orq-cabecera-tareas { margin-bottom:14px; }
+    #orquestacion .orq-cabecera-tareas p { margin:5px 0 0; color:#b8c8dd; }
+    #orquestacion .orq-progreso-total { color:#3dffc0; text-shadow:0 0 20px #3dffc055; font-size:46px; font-weight:900; line-height:1; }
+    @container (max-width:680px) {
+      #orquestacion #orbita { height:610px; }
+      #orquestacion .orq-plano { inset-block:15% 29%; }
+      #orquestacion .orq-etiqueta { border-radius:10px; }
+      #orquestacion .orq-progreso-total { font-size:34px; }
+    }
     #orquestacion .orq-resumen, #orquestacion .orq-registro { margin:0 20px 12px; font-size:20px; }
     #orquestacion #actividad p { display:inline; }
     @media (max-width:480px) {
@@ -29397,15 +29426,15 @@ self.addEventListener("fetch", evento => {
       // El puente es la fuente de las tareas, la actividad y las posiciones normalizadas.
       function crearOrquestacion(seccion) {
         const agentes = {
-          code: { simbolo: ">_", color: "#8e72f4", x: .5, y: 30 / 59 },
-          claude: { simbolo: "✳", color: "#ffa45d", x: 0, y: 0 },
-          ollama: { simbolo: "♧", color: "#edf4ff", x: 1, y: 0 },
-          gemini: { simbolo: "✦", color: "#49bfff", x: 0, y: 1 },
-          codex: { simbolo: "❋", color: "#48e19a", x: 1, y: 1 }
+          code: { simbolo: ">_", color: "#8e72f4", x: (50 - 21.5) / 55.5, y: (58.6 - 14) / 57 },
+          claude: { simbolo: "✳", color: "#ffa45d", papel: "Ponte / programa", x: 0, y: .04 },
+          ollama: { simbolo: "♧", color: "#edf4ff", papel: "IA local / privada", x: 1, y: 0 },
+          gemini: { simbolo: "✦", color: "#49bfff", papel: "Segunda opinião", x: .03, y: 1 },
+          codex: { simbolo: "❋", color: "#48e19a", papel: "Telas / interface", x: 1, y: 1 }
         };
         const fases = { fila: "Na fila", delegando: "Delegando", ejecutando: "Executando", resuelto: "Resolvido" };
         const porcentajes = { fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 };
-        const estados = { espera: "Em espera", trabajando: "Trabalhando", inactivo: "Inativo" };
+        const estados = { espera: "Disponível", trabajando: "Trabalhando", inactivo: "Inativo" };
         const origenes = { tareas_md: "Quadro de tarefas", orca: "Orca", manual: "Manual" };
         const flechas = { ArrowLeft: [-.04, 0], ArrowRight: [.04, 0], ArrowUp: [0, -.04], ArrowDown: [0, .04] };
         const nodo = textoFaseIde;
@@ -29421,23 +29450,41 @@ self.addEventListener("fetch", evento => {
               <p class="subtitulo" data-i18n="Claude Code + Codex + Gemini + Ollama — Code orquestra: tu pedes, eu faço e delego">${t("Claude Code + Codex + Gemini + Ollama — Code orquestra: tu pedes, eu faço e delego")}</p>
             </div>
             <div class="controles">
-              <label><span data-i18n="Estado">${t("Estado")}</span>
-                <select data-orq-estado>
-                  <option value="espera" data-i18n="Espera">${t("Espera")}</option>
-                  <option value="trabajando" data-i18n="Trabalhando">${t("Trabalhando")}</option>
-                  <option value="resuelto" data-i18n="Concluído">${t("Concluído")}</option>
-                </select>
-              </label>
               <button type="button" class="ghost" data-orq-letra aria-pressed="false"
                 data-i18n-aria="Aumentar texto da orquestração" aria-label="${t("Aumentar texto da orquestração")}">A+</button>
-              <button type="button" class="ghost" data-orq-reponer data-i18n="Repor posições">${t("Repor posições")}</button>
             </div>
           </header>
           <p class="orq-aviso" role="status" data-orq-aviso></p>
           <div data-orq-contenido hidden>
             <div class="orq-cuadricula">
-              <section class="tarjeta" aria-labelledby="orq-titulo-tareas">
-                <h2 id="orq-titulo-tareas" data-i18n="Tarefas">${t("Tarefas")}</h2>
+              <section id="marco-orbita" aria-labelledby="orq-titulo-orbita">
+                <div class="orq-cabecera-orbita">
+                  <h2 id="orq-titulo-orbita" data-i18n="Orquestrador orbital">${t("Orquestrador orbital")}</h2>
+                  <div class="controles">
+                    <button type="button" class="ghost" data-orq-reponer data-i18n="Repor posições">${t("Repor posições")}</button>
+                    <label><span data-i18n="Estado">${t("Estado")}</span>
+                      <select data-orq-estado>
+                        <option value="espera" data-i18n="Espera">${t("Espera")}</option>
+                        <option value="trabajando" data-i18n="Trabalhando">${t("Trabalhando")}</option>
+                        <option value="resuelto" data-i18n="Concluído">${t("Concluído")}</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <p class="pista-orbita" data-i18n="Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.">${t("Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.")}</p>
+                <div id="orbita">
+                  <canvas class="orq-lienzo" aria-hidden="true"></canvas>
+                  <div class="orq-plano"></div>
+                </div>
+              </section>
+              <section class="tarjeta orq-panel-tareas" aria-labelledby="orq-titulo-tareas">
+                <div class="orq-cabecera-tareas">
+                  <div>
+                    <h2 id="orq-titulo-tareas">${t("Todas as tarefas")}</h2>
+                    <p data-orq-subtitulo-tareas></p>
+                  </div>
+                  <strong class="orq-progreso-total" data-orq-progreso-total></strong>
+                </div>
                 <div class="filtros" data-orq-filtros role="group" data-i18n-aria="Filtrar por agente"
                   aria-label="${t("Filtrar por agente")}"></div>
                 <fieldset data-orq-acciones><ul id="lista-tareas" data-orq-tareas></ul></fieldset>
@@ -29453,14 +29500,6 @@ self.addEventListener("fetch", evento => {
                     <p class="pista" data-i18n="O Code faz o que pode direto e delega o resto. Toca numa bola da órbita para filtrar as tarefas desse agente.">${t("O Code faz o que pode direto e delega o resto. Toca numa bola da órbita para filtrar as tarefas desse agente.")}</p>
                   </fieldset>
                 </form>
-              </section>
-              <section class="tarjeta" id="marco-orbita" aria-labelledby="orq-titulo-orbita">
-                <h2 id="orq-titulo-orbita" data-i18n="Órbita — Code no centro">${t("Órbita — Code no centro")}</h2>
-                <div id="orbita">
-                  <canvas class="orq-lienzo" aria-hidden="true"></canvas>
-                  <div class="orq-plano"></div>
-                  <p class="pista-orbita" data-i18n="Clique ou toque em um agente para filtrar. Arraste ou use as setas com o agente em foco.">${t("Clique ou toque em um agente para filtrar. Arraste ou use as setas com o agente em foco.")}</p>
-                </div>
               </section>
             </div>
             <section aria-labelledby="orq-titulo-resumen">
@@ -29536,26 +29575,38 @@ self.addEventListener("fetch", evento => {
           const moverParticulas = trabajando && !movimientoReducido.matches;
           const tiempo = ms / 1000;
           const fondo = contexto.createRadialGradient(cx, cy, 0, cx, cy, ancho * .7);
-          fondo.addColorStop(0, "#1c2040");
-          fondo.addColorStop(1, "#080e19");
+          fondo.addColorStop(0, "#22243b");
+          fondo.addColorStop(1, "#101520");
           contexto.fillStyle = fondo;
           contexto.fillRect(0, 0, ancho, alto);
-          contexto.fillStyle = "rgba(160,190,255,.15)";
-          for (let i = 0; i < 100; i++) {
-            contexto.fillRect((i * 71.37) % ancho, (i * 39.13) % alto, 1.3, 1.3);
+          for (let i = 0; i < 145; i++) {
+            contexto.fillStyle = `rgba(170,200,255,${.16 + (i % 7) * .065})`;
+            const estrella = i % 11 === 0 ? 2.2 : 1.15;
+            contexto.fillRect((i * 71.37) % ancho, (i * 39.13) % alto, estrella, estrella);
           }
+          contexto.strokeStyle = "#5c93ff44";
+          contexto.lineWidth = 1.5;
+          contexto.setLineDash([9, 16]);
+          contexto.strokeRect(ancho * .22, alto * .235, ancho * .55, alto * .555);
+          contexto.setLineDash([]);
 
-          const radio = Math.min(ancho * .125, 45);
+          const radio = Math.min(90, Math.max(27, ancho * .07625));
           for (const [id, agente] of Object.entries(agentes)) {
             if (id === "code" || agente.boton.hidden) continue;
             const [x, y] = centro(agente);
             const { color } = agente;
-            contexto.strokeStyle = color + "55";
-            contexto.lineWidth = 1.5;
+            contexto.lineWidth = 6;
+            contexto.strokeStyle = color + "19";
             contexto.beginPath();
             contexto.moveTo(cx, cy);
             contexto.lineTo(x, y);
             contexto.stroke();
+            contexto.lineWidth = 2.5;
+            contexto.strokeStyle = color + "60";
+            contexto.setLineDash([12, 12]);
+            contexto.lineDashOffset = moverParticulas ? -tiempo * 36 : 0;
+            contexto.stroke();
+            contexto.setLineDash([]);
 
             if (moverParticulas) {
               contexto.shadowBlur = 14;
@@ -29574,39 +29625,57 @@ self.addEventListener("fetch", evento => {
             halo.addColorStop(1, color + "00");
             contexto.fillStyle = halo;
             contexto.fillRect(x - radio * 1.7, y - radio * 1.7, radio * 3.4, radio * 3.4);
-            contexto.fillStyle = "#101a29";
+            const esfera = contexto.createRadialGradient(x - radio * .28, y - radio * .35, 0, x, y, radio);
+            esfera.addColorStop(0, "#35404f");
+            esfera.addColorStop(1, "#171e2b");
+            contexto.fillStyle = esfera;
             arcoOrbita(x, y, radio);
             contexto.fill();
             contexto.strokeStyle = color;
-            contexto.lineWidth = 2;
+            contexto.lineWidth = 3;
             contexto.shadowColor = color;
-            contexto.shadowBlur = trabajando ? 14 : 4;
+            contexto.shadowBlur = 18;
             contexto.stroke();
             contexto.shadowBlur = 0;
-            contexto.strokeStyle = color + "44";
             contexto.lineWidth = 1;
-            arcoOrbita(x, y, radio + 7);
-            contexto.stroke();
-            contexto.strokeStyle = color;
-            const angulo = moverParticulas ? tiempo * 1.5 : 0;
-            arcoOrbita(x, y, radio + 7, angulo, angulo + .65);
-            contexto.stroke();
+            for (const distancia of [radio * .84, radio + 9, radio + 17, radio + 24]) {
+              contexto.strokeStyle = color + (distancia < radio ? "35" : "22");
+              arcoOrbita(x, y, distancia);
+              contexto.stroke();
+            }
+            const angulo = moverParticulas ? tiempo * .85 : 0;
+            for (const fase of [2.87, 4.1]) {
+              const punto = angulo + fase;
+              const distancia = radio + 17;
+              arcoOrbita(x + Math.cos(punto) * distancia, y + Math.sin(punto) * distancia, 7);
+              contexto.fillStyle = "#101520";
+              contexto.fill();
+              contexto.strokeStyle = color;
+              contexto.lineWidth = 2;
+              contexto.shadowColor = color;
+              contexto.shadowBlur = 13;
+              contexto.stroke();
+              contexto.shadowBlur = 0;
+            }
           }
 
-          const gradienteCode = contexto.createLinearGradient(cx - 38, cy - 38, cx + 38, cy + 38);
+          const radioCode = Math.min(56, Math.max(23, ancho * .0525));
+          const gradienteCode = contexto.createLinearGradient(cx - radioCode, cy - radioCode, cx + radioCode, cy + radioCode);
           gradienteCode.addColorStop(0, "#4ec9f5");
           gradienteCode.addColorStop(.55, "#8e72f4");
           gradienteCode.addColorStop(1, "#e56adb");
           contexto.fillStyle = gradienteCode;
           contexto.shadowColor = "#ad77ff";
           contexto.shadowBlur = 22;
-          arcoOrbita(cx, cy, 35);
+          arcoOrbita(cx, cy, radioCode);
           contexto.fill();
           contexto.shadowBlur = 0;
           contexto.lineWidth = 1;
           contexto.strokeStyle = "#b798ff66";
-          arcoOrbita(cx, cy, 43);
-          contexto.stroke();
+          for (const distancia of [radioCode + 11, radioCode + 22]) {
+            arcoOrbita(cx, cy, distancia);
+            contexto.stroke();
+          }
 
           if (moverParticulas) solicitarDibujoOrbita();
         }
@@ -29635,7 +29704,6 @@ self.addEventListener("fetch", evento => {
           const simbolo = nodo("span", agente.simbolo, "orq-simbolo");
           simbolo.setAttribute("aria-hidden", "true");
           agente.etiqueta = nodo("span", "", "orq-etiqueta");
-          agente.estado = nodo("span", "", "orq-estado");
           boton.append(simbolo, agente.etiqueta);
 
           plano.append(boton);
@@ -29680,13 +29748,25 @@ self.addEventListener("fetch", evento => {
           return actuar({ accion: "posiciones", posiciones: { ...datos.posiciones, [id]: nueva } });
         }
 
+        function contarTareas(tareas) {
+          const activas = tareas.filter(({ fase }) => fase === "ejecutando" || fase === "delegando").length;
+          return { total: tareas.length, activas };
+        }
+
         function pintarTareas() {
           const coincidencias = datos.tareas.filter(tarea => !filtro || tarea.agente === filtro);
           const revision = JSON.stringify([idiomaActual, coincidencias, revisionAgentes, filtro]);
           if (revisionTareas === revision) return;
           revisionTareas = revision;
+          const cantidades = contarTareas(coincidencias);
+          buscar("#orq-titulo-tareas").textContent = filtro
+            ? t("Tarefas de {agente}", { agente: nombreAgente(filtro) }) : t("Todas as tarefas");
+          buscar("[data-orq-subtitulo-tareas]").textContent = cantidades.total
+            ? t("{total} tarefas · {activas} em ação", cantidades) : t("Sem tarefas ainda");
+          const progreso = coincidencias.reduce((suma, tarea) => suma + (Object.hasOwn(porcentajes, tarea.fase) ? porcentajes[tarea.fase] : 0), 0);
+          buscar("[data-orq-progreso-total]").textContent = `${Math.round(progreso / (cantidades.total || 1))}%`;
           const vacio = buscar("[data-orq-vacio]");
-          vacio.hidden = coincidencias.length > 0;
+          vacio.hidden = coincidencias.length > 0 || !filtro;
           vacio.textContent = t("Nenhuma tarefa neste filtro.");
           listaTareas.replaceChildren(...coincidencias.map(tarea => {
             const fila = nodo("li", "", "tarea");
@@ -29782,16 +29862,19 @@ self.addEventListener("fetch", evento => {
             selectorEstado.value = real;
           }
           solicitarDibujoOrbita();
-          for (const [id, { boton, etiqueta, estado }] of Object.entries(agentes)) {
+          for (const [id, { boton, etiqueta, papel }] of Object.entries(agentes)) {
             const agente = porAgente(id);
             boton.hidden = !agente;
             if (!agente) continue;
             const nombre = id === "code" ? `${nombreAgente(id)} · ${t("Orquestrador")}` : nombreAgente(id);
-            etiqueta.textContent = nombre;
-            estado.textContent = t(Object.hasOwn(estados, agente.estado)
-              ? (agente.estado === "trabajando" ? "Em processamento" : estados[agente.estado]) : "Estado desconhecido");
-            etiqueta.append(estado);
-            boton.setAttribute("aria-label", [nombre, estado.textContent, agente.detalle].filter(Boolean).join(" · "));
+            const cantidades = contarTareas(datos.tareas.filter(tarea => tarea.agente === id));
+            const estado = t(Object.hasOwn(estados, agente.estado) ? estados[agente.estado] : "Estado desconhecido");
+            const conteo = t(id === "code" ? "{total} tarefas minhas · {activas} em ação" : "{total} tarefas · {activas} em ação", cantidades);
+            const tarjeta = id === "code"
+              ? [nodo("span", t("Tu pedes, eu faço e delego")), nodo("span", conteo, "orq-cantidad")]
+              : [nodo("span", conteo, "orq-cantidad"), nodo("span", t(papel)), nodo("span", estado, "orq-estado")];
+            etiqueta.replaceChildren(nodo("strong", nombre, "orq-nombre"), ...tarjeta);
+            boton.setAttribute("aria-label", [nombre, ...tarjeta.map(linea => linea.textContent), agente.detalle].filter(Boolean).join(" · "));
             situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
           }
           pintarSeleccion();

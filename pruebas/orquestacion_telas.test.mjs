@@ -19,7 +19,7 @@ test("El panel inserta los datos de la tarea y la actividad como texto", () => {
   assert.match(panel, /nodo\("strong", tarea\.titulo\)/);
   assert.match(panel, /nodo\("p", tarea\.detalle,/);
   assert.match(panel, /nodo\("p", entrada\.texto,/);
-  assert.match(panel, /etiqueta\.textContent = nombre;/);
+  assert.match(panel, /etiqueta\.replaceChildren\(nodo\("strong", nombre, "orq-nombre"\), \.\.\.tarjeta\)/);
   assert.equal((panel.match(/innerHTML/g) || []).length, 1);
   assert.doesNotMatch(panel.match(/seccion\.innerHTML = `[\s\S]*?`;/)[0], /\$\{\s*(?:datos|tarea|agente|entrada)\./);
 });
@@ -37,7 +37,7 @@ test("El panel consulta el puente cada cinco segundos y solo borra tareas manual
 });
 
 test("El panel muestra las tareas, la órbita, los contadores y la actividad de Muse", () => {
-  assert.match(panel, /<h1>CODE<span>STUDIO<\/span>[\s\S]*?class="filtros"[\s\S]*?id="lista-tareas"[\s\S]*?id="marco-orbita"[\s\S]*?class="contadores"[\s\S]*?id="actividad"/);
+  assert.match(panel, /<h1>CODE<span>STUDIO<\/span>[\s\S]*?id="marco-orbita"[\s\S]*?class="filtros"[\s\S]*?id="lista-tareas"[\s\S]*?class="contadores"[\s\S]*?id="actividad"/);
   assert.match(panel, /porcentajes = \{ fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 \}/);
   assert.match(panel, /relleno\.style\.width = `\$\{porcentaje\}%`/);
   assert.match(panel, /navigator\.clipboard\.writeText\(\[prompt, tarea\.detalle\]/);
@@ -61,12 +61,22 @@ test("El canvas JARVIS sigue los nodos HTML y respeta el movimiento reducido", (
   assert.match(html, /#orquestacion \.orq-lienzo \{[^}]*pointer-events:none/);
   assert.match(panel, /agente\.actual = \{ x, y \};[\s\S]*?agente\.boton\.style\.top[\s\S]*?solicitarDibujoOrbita\(\)/);
   assert.match(panel, /marco\.width \* agente\.actual\.x/);
-  assert.match(panel, /fondo\.addColorStop\(0, "#1c2040"\);\s+fondo\.addColorStop\(1, "#080e19"\)/);
-  assert.match(panel, /i < 100; i\+\+/);
+  assert.match(panel, /fondo\.addColorStop\(0, "#22243b"\);\s+fondo\.addColorStop\(1, "#101520"\)/);
+  assert.match(panel, /i < 145; i\+\+/);
   assert.match(panel, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
   assert.match(panel, /const moverParticulas = trabajando && !movimientoReducido\.matches;/);
   assert.match(panel, /if \(moverParticulas\) \{[\s\S]*?j < 3; j\+\+/);
   assert.match(panel, /halo\.addColorStop\(0, color \+ "25"\)/);
   assert.match(panel, /if \(moverParticulas\) solicitarDibujoOrbita\(\)/);
   assert.doesNotMatch(panel, /animateMotion|orq-trayectorias/);
+});
+
+test("La órbita reproduce la captura y muestra los totales reales por agente", () => {
+  assert.match(panel, /Orquestrador orbital[\s\S]*?data-orq-reponer[\s\S]*?data-orq-estado[\s\S]*?Arrasta as bolas/);
+  assert.match(panel, /contexto\.setLineDash\(\[9, 16\]\);\s+contexto\.strokeRect/);
+  assert.match(panel, /for \(const fase of \[2\.87, 4\.1\]\)/);
+  assert.match(html, /width:clamp\(54px,15\.25cqi,180px\)/);
+  assert.match(panel, /contarTareas\(datos\.tareas\.filter\(tarea => tarea\.agente === id\)\)/);
+  assert.match(panel, /\{total\} tarefas minhas · \{activas\} em ação/);
+  assert.match(panel, /Todas as tarefas[\s\S]*?data-orq-progreso-total[\s\S]*?data-orq-tareas/);
 });
