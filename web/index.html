@@ -3541,6 +3541,83 @@
     @media (prefers-reduced-motion:reduce) {
       .es-programa *, .es-programa *::before, .es-programa *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
     }
+    .es-programa .controles-anotacion, .es-programa .acciones-anotacion {
+      display:flex; align-items:center; flex-wrap:wrap; gap:4px;
+    }
+    .es-programa .controles-anotacion button {
+      display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:4px 8px;
+    }
+    .es-programa .controles-anotacion [aria-pressed="true"] { color:var(--programa-editor); }
+    .es-programa .capa-anotacion {
+      position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0;
+      padding:0; border:0; background:none; color:var(--programa-texto); pointer-events:none; overflow:hidden;
+    }
+    .es-programa .escudo-anotacion { position:absolute; inset:0; pointer-events:auto; cursor:crosshair; touch-action:none; }
+    .es-programa .franja-anotacion {
+      position:absolute; top:8px; left:50%; transform:translateX(-50%); width:max-content;
+      max-width:calc(100% - 16px); padding:6px; display:flex; gap:8px; align-items:center;
+    }
+    .es-programa .franja-anotacion span { padding-inline:6px; }
+    .es-programa .franja-anotacion button { pointer-events:auto; }
+    .es-programa .marco-anotacion { position:absolute; outline:2px solid var(--programa-editor); }
+    .es-programa .etiqueta-anotacion {
+      position:absolute; top:0; left:0; max-width:min(240px, 85vw); overflow:hidden;
+      white-space:nowrap; text-overflow:ellipsis; padding:2px 6px; font-size:12px;
+      background:var(--programa-editor); color:var(--programa-tinta);
+    }
+    .es-programa .alfiler-anotacion {
+      position:absolute; pointer-events:auto; width:28px; height:28px; padding:0;
+      border:1px solid var(--programa-fondo); border-radius:50%; cursor:pointer;
+      color:var(--programa-tinta); background:var(--programa-editor);
+      font:600 12px var(--programa-fuente); box-shadow:var(--programa-sombra);
+    }
+    .es-programa .alfiler-anotacion.hecha { color:var(--programa-texto); background:var(--programa-elevado); }
+    .es-programa .alfiler-anotacion.sin-elemento { background:var(--programa-secundario); color:var(--programa-fondo); }
+    .es-programa :is(.franja-anotacion,.ficha-anotacion,.panel-anotaciones) {
+      border:1px solid var(--programa-borde-control); border-radius:var(--programa-radio);
+      background:var(--programa-superficie); color:var(--programa-texto);
+      box-shadow:var(--programa-sombra-flotante);
+      font:400 var(--programa-tamano)/1.4 var(--programa-fuente);
+    }
+    .es-programa .capa-anotacion .ficha-anotacion {
+      position:absolute; width:min(340px,calc(100vw - 16px)); max-height:calc(100dvh - 16px);
+      overflow:auto; pointer-events:auto;
+    }
+    .es-programa .ficha-anotacion { display:grid; gap:8px; padding:12px; }
+    .es-programa .ficha-anotacion textarea { width:100%; min-height:88px; resize:vertical; }
+    .es-programa .ficha-anotacion strong,
+    .es-programa .fila-anotacion { overflow-wrap:anywhere; }
+    .es-programa .capa-anotacion .alfiler-anotacion:focus-visible,
+    .es-programa .controles-anotacion button:focus-visible,
+    .es-programa :is(.panel-anotaciones,.ficha-anotacion,.franja-anotacion) :focus-visible {
+      outline:2px solid var(--programa-editor); outline-offset:2px;
+    }
+    .es-programa .panel-anotaciones {
+      position:fixed; inset:0 0 0 auto; margin:0; padding:16px;
+      width:min(416px,100vw); height:100dvh; max-width:none; max-height:none; overflow:auto;
+      border-radius:0; background:var(--programa-panel); overscroll-behavior:contain;
+    }
+    .es-programa .panel-anotaciones::backdrop { background:#0005; }
+    .es-programa .panel-anotaciones header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+    .es-programa .panel-anotaciones h2 { font-size:var(--programa-titulo); margin:0; }
+    .es-programa .filtros-anotacion { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+    .es-programa .filtros-anotacion label { display:grid; gap:4px; min-width:0; }
+    .es-programa .filtros-anotacion select { width:100%; }
+    .es-programa .fila-anotacion { padding:12px 0; border-top:1px solid var(--programa-borde); }
+    .es-programa .fila-anotacion small { display:block; color:var(--programa-secundario); }
+    .es-programa .fila-anotacion p { white-space:pre-wrap; margin:8px 0; }
+    .es-programa .fila-anotacion img {
+      display:block; max-width:100%; max-height:120px; margin-block:8px;
+      border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
+    }
+    .es-programa .estado-anotacion { color:var(--programa-secundario); }
+    .es-programa .estado-anotacion:empty { margin:0; }
+    .es-programa .ficha-anotacion .estado-anotacion:empty { display:none; }
+    .es-programa :is(.capa-anotacion,.panel-anotaciones) [hidden] { display:none; }
+    @media (prefers-reduced-motion: reduce) {
+      .es-programa :is(.controles-anotacion,.capa-anotacion,.panel-anotaciones *) { animation:none; transition:none; scroll-behavior:auto; }
+    }
+
   </style>
 </head>
 <body>
@@ -13332,6 +13409,7 @@ SOFTWARE.
           ...comandosEditor,
           ...(window.codestudioNativo ? [
             ...destinosPrograma().flat().map(([vista, rotulo]) => [t(rotulo), "", () => abrirDestinoPrograma(vista)]),
+            [t("Anotar tela"), "Ctrl+Shift+A", () => anotacionesPantalla?.alternar()],
             [t("Minha conta"), "", pulsar("#cuentaBtn")],
             [t("Bancos de dados"), "", abrirDatosEscritorio],
             [t("Editor de vídeo…"), "", () => abrirEditorVideoIde()],
@@ -31573,6 +31651,589 @@ self.addEventListener("fetch", evento => {
         sincronizarOrquestacion?.();
       }
 
+      let anotacionesPantalla;
+
+      function selectorAnotacion(elemento) {
+        const unica = (selector, objetivo) => {
+          if (selector.length > 600) return false;
+          const coincidencias = document.querySelectorAll(selector);
+          return coincidencias.length === 1 && coincidencias[0] === objetivo;
+        };
+        const candidatos = nodo => {
+          const etiqueta = CSS.escape(nodo.localName);
+          const atributos = [...nodo.attributes].filter(({ name, value }) =>
+            name.startsWith("data-") && value.length <= 160 && !value.includes("\0") &&
+            !/^data-(?:state|status|active|selected|index|i18n|area-programa)(?:-|$)/.test(name));
+          const clases = [...nodo.classList].filter(clase =>
+            /^(?:(?:[a-z][a-z-]+-)?[a-z][a-z-]+)$/i.test(clase) &&
+            !/^(?:active|sel|selected|open|hidden|visible|hover|focus|loading|hecha|con-|sin-|es-)/i.test(clase));
+          return [
+            ...(nodo.id ? ["#" + CSS.escape(nodo.id)] : []),
+            ...atributos.map(({ name, value }) => `[${CSS.escape(name)}${value ? "=" + CSS.escape(value) : ""}]`),
+            ...clases.map(clase => etiqueta + "." + CSS.escape(clase)),
+            ...(clases.length > 1 ? [etiqueta + "." + clases.slice(0, 3).map(clase => CSS.escape(clase)).join(".")] : [])
+          ];
+        };
+        const camino = [];
+        let alternativo = "";
+        for (let nodo = elemento; nodo; nodo = nodo.parentElement) {
+          for (const prefijo of candidatos(nodo)) {
+            const selector = [prefijo, ...camino].join(" > ");
+            if (unica(selector, elemento)) return selector;
+          }
+          const hermanos = [...(nodo.parentElement?.children || [])].filter(hijo => hijo.localName === nodo.localName);
+          const tramo = CSS.escape(nodo.localName) + (hermanos.length > 1 ? `:nth-of-type(${hermanos.indexOf(nodo) + 1})` : "");
+          camino.unshift(tramo);
+          const selector = camino.join(" > ");
+          if (!alternativo && unica(selector, elemento)) alternativo = selector;
+          if (selector.length > 600) break;
+        }
+        return alternativo;
+      }
+
+      function montarAnotacionesPantalla(cabecera) {
+        if (!window.codestudioNativo) return;
+        const nodo = textoFaseIde;
+        const control = (rotulo, accion, icono) => {
+          const boton = nodo("button", "", "boton-programa fantasma");
+          boton.type = "button";
+          if (icono) {
+            boton.innerHTML = iconoLucide(icono);
+            boton.dataset.i18nAria = rotulo;
+            boton.setAttribute("aria-label", t(rotulo));
+            boton.title = t(rotulo);
+          } else {
+            boton.dataset.i18n = rotulo;
+            boton.textContent = t(rotulo);
+          }
+          boton.onclick = accion;
+          return boton;
+        };
+        const vistaActual = () => $("#app > main > .view.active")?.id || "inicio";
+        const nombreVista = vista => t(destinosPrograma().flat().find(([id]) => id === vista)?.[1] ||
+          (vista === "cuenta" ? "Minha conta" : vista));
+        const capa = nodo("div", "", "capa-anotacion");
+        capa.setAttribute("popover", "manual");
+        const escudo = nodo("div", "", "escudo-anotacion");
+        const alfileres = nodo("div", "");
+        const franja = nodo("div", "", "franja-anotacion");
+        const instrucciones = nodo("span", t("Modo anotação — clique no que quer mudar · Esc para sair"));
+        instrucciones.dataset.i18n = "Modo anotação — clique no que quer mudar · Esc para sair";
+        instrucciones.setAttribute("role", "status");
+        const salirModo = control("Sair do modo anotação", () => salir(), "x");
+        franja.append(instrucciones, salirModo);
+        const marco = nodo("div", "", "marco-anotacion");
+        marco.setAttribute("aria-hidden", "true");
+        const rotuloMarco = nodo("span", "", "etiqueta-anotacion");
+        marco.append(rotuloMarco);
+        capa.append(alfileres, escudo, marco, franja);
+        document.body.append(capa);
+        capa.showPopover();
+
+        const panel = nodo("dialog", "", "panel-anotaciones");
+        panel.id = "panelAnotacionesPantalla";
+        panel.setAttribute("aria-labelledby", "tituloAnotacionesPantalla");
+        const titulo = nodo("h2", t("Anotações"));
+        titulo.id = "tituloAnotacionesPantalla";
+        titulo.dataset.i18n = "Anotações";
+        const encabezado = nodo("header", "");
+        const cerrarPanel = control("Fechar", () => panel.close(), "x");
+        encabezado.append(titulo, cerrarPanel);
+        const filtros = nodo("div", "", "filtros-anotacion");
+        const filtro = rotulo => {
+          const etiqueta = nodo("label", ""), texto = nodo("span", t(rotulo));
+          texto.dataset.i18n = rotulo;
+          const campo = nodo("select", "", "campo-programa");
+          campo.onchange = pintarLista;
+          etiqueta.append(texto, campo); filtros.append(etiqueta);
+          return campo;
+        };
+        const filtroVista = filtro("Tela"), filtroEstado = filtro("Estado");
+        const limpiar = control("Limpar feitas", async () => {
+          if (window.confirm(t("Apagar todas as anotações feitas?"))) {
+            if (await modificar({ accion: "limpiar_hechas" }, estadoPanel)) cerrarPanel.focus();
+          }
+        });
+        const estadoPanel = nodo("p", "", "estado-anotacion");
+        estadoPanel.setAttribute("role", "status");
+        const lista = nodo("div", "");
+        panel.append(encabezado, filtros, limpiar, estadoPanel, lista);
+        document.body.append(panel);
+
+        const controles = nodo("span", "", "controles-anotacion");
+        const activar = control("Anotar tela", alternar, "pencil");
+        activar.dataset.rotuloEscritorio = "Anotar tela";
+        activar.dataset.atajoEscritorio = "Ctrl+Shift+A";
+        activar.setAttribute("aria-keyshortcuts", "Control+Shift+A");
+        const abrir = control("Anotações", abrirPanel, "notebook-pen");
+        abrir.setAttribute("aria-haspopup", "dialog");
+        abrir.setAttribute("aria-controls", panel.id);
+        const contador = nodo("span", "0");
+        abrir.append(contador);
+        controles.append(activar, abrir);
+        cabecera.append(controles);
+
+        let notas = [], modo = false, guardando = false, capturaOculta = false;
+        let base, objetivo, profundidad = 0, editor, recuperarFoco, aviso = "", revision = 0;
+        let cuadroPendiente = 0, ultimaVista, peticionesImagen;
+        const marcas = new Map(), numeracion = new Map();
+        const geometria = new ResizeObserver(programarGeometria);
+        const observados = new Set();
+        const atributosGeometria = ["class", "style", "hidden", "id", "transform"];
+        const cambiosVista = new MutationObserver(programarGeometria);
+        cambiosVista.observe($("#app"), {
+          subtree: true, childList: true, attributes: true, attributeFilter: atributosGeometria
+        });
+
+        function etiquetaElemento(elemento) {
+          return (elemento.getAttribute("aria-label") || elemento.innerText?.trim() ||
+            elemento.getAttribute("title") || elemento.id || elemento.localName).replace(/\s+/g, " ").trim().slice(0, 200);
+        }
+        function areaVisible(rect) {
+          return rect?.width > 0 && rect.height > 0 && rect.x < innerWidth && rect.y < innerHeight &&
+            rect.x + rect.width > 0 && rect.y + rect.height > 0;
+        }
+        function situar(elemento, x, y) {
+          elemento.style.left = `${Math.max(4, Math.min(x, innerWidth - elemento.offsetWidth - 4))}px`;
+          elemento.style.top = `${Math.max(4, Math.min(y, innerHeight - elemento.offsetHeight - 4))}px`;
+        }
+        function ubicarFicha(rect) {
+          if (!editor || editor.form.parentElement !== capa) return;
+          const ancho = editor.form.offsetWidth;
+          const derecha = rect.x + rect.width + 12;
+          const izquierda = rect.x - ancho - 12;
+          const lateral = derecha + ancho <= innerWidth ? derecha : izquierda;
+          situar(editor.form, lateral >= 4 ? lateral : rect.x,
+            lateral >= 4 ? rect.y : rect.y + rect.height + 8);
+        }
+        function programarGeometria() {
+          if (!cuadroPendiente) cuadroPendiente = requestAnimationFrame(pintarGeometria);
+        }
+        function resolverElemento(nota, vista) {
+          if (!nota.selector) return null;
+          try {
+            const encontrados = $$(nota.selector);
+            return encontrados.length === 1 && !encontrados[0].closest(".view:not(.active)") &&
+              nota.vista === vista ? encontrados[0] : null;
+          } catch (_) { return null; }
+        }
+        function pintarGeometria() {
+          cuadroPendiente = 0;
+          const vista = vistaActual();
+          if (vista !== ultimaVista) {
+            ultimaVista = vista;
+            salir(false);
+          }
+          const destino = $("#orquestacion.active .orq-barra-acciones") || cabecera;
+          if (controles.parentElement !== destino) destino.append(controles);
+          const nuevosObservados = new Set(modo || editor || marcas.size ? [$("#app > main")] : []);
+          const seleccionando = modo && !editor;
+          escudo.hidden = !modo;
+          franja.hidden = !seleccionando || capturaOculta;
+          alfileres.hidden = modo || capturaOculta;
+          activar.setAttribute("aria-pressed", String(modo));
+          const rectObjetivo = objetivo?.isConnected ? objetivo.getBoundingClientRect() : null;
+          marco.hidden = !modo || capturaOculta || !areaVisible(rectObjetivo);
+          if (!marco.hidden) {
+            const { x, y, width, height } = rectObjetivo;
+            Object.assign(marco.style, { left: x + "px", top: y + "px", width: width + "px", height: height + "px" });
+            rotuloMarco.textContent = etiquetaElemento(objetivo);
+            rotuloMarco.style.left = Math.max(0, -x) + "px";
+            rotuloMarco.style.top = Math.max(0, -y) + "px";
+          }
+          const ocupados = new Map();
+          for (const [nota, marca] of marcas) {
+            const elemento = resolverElemento(nota, vista);
+            if (elemento) nuevosObservados.add(elemento);
+            const rect = elemento ? elemento.getBoundingClientRect() : nota.rect;
+            marca.hidden = nota.vista !== vista || !rect || (elemento && !areaVisible(rect));
+            if (marca.hidden) continue;
+            marca.classList.toggle("sin-elemento", !elemento);
+            const x = elemento ? Math.min(rect.x + rect.width, innerWidth) - 24 : rect.x;
+            const y = Math.max(0, rect.y) + 2;
+            const clave = `${Math.round(x / 28)}:${Math.round(y / 28)}`;
+            const fila = ocupados.get(clave) || 0;
+            ocupados.set(clave, fila + 1);
+            situar(marca, x, y + fila * 29);
+          }
+          for (const elemento of observados) if (!nuevosObservados.has(elemento)) {
+            geometria.unobserve(elemento); observados.delete(elemento);
+          }
+          for (const elemento of nuevosObservados) if (!observados.has(elemento)) {
+            geometria.observe(elemento); observados.add(elemento);
+          }
+          if (editor) ubicarFicha(editor.origen?.isConnected ? editor.origen.getBoundingClientRect() : editor.rect);
+        }
+
+        function apuntar(evento) {
+          const debajo = document.elementsFromPoint(evento.clientX, evento.clientY).find(elemento =>
+            !capa.contains(elemento) && !elemento.closest(".controles-anotacion") &&
+            elemento !== document.body && elemento !== document.documentElement);
+          const nuevo = debajo?.closest("button,a,input,select,textarea,[role=button]") ||
+            debajo?.closest("svg") || debajo;
+          if (nuevo !== base) {
+            base = objetivo = nuevo;
+            profundidad = 0;
+            programarGeometria();
+          }
+        }
+        function subir(nivel) {
+          if (!base) return;
+          const ascendencia = [];
+          for (let elemento = base; elemento && elemento !== document.body; elemento = elemento.parentElement) {
+            ascendencia.push(elemento);
+          }
+          profundidad = Math.max(0, Math.min(profundidad + nivel, ascendencia.length - 1));
+          objetivo = ascendencia[profundidad];
+          programarGeometria();
+        }
+        escudo.addEventListener("pointermove", evento => { if (!editor) apuntar(evento); });
+        escudo.addEventListener("wheel", evento => {
+          evento.preventDefault();
+          if (!editor && evento.deltaY) { if (!base) apuntar(evento); subir(1); }
+        }, { passive: false });
+        escudo.addEventListener("contextmenu", evento => evento.preventDefault());
+        escudo.addEventListener("mousedown", evento => evento.preventDefault());
+        escudo.onclick = evento => {
+          if (!modo || editor || evento.button !== 0) return;
+          apuntar(evento);
+          if (!objetivo?.isConnected) return;
+          const { x, y, width, height } = objetivo.getBoundingClientRect();
+          const rect = { x, y, width, height };
+          const selector = selectorAnotacion(objetivo);
+          if (!areaVisible(rect)) return;
+          abrirFicha({ rect, origen: objetivo, datos: {
+            accion: "crear", vista: vistaActual().slice(0, 40), selector, etiqueta: etiquetaElemento(objetivo),
+            rect, ventana: { width: innerWidth, height: innerHeight }
+          } });
+        };
+
+        function salir(enfocar = true) {
+          const foco = recuperarFoco;
+          modo = false;
+          base = objetivo = recuperarFoco = null;
+          cerrarFicha(false);
+          if (enfocar && foco?.isConnected) foco.focus({ preventScroll: true });
+        }
+        function alternar() {
+          if (guardando || $("dialog[open]")) return;
+          if (modo) { salir(); return; }
+          cerrarFicha();
+          recuperarFoco = document.activeElement;
+          modo = true;
+          pintarGeometria();
+          salirModo.focus({ preventScroll: true });
+        }
+        function cerrarFicha(enfocar = true) {
+          const anterior = editor;
+          editor = null;
+          anterior?.form.remove();
+          anterior?.restaurar?.();
+          if (enfocar && anterior?.foco?.isConnected) anterior.foco.focus({ preventScroll: true });
+          programarGeometria();
+        }
+        function abrirFicha({ nota, origen, rect = nota?.rect, datos, dentro = false, foco = document.activeElement }) {
+          if (guardando) return;
+          cerrarFicha(false);
+          const form = nodo("form", "", "ficha-anotacion");
+          const nombre = nodo("strong", nota?.etiqueta || datos?.etiqueta || t("Anotação"));
+          const texto = nodo("textarea", "", "campo-programa");
+          const pregunta = t("O que você quer mudar aqui?");
+          texto.setAttribute("aria-label", pregunta);
+          texto.placeholder = pregunta;
+          texto.required = true; texto.maxLength = 4000; texto.value = nota?.texto || "";
+          const estado = nodo("div", "", "estado-anotacion");
+          estado.setAttribute("role", "status");
+          const acciones = nodo("div", "", "acciones-anotacion");
+          const salvar = control("Salvar");
+          salvar.type = "submit";
+          salvar.classList.replace("fantasma", "primario");
+          salvar.setAttribute("aria-keyshortcuts", "Control+Enter");
+          acciones.append(salvar, control("Cancelar", () => {
+            if (guardando) return;
+            cerrarFicha();
+            if (modo) salirModo.focus({ preventScroll: true });
+            if (dentro) cerrarPanel.focus({ preventScroll: true });
+          }));
+          if (nota && !dentro) agregarAccionesNota(acciones, nota, estado);
+          form.append(nombre, texto, acciones, estado);
+          editor = { form, origen, rect, foco };
+          if (dentro) {
+            filtros.hidden = limpiar.hidden = lista.hidden = true;
+            panel.append(form);
+          } else capa.append(form);
+          if (dentro) editor.restaurar = mostrarListaPanel;
+          pintarGeometria();
+          texto.focus({ preventScroll: true });
+          form.onsubmit = async evento => {
+            evento.preventDefault();
+            const contenido = texto.value.trim();
+            if (!contenido || guardando) return;
+            const ficha = editor;
+            const peticion = nota ? { accion: "editar", id: nota.id, texto: contenido } : { ...datos, texto: contenido };
+            if (!nota && origen?.isConnected) {
+              const { x, y, width, height } = origen.getBoundingClientRect();
+              if (areaVisible({ x, y, width, height })) {
+                peticion.rect = { x, y, width, height };
+                peticion.ventana = { width: innerWidth, height: innerHeight };
+                peticion.selector = selectorAnotacion(origen);
+                peticion.etiqueta = etiquetaElemento(origen);
+              }
+            }
+            const exito = await modificar(peticion, estado, nota ? null : ficha);
+            if (exito && editor === ficha) {
+              if (modo) salir(); else cerrarFicha();
+              if (dentro) cerrarPanel.focus();
+            } else if (!exito && editor === ficha) texto.focus({ preventScroll: true });
+          };
+        }
+
+        function mensajeError(error) {
+          return t(error.estado === 404 ? "Anotações ainda não disponíveis."
+            : error.message === "token" || error.message === "conexion" ? "Conecte a ponte do PC para usar as anotações."
+            : "Não foi possível concluir a operação com a anotação.");
+        }
+        async function capturar(rect, ficha) {
+          if (typeof window.codestudioNativo.capturarArea !== "function") return null;
+          const x = Math.max(0, Math.floor(rect.x - 12)), y = Math.max(0, Math.floor(rect.y - 12));
+          const width = Math.min(innerWidth, Math.ceil(rect.x + rect.width + 12)) - x;
+          const height = Math.min(innerHeight, Math.ceil(rect.y + rect.height + 12)) - y;
+          if (width <= 0 || height <= 0) return null;
+          capturaOculta = true; ficha.form.style.visibility = "hidden"; pintarGeometria();
+          try {
+            await new Promise(resolver => requestAnimationFrame(() => requestAnimationFrame(resolver)));
+            const imagen = await window.codestudioNativo.capturarArea({ x, y, width, height });
+            return typeof imagen === "string" && imagen.length <= 6_000_000 &&
+              /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(imagen) ? imagen : null;
+          } catch (_) { return null; }
+          finally {
+            capturaOculta = false; ficha.form.style.visibility = ""; programarGeometria();
+          }
+        }
+        async function modificar(datos, estado, ficha = null) {
+          if (guardando) return false;
+          guardando = true; revision++;
+          const alcance = estado.closest("form") || panel;
+          const botones = [...alcance.querySelectorAll("button:not(:disabled)")];
+          for (const boton of botones) boton.disabled = true;
+          estado.textContent = "";
+          try {
+            const imagen = ficha ? await capturar(datos.rect, ficha) : null;
+            const respuesta = await solicitarPuenteIde("/anotaciones", {
+              datos: imagen ? { ...datos, imagen_base64: imagen } : datos
+            });
+            if (datos.accion === "crear" && respuesta.id != null) {
+              notas.unshift({ ...datos, id: respuesta.id, imagen: !!imagen, estado: "abierta" });
+            } else if (datos.accion === "limpiar_hechas") notas = notas.filter(nota => nota.estado !== "hecha");
+            else if (datos.accion === "borrar") notas = notas.filter(nota => nota.id !== datos.id);
+            else if (datos.accion === "editar" || datos.accion === "estado") {
+              const campo = datos.accion === "editar" ? "texto" : "estado";
+              const nota = notas.find(nota => nota.id === datos.id);
+              if (nota) nota[campo] = datos[campo];
+            }
+            aviso = "";
+            pintarNotas();
+            if (ficha && !imagen) avisarEscritorio(t("Anotação salva. O recorte ainda não está disponível."));
+            return true;
+          } catch (error) {
+            estado.textContent = mensajeError(error);
+            return false;
+          } finally {
+            guardando = false;
+            for (const boton of botones) if (boton !== limpiar) boton.disabled = false;
+            limpiar.disabled = !notas.some(nota => nota.estado === "hecha");
+          }
+        }
+        async function cargarNotas() {
+          if (guardando) return;
+          const turno = ++revision;
+          try {
+            await accesoNativoIde;
+            if (turno !== revision) return;
+            const respuesta = await solicitarPuenteIde("/anotaciones");
+            if (turno !== revision) return;
+            notas = comoLista(respuesta.anotaciones);
+            aviso = "";
+          } catch (error) {
+            if (turno !== revision) return;
+            aviso = mensajeError(error);
+          }
+          pintarNotas();
+        }
+        function agregarAccionesNota(acciones, nota, estado, editar) {
+          if (editar) acciones.append(control("Editar", editar));
+          acciones.append(
+            control(nota.estado === "hecha" ? "Reabrir" : "Marcar como feita", async () => {
+              if (await modificar({ accion: "estado", id: nota.id, estado: nota.estado === "hecha" ? "abierta" : "hecha" }, estado)) {
+                if (editor && acciones.closest("form")) cerrarFicha();
+                if (panel.open) cerrarPanel.focus();
+              }
+            }),
+            control("Apagar", async () => {
+              if (!window.confirm(t("Apagar esta anotação?"))) return;
+              if (await modificar({ accion: "borrar", id: nota.id }, estado)) {
+                if (editor && acciones.closest("form")) { cerrarFicha(); abrir.focus(); }
+                if (panel.open) cerrarPanel.focus();
+              }
+            })
+          );
+        }
+        function pintarNotas() {
+          contador.textContent = String(notas.length);
+          const foco = document.activeElement;
+          const marcaActiva = [...marcas].find(([, marca]) => marca === foco)?.[0].id;
+          marcas.clear(); numeracion.clear(); alfileres.replaceChildren();
+          notas.forEach((nota, indice) => {
+            const numero = notas.length - indice;
+            numeracion.set(nota.id, numero);
+            const marca = nodo("button", String(numero), "alfiler-anotacion");
+            marca.type = "button";
+            marca.title = `#${numero} · ${nota.etiqueta}`;
+            marca.classList.toggle("hecha", nota.estado === "hecha");
+            marca.onclick = () => abrirFicha({ nota, origen: marca, foco: marca });
+            alfileres.append(marca); marcas.set(nota, marca);
+            if (nota.id === marcaActiva) marca.focus({ preventScroll: true });
+          });
+          pintarGeometria();
+          if (panel.open && !lista.hidden) pintarLista();
+        }
+        function opciones(campo, entradas) {
+          const anterior = campo.value;
+          campo.replaceChildren(...entradas.map(([valor, rotulo]) => new Option(rotulo, valor)));
+          if (entradas.some(([valor]) => valor === anterior)) campo.value = anterior;
+        }
+        function mostrarListaPanel() {
+          filtros.hidden = limpiar.hidden = lista.hidden = false;
+          if (panel.open) pintarLista();
+        }
+        function pintarLista() {
+          peticionesImagen?.abort();
+          peticionesImagen = new AbortController();
+          const { signal } = peticionesImagen;
+          const observador = new IntersectionObserver(entradas => {
+            for (const { target, isIntersecting } of entradas) if (isIntersecting) {
+              observador.unobserve(target);
+              void cargarImagen(target, target.dataset.idNota, signal);
+            }
+          }, { root: panel, rootMargin: "160px" });
+          signal.addEventListener("abort", () => observador.disconnect(), { once: true });
+          const vistas = [...new Set(notas.map(nota => nota.vista))];
+          opciones(filtroVista, [["", t("Todas as telas")], ...vistas.map(vista => [vista, nombreVista(vista)])]);
+          opciones(filtroEstado, [["", t("Todos os estados")], ["abierta", t("Aberta")], ["hecha", t("Feita")]]);
+          const visibles = notas.filter(nota => (!filtroVista.value || nota.vista === filtroVista.value) &&
+            (!filtroEstado.value || nota.estado === filtroEstado.value));
+          limpiar.disabled = !notas.some(nota => nota.estado === "hecha");
+          estadoPanel.textContent = aviso || (visibles.length ? "" : t("Nenhuma anotação encontrada."));
+          lista.replaceChildren();
+          for (const nota of visibles) {
+            const fila = nodo("article", "", "fila-anotacion");
+            const nombre = nodo("strong", `#${numeracion.get(nota.id)} · ${nota.etiqueta || t("Anotação")}`);
+            const detalle = nodo("small", `${nombreVista(nota.vista)} · ${t(nota.estado === "hecha" ? "Feita" : "Aberta")}`);
+            fila.append(nombre, detalle);
+            if (nota.imagen) {
+              const imagen = nodo("img", "");
+              imagen.alt = t("Recorte da tela");
+              imagen.dataset.idNota = nota.id;
+              imagen.width = 160; imagen.height = 96;
+              imagen.style.objectFit = "contain";
+              fila.append(imagen); observador.observe(imagen);
+            }
+            const acciones = nodo("div", "", "acciones-anotacion");
+            agregarAccionesNota(acciones, nota, estadoPanel, () => abrirFicha({ nota, dentro: true }));
+            fila.append(nodo("p", nota.texto), acciones);
+            lista.append(fila);
+          }
+        }
+        async function cargarImagen(imagen, id, signal) {
+          const token = tokenPuenteIde();
+          if (!token || signal.aborted) return;
+          try {
+            const respuesta = await fetch(AYUDANTE + "/pc/anotaciones/imagen?id=" + encodeURIComponent(id), {
+              headers: { "X-Codestudio-Token": token }, cache: "no-store", redirect: "error", signal
+            });
+            if (!respuesta.ok || respuesta.headers.get("Content-Type")?.split(";")[0] !== "image/png") {
+              imagen.replaceWith(nodo("small", t("Recorte ainda não disponível.")));
+              return;
+            }
+            const blob = await respuesta.blob();
+            if (signal.aborted) return;
+            const url = URL.createObjectURL(blob);
+            signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
+            imagen.onerror = () => imagen.replaceWith(nodo("small", t("Recorte ainda não disponível.")));
+            imagen.src = url;
+          } catch (_) {
+            if (!signal.aborted) imagen.replaceWith(nodo("small", t("Recorte ainda não disponível.")));
+          }
+        }
+        function abrirPanel() {
+          if (guardando || $("dialog[open]")) return;
+          salir(false);
+          panel.showModal();
+          pintarLista();
+          void cargarNotas();
+        }
+        panel.oncancel = evento => {
+          if (guardando || editor) {
+            evento.preventDefault();
+            if (!guardando) { cerrarFicha(); cerrarPanel.focus(); }
+          }
+        };
+        panel.onclose = () => {
+          cerrarFicha(false); mostrarListaPanel();
+          peticionesImagen?.abort();
+          abrir.focus({ preventScroll: true });
+        };
+        addEventListener("scroll", programarGeometria, true);
+        addEventListener("resize", programarGeometria);
+        addEventListener("fullscreenchange", () => {
+          if (panel.open) panel.close();
+          capa.hidePopover();
+          (document.fullscreenElement || document.body).append(capa, panel);
+          capa.showPopover();
+          programarGeometria();
+        });
+        addEventListener("keydown", evento => {
+          if (evento.isComposing) return;
+          const panelAbierto = panel.open;
+          const atajo = evento.ctrlKey && evento.shiftKey && !evento.altKey && !evento.metaKey &&
+            evento.key.toLowerCase() === "a";
+          if (atajo && modo && !guardando) { evento.preventDefault(); evento.stopImmediatePropagation(); salir(); return; }
+          if (atajo && !$("dialog[open]") && !evento.repeat) {
+            evento.preventDefault(); evento.stopImmediatePropagation(); alternar(); return;
+          }
+          if (modo && evento.key === "Tab") {
+            evento.preventDefault(); evento.stopImmediatePropagation();
+            const controlesFicha = editor
+              ? [...editor.form.querySelectorAll("textarea, button:not(:disabled)")] : [salirModo];
+            const actual = controlesFicha.indexOf(document.activeElement);
+            const siguiente = actual < 0 ? 0
+              : (actual + (evento.shiftKey ? -1 : 1) + controlesFicha.length) % controlesFicha.length;
+            controlesFicha[siguiente]?.focus({ preventScroll: true });
+            return;
+          }
+          if (editor && evento.ctrlKey && evento.key === "Enter") {
+            evento.preventDefault(); evento.stopImmediatePropagation(); editor.form.requestSubmit(); return;
+          }
+          if ((modo || editor || panelAbierto) && evento.key === "Escape") {
+            evento.preventDefault(); evento.stopImmediatePropagation();
+            if (guardando) return;
+            if (editor) {
+              cerrarFicha();
+              if (modo) salirModo.focus();
+              if (panelAbierto) cerrarPanel.focus();
+            } else if (panelAbierto) panel.close();
+            else salir();
+            return;
+          }
+          if (modo && !editor && evento.altKey && ["ArrowUp", "ArrowDown"].includes(evento.key)) {
+            evento.preventDefault(); evento.stopImmediatePropagation(); subir(evento.key === "ArrowUp" ? 1 : -1);
+          }
+        }, true);
+        pintarGeometria();
+        void cargarNotas();
+        return { alternar };
+      }
+
       function iniciarEntornoEscritorio() {
         if (!window.codestudioNativo) return;
         document.body.classList.add("escritorio-nativo", "es-programa");
@@ -31651,6 +32312,7 @@ self.addEventListener("fetch", evento => {
           accionesInicio.append(control);
         }
         acciones.prepend(accionesInicio, herramientas);
+        anotacionesPantalla = montarAnotacionesPantalla(acciones);
 
         const menu = textoFaseIde("div", "", "vidrio-programa");
         menu.id = "menuCuentaPrograma";
