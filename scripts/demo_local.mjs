@@ -1,8 +1,16 @@
 // Resumen del proyecto y servidor de demostración para la publicación automática (vídeo del RESULTADO, no del editor).
-//  - GET  /pc/proyecto/resumen?proyecto=        -> { entrada, tipo, titulo, descripcion, tecnologias, finalizado, guion? }
+//  - GET  /pc/proyecto/resumen?proyecto=[&entrada=] -> { entrada, origenEntrada, candidatos, entradaElegida?, tipo, titulo,
+//      descripcion, tecnologias, finalizado, guion? }
 //      tipo: "web" | "flask" | "python" | "java" | "node" | "desconocido"; entrada relativa a la raíz ("" si no hay)
-//      finalizado y guion vienen de .codestudio/publicacion.json (no se ejecuta nada del proyecto)
-//  - GET  /pc/proyecto/roteiro-auto?proyecto=[&ia=0] -> { guion:{ruta?, pasos}, paginas:[{ruta, titulo}], tipo, consola, explicacion }
+//      ARCHIVO FINAL (origenEntrada): "elegida" = la que la persona escogió (publicacion.json «entrada», o ?entrada= para ver
+//      sin guardar); si no, "numerado" = proyectos de estudio con archivos «001-…», «002-…», …: el de MAYOR número entre .py,
+//      .html/.htm y .java del nivel menos profundo que tenga numerados (con el mismo número: .py > .java > .html); los
+//      anteriores son pasos de estudio y no entran en el vídeo; si no hay numeración, "heuristica" (app.py, index.html…).
+//      candidatos: los numerados (mayor primero) o, sin numeración, los .py/.html/.java (≤60), para cambiar en la pantalla.
+//      finalizado, guion y entradaElegida vienen de .codestudio/publicacion.json (no se ejecuta nada del proyecto)
+//  - GET  /pc/proyecto/roteiro-auto?proyecto=[&ia=0][&entrada=] -> { guion:{ruta?, pasos}, paginas:[{ruta, titulo}], tipo,
+//      consola, explicacion, entrada, origenEntrada, candidatos, banco }   (banco: nombre del .db/.sqlite junto al archivo
+//      final o null; nunca se lee)
 //      Protegida por el token como todas las /pc/* (puente_pc.mjs comprueba x-codestudio-token antes de llamar a atenderDemo).
 //      Roteiro completo para el vídeo, generado SOLO leyendo archivos (nunca ejecuta el proyecto; nada oculto, sensible ni bancos;
 //      de .codestudio/ no lee nada). guion pasa por validarGuion (≤30 pasos, los mismos tipos). explicacion: texto corto en pt.
@@ -14,8 +22,14 @@
 //           Nada que parezca pago o login (el ayudante lo bloquearía). Reparto: primero abrir/esperar/rolar de cada página, lo
 //           que sobra para formularios, luego botones, luego un rolar intermedio. Selectores únicos en la página o el elemento
 //           no entra: #id, tag[data-*="…"], tag[name="…"], input[type][value], a[href], «tag >> texto="…"», footer/main/header.
-//      flask: @x.route/@x.get (con url_prefix de Blueprint/register_blueprint), solo GET y sin <parámetros>, «/» primero, ≤8;
-//           la plantilla de render_template (y su {% extends %}) se analiza igual que arriba. paginas[].titulo: block title/<title>/h1.
+//           Con numeración, los otros «NNN-….html» no se recorren. Campos fuera de formularios (búsquedas por JavaScript):
+//           escribir antes de los botones. Un placeholder con ejemplo («Ej: Zelda») da el dato.
+//      flask: solo el archivo final y los módulos locales sin numerar que importa (nunca los 001…010 anteriores):
+//           @x.route/@x.get/@x.post (con url_prefix de Blueprint/register_blueprint); páginas = rutas GET sin <parámetros>,
+//           «/» primero, ≤8; la plantilla de render_template (templates/ junto al archivo final primero, y su {% extends %})
+//           se analiza igual que arriba. Un formulario cuyo action (literal, url_for o vacío) es una ruta POST que renderiza
+//           otra plantilla (p. ej. /recibedatos -> confirmacion.html) termina la página: clic en enviar + esperar + rolar en
+//           la respuesta (va después del rolar hasta el fin, porque la página cambia). paginas[].titulo: block title/<title>/h1.
 //      python/java de consola: guion mínimo (un esperar) y consola = { comando: el mismo que «Executar» (python3 o
 //           './.venv/bin/python' './x.py'; javac … && java -cp …), entradas: una respuesta de ejemplo por input()/Scanner.next*()
 //           en el orden del código, según la pregunta (print/System.out.print anterior) y si es int/float; si hay menú con
@@ -23,10 +37,12 @@
 //      IA (si no viene ia=0): la misma que «publicacion» (Claude del PC; si no, modelo local de Ollama), con 90 s como mucho; solo
 //           recibe rutas, títulos y pasos (nunca código) y solo puede reordenar páginas y cambiar leyendas (≤80, validadas);
 //           si falla o responde mal, queda lo heurístico. Sin IA: todo heurístico.
-//  - POST /pc/proyecto/publicacion {proyecto, finalizado?, guion?} -> { ok, finalizado, guion? }
+//  - POST /pc/proyecto/publicacion {proyecto, finalizado?, guion?, entrada?} -> { ok, finalizado, guion?, entrada? }
+//      entrada: el archivo final escogido (uno de los .py/.html/.java del proyecto, si no 400 «entrada»); null lo borra
 //      guion = { pasos:[{tipo:"abrir"|"clic"|"escribir"|"esperar"|"rolar", selector?, texto?, ms?, leyenda?}] (≤30), ruta?:"/…" };
 //      guion:null lo borra; datos inválidos -> 400 { error:"datos", detalle }
-//  - POST /pc/demo/iniciar {proyecto, origenPadre?} -> { url, id, tipo }   (un servidor por proyecto: si ya hay uno, devuelve ese)
+//  - POST /pc/demo/iniciar {proyecto, origenPadre?, entrada?} -> { url, id, tipo }   (un servidor por proyecto: si ya hay uno con
+//      el mismo archivo final, devuelve ese; con otro, lo para y arranca el nuevo). entrada: como ?entrada= de resumen
 //      origenPadre: origen de la página del Codestudio (http(s)://127.0.0.1|localhost[:puerto] o https://<sitio>); si no viene,
 //           el ayudante inyectado no atiende a nadie; otro valor -> 400 { error:"datos", detalle:"origenPadre" }
 //      SIEMPRE un servidor propio en 127.0.0.1 que pone <script src="/__codestudio_demo.js"> antes de </body> en todo text/html
@@ -35,7 +51,10 @@
 //           ni enlaces que salgan de la carpeta); no ejecuta nada del proyecto
 //      node: igual que web, con la carpeta de build (dist/, build/ o public/ con index.html); nunca ejecuta el proyecto;
 //           sin build -> 409 { error:"no_soportado", detalle:"Gere o build (npm run build) e grave de novo" }
-//      flask: python -m flask --app <entrada> run --host 127.0.0.1 en un puerto interno (python del .venv si existe), detrás
+//      flask: python -m flask --app <entrada> run --host 127.0.0.1 en un puerto interno (python del .venv si existe), sobre una
+//           COPIA temporal del proyecto (sin .git/.venv/node_modules ni enlaces; ≤500 MB, si no 413 «demo_grande»), así el
+//           .db que usa el archivo final nunca cambia; la copia se borra al parar. Solo aquí el ayudante deja enviar
+//           formularios (a la misma origen y sin contraseña) para mostrar la página de respuesta. Detrás
 //           del proxy; ejecuta código del proyecto: solo confiable (huella de las tareas), si no 409 «no_confiable»;
 //           espera a que el puerto escuche, sin pedirle nada a la aplicación (20 s, si no 504 «demo_tiempo»; si el proceso
 //           muere antes, 502 «demo_fallo»)
@@ -133,8 +152,43 @@ function tecnologiasDe(raiz, archivos, pkg) {
   return t.slice(0, 20);
 }
 
-// entrada y tipo: Flask > Node (start/main) > web (index.html) > Python > Java
-function entradaDe(raiz, archivos, pkg) {
+// ---- archivo final de los proyectos numerados («001-…», «002-…», …, «011-Buscador de videojuegos.py») ----
+// Los anteriores son pasos de estudio; el de MAYOR número entre los que se pueden ejecutar o abrir es el final.
+const EXT_ENTRADA = /\.(py|html?|java)$/i;
+const numeroDe = rel => { const m = path.basename(rel).match(/^(\d{1,6})(?=[-_ .])/); return m ? Number(m[1]) : null; };
+const esNumerado = rel => numeroDe(rel) != null;
+function tipoDeArchivo(raiz, rel) {
+  if (/\.py$/i.test(rel)) { const t = leer(raiz, rel, 400_000) || ""; return usaFlask(t) && /Flask\s*\(/.test(t) ? "flask" : "python"; }
+  if (/\.html?$/i.test(rel)) return "web";
+  if (/\.java$/i.test(rel)) return "java";
+  return null;
+}
+const PREFERENCIA_EXT = { py: 0, java: 1, html: 2, htm: 2 };   // mismo número en dos archivos: primero el programa
+// numerados del nivel menos profundo que tenga alguno, del mayor número al menor
+function numeradosDe(archivos) {
+  const lista = archivos.filter(a => EXT_ENTRADA.test(a) && esNumerado(a) && !prohibido(a));
+  if (!lista.length) return [];
+  const nivel = Math.min(...lista.map(profundidadDe));
+  const ext = a => PREFERENCIA_EXT[a.match(/\.(\w+)$/)[1].toLowerCase()];
+  return lista.filter(a => profundidadDe(a) === nivel).sort((a, b) => numeroDe(b) - numeroDe(a) || ext(a) - ext(b) || a.localeCompare(b));
+}
+// elegida: la que la persona escogió en la pantalla (publicacion.json o ?entrada=); si ya no existe, se ignora
+function entradaDe(raiz, archivos, pkg, elegida) {
+  if (typeof elegida === "string" && archivos.includes(elegida) && EXT_ENTRADA.test(elegida) && !prohibido(elegida))
+    return { tipo: tipoDeArchivo(raiz, elegida), entrada: elegida, origenEntrada: "elegida" };
+  const numerados = numeradosDe(archivos);
+  if (numerados.length) return { tipo: tipoDeArchivo(raiz, numerados[0]), entrada: numerados[0], origenEntrada: "numerado" };
+  return { ...entradaHeuristica(raiz, archivos, pkg), origenEntrada: "heuristica" };
+}
+// lo que la pantalla ofrece para cambiar el archivo final: los numerados (mayor primero) o, sin numeración, los posibles
+function candidatosDe(archivos) {
+  const numerados = numeradosDe(archivos);
+  const lista = numerados.length ? numerados : archivos.filter(a => EXT_ENTRADA.test(a) && !prohibido(a)).sort((a, b) => profundidadDe(a) - profundidadDe(b) || a.localeCompare(b));
+  return lista.slice(0, 60);
+}
+
+// entrada y tipo sin numeración: Flask > Node (start/main) > web (index.html) > Python > Java
+function entradaHeuristica(raiz, archivos, pkg) {
   const py = archivos.filter(a => a.endsWith(".py")).sort((a, b) => profundidadDe(a) - profundidadDe(b));
   const preferidos = ["app.py", "main.py", "run.py", "wsgi.py", "server.py", "src/app.py", "app/__init__.py"];
   for (const a of [...preferidos.filter(p => py.includes(p)), ...py.slice(0, 40)])
@@ -207,12 +261,18 @@ function validarGuion(g) {
 function leerPublicacion(raiz) {
   const j = leerJson(raiz, ".codestudio/publicacion.json") || {};
   let guion; try { if (j.guion) guion = validarGuion(j.guion); } catch {}   // un archivo editado a mano con errores: sin guion
-  return { finalizado: j.finalizado === true, ...(guion ? { guion } : {}) };
+  const entrada = typeof j.entrada === "string" && j.entrada.length <= 500 ? j.entrada : undefined;
+  return { finalizado: j.finalizado === true, ...(guion ? { guion } : {}), ...(entrada ? { entrada } : {}) };
 }
 function guardarPublicacion(raiz, c) {
   const actual = leerPublicacion(raiz), nuevo = { ...actual };
   if (c.finalizado !== undefined) { if (typeof c.finalizado !== "boolean") throw fallo("datos", 400, "finalizado"); nuevo.finalizado = c.finalizado; }
   if (c.guion === null) delete nuevo.guion; else if (c.guion !== undefined) nuevo.guion = validarGuion(c.guion);
+  if (c.entrada === null) delete nuevo.entrada;
+  else if (c.entrada !== undefined) {   // el archivo final escogido en la pantalla: uno de los posibles del proyecto
+    if (typeof c.entrada !== "string" || !EXT_ENTRADA.test(c.entrada) || !archivosDe(raiz).includes(c.entrada) || prohibido(c.entrada)) throw fallo("datos", 400, "entrada");
+    nuevo.entrada = c.entrada;
+  }
   const carpeta = dentroReal(raiz, ".codestudio");
   if (fs.lstatSync(carpeta, { throwIfNoEntry: false })?.isSymbolicLink()) throw fallo("ruta", 400);
   fs.mkdirSync(carpeta, { recursive: true });
@@ -224,9 +284,11 @@ function guardarPublicacion(raiz, c) {
   return { ok: true, ...nuevo };
 }
 
-export function resumenProyecto(raiz) {
+export function resumenProyecto(raiz, { entrada: pedida } = {}) {
   const archivos = archivosDe(raiz), pkg = archivos.includes("package.json") ? leerJson(raiz, "package.json") : null;
-  return { ...entradaDe(raiz, archivos, pkg), ...textosDe(raiz, archivos, pkg), tecnologias: tecnologiasDe(raiz, archivos, pkg), ...leerPublicacion(raiz) };
+  const { entrada: elegida, ...publicacion } = leerPublicacion(raiz);
+  return { ...entradaDe(raiz, archivos, pkg, pedida ?? elegida), candidatos: candidatosDe(archivos), ...textosDe(raiz, archivos, pkg),
+    tecnologias: tecnologiasDe(raiz, archivos, pkg), ...publicacion, ...(elegida ? { entradaElegida: elegida } : {}) };
 }
 
 // ---- ayudante inyectado en la página de la demostración ----
@@ -235,15 +297,22 @@ export function resumenProyecto(raiz) {
 // responde solo a ORIGEN_PADRE. Selectores y textos son datos: querySelector con try/catch, nunca eval ni innerHTML.
 // Protocolo: {codestudioDemo:1, id, accion, ...} -> {codestudioDemo:1, id, ok, error?, ...}; al cargar: {codestudioDemo:1, evento:"listo", url}
 /* eslint-disable no-var */
-function ayudanteDemo(ORIGEN_PADRE) {
+function ayudanteDemo(ORIGEN_PADRE, PERMITIR_ENVIO) {
   "use strict";
   if (window.__codestudioDemo) return;
   window.__codestudioDemo = true;
   var padre = window.parent !== window ? window.parent : null;
 
   // -- seguridad: ningún formulario se envía y ningún enlace sale de esta origen (vale también para la persona) --
-  window.addEventListener("submit", function (e) { e.preventDefault(); e.stopImmediatePropagation(); }, true);
-  try { HTMLFormElement.prototype.submit = function () {}; } catch (_) {}
+  // PERMITIR_ENVIO (solo Flask, que corre sobre una copia temporal del proyecto y de su banco): se envían los formularios
+  // a esta misma origen y sin contraseña, para que el vídeo muestre la página de respuesta (p. ej. la confirmación)
+  var envioPermitido = function (f) {
+    if (!PERMITIR_ENVIO || !f || f.querySelector("input[type=password]")) return false;
+    try { return new URL(f.getAttribute("action") || location.href, location.href).origin === location.origin; } catch (_) { return false; }
+  };
+  window.addEventListener("submit", function (e) { if (!envioPermitido(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  try { var enviarOriginal = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function () { if (envioPermitido(this)) enviarOriginal.call(this); }; } catch (_) {}
   var hrefDe = function (a) { try { return new URL(a.getAttribute("href"), location.href); } catch (_) { return null; } };
   window.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href], area[href]") : null;
@@ -443,7 +512,7 @@ function validarOrigenPadre(v) {
 }
 const RUTA_AYUDANTE = "/__codestudio_demo.js";
 const ETIQUETA_AYUDANTE = Buffer.from(`<script src="${RUTA_AYUDANTE}"></script>`);
-const textoAyudante = origen => `(${ayudanteDemo.toString()})(${JSON.stringify(origen)});\n`;
+const textoAyudante = (origen, permitirEnvio = false) => `(${ayudanteDemo.toString()})(${JSON.stringify(origen)}, ${permitirEnvio === true});\n`;
 // pone la etiqueta antes del último </body> (o al final); trabaja en bytes, sirve para cualquier codificación ASCII-compatible
 function inyectar(buf) {
   const i = buf.toString("latin1").toLowerCase().lastIndexOf("</body");
@@ -589,7 +658,7 @@ function servidorDemo(d) {
     }
     if (req.url.split("?")[0] === RUTA_AYUDANTE) {
       if (req.method !== "GET" && req.method !== "HEAD") return negar(405, "solo lectura");
-      const js = Buffer.from(textoAyudante(d.origenPadre));
+      const js = Buffer.from(textoAyudante(d.origenPadre, !!d.copia));
       res.writeHead(200, { ...cabeceras, "Content-Type": "text/javascript; charset=utf-8", "Content-Length": js.length });
       return res.end(req.method === "HEAD" ? undefined : js);
     }
@@ -607,14 +676,43 @@ function pararDemo(id) {
   demos.delete(id); clearTimeout(d.reloj);
   if (d.servidor) { d.servidor.close(); d.servidor.closeAllConnections?.(); }
   if (d.hijo && d.hijo.exitCode == null) { try { process.kill(-d.hijo.pid, "SIGTERM"); } catch { try { d.hijo.kill("SIGTERM"); } catch {} }
-    const h = d.hijo; setTimeout(() => { try { process.kill(-h.pid, "SIGKILL"); } catch {} }, 3000).unref(); }
+    const h = d.hijo; setTimeout(() => { try { process.kill(-h.pid, "SIGKILL"); } catch {} borrarCopia(d.copia); }, 3000).unref();
+    h.once("close", () => borrarCopia(d.copia)); }
+  else borrarCopia(d.copia);
   return true;
 }
 // al salir el ayudante (reinicio por scripts cambiados, cierre del programa) no queda ningún servidor colgado
-process.on("exit", () => { for (const d of demos.values()) if (d.hijo) { try { process.kill(-d.hijo.pid, "SIGKILL"); } catch {} } });
+process.on("exit", () => {
+  for (const d of demos.values()) if (d.hijo) { try { process.kill(-d.hijo.pid, "SIGKILL"); } catch {} }
+  for (const c of copias) { try { fs.rmSync(c, { recursive: true, force: true }); } catch {} }
+});
 // y si al ayudante lo paran con una señal (el programa que se cierra), «exit» no llega sin esto
 for (const [senal, n] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]])
   process.once(senal, () => { if (process.listenerCount(senal) === 0) process.exit(128 + n); });
+
+// Flask: el proyecto se copia a una carpeta temporal (0700) y se ejecuta allí, así el banco (.db/.sqlite) que el archivo
+// final usa nunca se toca: lo que haga el formulario queda en la copia, que se borra al parar la demo. Sin carpetas pesadas
+// (IGNORADAS: .git, .venv, node_modules…; el python del .venv se usa por su ruta) ni enlaces simbólicos (podrían apuntar al
+// banco de verdad). Límite MAX_COPIA; si se pasa, 413 «demo_grande».
+const MAX_COPIA = 500 * 1024 * 1024;
+const copias = new Set();
+function copiarProyecto(raiz) {
+  const destino = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-demo-"));
+  copias.add(destino);
+  let total = 0;
+  try {
+    fs.cpSync(raiz, destino, { recursive: true, errorOnExist: false, force: true, filter: origen => {
+      if (origen === raiz) return true;
+      const st = fs.lstatSync(origen, { throwIfNoEntry: false });
+      if (!st || st.isSymbolicLink() || (!st.isFile() && !st.isDirectory())) return false;
+      if (st.isDirectory()) return !IGNORADAS.has(path.basename(origen));
+      if ((total += st.size) > MAX_COPIA) throw fallo("demo_grande", 413, "projeto grande demais para copiar");
+      return true;
+    } });
+  } catch (e) { borrarCopia(destino); throw e.status ? e : fallo("demo_fallo", 502, `copia: ${e.message}`); }
+  return destino;
+}
+function borrarCopia(dir) { if (!dir) return; try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} copias.delete(dir); }
 
 // Node: nunca se ejecuta el código del proyecto (podría escuchar en 0.0.0.0); solo su build estático
 function carpetaBuild(raiz) {
@@ -624,19 +722,21 @@ function carpetaBuild(raiz) {
   return null;
 }
 
-async function iniciarDemo(id, raiz, confiable, origenPadre) {
-  for (const [idDemo, d] of demos) if (d.proyecto === id) {   // uno por proyecto: si sigue vivo, el mismo; se renueva el plazo
+async function iniciarDemo(id, raiz, confiable, origenPadre, pedida) {
+  const { tipo, entrada } = resumenProyecto(raiz, { entrada: pedida });
+  // uno por proyecto: si sigue vivo con el mismo archivo final, el mismo (se renueva el plazo); con otro, se para
+  for (const [idDemo, d] of demos) if (d.proyecto === id && d.entrada !== entrada) pararDemo(idDemo);
+  for (const [idDemo, d] of demos) if (d.proyecto === id) {
     clearTimeout(d.reloj); d.reloj = setTimeout(() => pararDemo(idDemo), DURACION_DEMO); d.reloj.unref?.();
     if (origenPadre) d.origenPadre = origenPadre;
     return { url: d.url, id: idDemo, tipo: d.tipo };
   }
-  const { tipo, entrada } = resumenProyecto(raiz);
   if (!["web", "flask", "node"].includes(tipo)) throw fallo("sin_servidor", 400, tipo);
   let base = null;
   if (tipo === "node" && !(base = carpetaBuild(raiz))) throw fallo("no_soportado", 409, "Gere o build (npm run build) e grave de novo");
   if (tipo === "flask" && !confiable()) throw fallo("no_confiable", 409);
   const puerto = await puertoLibre(), idDemo = crypto.randomBytes(8).toString("hex");
-  const d = { proyecto: id, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, origenPadre, salida: "", secreto: crypto.randomBytes(24).toString("base64url") };
+  const d = { proyecto: id, entrada, tipo, puerto, url: `http://127.0.0.1:${puerto}/`, origenPadre, salida: "", secreto: crypto.randomBytes(24).toString("base64url") };
   if (tipo === "web") {
     d.base = path.dirname(dentroReal(raiz, entrada, { debeExistir: true }));
     const archivo = path.basename(entrada);
@@ -644,8 +744,9 @@ async function iniciarDemo(id, raiz, confiable, origenPadre) {
   } else if (tipo === "node") d.base = base;
   else {   // flask: el propio Flask solo en 127.0.0.1 en un puerto interno; delante, el proxy que pone el ayudante
     d.puertoInterno = await puertoLibre();
+    d.copia = copiarProyecto(raiz);
     const args = ["-m", "flask", "--app", entrada, "run", "--host", "127.0.0.1", "--port", String(d.puertoInterno), "--no-debugger", "--no-reload"];
-    d.hijo = spawn(pythonDelProyecto(raiz) || "python3", args, { cwd: raiz, detached: true, stdio: ["ignore", "pipe", "pipe"],
+    d.hijo = spawn(pythonDelProyecto(raiz) || "python3", args, { cwd: d.copia, detached: true, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, PATH: PATH_COMPLETO, FLASK_RUN_HOST: "127.0.0.1", FLASK_RUN_PORT: String(d.puertoInterno), BROWSER: "none",
         PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", FLASK_DEBUG: "0", NO_COLOR: "1", FORCE_COLOR: "0" } });
     const guardar = t => { d.salida = (d.salida + t).slice(-4000); };
@@ -671,7 +772,7 @@ async function iniciarDemo(id, raiz, confiable, origenPadre) {
 
 // ---- roteiro automático: GET /pc/proyecto/roteiro-auto ----
 // Solo LEE archivos (nunca ejecuta el proyecto). Lo mismo que el estático: nada oculto, ni sensible, ni bancos.
-const MAX_PASOS = 30, MAX_PAGINAS = 8, ESPERA_PAGINA = 800, ESPERA_CLIC = 800;
+const MAX_PASOS = 30, MAX_PAGINAS = 8, ESPERA_PAGINA = 800, ESPERA_CLIC = 800, ESPERA_ACCION = 4000, MAX_CAMPOS_FORM = 6;
 // igual que PELIGROSO del ayudante (allí no se puede importar: se serializa con toString); el ayudante bloquearía el clic
 const PELIGROSO_GUION = /pag(ar|o|amento)|compr(ar|a)\b|checkout|carrinho|carrito|cart[aã]o|tarjeta|\bcard\b|credit|cr[eé]dit|payment|\bpay\b|paypal|\bbuy\b|purchase|login|log[ -]?in|sign[ -]?in|\bentrar\b|iniciar sesi[oó]n|acceder|\bsenha\b|contrase[nñ]a|password/i;
 const sinAcentos = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -703,15 +804,18 @@ function atributos(s) {
 function analizarHtml(html) {
   const limpio = String(html).replace(/<!--[\s\S]*?-->/g, m => " ".repeat(m.length)).replace(/\{#[\s\S]*?#\}/g, m => " ".repeat(m.length))
     .replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, m => " ".repeat(m.length));
-  const els = [], formularios = [], navs = [];
+  const els = [], formularios = [], navs = [], abiertos = [];   // abiertos: pila para saber si un antepasado está oculto
   for (const m of limpio.matchAll(/<(\/?)([a-zA-Z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
     const tag = m[2].toLowerCase();
     if (m[1]) {
+      const k = abiertos.map(x => x.tag).lastIndexOf(tag);
+      if (k >= 0) abiertos.length = k;
       if (tag === "form" && formularios.length && formularios.at(-1).fin == null) formularios.at(-1).fin = m.index;
       if (tag === "nav" && navs.length && navs.at(-1).fin == null) navs.at(-1).fin = m.index;
       continue;
     }
-    const at = atributos(m[3]), el = { tag, at, pos: m.index };
+    const at = atributos(m[3]), el = { tag, at, pos: m.index, dentroOculto: abiertos.some(x => x.oculto) };
+    if (!VACIOS.has(tag) && !/\/\s*$/.test(m[3])) abiertos.push({ tag, oculto: ocultoPropio({ at }) });
     if (["a", "button", "label", "title", "h1", "h2", "h3", "option", "summary", "li", "textarea"].includes(tag)) {
       const cierre = limpio.slice(m.index + m[0].length).search(new RegExp(`</${tag}\\s*>`, "i"));
       el.texto = cierre < 0 ? "" : textoPlano(limpio.substr(m.index + m[0].length, cierre)).slice(0, 200);
@@ -725,8 +829,12 @@ function analizarHtml(html) {
   for (const el of els) { el.form = dentro(formularios, el); el.enNav = dentro(navs, el) >= 0; }
   return { els, formularios, titulo: els.find(e => e.tag === "title")?.texto || els.find(e => e.tag === "h1")?.texto || "" };
 }
-const oculto = el => "hidden" in el.at || "disabled" in el.at || "readonly" in el.at || el.at["aria-hidden"] === "true"
-  || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(el.at.style || "");
+// oculto: el propio elemento (atributo hidden, aria-hidden, display:none o clases «hidden», «d-none», «oculto»…) o un antepasado;
+// un clic en algo invisible haría fallar el paso del vídeo
+const VACIOS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const ocultoPropio = el => "hidden" in el.at || el.at["aria-hidden"] === "true" || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(el.at.style || "")
+  || /(^|\s)(hidden|d-none|is-hidden|oculto|invisible|sr-only|visually-hidden)(\s|$)/.test(el.at.class || "");
+const oculto = el => el.dentroOculto || ocultoPropio(el) || "disabled" in el.at || "readonly" in el.at;
 const valorSeguro = v => typeof v === "string" && v.length > 0 && v.length <= 80 && !/[{}<>\\\n"]/.test(v);
 // selector único en la página (los mismos formatos que entiende el ayudante: CSS o «css >> texto="…"»), o null
 function selectorDe(el, pagina) {
@@ -762,9 +870,12 @@ function datoEjemplo(el, etiqueta) {
   else if (tipo === "datetime-local") v = "2026-12-15T14:30";
   else if (tipo === "month") v = "2026-12";
   else if (/data|fecha|date|nasc/.test(c)) v = "15/12/2026";
+  else if (/\banio|\bano\b|year|_ano\b|ano_/.test(c)) v = numero(2023);
   else if (tipo === "number" || /idade|edad|\bage\b|quant|cantidad|qtd|numero|valor|preco|precio|price|nota|peso/.test(c))
     v = /idade|edad|\bage\b/.test(c) ? numero(25) : /valor|preco|precio|price/.test(c) ? numero(100) : numero(2);
   else if (/cpf/.test(c)) v = "123.456.789-09";
+  else if (/\banio|\bano\b|year|_ano\b|ano_/.test(c)) v = numero(2023);
+  else if (/desarroll|desenvolv|developer|distribu|editora|publisher|fabricante|marca|estudio/.test(c)) v = "Estúdio Exemplo";
   else if (/cep|zip|postal/.test(c)) v = "01310-100";
   else if (/usuario|username|\buser\b|login/.test(c)) v = "ana.souza";
   else if (/sobrenome|apellido|last/.test(c)) v = "Souza";
@@ -773,51 +884,78 @@ function datoEjemplo(el, etiqueta) {
   else if (/endere|direcc|address|\brua\b/.test(c)) v = "Rua das Flores, 123";
   else if (/empresa|company|negocio/.test(c)) v = "Loja Exemplo";
   else if (/assunto|asunto|subject/.test(c)) v = "Dúvida sobre o projeto";
-  else if (/titulo|title|tarefa|tarea|task|item|produto|producto/.test(c)) v = "Estudar para a prova";
+  else if (/tarefa|tarea|task/.test(c)) v = "Estudar para a prova";
+  else if (/titulo|title|item|produto|producto/.test(c)) v = "Exemplo de título";
   else if (tipo === "search" || /busca|buscar|search|pesquis|filtr/.test(c)) v = "exemplo";
   else if (tipo === "textarea" || /mensag|mensaje|message|coment|descri|obs|texto/.test(c)) v = "Olá! Gostaria de saber mais sobre este projeto.";
   else v = "Exemplo";
   const max = Number(el.at.maxlength);
   return Number.isInteger(max) && max > 0 ? v.slice(0, max) : v;
 }
-const CAMPO_NO = /^(hidden|password|file|checkbox|radio|submit|button|image|reset|range|color|week)$/;
 
-// pasos de una página ya analizada: { esencial:[abrir, esperar, rolar], extra:[[grupo de pasos]...] }
+// elementos a los que se puede rodar (con selector estable), en el orden del documento
+const BLOQUES = new Set(["div", "section", "article", "main", "aside", "header", "footer", "ul", "ol", "table", "form", "h1", "h2", "h3", "h4", "p", "pre", "figure"]);
+const destinosRolar = pagina => pagina.els.filter(e => !oculto(e) && (["footer", "section", "article", "h2", "h3", "form"].includes(e.tag) || (e.at.id && BLOQUES.has(e.tag))))
+  .map(e => ({ e, s: selectorDe(e, pagina) })).filter(x => x.s);
+// el final de la página: el footer o el último elemento con selector estable (null: rolar sin selector)
+function destinoFinal(pagina) { const d = destinosRolar(pagina); return (d.find(x => x.e.tag === "footer") || d.at(-1))?.s ?? null; }
+// el ejemplo que trae el placeholder («Ej: Zelda», «Ex.: Maria», «p. ex. 42», «e.g. Mario») es el mejor dato
+const ejemploDelPlaceholder = ph => String(ph || "").match(/(?:^|\s|\()(?:ej|ex|p\.\s?ex|e\.g)\.?\s*:?\s*([^,;()…]{2,80})/i)?.[1]?.replace(/[.\s]+$/, "").trim() || null;
+const CAMPO_NO = /^(hidden|password|file|checkbox|radio|submit|button|image|reset|range|color|week)$/;
+const campoEscribible = e => ["input", "textarea"].includes(e.tag) && !oculto(e) && !CAMPO_NO.test((e.at.type || "text").toLowerCase())
+  && !/password|^cc-/.test(e.at.autocomplete || "");
+
+// pasos de una página ya analizada: { esencial:[abrir, esperar, rolar], extra:[{prioridad, pasos, navega?}] }
+// pagina.despuesDeEnviar(form) (Flask): pasos en la página que sale al enviar ese formulario
 function bloquePagina(pagina, ruta, titulo, esPrimera) {
   const { els, formularios } = pagina, extra = [];
   const esencial = [{ tipo: "abrir", texto: ruta, leyenda: esPrimera ? `Página inicial: ${corto(titulo, 50)}` : `Abre a página ${corto(titulo, 50)}` },
     { tipo: "esperar", ms: ESPERA_PAGINA }];
   // hasta el final: el último elemento con selector estable (footer, secciones, títulos); sin ninguno, rolar sin selector
-  const destinos = els.filter(e => !oculto(e) && (["footer", "section", "article", "h2", "h3", "form"].includes(e.tag) || (e.at.id && e.tag !== "input")))
-    .map(e => ({ e, s: selectorDe(e, pagina) })).filter(x => x.s);
-  const final = destinos.find(x => x.e.tag === "footer") || destinos.at(-1);
-  if (destinos.length > 2 && final !== destinos[Math.floor(destinos.length / 2)])
-    extra.push({ prioridad: 3, pasos: [{ tipo: "rolar", selector: destinos[Math.floor(destinos.length / 2)].s, leyenda: "Mostra o conteúdo da página" }] });
-  esencial.push(final ? { tipo: "rolar", selector: final.s, leyenda: "Percorre a página até o fim" } : { tipo: "rolar", leyenda: "Percorre a página" });
+  const destinos = destinosRolar(pagina), final = destinoFinal(pagina), medio = destinos[Math.floor(destinos.length / 2)];
+  if (destinos.length > 2 && medio.s !== final)
+    extra.push({ prioridad: 3, pasos: [{ tipo: "rolar", selector: medio.s, leyenda: "Mostra o conteúdo da página" }] });
+  esencial.push(final ? { tipo: "rolar", selector: final, leyenda: "Percorre a página até o fim" } : { tipo: "rolar", leyenda: "Percorre a página" });
 
+  const etiquetaDe = e => els.find(l => l.tag === "label" && e.at.id && l.at.for === e.at.id)?.texto || e.at.placeholder || e.at["aria-label"]
+    || (e.at.name ? `o campo ${e.at.name}` : "");
+  const escribirEn = e => {
+    const s = selectorDe(e, pagina); if (!s) return null;
+    const etiqueta = etiquetaDe(e), max = Number(e.at.maxlength);
+    const ejemplo = ejemploDelPlaceholder(e.at.placeholder);
+    let texto = ejemplo ?? datoEjemplo(e, etiqueta);
+    if (Number.isInteger(max) && max > 0) texto = texto.slice(0, max);
+    // sin etiqueta propia (solo el placeholder con el ejemplo): la leyenda cuenta lo que se escribe
+    const leyenda = ejemplo && etiqueta === e.at.placeholder ? `Escreve «${corto(texto, 40)}»` : `Preenche ${corto(etiqueta || "o campo", 40)}`;
+    return { tipo: "escribir", selector: s, texto, leyenda };
+  };
   // formularios: escribir en cada campo visible y clic en enviar (no los de contraseña: el ayudante no los toca)
   formularios.forEach((f, i) => {
     const campos = els.filter(e => e.form === i);
     if (campos.some(e => e.tag === "input" && (e.at.type || "").toLowerCase() === "password")) return;
-    const etiquetaDe = e => els.find(l => l.tag === "label" && e.at.id && l.at.for === e.at.id)?.texto || e.at.placeholder || e.at["aria-label"]
-      || (e.at.name ? `o campo ${e.at.name}` : "");
-    const pasos = [];
-    for (const e of campos) {
-      if (!["input", "textarea"].includes(e.tag) || oculto(e) || CAMPO_NO.test((e.at.type || "text").toLowerCase())) continue;
-      if (/password|^cc-/.test(e.at.autocomplete || "")) continue;
-      const s = selectorDe(e, pagina); if (!s) continue;
-      const etiqueta = etiquetaDe(e);
-      pasos.push({ tipo: "escribir", selector: s, texto: datoEjemplo(e, etiqueta), leyenda: `Preenche ${corto(etiqueta || "o campo", 40)}` });
-    }
+    // los obligatorios (required) siempre; los demás hasta MAX_CAMPOS_FORM, en el orden del formulario (los vacíos se envían igual)
+    const escribibles = campos.filter(campoEscribible), obligatorios = escribibles.filter(e => "required" in e.at);
+    let opcionales = Math.max(0, MAX_CAMPOS_FORM - obligatorios.length);
+    const elegidos = escribibles.filter(e => "required" in e.at || opcionales-- > 0);
+    const pasos = elegidos.map(escribirEn).filter(Boolean);
     const envio = campos.find(e => !oculto(e) && ((e.tag === "button" && !/^(button|reset)$/i.test(e.at.type || "")) || (e.tag === "input" && /^(submit|image)$/i.test(e.at.type || ""))));
     const textoEnvio = envio ? envio.texto || envio.at.value || "" : "";
     const sEnvio = envio && !PELIGROSO_GUION.test([textoEnvio, envio.at.id, envio.at.name, f.at.action].join(" ")) ? selectorDe(envio, pagina) : null;
-    if (sEnvio) pasos.push({ tipo: "clic", selector: sEnvio, leyenda: `Envia o formulário${textoEnvio ? ` (${corto(textoEnvio, 30)})` : ""}` }, { tipo: "esperar", ms: ESPERA_CLIC });
-    if (pasos.length) extra.push({ prioridad: 1, pasos });
+    let navega = false;
+    if (sEnvio) {
+      const despues = pagina.despuesDeEnviar ? pagina.despuesDeEnviar(f) : [];
+      navega = despues.length > 0;
+      pasos.push({ tipo: "clic", selector: sEnvio, envio: true, leyenda: `Envia o formulário${textoEnvio ? ` (${corto(textoEnvio, 30)})` : ""}` },
+        ...(navega ? despues : [{ tipo: "esperar", ms: ESPERA_CLIC }]));
+    }
+    if (pasos.length) extra.push({ prioridad: 1, pasos, navega });
   });
 
+  // campos sueltos (búsquedas con JavaScript, p. ej. un fetch a /consultar): se escriben antes de los botones
+  const sueltos = els.filter(e => e.form < 0 && campoEscribible(e)).map(escribirEn).filter(Boolean).slice(0, 3);
+  if (sueltos.length) extra.push({ prioridad: 2, pasos: sueltos });
   // botones, pestañas y menús que cambian el contenido (fuera de formularios)
-  const vistos = new Set();
+  const vistos = new Set(), clases = new Set();
   for (const e of els) {
     if (e.form >= 0 || oculto(e)) continue;
     const clase = ` ${e.at.class || ""} `;
@@ -828,10 +966,17 @@ function bloquePagina(pagina, ruta, titulo, esPrimera) {
     const texto = e.texto || e.at["aria-label"] || e.at.title || "";
     if (PELIGROSO_GUION.test([texto, e.at.id, e.at.name, e.at.href].join(" "))) continue;
     const s = selectorDe(e, pagina); if (!s || vistos.has(s)) continue;
-    vistos.add(s);
-    extra.push({ prioridad: 2, pasos: [{ tipo: "clic", selector: s, leyenda: texto ? `Clica em ${corto(texto, 40)}` : "Clica no botão" }, { tipo: "esperar", ms: ESPERA_CLIC }] });
+    const claseBoton = (e.at.class || "").trim();   // varios iguales (chips, tarjetas): basta uno
+    if (claseBoton && !e.at.id && clases.has(claseBoton)) continue;
+    vistos.add(s); if (claseBoton) clases.add(claseBoton);
+    // botones que piden algo al servidor o a una IA (generar, enviar, buscar…): más tiempo para ver la respuesta
+    const accion = /enviar|buscar|consult|generar|ejecutar|calcular|procesar|send|search|submit|run|go\b|pesquis|gerar|executar/i.test([texto, e.at.id].join(" "));
+    extra.push({ prioridad: 2, pasos: [{ tipo: "clic", selector: s, leyenda: texto ? `Clica em ${corto(texto, 40)}` : "Clica no botão" }, { tipo: "esperar", ms: accion ? ESPERA_ACCION : ESPERA_CLIC }] });
     if (vistos.size >= 4) break;
   }
+  // solo un formulario que cambia de página por página (después ya no se está en ella)
+  let yaNavega = false;
+  for (const g of extra) if (g.navega) { if (yaNavega) g.pasos = g.pasos.filter(p => p.tipo === "escribir"), g.navega = false; yaNavega = true; }
   extra.sort((a, b) => a.prioridad - b.prioridad);
   return { ruta, titulo, esencial, extra };
 }
@@ -843,19 +988,29 @@ function repartir(bloques) {
   for (const b of bloques) b.elegidos = [];
   for (const prioridad of [1, 2, 3]) for (const b of bloques) for (const g of b.extra) {
     if (g.prioridad !== prioridad || libres <= 0) continue;
-    const pasos = g.pasos.length <= libres ? g.pasos : g.pasos.filter(p => p.tipo === "escribir").slice(0, libres);
+    let pasos = g.pasos;
+    if (pasos.length > libres) {   // no cabe entero: menos campos, pero el envío (y la página de respuesta) si caben
+      const campos = pasos.filter(p => p.tipo === "escribir"), resto = pasos.filter(p => p.tipo !== "escribir");
+      pasos = resto.length && libres > resto.length ? [...campos.slice(0, libres - resto.length), ...resto] : campos.slice(0, libres);
+    }
+    if (!pasos.length) continue;
     b.elegidos.push(g); g.usados = pasos; libres -= pasos.length;
   }
   return bloques.map(b => {
-    // orden dentro de la página: abrir, esperar, rolar intermedio, botones, formulario, rolar hasta el fin
-    const grupos = [...b.elegidos].sort((x, y) => ({ 3: 0, 2: 1, 1: 2 })[x.prioridad] - ({ 3: 0, 2: 1, 1: 2 })[y.prioridad]);
-    const pasos = [...b.esencial.slice(0, 2), ...grupos.flatMap(g => g.usados), b.esencial[2]].slice(0, MAX_PASOS);
+    // orden dentro de la página: abrir, esperar, rolar intermedio, campos sueltos y botones, formularios, rolar hasta el
+    // fin y, al final, el formulario que lleva a otra página (con lo que se ve en ella)
+    const orden = g => (g.navega && g.usados.some(p => p.tipo === "clic")) ? 9 : ({ 3: 0, 2: 1, 1: 2 })[g.prioridad];
+    const grupos = [...b.elegidos].sort((x, y) => orden(x) - orden(y));
+    const antes = grupos.filter(g => orden(g) < 9), despues = grupos.filter(g => orden(g) === 9);
+    const pasos = [...b.esencial.slice(0, 2), ...antes.flatMap(g => g.usados), b.esencial[2], ...despues.flatMap(g => g.usados)];
     return { ruta: b.ruta, titulo: b.titulo, pasos };
   });
 }
 
 // web y node: recorre los .html enlazados desde la entrada (anchura, sin repetir, hasta 8)
+// (con numeración, los otros «NNN-….html» son pasos de estudio y no entran)
 function paginasWeb(base, inicio) {
+  const saltar = rel => esNumerado(rel) && rel !== inicio;
   const cola = [inicio], vistas = new Set([inicio]), paginas = [];
   while (cola.length && paginas.length < MAX_PAGINAS) {
     const rel = cola.shift(), html = leerServido(base, rel);
@@ -868,56 +1023,94 @@ function paginasWeb(base, inicio) {
       let destino;
       try { destino = decodeURIComponent(new URL(a.at.href.trim(), "http://x/" + rel).pathname).replace(/^\/+/, ""); } catch { continue; }
       if (destino === "" || destino.endsWith("/")) destino += "index.html";
-      if (!/\.html?$/i.test(destino) || vistas.has(destino)) continue;
+      if (!/\.html?$/i.test(destino) || vistas.has(destino) || saltar(destino)) continue;
       vistas.add(destino); cola.push(destino);
     }
   }
   return paginas;
 }
 
-// flask: rutas GET sin parámetros (/ primero) y la plantilla que renderizan (con su base si usa {% extends %})
-function paginasFlask(raiz, archivos) {
+// flask: solo el archivo final y los módulos locales (sin numerar) que importa; rutas GET sin parámetros («/» primero, ≤8)
+// con su plantilla (y su {% extends %}); las rutas POST sirven para saber qué página sale al enviar cada formulario
+function rutasFlask(raiz, archivos, entrada) {
+  const dir = path.posix.dirname(entrada), enDir = n => (dir === "." ? n : `${dir}/${n}`);
+  const fuentes = [entrada], textoDe = {};
+  for (let i = 0; i < fuentes.length && i < 20; i++) {
+    const texto = textoDe[fuentes[i]] = leer(raiz, fuentes[i], 400_000) || "";
+    for (const m of texto.matchAll(/^\s*(?:from\s+\.?([\w.]+)\s+import|import\s+([\w.]+))/gm)) {
+      const rel = enDir((m[1] || m[2]).replace(/\./g, "/") + ".py");
+      if (archivos.includes(rel) && !esNumerado(rel) && !prohibido(rel) && !fuentes.includes(rel)) fuentes.push(rel);
+    }
+  }
   const rutas = [], prefijos = {};
-  const py = archivos.filter(a => a.endsWith(".py") && !prohibido(a)).slice(0, 80).map(a => ({ a, texto: leer(raiz, a, 300_000) || "" }));
-  for (const { texto } of py) {
+  for (const texto of Object.values(textoDe)) {
     for (const m of texto.matchAll(/(\w+)\s*=\s*Blueprint\(([^)]*)\)/g)) { const p = m[2].match(/url_prefix\s*=\s*["']([^"']*)["']/); if (p) prefijos[m[1]] = p[1]; }
     for (const m of texto.matchAll(/register_blueprint\(\s*(\w+)[^)]*?url_prefix\s*=\s*["']([^"']*)["']/g)) prefijos[m[1]] = m[2];
   }
-  for (const { texto } of py) {
+  for (const texto of Object.values(textoDe)) {
     const lineas = texto.split(/\r?\n/);
     for (let i = 0; i < lineas.length; i++) {
-      const m = lineas[i].match(/^\s*@(\w+)\.(route|get)\(\s*["']([^"']*)["']/);
+      const m = lineas[i].match(/^\s*@(\w+)\.(route|get|post)\(\s*["']([^"']*)["']/);
       if (!m) continue;
       let decorador = lineas[i], j = i;
       while (!/\)\s*$/.test(decorador) && j < i + 5 && j + 1 < lineas.length) decorador += lineas[++j];
       const metodos = decorador.match(/methods\s*=\s*[\[(]([^\])]*)[\])]/);
-      if (m[2] === "route" && metodos && !/["']GET["']/i.test(metodos[1])) continue;
+      const get = m[2] === "get" || (m[2] === "route" && (!metodos || /["']GET["']/i.test(metodos[1])));
+      const post = m[2] === "post" || (m[2] === "route" && !!metodos && /["']POST["']/i.test(metodos[1]));
       let k = j + 1; while (k < lineas.length && !/^\s*(async\s+)?def\s+\w+/.test(lineas[k])) k++;
       if (k >= lineas.length) continue;
       const sangria = lineas[k].match(/^\s*/)[0].length, cuerpo = [];
       for (let n = k + 1; n < lineas.length; n++) { const l = lineas[n]; if (l.trim() && l.match(/^\s*/)[0].length <= sangria) break; cuerpo.push(l); }
-      const plantilla = cuerpo.join("\n").match(/render_template\(\s*["']([^"']+)["']/)?.[1] || null;
+      const plantillas = [...cuerpo.join("\n").matchAll(/render_template\(\s*["']([^"']+)["']/g)].map(x => x[1]);
       const ruta = ((prefijos[m[1]] || "").replace(/\/$/, "") + m[3]) || "/";
-      if (ruta.includes("<") || !/^\/(?![\/\\])[^\s]*$/.test(ruta) || rutas.some(r => r.ruta === ruta)) continue;
-      rutas.push({ ruta, plantilla, funcion: lineas[k].match(/def\s+(\w+)/)[1] });
+      rutas.push({ ruta, get, post, plantillas, funcion: lineas[k].match(/def\s+(\w+)/)[1], conParametros: ruta.includes("<") });
     }
   }
-  rutas.sort((a, b) => (a.ruta === "/" ? -1 : 0) - (b.ruta === "/" ? -1 : 0));
-  const plantillaDe = nombre => {
-    const rel = archivos.filter(a => a.endsWith(`templates/${nombre}`) && !prohibido(a)).sort((a, b) => a.length - b.length)[0];
-    return rel ? leer(raiz, rel, 1_000_000) : null;
+  return { rutas, dir };
+}
+function paginasFlask(raiz, archivos, entrada) {
+  const { rutas, dir } = rutasFlask(raiz, archivos, entrada);
+  const plantillaDe = nombre => {   // primero la carpeta templates/ junto al archivo final
+    const propia = dir === "." ? `templates/${nombre}` : `${dir}/templates/${nombre}`;
+    const rel = archivos.includes(propia) ? propia : archivos.filter(a => a.endsWith(`templates/${nombre}`)).sort((a, b) => a.length - b.length)[0];
+    return rel && !prohibido(rel) ? leer(raiz, rel, 1_000_000) : null;
   };
-  return rutas.slice(0, MAX_PAGINAS).map(r => {
-    const propia = r.plantilla ? plantillaDe(r.plantilla) || "" : "";
+  const analizarPlantilla = (nombre, funcion) => {   // funcion: nombre de reserva para el título
+    const propia = nombre ? plantillaDe(nombre) || "" : "";
     const padre = propia.match(/\{%-?\s*extends\s+["']([^"']+)["']/)?.[1];
     const html = padre ? (plantillaDe(padre) || "") + "\n" + propia : propia;
     const pagina = analizarHtml(html);
     const bloqueTitulo = [...propia.matchAll(/\{%-?\s*block\s+title\s*-?%\}([\s\S]*?)\{%/g)]
       .map(m => textoPlano(m[1]).replace(/\{\{[\s\S]*?\}\}/g, "").trim()).find(Boolean);
-    const funcion = r.funcion.replace(/_/g, " ");
-    const titulo = bloqueTitulo || (!/\{/.test(pagina.titulo) && pagina.titulo) || funcion[0].toUpperCase() + funcion.slice(1);
-    return { ruta: r.ruta, titulo, pagina };
-  });
+    const nombreFuncion = funcion.replace(/_/g, " ");
+    const titulo = bloqueTitulo || (!/\{/.test(pagina.titulo) && pagina.titulo) || nombreFuncion[0].toUpperCase() + nombreFuncion.slice(1);
+    return { pagina, titulo };
+  };
+  // qué ruta POST recibe un formulario: action literal, url_for('funcion') o vacío (la misma ruta)
+  const destinoDe = (form, rutaActual) => {
+    const accion = String(form.at.action || "").trim();
+    const porFuncion = accion.match(/url_for\(\s*["']([\w.]+)["']/)?.[1]?.split(".").pop();
+    return rutas.find(r => r.post && (porFuncion ? r.funcion === porFuncion : r.ruta === (accion ? accion.split(/[?#]/)[0] : rutaActual)));
+  };
+  const vistas = new Set(), paginas = [];
+  const get = rutas.filter(r => r.get && !r.conParametros && /^\/(?![\/\\])[^\s]*$/.test(r.ruta)).sort((a, b) => (a.ruta === "/" ? -1 : 0) - (b.ruta === "/" ? -1 : 0));
+  for (const r of get) {
+    if (vistas.has(r.ruta) || paginas.length >= MAX_PAGINAS) continue;
+    vistas.add(r.ruta);
+    const { pagina, titulo } = analizarPlantilla(r.plantillas[0], r.funcion);
+    // página que sale al enviar cada formulario (p. ej. POST /recibedatos -> confirmacion.html): se muestra y se rueda
+    pagina.despuesDeEnviar = form => {
+      const destino = destinoDe(form, r.ruta);
+      const plantilla = destino?.plantillas.find(n => n !== r.plantillas[0]) || destino?.plantillas[0];
+      if (!plantilla) return [];
+      const conf = analizarPlantilla(plantilla, path.posix.basename(plantilla).replace(/\.[^.]+$/, ""));
+      const final = destinoFinal(conf.pagina);
+      return [{ tipo: "esperar", ms: 1200, leyenda: `Mostra a resposta: ${corto(conf.titulo, 50)}` },
+        final ? { tipo: "rolar", selector: final, leyenda: "Percorre a confirmação" } : { tipo: "rolar", leyenda: "Percorre a confirmação" }];
+    };
+    paginas.push({ ruta: r.ruta, titulo, pagina });
+  }
+  return paginas;
 }
 
 // consola: respuestas de ejemplo para cada input()/Scanner, en el orden del código
@@ -1034,17 +1227,25 @@ async function mejorarConIa(bloques) {
   return usada;
 }
 
-export async function roteiroAuto(raiz, { ia = true } = {}) {
+// bancos junto al archivo final (solo el nombre; nunca se leen): la demo de Flask trabaja sobre una copia temporal
+const bancosJunto = (archivos, entrada) => { const dir = path.posix.dirname(entrada);
+  return archivos.filter(a => /\.(db|sqlite3?)$/i.test(a) && path.posix.dirname(a) === dir).map(a => path.posix.basename(a)); };
+
+export async function roteiroAuto(raiz, { ia = true, entrada: pedida } = {}) {
   const archivos = archivosDe(raiz), pkg = archivos.includes("package.json") ? leerJson(raiz, "package.json") : null;
-  const { tipo, entrada } = entradaDe(raiz, archivos, pkg);
-  const respuesta = (guion, paginas, consola, explicacion) => ({ guion: validarGuion(guion), paginas, tipo, consola, explicacion });
+  const { entrada: elegida } = leerPublicacion(raiz);
+  const { tipo, entrada, origenEntrada } = entradaDe(raiz, archivos, pkg, pedida ?? elegida);
+  const bancos = entrada ? bancosJunto(archivos, entrada) : [];
+  const extra = { entrada, origenEntrada, candidatos: candidatosDe(archivos), banco: bancos[0] ?? null };
+  const respuesta = (guion, paginas, consola, explicacion) => ({ guion: validarGuion(guion), paginas, tipo, consola, explicacion, ...extra });
+  const nombreFinal = origenEntrada === "heuristica" ? "" : ` (arquivo final: ${path.posix.basename(entrada)})`;
 
   if (tipo === "python" || tipo === "java") {
     const texto = entrada.endsWith(".py") || entrada.endsWith(".java") ? leer(raiz, entrada, 400_000) || "" : "";
     if (!texto) return respuesta({ pasos: [] }, [], null, "Não achei o arquivo principal do programa de console.");
     const entradas = tipo === "python" ? entradasPython(texto) : entradasJava(texto);
     const consola = { comando: comandoConsola(raiz, tipo, entrada, texto), entradas };
-    return respuesta({ pasos: [{ tipo: "esperar", ms: 1500, leyenda: `Executa ${corto(entrada, 60)} no terminal` }] }, [], consola,
+    return respuesta({ pasos: [{ tipo: "esperar", ms: 1500, leyenda: `Executa ${corto(path.posix.basename(entrada), 60)} no terminal` }] }, [], consola,
       `Programa de console: o vídeo roda ${entrada} no terminal${entradas.length ? ` com ${entradas.length} resposta${entradas.length > 1 ? "s" : ""} de exemplo` : ""}.`);
   }
   let paginas;
@@ -1053,9 +1254,9 @@ export async function roteiroAuto(raiz, { ia = true } = {}) {
     const base = carpetaBuild(raiz);
     if (!base) return respuesta({ pasos: [] }, [], null, "Projeto Node sem build: gere o build (npm run build) para montar o roteiro.");
     paginas = paginasWeb(base, "index.html");
-  } else if (tipo === "flask") paginas = paginasFlask(raiz, archivos);
+  } else if (tipo === "flask") paginas = paginasFlask(raiz, archivos, entrada);
   else return respuesta({ pasos: [] }, [], null, "Não reconheci o tipo do projeto para montar um roteiro.");
-  if (!paginas.length) return respuesta({ pasos: [] }, [], null, "Não achei nenhuma página para mostrar.");
+  if (!paginas.length) return respuesta({ pasos: [] }, [], null, `Não achei nenhuma página para mostrar${nombreFinal}.`);
 
   const bloques = repartir(paginas.map((p, i) => bloquePagina(p.pagina, p.ruta, p.titulo, i === 0)));
   const conIa = ia && await mejorarConIa(bloques);
@@ -1063,22 +1264,24 @@ export async function roteiroAuto(raiz, { ia = true } = {}) {
   // la pantalla cambia la leyenda en cada paso: un esperar sin leyenda dejaría el vídeo sin texto, así que repite la anterior
   pasos.forEach((p, i) => { if (p.tipo === "esperar" && !p.leyenda && pasos[i - 1]?.leyenda) p.leyenda = pasos[i - 1].leyenda; });
   const cuenta = t => pasos.filter(p => p.tipo === t).length;
-  const formularios = pasos.filter((p, i) => p.tipo === "clic" && pasos[i - 1]?.tipo === "escribir").length;
+  const formularios = pasos.filter(p => p.envio).length;   // «envio» es solo interno: validarGuion no lo deja pasar
   const partes = [`${bloques.length} página${bloques.length > 1 ? "s" : ""} percorrida${bloques.length > 1 ? "s" : ""} até o fim`];
   if (cuenta("escribir")) partes.push(`${cuenta("escribir")} campo${cuenta("escribir") > 1 ? "s" : ""} preenchido${cuenta("escribir") > 1 ? "s" : ""} com dados de exemplo${formularios ? ` e ${formularios} formulário${formularios > 1 ? "s" : ""} enviado${formularios > 1 ? "s" : ""}` : ""}`);
   const cliques = cuenta("clic") - formularios;
   if (cliques > 0) partes.push(cliques > 1 ? `${cliques} botões ou abas clicados` : "1 botão ou aba clicado");
   const nombreTipo = { web: "Site", node: "Site (build do Node)", flask: "App Flask" }[tipo];
+  const banco = tipo === "flask" && extra.banco ? ` A demo usa uma cópia temporária de ${extra.banco}; o banco original não muda.` : "";
   return respuesta({ ruta: bloques[0].ruta, pasos }, bloques.map(b => ({ ruta: b.ruta, titulo: b.titulo })), null,
-    `${nombreTipo}: ${partes.join("; ")}.${conIa ? " Ordem e legendas sugeridas pela IA do PC." : ""}`);
+    `${nombreTipo}${nombreFinal}: ${partes.join("; ")}.${banco}${conIa ? " Ordem e legendas sugeridas pela IA do PC." : ""}`);
 }
 
 // confiable(id) -> true si la huella de las tareas está aprobada (la da puente_pc.mjs)
 export async function atenderDemo({ req, ruta, url, responder, leerCuerpo, carpetaDe, confiable }) {
   if (req.method === "GET" && ruta === "/pc/proyecto/resumen")
-    return responder(200, resumenProyecto(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))))), true;
+    return responder(200, resumenProyecto(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))), { entrada: url.searchParams.get("entrada") ?? undefined })), true;
   if (req.method === "GET" && ruta === "/pc/proyecto/roteiro-auto")
-    return responder(200, await roteiroAuto(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))), { ia: url.searchParams.get("ia") !== "0" })), true;
+    return responder(200, await roteiroAuto(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))),
+      { ia: url.searchParams.get("ia") !== "0", entrada: url.searchParams.get("entrada") ?? undefined })), true;
   if (req.method === "POST" && ruta === "/pc/proyecto/publicacion") {
     const c = await leerCuerpo(req);
     return responder(200, guardarPublicacion(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
@@ -1087,7 +1290,8 @@ export async function atenderDemo({ req, ruta, url, responder, leerCuerpo, carpe
     const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
     const origenPadre = validarOrigenPadre(c.origenPadre);
     // dos pedidos a la vez para el mismo proyecto esperan el mismo arranque (nunca dos servidores)
-    if (!arrancando.has(id)) arrancando.set(id, iniciarDemo(id, raiz, () => confiable(id), origenPadre).finally(() => arrancando.delete(id)));
+    if (!arrancando.has(id)) arrancando.set(id, iniciarDemo(id, raiz, () => confiable(id), origenPadre,
+      typeof c.entrada === "string" ? c.entrada : undefined).finally(() => arrancando.delete(id)));
     const r = await arrancando.get(id);
     const d = demos.get(r.id); if (d && origenPadre) d.origenPadre = origenPadre;   // quien llegó a un arranque ajeno también vale
     return responder(200, r), true;

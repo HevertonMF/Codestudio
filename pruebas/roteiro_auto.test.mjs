@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { roteiroAuto, atenderDemo, _iaGuion } from "../scripts/demo_local.mjs";
 import { dirTemporal } from "./ayuda.mjs";
 
@@ -270,4 +272,185 @@ test("node sem build e projeto desconhecido: roteiro vazio com explicação; pro
     responder: c => { codigo = c; }, leerCuerpo: async () => ({}), carpetaDe: () => { throw Object.assign(new Error("proyecto"), { status: 404 }); },
     confiable: () => true }).catch(e => { codigo = e.status; });
   assert.equal(codigo, 404);
+});
+
+// ---- projetos numerados: o ARQUIVO FINAL (maior número) é o único que entra no vídeo ----
+const ANTIGO_FLASK = `from flask import Flask, render_template
+app = Flask(__name__)
+
+@app.route("/")
+def inicio():
+    return render_template("index.html")
+
+@app.route("/antiga")
+def antiga():
+    return render_template("antiga.html")
+`;
+const FINAL_FLASK = `import sqlite3
+from flask import Flask, render_template, request, jsonify
+app = Flask(__name__)
+BANCO = "videojuegos20261125.db"
+
+@app.route("/")
+def inicio():
+    return render_template("index.html")
+
+@app.route("/formulario")
+def formulario():
+    return render_template("formulario.html")
+
+@app.route("/recibedatos", methods=["POST"])
+def recibedatos():
+    con = sqlite3.connect(BANCO)
+    con.execute("INSERT INTO juegos (titulo) VALUES (?)", (request.form.get("titulo", ""),))
+    con.commit()
+    con.close()
+    return render_template("confirmacion.html", titulo=request.form.get("titulo"))
+
+@app.route("/consultar", methods=["POST"])
+def consultar():
+    return jsonify([])
+`;
+const NUMERADO = {
+  "001-Hola mundo.py": "print('hola')\n",
+  "002-Pagina.html": "<html><body><h1>dos</h1></body></html>",
+  "010-Flask anterior.py": ANTIGO_FLASK,
+  "011-Buscador de videojuegos.py": FINAL_FLASK,
+  "videojuegos20261125.db": "SQLite format 3\0",
+  "static/estilo.css": "body{}",
+  "templates/base.html": `<html><head><title>{% block title %}{% endblock %}</title></head><body>
+<nav><a href="/">Inicio</a> <a href="/formulario">Añadir juego</a></nav>{% block contenido %}{% endblock %}<footer>Videojuegos</footer></body></html>`,
+  "templates/index.html": `{% extends "base.html" %}{% block title %}Buscador{% endblock %}{% block contenido %}
+<h1>Buscador de videojuegos</h1><input id="busqueda" placeholder="Ej: Zelda"><button id="buscar" onclick="consultar()">Buscar</button>
+<section id="resultados"><h2>Resultados</h2></section>{% endblock %}`,
+  "templates/formulario.html": `{% extends "base.html" %}{% block title %}Nuevo juego{% endblock %}{% block contenido %}
+<form action="/recibedatos" method="post"><label for="titulo">Título</label><input id="titulo" name="titulo">
+<input type="number" name="anio" placeholder="Año"><input type="email" name="correo"><button type="submit">Guardar</button></form>{% endblock %}`,
+  "templates/confirmacion.html": `{% extends "base.html" %}{% block title %}Confirmación{% endblock %}{% block contenido %}
+<h1>Juego guardado</h1><h2 id="detalle">Detalle</h2>{% endblock %}`,
+  "templates/antiga.html": "<html><body><form><input name='velho'><button>Velho</button></form></body></html>",
+};
+
+test("numerados: resumen e roteiro usam o arquivo de maior número (011) e passam por tudo o que ele oferece", async t => {
+  const raiz = proyecto(t, NUMERADO);
+  const { resumenProyecto } = await import("../scripts/demo_local.mjs");
+  const res = resumenProyecto(raiz);
+  assert.equal(res.entrada, "011-Buscador de videojuegos.py");
+  assert.equal(res.tipo, "flask");
+  assert.equal(res.origenEntrada, "numerado");
+  assert.deepEqual(res.candidatos, ["011-Buscador de videojuegos.py", "010-Flask anterior.py", "002-Pagina.html", "001-Hola mundo.py"]);
+
+  const { cuerpo: r } = await pedir(raiz);
+  assert.equal(r.entrada, "011-Buscador de videojuegos.py");
+  assert.equal(r.banco, "videojuegos20261125.db");
+  assert.deepEqual(r.paginas, [{ ruta: "/", titulo: "Buscador" }, { ruta: "/formulario", titulo: "Nuevo juego" }]);   // sem /antiga do 010
+  guionValido(r.guion);
+  const { pasos } = r.guion;
+  // busca por JavaScript: campo solto preenchido com o exemplo do placeholder e botão clicado
+  assert.ok(pasos.some(p => p.tipo === "escribir" && p.selector === "#busqueda" && p.texto === "Zelda"));
+  assert.ok(pasos.some(p => p.tipo === "clic" && p.selector === "#buscar"));
+  // formulário: preenche, envia e mostra a confirmação; o rolar da própria página vem antes do envio
+  const envio = pasos.findIndex(p => p.tipo === "clic" && p.selector === 'button >> texto="Guardar"');
+  assert.ok(envio > 0);
+  assert.deepEqual(pasos.slice(envio - 4, envio).map(p => p.tipo), ["rolar", "escribir", "escribir", "escribir"]);
+  assert.equal(pasos[envio - 4].selector, "footer");
+  assert.deepEqual(pasos.slice(envio - 3, envio).map(p => p.texto), ["Exemplo de título", "2023", "ana.souza@exemplo.com"]);
+  assert.equal(pasos[envio + 1].tipo, "esperar");
+  assert.match(pasos[envio + 1].leyenda, /Confirmación/);
+  assert.deepEqual(pasos[envio + 2], { tipo: "rolar", selector: "footer", leyenda: "Percorre a confirmação" });
+  assert.equal(envio + 2, pasos.length - 1);
+  assert.ok(!pasos.some(p => /velho|Velho/.test(p.selector || "")));
+  assert.match(r.explicacion, /arquivo final: 011-Buscador de videojuegos\.py/);
+  assert.match(r.explicacion, /cópia temporária de videojuegos20261125\.db/);
+});
+
+test("numerados: a escolha da tela (publicacion.json ou ?entrada=) troca o arquivo final; inválida dá 400", async t => {
+  const raiz = proyecto(t, NUMERADO);
+  const pub = corpo => atenderDemo({ req: { method: "POST" }, ruta: "/pc/proyecto/publicacion", url: new URL("http://127.0.0.1/pc/proyecto/publicacion"),
+    responder: () => {}, leerCuerpo: async () => ({ proyecto: "p1", ...corpo }), carpetaDe: () => raiz, confiable: () => true }).then(() => 200, e => e.status);
+  assert.equal((await pedir(raiz, "ia=0&entrada=" + encodeURIComponent("010-Flask anterior.py"))).cuerpo.paginas.map(p => p.ruta).join(), "/,/antiga");
+  assert.equal(await pub({ entrada: "010-Flask anterior.py" }), 200);
+  let r = (await pedir(raiz)).cuerpo;
+  assert.equal(r.entrada, "010-Flask anterior.py");
+  assert.equal(r.origenEntrada, "elegida");
+  for (const ruim of ["videojuegos20261125.db", "../fora.py", "nao-existe.py", ".codestudio/publicacion.json", 7]) assert.equal(await pub({ entrada: ruim }), 400, String(ruim));
+  assert.equal(await pub({ entrada: null }), 200);
+  r = (await pedir(raiz)).cuerpo;
+  assert.equal(r.entrada, "011-Buscador de videojuegos.py");
+  assert.equal(r.origenEntrada, "numerado");
+});
+
+test("numerados: site com 001…003 percorre só o 003 (os anteriores são estudo)", async t => {
+  const raiz = proyecto(t, {
+    "001-Primera.html": "<html><body>1</body></html>",
+    "002-Segunda.html": "<html><body>2</body></html>",
+    "003-Final.html": "<html><head><title>Final</title></head><body><a href='001-Primera.html'>a</a><a href='contacto.html'>c</a><footer>f</footer></body></html>",
+    "contacto.html": "<html><head><title>Contacto</title></head><body>c</body></html>",
+  });
+  const r = await roteiroAuto(raiz, { ia: false });
+  assert.equal(r.entrada, "003-Final.html");
+  assert.deepEqual(r.paginas.map(p => p.ruta), ["/003-Final.html", "/contacto.html"]);
+});
+
+test("numerados: python de console usa o 011 e não os anteriores", async t => {
+  const raiz = proyecto(t, { "001-a.py": "x = input('Nome: ')\n", "011-calc.py": "a = int(input('Primeiro número: '))\nb = int(input('Segundo número: '))\n" });
+  const r = await roteiroAuto(raiz, { ia: false });
+  assert.deepEqual(r.consola, { comando: "python3 './011-calc.py'", entradas: ["10", "10"] });
+});
+
+// ---- demo Flask de verdade sobre uma CÓPIA: o .db original não muda ----
+const temFlask = (() => { try { execFileSync("python3", ["-c", "import flask"], { stdio: "ignore" }); return true; } catch { return false; } })();
+test("demo flask: roda sobre cópia temporária; enviar o formulário não altera o .db original", { skip: !temFlask && "sem Flask no python3" }, async t => {
+  const http = await import("node:http"), crypto = await import("node:crypto");
+  const raiz = proyecto(t, Object.fromEntries(Object.entries(NUMERADO).filter(([k]) => !k.endsWith(".db"))));
+  execFileSync("python3", ["-c", "import sqlite3; c = sqlite3.connect('videojuegos20261125.db'); c.execute('CREATE TABLE juegos (titulo TEXT)'); c.commit()"], { cwd: raiz });
+  const hash = () => crypto.createHash("sha256").update(fs.readFileSync(path.join(raiz, "videojuegos20261125.db"))).digest("hex");
+  const antes = hash();
+  const chamar = (rota, corpo) => { let codigo, cuerpo; return atenderDemo({ req: { method: "POST" }, ruta: rota, url: new URL("http://127.0.0.1" + rota),
+    responder: (c, b) => { codigo = c; cuerpo = b; }, leerCuerpo: async () => corpo, carpetaDe: () => raiz, confiable: () => true }).then(() => ({ codigo, cuerpo })); };
+  const pedirHttp = (url, { metodo = "GET", cookie, origin, corpo } = {}) => new Promise((ok, mal) => {
+    const u = new URL(url);
+    const req = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: metodo, headers: { ...(cookie ? { Cookie: cookie } : {}),
+      ...(origin ? { Origin: origin } : {}), ...(corpo ? { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(corpo) } : {}) } },
+    res => { const t = []; res.on("data", d => t.push(d)); res.on("end", () => ok({ status: res.statusCode, cabeceras: res.headers, texto: Buffer.concat(t).toString() })); });
+    req.on("error", mal); req.end(corpo);
+  });
+  const { codigo, cuerpo: demo } = await chamar("/pc/demo/iniciar", { proyecto: "p1", origenPadre: "http://127.0.0.1:8790" });
+  assert.equal(codigo, 200, JSON.stringify(demo));
+  t.after(() => chamar("/pc/demo/parar", { id: demo.id }));
+  const primeira = await pedirHttp(demo.url);
+  const cookie = (primeira.cabeceras["set-cookie"] || []).map(c => c.split(";")[0]).join("; ");
+  const base = new URL(demo.url).origin;
+  const js = await pedirHttp(base + "/__codestudio_demo.js", { cookie });
+  assert.match(js.texto, /\("http:\/\/127\.0\.0\.1:8790", true\);\s*$/, "flask: o ajudante deixa enviar formulários");
+  const conf = await pedirHttp(base + "/recibedatos", { metodo: "POST", cookie, origin: base, corpo: "titulo=Zelda" });
+  assert.equal(conf.status, 200);
+  assert.match(conf.texto, /Juego guardado/);
+  assert.equal(hash(), antes, "o banco original não muda");
+  assert.ok(!fs.existsSync(path.join(raiz, "__pycache__")), "nada é escrito no projeto");
+  // a cópia em uso recebeu o INSERT
+  const copia = fs.readdirSync(os.tmpdir()).filter(n => n.startsWith("codestudio-demo-")).map(n => path.join(os.tmpdir(), n))
+    .find(c => fs.existsSync(path.join(c, "011-Buscador de videojuegos.py")) && fs.realpathSync(c) !== fs.realpathSync(raiz));
+  assert.ok(copia, "cópia temporária existe enquanto a demo roda");
+  assert.equal((fs.statSync(copia).mode & 0o777), 0o700);
+  assert.equal(execFileSync("python3", ["-c", "import sqlite3; print(sqlite3.connect('videojuegos20261125.db').execute('select titulo from juegos').fetchall())"], { cwd: copia }).toString().trim(), "[('Zelda',)]");
+  await chamar("/pc/demo/parar", { id: demo.id });
+  await new Promise(r => setTimeout(r, 4000));
+  assert.ok(!fs.existsSync(copia), "a cópia é apagada ao parar");
+});
+
+test("formulário grande: até 6 campos (mais os required), envio garantido; nada oculto recebe clique", async t => {
+  const campos = Array.from({ length: 25 }, (_, i) => `<input id="c${i}" name="c${i}"${i === 20 ? " required" : ""}>`).join("");
+  const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>T</title></head><body>
+<textarea id="pregunta" placeholder="Ej.: Los 5 juegos más caros"></textarea>
+<button class="chip">Uno</button><button class="chip">Dos</button><button class="btn" id="enviar">Generar y ejecutar</button>
+<div class="card hidden"><button id="copiar">Copiar</button></div><button id="x" style="display:none">X</button>
+<form>${campos}<button>Guardar</button></form><footer>f</footer></body></html>` }), { ia: false });
+  const { pasos } = r.guion;
+  const escritos = pasos.filter(p => p.tipo === "escribir").map(p => p.selector);
+  assert.deepEqual(escritos, ["#pregunta", "#c0", "#c1", "#c2", "#c3", "#c4", "#c20"]);
+  assert.deepEqual(pasos.find(p => p.selector === "#pregunta"), { tipo: "escribir", selector: "#pregunta", texto: "Los 5 juegos más caros", leyenda: "Escreve «Los 5 juegos más caros»" });
+  const cliques = pasos.filter(p => p.tipo === "clic").map(p => p.selector);
+  assert.deepEqual(cliques, ['button >> texto="Uno"', "#enviar", 'button >> texto="Guardar"']);   // um chip só; nada oculto
+  assert.equal(pasos[pasos.findIndex(p => p.selector === "#enviar") + 1].ms, 4000);
 });
