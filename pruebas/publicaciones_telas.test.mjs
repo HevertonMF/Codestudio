@@ -216,3 +216,45 @@ test("El selector del archivo final excluye el banco y ordena los nombres por n�
   assert.deepEqual(Array.from(await listar({ proyecto: "videojuegos" }, "011-Buscador de videojuegos.py")),
     ["1-Estudio.py", "9-Ejemplo.py", "011-Buscador de videojuegos.py"]);
 });
+
+test("Preparar tudo: confirmar «Projeto finalizado» marca e continua o fluxo sozinho; cancelar para", async () => {
+  const crear = () => {
+    const oyentes = [], guardados = [];
+    let aceptar = null;
+    const dialogo = { addEventListener: (tipo, fn) => { if (tipo === "close") oyentes.push(fn); } };
+    const cerrar = () => setTimeout(() => oyentes.splice(0).forEach(fn => fn()), 0);   // «close» llega en otra tarea
+    const entorno = {
+      t: texto => texto,
+      $: selector => ({ "#confirmDialog": dialogo, "#admAutoEstado": { textContent: "" } }[selector]),
+      resumenProyectoAdmin: async () => ({ finalizado: false }),
+      guardarPublicacionPcAdmin: async (x, campos) => { guardados.push(campos); },
+      cargarResumenVisibleAdmin: async () => {},
+      mensajePublicacionPcAdmin: () => "erro",
+      confirm: (titulo, texto, fn) => { aceptar = () => { cerrar(); fn(); }; }
+    };
+    return { entorno, guardados, confirmar: () => aceptar(), cancelar: cerrar };
+  };
+  const ya = crear();
+  assert.equal(await funcion("exigirFinalizadoAdmin", ya.entorno)({}, { finalizado: true }), true);
+
+  const si = crear();
+  const promesa = funcion("exigirFinalizadoAdmin", si.entorno)({}, { finalizado: false });
+  si.confirmar();
+  assert.equal(await promesa, true);
+  assert.equal(JSON.stringify(si.guardados), JSON.stringify([{ finalizado: true }]));
+
+  const no = crear();
+  const cancelada = funcion("exigirFinalizadoAdmin", no.entorno)({}, { finalizado: false });
+  no.cancelar();
+  assert.equal(await cancelada, false);
+  assert.equal(no.guardados.length, 0);
+
+  const falla = crear();
+  falla.entorno.guardarPublicacionPcAdmin = async () => { throw new Error("x"); };
+  const fallida = funcion("exigirFinalizadoAdmin", falla.entorno)({}, { finalizado: false });
+  falla.confirmar();
+  assert.equal(await fallida, false);
+
+  // quien llama sigue con el flujo después de confirmar (no hay un «return false» fijo)
+  assert.match(html, /modo === "todo" && \(!await exigirFinalizadoAdmin\(x, resumen\) \|\| adm\.sel !== sel\)/);
+});
