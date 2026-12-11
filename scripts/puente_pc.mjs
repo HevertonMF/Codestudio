@@ -46,6 +46,7 @@ import { atenderDemo, puertosDemo } from "./demo_local.mjs";   // resumen del pr
 import { modeloLocalOllama, pedirOllama } from "./crm_ia.mjs";
 import { atenderCrm } from "./crm_local.mjs";   // CRM de la asesoría (cofre cifrado, solo en este PC): /pc/crm/*
 import { atenderEspacios } from "./puente_espacios.mjs";   // espacios de trabajo, búsqueda en varias carpetas y ramas: /pc/espacios, /pc/buscar, /pc/git/ramas
+import { atenderOrquestacion } from "./orquestracion.mjs";   // «Painel de Orquestração»: agentes y tareas reales: /pc/orquestacion
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
@@ -947,6 +948,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { id, nombre, ruta: real, principal });
     }
     if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
+    if (await atenderOrquestacion({ req, ruta, responder, leerCuerpo })) return;
     if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
