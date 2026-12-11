@@ -2546,7 +2546,7 @@
     #orquestacion .orq-cuerpo, #orquestacion .orq-formulario { display:grid; gap:9px; align-content:start; min-height:0; }
     #orquestacion .orq-cuerpo { flex:1; }
     #orquestacion .orq-cuerpo:has(.orq-chat) { grid-template-rows:auto minmax(70px,1fr) auto auto; }
-    #orquestacion .orq-formulario label { display:grid; gap:4px; }
+    #orquestacion .orq-formulario label:not([hidden]) { display:grid; gap:4px; }
     #orquestacion :is(.orq-cuerpo,.orq-formulario) :is(input,textarea,select) { max-width:100%; min-width:0; }
     #orquestacion textarea { font:inherit; color:inherit; background:#171717; border:1px solid #777;
       border-radius:6px; padding:8px; resize:vertical; width:100%; }
@@ -3264,6 +3264,7 @@
       padding:0; border:0; background:none; color:inherit; font:inherit; text-align:start;
     }
     .es-programa #editor button.ide-nombre-carpeta { cursor:copy; }
+    .es-programa #editor .ide-carpeta-identidad[hidden] { display:none; }
     .es-programa #editor .ide-carpeta-acciones { flex:none; gap:2px; }
     .es-programa #editor .ide-herramientas-programa {
       display:flex; flex-wrap:wrap; align-items:center; gap:2px; padding:4px 8px;
@@ -3286,11 +3287,38 @@
       color:var(--programa-texto); background:var(--programa-elevado); border-radius:999px;
       font:600 10px/13px var(--programa-fuente); font-variant-numeric:tabular-nums;
     }
-    .es-programa #editor .ide-actividad .ide-herramientas-programa {
-      justify-content:center; flex:none; margin-top:4px; padding:4px 0;
-      border-top:1px solid var(--programa-borde); border-bottom:0;
+    .es-programa #editor .ide-actividad > div { flex:none; }
+    .es-programa #editor .ide-actividad :is(.ide-carpeta-acciones,.ide-grupo-herramientas) {
+      display:grid; border-top:1px solid var(--programa-borde); margin-inline:5px; padding-block:4px;
     }
-    .es-programa #editor .ide-actividad .ide-herramientas-programa > span { flex-direction:column; }
+    .es-programa #editor #ideActividad button:not([hidden]) {
+      width:100%; height:36px; min-height:0;
+    }
+    .es-programa #editor #ideActividad button[hidden] { display:none; }
+    .es-programa #editor #ideMasHerramientas { font-size:22px; }
+    .es-programa #editor #ideActividad .ide-carpeta-acciones { gap:0; }
+    .es-programa #editor .ide-actividad button:focus-visible,
+    .es-programa #editor .ide-nombre-carpeta:focus-visible {
+      outline:2px solid var(--programa-editor); outline-offset:-2px;
+    }
+    .es-programa #editor #ideHerramientasActividad:not([popover]) {
+      padding:0; border:0; background:transparent;
+    }
+    .es-programa #editor #ideHerramientasActividad[popover]:not(:popover-open) { display:none; }
+    .es-programa #editor #ideHerramientasActividad:popover-open {
+      display:grid; position:fixed; inset:auto; margin:0; padding:4px;
+      max-height:calc(100dvh - 8px); max-width:calc(100vw - 106px); overflow:auto;
+      border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
+    }
+    .es-programa #editor #ideHerramientasActividad > span { display:grid; width:100%; gap:0; }
+    .es-programa #editor #ideHerramientasActividad:popover-open button:not([hidden]) {
+      display:flex; gap:8px; align-items:center; padding-inline:8px; text-align:start;
+      color:var(--programa-texto); font:inherit;
+    }
+    .es-programa #editor #ideHerramientasActividad:popover-open button::after { content:attr(aria-label) / ""; }
+    .es-programa #editor #ideHerramientasActividad:popover-open .controles-anotacion button > span {
+      position:static; order:1;
+    }
     .es-programa #editor .ide-herramientas-programa:empty,
     .es-programa #editor .ide-herramientas-programa .acciones-programa:not(:has(button:not([hidden]))) { display:none; }
     .es-programa :is(#iconoSeccionPrograma,.icono-orquestacion-programa) { display:flex; color:var(--programa-acento); }
@@ -7885,24 +7913,7 @@ SOFTWARE.
         const nombre = actual?.nombre || (actual?.proyectos.length > 1 ? t("Workspace ({n} pastas)", { n: actual.proyectos.length }) : e?.titulo);
         const ruta = e?.pc?.ruta;
         if (document.body.classList.contains("es-programa")) {
-          const cantidad = actual?.proyectos.length || 0;
-          const titulo = escaparHtml(cantidad > 1 ? t("Workspace ({n} pastas)", { n: cantidad }) : e?.titulo || "");
-          const rutaCompleta = (cantidad > 1 ? actual.proyectos.map(proyecto => proyecto.ruta).filter(Boolean).join("\n") : ruta) || "";
-          const boton = (id, rotulo, icono, atributos = "") =>
-            `<button type="button" class="boton-programa fantasma" id="${id}" title="${t(rotulo)}" aria-label="${t(rotulo)}" ${atributos}>${iconoLucide(icono)}</button>`;
-          return `<div class="ide-carpeta-trabajo" role="group" aria-label="${t("Pasta de trabalho")}">
-            ${e ? `<div class="ide-carpeta-identidad">
-              <span class="ide-punto-carpeta" role="img" aria-label="${t("Aberta — pronta para trabalhar")}" title="${t("Aberta — pronta para trabalhar")}"></span>
-              ${rutaCompleta ? `<button type="button" class="ide-nombre-carpeta" data-ruta="${escaparHtml(rutaCompleta)}"
-                title="${escaparHtml(rutaCompleta)}" aria-label="${titulo} · ${t("Copiar caminho da pasta")}">${titulo}</button>` :
-                `<strong class="ide-nombre-carpeta" title="${titulo}">${titulo}</strong>`}
-            </div>` : ""}
-            <div class="ide-carpeta-acciones">
-              ${boton("ideAbrirCarpetaTrabajo", "Abrir pasta de trabalho…", "folder-plus")}
-              ${puenteDisponibleIde() ? boton("ideAgregarCarpetaTrabajo", "Adicionar pasta à workspace…", "folder-input") : ""}
-              ${boton("ideCarpetasRecientes", "Recentes", "history", 'aria-haspopup="dialog"')}
-            </div>
-          </div>`;
+          return `<div class="ide-carpeta-trabajo">${htmlAccionesCarpetaProgramaIde()}</div>`;
         }
         return `<div class="ide-carpeta-trabajo" role="group" aria-label="${t("Pasta de trabalho")}">
           <div class="ide-carpeta-identidad">
@@ -7916,6 +7927,29 @@ SOFTWARE.
             <button type="button" class="btn ghost" id="ideCarpetasRecientes" aria-haspopup="dialog">${t("Recentes")}</button>
           </div>
         </div>`;
+      }
+
+      function htmlAccionesCarpetaProgramaIde() {
+        const boton = (id, rotulo, icono, atributos = "") =>
+          `<button type="button" class="boton-programa fantasma" id="${id}" title="${t(rotulo)}" aria-label="${t(rotulo)}" ${atributos}>${iconoLucide(icono)}</button>`;
+        return `<div class="ide-carpeta-acciones" role="group" aria-label="${t("Pasta de trabalho")}">
+          ${boton("ideAbrirCarpetaTrabajo", "Abrir pasta de trabalho…", "folder-plus")}
+          ${puenteDisponibleIde() ? boton("ideAgregarCarpetaTrabajo", "Adicionar pasta à workspace…", "folder-input") : ""}
+          ${boton("ideCarpetasRecientes", "Recentes", "history", 'aria-haspopup="dialog"')}
+        </div>`;
+      }
+
+      function htmlNombreCarpetaProgramaIde(e) {
+        const proyectos = e.pc && datosEspacioIde?.actual?.proyectos;
+        const multiple = proyectos?.length > 1;
+        const titulo = escaparHtml(multiple ? t("Workspace ({n} pastas)", { n: proyectos.length }) : e.titulo);
+        const ruta = escaparHtml((multiple ? proyectos.map(p => p.ruta).filter(Boolean).join("\n") : e.pc?.ruta) || "");
+        return `<span class="ide-carpeta-identidad">
+          <span class="ide-punto-carpeta" aria-hidden="true"></span>
+          ${ruta ? `<button type="button" class="ide-nombre-carpeta" data-ruta="${ruta}"
+            title="${ruta}" aria-label="${titulo} · ${t("Copiar caminho da pasta")}">${titulo}</button>`
+            : `<strong class="ide-nombre-carpeta" title="${titulo}">${titulo}</strong>`}
+        </span>`;
       }
 
       function conectarCarpetaTrabajoIde() {
@@ -8251,7 +8285,13 @@ SOFTWARE.
           botonFaseIde(t("Gravar tela…"), abrirGrabacionVideoIde),
           botonFaseIde(t("Editor de vídeo…"), () => abrirEditorVideoIde())
         ] : [];
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasVideo, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta")]);
+        const accionesArbol = [...barra.querySelectorAll("#ideAccionesArbolPrograma button")].map(boton => {
+          boton.classList.remove("ide-mini");
+          boton.classList.add("btn", "small", "ghost");
+          boton.textContent = boton.getAttribute("aria-label");
+          return boton;
+        });
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasVideo, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta"), ...accionesArbol]);
         if (herramientasProyectoPcIde(ide)) {
           const comandos = comandosOficinaIde();
           const lista = herramientas.querySelector(".ide-menu-lista");
@@ -8448,6 +8488,16 @@ SOFTWARE.
         for (const [ruta, d] of est.docs) { const a = est.archivos.find(x => x.ruta === ruta); if (a && !a.binario) a.contenido = d.getValue(); }
       }
 
+      function htmlAccionesArbolIde() {
+        const botones = [
+          ["ideRecolher", "Recolher todas as pastas", "square-minus"],
+          ["ideExpandir", "Expandir todas as pastas", "square-plus"],
+          ["ideBorrarTodo", "Apagar todos os arquivos", "trash"]
+        ];
+        return `<span class="ide-lateral-acciones">${botones.map(([id, rotulo, icono]) =>
+          `<button class="ide-mini${id === "ideBorrarTodo" ? " ide-mini-peligro" : ""}" id="${id}" title="${t(rotulo)}" aria-label="${t(rotulo)}">${iconoLucide(icono)}</button>`).join("")}</span>`;
+      }
+
       function dibujarIde(c, e) {
         if (profesorIde) cerrarProfesorIde();
         if (ide && ide.ej.id !== e.id) guardarSesionIde();
@@ -8457,6 +8507,7 @@ SOFTWARE.
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             ${c.id === "editor" && !editorPrograma ? htmlCarpetaTrabajoIde(e) : ""}
             <div class="ide-barra">
+              ${editorPrograma ? `<div id="ideAccionesArbolPrograma" hidden>${htmlAccionesArbolIde()}</div>` : ""}
               ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar pasta de trabalho")}">${ico("carpeta")}${e.pc ? "" : escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${ico("ejecutar")}${t("Executar")}</button>
               <details class="ide-menu" id="ideEjecutarPcMenu"${puenteDisponibleIde() ? "" : " hidden"}>
@@ -8500,8 +8551,7 @@ SOFTWARE.
             ${htmlGeneradorIde()}
             <div class="ide-cuerpo">
               ${c.id === "editor" ? htmlActividadEditorIde() : ""}
-              <details class="ide-lateral" id="ideLateral" open><summary><span id="ideTituloLateral">${t("Arquivos")}</span><span class="ide-lateral-acciones"><button class="ide-mini" id="ideRecolher" title="${t("Recolher todas as pastas")}" aria-label="${t("Recolher todas as pastas")}">${iconoLucide("square-minus")}</button><button class="ide-mini" id="ideExpandir" title="${t("Expandir todas as pastas")}" aria-label="${t("Expandir todas as pastas")}">${iconoLucide("square-plus")}</button><button class="ide-mini ide-mini-peligro" id="ideBorrarTodo" title="${t("Apagar todos os arquivos")}" aria-label="${t("Apagar todos os arquivos")}">${iconoLucide("trash")}</button></span></summary>
-                ${editorPrograma ? htmlCarpetaTrabajoIde(e) + '<div class="ide-herramientas-programa"></div>' : ""}
+              <details class="ide-lateral" id="ideLateral" open><summary><span id="ideTituloLateral">${t("Arquivos")}</span>${editorPrograma ? htmlNombreCarpetaProgramaIde(e) : htmlAccionesArbolIde()}</summary>
                 <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
                 <button class="btn small ghost" id="ideGit">${t("Git")}</button>
                 ${c.id === "editor" ? '<div id="ideGitLateral" class="ide-dialogo-git" tabindex="-1"></div>' : ""}
@@ -8672,7 +8722,8 @@ SOFTWARE.
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
         const plegarArbol = cerrar => evento => {
-          evento.preventDefault(); evento.stopPropagation();
+          evento.preventDefault();
+          if (evento.currentTarget.closest("summary")) evento.stopPropagation();
           const estados = ide.pc ? [...espaciosPcIde.values()].map(({ est }) => est) : [ide];
           for (const est of estados) {
             est.cerradas = new Set(cerrar ? carpetasIde(est) : []);
@@ -8686,7 +8737,7 @@ SOFTWARE.
         };
         $("#ideRecolher").onclick = plegarArbol(true);
         $("#ideExpandir").onclick = plegarArbol(false);
-        $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); borrarTodoIde(); };   // dentro del <summary>: no cierra la lista
+        $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); if (ev.currentTarget.closest("summary")) ev.stopPropagation(); borrarTodoIde(); };
         if ($("#ideEspacios")) {
           $("#ideEspacios").onclick = cerrarEspacioLocal;
           if (e.pc) $("#ideEspacios").append(document.createTextNode(e.titulo));
@@ -8965,16 +9016,30 @@ SOFTWARE.
       ];
 
       function htmlActividadEditorIde() {
-        return `<nav id="ideActividad" class="ide-actividad" aria-label="${t("Atividade do editor")}">${ACTIVIDADES_EDITOR_IDE.map(([vista, rotulo, icono]) =>
+        const navegacion = ACTIVIDADES_EDITOR_IDE.map(([vista, rotulo, icono]) =>
           `<button type="button" data-actividad-editor="${vista}" aria-controls="ideLateral" aria-pressed="false"
-            title="${escaparHtml(t(rotulo))}" aria-label="${escaparHtml(t(rotulo))}">${iconoLucide(icono)}</button>`).join("")}${document.body.classList.contains("es-programa") ?
-            '<div class="ide-herramientas-programa"></div>' : ""}</nav>`;
+            title="${escaparHtml(t(rotulo))}" aria-label="${escaparHtml(t(rotulo))}">${iconoLucide(icono)}</button>`).join("");
+        const programa = document.body.classList.contains("es-programa");
+        return `<nav id="ideActividad" class="ide-actividad" aria-label="${t("Atividade do editor")}">${programa
+          ? `<div class="ide-navegacion-actividad">${navegacion}</div>
+            ${htmlAccionesCarpetaProgramaIde()}
+            <div class="ide-grupo-herramientas">
+              <button type="button" id="ideMasHerramientas" popovertarget="ideHerramientasActividad"
+                title="${t("Mais ferramentas")}" aria-label="${t("Mais ferramentas")}" hidden><span aria-hidden="true">⋯</span></button>
+              <div id="ideHerramientasActividad" class="ide-herramientas-programa" role="group" aria-label="${t("Ferramentas")}"></div>
+            </div>`
+          : navegacion}</nav>`;
       }
 
       function pintarLateralEditorIde() {
         const lateral = $("#ideLateral"), vista = ide.vistaLateral ||= "archivos";
         lateral.dataset.vistaLateral = vista;
-        $("#ideTituloLateral").textContent = t(ACTIVIDADES_EDITOR_IDE.find(([clave]) => clave === vista)[1]);
+        const titulo = $("#ideTituloLateral"), carpeta = lateral.querySelector("summary .ide-carpeta-identidad");
+        titulo.textContent = t(ACTIVIDADES_EDITOR_IDE.find(([clave]) => clave === vista)[1]);
+        if (carpeta) {
+          titulo.hidden = vista === "archivos";
+          carpeta.hidden = !titulo.hidden;
+        }
         $("#ideActividad").querySelectorAll("[data-actividad-editor]").forEach(boton =>
           boton.setAttribute("aria-pressed", String(lateral.open && boton.dataset.actividadEditor === vista)));
         if (document.body.classList.contains("es-programa")) colocarHerramientasEditorPrograma();
@@ -9305,6 +9370,7 @@ SOFTWARE.
             const boton = evento.target.closest("[data-actividad-editor]");
             if (boton) mostrarLateralEditorIde(boton.dataset.actividadEditor, true);
           };
+          if (document.body.classList.contains("es-programa")) conectarHerramientasActividadIde();
           lateral.ontoggle = () => {
             est.lateralCerrado = !lateral.open;
             if (ide === est && lateral.isConnected) {
@@ -17767,7 +17833,11 @@ SOFTWARE.
         if (ide && anterior?.est === ide && anterior.e.pc && !espacioPcVivo(ide)) ide = null;
         if (!espacioLocal || espacioLocal !== anterior || !$("#editor").classList.contains("active")) cambiarVista("editor");
         else {
-          $(".ide-carpeta-trabajo").outerHTML = htmlCarpetaTrabajoIde(espacioLocal.e);
+          if (document.body.classList.contains("es-programa")) {
+            $("#ideLateral .ide-carpeta-identidad").outerHTML = htmlNombreCarpetaProgramaIde(espacioLocal.e);
+            $("#ideActividad .ide-carpeta-acciones").outerHTML = htmlAccionesCarpetaProgramaIde();
+            pintarLateralEditorIde();
+          } else $(".ide-carpeta-trabajo").outerHTML = htmlCarpetaTrabajoIde(espacioLocal.e);
           conectarCarpetaTrabajoIde();
           pintarArbolIde(); pintarPestanasIde(); pintarTerminalPuenteIde();
           if (ide.filtro) pintarBusquedaContenidoIde();
@@ -28324,11 +28394,45 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      let accionesEditorPrograma;
+      let accionesEditorPrograma, observadorActividadIde;
+
+      function conectarHerramientasActividadIde() {
+        const barra = $("#ideActividad"), mas = $("#ideMasHerramientas"), herramientas = $("#ideHerramientasActividad");
+        observadorActividadIde?.disconnect();
+        observadorActividadIde = new ResizeObserver(ajustarHerramientasActividadIde);
+        observadorActividadIde.observe(barra);
+        herramientas.addEventListener("beforetoggle", evento => {
+          if (evento.newState !== "open") return;
+          const rect = mas.getBoundingClientRect();
+          herramientas.style.left = rect.right + "px";
+          herramientas.style.top = Math.max(4, Math.min(rect.top, innerHeight - 8 - alturaHerramientasActividadIde(herramientas))) + "px";
+        });
+        herramientas.addEventListener("click", evento => {
+          if (herramientas.matches(":popover-open") && evento.target.closest("button")) herramientas.hidePopover();
+        }, true);
+      }
+
+      function alturaHerramientasActividadIde(herramientas) {
+        return herramientas.querySelectorAll("button:not([hidden])").length * 36 + 10;
+      }
+
+      function ajustarHerramientasActividadIde() {
+        const barra = $("#editor.active #ideActividad"), herramientas = barra?.querySelector("#ideHerramientasActividad");
+        if (!barra?.clientHeight || !herramientas) return;
+        const mas = barra.querySelector("#ideMasHerramientas");
+        const grupos = barra.querySelector(".ide-navegacion-actividad").offsetHeight + barra.querySelector(".ide-carpeta-acciones").offsetHeight;
+        const compacto = grupos + alturaHerramientasActividadIde(herramientas) > barra.clientHeight;
+        if (mas.hidden === !compacto) return;
+        const foco = document.activeElement;
+        if (!compacto && herramientas.matches(":popover-open")) herramientas.hidePopover();
+        herramientas.toggleAttribute("popover", compacto);
+        mas.hidden = !compacto;
+        if (compacto && herramientas.contains(foco)) mas.focus();
+        if (!compacto && foco === mas) herramientas.querySelector("button:not([hidden])")?.focus();
+      }
 
       function destinoHerramientasEditorPrograma() {
-        return $("#editor.active :is(#ideLateral[open],.ide-vacia) > .ide-herramientas-programa") ||
-          $("#editor.active #ideActividad > .ide-herramientas-programa");
+        return $("#editor.active #ideHerramientasActividad, #editor.active .ide-vacia > .ide-herramientas-programa");
       }
 
       function colocarHerramientasEditorPrograma() {
@@ -28360,6 +28464,7 @@ self.addEventListener("fetch", evento => {
         datos.hidden = !est || !tokenPuenteIde();
         video.hidden = !disco;
         notas.hidden = !herramientasProyectoPcIde(est);
+        ajustarHerramientasActividadIde();
         const ruta = est?.ladoActivo === "derecha" ? est.derecha : est?.activo;
         const { errores, avisos } = est ? totalesProblemasIde() : {};
         $("#estadoProyectoEscritorio").textContent = est?.ej.titulo || "";
@@ -31027,6 +31132,7 @@ self.addEventListener("fetch", evento => {
 
         async function pedirEjecucion(configuracion, origen) {
           const flujo = Boolean(configuracion.flujo), desdeInicio = configuracion.desdeInicio === true;
+          const destinosNuevos = !flujo && document.body.classList.contains("es-programa");
           let agente = configuracion.agente || "claude";
           const dialogo = dialogoOrquestacion(desdeInicio ? "O que você quer fazer?" : flujo ? "Executar fluxo" : "Executar", origen);
           if (desdeInicio) dialogo.classList.add("orq-dialogo-tarea");
@@ -31035,7 +31141,15 @@ self.addEventListener("fetch", evento => {
           const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar(desdeInicio ? "Mandar" : "Executar");
           const eleccion = nodo("p", "", "orq-eleccion-tarea");
           eleccion.setAttribute("role", "status");
-          let requiereProyecto = flujo || agente !== "ollama";
+          let requiereProyecto = destinosNuevos || flujo || agente !== "ollama";
+          const nombreProyecto = nodo("input", "");
+          const campoNombre = destinosNuevos ? campo("Nome do projeto", nombreProyecto) : null;
+          if (campoNombre) {
+            campoNombre.hidden = nombreProyecto.disabled = true;
+            nombreProyecto.maxLength = 60;
+            nombreProyecto.pattern = String.raw`[\p{L}\p{N} _\-]{1,60}`;
+            nombreProyecto.title = t("Use de 1 a 60 caracteres: letras, números, espaços, hífen ou sublinhado.");
+          }
           const selectorAgente = nodo("select", "");
           if (desdeInicio) {
             opciones(selectorAgente, [["", t("Deixar o Code escolher")],
@@ -31062,11 +31176,31 @@ self.addEventListener("fetch", evento => {
             if (!flujo) formulario.append(campo("Título", titulo));
             formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
           }
+          if (campoNombre) formulario.append(campoNombre);
           formulario.append(confirmacion, aviso, enviar);
           dialogo.append(formulario);
           dialogo.showModal();
           prompt.focus();
           function confirmarProyecto() {
+            if (campoNombre) {
+              const nuevo = proyecto.value === "nuevo";
+              campoNombre.hidden = nombreProyecto.disabled = !nuevo;
+              nombreProyecto.required = nuevo;
+              if (nuevo) {
+                confirmacion.textContent = t("A ponte vai criar o projeto em ~/Codestudio/projetos e executar a tarefa ali.");
+                return;
+              }
+              if (proyecto.value === "ninguno") {
+                confirmacion.textContent = agente === "ollama"
+                  ? t("O Ollama vai responder localmente sem criar uma pasta.")
+                  : t("O agente trabalha numa pasta de rascunho própria; seus projetos não são tocados");
+                return;
+              }
+              if (agente === "ollama" && proyecto.value) {
+                confirmacion.textContent = t("O Ollama vai executar o prompt localmente. Nada é publicado.");
+                return;
+              }
+            }
             const nombre = proyecto.selectedOptions[0]?.textContent || "";
             confirmacion.textContent = !requiereProyecto ? t("O Ollama vai executar o prompt localmente. Nada é publicado.")
               : !proyecto.value ? "" : flujo
@@ -31086,7 +31220,7 @@ self.addEventListener("fetch", evento => {
               });
               if (eleccion.textContent !== propuesta) eleccion.textContent = propuesta;
             }
-            requiereProyecto = proyecto.required = agente !== "ollama";
+            requiereProyecto = proyecto.required = destinosNuevos || agente !== "ollama";
             if (proyecto.options[0]?.value === "") proyecto.options[0].text = t(requiereProyecto ? "Escolha o projeto" : "Sem projeto");
             if (!enviando && proyectosCargados) enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
             confirmarProyecto();
@@ -31099,11 +31233,18 @@ self.addEventListener("fetch", evento => {
           formulario.onsubmit = async evento => {
             evento.preventDefault();
             if (enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
+            const nuevo = destinosNuevos && proyecto.value === "nuevo";
+            if (nuevo && !nombreProyecto.value.trim()) {
+              aviso.textContent = t("Digite o nome do projeto.");
+              nombreProyecto.focus();
+              return;
+            }
             enviar.disabled = enviando = true;
             aviso.textContent = t("Iniciando…");
+            if (destinosNuevos) nombreProyecto.disabled = titulo.disabled = true;
+            if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = true;
             if (desdeInicio) {
               agenteEnInicio = agente;
-              proyecto.disabled = selectorAgente.disabled = prompt.disabled = true;
               dibujar();
             }
             try {
@@ -31119,6 +31260,7 @@ self.addEventListener("fetch", evento => {
               } else {
                 const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
                   agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(),
+                  ...(nuevo ? { nombre_proyecto: nombreProyecto.value.trim() } : {}),
                   ...(configuracion.tarea_id ? { tarea_id: configuracion.tarea_id } : {})
                 } });
                 const nueva = { ...respuesta, titulo: titulo.value.trim(), inicio: Date.now() };
@@ -31130,15 +31272,31 @@ self.addEventListener("fetch", evento => {
               sinRutas = false;
               pintar();
               void consultarEjecuciones();
-            } catch (error) { aviso.textContent = errorOrquestacion(error, agente); }
-            finally {
+            } catch (error) {
+              aviso.textContent = destinosNuevos && error.estado === 400
+                ? t("Esta função ainda não está disponível na ponte.")
+                : nuevo && error.estado === 409 && error.message === "existe"
+                  ? t("Já existe uma pasta para esse projeto. Escolha outro nome.")
+                  : errorOrquestacion(error, agente);
+            } finally {
               enviar.disabled = enviando = false;
+              if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
+              if (campoNombre) {
+                titulo.disabled = false;
+                confirmarProyecto();
+              }
               if (desdeInicio) {
                 agenteEnInicio = undefined;
-                proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
                 dibujar();
               }
             }
+          };
+          const llenarProyectos = (proyectos, predeterminado) => {
+            opciones(proyecto, [["", t(requiereProyecto ? "Escolha o projeto" : "Sem projeto")],
+              ...proyectos.map(p => [p.id, p.nombre]),
+              ...(destinosNuevos ? [["nuevo", t("Novo projeto…")], ["ninguno", t("Sem projeto (tarefa avulsa)")]] : [])
+            ], predeterminado);
+            enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
           };
           aviso.textContent = t("Carregando projetos…");
           try {
@@ -31147,13 +31305,12 @@ self.addEventListener("fetch", evento => {
             if (!dialogo.open) return;
             const actual = vinculoPuenteIde(ide);
             const vinculado = proyectos.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
-            opciones(proyecto, [["", t(requiereProyecto ? "Escolha o projeto" : "Sem projeto")],
-              ...proyectos.map(p => [p.id, p.nombre])], vinculado?.id);
-            aviso.textContent = requiereProyecto && !proyectos.length ? t("Nenhuma pasta vinculada.") : "";
-            enviar.disabled = requiereProyecto && !proyectos.length;
+            llenarProyectos(proyectos, vinculado?.id);
+            aviso.textContent = requiereProyecto && !proyectos.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
           } catch (error) {
             aviso.textContent = errorOrquestacion(error, agente);
-            enviar.disabled = requiereProyecto;
+            if (destinosNuevos) llenarProyectos([]);
+            else enviar.disabled = requiereProyecto;
           }
           proyectosCargados = true;
           if (desdeInicio) actualizarAgente();
@@ -31306,6 +31463,10 @@ self.addEventListener("fetch", evento => {
           void consultarEjecuciones(true);
         }
 
+        function rutaEjecucion(entrada) {
+          return document.body.classList.contains("es-programa") ? entrada.ruta || entrada.proyecto?.ruta || "" : "";
+        }
+
         function pintarEjecucion() {
           const item = esDetalleFlujo
             ? ejecucionesFlujo.find(e => e.id === idDetalle) || (ejecucionFlujo?.id === idDetalle ? ejecucionFlujo : null)
@@ -31315,18 +31476,19 @@ self.addEventListener("fetch", evento => {
           const rama = hijos.find(e => e.rama)?.rama || item.rama;
           const rotulo = esDetalleFlujo ? item.nombre : item.titulo || nombreAgente(item.agente);
           const salida = (item.salida || []).map(m => m.texto).join("\n");
-          const diff = item.diff;
+          const diff = item.diff, ruta = rutaEjecucion(item);
           const cancelarAnterior = contenidoEjecucion.querySelector("[data-cancelar]");
           const foco = document.activeElement;
           const pasoConFoco = foco?.dataset.orqPaso;
           const focoCancelar = cancelarAnterior && cancelarAnterior === foco;
           const revision = JSON.stringify([rotulo, item.agente, metadatos({ ...item, rama }), item.resumen,
-            item.error, diff, hijos.map(e => [e.id, e.agente, metadatos(e)]), activa(item)]);
+            item.error, diff, ruta, hijos.map(e => [e.id, e.agente, metadatos(e)]), activa(item)]);
           if (contenidoEjecucion.dataset.revision !== revision && (!cancelarAnterior?.disabled || !activa(item))) {
             contenidoEjecucion.dataset.revision = revision;
             const titulo = nodo("strong", rotulo);
             contenidoEjecucion.replaceChildren(titulo, nodo("p", metadatos({ ...item, rama }), "meta-tarea"));
             if (item.agente) contenidoEjecucion.append(nodo("p", nombreAgente(item.agente)));
+            if (ruta) contenidoEjecucion.append(nodo("p", ruta, "meta-tarea orq-detalle"));
             if (item.resumen) contenidoEjecucion.append(nodo("p", item.resumen, "orq-detalle"));
             if (item.error) contenidoEjecucion.append(nodo("p", errorOrquestacion({ message: item.error }, item.agente)));
             if (diff) contenidoEjecucion.append(nodo("strong", t("Resumo do diff")),
@@ -31392,7 +31554,7 @@ self.addEventListener("fetch", evento => {
               flujosGuardados.find(f => f.id === e.flujo_id)?.pasos.some(p => p.agente === filtroAgente.value);
             return coincide && (!filtroEstado.value || e.estado === filtroEstado.value);
           }).sort((a, b) => b.inicio - a.inicio);
-          const revision = JSON.stringify([idiomaActual, filas.map(e => [e.id, metadatos(e), e.titulo, e.nombre, e.pasos?.map(id => ejecuciones.get(id)?.rama)])]);
+          const revision = JSON.stringify([idiomaActual, filas.map(e => [e.id, metadatos(e), e.titulo, e.nombre, rutaEjecucion(e), e.pasos?.map(id => ejecuciones.get(id)?.rama)])]);
           if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
           revisionHistorial = revision;
           listaHistorial.replaceChildren(...(filas.length ? filas.map(e => {
@@ -31404,6 +31566,8 @@ self.addEventListener("fetch", evento => {
               nodo("span", estadoEjecucion(e), "orq-sello"),
               nodo("p", [agentes, duracion(e), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
               botonPanel(t("Ver"), evento => abrirEjecucion(e.id, flujo, evento.currentTarget)));
+            const ruta = rutaEjecucion(e);
+            if (ruta) fila.lastElementChild.before(nodo("p", ruta, "meta-tarea orq-detalle"));
             return fila;
           }) : [nodo("li", t("Nenhuma execução neste filtro."))]));
         }
@@ -31997,6 +32161,8 @@ self.addEventListener("fetch", evento => {
         abrir.setAttribute("aria-haspopup", "dialog");
         abrir.setAttribute("aria-controls", panel.id);
         const contador = nodo("span", "0");
+        contador.id = "contadorAnotaciones";
+        abrir.setAttribute("aria-describedby", contador.id);
         abrir.append(contador);
         controles.append(activar, abrir);
         cabecera.append(controles);
@@ -32053,7 +32219,10 @@ self.addEventListener("fetch", evento => {
             salir(false);
           }
           const destino = destinoHerramientasEditorPrograma() || $("#orquestacion.active .orq-barra-acciones") || cabecera;
-          if (controles.parentElement !== destino) destino.append(controles);
+          if (controles.parentElement !== destino) {
+            destino.append(controles);
+            ajustarHerramientasActividadIde();
+          }
           const nuevosObservados = new Set(modo || editor || marcas.size ? [$("#app > main")] : []);
           const seleccionando = modo && !editor;
           escudo.hidden = !modo;
@@ -32409,7 +32578,9 @@ self.addEventListener("fetch", evento => {
         panel.onclose = () => {
           cerrarFicha(false); mostrarListaPanel();
           peticionesImagen?.abort();
-          abrir.focus({ preventScroll: true });
+          const origen = abrir.closest("#ideHerramientasActividad[popover]")?.matches(":not(:popover-open)")
+            ? $("#ideMasHerramientas") : abrir;
+          origen.focus({ preventScroll: true });
         };
         addEventListener("scroll", programarGeometria, true);
         addEventListener("resize", programarGeometria);

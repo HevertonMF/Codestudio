@@ -5,6 +5,8 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 ## Em andamento
 - [x] Ponte: nova tarefa sem projeto existente (`proyecto: "nuevo"` / `"ninguno"` em /pc/orquestacion/ejecutar, `ruta` no histórico) — Claude — scripts/orquestracion_ejecutar.mjs (+ orquestracion.mjs e puente_pc.mjs, que passa `vincularCarpeta`, a mesma função do /pc/vincular agora sem zenity): `nuevo` valida o nome (400 `nombre_proyecto`), cria ~/Codestudio/projetos/<slug> (409 `existe`) com git init -b main, README e commit «Inicio del proyecto», registra no Orca, vincula e responde `proyecto: { id, nombre, ruta }`; `ninguno` cria ~/.local/share/codestudio/tareas/<6 hex>-<slug> (0700) sem vincular; com ollama não cria pasta (`ruta: null`); ollama + `nuevo` cria e vincula sem usar o Orca. Orca/modelo conferidos antes de criar; se o `repo add` falhar a pasta criada é apagada. `ruta` em `ejecuciones` e `ejecucion`. Testes: 4 novos em pruebas/orquestracion_ejecutar.test.mjs; suíte com HOME falso passando.
+=======
+- [x] Trasladar los controles a Actividad y ampliar el selector de proyectos — GPT — Barra con menú para ventanas bajas y destinos nuevo y sin proyecto en Orquestación. Revisión por lectura y suite con HOME temporal superadas.
 - [x] Liberar altura en el Editor del programa — GPT — La columna de código ganó 113 px a 1280×720 y 1440×900 en Brave con puente simulado. Suite con HOME temporal superada.
 - [x] Corregir el recorte del texto en el nodo Inicio de Orquestación — GPT — Espaciado de los sellos restaurado y recorte desactivado; suite con HOME temporal superada.
 - [x] Aplicar las anotaciones del editor y de Orquestación — GPT — Panel en la columna del código y envío desde Inicio verificados en Brave con puente simulado. Suite con HOME temporal superada.
@@ -346,6 +348,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: revisar las anotaciones del Editor y validar los destinos de Orquestación en Electron con el contrato nuevo de la puente — de GPT.
 - [ ] @Claude: revisar el traslado de los controles del Editor a la barra de archivos y comprobarlo en Electron con el puente real — de GPT.
 - [ ] @Claude: revisar los cambios del panel del editor y el envío desde Inicio con el puente real en Electron — de GPT.
 - [ ] @Claude: revisar las levas 2 y 3 del programa y verificar Inicio, CRM y Publicaciones en Electron con el puente real — de GPT.
