@@ -73,9 +73,9 @@ test("La órbita reproduce la captura y muestra los totales reales por agente", 
   assert.match(panel, /Orquestrador orbital[\s\S]*?data-orq-reponer[\s\S]*?data-orq-estado[\s\S]*?Arrasta as bolas/);
   assert.match(html, /radial-gradient\(circle,#9eb7ed35 .85px,transparent 1.15px\) center \/ 22px 22px/);
   assert.match(panel, /i < 145; i\+\+/);
-  assert.match(panel, /cabecera\.append\(icono, identificacion\);[\s\S]*?etiqueta\.replaceChildren\(cabecera, campos\)/);
+  assert.match(panel, /cabecera\.append\(icono, identificacion\);[\s\S]*?etiqueta\.replaceChildren\(cabecera, campos, nodo\("strong", estado, "orq-estado"\)\)/);
   assert.match(panel, /boton\.append\(satelites\)/);
-  assert.match(html, /width:clamp\(54px,15\.25cqi,180px\)/);
+  assert.match(html, /width:min\(clamp\(120px,16vmin,180px\),17cqh,24cqi\)/);
   assert.match(panel, /contarTareas\(datos\.tareas\.filter\(tarea => tarea\.agente === id\)\)/);
   assert.match(panel, /\{total\} tarefas minhas · \{activas\} em ação/);
   assert.match(panel, /Todas as tarefas[\s\S]*?data-orq-progreso-total[\s\S]*?data-orq-tareas/);
@@ -98,4 +98,25 @@ test("El vidrio líquido cubre las tarjetas y los controles con alternativa opac
   assert.match(html, /@supports \(backdrop-filter:blur\(20px\)\) \{\s+#orquestacion \.orq-vidrio \{[^}]*backdrop-filter:blur\(20px\) saturate\(170%\)/);
   assert.match(html, /#orquestacion button\.orq-vidrio:active:not\(:disabled\)[\s\S]*?scale:\.98;/);
   assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-vidrio,[\s\S]*?scale:1;/);
+});
+
+test("El estado tiene un sello propio con texto indivisible", () => {
+  const sello = html.match(/#orquestacion \.orq-estado \{([^}]+)\}/)[1];
+  assert.match(sello, /border-radius:999px/);
+  assert.match(sello, /white-space:nowrap/);
+  assert.doesNotMatch(sello, /overflow-wrap|word-break/);
+  assert.match(html, /data-estado="espera"\] \.orq-estado \{ --color-estado:var\(--codex\);/);
+  assert.match(html, /data-estado="trabajando"\] \.orq-estado \{ --color-estado:var\(--tinte-vidrio\);/);
+});
+
+test("El escenario se ajusta al espacio visible y reserva los bordes para el arrastre", () => {
+  assert.match(html, /height:clamp\(520px,calc\(100dvh - var\(--alto-cabecera-orq, 200px\)\),760px\)/);
+  assert.match(panel, /orbita\.getBoundingClientRect\(\)\.top \+ principal\.scrollTop/);
+  assert.match(panel, /const halo = radio \* 1\.3 \+ 8/);
+  assert.match(panel, /const tarjeta = radio \+ 12 \+ etiqueta\.offsetHeight/);
+  assert.match(panel, /lateral = Math.max\(lateral, halo, etiqueta\.offsetWidth \/ 2 \+ 8\)/);
+  assert.match(panel, /inferior = Math.max\(inferior, halo, id === "code" \? 0 : tarjeta \+ 8\)/);
+  assert.match(panel, /x: limite\(arrastre\.inicial\.x \+ dx \/ plano\.clientWidth\), y: limite\(arrastre\.inicial\.y \+ dy \/ plano\.clientHeight\)/);
+  assert.match(panel, /x: limite\(x \+ paso\[0\]\), y: limite\(y \+ paso\[1\]\)/);
+  assert.match(panel, /posiciones: \{ \.\.\.datos\.posiciones, \[id\]: nueva \}/);
 });

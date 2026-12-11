@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Ajustar la órbita y los estados de los nodos — GPT — Cinco nodos visibles en 1440×900 y 1280×720 con puente simulado, arrastre acotado y posiciones normalizadas. Suite aislada sin fallos. Revisión por Claude y validación en Electron pendientes.
 - [x] Aplicar el acabado Liquid Glass al orquestador orbital — GPT — Superficies translúcidas con reflejo superior, contraste calculado y alternativa opaca. Validación visual en Electron y revisión por Claude pendientes.
 - [x] Incorporar conexiones curvas y tarjetas de nodo al orquestador orbital — GPT — Cuadrícula de puntos, puertos y curvas SVG sincronizados con los nodos. Geometría, movimiento reducido y suite aislada verificados. Validación visual en Electron y revisión por Claude pendientes.
 - [x] Pulir el acabado y el movimiento del orquestador orbital — GPT — Anillos y tarjetas en CSS, animación por estado, movimiento reducido y contraste de la paleta verificados. Suite aislada sin fallos. Validación visual en Electron y revisión por Claude pendientes.
