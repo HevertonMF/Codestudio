@@ -2758,5 +2758,14 @@
  "Nenhum projeto local para publicar.": "No hay proyectos locales para publicar.",
  "Projetos locais indisponíveis.": "Proyectos locales no disponibles.",
  "Projetos recentes": "Proyectos recientes",
- "Abrir Orquestração": "Abrir Orquestación"
+ "Abrir Orquestração": "Abrir Orquestación",
+ "Mais ferramentas": "Más herramientas",
+ "Nome do projeto": "Nombre del proyecto",
+ "Use de 1 a 60 caracteres: letras, números, espaços, hífen ou sublinhado.": "Usa de 1 a 60 caracteres: letras, números, espacios, guion o guion bajo.",
+ "A ponte vai criar o projeto em ~/Codestudio/projetos e executar a tarefa ali.": "El puente creará el proyecto en ~/Codestudio/projetos y ejecutará la tarea allí.",
+ "O Ollama vai responder localmente sem criar uma pasta.": "Ollama responderá localmente sin crear una carpeta.",
+ "O agente trabalha numa pasta de rascunho própria; seus projetos não são tocados": "El agente trabaja en su propia carpeta de borrador; tus proyectos no se modifican",
+ "Digite o nome do projeto.": "Escribe el nombre del proyecto.",
+ "Já existe uma pasta para esse projeto. Escolha outro nome.": "Ya existe una carpeta para ese proyecto. Elige otro nombre.",
+ "Sem projeto (tarefa avulsa)": "Sin proyecto (tarea independiente)"
 }
