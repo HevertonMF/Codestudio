@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 function funcion(nombre, entorno) {
-  const codigo = html.match(new RegExp(`^      (async function ${nombre}\\([\\s\\S]*?^      })`, "m"));
+  const codigo = html.match(new RegExp(`^      ((?:async )?function ${nombre}\\([\\s\\S]*?^      })`, "m"));
   assert.ok(codigo, `Falta la función ${nombre}`);
   return runInNewContext(`(${codigo[1]})`, entorno);
 }
@@ -169,10 +169,13 @@ test("La grabación de consola espera las solicitudes de entrada y el fin del pr
   assert.deepEqual(enviadas, ["Ana", ""]);
 });
 
-test("La captura nativa finaliza tras el recorrido con dos segundos de margen y un máximo de tres minutos", () => {
+test("La captura nativa abre con dos segundos de tarjeta y termina con tres segundos de plano general", () => {
   const cuerpo = html.match(/^      async function grabarResultadoPcAdmin\([\s\S]*?^      }/m)?.[0];
   assert.match(cuerpo, /setTimeout\(detener, 180000\)/);
-  assert.match(cuerpo, /await Promise\.race\(\[recorrido, cancelado\]\)[\s\S]*?await esperar\(2000\)/);
+  assert.match(cuerpo, /rec\.start\(1000\)[\s\S]*?await esperar\(2000\);\s*if \(vivo\(\)\) \{\s*tarjetaDemo\(null\)/);
+  assert.match(cuerpo, /await Promise\.race\(\[recorrido, cancelado\]\)[\s\S]*?focoDemo\(cuadro\.x, cuadro\.y, true\);\s*await esperar\(3000\)/);
+  assert.match(cuerpo, /capaDemo\(\)\.classList\.add\("demo-corte-directo"\)/);
+  assert.match(html, /\.demo-corte-directo \.demo-tarjeta \{ transition: none; \}/);
   assert.match(cuerpo, /ponerModoIde\("ejecutar"\)/);
   assert.match(cuerpo, /alternarMaximoPanelIde\(\)/);
   assert.match(cuerpo, /detenerSalidaPcIde\(editor, editor\.procesoSalidaPc\)/);
@@ -349,4 +352,61 @@ test("Recientes abre la carpeta vinculada aunque siga cargando la reapertura can
   assert.equal(cargas, 2);
   assert.equal(aplicado, proyecto.id);
   assert.equal(editor.inert, false);
+});
+
+test("Cada carga del iframe recupera el plano general y bloquea focos por 1500 ms", () => {
+  const zona = html.match(/^      function zonaDemoPcAdmin\([\s\S]*?^      }/m)?.[0];
+  const grabar = html.match(/^      async function grabarResultadoPcAdmin\([\s\S]*?^      }/m)?.[0];
+  const guion = html.match(/^      async function ejecutarGuionAdmin\([\s\S]*?^      }/m)?.[0];
+  assert.match(zona, /marco\.addEventListener\("load", alCargar\)/);
+  assert.match(zona, /marco\.removeEventListener\("load", alCargar\)/);
+  assert.match(grabar, /zonaDemoPcAdmin\(urlDemoPcAdmin\(demo\.url, guion\.ruta\), encuadrar\)/);
+  assert.match(guion, /vista\.encuadrar\?\.\(\);\s*await vista\.navegar[^;]+;\s*await esperar\(1500\)/);
+  let ahora = 2000;
+  const entorno = { DEMO: { activo: true, t0: 1000, focos: [] }, performance: { now: () => ahora } };
+  entorno.focoDemo = funcion("focoDemo", entorno);
+  funcion("encuadrarDemoPcAdmin", entorno)({ left: 0, top: 0, width: 800, height: 600 });
+  ahora = 3499;
+  entorno.focoDemo(22, 33, false, true);
+  ahora = 3500;
+  entorno.focoDemo(44, 55, false, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(entorno.DEMO.focos)), [
+    { t: 1000, x: 400, y: 300, todo: true },
+    { t: 2500, x: 44, y: 55, todo: false, clic: true }
+  ]);
+});
+
+test("El final deja tres segundos de plano general incluso al detener la captura", () => {
+  const cerrar = funcion("cerrarFocosDemoPcAdmin", {});
+  const cuadro = { x: 400, y: 300, todo: true };
+  const focos = [
+    { t: 0, ...cuadro },
+    { t: 70000, x: 750, y: 500, todo: false, clic: true },
+    { t: 76000, x: 700, y: 550, todo: false, clic: true }
+  ];
+  assert.deepEqual(Array.from(cerrar(focos, cuadro, 77000), punto => ({ ...punto })), [
+    ...focos.slice(0, 2), { t: 74000, ...cuadro }
+  ]);
+  assert.deepEqual(Array.from(cerrar(focos, cuadro, 2000), punto => ({ ...punto })), [{ t: 0, ...cuadro }]);
+});
+
+test("Las leyendas consecutivas iguales comparten un solo evento y los pasos vacíos ocultan el globo", () => {
+  const cambios = [];
+  const elemento = { textContent: "", classList: { toggle: (_, visible) => cambios.push(visible) } };
+  let ahora = 100;
+  const DEMO = { activo: true, t0: 50, leyendas: [] };
+  const leyenda = funcion("leyendaDemo", { $: () => elemento, DEMO, performance: { now: () => ahora } });
+  leyenda("Guardar");
+  ahora += 100;
+  leyenda(" Guardar ");
+  ahora += 100;
+  leyenda(undefined);
+  assert.equal(elemento.textContent, "");
+  leyenda("");
+  ahora += 100;
+  leyenda("Guardar");
+  assert.deepEqual(cambios, [true, false, true]);
+  assert.deepEqual(Array.from(DEMO.leyendas, evento => ({ ...evento })), [
+    { t: 50, texto: "Guardar" }, { t: 250, texto: "" }, { t: 350, texto: "Guardar" }
+  ]);
 });
