@@ -4,7 +4,8 @@
 // Host y del token de scripts/puente_pc.mjs. Fechas en ms.
 //
 //   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo? }
-//        → 200 { id, agente, estado: "iniciando" } | 400 sin_git | 503 sin_orca | 503 sin_ollama/sin_modelo_local | 429 ocupado
+//        → 200 { id, agente, estado: "iniciando" } | 400 sin_git | 503 sin_orca | 503 orca_repo | 503 sin_ollama/sin_modelo_local
+//          | 429 ocupado
 //   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   POST /pc/orquestacion/cancelar { id } → { id, estado: "cancelado", detenido }
@@ -16,6 +17,13 @@
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
 // siempre por git_seguro.mjs. El worktree lo crea el Orca en el repositorio del PROYECTO elegido (--repo path:<raíz git>).
+//
+// El Orca: la puente NUNCA lo abre (un «orca open» lanzado desde aquí abrió un segundo Orca con otro perfil); si no está
+// listo → 503 { error: "sin_orca", detalle: "Abra o Orca e tente de novo" }. El Orca solo crea worktrees en repositorios
+// que tiene REGISTRADOS: antes de crear se mira «orca repo list» y, si la raíz (realpath) no está, «orca repo add --path»
+// (si falla → 503 { error: "orca_repo", detalle }). Si «worktree create» responde ok:false con el código
+// «agent_session_operation_unknown» y retrySafe, se mira «orca agent list» por si el agente sí se creó; si no, se intenta
+// una vez más (con «agent launch» en la rama si el worktree ya quedó creado).
 // El chat corre en una carpeta temporal vacía, sin herramientas de escritura (codex -s read-only, gemini --approval-mode plan).
 //
 // El estado se guarda en ~/.config/codestudio/orquestacion.json (el mismo archivo del panel; escritura atómica 0600):
@@ -43,7 +51,6 @@ const TIEMPO_OLLAMA_EJEC = 15 * 60_000, TIEMPO_MAX_EJECUCION = 12 * 3600_000;
 const SIN_AGENTE_MS = 10 * 60_000, DONE_MINIMO_MS = 20_000;
 // solo las pruebas cambian estos tiempos (la máquina sigue siendo 127.0.0.1)
 const intervalo = () => Number(process.env.CODESTUDIO_ORQ_INTERVALO) || 5000;
-const esperaOrca = () => Number(process.env.CODESTUDIO_ORQ_ESPERA_ORCA) || 60_000;
 const tiempoChat = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_CHAT) || 120_000;
 const puertoOllama = () => Number(process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO) || 11434;
 
@@ -169,22 +176,26 @@ async function orcaListo() {
   const rt = r.json?.result?.runtime;
   return r.codigo === 0 && rt && rt.reachable === true && (rt.state === undefined || rt.state === "ready");
 }
-// si el Orca no está listo: «orca open» y se espera hasta ~60 s (una sola espera a la vez)
-let abriendo = null;
-export function asegurarOrca() {
-  if (abriendo) return abriendo;
-  abriendo = (async () => {
-    if (await orcaListo()) return true;
-    try { fs.accessSync(rutaOrca(), fs.constants.X_OK); } catch { return false; }
-    const limite = Date.now() + esperaOrca();
-    orca(["open", "--json"], esperaOrca());
-    while (Date.now() < limite) {
-      await new Promise(ok => setTimeout(ok, Math.min(1500, Math.max(50, limite - Date.now()))));
-      if (await orcaListo()) return true;
-    }
-    return false;
-  })().finally(() => { abriendo = null; });
-  return abriendo;
+// el Orca tiene que estar abierto por el usuario: aquí solo se mira, nunca se abre (ver el comentario del principio)
+export const asegurarOrca = () => orcaListo();
+
+// el repositorio tiene que estar registrado en el Orca; si no lo está, se registra
+const rutaReal = r => { try { return fs.realpathSync(r); } catch { return path.resolve(r); } };
+function rutasEn(o, nivel = 0, r = []) {
+  if (typeof o === "string") { if (path.isAbsolute(o)) r.push(o); return r; }
+  if (!o || typeof o !== "object" || nivel > 6) return r;
+  for (const v of Object.values(o)) rutasEn(v, nivel + 1, r);
+  return r;
+}
+async function asegurarRepoOrca(repo) {
+  const real = rutaReal(repo);
+  const lista = await orca(["repo", "list", "--json"], 15_000);
+  if (lista.codigo === 0 && lista.json && rutasEn(lista.json.result ?? lista.json).some(r => rutaReal(r) === real)) return;
+  const r = await orca(["repo", "add", "--path", real, "--json"], 30_000);
+  if (r.codigo === 0 && r.json?.ok !== false) return;
+  // ya estaba (la forma de «repo list» no se entendió): sigue
+  if (/already (registered|exists|added)/i.test(mensajeOrca(r))) return;
+  throw falla("orca_repo", 503, mensajeOrca(r));
 }
 // busca una clave en un objeto (la forma de la respuesta del Orca cambia entre versiones)
 function buscarClave(o, nombres, nivel = 0) {
@@ -289,17 +300,46 @@ async function lanzarOrca(id, texto_) {
     ? ["agent", "launch", "--agent", ej.agente, "--worktree", ej.worktree ? `path:${ej.worktree}` : `branch:${ej.rama}`, "--prompt", prompt, "--json"]
     : ["worktree", "create", "--repo", `path:${ej.repo}`, "--name", ej.rama, "--branch", ej.rama, "--base-branch", ej.base,
       "--agent", ej.agente, "--prompt", prompt, "--setup", "skip", "--no-parent", "--json"];
-  const r = await orca(args, 180_000);
+  let r = await orca(args, 180_000);
+  let d = null;
+  if (!ej.en_worktree && operacionDesconocida(r)) {
+    // el Orca no sabe si la operación terminó: se mira si el agente apareció; si no, una vez más
+    if (!ACTIVOS.has(buscarEj(leerGuardado(), id)?.estado)) return;
+    d = await agenteDeRama(ej.rama);
+    if (!d) {
+      const existeRama = (await ejecutarGit(ej.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${ej.rama}`], { timeout: 15_000 })).codigo === 0;
+      r = await orca(existeRama ? ["agent", "launch", "--agent", ej.agente, "--worktree", `branch:${ej.rama}`, "--prompt", prompt, "--json"] : args, 180_000);
+    }
+  }
   const actual = { ...buscarEj(leerGuardado(), id) };
   if (!ACTIVOS.has(actual.estado)) return;   // cancelada mientras se lanzaba
-  if (r.codigo !== 0 || r.json?.ok === false) return terminar(id, "error", { error: "orca: " + mensajeOrca(r) });
-  const d = datosLanzamiento(r.json);
+  if (!d && (r.codigo !== 0 || r.json?.ok === false)) return terminar(id, "error", { error: "orca: " + mensajeOrca(r) });
+  d ||= datosLanzamiento(r.json);
   const cambios = { estado: "trabajando" };
   if (d.worktree && !actual.worktree) cambios.worktree = d.worktree;
   if (d.sesion) cambios.sesion = d.sesion;
   if (d.handle) cambios.handle = String(d.handle).slice(0, 200);
   if (d.tipo) cambios.tipo = String(d.tipo).slice(0, 40);
   actualizarEj(id, cambios);
+}
+
+const operacionDesconocida = r => {
+  const err = r.json?.ok === false && r.json.error && typeof r.json.error === "object" ? r.json.error : null;
+  return !!err && err.code === "agent_session_operation_unknown" && (err.retrySafe === true || r.json.retrySafe === true);
+};
+// el agente de la rama de la ejecución en «orca agent list» (todos), con los datos que daría el lanzamiento
+async function agenteDeRama(rama) {
+  const r = await orca(["agent", "list", "--json"], 15_000);
+  if (r.codigo !== 0 || !r.json) return null;
+  const lista = (r.json.result?.agents ?? r.json.agents ?? []).filter(a => a && typeof a === "object" && a.orcaSessionId);
+  const deLaRama = a => {
+    const wt = typeof a.worktreeId === "string" && a.worktreeId.includes("::") ? a.worktreeId.split("::").slice(1).join("::") : "";
+    return (wt && path.basename(wt) === rama) || a.branch === rama || a.branch === `refs/heads/${rama}`;
+  };
+  const a = lista.find(deLaRama);
+  if (!a) return null;
+  const wt = typeof a.worktreeId === "string" && a.worktreeId.includes("::") ? a.worktreeId.split("::").slice(1).join("::") : null;
+  return { worktree: wt && path.isAbsolute(wt) ? wt : null, sesion: sinPrefijoSesion(a.orcaSessionId), handle: null, tipo: null };
 }
 
 // ---- Ollama (local) ----
@@ -620,8 +660,9 @@ async function comprobarProyecto(proyectoId, proyectos) {
   if (!p || typeof p.ruta !== "string" || !fs.existsSync(p.ruta)) throw falla("proyecto", 404);
   return prepararRepo(p.ruta);
 }
-async function comprobarOrca() {
-  if (!(await asegurarOrca())) throw falla("sin_orca", 503);
+async function comprobarOrca(repo) {
+  if (!(await asegurarOrca())) throw falla("sin_orca", 503, "Abra o Orca e tente de novo");
+  await asegurarRepoOrca(repo);
 }
 
 async function ejecutar(c, proyectos) {
@@ -638,7 +679,7 @@ async function ejecutar(c, proyectos) {
     o.modelo = await elegirModelo();
   } else {
     Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
-    await comprobarOrca();
+    await comprobarOrca(o.repo);
   }
   const ej = iniciarEjecucion(o);
   return { id: ej.id, agente: ej.agente, estado: "iniciando" };
@@ -654,7 +695,7 @@ async function ejecutarFlujo(c, proyectos) {
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
   if (flujo.pasos.some(p => p.agente !== "ollama")) {
     Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
-    await comprobarOrca();
+    await comprobarOrca(fe.repo);
   } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) fe.proyecto = c.proyecto;
   cambiar(e => {
     e.flujos_ejec.push(fe);
