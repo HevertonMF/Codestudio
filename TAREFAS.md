@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Mejorar el panel de salida nativo — GPT — Entrada en vivo y preparada, altura, maximización y zoom verificados con la suite aislada y Brave con integración nativa simulada. Revisión por Claude pendiente.
 - [x] Publicaciones sin sesión en Linux — GPT — acceso directo, Groq para el dueño y Claude/Ollama por el puente; suite aislada superada.
 - [x] Acabamento do rodapé do Editor — GPT — Rodapé único, Publicar centralizado e retorno ao código verificados no Brave com ponte simulada. Suíte isolada passou. Revisão pelo Claude pendente.
 - [x] Layout do editor, levas 5 e 6 (L12–L17) — GPT — modos e painel persistentes, abas por linguagem, checklist e histórico em Publicar, tema único e densidade. Suíte isolada e fluxos no Brave com ponte simulada passaram. Revisão pelo Claude e verificação no Electron pendentes.

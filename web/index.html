@@ -2906,6 +2906,24 @@
     .ide .ide-panel:not([hidden]):not(:fullscreen) {
       height:var(--alto-panel-editor); flex:none; box-sizing:border-box; min-height:0; overflow:auto;
     }
+    .ide.panel-nativo .ide-panel:not([hidden]) { display:flex; flex-direction:column; }
+    .ide.panel-nativo .ide-panel-barra { flex:none; flex-wrap:wrap; }
+    .ide.panel-nativo :is(#ideSalida,#ideEntrada) { font:var(--ide-letra,19px)/var(--ide-interlineado,1.5) var(--ide-fuente,var(--mono)); }
+    .ide.panel-nativo #ideSalida { flex:1 1 auto; min-height:0; max-height:none; }
+    .ide.panel-nativo #ideEntrada { flex:none; }
+    .ide.panel-nativo #ideEntrada[hidden],
+    .ide.panel-nativo:is(.ver-puente,.ver-fase-panel,.ver-previa-panel,.ver-problemas,.ver-salida-panel) #ideEntradasListas { display:none; }
+    .ide.panel-nativo .ide-terminal-entrada {
+      width:min(48ch,100%); font:inherit; font-size:var(--ide-letra,19px) !important;
+      font-family:var(--ide-fuente,var(--mono));
+    }
+    .ide.panel-nativo .ide-terminal-entrada:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    .ide.panel-nativo :is(.ide-problemas,#ideTerminalPc) { flex:1 1 auto; min-height:0; max-height:none; }
+    .ide.panel-nativo #ideConsolasPc { flex:1 1 auto; min-height:80px; height:auto; }
+    .ide.panel-nativo.panel-maximizado :is(.ide-cuerpo,.ide-divisor,#ideActividad) { display:none; }
+    .ide.panel-nativo.panel-maximizado .ide-panel:not([hidden]) { flex:1 1 auto; height:0; }
+    .ide.panel-nativo.panel-maximizado #ideMarcoPrevia:not([hidden]) { flex:1 1 auto; }
+    .ide.panel-nativo.panel-maximizado #ideMarcoPrevia:not(.dispositivo) .ide-previa { height:100%; min-height:0; }
     .ide .ide-panel-pestana { font:600 13px/1.45 var(--fuente); }
     .ide .ide-panel-barra { position:sticky; top:-10px; z-index:2; padding-block:4px; background:var(--panel); }
     .ide.ver-previa-panel :is(#ideSalida,#ideEntrada,.ide-panel-barra > .muted),
@@ -7703,7 +7721,11 @@ SOFTWARE.
             </div>
             <div class="ide-divisor" id="ideDivisor" role="separator" aria-orientation="horizontal" tabindex="0" aria-controls="idePanel" title="${t("Altura do painel inferior")} (↑/↓)" aria-label="${t("Altura do painel inferior")}"></div>
             <div class="ide-panel" id="idePanel">
-              ${TERMINAL_EN_VIVO
+              ${window.codestudioNativo
+                ? `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}
+                  <button type="button" class="btn small ghost" id="ideEntradasListas" aria-controls="ideEntrada" aria-expanded="false">${t("Entradas prontas…")}</button></div>
+                  <textarea class="ide-entrada" id="ideEntrada" hidden spellcheck="false" aria-label="${t("Entrada para input() (uma linha por resposta):")}" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml(ide.entradasListas ?? ((e.ejecutar?.tipo === "python" && e.ejecutar.entrada) || ""))}</textarea>`
+                : TERMINAL_EN_VIVO
                 ? `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}<span class="muted" style="font-size:12px">${t("O input() espera você digitar aqui · ↑ respostas anteriores · Ctrl+C ou Shift+F5 para parar")}</span></div>`
                 : `<div class="between ide-panel-barra">${htmlPestanasPanelIde(t("Terminal"))}<span class="muted" style="font-size:12px">${t("Entrada para input() (uma linha por resposta):")}</span></div>
               <textarea class="ide-entrada" id="ideEntrada" spellcheck="false" placeholder="${t("Ex.: 1&#10;Ana&#10;5")}">${escaparHtml((e.ejecutar && e.ejecutar.tipo === "python" && e.ejecutar.entrada) || "")}</textarea>`}
@@ -8727,7 +8749,7 @@ SOFTWARE.
       async function ejecutarIde(rutaPedida, depuracion = null, comprobar = false) {   // sin ruta: el archivo de la izquierda (también si llega el evento del botón)
         if (proyectoEnPruebasIde || sesionDepuracionIde?.dap || (sesionDepuracionIde?.llamada && !servidorIde)) return;
         if (ide && ide.panel !== "terminal") mostrarPanelIde("terminal");
-        if (ide) alternarPanelInferiorIde(true);
+        if (ide) abrirPanelEjecucionIde();
         const est = ide, perfilActivo = perfilActivoIde(est);
         const rutaEjecutar = (!comprobar && perfilActivo?.ruta) || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         const perfil = !comprobar || perfilActivo?.ruta === rutaEjecutar ? perfilActivo : null;
@@ -8744,6 +8766,14 @@ SOFTWARE.
         if (!a || a.binario) {
           if (perfil) estadoIde(t("O arquivo de entrada do perfil não está disponível."));
           return;
+        }
+        if (window.codestudioNativo && est.pc && !comprobar && !depuracion) {
+          const extension = ext(rutaEjecutar);
+          // El JavaScript de páginas sigue en su vista aislada. El que lee stdin necesita Node.
+          if (["java", "mjs", "cjs"].includes(extension)
+            || (extension === "js" && /\bnode:readline(?:\/promises)?\b|['"]readline(?:\/promises)?['"]|\bprocess\.stdin\b/.test(a.contenido))) {
+            return ejecutarArchivoPcIde(rutaEjecutar);
+          }
         }
         est.ejecutando = true; $("#ideEjecutar").disabled = true; $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
@@ -9790,7 +9820,7 @@ SOFTWARE.
         if (!ide || !$("#ide")) return;
         if (["mysql", "pc"].includes(cual) && !puenteDisponibleIde()) cual = "terminal";
         ide.panel = cual;
-        if (abrir) ide.panelAbierto = true;
+        if (abrir && !(window.codestudioNativo && ide.panelMaximizado)) ide.panelAbierto = true;
         $("#ide").classList.toggle("ver-previa-panel", cual === "previa");
         $("#ide").classList.toggle("ver-salida-panel", cual === "salida");
         $("#ideSinPrevia").hidden = cual !== "previa" || !$("#idePrevia").hidden;
@@ -10724,10 +10754,14 @@ SOFTWARE.
         return opciones;
       }
 
+      function fuenteCodigoIde(opciones) {
+        return FUENTES_IDE.slice(1, -1).includes(opciones.fuente) ? `"${opciones.fuente}", var(--mono)`
+          : opciones.fuente === "monospace" ? "monospace" : "var(--mono)";
+      }
+
       function aplicarPreferenciasIde(cm, opciones = preferenciasIde()) {
         const envoltura = cm.getWrapperElement();
-        const fuente = FUENTES_IDE.slice(1, -1).includes(opciones.fuente) ? `"${opciones.fuente}", var(--mono)`
-          : opciones.fuente === "monospace" ? "monospace" : "var(--mono)";
+        const fuente = fuenteCodigoIde(opciones);
         envoltura.style.setProperty("--ide-letra", opciones.tamano + "px");
         envoltura.style.setProperty("--ide-fuente", fuente);
         envoltura.style.setProperty("--ide-interlineado", opciones.altura);
@@ -10761,7 +10795,14 @@ SOFTWARE.
 
       function pintarZoomIde() {
         const salida = $("#ideTamanoLetra"); if (!salida) return;
-        const { tamano } = preferenciasIde();
+        const opciones = preferenciasIde(), { tamano } = opciones;
+        if (window.codestudioNativo) {
+          const raiz = $("#ide");
+          raiz.style.setProperty("--ide-letra", tamano + "px");
+          raiz.style.setProperty("--ide-fuente", fuenteCodigoIde(opciones));
+          raiz.style.setProperty("--ide-interlineado", opciones.altura);
+          if (ide.panel === "pc") pintarTerminalPuenteIde();
+        }
         salida.textContent = tamano + " px";
         $("#ideReducirLetra").disabled = tamano <= 14;
         $("#ideAumentarLetra").disabled = tamano >= 28;
@@ -10821,6 +10862,7 @@ SOFTWARE.
           ["correccion", t("Correção rápida…"), ["Ctrl+."], () => editorActivoLspIde()?.accionesLspIde(true)],
           ["codigo", t("Editor"), [], () => ponerModoIde("editor")],
           ["ambos", t("Alternar painel inferior"), ["Ctrl+J"], () => alternarPanelInferiorIde()],
+          ...(window.codestudioNativo ? [["maximizarPanel", t("Maximizar painel"), [], alternarMaximoPanelIde]] : []),
           ["panel", t("Execução"), ["Ctrl+Shift+J"], () => ponerModoIde("ejecutar")],
           ["publicar", t("Publicar"), [], () => ponerModoIde("publicar")],
           ["division", t("Dividir o editor"), ["Ctrl+\\"], () => alternarDivisionIde()],
@@ -19038,7 +19080,10 @@ self.addEventListener("fetch", evento => {
                 const evento = JSON.parse(data);
                 if (evento.t === "out") {
                   const bytes = base64ABytes(evento.b64);
-                  if (herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, sesion, bytes);
+                  if (herramientasProyectoPcIde(est)) {
+                    sesion.decodificadorFlask ||= new TextDecoder();
+                    detectarFlaskTerminalIde(est, sesion, sesion.decodificadorFlask.decode(bytes, { stream: true }));
+                  }
                   if (sesion.ejecucionClaude) leerResultadoTerminalClaudeIde(est, sesion, bytes);
                   terminal.write(bytes);
                 }
@@ -19080,6 +19125,12 @@ self.addEventListener("fetch", evento => {
       function ajustarTerminalPcIde(sesion) {
         if (!sesion.terminal || sesion.cerrado || !sesion.caja.clientWidth || !sesion.caja.clientHeight) return;
         sesion.terminal.options.theme = temaTerminalPcIde();
+        if (window.codestudioNativo) {
+          const opciones = preferenciasIde();
+          const mono = getComputedStyle(document.documentElement).getPropertyValue("--mono").trim();
+          sesion.terminal.options.fontFamily = fuenteCodigoIde(opciones).replace("var(--mono)", mono);
+          sesion.terminal.options.fontSize = opciones.tamano;
+        }
         sesion.ajuste.fit();
         const { cols, rows } = sesion.terminal, tamano = cols + "x" + rows;
         clearTimeout(sesion.relojTamano);
@@ -19150,9 +19201,8 @@ self.addEventListener("fetch", evento => {
         return est.turnoEjecucionClaude;
       }
 
-      function detectarFlaskTerminalIde(est, sesion, bytes) {
-        sesion.decodificadorFlask ||= new TextDecoder();
-        const texto = (sesion.salidaFlask || "") + sesion.decodificadorFlask.decode(bytes, { stream: true });
+      function detectarFlaskTerminalIde(est, sesion, fragmento) {
+        const texto = (sesion.salidaFlask || "") + fragmento;
         const limpio = texto.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
         const coincidencia = [...limpio.matchAll(/Running on http:\/\/127\.0\.0\.1:(\d{1,5})(?=[\s/])/g)].at(-1);
         const puerto = Number(coincidencia?.[1]);
@@ -19231,11 +19281,12 @@ self.addEventListener("fetch", evento => {
         return entorno.length ? "env " + entorno.join(" ") + " /bin/bash -pc " + citarBashIde(comando) : comando;
       }
 
-      async function ejecutarArchivoPcIde() {
+      async function ejecutarArchivoPcIde(rutaPedida) {
         const est = ide;
+        if (window.codestudioNativo && est.ejecutando) return;
         const perfil = perfilActivoIde(est);
         const rutaPerfil = perfil?.ruta;
-        const ruta = (rutaPerfil && (/^(py|js|mjs|cjs|sh)$/.test(ext(rutaPerfil)) || esJavaPcIde(est, rutaPerfil)) ? rutaPerfil : null)
+        const ruta = rutaPedida || (rutaPerfil && (/^(py|js|mjs|cjs|sh)$/.test(ext(rutaPerfil)) || esJavaPcIde(est, rutaPerfil)) ? rutaPerfil : null)
           || (est.ladoActivo === "derecha" && !est.externo ? est.derecha : null) || est.activo;
         if (!ruta) return;
         const a = est.archivos.find(a => a.ruta === ruta);
@@ -19276,7 +19327,66 @@ self.addEventListener("fetch", evento => {
           await guardarEspacioPcIde(est);
           if (ide !== est || est.sucios.has(ruta)) return;
         }
+        if (window.codestudioNativo && est.pc) {
+          const entrada = perfil?.ruta === ruta && perfil.entrada ? perfil.entrada : $("#ideEntrada").value;
+          return ejecutarConSalidaPcIde(est, comando, entrada);
+        }
         ejecutarPuenteIde(comando, true);
+      }
+
+      async function ejecutarConSalidaPcIde(est, comando, entrada) {
+        if (!window.codestudioNativo || est !== ide || est.ejecutando) return;
+        const vinculo = vinculoPuenteIde(est), token = tokenPuenteIde();
+        if (!vinculo || !token) { abrirPuenteIde(); return; }
+        mostrarPanelIde("terminal");
+        abrirPanelEjecucionIde();
+        const proceso = { token };
+        est.procesoSalidaPc = proceso;
+        est.ejecutando = true;
+        est.terminal = "";
+        est.esperandoEntrada = false;
+        $("#ideSalida").textContent = "";
+        $("#ideEjecutar").disabled = true;
+        $("#ideDetener").hidden = false;
+        limpiarErroresIde(est);
+        const turno = iniciarEjecucionClaudeIde(est);
+        let codigo = -1;
+        try {
+          const { id } = await solicitarPuenteIde("/ejecutar", {
+            datos: { proyecto: vinculo.id, comando, entrada, interactivo: true }, token
+          });
+          proceso.id = id;
+          if (proceso.detener) await solicitarPuenteIde("/detener", { datos: { id }, token });
+          proceso.flujo = await flujoPcIde("/salida", { id }, token);
+          codigo = await new Promise((resolver, rechazar) => {
+            proceso.flujo.onmessage = ({ data }) => {
+              const evento = JSON.parse(data);
+              if (evento.t === "entrada" && !proceso.detener) terminalPedirEntrada(est);
+              else if (evento.t === "fin") resolver(evento.codigo);
+              else if (evento.t === "out" || evento.t === "err") {
+                if (herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, proceso, evento.d);
+                terminalEscribir(est, evento.d, evento.t === "err" ? "ide-error" : undefined);
+              }
+            };
+            proceso.flujo.onerror = () => rechazar(new Error("conexion"));
+          });
+          if (!proceso.detener) terminalEscribir(est, "\n" + t("Terminal encerrado (código {n}).", { n: codigo }) + "\n", "ide-terminal-info");
+        } catch (error) {
+          if (proceso.id) solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token }).catch(() => {});
+          terminalEscribir(est, "\n" + mensajePuenteIde(error) + "\n", "ide-error");
+        } finally {
+          proceso.flujo?.close();
+          est.procesoSalidaPc = null;
+          est.ejecutando = est.esperandoEntrada = false;
+          if (!proceso.detener) registrarResultadoClaudeIde(est, turno, est.terminal, codigo);
+          if (ide === est && $("#ideSalida")) {
+            $("#ideSalida").querySelector(".ide-terminal-linea")?.remove();
+            $("#ideEjecutar").disabled = false;
+            $("#ideDetener").hidden = true;
+            estadoIde();
+          }
+        }
+        return codigo === 0;
       }
 
       function conectarTerminalPuenteIde() {
@@ -22003,6 +22113,10 @@ self.addEventListener("fetch", evento => {
         const guardado = raiz.closest("#editor") ? leerAjusteIde(CLAVE_MODOS_IDE, {})[modo] : null;
         const lateral = $("#ideLateral");
         est.modo = modo;
+        if (window.codestudioNativo) {
+          est.panelMaximizado = false;
+          est.ampliarPanelEjecucion = modo === "ejecutar";
+        }
         est.restaurandoModo = true;
         try {
           lateral.open = guardado?.lateral ?? (modo === "editor" && est.lateralAbiertaInicial);
@@ -22011,6 +22125,7 @@ self.addEventListener("fetch", evento => {
           mostrarPanelIde(panelValidoIde(panel) ? panel : "terminal", false);
           est.panelAbierto = guardado?.panelAbierto ?? (modo === "ejecutar" ||
             (modo === "editor" && (!raiz.closest("#editor") || est.panelAbiertoInicial === true)));
+          if (window.codestudioNativo && modo === "ejecutar") est.panelAbierto = true;
           alternarChatIde(guardado?.chat ?? (modo === "editor" && est.chatAbiertoInicial === true), false);
         } finally { est.restaurandoModo = false; }
         ajustarAlturasIde();
@@ -22022,8 +22137,24 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      function alternarPanelInferiorIde(abrir = !ide?.panelAbierto) {
+      function abrirPanelEjecucionIde() {
+        if (window.codestudioNativo) {
+          ide.ampliarPanelEjecucion = true;
+          if ($("#ideEntrada")?.hidden === false) $("#ideEntradasListas").click();
+          if (ide.panelMaximizado) { ajustarAlturasIde(); return; }
+        }
+        alternarPanelInferiorIde(true);
+      }
+
+      function alternarMaximoPanelIde() {
+        if (!window.codestudioNativo || !ide) return;
+        ide.panelMaximizado = !ide.panelMaximizado;
+        ajustarAlturasIde();
+      }
+
+      function alternarPanelInferiorIde(abrir = !(ide?.panelAbierto || (window.codestudioNativo && ide?.panelMaximizado))) {
         if (!ide) return;
+        if (window.codestudioNativo) ide.panelMaximizado = false;
         ide.panelAbierto = abrir;
         ajustarAlturasIde();
         guardarModoIde();
@@ -22040,13 +22171,16 @@ self.addEventListener("fetch", evento => {
         document.documentElement.classList.toggle("ide-bloqueo", !!ide.pantallaCompleta);
         $("#idePublicacionModo").hidden = modo !== "publicar";
         $("#idePublicar")?.setAttribute("aria-pressed", String(modo === "publicar"));
-        panel.hidden = !ide.panelAbierto && document.fullscreenElement !== panel;
+        const maximizado = !!(window.codestudioNativo && ide.panelMaximizado);
+        raiz.classList.toggle("panel-maximizado", maximizado);
+        panel.hidden = !maximizado && !ide.panelAbierto && document.fullscreenElement !== panel;
         $("#ideAlternarPanel").setAttribute("aria-expanded", String(!panel.hidden));
-        divisor.hidden = panel.hidden;
+        divisor.hidden = panel.hidden || maximizado;
         const disponible = raiz.closest("#editor") || ide.pantallaCompleta ? raiz.clientHeight || innerHeight : innerHeight;
         const maximo = Math.max(100, Math.round(disponible * .65));
         const min = Math.min(140, maximo);
-        const alto = Math.min(maximo, Math.max(min, ide.altoPanelComun ?? Math.round(disponible * .33)));
+        const minimoEjecucion = window.codestudioNativo && ide.ampliarPanelEjecucion ? Math.round(disponible * .4) : min;
+        const alto = Math.min(maximo, Math.max(min, minimoEjecucion, ide.altoPanelComun ?? Math.round(disponible * .33)));
         raiz.style.setProperty("--alto-panel-editor", alto + "px");
         raiz.style.setProperty("--alto-salida", Math.max(60, alto - 76) + "px");
         raiz.style.setProperty("--alto-previa", Math.max(90, alto - 94) + "px");
@@ -22064,7 +22198,8 @@ self.addEventListener("fetch", evento => {
 
       function salirVistaIde() {
         if (!ide) return false;
-        if (ide.previaAmpliada) alternarTelaAppIde();
+        if (window.codestudioNativo && ide.panelMaximizado) alternarMaximoPanelIde();
+        else if (ide.previaAmpliada) alternarTelaAppIde();
         else if (ide.pantallaCompleta && !document.fullscreenElement) alternarPantallaIde(false);
         else if (ide.modo === "publicar" && !publicacionIdeEnCurso) ponerModoIde("editor");
         else return false;
@@ -22115,7 +22250,22 @@ self.addEventListener("fetch", evento => {
         est.lateralAbiertaInicial ??= est.lateralCerrado === false || !raiz.closest("#editor");
         raiz.querySelectorAll("[data-modo-ide]").forEach(b => b.onclick = () => ponerModoIde(b.dataset.modoIde));
         $("#ideAlternarPanel").onclick = () => alternarPanelInferiorIde();
+        if (window.codestudioNativo) {
+          raiz.classList.add("panel-nativo");
+          $(".ide-panel-barra").ondblclick = evento => {
+            if (evento.target.closest("button:not([role=tab]), input, textarea, select, a, summary")) return;
+            alternarMaximoPanelIde();
+          };
+          const entradas = $("#ideEntrada"), boton = $("#ideEntradasListas");
+          entradas.oninput = () => { est.entradasListas = entradas.value; };
+          boton.onclick = () => {
+            entradas.hidden = !entradas.hidden;
+            boton.setAttribute("aria-expanded", String(!entradas.hidden));
+            if (!entradas.hidden) entradas.focus();
+          };
+        }
         const fijar = alto => {
+          if (window.codestudioNativo) est.ampliarPanelEjecucion = false;
           est.altoPanelComun = Math.min(+divisor.getAttribute("aria-valuemax"), Math.max(+divisor.getAttribute("aria-valuemin"), Math.round(alto)));
           ajustarAlturasIde();
           guardarAjusteIde(CLAVE_ALTO_PANEL_IDE, est.altoPanelComun, true);
@@ -22135,6 +22285,7 @@ self.addEventListener("fetch", evento => {
           fijar({ ArrowUp: alto + 24, ArrowDown: alto - 24, Home: 0, End: Infinity }[evento.key]);
         };
         divisor.ondblclick = () => {
+          if (window.codestudioNativo) est.ampliarPanelEjecucion = false;
           est.altoPanelComun = undefined;
           try { localStorage.removeItem(CLAVE_ALTO_PANEL_IDE); } catch (_) {}
           ajustarAlturasIde();
@@ -22526,6 +22677,7 @@ self.addEventListener("fetch", evento => {
         est.esperandoEntrada = true;
         if (ide !== est) return;
         if (ide.panel !== "terminal") mostrarPanelIde("terminal");
+        else if (window.codestudioNativo && !ide.panelAbierto && !ide.panelMaximizado) alternarPanelInferiorIde(true);
         const s = $("#ideSalida"); if (!s || s.querySelector(".ide-terminal-linea")) return;
         est.historialEntradas = est.historialEntradas || [];
         const caja = document.createElement("span"); caja.className = "ide-terminal-linea";
@@ -22536,14 +22688,35 @@ self.addEventListener("fetch", evento => {
         let pos = est.historialEntradas.length;
         campo.onkeydown = ev => {
           const tecla = ev.key.toLowerCase();
-          if (ev.key === "Enter") { ev.preventDefault(); responderTerminal(est, campo.value); }
+          if (ev.key === "Enter" && !(window.codestudioNativo && ev.isComposing)) { ev.preventDefault(); responderTerminal(est, campo.value); }
           else if (ev.key === "ArrowUp") { ev.preventDefault(); if (pos > 0) campo.value = est.historialEntradas[--pos]; }
           else if (ev.key === "ArrowDown") { ev.preventDefault(); pos = Math.min(pos + 1, est.historialEntradas.length); campo.value = est.historialEntradas[pos] || ""; }
           else if (ev.ctrlKey && tecla === "c" && campo.selectionStart === campo.selectionEnd) { ev.preventDefault(); detenerEjecucionIde(); }
           else if (ev.ctrlKey && tecla === "d") { ev.preventDefault(); responderTerminal(est, null); }
         };
       }
+      async function responderTerminalPcIde(est, proceso, linea) {
+        if (!est.esperandoEntrada || proceso.enviando || proceso.detener) return;
+        proceso.enviando = true;
+        est.esperandoEntrada = false;
+        const caja = $("#ideSalida")?.querySelector(".ide-terminal-linea");
+        caja?.remove();
+        terminalEscribir(est, linea == null ? "^D\n" : linea + "\n", "ide-terminal-eco");
+        try {
+          await solicitarPuenteIde("/entrada", {
+            datos: { id: proceso.id, texto: linea, finEntrada: linea === null }, token: proceso.token
+          });
+          if (linea && est.historialEntradas.at(-1) !== linea) est.historialEntradas.push(linea);
+        } catch (error) {
+          if (est.procesoSalidaPc !== proceso || proceso.detener) return;
+          terminalEscribir(est, mensajePuenteIde(error) + "\n", "ide-error");
+          terminalPedirEntrada(est);
+          if (ide === est && linea !== null) $(".ide-terminal-entrada").value = linea;
+        } finally { proceso.enviando = false; }
+      }
+
       function responderTerminal(est, linea) {
+        if (window.codestudioNativo && est.procesoSalidaPc) return responderTerminalPcIde(est, est.procesoSalidaPc, linea);
         if (!est.esperandoEntrada || !eventosEjecucion) return;
         est.esperandoEntrada = false;
         const caja = $("#ideSalida") && $("#ideSalida").querySelector(".ide-terminal-linea"); if (caja) caja.remove();
@@ -22554,6 +22727,16 @@ self.addEventListener("fetch", evento => {
       function detenerEjecucionIde() {
         if (sesionDepuracionIde?.est === ide) { detenerDepuracionIde(sesionDepuracionIde); return; }
         const est = ide; if (!est || !est.ejecutando) return;
+        const proceso = window.codestudioNativo && est.procesoSalidaPc;
+        if (proceso) {
+          if (proceso.detener) return;
+          proceso.detener = true;
+          if (proceso.id) solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token: proceso.token }).catch(error => {
+            proceso.detener = false;
+            terminalEscribir(est, mensajePuenteIde(error) + "\n", "ide-error");
+          });
+          return;
+        }
         ejecucionInterrumpida = true;
         est.esperandoEntrada = false;
         crearWorker(); asegurarPython();   // como Ctrl+C: el Python se reinicia
@@ -28878,6 +29061,10 @@ self.addEventListener("fetch", evento => {
           if ($("dialog[open]") || evento.repeat) return;
           const tecla = teclaIde(evento);
           const editor = $("#editor.active #ide");
+          if (tecla === "Escape" && editor && ide?.panelMaximizado) {
+            evento.preventDefault(); evento.stopPropagation(); alternarMaximoPanelIde();
+            return;
+          }
           if (tecla === "Ctrl+K" || (tecla === "Ctrl+Shift+P" && editor)) {
             evento.preventDefault(); evento.stopPropagation(); abrirPaletaIde(tecla === "Ctrl+K");
           }
