@@ -3475,6 +3475,67 @@
     .es-programa .tabla-programa th { background:var(--programa-elevado); }
     .es-programa .pestanas-programa { display:flex; flex-wrap:wrap; gap:4px; }
     .es-programa .pestanas-programa > [aria-selected="true"] { border-color:var(--programa-acento); color:var(--programa-acento); }
+    .es-programa #accionesInicioPrograma { display:none; }
+    .es-programa #app:has(#inicio.active) #accionesInicioPrograma {
+      display:flex; flex-wrap:wrap; gap:var(--programa-paso);
+    }
+    .es-programa .inicio-programa {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:calc(3 * var(--programa-paso)); align-items:start;
+    }
+    .es-programa .inicio-programa > section { min-width:0; display:grid; gap:8px; }
+    .es-programa .inicio-programa :is(h2,h3,p) { margin:0; }
+    .es-programa .inicio-programa :is(.inicio-proyectos,.inicio-programa-treino) { grid-column:span 2; }
+    .es-programa .inicio-programa-treino { align-self:start; }
+    .es-programa:has(#inicio.active) .aviso-escritorio { bottom:132px; }
+    .es-programa #codiFlotante { bottom:52px; }
+    .es-programa #inicio #diaPlazosCrm .crm-fila {
+      box-shadow:none; padding:4px 0; border:0; border-radius:0;
+      border-bottom:1px solid var(--programa-borde); background:none;
+    }
+    .es-programa .inicio-programa-treino[open] { grid-column:1 / -1; }
+    .es-programa .inicio-programa summary { cursor:pointer; padding-block:4px; }
+    .es-programa .inicio-programa :is(.inicio-oficina,.inicio-oficina-ayer,.inicio-oficina-lista) {
+      max-width:none; padding:0; margin:0; background:none; border:0; box-shadow:none;
+    }
+    .es-programa .inicio-programa .inicio-oficina-ayer { padding-block:8px; border-bottom:1px solid var(--programa-borde); }
+    .es-programa .inicio-programa .inicio-oficina-lista { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+    .es-programa .inicio-programa .inicio-oficina-proyecto { margin:0; }
+    .es-programa .inicio-programa .metro-proxima { margin-top:8px; }
+    .es-programa .inicio-programa .metro-parada { grid-template-columns:minmax(0,1fr) auto; }
+    .es-programa .inicio-programa .metro-parada i { display:none; }
+    .es-programa .inicio-programa h2 { margin:0; }
+    .es-programa .inicio-programa .inicio-lista > li { overflow-wrap:anywhere; }
+    .es-programa .inicio-ejecuciones > li {
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .es-programa .inicio-programa .inicio-proyecto-destacado {
+      display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:8px;
+    }
+    .es-programa .inicio-programa .inicio-lista {
+      list-style:none; margin:0; padding:0; display:grid; gap:4px;
+    }
+    .es-programa .inicio-agente {
+      display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px 8px;
+    }
+    .es-programa .inicio-agente [data-estado="trabajando"] {
+      background:var(--programa-orquestacion); color:var(--programa-tinta);
+    }
+    .es-programa .inicio-programa .inicio-acceso { justify-self:start; }
+    .es-programa .inicio-programa .inicio-cabeza { display:block; margin-top:12px; }
+    .es-programa .inicio-programa .inicio-destaque { display:grid; gap:12px; margin-top:12px; }
+    .es-programa .inicio-programa .inicio-numeros { margin-inline:0; }
+    @media (max-width:980px) {
+      .es-programa .inicio-programa { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .es-programa .inicio-programa .inicio-programa-treino { grid-column:1 / -1; }
+    }
+    @media (max-width:640px) {
+      .es-programa .inicio-programa { grid-template-columns:minmax(0,1fr); }
+      .es-programa .inicio-programa .inicio-proyectos { grid-column:auto; }
+      .es-programa #app:has(#inicio.active) > main > .cabecera-programa {
+        height:auto; min-height:56px; padding-block:8px; flex-wrap:wrap;
+      }
+    }
     .es-programa :focus-visible { outline:2px solid var(--programa-acento) !important; outline-offset:2px; }
     .es-programa #orquestacion :focus-visible { outline-color:#b0f3f1 !important; }
     @media (prefers-reduced-motion:reduce) {
@@ -6188,7 +6249,7 @@ SOFTWARE.
       function destinosPrograma() {
         const iconoDeVista = vista => $(`.nav-btn[data-view="${vista}"] .ni`).innerHTML;
         return [
-          [["inicio", "O meu dia", iconoLucide("house")],
+          [["inicio", "Início", iconoLucide("house")],
            ["editor", "Editor", iconoLucide("code-xml")],
            ["orquestacion", "Orquestração", iconoLucide("orquestacion")],
            ["crm", "Clientes", iconoLucide("users")],
@@ -6325,7 +6386,7 @@ SOFTWARE.
       async function cargarLineasMetro() {
         if (!cuenta || proyectosMetro) return;
         try { proyectosMetro = (await api("/api/ejercicios")).ejercicios || []; } catch (_) { return; }
-        const caja = $("#metroInicio"); if (caja) { caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); }
+        const caja = $("#metroInicio"); if (caja) { caja.innerHTML = caja.closest(".inicio-programa") ? htmlEstudioPrograma() : htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); }
         if ($("#progreso").classList.contains("active")) mostrarProgreso();
       }
       function lineasMetro() {
@@ -6403,7 +6464,20 @@ SOFTWARE.
       function conectarMetroInicio() {
         const caja = $("#metroInicio"); if (!caja) return;
         const linea = id => lineasMetro().find(x => x.id === id);
-        caja.querySelectorAll("[data-metro-linea]").forEach(b => b.onclick = () => { lineaMetroElegida = b.dataset.metroLinea; caja.innerHTML = htmlMetroInicio(); conectarMetroInicio(); encajarInicio(); caja.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
+        caja.querySelectorAll("[data-metro-linea]").forEach(b => b.onclick = () => {
+          lineaMetroElegida = b.dataset.metroLinea;
+          if (caja.closest(".inicio-programa")) {
+            caja.innerHTML = htmlEstudioPrograma();
+            const detalles = caja.querySelector("details");
+            detalles.open = true;
+            detalles.querySelector("summary").focus();
+          } else {
+            caja.innerHTML = htmlMetroInicio();
+            encajarInicio();
+            caja.scrollIntoView({ block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          }
+          conectarMetroInicio();
+        });
         caja.querySelectorAll("[data-metro-entrar]").forEach(b => b.onclick = () => {
           const l = linea(b.dataset.metroEntrar); if (!l) return;
           if (l.id === "e") { filtroActivo = (l.proxima || {}).nivel || "todos"; problemaSeleccionado = null; cambiarVista("problemas"); return; }
@@ -6417,6 +6491,128 @@ SOFTWARE.
           ejSel = null; ejIa = null; ejBusqueda = l.prefijo; ejLista = null; cambiarVista("ejercicios");
         });
       }
+      function botonInicioPrograma(rotulo, accion, clase = "") {
+        const boton = botonFaseIde(t(rotulo), accion);
+        boton.className = "boton-programa " + clase;
+        return boton;
+      }
+
+      function htmlEstudioPrograma() {
+        const lineas = lineasMetro();
+        const linea = lineas.find(item => item.id === lineaMetroElegida)
+          || [...lineas].sort((a, b) => b.ultima - a.ultima)[0];
+        const etapa = linea.proxima;
+        return `<h2>${t("Estudo")}</h2>
+          <p>${escaparHtml(etapa ? etapa.titulo : t("Linha {nome} completa", { nome: t(linea.nombre) }))}</p>
+          ${etapa ? `<p class="muted">${escaparHtml(t(linea.nombre))} · ${escaparHtml(etapa.detalle)}</p>` : ""}
+          <div class="inicio-oficina-acciones">
+            <button type="button" class="boton-programa" data-metro-entrar="${linea.id}">${escaparHtml(textoEntrarMetro(linea))}</button>
+          </div>
+          <details>
+            <summary>${t("Linhas de estudo")}</summary>
+            <div class="inicio-oficina-acciones">
+              <button type="button" class="boton-programa" data-metro-ver="${linea.id}">${escaparHtml(textoVerMetro(linea))}</button>
+              ${lineas.filter(item => item !== linea).map(item =>
+                `<button type="button" class="boton-programa" data-metro-linea="${item.id}">${escaparHtml(t(item.nombre))}</button>`).join("")}
+            </div>
+            ${htmlParadasMetro(linea)}
+          </details>`;
+      }
+
+      function montarInicioPrograma() {
+        const inicio = $("#inicio"), entrenamiento = inicio.firstElementChild;
+        const panel = textoFaseIde("div", "", "inicio-programa");
+        inicio.prepend(panel);
+        const tarjeta = (clase, titulo) => {
+          const seccion = textoFaseIde("section", "", "tarjeta-programa " + clase);
+          if (titulo) seccion.append(textoFaseIde("h2", t(titulo)));
+          panel.append(seccion);
+          return seccion;
+        };
+
+        const proyectos = tarjeta("inicio-proyectos", "Projetos");
+        const estado = textoFaseIde("div", t("Carregando…"), "muted");
+        estado.setAttribute("role", "status");
+        proyectos.append(estado);
+        void pintarOficinaInicio(proyectos, estado);
+
+        const agentes = tarjeta("", "Orquestração");
+        const actividad = textoFaseIde("div", t("Carregando…"));
+        agentes.append(actividad, botonInicioPrograma("Abrir Orquestração", () => cambiarVista("orquestacion"), "inicio-acceso"));
+        void pintarAgentesInicio(actividad);
+
+        const agenda = tarjeta("", "");
+        agenda.id = "diaPlazosCrm";
+        queueMicrotask(refrescarDiaCrm);
+
+        const publicaciones = tarjeta("", "Publicações planejadas");
+        const hoy = fechaLocalAdmin();
+        const proximas = leerPlanAdmin().agenda.filter(item => item && !item.publicada && item.fecha >= hoy
+          && typeof item.proyecto === "string")
+          .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora || "").localeCompare(b.hora || ""));
+        const lista = textoFaseIde("ul", "", "inicio-lista");
+        const formato = new Intl.DateTimeFormat(idiomaActual === "es" ? "es" : "pt-BR", { day:"numeric", month:"short" });
+        for (const item of proximas.slice(0, 3)) {
+          const fila = textoFaseIde("li", "");
+          const dia = new Date(item.fecha + "T12:00:00");
+          if (!Number.isFinite(dia.getTime())) continue;
+          const fecha = textoFaseIde("time", formato.format(dia));
+          fecha.dateTime = item.fecha;
+          fila.append(fecha, " · ", item.proyecto);
+          if (item.hora) fila.append(" · ", item.hora);
+          lista.append(fila);
+        }
+        publicaciones.append(lista.childElementCount ? lista : textoFaseIde("p", t("Nenhuma publicação planejada."), "muted"),
+          botonInicioPrograma("Ver calendário", () => { adm.calendarioDesdeInicio = true; cambiarVista("admin"); }, "inicio-acceso"));
+
+        const estudio = tarjeta("", "");
+        estudio.id = "metroInicio";
+        estudio.innerHTML = htmlEstudioPrograma();
+        const detalles = textoFaseIde("details", "", "inicio-programa-treino");
+        detalles.append(textoFaseIde("summary", t("Modos de treino")), entrenamiento);
+        panel.append(detalles);
+      }
+
+      async function pintarAgentesInicio(contenido) {
+        const consultar = async () => {
+          if (!contenido.isConnected || !$("#inicio.active")) return;
+          if (!document.hidden) {
+            const [estado, actividad] = await Promise.allSettled([
+              solicitarPuenteIde("/orquestacion"),
+              solicitarPuenteIde("/orquestacion/ejecuciones")
+            ]);
+            if (!contenido.isConnected || !$("#inicio.active")) return;
+            const estados = { espera:"Disponível", trabajando:"Trabalhando", inactivo:"Inativo" };
+            const ejecuciones = comoLista(actividad.value?.ejecuciones)
+              .filter(item => ["iniciando", "trabajando"].includes(item.estado));
+            const lista = textoFaseIde("ul", "", "inicio-lista");
+            for (const agente of comoLista(estado.value?.agentes)) {
+              const fase = ejecuciones.some(item => item.agente === agente.id) ? "trabajando" : agente.estado;
+              const fila = textoFaseIde("li", "", "inicio-agente");
+              const sello = textoFaseIde("span", t(estados[fase] || "Indisponível"), "sello-programa");
+              sello.dataset.estado = fase;
+              fila.append(textoFaseIde("span", agente.nombre || agente.id), sello);
+              lista.append(fila);
+            }
+            const resumen = textoFaseIde("p", actividad.status === "fulfilled"
+              ? t("Execuções ativas: {n}", { n: ejecuciones.length }) : t("Execuções indisponíveis"), "muted");
+            contenido.replaceChildren(lista.childElementCount ? lista : textoFaseIde("p", t("Status dos agentes indisponível"), "muted"), resumen);
+            if (ejecuciones.length) {
+              const tareas = textoFaseIde("ul", "", "inicio-lista inicio-ejecuciones");
+              for (const ejecucion of ejecuciones.slice(0, 2)) {
+                const fila = textoFaseIde("li", ejecucion.titulo || ejecucion.agente);
+                fila.title = fila.textContent;
+                tareas.append(fila);
+              }
+              contenido.append(tareas);
+            }
+          }
+          setTimeout(consultar, 5000);
+        };
+        await accesoNativoIde;
+        await consultar();
+      }
+
       function mostrarInicio() {
         const totalResueltos = D.problemas.filter(p=>ps(p).resuelto).length;
         const hoy = new Date(), diasSemana=[], letras=t("D,S,T,Q,Q,S,S").split(",");
@@ -6428,7 +6624,7 @@ SOFTWARE.
         $("#inicio").innerHTML = `
           <div class="inicio-cabeza">
           <div class="inicio-principal">
-          <section class="metro" id="metroInicio" aria-live="polite">${htmlMetroInicio()}</section>
+          ${window.codestudioNativo ? "" : `<section class="metro" id="metroInicio" aria-live="polite">${htmlMetroInicio()}</section>`}
           <section class="inicio-modos">
             <h2>${t("Modos de treino")}</h2>
             <div class="mode-grid grid">
@@ -6462,58 +6658,67 @@ SOFTWARE.
           </div>
           </div>
           </div>`;
+        if (window.codestudioNativo) montarInicioPrograma();
         $$("[data-go]").forEach(b=>b.onclick=()=>cambiarVista(b.dataset.go));
         prepararDesafioInicio($("#inicio .inicio-editor"));
         conectarMetroInicio(); cargarLineasMetro(); encajarInicio();
-        if (window.codestudioNativo) {
-          void pintarOficinaInicio();
-          const agenda = textoFaseIde("section", "", "inicio-oficina");
-          agenda.id = "diaPlazosCrm";
-          $("#inicio").prepend(agenda);
-          queueMicrotask(refrescarDiaCrm);
+      }
+
+      function abrirProyectoInicioPrograma(proyecto, despues) {
+        cambiarVista("editor");
+        if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
+        else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, despues);
+      }
+
+      async function publicarDesdeInicioPrograma() {
+        const dialogo = dialogoFaseIde(t("Publicar site…"));
+        const lista = textoFaseIde("div", t("Carregando…"), "ide-fase-lista");
+        lista.setAttribute("role", "status");
+        dialogo.append(lista);
+        dialogo.showModal();
+        try {
+          await accesoNativoIde;
+          const { proyectos } = await solicitarPuenteIde("/escritorio", { espera:60000 });
+          if (!dialogo.open) return;
+          const carpetas = comoLista(proyectos).filter(proyecto => proyecto.existe);
+          lista.replaceChildren(...carpetas.map(proyecto => botonFaseIde(proyecto.nombre, () => {
+            dialogo.close();
+            abrirProyectoInicioPrograma(proyecto, abrirPublicarSitioIde);
+          })));
+          if (!carpetas.length) lista.textContent = t("Nenhum projeto local para publicar.");
+        } catch (_) {
+          lista.textContent = t("Projetos locais indisponíveis.");
         }
       }
 
-      async function pintarOficinaInicio() {
-        const inicio = $("#inicio"), contenido = inicio.firstElementChild;
-        const carga = esqueletoEscritorio();
-        contenido?.before(carga);
+      async function pintarOficinaInicio(seccion, carga) {
         try {
           await accesoNativoIde;
-          if (!tokenPuenteIde() || !contenido?.isConnected || !inicio.classList.contains("active")) return;
-          const { proyectos, ayer } = await solicitarPuenteIde("/escritorio", { espera: 60000 });
-          if (!contenido.isConnected || !inicio.classList.contains("active")) return;
-          const seccion = textoFaseIde("section", "", "inicio-oficina");
-          const cabecera = textoFaseIde("div", "", "inicio-oficina-cabecera");
+          if (!seccion.isConnected || !$("#inicio.active")) return;
+          const { proyectos, ayer } = await solicitarPuenteIde("/escritorio", { espera:60000 });
+          if (!seccion.isConnected || !$("#inicio.active")) return;
+          carga.remove();
           const recientes = comoLista(proyectos);
           const actualizado = ayer !== undefined || recientes.some(proyecto => proyecto.pendiente);
-          const abrir = (proyecto, despues) => {
-            cambiarVista("editor");
-            if (espacioPcVisible(ide) && ide.ej.pc?.id === proyecto.id) despues?.();
-            else void abrirEspacioPcIde({ id: proyecto.id, nombre: proyecto.nombre, ruta: proyecto.ruta }, despues);
-          };
-          cabecera.append(textoFaseIde("h2", t(actualizado ? "O meu dia" : "Seu escritório")));
-          if (actualizado && recientes.some(proyecto => proyecto.existe)) {
-            cabecera.append(botonFaseIde(t("Publicar site…"), () => {
-              const dialogo = dialogoFaseIde(t("Publicar site…"));
-              for (const proyecto of recientes.filter(p => p.existe)) dialogo.append(botonFaseIde(proyecto.nombre, () => {
-                dialogo.close(); abrir(proyecto, abrirPublicarSitioIde);
-              }));
-              dialogo.showModal();
-            }));
-          }
-          cabecera.append(botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde));
-          seccion.append(cabecera);
-          if (actualizado) pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
-          const hoy = fechaLocalAdmin();
-          for (const entrada of leerPlanAdmin().agenda) {
-            if (entrada?.fecha === hoy && !entrada.publicada && typeof entrada.proyecto === "string")
-              seccion.append(textoFaseIde("p", t("Publicação de hoje: {projeto}", { projeto: entrada.proyecto }), "muted"));
-          }
+          const abrir = abrirProyectoInicioPrograma;
+          pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
           const lista = textoFaseIde("div", "", "inicio-oficina-lista");
           const actividad = proyecto => Math.max(Number(proyecto.pendiente?.ultimoTrabajo) || 0,
             Number(proyecto.git?.ultimo?.fecha || proyecto.modificado) || 0);
-          for (const proyecto of comoLista(proyectos).slice().sort((a, b) => actividad(b) - actividad(a))) {
+          const ordenados = recientes.slice().sort((a, b) => actividad(b) - actividad(a));
+          const primero = ordenados.find(proyecto => proyecto.existe);
+          if (primero) {
+            const destacado = textoFaseIde("div", "", "inicio-proyecto-destacado");
+            const datos = textoFaseIde("div", "");
+            datos.append(textoFaseIde("strong", primero.nombre),
+              textoFaseIde("p", resumenTiempoProyectoIde(primero.id), "muted"));
+            const cambios = primero.git?.cambios ?? primero.pendiente?.archivos?.length;
+            if (typeof cambios === "number") datos.append(textoFaseIde("p", cambios
+              ? t("{n} mudanças sem commit", { n:cambios }) : t("Tudo commitado"), "muted"));
+            destacado.append(datos, botonInicioPrograma("Abrir no editor", () => abrir(primero), "primario"));
+            seccion.append(destacado);
+          }
+          for (const proyecto of ordenados) {
             const tarjeta = textoFaseIde("article", "", "card inicio-oficina-proyecto");
             tarjeta.append(textoFaseIde("strong", proyecto.nombre));
             if (proyecto.existe) tarjeta.append(textoFaseIde("p", resumenTiempoProyectoIde(proyecto.id), "muted"));
@@ -6576,19 +6781,21 @@ SOFTWARE.
             }
             lista.append(tarjeta);
           }
-          if (lista.childElementCount) seccion.append(lista);
-          else seccion.append(textoFaseIde("p", t("Abra uma pasta do PC no Editor ou crie um projeto novo")),
-            botonFaseIde(t("Abrir pasta do PC…"), abrirCarpetasPcIde));
-          contenido.before(seccion);
-          encajarInicio();
+          if (lista.childElementCount) {
+            const detalles = textoFaseIde("details", "");
+            detalles.append(textoFaseIde("summary", t("Projetos recentes")), lista);
+            seccion.append(detalles);
+          } else {
+            seccion.append(textoFaseIde("p", t("Abra uma pasta do PC no Editor ou crie um projeto novo")));
+          }
         } catch (_) {
-          // El Inicio de estudio sigue disponible si la puente está apagada.
-        } finally { carga.remove(); }
+          carga.textContent = t("Projetos locais indisponíveis.");
+        }
       }
 
       function pintarAyerOficinaIde(seccion, ayer, proyectos, abrir) {
-        const bloque = textoFaseIde("section", "", "inicio-oficina-ayer");
-        bloque.append(textoFaseIde("h3", t("Ficou a meio ontem")));
+        const bloque = textoFaseIde("div", "", "inicio-oficina-ayer");
+        const archivos = textoFaseIde("div", "", "inicio-oficina-tareas");
         for (const entrada of comoLista(ayer)) {
           const proyecto = proyectos.find(p => p.id === entrada.proyecto && p.existe);
           if (!proyecto) continue;
@@ -6598,16 +6805,23 @@ SOFTWARE.
             const ruta = typeof archivo === "string" ? archivo : archivo.ruta;
             if (rutaValida(ruta)) fila.append(botonFaseIde(ruta, () => abrir(proyecto, () => abrirArchivoIde(ruta))));
           }
-          if (fila.childElementCount > 1) bloque.append(fila);
+          if (fila.childElementCount > 1) archivos.append(fila);
         }
-        if (bloque.childElementCount === 1) bloque.append(textoFaseIde("p", t("Nenhum arquivo pendente de ontem."), "muted"));
+        if (archivos.childElementCount) {
+          const detalles = textoFaseIde("details", "");
+          detalles.append(textoFaseIde("summary", t("Ficou a meio ontem")), archivos);
+          bloque.append(detalles);
+        } else {
+          bloque.append(textoFaseIde("h3", t("Ficou a meio ontem")),
+            textoFaseIde("p", t("Nenhum arquivo pendente de ontem."), "muted"));
+        }
         seccion.append(bloque);
       }
       // en pantallas anchas el Inicio cabe sin desplazarse: si sobra altura, se ocultan los últimos proyectos de la lista
       function encajarInicio() {
         const filas = [...document.querySelectorAll("#inicio .metro-parada")];
         filas.forEach(f => f.hidden = false);
-        if (!$("#inicio").classList.contains("active") || $("#inicio .inicio-oficina") || innerWidth < 1151) return;
+        if (!$("#inicio").classList.contains("active") || $("#inicio .inicio-programa") || innerWidth < 1151) return;
         const sobra = () => document.scrollingElement.scrollHeight > innerHeight + 1;
         for (let i = filas.length - 1; i >= 2 && sobra(); i--) filas[i].hidden = true;
         const numeros = $("#inicio .inicio-numeros"), desafio = $("#inicio .inicio-desafio p");
@@ -25640,13 +25854,21 @@ self.addEventListener("fetch", evento => {
           const campo = $(selector);
           return campo && campo.value !== campo.defaultValue ? campo.value : undefined;
         });
+        const enfocado = caja.ownerDocument?.activeElement;
+        const focoPaso = window.codestudioNativo && enfocado?.id.startsWith("admPaso") && caja.contains(enfocado)
+          ? enfocado.id : "";
         caja.innerHTML = htmlAdmin();
+        if (focoPaso) caja.ownerDocument.getElementById(focoPaso)?.focus({ preventScroll:true });
         camposPlan.forEach((selector, indice) => {
           const campo = $(selector);
           if (campo && borradoresPlan[indice] !== undefined) campo.value = borradoresPlan[indice];
         });
         conectarAdmin(); pintarPreviaAdmin();
         void cargarResumenVisibleAdmin();
+        if (adm.calendarioDesdeInicio && caja.classList.contains("active")) {
+          adm.calendarioDesdeInicio = false;
+          caja.querySelector('.adm-navegacion [data-paso="calendario"]')?.click();
+        }
         if (adm.videoDesdeEditor) {
           adm.videoDesdeEditor = false;
           caja.querySelector('.adm-navegacion [data-paso="2"]')?.click();
@@ -25849,7 +26071,8 @@ self.addEventListener("fetch", evento => {
             ${v ? `<p class="muted adm-video-info">${v.pulido ? "OpenScreen · " : ""}${escaparHtml(v.nombre)} · ${(v.blob.size / 1e6).toFixed(1).replace(".", ",")} MB${v.grabado ? ` · <a href="#" id="admBajar">${t("Baixar vídeo")}</a>` : ""}</p>` : ""}`;
         const pasos = ["Projeto", "Texto", "Vídeo", "Link e publicação", "Instagram"];
         const destinos = [...pasos.map((paso, indice) => [indice, paso]), ["tareas", "Tarefas"], ["calendario", "Calendário"]];
-        const navegar = destinos.map(([indice, paso]) => `<button class="btn small ghost" type="button" aria-controls="admPaso${indice}" data-paso="${indice}"${indice === 0 ? ' aria-current="location"' : ""}>${t(paso)}</button>`).join("");
+        const pasoActual = window.codestudioNativo ? adm.pasoVisible ?? 0 : 0;
+        const navegar = destinos.map(([indice, paso]) => `<button class="btn small ghost" type="button" aria-controls="admPaso${indice}" data-paso="${indice}"${String(indice) === String(pasoActual) ? ' aria-current="location"' : ""}>${t(paso)}</button>`).join("");
         return `<div class="adm">
           <div class="adm-barra">
             <nav class="adm-navegacion" aria-label="${t(window.codestudioNativo ? "Publicações" : "Administração")}">${navegar}</nav>
@@ -26544,6 +26767,7 @@ self.addEventListener("fetch", evento => {
           const boton = ev.target.closest("button[data-paso]");
           if (!boton) return;
           const paso = boton.dataset.paso;
+          if (window.codestudioNativo) adm.pasoVisible = paso === "buscar" ? "0" : paso;
           const destino = paso === "buscar" ? $("#admFiltro") : $("#admPaso" + paso);
           navegacion.querySelector("[aria-current]")?.removeAttribute("aria-current");
           navegacion.querySelector(`[data-paso="${paso === "buscar" ? "0" : paso}"]`)?.setAttribute("aria-current", "location");
@@ -29391,7 +29615,7 @@ self.addEventListener("fetch", evento => {
         const turno = ++turnoDiaCrm;
         const vigente = () => turno === turnoDiaCrm && agenda.isConnected && !!$("#inicio.active");
         agenda.replaceChildren(textoFaseIde("h2", t("Prazos da assessoria")));
-        const acceso = botonCrm(t("Abrir cofre"), () => cambiarVista("crm"));
+        const acceso = botonInicioPrograma("Abrir cofre", () => cambiarVista("crm"), "inicio-acceso");
         if (cofreCrm !== "abierto") {
           agenda.append(textoFaseIde("p", t("Abra o cofre para ver os prazos."), "muted"), acceso);
           if (cofreCrm === "desconocido" && vigente()) {
@@ -29406,12 +29630,14 @@ self.addEventListener("fetch", evento => {
         if (!vigente()) return;
         void accionCrm(agenda, async () => {
           const { plazos } = await pedirCrm("plazos", "proximos", {}, undefined, vigente);
-          for (const plazo of comoLista(plazos)) agenda.append(pintarPlazoCrm(plazo));
+          for (const plazo of comoLista(plazos).slice(0, 2)) agenda.append(pintarPlazoCrm(plazo));
           if (!comoLista(plazos).length) agenda.append(textoFaseIde("p", t("Nenhum prazo neste período."), "muted"));
-          agenda.append(botonCrm(t("Ver todos os prazos"), () => {
+          const acciones = textoFaseIde("div", "", "inicio-oficina-acciones");
+          acciones.append(acceso, botonInicioPrograma("Ver todos os prazos", () => {
             vistaCrm = "plazos";
             cambiarVista("crm");
           }));
+          agenda.append(acciones);
         });
       }
 
@@ -31413,7 +31639,18 @@ self.addEventListener("fetch", evento => {
           accionEditor("database", "Bancos de dados", abrirDatosEscritorio),
           accionEditor("video", "Editor de vídeo…", () => abrirEditorVideoIde()),
           accionEditor("notebook-pen", "Notas do projeto…", abrirNotasProyectoIde));
-        acciones.prepend(herramientas);
+        const accionesInicio = textoFaseIde("div", "");
+        accionesInicio.id = "accionesInicioPrograma";
+        for (const [rotulo, accion, clase] of [
+          ["Novo projeto…", abrirNuevoProyectoIde, "primario"],
+          ["Publicar site…", publicarDesdeInicioPrograma, ""],
+          ["Abrir pasta do PC…", abrirCarpetasPcIde, ""]
+        ]) {
+          const control = botonInicioPrograma(rotulo, accion, clase);
+          control.dataset.i18n = rotulo;
+          accionesInicio.append(control);
+        }
+        acciones.prepend(accionesInicio, herramientas);
 
         const menu = textoFaseIde("div", "", "vidrio-programa");
         menu.id = "menuCuentaPrograma";
@@ -31540,15 +31777,13 @@ self.addEventListener("fetch", evento => {
       }
 
       // en el programa de Linux la pestaña Admin se llama «Publicações»
-      if (window.codestudioNativo) {
-        const inicio = $('.nav-btn[data-view="inicio"] [data-i18n]');
-        inicio.dataset.i18n = "O meu dia"; inicio.textContent = t("O meu dia");
-      }
       if (window.codestudioNativo) { const r = $("#navAdmin [data-i18n]"); if (r) { r.dataset.i18n = "Publicações"; r.textContent = t("Publicações"); } }
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
       if (window.codestudioNativo) iniciarEntornoEscritorio();
-      if (location.hash !== "#admin" && (window.codestudioNativo || leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null) ||
+      if (window.codestudioNativo && location.hash !== "#admin") {
+        if (!volverAlLugar(false)) cambiarVista("inicio");
+      } else if (location.hash !== "#admin" && (leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null) ||
           leerAjusteIde(CLAVE_ESPACIO_PC, null)?.id)) cambiarVista("editor");
       else if (!volverAlLugar(false)) { mostrarInicio(); mostrarCodiFlotante("inicio"); }
       document.addEventListener("keydown", evento => {

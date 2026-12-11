@@ -2713,5 +2713,16 @@ window.INTERFAZ_ES = {
  "Prompt": "Prompt",
  "Fluxo": "Flujo",
  "Ver": "Ver",
- "Arquivos abertos": "Archivos abiertos"
+ "Arquivos abertos": "Archivos abiertos",
+ "Linhas de estudo": "Rutas de estudio",
+ "Ver calendário": "Ver calendario",
+ "Nenhuma publicação planejada.": "No hay publicaciones previstas.",
+ "Indisponível": "No disponible",
+ "Execuções ativas: {n}": "Ejecuciones activas: {n}",
+ "Execuções indisponíveis": "Ejecuciones no disponibles",
+ "Status dos agentes indisponível": "Estado de los agentes no disponible",
+ "Nenhum projeto local para publicar.": "No hay proyectos locales para publicar.",
+ "Projetos locais indisponíveis.": "Proyectos locales no disponibles.",
+ "Projetos recentes": "Proyectos recientes",
+ "Abrir Orquestração": "Abrir Orquestación"
 };
