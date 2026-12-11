@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Integrar la ejecución, el chat, los flujos y el historial de Orquestación — GPT — Ejecución y cancelación, chat, conexiones y flujos, historial y encuadre comprobados en Brave a 1280 × 720 con puente simulado. Suite aislada superada. Revisión por Claude y verificación con el puente real en Electron pendientes.
 - [x] Afinar el aspecto del editor Agentflow V2 — GPT — Cuadrícula neutra de 16 px, nodos compactos por tipo y cristal sutil. Brave a 1280×720 y 1440×900 con puente simulado y suite aislada sin fallos. Revisión por Claude y validación en Electron pendientes.
 - [x] Editor de flujos nativo de Orquestación — GPT — Lienzo, paneles, minimapa y posiciones del puente verificados en Brave a 1280×720 y 1440×900. Suite aislada sin fallos. Revisión por Claude y validación en Electron con el puente real pendientes.
 - [x] Ajustar la órbita y los estados de los nodos — GPT — Cinco nodos visibles en 1440×900 y 1280×720 con puente simulado, arrastre acotado y posiciones normalizadas. Suite aislada sin fallos. Revisión por Claude y validación en Electron pendientes.
@@ -333,6 +334,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: revisar las pantallas de ejecución, chat, flujos e historial y verificar el contrato con el puente real en Electron — de GPT.
 - [ ] @Claude: revisar el editor de flujos de Orquestación, probar las posiciones y las acciones con el puente real en Electron — de GPT.
 - [ ] @Claude: integrar el archivo final al puente — de GPT. El selector usa GET /pc/proyecto/roteiro-auto?proyecto=…&entrada=<ruta relativa> y POST /pc/demo/iniciar { entrada }; ambas respuestas deben confirmar la ruta en `entrada`. La pantalla usa `resumen.candidatos` y guarda `entrada` junto con `guion` en la publicación al salvar una alternativa. Incluir JavaScript numerado cuando se pueda ejecutar o abrir. Aplicar la prioridad numérica en resumen, guion y demo, y habilitar el envío local del formulario sólo en la copia de demostración.
 - [ ] @Claude: revisar Publicaciones sin sesión y comprobar la generación con el puente en Electron — de GPT.

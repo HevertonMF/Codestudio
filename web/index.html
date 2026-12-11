@@ -2438,15 +2438,15 @@
       #orquestacion .orq-curva[data-activa] { animation:none; stroke-dasharray:none; }
       #orquestacion button.orq-vidrio { transition:none; }
     }
-    #orquestacion button.orq-nodo {
+    #orquestacion .orq-nodo {
       position:absolute; width:244px; min-height:60px; padding:9px 10px; text-align:left; cursor:grab;
       --cristal:#1d1d1ded; border-color:var(--borde);
       user-select:none;
     }
-    #orquestacion button.orq-nodo[data-orq-nodo="inicio"] { width:152px; }
-    #orquestacion button.orq-nodo[data-orq-nodo="code"] { width:228px; }
-    #orquestacion button.orq-nodo:not([data-orq-nodo="inicio"]):active { cursor:grabbing; }
-    #orquestacion button.orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
+    #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:152px; }
+    #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
+    #orquestacion .orq-nodo:not([data-orq-nodo="inicio"]):active { cursor:grabbing; }
+    #orquestacion .orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
     #orquestacion .orq-nodo:focus { z-index:1; }
     #orquestacion .orq-puerto {
       position:absolute; width:6px; height:17px; top:50%; translate:0 -50%;
@@ -2521,6 +2521,54 @@
       overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
     #orquestacion .orq-barra > button { flex-shrink:0; }
+    #orquestacion .orq-nodo .orq-principal { display:block; width:100%; padding:0; border:0; background:none; text-align:left; }
+    #orquestacion .orq-nodo:focus-within { z-index:1; }
+    #orquestacion .orq-nodo:has(.orq-ejecutar) .orq-identidad { padding-right:68px; }
+    #orquestacion .orq-nodo .orq-ejecutar { position:absolute; top:10px; right:8px; padding:4px 6px; font-size:12px; }
+    #orquestacion .orq-ejecutar svg { width:13px; height:13px; vertical-align:-2px; margin-right:4px; }
+    #orquestacion .orq-nodo .orq-puerto {
+      width:15px; height:24px; padding:0; background:var(--puerto); border:2px solid #202020;
+      pointer-events:auto; border-radius:5px; cursor:crosshair;
+    }
+    #orquestacion .orq-entrada { left:-7px; }
+    #orquestacion .orq-salida { right:-7px; }
+    #orquestacion [data-orq-nodo="inicio"] .orq-puerto { pointer-events:none; }
+    #orquestacion .orq-enlace { pointer-events:stroke; cursor:pointer; stroke-width:3; }
+    #orquestacion .orq-enlace[aria-pressed="true"], #orquestacion .orq-enlace:focus-visible { stroke-width:6; }
+    #orquestacion .orq-marca { position:absolute; right:9px; bottom:7px; color:#77e3a9; pointer-events:none; }
+    #orquestacion .orq-nodo[data-activo] { outline:2px solid var(--acento); animation:orquestacion-pulso 1.5s ease-in-out infinite; }
+    #orquestacion .orq-spin { display:inline-block; width:12px; height:12px; margin-right:5px; vertical-align:-1px;
+      border:2px solid #ffffff50; border-top-color:#b0f3f1; border-radius:50%; animation:orquestacion-giro 1s linear infinite; }
+    @keyframes orquestacion-pulso { 50% { outline-color:transparent; } }
+    @keyframes orquestacion-giro { to { rotate:360deg; } }
+    @media (prefers-reduced-motion:reduce) {
+      #orquestacion .orq-nodo[data-activo], #orquestacion .orq-spin { animation:none; }
+    }
+    #orquestacion .orq-cuerpo, #orquestacion .orq-formulario { display:grid; gap:9px; align-content:start; min-height:0; }
+    #orquestacion .orq-cuerpo { flex:1; }
+    #orquestacion .orq-cuerpo:has(.orq-chat) { grid-template-rows:auto minmax(70px,1fr) auto auto; }
+    #orquestacion .orq-formulario label { display:grid; gap:4px; }
+    #orquestacion :is(.orq-cuerpo,.orq-formulario) :is(input,textarea,select) { max-width:100%; min-width:0; }
+    #orquestacion textarea { font:inherit; color:inherit; background:#171717; border:1px solid #777;
+      border-radius:6px; padding:8px; resize:vertical; width:100%; }
+    #orquestacion .orq-chat, #orquestacion .orq-salida-viva { overflow:auto; min-height:0; margin:0; }
+    #orquestacion .orq-chat { display:flex; flex-direction:column; gap:8px; padding:3px; }
+    #orquestacion .orq-burbuja { white-space:pre-wrap; overflow-wrap:anywhere; background:#292929;
+      align-self:flex-start; max-width:94%; padding:8px 10px; border-radius:9px 9px 9px 2px; }
+    #orquestacion .orq-burbuja[data-usuario] { align-self:flex-end; background:#224442; border-radius:9px 9px 2px 9px; }
+    #orquestacion .orq-salida-viva { height:clamp(100px,32vh,390px); white-space:pre-wrap;
+      overflow-wrap:anywhere; background:#171717; padding:10px; border:1px solid #ffffff25; border-radius:6px; }
+    #orquestacion .orq-dialogo { width:min(520px,calc(100vw - 32px)); max-height:calc(100vh - 40px); overflow:auto;
+      background:#242424; color:#f2f2f2; border:1px solid #777; border-radius:10px; padding:16px; }
+    #orquestacion .orq-dialogo::backdrop { background:#0009; }
+    #orquestacion .orq-fila { padding:8px 0; border-bottom:1px solid #ffffff28; display:grid; gap:4px; }
+    #orquestacion .orq-fila .orq-sello { width:max-content; }
+    #orquestacion .orq-fila > button { justify-self:start; }
+    #orquestacion .orq-cuerpo > label { display:grid; grid-template-columns:74px minmax(0,1fr); align-items:center; gap:8px; }
+    #orquestacion .orq-lista-pasos { margin:0; padding:0; list-style:none; }
+    #orquestacion .orq-detalle { overflow-wrap:anywhere; }
+    #orquestacion [data-orq-herramienta] { z-index:3; }
+
     #crm { max-width:1440px; margin-inline:auto; }
     #crm h2, #crm h3, #crm p { margin-block:0; overflow-wrap:anywhere; }
     #crm :is(input, select, textarea) {
@@ -29464,7 +29512,9 @@ self.addEventListener("fetch", evento => {
           actualizar: "M20 6v5h-5m5 0a8 8 0 1 0-1 6", ajustar: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
           detalles: "M4 5h16v14H4zM14 5v14", agregar: "M12 5v14M5 12h14",
           registro: "M5 5h14v14H5zM8 9h8m-8 3h8m-8 3h5", menos: "M5 12h14",
-          trabar: "M7 11h10v9H7zM9 11V7a3 3 0 0 1 6 0v4", cerrar: "m6 6 12 12M18 6 6 18"
+          trabar: "M7 11h10v9H7zM9 11V7a3 3 0 0 1 6 0v4", cerrar: "m6 6 12 12M18 6 6 18",
+          chat: "M4 5h16v12H9l-5 4z", reloj: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+          flujo: "M3 4h6v6H3zM15 14h6v6h-6zM9 7h9v7", play: "m8 5 12 7-12 7z"
         };
         const botonIcono = (id, icono, rotulo) => `<button type="button" class="orq-redondo orq-vidrio" data-orq-${id}
           aria-label="${t(rotulo)}" data-i18n-aria="${rotulo}" title="${t(rotulo)}">
@@ -29474,7 +29524,7 @@ self.addEventListener("fetch", evento => {
         seccion.innerHTML = `
           <div class="orq-escena" role="group" data-i18n-aria="Fluxo de orquestração" aria-label="${t("Fluxo de orquestração")}">
             <div class="orq-plano">
-              <svg class="orq-conexiones" width="1" height="1" aria-hidden="true"></svg>
+              <svg class="orq-conexiones" width="1" height="1"></svg>
             </div>
           </div>
           <div class="orq-barra">
@@ -29486,6 +29536,9 @@ self.addEventListener("fetch", evento => {
               ${botonIcono("actualizar", "actualizar", "Atualizar")}
               ${botonIcono("ajustar", "ajustar", "Ajustar à tela")}
               ${botonIcono("detalles", "detalles", "Detalhes do fluxo")}
+              ${botonIcono("flujos", "flujo", "Fluxos")}
+              ${botonIcono("historial", "reloj", "Histórico")}
+              ${botonIcono("chat", "chat", "Chat de teste")}
             </div>
           </div>
           <div class="orq-atajos">
@@ -29528,6 +29581,10 @@ self.addEventListener("fetch", evento => {
               <p data-orq-vacio hidden></p>
             </div>
           </aside>
+          <aside class="orq-panel orq-panel-derecho orq-vidrio" data-orq-herramienta aria-labelledby="orq-titulo-herramienta" hidden>
+            <div class="orq-panel-cabecera"><h2 id="orq-titulo-herramienta"></h2>${botonIcono("cerrar-herramienta", "cerrar", "Fechar")}</div>
+            <div class="orq-cuerpo" data-orq-cuerpo></div>
+          </aside>
           <p class="orq-aviso" role="status" data-orq-aviso></p>`;
 
         const control = id => buscar(`[data-orq-${id}]`);
@@ -29538,7 +29595,7 @@ self.addEventListener("fetch", evento => {
         const busqueda = control("busqueda"), paleta = control("paleta"), formulario = buscar("#nueva-tarea");
         const listaTareas = control("tareas"), selectorFase = buscar("#orq-fase"), aviso = control("aviso");
         const porAgente = id => datos?.agentes.find(agente => agente.id === id);
-        const nombreAgente = id => t(agentes[id]?.nombre || "Code");
+        const nombreAgente = id => t(Object.hasOwn(agentes, id) ? agentes[id].nombre : "Code");
         const fecha = valor => {
           if (!valor) return "";
           const instante = new Date(valor);
@@ -29562,8 +29619,27 @@ self.addEventListener("fetch", evento => {
         });
         const ventanaMapa = svg("rect", { fill: "#ffffff12", stroke: "#b9b9b9", rx: 2 });
         const regionesMapa = {};
-        for (const [id, agente] of Object.entries(agentes)) {
-          const boton = botonPanel("", () => abrirDetalles(id, boton), "orq-nodo orq-vidrio");
+        function montarNodo(id, agente) {
+          const boton = nodo("div", "", "orq-nodo orq-vidrio");
+          const principal = botonPanel("", () => abrirNodo(id, principal), "orq-principal");
+          const accion = botonPanel("", () => abrirEjecucionNodo(id, accion), "orq-ejecutar");
+          const marca = nodo("span", "", "orq-marca");
+          marca.setAttribute("aria-hidden", "true");
+          boton.append(principal);
+          if (trabajadores.includes(agente.tipo)) boton.append(accion, marca);
+          const puerto = (lado, rotulo) => {
+            const control = botonPanel("", () => elegirPuerto(id, lado), `orq-puerto orq-${lado}`);
+            control.setAttribute("aria-label", t(rotulo, { agente: nombreAgente(id) }));
+            control.dataset.puerto = lado;
+            return control;
+          };
+          if (id !== "inicio") boton.append(puerto("entrada", "Entrada de {agente}"));
+          const salida = puerto("salida", "Saída de {agente}");
+          if (id === "inicio") { salida.tabIndex = -1; salida.setAttribute("aria-hidden", "true"); }
+          boton.append(salida);
+          agente.principal = principal;
+          agente.accion = accion;
+          agente.marca = marca;
           boton.style.setProperty("--acento", agente.color);
           const colorTipo = trabajadores.includes(id) ? "#64caca" : agente.color;
           boton.style.setProperty("--puerto", colorTipo);
@@ -29575,16 +29651,16 @@ self.addEventListener("fetch", evento => {
           plano.append(boton);
           regionesMapa[id] = svg("rect", { fill: agente.color, rx: 2 });
           mapaSvg.append(regionesMapa[id]);
-          if (id !== "inicio") boton.onkeydown = evento => {
+          if (id !== "inicio") principal.onkeydown = evento => {
             if (!Object.hasOwn(flechas, evento.key)) return;
             evento.preventDefault();
             if (bloqueado || operando || !datos || arrastre) return;
             const [dx, dy] = flechas[evento.key], { x, y } = agente.actual;
             void guardarPosicion(id, { x: x + dx, y: y + dy });
           };
-          boton.onfocus = () => {
+          boton.onfocusin = () => {
             // Al tabular, trae al área visible un nodo fuera de la cámara.
-            if (!boton.matches(":focus-visible")) return;
+            if (!document.activeElement?.matches(":focus-visible")) return;
             const { x, y } = agente.actual, { escala } = camara;
             const izquierda = camara.x + x * escala, arriba = camara.y + y * escala;
             if (izquierda < 8 || izquierda + boton.offsetWidth * escala > escena.clientWidth - 8 ||
@@ -29593,11 +29669,15 @@ self.addEventListener("fetch", evento => {
             }
           };
         }
+        for (const [id, agente] of Object.entries(agentes)) {
+          agente.tipo = id;
+          montarNodo(id, agente);
+        }
         mapaSvg.append(ventanaMapa);
 
         function posicion(id) {
           const guardada = datos?.posiciones?.[id], agente = agentes[id];
-          if (!Number.isFinite(guardada?.x) || !Number.isFinite(guardada?.y)) return { x: agente.x, y: agente.y };
+          if (!Number.isFinite(guardada?.x) || !Number.isFinite(guardada?.y)) return agente.extra ? agente.actual : { x: agente.x, y: agente.y };
           // Las versiones orbitales solo guardaban coordenadas entre cero y uno.
           if (guardada.x >= 0 && guardada.x <= 1 && guardada.y >= 0 && guardada.y <= 1)
             return { x: 564 + guardada.x * 280, y: guardada.y * 507 };
@@ -29624,12 +29704,22 @@ self.addEventListener("fetch", evento => {
         let proyeccionMapa;
         function dibujar() {
           for (const { origen, destino, curva } of aristas) {
+            curva.toggleAttribute("hidden", origen === "code" && editandoFlujo);
+
             const a = agentes[origen], b = agentes[destino];
             const x1 = a.actual.x + a.boton.offsetWidth, y1 = a.actual.y + a.boton.offsetHeight / 2;
             const x2 = b.actual.x, y2 = b.actual.y + b.boton.offsetHeight / 2;
             const radio = Math.max(36, Math.abs(x2 - x1) * .52);
             curva.setAttribute("d", `M ${x1} ${y1} C ${x1 + radio} ${y1}, ${x2 - radio} ${y2}, ${x2} ${y2}`);
-            curva.toggleAttribute("data-activa", porAgente(destino)?.estado === "trabajando");
+            curva.toggleAttribute("data-activa", agenteActivo(agentes[destino].tipo));
+          }
+          for (const { origen, destino, curva } of enlaces.values()) {
+            const inicio = extremo(origen, true), fin = extremo(destino, false);
+            trazarEnlace(curva, inicio, fin);
+            curva.toggleAttribute("data-activa", pasosActuales.has(destino) || agenteActivo(agentes[destino].tipo));
+          }
+          if (conexion) {
+            trazarEnlace(conexion.curva, extremo(conexion.origen, true), conexion.fin);
           }
           const { x, y, escala } = camara;
           plano.style.transform = `translate(${x}px,${y}px) scale(${escala})`;
@@ -29665,10 +29755,13 @@ self.addEventListener("fetch", evento => {
         function ajustar() {
           if (!escena.clientWidth || !escena.clientHeight) return;
           const marco = limites(), ancho = marco.derecha - marco.x, alto = marco.abajo - marco.y;
-          const alturaUtil = Math.max(80, escena.clientHeight - 188);
-          camara.escala = Math.min(1.2, Math.max(0.001, Math.min((escena.clientWidth - 116) / ancho, alturaUtil / alto)));
-          camara.x = (escena.clientWidth - ancho * camara.escala) / 2 - marco.x * camara.escala;
-          camara.y = 121 + (alturaUtil - alto * camara.escala) / 2 - marco.y * camara.escala;
+          const margenSuperior = 116;
+          const margenInferior = mapa.offsetHeight + 28;
+          const alturaUtil = Math.max(1, escena.clientHeight - margenSuperior - margenInferior);
+          const anchoUtil = escena.clientWidth - (!herramienta.hidden ? herramienta.offsetWidth + 26 : 0);
+          camara.escala = Math.min(1.2, Math.max(0.001, Math.min((anchoUtil - 116) / ancho, alturaUtil / alto)));
+          camara.x = (anchoUtil - ancho * camara.escala) / 2 - marco.x * camara.escala;
+          camara.y = margenSuperior + (alturaUtil - alto * camara.escala) / 2 - marco.y * camara.escala;
           ajustado = true;
           dibujar();
         }
@@ -29698,10 +29791,16 @@ self.addEventListener("fetch", evento => {
         escena.onpointerdown = evento => {
           if (evento.button !== 0 || punteros.size >= 2) return;
           const boton = evento.target.closest("[data-orq-nodo]");
+          const puerto = evento.target.closest("[data-puerto]");
+          if (puerto?.dataset.puerto === "salida" && boton.dataset.orqNodo !== "inicio") {
+            iniciarConexion(evento, boton.dataset.orqNodo, puerto);
+            return;
+          }
+          if (evento.target.closest(".orq-enlace, [data-puerto], .orq-ejecutar")) return;
           const id = boton?.dataset.orqNodo;
           const inicial = punto(evento);
           punteros.set(evento.pointerId, inicial);
-          (boton || escena).setPointerCapture(evento.pointerId);
+          (evento.target.closest(".orq-principal") || boton || escena).setPointerCapture(evento.pointerId);
           if (punteros.size === 2 && arrastre?.nueva) situar(arrastre.id, arrastre.original);
           if (punteros.size === 2) {
             arrastre = { movido: true };
@@ -29712,6 +29811,11 @@ self.addEventListener("fetch", evento => {
         };
 
         escena.onpointermove = evento => {
+          if (conexion?.puntero === evento.pointerId) {
+            conexion.fin = puntoPlano(evento);
+            dibujar();
+            return;
+          }
           const anterior = punteros.get(evento.pointerId);
           if (!anterior || !arrastre) return;
           const actual = punto(evento);
@@ -29745,6 +29849,7 @@ self.addEventListener("fetch", evento => {
         }, true);
 
         function terminarPuntero(evento) {
+          if (conexion?.puntero === evento.pointerId) terminarConexion(evento);
           if (!punteros.delete(evento.pointerId)) return;
           const anterior = arrastre;
           suprimirClic = Boolean(anterior?.movido);
@@ -29760,6 +29865,7 @@ self.addEventListener("fetch", evento => {
         for (const tipo of ["pointerup", "pointercancel", "lostpointercapture"]) escena.addEventListener(tipo, terminarPuntero);
 
         function guardarPosicion(id, nueva) {
+          if (agentes[id].extra) { situar(id, nueva); dibujar(); return; }
           nueva = { x: limitar(nueva.x, -1e6, 1e6), y: limitar(nueva.y, -1e6, 1e6) };
           // Evita confundir un punto nuevo del origen con una posición orbital antigua.
           if (nueva.x >= 0 && nueva.x <= 1 && nueva.y >= 0 && nueva.y <= 1) nueva.x = -1;
@@ -29798,28 +29904,26 @@ self.addEventListener("fetch", evento => {
 
         function pintarNodos() {
           for (const [id, agente] of Object.entries(agentes)) {
-            const vivo = porAgente(id), tareas = datos?.tareas.filter(tarea => tarea.agente === id) || [];
+            const vivo = porAgente(agente.tipo), tareas = datos?.tareas.filter(tarea => tarea.agente === agente.tipo) || [];
             const actuales = tareas.filter(tarea => tarea.fase !== "resuelto");
             const titulo = id === "code" ? `Code · ${t("Orquestrador")}` : nombreAgente(id);
             const modelo = id === "inicio" ? t("Heverton pede") : id === "code"
               ? t("{total} tarefas", { total: datos?.tareas.length || 0 })
-              : (id === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || id;
-            agente.boton.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
-            if (id !== "inicio") agente.boton.append(nodo("span", "", "orq-puerto orq-entrada"));
-            if (id === "inicio" || id === "code") agente.boton.append(nodo("span", "", "orq-puerto orq-salida"));
-            if (id === "code") agente.boton.append(nodo("span", t("Decide e delega"), "orq-estado"));
-            if (trabajadores.includes(id)) {
+              : (agente.tipo === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || agente.tipo;
+            agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
+            if (id === "code") agente.principal.append(nodo("span", t("Decide e delega"), "orq-estado"));
+            if (trabajadores.includes(agente.tipo)) {
               const estado = t(Object.hasOwn(estados, vivo?.estado) ? estados[vivo.estado] : datos ? "Inativo" : "Estado desconhecido");
               const conteo = t("{total} tarefas · {activas} em ação", contarTareas(tareas));
-              agente.boton.append(nodo("span", `${estado} · ${conteo}`, "orq-estado"));
+              agente.principal.append(nodo("span", `${estado} · ${conteo}`, "orq-estado"));
               for (const tarea of actuales.slice(0, 3)) {
                 const muestra = nodo("span", "", "orq-muestra");
                 const titulo = nodo("span", tarea.titulo);
                 titulo.title = tarea.titulo;
                 muestra.append(titulo, nodo("span", Object.hasOwn(fases, tarea.fase) ? t(fases[tarea.fase]) : "", "orq-sello"));
-                agente.boton.append(muestra);
+                agente.principal.append(muestra);
               }
-              if (actuales.length > 3) agente.boton.append(nodo("span", `+${actuales.length - 3}`, "orq-estado"));
+              if (actuales.length > 3) agente.principal.append(nodo("span", `+${actuales.length - 3}`, "orq-estado"));
             }
           }
         }
@@ -29869,6 +29973,7 @@ self.addEventListener("fetch", evento => {
         }
 
         function abrirDetalles(id, origen) {
+          cerrarHerramienta(false);
           retornoDerecho = origen;
           filtro = id === "inicio" ? "" : id;
           filtroFase = selectorFase.value = "";
@@ -29880,6 +29985,7 @@ self.addEventListener("fetch", evento => {
         }
 
         function abrirCreacion(id, origen) {
+          cerrarHerramienta(false);
           cerrarIzquierda(false);
           retornoDerecho = origen;
           derecha.hidden = formulario.hidden = false;
@@ -29952,19 +30058,17 @@ self.addEventListener("fetch", evento => {
                 acciones.append(pasar, destino);
               }
             }
-            const copiar = botonPanel(t("Copiar prompt"), async () => {
-              const prompt = t("No Codestudio, execute esta tarefa para {agente} ({fase}): {titulo}. Siga o AGENTS.md e escreva código, nomes e comentários em espanhol.",
-                { agente: nombre, fase, titulo: tarea.titulo });
-              try {
-                await navigator.clipboard.writeText([prompt, tarea.detalle].filter(Boolean).join("\n\n"));
-                copiar.textContent = t("Copiado!");
-              } catch (_) {
-                copiar.textContent = t("Não foi possível copiar");
-              }
-              clearTimeout(copiar.reloj);
-              copiar.reloj = setTimeout(() => { copiar.textContent = t("Copiar prompt"); }, 1500);
-            });
-            acciones.append(copiar);
+            {
+              const ejecutar = botonPanel(t("Executar"), () => {
+                const prompt = t("No Codestudio, execute esta tarefa para {agente} ({fase}): {titulo}. Siga o AGENTS.md e escreva código, nomes e comentários em espanhol.",
+                  { agente: nombre, fase, titulo: tarea.titulo });
+                const agente = trabajadores.includes(tarea.agente) ? tarea.agente : undefined;
+                void pedirEjecucion({ agente, tarea_id: tarea.id, titulo: tarea.titulo,
+                  prompt: agente ? [prompt, tarea.detalle].filter(Boolean).join("\n\n").slice(0, 20000)
+                    : [tarea.titulo, tarea.detalle].filter(Boolean).join("\n\n").slice(0, 20000) }, ejecutar);
+              });
+              acciones.append(ejecutar);
+            }
             if (tarea.origen === "manual") acciones.append(botonPanel(t("Apagar"), () =>
               confirm(t("Apagar esta tarefa?"), tarea.titulo, () => actuar({ accion: "borrar", id: tarea.id }))));
             fila.append(acciones);
@@ -29995,6 +30099,7 @@ self.addEventListener("fetch", evento => {
               nodo("span", `${t(fase)} ${tareas.filter(tarea => tarea.fase === id).length}`)),
               nodo("strong", t("{porcentaje}% geral", { porcentaje: Math.round(progreso / (tareas.length || 1)) })));
           }
+          pintarEstadoNodos();
           for (const id of Object.keys(agentes)) situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
           if (ajustado && !arrastre) ajustar();
           else dibujar();
@@ -30037,7 +30142,7 @@ self.addEventListener("fetch", evento => {
             if (consulta !== turno) return;
             guardarRespuesta(respuesta);
             pintar();
-            indicar("");
+            if (!origenPuerto) indicar("");
           } catch (_) {
             if (consulta === turno) indicar(t("Painel indisponível. Verifique a conexão com a ponte local do Codestudio."));
           } finally {
@@ -30072,6 +30177,830 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        const herramienta = control("herramienta"), cuerpo = control("cuerpo");
+        const estadosEjecucion = {
+          iniciando: "Iniciando", trabajando: "Trabalhando", terminado: "Concluído",
+          error: "Erro", cancelado: "Cancelado"
+        };
+        const ejecuciones = new Map(), detallesEjecucion = new Map(), altas = new Map();
+        const enlaces = new Map(), instrucciones = new Map(), pasosActuales = new Set();
+        let ejecucionesFlujo = [], flujosGuardados = [], ejecucionFlujo, nodosEjecucionFlujo = [];
+        let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
+        let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo;
+        let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
+        let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
+        const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
+        const estadoEjecucion = entrada => t(Object.hasOwn(estadosEjecucion, entrada.estado)
+          ? estadosEjecucion[entrada.estado] : "Estado desconhecido");
+        const ejecucionAgente = agente => [...ejecuciones.values()].find(e => e.agente === agente && activa(e));
+        const agenteActivo = agente => Boolean(ejecucionAgente(agente)) || porAgente(agente)?.estado === "trabajando";
+
+        function errorOrquestacion(error, agente) {
+          if (error.estado === 404) return t("Esta função ainda não está disponível na ponte.");
+          const mensajes = {
+            sin_git: "A pasta do projeto precisa ser um repositório Git.",
+            sin_orca: "O Orca não ficou pronto. Abra o Orca e tente novamente.",
+            tiempo: "O tempo de resposta se esgotou.",
+            timeout: "O tempo de resposta se esgotou.",
+            sin_ollama: "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local.",
+            sin_modelo_local: "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local.",
+            no_disponible: agente === "ollama" ? "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local."
+              : "Este agente está indisponível. Confira a instalação e a sessão do agente."
+          };
+          return t(Object.hasOwn(mensajes, error.message) ? mensajes[error.message]
+            : "Não foi possível concluir a operação na ponte.") + (error.detalle ? ` (${error.detalle})` : "");
+        }
+
+        async function pedirPuente(ruta, opciones) {
+          await accesoNativoIde;
+          return solicitarPuenteIde("/orquestacion" + ruta, opciones);
+        }
+
+        function campo(rotulo, entrada) {
+          entrada.id ||= `orq-campo-${++serieNodo}`;
+          const etiqueta = nodo("label", t(rotulo));
+          etiqueta.htmlFor = entrada.id;
+          etiqueta.append(entrada);
+          return etiqueta;
+        }
+
+        function estadoLocal() {
+          const texto = nodo("p", "");
+          texto.setAttribute("role", "status");
+          return texto;
+        }
+
+        function botonEnviar(rotulo) {
+          const boton = botonPanel(t(rotulo), null, "");
+          boton.type = "submit";
+          return boton;
+        }
+
+        function abrirHerramienta(vista, titulo, origen) {
+          derecha.hidden = true;
+          cerrarIzquierda(false);
+          if (origen && !herramienta.contains(origen)) retornoHerramienta = origen;
+          vistaHerramienta = vista;
+          herramienta.hidden = false;
+          buscar("#orq-titulo-herramienta").textContent = t(titulo);
+          cuerpo.replaceChildren();
+          if (ajustado) ajustar();
+          control("cerrar-herramienta").focus();
+        }
+
+        function cerrarHerramienta(devolver = true) {
+          if (herramienta.hidden) return;
+          herramienta.hidden = true;
+          vistaHerramienta = "";
+          if (ajustado) ajustar();
+          if (devolver) (retornoHerramienta?.isConnected ? retornoHerramienta : control("flujos")).focus();
+        }
+
+        function dialogoOrquestacion(titulo, origen) {
+          const dialogo = nodo("dialog", "", "orq-dialogo");
+          dialogo.setAttribute("aria-label", t(titulo));
+          const cabecera = nodo("div", "", "orq-panel-cabecera");
+          cabecera.append(nodo("h2", t(titulo)), botonPanel(t("Fechar"), () => dialogo.close()));
+          dialogo.append(cabecera);
+          dialogo.addEventListener("keydown", evento => evento.stopPropagation());
+          dialogo.addEventListener("close", () => {
+            dialogo.remove();
+            if (herramienta.contains(document.activeElement)) return;
+            if (origen?.isConnected && !origen.closest("[hidden]")) origen.focus();
+          });
+          seccion.append(dialogo);
+          return dialogo;
+        }
+
+        async function pedirEjecucion(configuracion, origen) {
+          const flujo = Boolean(configuracion.flujo);
+          let agente = configuracion.agente || "claude";
+          const dialogo = dialogoOrquestacion(flujo ? "Executar fluxo" : "Executar", origen);
+          const formulario = nodo("form", "", "orq-formulario");
+          const proyecto = nodo("select", ""), titulo = nodo("input", ""), prompt = nodo("textarea", "");
+          const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar("Executar");
+          let requiereProyecto = flujo || agente !== "ollama";
+          const selectorAgente = nodo("select", "");
+          if (!flujo && !configuracion.agente) {
+            opciones(selectorAgente, trabajadores.map(id => [id, nombreAgente(id)]), agente);
+            formulario.append(campo("Agente", selectorAgente));
+          }
+          proyecto.required = requiereProyecto;
+          titulo.maxLength = 200;
+          titulo.value = (configuracion.titulo || "").slice(0, titulo.maxLength);
+          prompt.value = configuracion.prompt || "";
+          prompt.maxLength = 20000;
+          prompt.rows = 6;
+          prompt.required = true;
+          enviar.disabled = true;
+          formulario.append(campo("Projeto", proyecto));
+          if (!flujo) formulario.append(campo("Título", titulo));
+          formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt), confirmacion, aviso, enviar);
+          dialogo.append(formulario);
+          dialogo.showModal();
+          prompt.focus();
+          function confirmarProyecto() {
+            const nombre = proyecto.selectedOptions[0]?.textContent || "";
+            confirmacion.textContent = !requiereProyecto ? t("O Ollama vai executar o prompt localmente. Nada é publicado.")
+              : !proyecto.value ? "" : flujo
+              ? t("O fluxo vai trabalhar numa branch nova do projeto {projeto}. Nada é publicado.", { projeto: nombre })
+              : t("O {agente} vai trabalhar numa branch nova do projeto {projeto}. Nada é publicado.",
+                { agente: nombreAgente(agente), projeto: nombre });
+          }
+          proyecto.onchange = confirmarProyecto;
+          selectorAgente.onchange = () => {
+            agente = selectorAgente.value;
+            requiereProyecto = proyecto.required = agente !== "ollama";
+            if (proyecto.options[0]?.value === "") proyecto.options[0].text = t(requiereProyecto ? "Escolha o projeto" : "Sem projeto");
+            if (!enviando && proyectosCargados) enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
+            confirmarProyecto();
+          };
+          let enviando = false, proyectosCargados = false;
+          dialogo.addEventListener("cancel", evento => { if (enviando) evento.preventDefault(); });
+          dialogo.querySelector("button").onclick = () => { if (!enviando) dialogo.close(); };
+          formulario.onsubmit = async evento => {
+            evento.preventDefault();
+            if (enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
+            enviar.disabled = enviando = true;
+            aviso.textContent = t("Iniciando…");
+            try {
+              if (flujo) {
+                const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
+                  id: configuracion.flujo, proyecto: proyecto.value, tarea: prompt.value.trim()
+                } });
+                ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: configuracion.flujo, nombre: configuracion.nombre,
+                  pasos: respuesta.pasos, inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
+                nodosEjecucionFlujo = configuracion.nodos;
+                dialogo.close();
+                abrirEjecucion(ejecucionFlujo.id, true, origen);
+              } else {
+                const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
+                  agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(),
+                  ...(configuracion.tarea_id ? { tarea_id: configuracion.tarea_id } : {})
+                } });
+                const nueva = { ...respuesta, titulo: titulo.value.trim(), inicio: Date.now() };
+                altas.set(nueva.id, nueva);
+                ejecuciones.set(nueva.id, nueva);
+                dialogo.close();
+                abrirEjecucion(nueva.id, false, origen);
+              }
+              sinRutas = false;
+              pintar();
+              void consultarEjecuciones();
+            } catch (error) { aviso.textContent = errorOrquestacion(error, agente); }
+            finally { enviar.disabled = enviando = false; }
+          };
+          aviso.textContent = t("Carregando projetos…");
+          try {
+            await accesoNativoIde;
+            const { proyectos } = await solicitarPuenteIde("/proyectos");
+            if (!dialogo.open) return;
+            const actual = vinculoPuenteIde(ide);
+            const vinculado = proyectos.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
+            opciones(proyecto, [["", t(requiereProyecto ? "Escolha o projeto" : "Sem projeto")],
+              ...proyectos.map(p => [p.id, p.nombre])], vinculado?.id);
+            aviso.textContent = requiereProyecto && !proyectos.length ? t("Nenhuma pasta vinculada.") : "";
+            enviar.disabled = requiereProyecto && !proyectos.length;
+          } catch (error) {
+            aviso.textContent = errorOrquestacion(error, agente);
+            enviar.disabled = requiereProyecto;
+          }
+          proyectosCargados = true;
+          confirmarProyecto();
+        }
+
+        function abrirEjecucionNodo(id, origen) {
+          const agente = agentes[id].tipo, ejecucion = ejecucionAgente(agente);
+          if (ejecucion) abrirEjecucion(ejecucion.id, false, origen);
+          else void pedirEjecucion({ agente }, origen);
+        }
+
+        function abrirNodo(id, origen) {
+          if (editandoFlujo && trabajadores.includes(agentes[id].tipo) && cadena().includes(id)) {
+            editarInstruccion(id, origen);
+            return;
+          }
+          const ejecucion = ejecucionAgente(agentes[id].tipo);
+          if (ejecucion) abrirEjecucion(ejecucion.id, false, origen);
+          else abrirDetalles(agentes[id].tipo, origen);
+        }
+
+        function pintarEstadoNodos() {
+          pasosActuales.clear();
+          const pasos = ejecucionFlujo?.pasos || [];
+          const indiceConfirmado = pasos.findIndex(id => {
+            const ejecucion = ejecuciones.get(id);
+            return ejecucion?.estado === "trabajando" || (ejecucion?.estado === "iniciando" &&
+              pasos.slice(0, pasos.indexOf(id)).every(anterior => ejecuciones.get(anterior)?.estado === "terminado"));
+          });
+          const indice = indiceConfirmado >= 0 ? indiceConfirmado : Number(ejecucionFlujo?.paso_actual) || 0;
+          if (activa(ejecucionFlujo) && nodosEjecucionFlujo[indice]) pasosActuales.add(nodosEjecucionFlujo[indice]);
+          for (const [id, agente] of Object.entries(agentes)) {
+            if (!trabajadores.includes(agente.tipo)) continue;
+            const actual = ejecucionAgente(agente.tipo);
+            const paso = nodosEjecucionFlujo.indexOf(id);
+            const completo = paso >= 0 && (ejecucionFlujo?.estado === "terminado" ||
+              ejecuciones.get(pasos[paso])?.estado === "terminado" || (activa(ejecucionFlujo) && paso < indice));
+            agente.marca.textContent = pasosActuales.has(id) ? `${paso + 1}` : completo ? "✓" : "";
+            const trabajando = pasosActuales.has(id) || Boolean(actual && !pasos.includes(actual.id));
+            agente.boton.toggleAttribute("data-activo", trabajando);
+            const texto = t(actual ? "Trabalhando" : "Executar");
+            const rotulo = `${texto} · ${nombreAgente(id)}`;
+            if (agente.accion.getAttribute("aria-label") !== rotulo) {
+              const icono = actual ? nodo("span", "", "orq-spin")
+                : svg("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2 });
+              icono.setAttribute("aria-hidden", "true");
+              if (!actual) icono.append(svg("path", { d: iconos.play }));
+              agente.accion.replaceChildren(icono, document.createTextNode(texto));
+              agente.accion.setAttribute("aria-label", rotulo);
+            }
+            if (actual && !agente.ultima?.isConnected) {
+              agente.ultima = nodo("span", "", "orq-muestra");
+              agente.ultima.append(nodo("span", ""), nodo("span", ""));
+              agente.principal.append(agente.ultima);
+            }
+            if (actual) {
+              const salida = detallesEjecucion.get(actual.id)?.salida?.at(-1)?.texto;
+              const linea = typeof salida === "string" ? salida.trimEnd().split(/\r?\n/).at(-1) : actual.titulo || "";
+              agente.ultima.firstChild.textContent = linea;
+              agente.ultima.title = linea;
+            } else agente.ultima?.remove();
+          }
+        }
+
+        async function consultarEjecuciones(forzar = false) {
+          if (!visible() || consultandoEjecuciones || (sinRutas && !forzar)) return;
+          consultandoEjecuciones = true;
+          try {
+            const lecturas = await Promise.allSettled([pedirPuente("/ejecuciones"), pedirPuente("/flujos/ejecuciones")]);
+            const [individuales, grupales] = lecturas;
+            if (individuales.status === "rejected" && grupales.status === "rejected") {
+              sinRutas = lecturas.every(r => r.reason.estado === 404);
+              throw individuales.reason;
+            }
+            sinRutas = false;
+            if (individuales.status === "fulfilled") {
+              ejecuciones.clear();
+              for (const e of individuales.value.ejecuciones) {
+                ejecuciones.set(e.id, e);
+                altas.delete(e.id);
+              }
+              for (const [id, e] of altas) {
+                if (Date.now() - e.inicio < 90000) ejecuciones.set(id, e);
+                else altas.delete(id);
+              }
+            }
+            if (grupales.status === "fulfilled") {
+              ejecucionesFlujo = grupales.value;
+              ejecucionFlujo = ejecucionesFlujo.find(e => e.id === ejecucionFlujo?.id) || ejecucionFlujo;
+            }
+            const ids = new Set([...ejecuciones.values()].filter(activa).map(e => e.id));
+            if (vistaHerramienta === "ejecucion") {
+              const grupo = ejecucionesFlujo.find(e => e.id === idDetalle) || (ejecucionFlujo?.id === idDetalle ? ejecucionFlujo : null);
+              for (const id of esDetalleFlujo ? grupo?.pasos || [] : [idDetalle])
+                if (!detallesEjecucion.has(id) || !activa(ejecuciones.get(id)) &&
+                    detallesEjecucion.get(id)?.estado !== ejecuciones.get(id)?.estado) ids.add(id);
+            }
+            for (const id of detallesEjecucion.keys())
+              if (!ejecuciones.has(id) && !ids.has(id)) detallesEjecucion.delete(id);
+            await Promise.all([...ids].map(async id => {
+              try {
+                const detalle = await pedirPuente("/ejecucion?" + new URLSearchParams({ id }));
+                detallesEjecucion.set(id, detalle);
+                if (vistaHerramienta === "ejecucion" && !esDetalleFlujo && idDetalle === id &&
+                    avisoHerramienta.textContent !== t("Cancelamento solicitado.")) avisoHerramienta.textContent = "";
+                if (ejecuciones.has(id)) ejecuciones.set(id, { ...ejecuciones.get(id), ...detalle });
+              } catch (error) {
+                if (vistaHerramienta === "ejecucion" && !esDetalleFlujo && idDetalle === id)
+                  avisoHerramienta.textContent = errorOrquestacion(error);
+              }
+            }));
+            pintar();
+            if (vistaHerramienta === "ejecucion") pintarEjecucion();
+            if (vistaHerramienta === "historial") {
+              const parcial = lecturas.find(r => r.status === "rejected");
+              avisoHerramienta.textContent = parcial ? errorOrquestacion(parcial.reason) : "";
+              pintarHistorial();
+            }
+          } catch (error) {
+            if (["ejecucion", "historial"].includes(vistaHerramienta)) avisoHerramienta.textContent = errorOrquestacion(error);
+          } finally { consultandoEjecuciones = false; }
+        }
+
+        function duracion(e) {
+          if (!e.inicio && e.duracion_ms == null) return "—";
+          const segundos = Math.max(0, Math.floor((e.duracion_ms ?? ((e.fin || Date.now()) - e.inicio)) / 1000));
+          return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+        }
+
+        function metadatos(e) {
+          return [estadoEjecucion(e), duracion(e), e.rama, fecha(e.inicio)].filter(Boolean).join(" · ");
+        }
+
+        function abrirEjecucion(id, flujo, origen) {
+          idDetalle = id;
+          esDetalleFlujo = flujo;
+          abrirHerramienta("ejecucion", flujo ? "Execução de fluxo" : "Execução", origen);
+          contenidoEjecucion = nodo("div", "", "orq-cuerpo");
+          avisoHerramienta = estadoLocal();
+          salidaViva = nodo("pre", "", "orq-salida-viva");
+          salidaViva.tabIndex = 0;
+          salidaViva.setAttribute("aria-label", t("Saída da execução"));
+          cuerpo.append(contenidoEjecucion, salidaViva, avisoHerramienta);
+          pintarEjecucion();
+          void consultarEjecuciones(true);
+        }
+
+        function pintarEjecucion() {
+          const item = esDetalleFlujo
+            ? ejecucionesFlujo.find(e => e.id === idDetalle) || (ejecucionFlujo?.id === idDetalle ? ejecucionFlujo : null)
+            : detallesEjecucion.get(idDetalle) || ejecuciones.get(idDetalle);
+          if (!item) return;
+          const hijos = esDetalleFlujo ? (item.pasos || []).map(id => detallesEjecucion.get(id) || ejecuciones.get(id)).filter(Boolean) : [];
+          const rama = hijos.find(e => e.rama)?.rama || item.rama;
+          const rotulo = esDetalleFlujo ? item.nombre : item.titulo || nombreAgente(item.agente);
+          const salida = (item.salida || []).map(m => m.texto).join("\n");
+          const diff = item.diff;
+          const cancelarAnterior = contenidoEjecucion.querySelector("[data-cancelar]");
+          const foco = document.activeElement;
+          const pasoConFoco = foco?.dataset.orqPaso;
+          const focoCancelar = cancelarAnterior && cancelarAnterior === foco;
+          const revision = JSON.stringify([rotulo, item.agente, metadatos({ ...item, rama }), item.resumen,
+            item.error, diff, hijos.map(e => [e.id, e.agente, metadatos(e)]), activa(item)]);
+          if (contenidoEjecucion.dataset.revision !== revision && (!cancelarAnterior?.disabled || !activa(item))) {
+            contenidoEjecucion.dataset.revision = revision;
+            const titulo = nodo("strong", rotulo);
+            contenidoEjecucion.replaceChildren(titulo, nodo("p", metadatos({ ...item, rama }), "meta-tarea"));
+            if (item.agente) contenidoEjecucion.append(nodo("p", nombreAgente(item.agente)));
+            if (item.resumen) contenidoEjecucion.append(nodo("p", item.resumen, "orq-detalle"));
+            if (item.error) contenidoEjecucion.append(nodo("p", errorOrquestacion({ message: item.error }, item.agente)));
+            if (diff) contenidoEjecucion.append(nodo("strong", t("Resumo do diff")),
+              nodo("p", t("{arquivos} arquivos · +{adicoes} −{remocoes}", { arquivos: diff.archivos, adicoes: diff.inserciones, remocoes: diff.borrados })),
+              nodo("pre", diff.stat || "", "orq-detalle"));
+            for (const e of hijos) {
+              const fila = nodo("div", "", "orq-fila");
+              const ver = botonPanel(t("Ver"), () => abrirEjecucion(e.id, false, retornoHerramienta));
+              ver.dataset.orqPaso = e.id;
+              fila.append(nodo("strong", nombreAgente(e.agente)), nodo("p", metadatos(e), "meta-tarea"), ver);
+              contenidoEjecucion.append(fila);
+            }
+            if (!esDetalleFlujo && activa(item)) {
+              const cancelar = botonPanel(t("Cancelar"), async () => {
+                const aviso = avisoHerramienta;
+                cancelar.disabled = true;
+                try {
+                  await pedirPuente("/cancelar", { datos: { id: item.id } });
+                  aviso.textContent = t("Cancelamento solicitado.");
+                  await consultarEjecuciones(true);
+                } catch (error) { aviso.textContent = errorOrquestacion(error); }
+                finally { cancelar.disabled = false; }
+              });
+              cancelar.dataset.cancelar = "";
+              contenidoEjecucion.append(cancelar);
+              if (focoCancelar) cancelar.focus();
+            } else if (focoCancelar) control("cerrar-herramienta").focus();
+            if (pasoConFoco) [...contenidoEjecucion.querySelectorAll("[data-orq-paso]")]
+              .find(boton => boton.dataset.orqPaso === pasoConFoco)?.focus();
+          }
+          salidaViva.hidden = esDetalleFlujo;
+          if (salidaViva.textContent !== salida) {
+            const alFinal = salidaViva.scrollHeight - salidaViva.scrollTop <= salidaViva.clientHeight + 20;
+            salidaViva.textContent = salida;
+            if (alFinal) salidaViva.scrollTop = salidaViva.scrollHeight;
+          }
+        }
+
+        function abrirHistorial(origen) {
+          abrirHerramienta("historial", "Histórico", origen);
+          filtroAgente = nodo("select", "");
+          filtroEstado = nodo("select", "");
+          opciones(filtroAgente, [["", t("Todos")], ...trabajadores.map(id => [id, nombreAgente(id)])]);
+          opciones(filtroEstado, [["", t("Todos")], ...Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)])]);
+          filtroAgente.onchange = filtroEstado.onchange = pintarHistorial;
+          listaHistorial = nodo("ul", "");
+          avisoHerramienta = estadoLocal();
+          cuerpo.append(campo("Agente", filtroAgente), campo("Estado", filtroEstado), avisoHerramienta, listaHistorial);
+          revisionHistorial = "";
+          pintarHistorial();
+          void consultarEjecuciones(true);
+          void cargarGuardados().then(() => {
+            if (vistaHerramienta === "historial") pintarHistorial();
+          }).catch(() => {});
+        }
+
+        function pintarHistorial() {
+          const grupos = ejecucionesFlujo.some(e => e.id === ejecucionFlujo?.id) || !ejecucionFlujo
+            ? ejecucionesFlujo : [ejecucionFlujo, ...ejecucionesFlujo];
+          const filas = [...ejecuciones.values(), ...grupos].filter(e => {
+            const coincide = !filtroAgente.value || e.agente === filtroAgente.value ||
+              e.pasos?.some(id => ejecuciones.get(id)?.agente === filtroAgente.value) ||
+              flujosGuardados.find(f => f.id === e.flujo_id)?.pasos.some(p => p.agente === filtroAgente.value);
+            return coincide && (!filtroEstado.value || e.estado === filtroEstado.value);
+          }).sort((a, b) => b.inicio - a.inicio);
+          const revision = JSON.stringify([idiomaActual, filas.map(e => [e.id, metadatos(e), e.titulo, e.nombre, e.pasos?.map(id => ejecuciones.get(id)?.rama)])]);
+          if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
+          revisionHistorial = revision;
+          listaHistorial.replaceChildren(...(filas.length ? filas.map(e => {
+            const fila = nodo("li", "", "orq-fila");
+            const flujo = Boolean(e.flujo_id);
+            const hijos = flujo ? (e.pasos || []).map(id => ejecuciones.get(id)).filter(Boolean) : [];
+            const agentes = flujo ? [...new Set(hijos.map(h => nombreAgente(h.agente)))].join(", ") || t("Fluxo") : nombreAgente(e.agente);
+            fila.append(nodo("strong", (flujo ? e.nombre : e.titulo) || agentes),
+              nodo("span", estadoEjecucion(e), "orq-sello"),
+              nodo("p", [agentes, duracion(e), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
+              botonPanel(t("Ver"), evento => abrirEjecucion(e.id, flujo, evento.currentTarget)));
+            return fila;
+          }) : [nodo("li", t("Nenhuma execução neste filtro."))]));
+        }
+
+        const conversas = new Map(trabajadores.map(id => [id, { mensajes: [], esperando: false, error: "", turno: 0 }]));
+        let agenteChat = "ollama", pintarChat;
+        function abrirChat(origen) {
+          abrirHerramienta("chat", "Chat de teste", origen);
+          const agente = nodo("select", ""), historial = nodo("div", "", "orq-chat");
+          const formulario = nodo("form", "", "orq-formulario"), entrada = nodo("textarea", "");
+          const aviso = estadoLocal(), enviar = botonEnviar("Enviar");
+          historial.setAttribute("role", "log");
+          historial.setAttribute("aria-label", t("Conversa"));
+          historial.tabIndex = 0;
+          entrada.rows = 3;
+          entrada.required = true;
+          entrada.maxLength = 40000;
+          opciones(agente, trabajadores.map(id => [id, nombreAgente(id)]), agenteChat);
+          const limpiar = botonPanel(t("Limpar conversa"), () => {
+            const sesion = conversas.get(agenteChat);
+            sesion.turno++;
+            sesion.mensajes = [];
+            sesion.esperando = false;
+            sesion.error = "";
+            pintarChat();
+            entrada.focus();
+          });
+          pintarChat = () => {
+            if (vistaHerramienta !== "chat") return;
+            const sesion = conversas.get(agenteChat);
+            historial.replaceChildren(...sesion.mensajes.map(m => {
+              const burbuja = nodo("div", m.content, "orq-burbuja");
+              burbuja.toggleAttribute("data-usuario", m.role === "user");
+              burbuja.setAttribute("aria-label", m.role === "user" ? t("Você") : nombreAgente(agenteChat));
+              return burbuja;
+            }));
+            historial.scrollTop = historial.scrollHeight;
+            enviar.disabled = sesion.esperando;
+            aviso.textContent = sesion.esperando ? t("Pensando…") : sesion.error;
+          };
+          agente.onchange = () => { agenteChat = agente.value; pintarChat(); };
+          entrada.onkeydown = evento => {
+            if (evento.key === "Enter" && !evento.shiftKey && !evento.isComposing) {
+              evento.preventDefault();
+              if (!enviar.disabled) formulario.requestSubmit();
+            }
+          };
+          formulario.onsubmit = async evento => {
+            evento.preventDefault();
+            const id = agenteChat, sesion = conversas.get(id), texto = entrada.value.trim();
+            if (!texto || sesion.esperando) return;
+            const nuevo = { role: "user", content: texto };
+            const mensajes = [...sesion.mensajes, nuevo].slice(-20);
+            while (mensajes.reduce((total, m) => total + m.content.length, 0) > 40000) mensajes.shift();
+            const turno = ++sesion.turno;
+            sesion.mensajes.push(nuevo);
+            sesion.esperando = true;
+            sesion.error = "";
+            entrada.value = "";
+            pintarChat();
+            try {
+              const respuesta = await pedirPuente("/chat", { datos: { agente: id, mensajes }, espera: 125000 });
+              if (sesion.turno === turno) sesion.mensajes.push({ role: "assistant", content: String(respuesta.respuesta ?? "") });
+            } catch (error) {
+              if (sesion.turno === turno) sesion.error = errorOrquestacion(error, id);
+            } finally {
+              if (sesion.turno === turno) sesion.esperando = false;
+              if (agenteChat === id) pintarChat();
+            }
+          };
+          const barra = nodo("div", "", "orq-panel-cabecera");
+          barra.append(campo("Agente", agente), limpiar);
+          formulario.append(campo("Mensagem", entrada), enviar);
+          cuerpo.append(barra, historial, aviso, formulario);
+          pintarChat();
+          entrada.focus();
+        }
+
+        function extremo(id, salida) {
+          const { actual, boton } = agentes[id];
+          return { x: actual.x + (salida ? boton.offsetWidth : 0), y: actual.y + boton.offsetHeight / 2 };
+        }
+
+        function trazarEnlace(curva, inicio, fin) {
+          const radio = Math.max(36, Math.abs(fin.x - inicio.x) * .52);
+          curva.setAttribute("d", `M ${inicio.x} ${inicio.y} C ${inicio.x + radio} ${inicio.y}, ${fin.x - radio} ${fin.y}, ${fin.x} ${fin.y}`);
+        }
+
+        function puntoPlano(evento) {
+          const p = punto(evento);
+          return { x: (p.x - camara.x) / camara.escala, y: (p.y - camara.y) / camara.escala };
+        }
+
+        function iniciarConexion(evento, origen, puerto) {
+          if (conexion) return;
+          const curva = svg("path", { class: "orq-curva", stroke: agentes[origen].color });
+          conexiones.append(curva);
+          conexion = { origen, fin: puntoPlano(evento), curva, puntero: evento.pointerId, inicial: punto(evento) };
+          puerto.setPointerCapture(evento.pointerId);
+          dibujar();
+        }
+
+        function terminarConexion(evento) {
+          const anterior = conexion;
+          anterior.curva.remove();
+          conexion = null;
+          const { x, y } = punto(evento);
+          const movido = Math.hypot(x - anterior.inicial.x, y - anterior.inicial.y) >= 4;
+          if (evento.type === "pointerup" && movido) {
+            suprimirClic = true;
+            setTimeout(() => { suprimirClic = false; }, 0);
+            const entrada = document.elementFromPoint(evento.clientX, evento.clientY)?.closest('[data-puerto="entrada"]');
+            if (entrada && escena.contains(entrada)) conectar(anterior.origen, entrada.closest("[data-orq-nodo]").dataset.orqNodo);
+          }
+          dibujar();
+        }
+
+        function limpiarPuerto() {
+          agentes[origenPuerto]?.boton.querySelector('[data-puerto="salida"]').removeAttribute("aria-pressed");
+          origenPuerto = null;
+        }
+
+        function elegirPuerto(id, lado) {
+          if (lado === "entrada") {
+            if (origenPuerto) conectar(origenPuerto, id);
+            return;
+          }
+          if (id === "inicio") return;
+          const anterior = origenPuerto;
+          limpiarPuerto();
+          if (anterior === id) return;
+          origenPuerto = id;
+          agentes[id].boton.querySelector('[data-puerto="salida"]').setAttribute("aria-pressed", "true");
+          indicar(t("Selecione a porta de entrada do próximo agente."));
+        }
+
+        function cadena() {
+          const pasos = [];
+          for (let id = enlaces.get("code")?.destino; id; id = enlaces.get(id)?.destino) pasos.push(id);
+          return pasos;
+        }
+
+        function seleccionarEnlace(enlace) {
+          enlaceSeleccionado?.curva.setAttribute("aria-pressed", "false");
+          enlaceSeleccionado = enlace;
+          enlace.curva.setAttribute("aria-pressed", "true");
+          enlace.curva.focus();
+        }
+
+        function conectar(origen, destino, informar = true) {
+          limpiarPuerto();
+          if (!trabajadores.includes(agentes[destino]?.tipo) || origen === destino ||
+              enlaces.has(origen) || [...enlaces.values()].some(e => e.destino === destino)) {
+            indicar(t("Cada passo aceita uma entrada e uma saída."));
+            return;
+          }
+          for (let id = destino; id; id = enlaces.get(id)?.destino) {
+            if (id !== origen) continue;
+            indicar(t("Um fluxo precisa seguir em linha, sem ciclos."));
+            return;
+          }
+          if (enlaces.size >= 6) { indicar(t("Um fluxo pode ter até seis passos.")); return; }
+          const curva = svg("path", { class: "orq-curva orq-enlace", stroke: agentes[origen].color,
+            tabindex: 0, role: "button", "aria-pressed": "false",
+            "aria-label": t("Conexão de {origem} para {destino}", { origem: nombreAgente(origen), destino: nombreAgente(destino) }) });
+          const enlace = { origen, destino, curva };
+          enlaces.set(origen, enlace);
+          conexiones.append(curva);
+          curva.addEventListener("click", () => seleccionarEnlace(enlace));
+          curva.addEventListener("keydown", evento => {
+            if (evento.key === "Delete") {
+              evento.preventDefault();
+              quitarEnlace(enlace);
+            } else if (["Enter", " "].includes(evento.key)) {
+              evento.preventDefault();
+              seleccionarEnlace(enlace);
+            }
+          });
+          editandoFlujo = true;
+          if (informar) {
+            indicar("");
+            actualizarEditorFlujo();
+            dibujar();
+          }
+        }
+
+        function quitarEnlace(enlace) {
+          if (!enlace) return;
+          enlaces.delete(enlace.origen);
+          enlace.curva.remove();
+          enlaceSeleccionado = null;
+          agentes[enlace.origen].boton.querySelector('[data-puerto="salida"]').focus();
+          actualizarEditorFlujo();
+          dibujar();
+        }
+
+        function duplicarAgente(tipo) {
+          const id = `paso-${++serieNodo}`, base = agentes[tipo];
+          const extra = Object.values(agentes).filter(a => a.extra).length;
+          agentes[id] = { nombre: base.nombre, tipo, trazo: base.trazo, color: base.color, extra: true,
+            x: base.actual.x + 292, y: extra * 150 };
+          montarNodo(id, agentes[id]);
+          situar(id, agentes[id].actual);
+          revisionNodos = "";
+          return id;
+        }
+
+        function cargarFlujo(flujo) {
+          limpiarPuerto();
+          for (const { curva } of enlaces.values()) curva.remove();
+          enlaces.clear();
+          enlaceSeleccionado = null;
+          instrucciones.clear();
+          for (const [id, agente] of Object.entries(agentes)) {
+            if (!agente.extra) continue;
+            agente.boton.remove();
+            regionesMapa[id].remove();
+            delete regionesMapa[id];
+            delete agentes[id];
+          }
+          idFlujo = flujo?.id;
+          nombreFlujo = flujo?.nombre || "";
+          editandoFlujo = true;
+          let origen = "code";
+          const usados = new Set();
+          for (const paso of flujo?.pasos || []) {
+            if (!trabajadores.includes(paso.agente)) continue;
+            const id = usados.has(paso.agente) ? duplicarAgente(paso.agente) : paso.agente;
+            usados.add(paso.agente);
+            instrucciones.set(id, paso.instruccion);
+            conectar(origen, id, false);
+            origen = id;
+          }
+          const anterior = ejecucionesFlujo.find(e => e.flujo_id === idFlujo && activa(e));
+          if (anterior) ejecucionFlujo = anterior;
+          nodosEjecucionFlujo = idFlujo && ejecucionFlujo?.flujo_id === idFlujo ? cadena() : [];
+          ajustado = true;
+          pintar();
+          actualizarEditorFlujo();
+        }
+
+        function editarInstruccion(id, origen) {
+          const dialogo = dialogoOrquestacion(t("Instrução de {agente}", { agente: nombreAgente(id) }), origen);
+          const formulario = nodo("form", "", "orq-formulario"), entrada = nodo("textarea", "");
+          entrada.maxLength = 4000;
+          entrada.rows = 7;
+          entrada.value = instrucciones.get(id) || "";
+          formulario.append(campo("Instrução do passo", entrada), botonEnviar("Aplicar"));
+          formulario.onsubmit = evento => {
+            evento.preventDefault();
+            instrucciones.set(id, entrada.value);
+            actualizarEditorFlujo();
+            dialogo.close();
+          };
+          dialogo.append(formulario);
+          dialogo.showModal();
+          entrada.focus();
+        }
+
+        let entradaFlujo, listaPasos, listaFlujos, avisoFlujo, guardarFlujo, ejecutarFlujo;
+        const pasosParaGuardar = () => cadena().map(id => ({ agente: agentes[id].tipo, instruccion: instrucciones.get(id) || "" }));
+        let guardandoFlujo = false;
+        function actualizarEditorFlujo() {
+          if (vistaHerramienta !== "flujos") return;
+          if (entradaFlujo.value !== nombreFlujo) entradaFlujo.value = nombreFlujo;
+          const pasos = cadena();
+          guardarFlujo.disabled = guardandoFlujo;
+          ejecutarFlujo.disabled = guardandoFlujo;
+          listaPasos.replaceChildren(...pasos.map((id, i) => {
+            const fila = nodo("li", "", "orq-fila");
+            const boton = botonPanel(`${i + 1}. ${nombreAgente(id)}`, () => editarInstruccion(id, boton));
+            fila.append(boton);
+            if (instrucciones.get(id)) fila.append(nodo("p", instrucciones.get(id), "orq-detalle"));
+            return fila;
+          }));
+        }
+
+        async function cargarGuardados() {
+          const { flujos } = await pedirPuente("/flujos");
+          flujosGuardados = flujos;
+          if (vistaHerramienta !== "flujos") return;
+          listaFlujos.replaceChildren(...flujos.map(flujo => {
+            const fila = nodo("li", "", "orq-fila");
+            const acciones = nodo("div", "", "acciones");
+            const abrir = botonPanel(t("Abrir"), () => {
+              if (guardandoFlujo) return;
+              cargarFlujo(flujo);
+              entradaFlujo.focus();
+            });
+            const borrar = botonPanel(t("Apagar"), () => {
+              if (guardandoFlujo) return;
+              const dialogo = dialogoOrquestacion("Apagar este fluxo?", borrar);
+              const aviso = estadoLocal();
+              const confirmar = botonPanel(t("Apagar"), async () => {
+                confirmar.disabled = true;
+                try {
+                  await pedirPuente("/flujos", { datos: { accion: "borrar", id: flujo.id } });
+                  if (idFlujo === flujo.id) idFlujo = undefined;
+                  dialogo.close();
+                  entradaFlujo.focus();
+                  await cargarGuardados();
+                } catch (error) {
+                  (dialogo.open ? aviso : avisoFlujo).textContent = errorOrquestacion(error);
+                } finally { confirmar.disabled = false; }
+              });
+              dialogo.append(nodo("p", flujo.nombre), aviso, confirmar);
+              dialogo.showModal();
+            });
+            acciones.append(abrir, borrar);
+            fila.append(nodo("strong", flujo.nombre), acciones);
+            return fila;
+          }));
+        }
+
+        async function salvarFlujo(ejecutar, origen) {
+          if (guardandoFlujo) return;
+          const nombre = nombreFlujo.trim(), pasos = pasosParaGuardar();
+          if (!nombre) { avisoFlujo.textContent = t("Informe o nome do fluxo."); entradaFlujo.focus(); return; }
+          if (!pasos.length || pasos.length !== enlaces.size) {
+            avisoFlujo.textContent = t("Ligue todos os passos numa única cadeia a partir do Orquestrador.");
+            return;
+          }
+          const nodos = cadena(), anterior = idFlujo, estado = avisoFlujo;
+          guardandoFlujo = true;
+          actualizarEditorFlujo();
+          estado.textContent = "";
+          try {
+            const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: anterior, nombre, pasos } });
+            const guardado = respuesta.flujo || respuesta;
+            if (guardado.id && idFlujo === anterior) idFlujo = guardado.id;
+            await cargarGuardados();
+            if (!guardado.id && idFlujo === anterior) {
+              idFlujo = anterior || [...flujosGuardados].sort((a, b) => b.actualizado - a.actualizado)
+                .find(f => f.nombre === nombre && f.pasos.length === pasos.length &&
+                  f.pasos.every((paso, i) => paso.agente === pasos[i].agente && paso.instruccion === pasos[i].instruccion))?.id;
+            }
+            if (!idFlujo) throw new Error("flujo");
+            estado.textContent = t("Fluxo salvo.");
+            if (ejecutar && vistaHerramienta === "flujos" && estado === avisoFlujo) void pedirEjecucion({ flujo: idFlujo, nombre, nodos }, origen);
+          } catch (error) { estado.textContent = errorOrquestacion(error); }
+          finally {
+            guardandoFlujo = false;
+            actualizarEditorFlujo();
+          }
+        }
+
+        function abrirFlujos(origen) {
+          abrirHerramienta("flujos", "Fluxos", origen);
+          if (!editandoFlujo) { editandoFlujo = true; dibujar(); }
+          const formulario = nodo("form", "", "orq-formulario");
+          entradaFlujo = nodo("input", "");
+          entradaFlujo.required = true;
+          entradaFlujo.maxLength = 100;
+          entradaFlujo.oninput = () => { nombreFlujo = entradaFlujo.value; };
+          listaPasos = nodo("ol", "", "orq-lista-pasos");
+          listaFlujos = nodo("ul", "");
+          avisoFlujo = estadoLocal();
+          guardarFlujo = botonEnviar("Salvar fluxo");
+          ejecutarFlujo = botonPanel(t("Executar fluxo"), () => void salvarFlujo(true, ejecutarFlujo));
+          const acciones = nodo("div", "", "acciones");
+          acciones.append(guardarFlujo, ejecutarFlujo, botonPanel(t("Novo fluxo"), () => { if (!guardandoFlujo) cargarFlujo(); }));
+          formulario.onsubmit = evento => { evento.preventDefault(); void salvarFlujo(false, guardarFlujo); };
+          formulario.append(campo("Nome do fluxo", entradaFlujo), acciones);
+          const agente = nodo("select", "");
+          opciones(agente, trabajadores.map(id => [id, nombreAgente(id)]));
+          const repeticion = nodo("div", "", "orq-panel-cabecera");
+          repeticion.append(campo("Agente", agente), botonPanel(t("Duplicar nó"), () => {
+            if (Object.values(agentes).filter(a => a.extra).length >= 5) {
+              avisoFlujo.textContent = t("Um fluxo pode ter até seis passos.");
+              return;
+            }
+            duplicarAgente(agente.value);
+            ajustado = true;
+            pintar();
+          }));
+          cuerpo.append(formulario, avisoFlujo, nodo("p", t("Ligue as portas no canvas. Selecione uma conexão e pressione Delete para apagá-la.")),
+            listaPasos, repeticion, nodo("h2", t("Fluxos salvos")), listaFlujos);
+          actualizarEditorFlujo();
+          entradaFlujo.focus();
+          void cargarGuardados().catch(error => { if (vistaHerramienta === "flujos") avisoFlujo.textContent = errorOrquestacion(error); });
+        }
+
+        activar("chat", evento => abrirChat(evento.currentTarget));
+        activar("flujos", evento => abrirFlujos(evento.currentTarget));
+        activar("historial", evento => abrirHistorial(evento.currentTarget));
+        activar("cerrar-herramienta", () => cerrarHerramienta());
+        escena.addEventListener("keydown", evento => {
+          if (evento.key !== "Delete" || evento.defaultPrevented || !enlaceSeleccionado) return;
+          evento.preventDefault();
+          quitarEnlace(enlaceSeleccionado);
+        });
+
         const renombre = control("renombre"), entradaNombre = renombre.querySelector("input");
         function terminarRenombre() {
           renombre.hidden = true;
@@ -30099,7 +31028,7 @@ self.addEventListener("fetch", evento => {
         selectorFase.onchange = () => { filtroFase = selectorFase.value; pintarTareas(); };
         busqueda.oninput = pintarPaleta;
         activar("volver", () => cambiarVista("inicio"));
-        activar("actualizar", consultar);
+        activar("actualizar", () => { void consultar(); void consultarEjecuciones(true); });
         activar("ajustar", ajustar);
         activar("encuadrar", ajustar);
         activar("detalles", evento => abrirDetalles("", evento.currentTarget));
@@ -30117,7 +31046,10 @@ self.addEventListener("fetch", evento => {
         });
         seccion.addEventListener("keydown", evento => {
           if (evento.key !== "Escape") return;
-          if (!renombre.hidden) terminarRenombre();
+          if (evento.defaultPrevented) return;
+          if (!herramienta.hidden) cerrarHerramienta();
+          else if (origenPuerto) limpiarPuerto();
+          else if (!renombre.hidden) terminarRenombre();
           else if (izquierda.contains(document.activeElement)) cerrarIzquierda();
           else if (!derecha.hidden) cerrarDerecha();
           else if (!izquierda.hidden) cerrarIzquierda();
@@ -30127,11 +31059,14 @@ self.addEventListener("fetch", evento => {
 
         function sincronizar() {
           clearInterval(reloj);
+          clearInterval(relojEjecuciones);
           if (!visible()) return;
           if (!datos && !aviso.textContent) indicar(t("Consultando a ponte local…"));
           pintar();
           void consultar();
           reloj = setInterval(consultar, 5000);
+          void consultarEjecuciones(true);
+          relojEjecuciones = setInterval(() => void consultarEjecuciones(), 3000);
         }
         new ResizeObserver(() => {
           if (!visible()) return;
