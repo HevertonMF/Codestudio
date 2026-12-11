@@ -21,6 +21,7 @@
       "sin_red.mjs",
       "ia_local.mjs",
       "sitio.mjs",
+      "area_captura.mjs",
       "actualizar.mjs",
       "firmas.mjs",
       "origen_actualizacion.json",
