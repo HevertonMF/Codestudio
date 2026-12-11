@@ -22,17 +22,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
 
 export const AGENTES = ["code", "claude", "codex", "gemini", "ollama"];
 export const FASES = ["fila", "delegando", "ejecutando", "resuelto"];
-const NOMBRES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama" };
+export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama" };
 const MAX_TITULO = 140, MAX_DETALLE = 300, MAX_REGISTRO = 50, MAX_MANUALES = 100, MAX_MOVIDAS = 300;
 const MAX_RESUELTAS_MD = 15, MAX_PENDIENTES_MD = 150, MAX_ORCA_HECHAS = 10, MAX_TAREAS_MD_BYTES = 4_000_000;
 const ESPERA_ORCA = 4000, ESPERA_OLLAMA = 1500, CACHE_MS = 2000;
 
 // ---- rutas (se calculan en cada llamada: las pruebas cambian el HOME) ----
 export const rutaOrquestacion = () => path.join(os.homedir(), ".config", "codestudio", "orquestacion.json");
-const rutaOrca = () => path.join(os.homedir(), ".config", "orca", "linux-orca-cli-shim", "orca");
+export const rutaOrca = () => path.join(os.homedir(), ".config", "orca", "linux-orca-cli-shim", "orca");
 // raíz del repositorio = carpeta padre de scripts/ (dentro del programa empaquetado no hay TAREFAS.md: se ignora)
 const rutaTareasMd = () => process.env.CODESTUDIO_ORQ_TAREAS   // solo para las pruebas
   || path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "TAREFAS.md");
@@ -40,7 +41,8 @@ const rutaTareasMd = () => process.env.CODESTUDIO_ORQ_TAREAS   // solo para las 
 const urlOllama = () => `http://127.0.0.1:${Number(process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO) || 11434}/api/tags`;
 
 // ---- lo guardado ----
-const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [] });
+// ejecuciones, flujos y flujos_ejec son de orquestracion_ejecutar.mjs (que también los valida)
+const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [], ejecuciones: [], flujos: [], flujos_ejec: [] });
 const texto = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 function posicionesValidas(v) {
   const r = {};
@@ -64,6 +66,7 @@ function normalizar(d) {
   e.posiciones = posicionesValidas(d.posiciones);
   e.registro = (Array.isArray(d.registro) ? d.registro : [])
     .filter(r => r && Number.isFinite(r.t) && typeof r.texto === "string").map(r => ({ t: r.t, texto: texto(r.texto, 300) })).slice(-MAX_REGISTRO);
+  Object.assign(e, normalizarEjecutar(d));
   return e;
 }
 // si el archivo está roto, se guarda una copia (.corrompido) y se empieza de cero, sin error
@@ -73,7 +76,7 @@ export function leerGuardado() {
   try { return normalizar(JSON.parse(crudo)); }
   catch { try { if (!fs.existsSync(archivo + ".corrompido")) fs.copyFileSync(archivo, archivo + ".corrompido"); } catch {} return vacio(); }
 }
-function guardar(e) {
+export function guardarOrquestacion(e) {
   const archivo = rutaOrquestacion();
   fs.mkdirSync(path.dirname(archivo), { recursive: true, mode: 0o700 });
   const tmp = `${archivo}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
@@ -81,7 +84,7 @@ function guardar(e) {
   fs.renameSync(tmp, archivo);
   try { fs.chmodSync(archivo, 0o600); } catch {}
 }
-function anotar(e, mensaje) {
+export function anotarOrquestacion(e, mensaje) {
   e.registro.push({ t: Date.now(), texto: texto(mensaje, 300) });
   e.registro = e.registro.slice(-MAX_REGISTRO);
 }
@@ -213,7 +216,9 @@ export async function vistaOrquestacion() {
   const manuales = e.manuales.map(({ id, titulo, agente, fase }) => ({ id, titulo, agente, fase, origen: "manual" }));
   // las fases movidas a mano valen también para las tareas de TAREFAS.md y del Orca (la fuente no se toca)
   const ajenas = [...orca, ...leerTareasMd()].map(t => (e.movidas[t.id] ? { ...t, fase: e.movidas[t.id] } : t));
-  const tareas = [...manuales, ...ajenas];
+  // las ejecuciones lanzadas desde el panel: su agente del Orca no se repite como tarea «orca-»
+  const ejec = ejecucionesParaPanel(e);
+  const tareas = [...manuales, ...ejec.tareas, ...ajenas.filter(t => !(t.origen === "orca" && ejec.sesiones.has(t.id.slice(5))))];
   const activas = id => tareas.filter(t => t.agente === id && (t.fase === "ejecutando" || t.fase === "delegando"));
   const enFila = id => tareas.filter(t => t.agente === id && t.fase === "fila").length;
 
@@ -228,17 +233,17 @@ export async function vistaOrquestacion() {
       estado = instalado(cli) ? "espera" : "inactivo";
       detalle = estado === "espera" ? "pronto" : `CLI «${cli}» não encontrada`;
     }
-    if (ocupadas.length && (estado !== "inactivo" || ocupadas.some(t => t.origen === "orca"))) {
+    if (ocupadas.length && (estado !== "inactivo" || ejec.agentes.has(id) || ocupadas.some(t => t.origen === "orca" || t.origen === "ejecucion"))) {
       estado = "trabajando";
       detalle = ocupadas.length === 1 ? ocupadas[0].titulo : `${plural(ocupadas.length, "tarefa", "tarefas")} em execução`;
     }
     if (fila && estado !== "inactivo") detalle += ` · ${fila} na fila`;
-    return { id, nombre: NOMBRES[id], estado, detalle: corto(detalle, 200) };
+    return { id, nombre: NOMBRES_AGENTES[id], estado, detalle: corto(detalle, 200) };
   });
   // el Code, en el centro, coordina: trabaja si algún otro trabaja
   const quienes = agentes.filter(a => a.estado === "trabajando").map(a => a.nombre);
   const propias = activas("code"), filaCode = enFila("code");
-  const code = { id: "code", nombre: NOMBRES.code, estado: quienes.length || propias.length ? "trabajando" : "espera",
+  const code = { id: "code", nombre: NOMBRES_AGENTES.code, estado: quienes.length || propias.length ? "trabajando" : "espera",
     detalle: quienes.length ? `coordenando ${quienes.join(", ")}` : propias.length ? `${plural(propias.length, "tarefa", "tarefas")} em execução` : "orquestrador" };
   if (filaCode) code.detalle += ` · ${filaCode} na fila`;
   return { agentes: [code, ...agentes], tareas, posiciones: e.posiciones, registro: e.registro.slice(-MAX_REGISTRO), actualizado: Date.now() };
@@ -247,6 +252,8 @@ export async function vistaOrquestacion() {
 // ---- acciones (POST /pc/orquestacion) ----
 const falla = (codigo, status = 400) => Object.assign(new Error(codigo), { status });
 export async function accionOrquestacion(c) {
+  // lo de fuera se pide antes de leer lo guardado: entre leer y guardar no hay ningún «await» (otra escritura no se pierde)
+  const externas = c?.accion === "mover" ? await fuentesExternas() : null;
   const e = leerGuardado();
   switch (c?.accion) {
     case "crear": {
@@ -256,29 +263,29 @@ export async function accionOrquestacion(c) {
       if (e.manuales.length >= MAX_MANUALES) throw falla("lleno", 409);
       const t = { id: "man-" + crypto.randomBytes(6).toString("hex"), titulo, agente: c.agente, fase: "fila", creada: Date.now() };
       e.manuales.push(t);
-      anotar(e, `Tarefa criada para ${NOMBRES[c.agente]}: ${titulo}`);
+      anotarOrquestacion(e, `Tarefa criada para ${NOMBRES_AGENTES[c.agente]}: ${titulo}`);
       break;
     }
     case "mover": {
       if (!FASES.includes(c.fase)) throw falla("fase");
       const id = typeof c.id === "string" ? c.id : "";
       const manual = e.manuales.find(t => t.id === id);
-      if (manual) { manual.fase = c.fase; anotar(e, `«${manual.titulo}» → ${c.fase}`); break; }
+      if (manual) { manual.fase = c.fase; anotarOrquestacion(e, `«${manual.titulo}» → ${c.fase}`); break; }
       // las de TAREFAS.md y del Orca: solo si existen ahora; se guarda la fase elegida
-      const ajena = [...(await fuentesExternas()).orca, ...leerTareasMd()].find(t => t.id === id);
+      const ajena = [...externas.orca, ...leerTareasMd()].find(t => t.id === id);
       if (!ajena) throw falla("no_existe", 404);
       delete e.movidas[id];
       if (ajena.fase !== c.fase) e.movidas[id] = c.fase;
       const ids = Object.keys(e.movidas);
       if (ids.length > MAX_MOVIDAS) for (const viejo of ids.slice(0, ids.length - MAX_MOVIDAS)) delete e.movidas[viejo];
-      anotar(e, `«${ajena.titulo}» → ${c.fase}`);
+      anotarOrquestacion(e, `«${ajena.titulo}» → ${c.fase}`);
       break;
     }
     case "borrar": {
       const i = e.manuales.findIndex(t => t.id === c.id);
       if (i < 0) throw falla(typeof c.id === "string" && /^(md|orca)-/.test(c.id) ? "no_manual" : "no_existe", typeof c.id === "string" && /^(md|orca)-/.test(c.id) ? 403 : 404);
       const [t] = e.manuales.splice(i, 1);
-      anotar(e, `Tarefa apagada: ${t.titulo}`);
+      anotarOrquestacion(e, `Tarefa apagada: ${t.titulo}`);
       break;
     }
     case "posiciones":
@@ -288,18 +295,20 @@ export async function accionOrquestacion(c) {
     case "reponer":
       // vuelve al dibujo y a las fases de las fuentes; las tareas manuales se quedan
       e.posiciones = {}; e.movidas = {};
-      anotar(e, "Painel reposto");
+      anotarOrquestacion(e, "Painel reposto");
       break;
     default: throw falla("accion");
   }
-  guardar(e);
+  guardarOrquestacion(e);
   return vistaOrquestacion();
 }
 
 // ---- rutas ----
-export async function atenderOrquestacion({ req, ruta, responder, leerCuerpo }) {
+export async function atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos }) {
+  if (ruta.startsWith("/pc/orquestacion/")) return atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos });
   if (ruta !== "/pc/orquestacion") return false;
   try {
+    reanudar();   // sigue las ejecuciones que quedaron activas antes de reiniciar la puente
     if (req.method === "GET") responder(200, await vistaOrquestacion());
     else if (req.method === "POST") responder(200, await accionOrquestacion(await leerCuerpo(req)));
     else responder(405, { error: "metodo" });

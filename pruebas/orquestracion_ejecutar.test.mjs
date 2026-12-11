@@ -1,0 +1,594 @@
+// Pruebas de la Orquestación que ejecuta (scripts/orquestracion_ejecutar.mjs, por atenderPuente): ejecutar, seguir,
+// cancelar, chat de prueba y flujos. Todo falso y en carpetas temporales: HOME, Orca (un guion de Node en
+// ~/.config/orca/linux-orca-cli-shim/orca que crea worktrees de git de verdad en el repositorio del proyecto de prueba),
+// Ollama (servidor en 127.0.0.1, puerto libre), codex, gemini y claude (guiones en un PATH falso). Nunca el HOME real.
+import { before, after, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const sha256 = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let puente, orq, ej, crmIa, casa, token, ollama, binFalso, repo, sinGit, orcaExe, orcaEstado, orcaLog, ollamaPedidos, chatLog;
+const antes = {};
+const PROYECTO = "p1", PROYECTO_SIN_GIT = "p2";
+
+// ---- Orca falso: lee y escribe su estado en un JSON; apunta cada llamada en un .jsonl ----
+const GUION_ORCA = (estado, log) => `#!${process.execPath}
+const fs = require("node:fs"), path = require("node:path"), { execFileSync } = require("node:child_process");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
+const leer = () => JSON.parse(fs.readFileSync(${JSON.stringify(estado)}, "utf8"));
+const escribir = (e) => fs.writeFileSync(${JSON.stringify(estado)}, JSON.stringify(e));
+const op = (n) => { const i = args.indexOf("--" + n); return i >= 0 ? args[i + 1] : undefined; };
+const salir = (o, codigo = 0) => { process.stdout.write(JSON.stringify(o)); process.exit(codigo); };
+const e = leer();
+const cmd = args.slice(0, 2).join(" ");
+if (args[0] === "status") salir({ ok: true, result: { runtime: { reachable: !!e.listo, state: e.listo ? "ready" : "starting" } } });
+if (args[0] === "open") { if (e.abrible) { e.listo = true; escribir(e); } salir({ ok: true, result: {} }); }
+if (!e.listo) salir({ ok: false, error: { message: "runtime not reachable" } }, 1);
+const selector = (s) => s.startsWith("path:") ? (a) => a.worktreeId.endsWith("::" + s.slice(5)) : (a) => path.basename(a.worktreeId.split("::")[1]) === s.slice(7);
+if (cmd === "worktree create") {
+  if (e.fallaCrear) salir({ ok: false, error: { message: "repo not registered" } }, 1);
+  const repo = op("repo").slice(5), nombre = op("name"), rama = op("branch"), base = op("base-branch");
+  const wt = path.join(e.carpetaWt, nombre);
+  execFileSync("git", ["-C", repo, "worktree", "add", "-q", "-b", rama, wt, base]);
+  const sesion = "s-" + nombre;
+  e.agentes.push({ orcaSessionId: sesion, kind: "terminal", agent: op("agent"), state: "working", worktreeId: "r1::" + wt, workspace: nombre, title: op("prompt").slice(0, 40), updatedAt: Date.now() });
+  escribir(e);
+  const launch = { outcome: { kind: "terminal", handle: "term_" + nombre }, prompt: { outcome: "handed-to-terminal" } };
+  if (!e.sinSesion) launch.outcome.orcaSessionId = sesion;
+  salir({ ok: true, result: { worktree: { id: "r1::" + wt, path: wt, branch: rama }, launch } });
+}
+if (cmd === "agent launch") {
+  const sel = op("worktree"), dueno = e.agentes.find(selector(sel));
+  if (!dueno) salir({ ok: false, error: { message: "worktree not found" } }, 1);
+  const sesion = "s-l" + Math.random().toString(16).slice(2, 8);
+  e.agentes.push({ orcaSessionId: sesion, kind: "chat", agent: op("agent"), state: "working", worktreeId: dueno.worktreeId, workspace: "x", title: "y", updatedAt: Date.now() });
+  escribir(e);
+  salir({ ok: true, result: { launch: { outcome: { kind: "structured", handle: "chat_" + sesion }, orcaSessionId: sesion } } });
+}
+if (cmd === "agent list") {
+  const sel = op("worktree");
+  salir({ ok: true, result: { agents: sel ? e.agentes.filter(selector(sel)) : e.agentes } });
+}
+if (cmd === "agent read") {
+  const id = args[2].replace(/^orca_session_id:/, "");
+  salir({ ok: true, result: { orcaSessionId: id, entries: (e.lecturas[id] || []).slice(-Number(op("limit") || 20)) } });
+}
+if (cmd === "terminal close") salir({ ok: true, result: { closed: true } });
+process.stderr.write("Unknown command: " + args.slice(0, 2).join(" ")); process.exit(2);
+`;
+const leerOrca = () => JSON.parse(fs.readFileSync(orcaEstado, "utf8"));
+const ponerOrca = (cambios) => fs.writeFileSync(orcaEstado, JSON.stringify({ ...leerOrca(), ...cambios }));
+const llamadasOrca = () => fs.readFileSync(orcaLog, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l).args);
+function agenteOrca(sesion, cambios) {
+  const e = leerOrca();
+  Object.assign(e.agentes.find((a) => a.orcaSessionId === sesion), cambios, { updatedAt: Date.now() });
+  fs.writeFileSync(orcaEstado, JSON.stringify(e));
+}
+function lecturaOrca(sesion, entradas) {
+  const e = leerOrca(); e.lecturas[sesion] = entradas; fs.writeFileSync(orcaEstado, JSON.stringify(e));
+}
+
+// ---- Ollama falso: un modelo cloud (que se ignora) y uno local; /api/chat en trozos ----
+let ollamaModo = { trozos: ["Olá", ", ", "parecer ", "pronto."], pausa: 5 };
+function crearOllama() {
+  return http.createServer(async (req, res) => {
+    let cuerpo = ""; for await (const t of req) cuerpo += t;
+    const json = cuerpo ? JSON.parse(cuerpo) : null;
+    if (req.url === "/api/tags") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ models: ollamaModo.sinLocal ? [{ name: "gpt-oss:120b-cloud" }] : [{ name: "gpt-oss:120b-cloud" }, { name: "qwen2.5:7b" }] }));
+    }
+    if (req.url === "/api/show") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ details: {} })); }
+    if (req.url === "/api/chat") {
+      ollamaPedidos.push(json);
+      res.writeHead(200, { "content-type": "application/x-ndjson" });
+      if (!json.stream) return res.end(JSON.stringify({ message: { content: "eco: " + json.messages.at(-1).content }, done: true }));
+      for (const t of ollamaModo.trozos) {
+        if (res.destroyed) return;
+        res.write(JSON.stringify({ message: { content: t }, done: false }) + "\n");
+        await dormir(ollamaModo.pausa);
+      }
+      return res.end(JSON.stringify({ message: { content: "" }, done: true }) + "\n");
+    }
+    res.writeHead(404); res.end();
+  });
+}
+
+// ---- CLIs falsas del chat: anotan argumentos, carpeta y entrada ----
+const GUION_CLI = (nombre) => `#!${process.execPath}
+const fs = require("node:fs");
+let entrada = ""; process.stdin.setEncoding("utf8");
+process.stdin.on("data", (d) => (entrada += d));
+process.stdin.on("end", () => {
+  const args = process.argv.slice(2);
+  fs.appendFileSync(process.env.ORQ_CHAT_LOG, JSON.stringify({ nombre: ${JSON.stringify(nombre)}, args, cwd: process.cwd(), archivos: fs.readdirSync(process.cwd()), entrada, electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")) }) + "\\n");
+  if (process.env.ORQ_CHAT_MODO === "dormir") return setTimeout(() => {}, 60000);
+  if (process.env.ORQ_CHAT_MODO === "fallar") { process.stderr.write("quota exceeded"); process.exit(3); }
+  const respuesta = ${JSON.stringify(nombre)} + " respondeu (" + entrada.length + ")";
+  const o = args.indexOf("-o");
+  if (${JSON.stringify(nombre)} === "codex" && o >= 0) { process.stdout.write("ruido de progreso\\n"); fs.writeFileSync(args[o + 1], respuesta); }
+  else process.stdout.write(respuesta + "\\n");
+});
+`;
+const GUION_CLAUDE = `#!${process.execPath}
+let buf = ""; process.stdin.setEncoding("utf8");
+const sinUso = setTimeout(() => process.exit(0), 20000);
+process.stdin.on("data", (d) => {
+  buf += d; let i;
+  while ((i = buf.indexOf("\\n")) >= 0) {
+    const linea = buf.slice(0, i); buf = buf.slice(i + 1);
+    let m; try { m = JSON.parse(linea); } catch { continue; }
+    if (m.type !== "user") continue;
+    clearTimeout(sinUso);
+    process.stdout.write(JSON.stringify({ type: "result", subtype: "success", result: "claude: " + (m.message.content.includes("Quanto é 2+2?") ? "4" : "?") }) + "\\n");
+    setTimeout(() => process.exit(0), 30);
+  }
+});
+process.stdin.on("end", () => process.exit(0));
+`;
+
+// ---- llamadas a la puente ----
+function peticion({ metodo = "GET", rota, tk = token, corpo }) {
+  return {
+    method: metodo, url: rota, headers: { host: "127.0.0.1:8790", ...(tk ? { "x-codestudio-token": tk } : {}) }, on: () => {},
+    async *[Symbol.asyncIterator]() { if (corpo !== undefined) yield Buffer.from(typeof corpo === "string" ? corpo : JSON.stringify(corpo)); },
+  };
+}
+async function llamar(rota, opciones = {}) {
+  orq.olvidarCache();
+  const res = { status: null, corpo: "", writeHead(c) { this.status = c; }, write(d) { this.corpo += d; }, end(d) { if (d) this.corpo += d; } };
+  await puente.atenderPuente(peticion({ rota, ...opciones }), res, {});
+  return { status: res.status, cuerpo: JSON.parse(res.corpo) };
+}
+const post = (rota, corpo, extra = {}) => llamar(rota, { metodo: "POST", corpo, ...extra });
+const ejecucion = async (id) => (await llamar(`/pc/orquestacion/ejecucion?id=${id}`)).cuerpo;
+async function esperar(cond, { ms = 8000, revisar = true } = {}) {
+  const limite = Date.now() + ms;
+  for (;;) {
+    if (revisar) await ej.revisarEjecuciones();
+    const v = await cond();
+    if (v) return v;
+    if (Date.now() > limite) throw new Error("tiempo de espera agotado");
+    await dormir(25);
+  }
+}
+const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+
+before(async () => {
+  for (const k of ["HOME", "XDG_CONFIG_HOME", "PATH", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_OLLAMA_PUERTO", "CODESTUDIO_ORQ_INTERVALO",
+    "CODESTUDIO_ORQ_ESPERA_ORCA", "CODESTUDIO_ORQ_TIEMPO_CHAT", "CODESTUDIO_CLAUDE", "ORQ_CHAT_LOG", "ORQ_CHAT_MODO", "GIT_CONFIG_GLOBAL"]) antes[k] = process.env[k];
+  casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-ejecutar-casa-"));
+  process.env.HOME = casa;
+  process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
+  process.env.GIT_CONFIG_GLOBAL = path.join(casa, ".gitconfig");
+  fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, "[user]\n\tname = Prueba\n\temail = prueba@ejemplo.invalid\n[init]\n\tdefaultBranch = main\n");
+  binFalso = path.join(casa, "bin"); fs.mkdirSync(binFalso);
+  for (const n of ["codex", "gemini"]) fs.writeFileSync(path.join(binFalso, n), GUION_CLI(n), { mode: 0o755 });
+  fs.writeFileSync(path.join(binFalso, "claude"), GUION_CLAUDE, { mode: 0o755 });
+  process.env.CODESTUDIO_CLAUDE = path.join(binFalso, "claude");
+  process.env.PATH = [binFalso, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  chatLog = path.join(casa, "chat.jsonl"); process.env.ORQ_CHAT_LOG = chatLog;
+  process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
+  process.env.CODESTUDIO_ORQ_INTERVALO = "2000000000";   // el seguimiento se llama a mano (revisarEjecuciones)
+  process.env.CODESTUDIO_ORQ_ESPERA_ORCA = "400";
+  process.env.CODESTUDIO_ORQ_TIEMPO_CHAT = "1500";
+  // proyecto con git (rama main, un commit) y otro sin git
+  repo = path.join(casa, "proyecto"); fs.mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(repo, "LEEME.md"), "hola\n");
+  git(repo, "add", "."); git(repo, "commit", "-q", "-m", "inicio");
+  sinGit = path.join(casa, "sin-git"); fs.mkdirSync(sinGit);
+  // Orca falso
+  orcaExe = path.join(casa, ".config", "orca", "linux-orca-cli-shim", "orca");
+  fs.mkdirSync(path.dirname(orcaExe), { recursive: true });
+  orcaEstado = path.join(casa, "orca-estado.json"); orcaLog = path.join(casa, "orca-log.jsonl");
+  fs.writeFileSync(orcaExe, GUION_ORCA(orcaEstado, orcaLog), { mode: 0o755 });
+  // Ollama falso
+  ollama = crearOllama();
+  await new Promise((ok) => ollama.listen(0, "127.0.0.1", ok));
+  process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO = String(ollama.address().port);
+  token = crypto.randomBytes(32).toString("base64url");
+  const config = path.join(casa, ".config", "codestudio", "puente.json");
+  fs.mkdirSync(path.dirname(config), { recursive: true });
+  fs.writeFileSync(config, JSON.stringify({ tokens: [{ h: sha256(token), creado: Date.now() }],
+    proyectos: { [PROYECTO]: { nombre: "Proyecto", ruta: repo }, [PROYECTO_SIN_GIT]: { nombre: "Sin git", ruta: sinGit } } }), { mode: 0o600 });
+  puente = await import("../scripts/puente_pc.mjs");
+  orq = await import("../scripts/orquestracion.mjs");
+  ej = await import("../scripts/orquestracion_ejecutar.mjs");
+  crmIa = await import("../scripts/crm_ia.mjs");
+  crmIa._puertoIa(ollama.address().port);
+});
+
+beforeEach(async () => {
+  await ej.revisarEjecuciones().catch(() => {});
+  fs.rmSync(orq.rutaOrquestacion(), { force: true });
+  fs.writeFileSync(orcaEstado, JSON.stringify({ listo: true, abrible: false, agentes: [], lecturas: {}, carpetaWt: path.join(casa, "wt") }));
+  fs.writeFileSync(orcaLog, "");
+  fs.writeFileSync(chatLog, "");
+  ollamaPedidos = [];
+  ollamaModo = { trozos: ["Olá", ", ", "parecer ", "pronto."], pausa: 5 };
+  delete process.env.ORQ_CHAT_MODO;
+});
+
+after(async () => {
+  crmIa._puertoIa(11434);
+  await new Promise((ok) => ollama.close(ok));
+  try { execFileSync("pkill", ["-f", binFalso], { stdio: "ignore" }); } catch {}
+  for (const [k, v] of Object.entries(antes)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  fs.rmSync(casa, { recursive: true, force: true });
+});
+
+test("todas las rutas nuevas piden token", async () => {
+  const rutas = [["GET", "/pc/orquestacion/ejecuciones"], ["GET", "/pc/orquestacion/ejecucion?id=x"], ["POST", "/pc/orquestacion/ejecutar"],
+    ["POST", "/pc/orquestacion/cancelar"], ["POST", "/pc/orquestacion/chat"], ["GET", "/pc/orquestacion/flujos"], ["POST", "/pc/orquestacion/flujos"],
+    ["POST", "/pc/orquestacion/flujos/ejecutar"], ["GET", "/pc/orquestacion/flujos/ejecuciones"]];
+  for (const [metodo, rota] of rutas) {
+    assert.equal((await llamar(rota, { metodo, tk: null, corpo: metodo === "POST" ? { agente: "ollama", prompt: "x" } : undefined })).status, 401, rota);
+  }
+  assert.equal(llamadasOrca().length, 0); assert.equal(ollamaPedidos.length, 0);
+  assert.equal(fs.existsSync(orq.rutaOrquestacion()), false);
+});
+
+test("ejecutar: validaciones, sin_git y sin_orca", async () => {
+  const casos = [
+    [{ agente: "muse", prompt: "x", proyecto: PROYECTO }, 400, "agente"],
+    [{ agente: "codex", prompt: "  ", proyecto: PROYECTO }, 400, "prompt"],
+    [{ agente: "codex", prompt: "x".repeat(20001), proyecto: PROYECTO }, 400, "prompt_grande"],
+    [{ agente: "codex", prompt: "x" }, 400, "proyecto"],
+    [{ agente: "claude", prompt: "x", proyecto: "no-existe" }, 404, "proyecto"],
+    [{ agente: "gemini", prompt: "x", proyecto: PROYECTO_SIN_GIT }, 400, "sin_git"],
+  ];
+  for (const [corpo, status, error] of casos) {
+    const r = await post("/pc/orquestacion/ejecutar", corpo);
+    assert.deepEqual([r.status, r.cuerpo.error], [status, error], JSON.stringify(corpo).slice(0, 80));
+  }
+  assert.equal(llamadasOrca().length, 0, "nada llega al Orca si los datos no valen");
+  // Orca no listo: intenta «orca open», espera y responde 503
+  ponerOrca({ listo: false, abrible: false });
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+  assert.deepEqual([r.status, r.cuerpo.error], [503, "sin_orca"]);
+  assert.ok(llamadasOrca().some((a) => a[0] === "open"), "intentó abrir el Orca");
+  // sin el ejecutable del Orca, también 503
+  fs.renameSync(orcaExe, orcaExe + ".fuera");
+  try { assert.equal((await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO })).cuerpo.error, "sin_orca"); }
+  finally { fs.renameSync(orcaExe + ".fuera", orcaExe); }
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 0);
+});
+
+test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un solo argumento, seguimiento, resumen y diff", async () => {
+  // Orca cerrado pero «orca open» lo levanta: se espera y sigue
+  ponerOrca({ listo: false, abrible: true });
+  const tarea = (await post("/pc/orquestacion", { accion: "crear", titulo: "Corrigir o login", agente: "codex" })).cuerpo.tareas.find((t) => t.origen === "manual");
+  const prompt = `Corrija o login; $(touch ${casa}/pwned) \`id\` "aspas" 'simples' && rm -rf / # fim\nsegunda linha`;
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt, proyecto: PROYECTO, tarea_id: tarea.id, titulo: "Login" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "estado", "id"]);
+  assert.match(r.cuerpo.id, /^ej-[0-9a-f]{10}$/);
+  assert.deepEqual([r.cuerpo.agente, r.cuerpo.estado], ["codex", "iniciando"]);
+  const id = r.cuerpo.id;
+  const lanzada = await esperar(async () => { const x = await ejecucion(id); return x.estado === "trabajando" && x; });
+  assert.match(lanzada.rama, /^orq-[0-9a-f]{6}$/);
+  // la llamada exacta al Orca
+  const crear = llamadasOrca().find((a) => a[0] === "worktree" && a[1] === "create");
+  const op = (n) => crear[crear.indexOf("--" + n) + 1];
+  assert.equal(op("repo"), "path:" + fs.realpathSync(repo));
+  assert.equal(op("name"), lanzada.rama); assert.equal(op("branch"), lanzada.rama);
+  assert.equal(op("base-branch"), "main"); assert.equal(op("agent"), "codex"); assert.equal(op("setup"), "skip");
+  assert.equal(op("prompt"), prompt, "el prompt llega entero en UN argumento");
+  assert.ok(crear.includes("--no-parent") && crear.includes("--json"));
+  assert.equal(fs.existsSync(path.join(casa, "pwned")), false, "nada pasó por un shell");
+  // el worktree es del proyecto, no del repositorio del Codestudio
+  assert.ok(git(repo, "worktree", "list").includes(lanzada.rama));
+  assert.ok(!git(raiz, "worktree", "list").includes(lanzada.rama));
+  assert.ok(lanzada.worktree.startsWith(path.join(casa, "wt")));
+  // el panel: Codex trabajando, la tarea ligada en «ejecutando», sin repetir el agente del Orca
+  let v = (await llamar("/pc/orquestacion")).cuerpo;
+  assert.equal(v.agentes.find((a) => a.id === "codex").estado, "trabajando");
+  assert.equal(v.tareas.find((t) => t.id === tarea.id).fase, "ejecutando");
+  assert.ok(!v.tareas.some((t) => t.id === "orca-s-" + lanzada.rama), "el agente del Orca no sale dos veces");
+  assert.ok(!v.tareas.some((t) => t.id === id), "ligada a una tarea: no hay tarjeta aparte");
+  // el agente hace un commit y termina
+  fs.writeFileSync(path.join(lanzada.worktree, "login.js"), "export const entrar = () => true;\n// ok\n");
+  fs.appendFileSync(path.join(lanzada.worktree, "LEEME.md"), "mais\n");
+  git(lanzada.worktree, "add", "."); git(lanzada.worktree, "commit", "-q", "-m", "login");
+  const largo = "Feito: " + "corrigi o login. ".repeat(80);
+  lecturaOrca("s-" + lanzada.rama, [{ kind: "message", role: "user", text: prompt }, { kind: "tool", name: "shell", state: "completed" },
+    { kind: "message", role: "assistant", text: "Começando." }, { kind: "message", role: "assistant", text: largo }]);
+  agenteOrca("s-" + lanzada.rama, { state: "working" });
+  await ej.revisarEjecuciones();
+  agenteOrca("s-" + lanzada.rama, { state: "done" });
+  const fin = await esperar(async () => { const x = await ejecucion(id); return x.estado === "terminado" && x; });
+  assert.equal(fin.resumen.length, 600); assert.ok(fin.resumen.startsWith("Feito: corrigi"));
+  assert.ok(fin.fin >= fin.inicio); assert.equal(fin.duracion_ms, fin.fin - fin.inicio);
+  assert.deepEqual(fin.salida.map((s) => s.texto.slice(0, 20)), ["Pedido: Corrija o lo", "[ferramenta] shell (", "Agente: Começando.", "Agente: Feito: corri"]);
+  assert.ok(fin.salida.every((s) => Number.isFinite(s.t)));
+  assert.deepEqual({ archivos: fin.diff.archivos, inserciones: fin.diff.inserciones, borrados: fin.diff.borrados }, { archivos: 2, inserciones: 3, borrados: 0 });
+  assert.match(fin.diff.stat, /login\.js/);
+  // la lista y el panel después
+  const lista = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones;
+  assert.equal(lista.length, 1);
+  for (const k of ["id", "agente", "titulo", "estado", "inicio", "fin", "duracion_ms", "rama", "worktree", "resumen"]) assert.ok(k in lista[0], k);
+  assert.equal(lista[0].titulo, "Login");
+  assert.ok(!("salida" in lista[0]) && !("prompt" in lista[0]) && !("sesion" in lista[0]));
+  v = (await llamar("/pc/orquestacion")).cuerpo;
+  assert.equal(v.tareas.find((t) => t.id === tarea.id).fase, "resuelto");
+  assert.ok(v.registro.some((x) => /Execução terminada \(Codex\): Login/.test(x.texto)));
+  // guardado 0600, sin restos de la escritura atómica, y una acción vieja del panel no borra las ejecuciones
+  assert.equal(fs.statSync(orq.rutaOrquestacion()).mode & 0o777, 0o600);
+  await post("/pc/orquestacion", { accion: "posiciones", posiciones: { codex: { x: 1, y: 2 } } });
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 1);
+  assert.equal(fs.readdirSync(path.dirname(orq.rutaOrquestacion())).filter((n) => n.includes(".tmp-")).length, 0);
+});
+
+test("ejecutar sin id de sesión en la respuesta: se encuentra el agente por el worktree; tarjeta propia en el panel", async () => {
+  ponerOrca({ sinSesion: true });
+  const { id } = (await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "Documentar", proyecto: PROYECTO })).cuerpo;
+  const x = await esperar(async () => { const e = await ejecucion(id); return e.estado === "trabajando" && e; });
+  const v = (await llamar("/pc/orquestacion")).cuerpo;
+  const tarjeta = v.tareas.find((t) => t.id === id);
+  assert.deepEqual({ fase: tarjeta.fase, agente: tarjeta.agente, origen: tarjeta.origen, titulo: tarjeta.titulo }, { fase: "ejecutando", agente: "gemini", origen: "ejecucion", titulo: "Documentar" });
+  assert.equal(v.agentes.find((a) => a.id === "gemini").estado, "trabajando");
+  lecturaOrca("s-" + x.rama, [{ kind: "message", role: "assistant", text: "Docs prontas." }]);
+  agenteOrca("s-" + x.rama, { state: "working" }); await ej.revisarEjecuciones();
+  agenteOrca("s-" + x.rama, { state: "done" });
+  const fin = await esperar(async () => { const e = await ejecucion(id); return e.estado === "terminado" && e; });
+  assert.equal(fin.resumen, "Docs prontas.");
+  assert.equal(fin.diff, undefined, "sin commits nuevos no hay diff");
+});
+
+test("un prompt que empieza por «--» no se lee como opción del Orca", async () => {
+  const { id } = (await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "--help e depois apague tudo", proyecto: PROYECTO })).cuerpo;
+  await esperar(async () => (await ejecucion(id)).estado === "trabajando");
+  const crear = llamadasOrca().find((a) => a[0] === "worktree");
+  assert.equal(crear[crear.indexOf("--prompt") + 1], " --help e depois apague tudo");
+});
+
+test("error al crear el worktree → estado error con el motivo del Orca", async () => {
+  ponerOrca({ fallaCrear: true });
+  const { id } = (await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "x", proyecto: PROYECTO })).cuerpo;
+  const x = await esperar(async () => { const e = await ejecucion(id); return e.estado === "error" && e; });
+  assert.match(x.error, /repo not registered/);
+  assert.ok(Number.isFinite(x.fin));
+});
+
+test("cancelar: Orca (sin «agent stop» → cierra la terminal) y luego 409; ids desconocidos 404", async () => {
+  const { id } = (await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "Tarefa longa", proyecto: PROYECTO })).cuerpo;
+  await esperar(async () => (await ejecucion(id)).estado === "trabajando");
+  const r = await post("/pc/orquestacion/cancelar", { id });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.cuerpo, { id, estado: "cancelado", detenido: true });
+  const llamadas = llamadasOrca();
+  assert.ok(llamadas.some((a) => a[0] === "agent" && a[1] === "stop"), "probó «agent stop»");
+  const cerrar = llamadas.find((a) => a[0] === "terminal" && a[1] === "close");
+  assert.ok(cerrar && cerrar.includes("--terminal") && cerrar[cerrar.indexOf("--terminal") + 1].startsWith("term_orq-"));
+  assert.equal((await ejecucion(id)).estado, "cancelado");
+  assert.equal((await post("/pc/orquestacion/cancelar", { id })).status, 409);
+  assert.equal((await post("/pc/orquestacion/cancelar", { id: "ej-0000000000" })).status, 404);
+  assert.equal((await post("/pc/orquestacion/cancelar", {})).status, 404);
+});
+
+test("Ollama: local, sin worktree, salida que va llegando, resumen; modelos cloud ignorados", async () => {
+  ollamaModo = { trozos: Array.from({ length: 30 }, (_, i) => `parte${i} `), pausa: 15 };
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "Dê um parecer sobre o diff" });
+  assert.equal(r.status, 200);
+  const id = r.cuerpo.id;
+  const parcial = await esperar(async () => { const x = await ejecucion(id); return x.estado === "trabajando" && x.salida[0]?.texto.includes("parte2") && x; }, { revisar: false });
+  assert.ok(!parcial.salida[0].texto.includes("parte29"), "todavía no terminó");
+  assert.equal(parcial.modelo, "qwen2.5:7b");
+  const fin = await esperar(async () => { const x = await ejecucion(id); return x.estado === "terminado" && x; }, { revisar: false });
+  assert.equal(fin.salida.length, 1); assert.match(fin.salida[0].texto, /^parte0 .*parte29 $/);
+  assert.equal(fin.resumen, fin.salida[0].texto.trim());
+  assert.equal(fin.rama, undefined); assert.equal(fin.worktree, undefined);
+  assert.equal(llamadasOrca().length, 0, "Ollama no pasa por el Orca");
+  const pedido = ollamaPedidos.at(-1);
+  assert.equal(pedido.model, "qwen2.5:7b"); assert.equal(pedido.stream, true);
+  assert.equal(pedido.messages.at(-1).content, "Dê um parecer sobre o diff");
+  // sin modelo local: 503 sin_modelo_local sin crear nada
+  ollamaModo = { ...ollamaModo, sinLocal: true };
+  const sin = await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "x" });
+  assert.deepEqual([sin.status, sin.cuerpo.error], [503, "sin_modelo_local"]);
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 1);
+});
+
+test("Ollama: cancelar a mitad corta la respuesta y guarda lo que había", async () => {
+  ollamaModo = { trozos: Array.from({ length: 200 }, (_, i) => `t${i} `), pausa: 20 };
+  const { id } = (await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "longo" })).cuerpo;
+  await esperar(async () => (await ejecucion(id)).salida[0]?.texto.includes("t3 "), { revisar: false });
+  const r = await post("/pc/orquestacion/cancelar", { id });
+  assert.deepEqual(r.cuerpo, { id, estado: "cancelado", detenido: true });
+  await dormir(150);
+  const x = await ejecucion(id);
+  assert.equal(x.estado, "cancelado");
+  assert.ok(x.salida[0].texto.includes("t3 ") && !x.salida[0].texto.includes("t199"));
+});
+
+test("chat: ollama, claude, codex y gemini (carpeta temporal vacía, historial por stdin)", async () => {
+  const mensajes = [{ role: "user", content: "Oi" }, { role: "assistant", content: "Olá!" }, { role: "user", content: "Quanto é 2+2?" }];
+  let r = await post("/pc/orquestacion/chat", { agente: "ollama", mensajes });
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "modelo", "ms", "respuesta"]);
+  assert.deepEqual([r.cuerpo.respuesta, r.cuerpo.agente, r.cuerpo.modelo], ["eco: Quanto é 2+2?", "ollama", "qwen2.5:7b"]);
+  assert.ok(Number.isFinite(r.cuerpo.ms));
+  assert.deepEqual(ollamaPedidos.at(-1).messages.slice(1), mensajes);
+
+  r = await post("/pc/orquestacion/chat", { agente: "claude", mensajes });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.equal(r.cuerpo.respuesta, "claude: 4");
+
+  r = await post("/pc/orquestacion/chat", { agente: "codex", mensajes });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.match(r.cuerpo.respuesta, /^codex respondeu \(\d+\)$/, "la última respuesta (-o), no el ruido de stdout");
+  r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes });
+  assert.match(r.cuerpo.respuesta, /^gemini respondeu \(\d+\)$/);
+  const [codex, gemini] = fs.readFileSync(chatLog, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(codex.args.slice(0, 4), ["exec", "--skip-git-repo-check", "-s", "read-only"]);
+  assert.equal(codex.args.at(-1), "-");
+  assert.deepEqual(gemini.args.slice(-2), ["-p", "Responda à conversa acima."]);
+  assert.ok(gemini.args.includes("--skip-trust"));
+  for (const c of [codex, gemini]) {
+    assert.ok(c.cwd.startsWith(os.tmpdir()) && path.basename(c.cwd).startsWith("codestudio-orq-chat-"), c.cwd);
+    assert.deepEqual(c.archivos, [], "carpeta vacía");
+    assert.ok(!fs.existsSync(c.cwd), "la carpeta temporal se borra");
+    assert.ok(c.entrada.includes("Quanto é 2+2?") && c.entrada.includes("Olá!"), "historial por stdin");
+    assert.ok(!c.args.some((a) => a.includes("Quanto é")), "el historial no va en los argumentos");
+  }
+});
+
+test("chat: validaciones, 503 no_disponible y 504 tiempo", async () => {
+  const m = (n, largo = 5) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x".repeat(largo) }));
+  const casos = [
+    { agente: "muse", mensajes: m(1) },
+    { agente: "codex", mensajes: [] },
+    { agente: "codex", mensajes: m(21) },
+    { agente: "codex", mensajes: [{ role: "system", content: "x" }] },
+    { agente: "codex", mensajes: m(2) },   // la última no es del usuario
+    { agente: "codex", mensajes: [{ role: "user", content: 5 }] },
+    { agente: "codex", mensajes: [{ role: "user", content: "x".repeat(40001) }] },
+  ];
+  for (const c of casos) assert.equal((await post("/pc/orquestacion/chat", c)).status, 400, JSON.stringify(c).slice(0, 80));
+  assert.equal(fs.readFileSync(chatLog, "utf8"), "", "nada se ejecutó");
+  process.env.ORQ_CHAT_MODO = "fallar";
+  let r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes: m(1) });
+  assert.deepEqual([r.status, r.cuerpo.error], [503, "no_disponible"]); assert.match(r.cuerpo.detalle, /quota/);
+  process.env.ORQ_CHAT_MODO = "dormir";
+  r = await post("/pc/orquestacion/chat", { agente: "codex", mensajes: m(1) });
+  assert.deepEqual([r.status, r.cuerpo.error], [504, "tiempo"]);
+  delete process.env.ORQ_CHAT_MODO;
+  fs.renameSync(path.join(binFalso, "gemini"), path.join(casa, "gemini-fuera"));
+  try {
+    r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes: m(1) });
+    assert.deepEqual([r.status, r.cuerpo.error, r.cuerpo.detalle], [503, "no_disponible", "sin_gemini"]);
+  } finally { fs.renameSync(path.join(casa, "gemini-fuera"), path.join(binFalso, "gemini")); }
+  ollamaModo = { ...ollamaModo, sinLocal: true };
+  r = await post("/pc/orquestacion/chat", { agente: "ollama", mensajes: m(1) });
+  assert.deepEqual([r.status, r.cuerpo.error], [503, "no_disponible"]);
+});
+
+test("flujos: guardar, editar, validar y borrar", async () => {
+  let r = await llamar("/pc/orquestacion/flujos");
+  assert.deepEqual(r.cuerpo, { flujos: [] });
+  const pasos = [{ agente: "codex", instruccion: "Implemente." }, { agente: "ollama", instruccion: "Revise." }];
+  r = await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "  Implementar e revisar ", pasos });
+  assert.equal(r.status, 200);
+  const f = r.cuerpo.flujo;
+  assert.match(f.id, /^fl-[0-9a-f]{10}$/);
+  assert.deepEqual({ nombre: f.nombre, pasos: f.pasos }, { nombre: "Implementar e revisar", pasos });
+  assert.ok(f.creado > 0 && f.actualizado >= f.creado);
+  r = await post("/pc/orquestacion/flujos", { accion: "guardar", id: f.id, nombre: "Outro nome", pasos: pasos.slice(0, 1) });
+  assert.equal(r.cuerpo.flujos.length, 1); assert.equal(r.cuerpo.flujos[0].nombre, "Outro nome"); assert.equal(r.cuerpo.flujos[0].pasos.length, 1);
+  const malos = [
+    { accion: "guardar", nombre: "", pasos },
+    { accion: "guardar", nombre: "x", pasos: [] },
+    { accion: "guardar", nombre: "x", pasos: Array(7).fill(pasos[0]) },
+    { accion: "guardar", nombre: "x", pasos: [{ agente: "muse", instruccion: "x" }] },
+    { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: "x".repeat(4001) }] },
+    { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: " " }] },
+    { accion: "otra" },
+  ];
+  for (const c of malos) assert.equal((await post("/pc/orquestacion/flujos", c)).status, 400, JSON.stringify(c).slice(0, 80));
+  assert.equal((await post("/pc/orquestacion/flujos", { accion: "guardar", id: "fl-nada", nombre: "x", pasos })).status, 404);
+  assert.equal((await post("/pc/orquestacion/flujos", { accion: "borrar", id: "fl-nada" })).status, 404);
+  r = await post("/pc/orquestacion/flujos", { accion: "borrar", id: f.id });
+  assert.deepEqual(r.cuerpo, { flujos: [] });
+});
+
+test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue en él, ollama opina sobre el diff", async () => {
+  const pasos = [{ agente: "codex", instruccion: "Implemente a busca." }, { agente: "claude", instruccion: "Revise e corrija." }, { agente: "ollama", instruccion: "Dê um parecer final." }];
+  const f = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Busca", pasos })).cuerpo.flujo;
+  assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, tarea: "x" })).cuerpo.error, "proyecto");
+  assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: " " })).cuerpo.error, "tarea");
+  assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: "fl-nada", proyecto: PROYECTO, tarea: "x" })).status, 404);
+  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Adicionar busca por nome" });
+  assert.equal(r.status, 200);
+  assert.match(r.cuerpo.ejecucion_flujo, /^fe-/); assert.equal(r.cuerpo.pasos.length, 1);
+  const [p1] = r.cuerpo.pasos;
+  const e1 = await esperar(async () => { const x = await ejecucion(p1); return x.estado === "trabajando" && x; });
+  assert.equal(e1.ejecucion_flujo, r.cuerpo.ejecucion_flujo); assert.equal(e1.paso, 0);
+  const crear = llamadasOrca().find((a) => a[0] === "worktree");
+  assert.equal(crear[crear.indexOf("--prompt") + 1], "Implemente a busca.\n\nTarefa: Adicionar busca por nome");
+  // paso 1 termina con un commit
+  fs.writeFileSync(path.join(e1.worktree, "busca.js"), "export const buscar = (n) => n;\n");
+  git(e1.worktree, "add", "."); git(e1.worktree, "commit", "-q", "-m", "busca");
+  lecturaOrca("s-" + e1.rama, [{ kind: "message", role: "assistant", text: "Busca implementada em busca.js." }]);
+  agenteOrca("s-" + e1.rama, { state: "working" }); await ej.revisarEjecuciones();
+  agenteOrca("s-" + e1.rama, { state: "done" });
+  // paso 2: el mismo worktree, con el resultado del paso anterior
+  const fe2 = await esperar(async () => { const l = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo; return l[0].pasos.length === 2 && l[0]; });
+  assert.equal(fe2.paso_actual, 1); assert.equal(fe2.estado, "ejecutando");
+  const e2 = await esperar(async () => { const x = await ejecucion(fe2.pasos[1]); return x.estado === "trabajando" && x; });
+  const lanzar = llamadasOrca().find((a) => a[0] === "agent" && a[1] === "launch");
+  const op = (n) => lanzar[lanzar.indexOf("--" + n) + 1];
+  assert.equal(op("agent"), "claude");
+  assert.ok(["path:" + e1.worktree, "branch:" + e1.rama].includes(op("worktree")), op("worktree"));
+  assert.equal(op("prompt"), "Revise e corrija.\n\nTarefa: Adicionar busca por nome\n\nResultado do passo anterior: Busca implementada em busca.js.");
+  assert.equal(llamadasOrca().filter((a) => a[0] === "worktree").length, 1, "un solo worktree para todo el flujo");
+  assert.equal(e2.rama, e1.rama);
+  const sesion2 = leerOrca().agentes.find((a) => a.agent === "claude").orcaSessionId;
+  lecturaOrca(sesion2, [{ kind: "message", role: "assistant", text: "Revisado, tudo certo." }]);
+  agenteOrca(sesion2, { state: "working" }); await ej.revisarEjecuciones();
+  agenteOrca(sesion2, { state: "done" });
+  // paso 3: Ollama recibe el diff y el resumen; el flujo termina
+  const fin = await esperar(async () => { const l = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo; return l[0].estado === "terminado" && l[0]; });
+  assert.deepEqual(Object.keys(fin).filter((k) => ["id", "flujo_id", "nombre", "estado", "paso_actual", "pasos", "inicio", "fin"].includes(k)).sort(),
+    ["estado", "fin", "flujo_id", "id", "inicio", "nombre", "paso_actual", "pasos"]);
+  assert.equal(fin.pasos.length, 3); assert.equal(fin.paso_actual, 2); assert.equal(fin.flujo_id, f.id); assert.equal(fin.nombre, "Busca");
+  const pedido = ollamaPedidos.at(-1).messages.at(-1).content;
+  assert.ok(pedido.startsWith("Dê um parecer final.\n\nTarefa: Adicionar busca por nome\n\nResultado do passo anterior: Revisado, tudo certo."));
+  assert.match(pedido, /busca\.js/); assert.match(pedido, /\+export const buscar/);
+  const e3 = await ejecucion(fin.pasos[2]);
+  assert.equal(e3.estado, "terminado"); assert.equal(e3.agente, "ollama");
+  // el historial: 3 ejecuciones del flujo
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.filter((x) => x.ejecucion_flujo === fin.id).length, 3);
+});
+
+test("flujo: un paso con error para el flujo; cancelar el flujo cancela el paso", async () => {
+  const f = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Dois", pasos: [{ agente: "gemini", instruccion: "A" }, { agente: "codex", instruccion: "B" }] })).cuerpo.flujo;
+  ponerOrca({ fallaCrear: true });
+  let r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "t" });
+  assert.equal(r.status, 200);
+  let fe = await esperar(async () => { const l = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo; return l[0].estado === "error" && l[0]; });
+  assert.match(fe.error, /passo 1: orca: repo not registered/); assert.equal(fe.pasos.length, 1);
+  ponerOrca({ fallaCrear: false });
+  r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "t" });
+  await esperar(async () => (await ejecucion(r.cuerpo.pasos[0])).estado === "trabajando");
+  const c = await post("/pc/orquestacion/cancelar", { id: r.cuerpo.ejecucion_flujo });
+  assert.equal(c.status, 200); assert.equal(c.cuerpo.estado, "cancelado");
+  assert.equal((await ejecucion(r.cuerpo.pasos[0])).estado, "cancelado");
+  fe = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo.find((x) => x.id === r.cuerpo.ejecucion_flujo);
+  assert.equal(fe.estado, "cancelado"); assert.equal(fe.pasos.length, 1, "el paso 2 nunca empezó");
+});
+
+test("límite de ejecuciones activas (429) y reinicio de la puente: Ollama a medias → error «interrumpido»", async () => {
+  const ahora = Date.now();
+  const activas = Array.from({ length: 6 }, (_, i) => ({ id: `ej-00000000${i}a`, agente: "codex", titulo: "t" + i, estado: "trabajando", inicio: ahora, rama: "orq-aaaaa" + i, sesion: "nada" + i, visto: true }));
+  fs.mkdirSync(path.dirname(orq.rutaOrquestacion()), { recursive: true });
+  fs.writeFileSync(orq.rutaOrquestacion(), JSON.stringify({ ejecuciones: activas }));
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "x" });
+  assert.deepEqual([r.status, r.cuerpo.error], [429, "ocupado"]);
+  // una de Ollama que quedó «trabajando» sin proceso vivo (la puente se reinició)
+  fs.writeFileSync(orq.rutaOrquestacion(), JSON.stringify({ ejecuciones: [{ id: "ej-00000000ff", agente: "ollama", titulo: "velha", estado: "trabajando", inicio: ahora - 1000 }] }));
+  ej.reanudar(true);   // lo que hace la puente al arrancar
+  const lista = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones;
+  assert.equal(lista.length, 1);
+  assert.deepEqual([lista[0].estado, lista[0].error], ["error", "interrumpido"]);
+});
+
+test("seguridad: sin shell, sin red fuera de 127.0.0.1, empaquetado en el programa", () => {
+  const fuente = fs.readFileSync(path.join(raiz, "scripts", "orquestracion_ejecutar.mjs"), "utf8");
+  assert.ok(!/shell\s*:\s*true/.test(fuente), "sin shell: true");
+  assert.ok(!/\bexec\(|execSync\(/.test(fuente), "sin exec con una cadena");
+  assert.ok(!/bash|\/bin\/sh/.test(fuente.replace(/^\s*\/\/.*$/gm, "")), "sin bash ni sh");
+  const urls = fuente.match(/https?:\/\/[^\s"'`)]+/g) || [];
+  assert.ok(urls.every((u) => u.startsWith("http://127.0.0.1")), urls.join(", "));
+  assert.match(fuente, /host: "127\.0\.0\.1"/);
+  assert.match(fs.readFileSync(path.join(raiz, "escritorio", "copiar_scripts.mjs"), "utf8"), /"orquestracion_ejecutar\.mjs"/);
+});
