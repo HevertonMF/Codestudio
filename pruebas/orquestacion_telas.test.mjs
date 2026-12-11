@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const panel = html.slice(html.indexOf("      function crearOrquestacion("), html.indexOf("      let sincronizarOrquestacion;"));
@@ -18,7 +19,7 @@ test("El editor usa un plano SVG con los seis nodos y cinco conexiones", () => {
   assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.map\(id => \["code", id\]\)\]/);
   assert.match(panel, /const trabajadores = \["claude", "codex", "gemini", "ollama"\]/);
   assert.match(panel, /M \$\{x1\} \$\{y1\} C /);
-  assert.match(panel, /toggleAttribute\("data-activa", agenteActivo\(agentes\[destino\]\.tipo\)\)/);
+  assert.match(panel, /toggleAttribute\("data-activa", activa\)/);
   assert.doesNotMatch(panel, /marco-orbita|orq-esfera|<canvas|React/);
 });
 
@@ -140,5 +141,32 @@ test("Los textos de ejecución están en el diccionario y en la exportación", (
     "Esta função ainda não está disponível na ponte.", "O tempo de resposta se esgotou."]) {
     assert.ok(local[texto], texto);
     assert.ok(exportado.includes(JSON.stringify(local[texto])), texto);
+  }
+});
+
+test("Inicio muestra la elección antes de enviar el prompt por la ejecución existente", () => {
+  assert.match(panel, /id === "inicio"\) \{\s*void pedirEjecucion\(\{ desdeInicio: true \}, origen\)/);
+  assert.match(panel, /t\("Clique para pedir uma tarefa"\)/);
+  assert.match(panel, /"O que você quer fazer\?"/);
+  assert.match(panel, /opciones\(selectorAgente, \[\["", t\("Deixar o Code escolher"\)\]/);
+  assert.match(panel, /if \(desdeInicio\) prompt.oninput = actualizarAgente/);
+  assert.match(panel, /t\("Code escolheu \{agente\}\. \{motivo\}"/);
+  assert.match(panel, /opciones\(proyecto,[^]*?vinculado\?\.id\)/);
+  assert.match(panel, /agenteEnInicio = agente;[^]*?dibujar\(\);[^]*?pedirPuente\("\/ejecutar"/);
+  assert.match(panel, /trabajadores.some\(agente => agenteEnInicio === agente \|\| agenteActivo\(agente\)\)/);
+});
+
+test("La elección por palabras clave respeta los acentos, los límites y la prioridad", () => {
+  const [codigo] = html.match(/^      function elegirAgenteOrquestacion\([\s\S]*?^      }/m);
+  const elegir = runInNewContext(`(${codigo})`);
+  for (const [prompt, agente] of [
+    ["Revisão do botão", "codex"], ["Ajustar el layout", "codex"],
+    ["Pedir uma segunda opinião", "gemini"], ["Faça um resumo rápido", "ollama"],
+    ["Explica este error", "ollama"], ["Corrigir o backend", "claude"],
+    ["Corrigir a localização", "claude"]
+  ]) {
+    const resultado = elegir(prompt);
+    assert.equal(resultado.agente, agente, prompt);
+    assert.ok(resultado.motivo, prompt);
   }
 });
