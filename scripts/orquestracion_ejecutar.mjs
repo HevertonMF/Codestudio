@@ -1,0 +1,830 @@
+// Puente con el PC, parte de la Orquestación que EJECUTA de verdad: mandar una tarea a un agente (Claude, Codex y Gemini
+// por el Orca, en un worktree propio del proyecto elegido; Ollama directo en este PC), seguirla, cancelarla, el chat de
+// prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
+// Host y del token de scripts/puente_pc.mjs. Fechas en ms.
+//
+//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo? }
+//        → 200 { id, agente, estado: "iniciando" } | 400 sin_git | 503 sin_orca | 503 sin_ollama/sin_modelo_local | 429 ocupado
+//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes)
+//   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
+//   POST /pc/orquestacion/cancelar { id } → { id, estado: "cancelado", detenido }
+//   POST /pc/orquestacion/chat { agente, mensajes } → { respuesta, agente, modelo, ms } | 504 tiempo | 503 no_disponible
+//   GET  /pc/orquestacion/flujos → { flujos }   POST { accion: "guardar"|"borrar", ... } → { flujo?, flujos }
+//   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea } → { ejecucion_flujo, pasos: [ids] }
+//   GET  /pc/orquestacion/flujos/ejecuciones → [{ id, flujo_id, nombre, estado, paso_actual, pasos, inicio, fin? }]
+//
+// Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
+// del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
+// siempre por git_seguro.mjs. El worktree lo crea el Orca en el repositorio del PROYECTO elegido (--repo path:<raíz git>).
+// El chat corre en una carpeta temporal vacía, sin herramientas de escritura (codex -s read-only, gemini --approval-mode plan).
+//
+// El estado se guarda en ~/.config/codestudio/orquestacion.json (el mismo archivo del panel; escritura atómica 0600):
+// «ejecuciones», «flujos» y «flujos_ejec». Mientras haya algo activo, cada ~5 s se consulta el Orca.
+import { execFile, spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { ejecutarGit } from "./git_seguro.mjs";
+import { claudeDisponible, pedirClaude, MODELO_NORMAL } from "./claude_local.mjs";
+import { modeloLocalOllama } from "./crm_ia.mjs";
+import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
+
+export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama"];
+export const ESTADOS = ["iniciando", "trabajando", "terminado", "error", "cancelado"];
+const ACTIVOS = new Set(["iniciando", "trabajando"]);
+const MAX_PROMPT = 20_000, MAX_TITULO = 140, MAX_RESUMEN = 600, MAX_ERROR = 300, MAX_TAREA = 8000, MAX_INSTRUCCION = 4000;
+const MAX_GUARDADAS = 100, MAX_LISTA = 50, MAX_ACTIVAS = 6, MAX_SALIDA = 100, MAX_TEXTO_SALIDA = 4000;
+const MAX_OLLAMA_MEMORIA = 256 * 1024, MAX_OLLAMA_GUARDADO = 32 * 1024, MAX_STAT = 20_000, MAX_DIFF_PARA_OLLAMA = 12_000;
+const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
+const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
+const TIEMPO_OLLAMA_EJEC = 15 * 60_000, TIEMPO_MAX_EJECUCION = 12 * 3600_000;
+const SIN_AGENTE_MS = 10 * 60_000, DONE_MINIMO_MS = 20_000;
+// solo las pruebas cambian estos tiempos (la máquina sigue siendo 127.0.0.1)
+const intervalo = () => Number(process.env.CODESTUDIO_ORQ_INTERVALO) || 5000;
+const esperaOrca = () => Number(process.env.CODESTUDIO_ORQ_ESPERA_ORCA) || 60_000;
+const tiempoChat = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_CHAT) || 120_000;
+const puertoOllama = () => Number(process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO) || 11434;
+
+// ---- utilidades ----
+const falla = (codigo, status = 400, detalle) => Object.assign(new Error(codigo), { status, ...(detalle ? { detalle } : {}) });
+const texto = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const corto = (t, max) => { t = String(t ?? ""); return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t; };
+const idNuevo = prefijo => prefijo + crypto.randomBytes(5).toString("hex");
+const nombreAgente = a => NOMBRES_AGENTES[a] || a;
+// entorno de los procesos hijos: sin lo del Electron ni NODE_OPTIONS
+function entornoLimpio() {
+  const e = { ...process.env };
+  for (const k of Object.keys(e)) if (k.startsWith("ELECTRON_") || k === "NODE_OPTIONS") delete e[k];
+  return e;
+}
+// busca el ejecutable en el PATH y en las carpetas de siempre, sin abrir ningún proceso
+function buscarEjecutable(nombre) {
+  const casa = os.homedir();
+  const carpetas = [...String(process.env.PATH || "").split(path.delimiter), path.join(casa, ".local/bin"), path.join(casa, ".npm-global/bin"), "/usr/local/bin"];
+  for (const c of carpetas.filter(Boolean)) {
+    const r = path.join(c, nombre);
+    try { fs.accessSync(r, fs.constants.X_OK); if (fs.statSync(r).isFile()) return r; } catch {}
+  }
+  return null;
+}
+
+// ---- lo guardado (forma y límites; lo llama normalizar() de orquestracion.mjs) ----
+const CAMPOS_EJ = {
+  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
+  resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
+  tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
+  en_worktree: "b", prompt: "s",
+};
+function copiarCampos(o, campos) {
+  const r = {};
+  for (const [k, tipo] of Object.entries(campos)) {
+    const v = o[k];
+    if (tipo === "s" && typeof v === "string") r[k] = v.slice(0, { texto: MAX_OLLAMA_GUARDADO, prompt: MAX_PROMPT, tarea: MAX_TAREA }[k] || 2000);
+    else if (tipo === "n" && Number.isFinite(v)) r[k] = v;
+    else if (tipo === "b" && typeof v === "boolean") r[k] = v;
+    else if (tipo === "a" && Array.isArray(v)) r[k] = v.filter(x => typeof x === "string").slice(0, MAX_PASOS);
+  }
+  return r;
+}
+function pasosValidos(pasos) {
+  if (!Array.isArray(pasos) || pasos.length < 1 || pasos.length > MAX_PASOS) return null;
+  const r = [];
+  for (const p of pasos) {
+    if (!p || !AGENTES_EJECUTAN.includes(p.agente) || typeof p.instruccion !== "string") return null;
+    const instruccion = p.instruccion.trim();
+    if (!instruccion || instruccion.length > MAX_INSTRUCCION) return null;
+    r.push({ agente: p.agente, instruccion });
+  }
+  return r;
+}
+export function normalizarEjecutar(d) {
+  const lista = (v) => (Array.isArray(v) ? v : []);
+  const ejecuciones = lista(d?.ejecuciones)
+    .filter(x => x && typeof x.id === "string" && x.id.startsWith("ej-") && AGENTES_EJECUTAN.includes(x.agente) && ESTADOS.includes(x.estado))
+    .map(x => copiarCampos(x, CAMPOS_EJ)).slice(-MAX_GUARDADAS);
+  const flujos = lista(d?.flujos)
+    .filter(f => f && typeof f.id === "string" && f.id.startsWith("fl-") && texto(f.nombre, MAX_NOMBRE) && pasosValidos(f.pasos))
+    .map(f => ({ id: f.id.slice(0, 40), nombre: texto(f.nombre, MAX_NOMBRE), pasos: pasosValidos(f.pasos),
+      creado: Number(f.creado) || 0, actualizado: Number(f.actualizado) || 0 })).slice(0, MAX_FLUJOS);
+  const flujos_ejec = lista(d?.flujos_ejec)
+    .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
+    .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
+      proyecto: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a" }),
+      definicion: pasosValidos(f.definicion) }))
+    .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
+  return { ejecuciones, flujos, flujos_ejec };
+}
+// leer → cambiar → guardar, sin «await» en medio (todo en el mismo proceso: nadie escribe entre medias)
+function cambiar(fn) {
+  const e = leerGuardado();
+  const r = fn(e);
+  guardarOrquestacion(e);
+  return r;
+}
+const buscarEj = (e, id) => e.ejecuciones.find(x => x.id === id);
+function actualizarEj(id, cambios) {
+  return cambiar(e => { const ej = buscarEj(e, id); if (ej) Object.assign(ej, cambios); return ej ? { ...ej } : null; });
+}
+
+// lo que ve la pantalla de una ejecución (sin los campos internos)
+function publica(ej) {
+  const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
+  for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
+  if (Number.isFinite(ej.paso)) r.paso = ej.paso;
+  if (ej.atencion && ACTIVOS.has(ej.estado)) r.atencion = true;
+  return r;
+}
+const publicaFlujoEj = f => {
+  const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
+    total_pasos: f.definicion.length };
+  for (const k of ["fin", "rama", "worktree", "error"]) if (f[k] !== undefined) r[k] = f[k];
+  return r;
+};
+
+// ---- tareas del panel ligadas a una ejecución (tarea_id) ----
+function moverTarea(e, tareaId, fase) {
+  if (!tareaId) return;
+  const manual = e.manuales.find(t => t.id === tareaId);
+  if (manual) { manual.fase = fase; return; }
+  if (/^(md|orca)-/.test(tareaId) && tareaId.length <= 80) e.movidas[tareaId] = fase;
+}
+
+// ---- Orca ----
+function orca(args, tiempo = 30_000) {
+  const exe = rutaOrca();
+  try { fs.accessSync(exe, fs.constants.X_OK); } catch { return Promise.resolve({ codigo: 127, json: null, stdout: "", stderr: "sin_orca" }); }
+  return new Promise(ok => {
+    execFile(exe, args, { timeout: tiempo, maxBuffer: 16_000_000, windowsHide: true, env: entornoLimpio() }, (e, stdout, stderr) => {
+      let json = null;
+      try { json = JSON.parse(String(stdout)); } catch {}
+      ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, json, stdout: String(stdout || ""), stderr: String(stderr || "") });
+    });
+  });
+}
+const mensajeOrca = r => corto(texto(r.json?.error?.message || r.json?.error || r.json?.message || r.stderr || r.stdout || "orca", 2000), MAX_ERROR);
+async function orcaListo() {
+  const r = await orca(["status", "--json"], 10_000);
+  const rt = r.json?.result?.runtime;
+  return r.codigo === 0 && rt && rt.reachable === true && (rt.state === undefined || rt.state === "ready");
+}
+// si el Orca no está listo: «orca open» y se espera hasta ~60 s (una sola espera a la vez)
+let abriendo = null;
+export function asegurarOrca() {
+  if (abriendo) return abriendo;
+  abriendo = (async () => {
+    if (await orcaListo()) return true;
+    try { fs.accessSync(rutaOrca(), fs.constants.X_OK); } catch { return false; }
+    const limite = Date.now() + esperaOrca();
+    orca(["open", "--json"], esperaOrca());
+    while (Date.now() < limite) {
+      await new Promise(ok => setTimeout(ok, Math.min(1500, Math.max(50, limite - Date.now()))));
+      if (await orcaListo()) return true;
+    }
+    return false;
+  })().finally(() => { abriendo = null; });
+  return abriendo;
+}
+// busca una clave en un objeto (la forma de la respuesta del Orca cambia entre versiones)
+function buscarClave(o, nombres, nivel = 0) {
+  if (!o || typeof o !== "object" || nivel > 6) return null;
+  for (const k of nombres) if (typeof o[k] === "string" && o[k]) return o[k];
+  for (const v of Object.values(o)) { const r = buscarClave(v, nombres, nivel + 1); if (r) return r; }
+  return null;
+}
+const sinPrefijoSesion = s => (s ? String(s).replace(/^orca_session_id:/, "") : null);
+function datosLanzamiento(json) {
+  const res = json?.result ?? json ?? {};
+  const wt = res.worktree && typeof res.worktree === "object" ? res.worktree : {};
+  let worktree = wt.path || wt.worktreePath || null;
+  const idWt = wt.id || res.worktreeId;
+  if (!worktree && typeof idWt === "string" && idWt.includes("::")) worktree = idWt.split("::").slice(1).join("::");
+  const launch = res.launch ?? res;
+  return {
+    worktree: typeof worktree === "string" && path.isAbsolute(worktree) ? worktree : null,
+    sesion: sinPrefijoSesion(buscarClave(launch, ["orcaSessionId", "sessionId"])),
+    handle: launch?.outcome?.handle || res.agentTerminalHandle || null,
+    tipo: launch?.outcome?.kind || null,
+  };
+}
+
+// ---- git del proyecto ----
+async function prepararRepo(ruta) {
+  const top = await ejecutarGit(ruta, ["rev-parse", "--show-toplevel"], { timeout: 15_000 });
+  if (top.codigo !== 0 || !top.stdout.trim()) throw falla("sin_git", 400);
+  const repo = top.stdout.trim();
+  const sha = await ejecutarGit(repo, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { timeout: 15_000 });
+  if (sha.codigo !== 0 || !/^[0-9a-f]{40,64}$/.test(sha.stdout.trim())) throw falla("sin_git", 400, "sin_commits");
+  const rama = await ejecutarGit(repo, ["symbolic-ref", "--quiet", "--short", "HEAD"], { timeout: 15_000 });
+  const base = rama.codigo === 0 && rama.stdout.trim() ? rama.stdout.trim() : sha.stdout.trim();
+  return { repo, base, base_sha: sha.stdout.trim() };
+}
+const ramaValida = r => typeof r === "string" && /^orq-[0-9a-f]{6,12}$/.test(r);
+// diff de la rama contra la base (solo si hay commits nuevos)
+async function diffDeRama(ej, conTexto = false) {
+  if (!ej.repo || !ramaValida(ej.rama) || !ej.base_sha) return null;
+  const ref = `refs/heads/${ej.rama}`;
+  const cuenta = await ejecutarGit(ej.repo, ["rev-list", "--count", `${ej.base_sha}..${ref}`], { timeout: 15_000 });
+  if (cuenta.codigo !== 0 || !(Number(cuenta.stdout.trim()) > 0)) return null;
+  const rango = `${ej.base_sha}...${ref}`;
+  const num = await ejecutarGit(ej.repo, ["diff", "--numstat", "--no-renames", rango], { timeout: 30_000 });
+  const stat = await ejecutarGit(ej.repo, ["-c", "core.quotepath=off", "diff", "--stat=120", "--no-color", "--no-renames", rango], { timeout: 30_000 });
+  if (num.codigo !== 0) return null;
+  let archivos = 0, inserciones = 0, borrados = 0;
+  for (const l of num.stdout.split("\n")) {
+    const m = l.match(/^(\d+|-)\t(\d+|-)\t/);
+    if (!m) continue;
+    archivos++; inserciones += Number(m[1]) || 0; borrados += Number(m[2]) || 0;
+  }
+  const r = { archivos, inserciones, borrados, stat: corto(stat.stdout.trimEnd(), MAX_STAT), commits: Number(cuenta.stdout.trim()) };
+  if (conTexto) {
+    const parche = await ejecutarGit(ej.repo, ["diff", "--no-color", "--no-renames", "-U2", rango], { timeout: 30_000, maxBuffer: 8_000_000 });
+    r.parche = corto(parche.stdout, MAX_DIFF_PARA_OLLAMA);
+  }
+  return r;
+}
+
+// ---- en memoria: procesos de Ollama en curso y su texto ----
+const ollamaVivos = new Map();   // id → { controlador, texto }
+
+// ---- crear una ejecución ----
+function contarActivas(e) { return e.ejecuciones.filter(x => ACTIVOS.has(x.estado)).length; }
+function agregarEjecucion(e, ej) {
+  e.ejecuciones.push(ej);
+  // se quitan las más viejas que ya terminaron
+  while (e.ejecuciones.length > MAX_GUARDADAS) {
+    const i = e.ejecuciones.findIndex(x => !ACTIVOS.has(x.estado));
+    if (i < 0) break;
+    e.ejecuciones.splice(i, 1);
+  }
+}
+
+// opciones: { agente, prompt, titulo, proyecto, tarea_id, repo/base/base_sha (ya comprobados), rama/worktree (paso de flujo
+// en una rama que ya existe), ejecucion_flujo, paso }
+function iniciarEjecucion(o) {
+  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree"]) if (o[k]) ej[k] = o[k];
+  if (Number.isFinite(o.paso)) ej.paso = o.paso;
+  if (o.agente !== "ollama") {
+    if (o.rama) { ej.rama = o.rama; ej.en_worktree = true; }
+    else ej.rama = "orq-" + crypto.randomBytes(3).toString("hex");
+  }
+  cambiar(e => {
+    agregarEjecucion(e, ej);
+    moverTarea(e, o.tarea_id, "ejecutando");
+    anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
+  });
+  if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
+  else lanzarOrca(ej.id, o.prompt);
+  vigilar();
+  return ej;
+}
+
+async function lanzarOrca(id, texto_) {
+  const ej = { ...buscarEj(leerGuardado(), id) };
+  // un prompt que empieza por «-» no puede confundirse con una opción del Orca
+  const prompt = texto_.startsWith("-") ? " " + texto_ : texto_;
+  const args = ej.en_worktree
+    ? ["agent", "launch", "--agent", ej.agente, "--worktree", ej.worktree ? `path:${ej.worktree}` : `branch:${ej.rama}`, "--prompt", prompt, "--json"]
+    : ["worktree", "create", "--repo", `path:${ej.repo}`, "--name", ej.rama, "--branch", ej.rama, "--base-branch", ej.base,
+      "--agent", ej.agente, "--prompt", prompt, "--setup", "skip", "--no-parent", "--json"];
+  const r = await orca(args, 180_000);
+  const actual = { ...buscarEj(leerGuardado(), id) };
+  if (!ACTIVOS.has(actual.estado)) return;   // cancelada mientras se lanzaba
+  if (r.codigo !== 0 || r.json?.ok === false) return terminar(id, "error", { error: "orca: " + mensajeOrca(r) });
+  const d = datosLanzamiento(r.json);
+  const cambios = { estado: "trabajando" };
+  if (d.worktree && !actual.worktree) cambios.worktree = d.worktree;
+  if (d.sesion) cambios.sesion = d.sesion;
+  if (d.handle) cambios.handle = String(d.handle).slice(0, 200);
+  if (d.tipo) cambios.tipo = String(d.tipo).slice(0, 40);
+  actualizarEj(id, cambios);
+}
+
+// ---- Ollama (local) ----
+function pedirOllamaChat(cuerpo, { tiempo, senal, alTrozo, max = MAX_OLLAMA_MEMORIA }) {
+  return new Promise((ok, mal) => {
+    const datos = Buffer.from(JSON.stringify(cuerpo));
+    let terminado = false, buf = "", total = 0, acumulado = "";
+    const fin = (f, v) => { if (!terminado) { terminado = true; clearTimeout(reloj); senal?.removeEventListener("abort", abortar); f(v); } };
+    const req = http.request({ host: "127.0.0.1", port: puertoOllama(), path: "/api/chat", method: "POST", agent: false,
+      headers: { "content-type": "application/json", "content-length": datos.length } }, res => {
+      if (res.statusCode !== 200) { res.resume(); return fin(mal, falla("ia_error", 502)); }
+      res.setEncoding("utf8");
+      res.on("data", t => {
+        total += t.length;
+        if (total > max * 4) { req.destroy(); return fin(mal, falla("ia_respuesta_grande", 502)); }
+        buf += t;
+        let n;
+        while ((n = buf.indexOf("\n")) >= 0) {
+          const linea = buf.slice(0, n).trim(); buf = buf.slice(n + 1);
+          if (!linea) continue;
+          let j; try { j = JSON.parse(linea); } catch { continue; }
+          if (j.error) { req.destroy(); return fin(mal, falla("ia_error", 502, texto(String(j.error), MAX_ERROR))); }
+          const trozo = j.message?.content || "";
+          if (trozo && acumulado.length < max) { acumulado = (acumulado + trozo).slice(0, max); alTrozo?.(acumulado); }
+          if (j.done) { req.destroy(); return fin(ok, acumulado); }
+        }
+      });
+      res.on("end", () => {
+        // sin «stream»: un solo objeto JSON
+        if (buf.trim()) { try { const j = JSON.parse(buf); acumulado = (acumulado + (j.message?.content || "")).slice(0, max); } catch {} }
+        fin(ok, acumulado);
+      });
+      res.on("error", () => fin(mal, falla("ia_error", 502)));
+    });
+    const abortar = () => { req.destroy(); fin(mal, falla("cancelado", 499)); };
+    senal?.addEventListener("abort", abortar, { once: true });
+    const reloj = setTimeout(() => { req.destroy(); fin(mal, falla("tiempo", 504)); }, tiempo);
+    req.on("error", () => fin(mal, falla("sin_ollama", 503)));
+    req.end(datos);
+  });
+}
+const SISTEMA_OLLAMA = "Você é um assistente de programação que roda no PC do usuário. Não tem acesso a arquivos nem a ferramentas: " +
+  "responda só com texto (análise, parecer, plano ou código sugerido). Responda em português do Brasil.";
+async function elegirModelo() {
+  const { modelo, motivo } = await modeloLocalOllama((codigo, status) => falla(codigo, status));
+  if (!modelo) throw falla(motivo || "sin_modelo_local", 503);
+  return modelo;
+}
+async function correrOllama(id, prompt, modeloElegido) {
+  const controlador = new AbortController(), vivo = { controlador, texto: "" };
+  ollamaVivos.set(id, vivo);
+  let ultimoGuardado = 0;
+  try {
+    const modelo = modeloElegido || await elegirModelo();
+    actualizarEj(id, { estado: "trabajando", modelo });
+    const respuesta = await pedirOllamaChat({ model: modelo, stream: true, messages: [{ role: "system", content: SISTEMA_OLLAMA }, { role: "user", content: prompt }] }, {
+      tiempo: TIEMPO_OLLAMA_EJEC, senal: controlador.signal,
+      alTrozo: t => {
+        vivo.texto = t;
+        if (Date.now() - ultimoGuardado > 2000) { ultimoGuardado = Date.now(); actualizarEj(id, { texto: t.slice(0, MAX_OLLAMA_GUARDADO) }); }
+      },
+    });
+    vivo.texto = respuesta;
+    if (controlador.signal.aborted) return;
+    terminar(id, "terminado", { texto: respuesta.slice(0, MAX_OLLAMA_GUARDADO), resumen: corto(respuesta.trim(), MAX_RESUMEN) || "(sem resposta)" });
+  } catch (err) {
+    if (controlador.signal.aborted) return;   // la cancelación ya dejó el estado
+    terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message, texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) });
+  } finally {
+    ollamaVivos.delete(id);
+  }
+}
+
+// ---- fin de una ejecución ----
+function terminar(id, estado, extra = {}) {
+  const ej = cambiar(e => {
+    const x = buscarEj(e, id);
+    if (!x || !ACTIVOS.has(x.estado)) return null;
+    Object.assign(x, extra, { estado, fin: Date.now() });
+    x.duracion_ms = x.fin - x.inicio;
+    delete x.atencion;
+    if (estado === "error") x.error = corto(texto(x.error || "error", 1000), MAX_ERROR);
+    if (!x.ejecucion_flujo) moverTarea(e, x.tarea_id, estado === "terminado" ? "resuelto" : "fila");
+    const palabra = { terminado: "terminada", error: "com erro", cancelado: "cancelada" }[estado];
+    anotarOrquestacion(e, `Execução ${palabra} (${nombreAgente(x.agente)}): ${x.titulo}`);
+    return { ...x };
+  });
+  if (ej?.ejecucion_flujo) avanzarFlujos().catch(() => {});
+  return ej;
+}
+
+// ---- salida de una ejecución del Orca ----
+function salidaDeEntradas(entradas, inicio) {
+  return (Array.isArray(entradas) ? entradas : []).slice(-MAX_SALIDA).map(x => {
+    const t = Number(x?.t ?? x?.timestamp ?? x?.createdAt ?? x?.time);
+    let linea;
+    if (x?.kind === "message") linea = `${x.role === "user" ? "Pedido" : "Agente"}: ${x.text ?? ""}`;
+    else if (x?.kind === "tool") linea = `[ferramenta] ${x.name ?? ""}${x.state ? ` (${x.state})` : ""}`;
+    else if (x?.kind === "error") linea = `[erro] ${x.text ?? ""}`;
+    else linea = String(x?.text ?? x?.kind ?? "");
+    return { t: Number.isFinite(t) && t > 0 ? t : inicio, texto: corto(linea, MAX_TEXTO_SALIDA), ...(x?.kind ? { tipo: String(x.kind).slice(0, 20) } : {}) };
+  });
+}
+async function leerAgente(sesion, limite = 100) {
+  const r = await orca(["agent", "read", `orca_session_id:${sesion}`, "--limit", String(limite), "--json"], 20_000);
+  if (r.codigo !== 0 || !r.json?.result) return null;
+  const entradas = Array.isArray(r.json.result.entries) ? r.json.result.entries : [];
+  const ultima = [...entradas].reverse().find(x => x?.kind === "message" && x.role === "assistant" && typeof x.text === "string" && x.text.trim());
+  return { entradas, resumen: ultima ? corto(ultima.text.trim(), MAX_RESUMEN) : null, estado: r.json.result.state ?? null };
+}
+
+// ---- seguimiento (cada ~5 s mientras haya algo activo) ----
+let reloj = null, revisando = null, reanudado = false;
+function hayActivas() {
+  const e = leerGuardado();
+  return e.ejecuciones.some(x => ACTIVOS.has(x.estado)) || e.flujos_ejec.some(f => f.estado === "ejecutando");
+}
+export function vigilar() {
+  if (reloj) return;
+  reloj = setInterval(() => {
+    revisarEjecuciones().then(() => { if (!hayActivas()) { clearInterval(reloj); reloj = null; } }).catch(() => {});
+  }, intervalo());
+  reloj.unref?.();
+}
+// al arrancar la puente: las de Ollama no sobreviven a un reinicio; las del Orca siguen en el Orca y se vuelven a seguir
+export function reanudar(forzar = false) {
+  if (reanudado && !forzar) return;
+  reanudado = true;
+  const huerfanas = leerGuardado().ejecuciones.filter(x => x.agente === "ollama" && ACTIVOS.has(x.estado) && !ollamaVivos.has(x.id));
+  for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
+  if (hayActivas()) vigilar();
+}
+export function revisarEjecuciones() {
+  if (revisando) return revisando;
+  revisando = (async () => {
+    const activas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) && x.agente !== "ollama");
+    // las que todavía se están lanzando (sin «trabajando») se miran solo para el tiempo máximo
+    for (const ej of activas) {
+      try { await revisarUna(ej); } catch {}
+    }
+    await avanzarFlujos();
+  })().finally(() => { revisando = null; });
+  return revisando;
+}
+async function revisarUna(ej) {
+  const ahora = Date.now();
+  if (ahora - ej.inicio > TIEMPO_MAX_EJECUCION) return terminar(ej.id, "error", { error: "tiempo" });
+  if (ej.estado !== "trabajando") return;
+  const selector = ej.worktree ? `path:${ej.worktree}` : `branch:${ej.rama}`;
+  const r = await orca(["agent", "list", "--worktree", selector, "--json"], 15_000);
+  if (r.codigo !== 0 || !r.json) {
+    // el Orca no responde ahora: se vuelve a intentar; si el agente no apareció nunca en 10 min, error
+    if (!ej.visto && ahora - ej.inicio > SIN_AGENTE_MS) return terminar(ej.id, "error", { error: "sin_agente" });
+    return;
+  }
+  const lista = (r.json.result?.agents ?? r.json.agents ?? []).filter(a => a && typeof a === "object" && a.orcaSessionId);
+  let agente = ej.sesion ? lista.find(a => sinPrefijoSesion(a.orcaSessionId) === ej.sesion) : null;
+  if (!agente && !ej.sesion) {
+    // sin id de sesión en la respuesta del lanzamiento: el primer agente de ese tipo que apareció después del inicio
+    // y que no es de otra ejecución (en un flujo varios pasos comparten el worktree)
+    const ocupadas = new Set(leerGuardado().ejecuciones.filter(x => x.sesion && x.id !== ej.id).map(x => x.sesion));
+    agente = lista.filter(a => a.agent === ej.agente && (Number(a.updatedAt) || 0) >= ej.inicio - 10_000 && !ocupadas.has(sinPrefijoSesion(a.orcaSessionId)))
+      .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))[0] || null;
+  }
+  if (agente) {
+    const cambios = { visto: true, sesion: sinPrefijoSesion(agente.orcaSessionId) };
+    if (!ej.worktree && typeof agente.worktreeId === "string" && agente.worktreeId.includes("::")) {
+      const p = agente.worktreeId.split("::").slice(1).join("::");
+      if (path.isAbsolute(p)) cambios.worktree = p;
+    }
+    if (agente.state === "working") { cambios.visto_trabajando = true; cambios.atencion = false; }
+    else if (agente.state === "waiting" || agente.state === "blocked") cambios.atencion = true;
+    else if (agente.state === "done" && (ej.visto_trabajando || ahora - ej.inicio > DONE_MINIMO_MS)) {
+      const leido = await leerAgente(cambios.sesion);
+      const resumen = leido?.resumen || corto(texto(agente.lastAssistantMessage, 2000), MAX_RESUMEN) || "(sem resposta)";
+      return terminar(ej.id, "terminado", { ...cambios, resumen });
+    }
+    actualizarEj(ej.id, cambios);
+    return;
+  }
+  if (ej.visto && ej.sesion) {
+    // ya no aparece (pestaña cerrada o worktree dormido): lo último que dijo
+    const leido = await leerAgente(ej.sesion);
+    if (leido?.resumen) return terminar(ej.id, "terminado", { resumen: leido.resumen });
+    return terminar(ej.id, "error", { error: "agente_cerrado" });
+  }
+  if (ahora - ej.inicio > SIN_AGENTE_MS) return terminar(ej.id, "error", { error: "sin_agente" });
+}
+
+// ---- cancelar ----
+async function cancelar(id) {
+  const ej = leerGuardado().ejecuciones.find(x => x.id === id);
+  if (!ej) {
+    const fe = leerGuardado().flujos_ejec.find(f => f.id === id);
+    if (!fe) throw falla("no_existe", 404);
+    if (fe.estado !== "ejecutando") throw falla("no_activa", 409);
+    const actual = fe.pasos[fe.paso_actual];
+    cambiar(e => { const f = e.flujos_ejec.find(x => x.id === id); Object.assign(f, { estado: "cancelado", fin: Date.now() }); anotarOrquestacion(e, `Fluxo cancelado: ${f.nombre}`); });
+    let detenido = true;
+    if (actual) { try { detenido = (await cancelar(actual)).detenido; } catch {} }
+    return { id, estado: "cancelado", detenido };
+  }
+  if (!ACTIVOS.has(ej.estado)) throw falla("no_activa", 409);
+  let detenido = false;
+  if (ej.agente === "ollama") {
+    const vivo = ollamaVivos.get(id);
+    terminar(id, "cancelado", vivo ? { texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) } : {});
+    if (vivo) { vivo.controlador.abort(); detenido = true; }
+  } else {
+    // «agent stop» si este Orca lo tiene; si no, se cierra la terminal del agente o las del worktree de esta ejecución
+    const intentos = [];
+    if (ej.sesion) intentos.push(["agent", "stop", `orca_session_id:${ej.sesion}`, "--json"]);
+    if (ej.handle && ej.tipo !== "structured") intentos.push(["terminal", "close", "--terminal", ej.handle, "--json"]);
+    if (ej.worktree && !ej.en_worktree) intentos.push(["terminal", "close", "--worktree", `path:${ej.worktree}`, "--all", "--json"]);
+    for (const args of intentos) {
+      const r = await orca(args, 20_000);
+      if (r.codigo === 0 && r.json?.ok !== false) { detenido = true; break; }
+    }
+    terminar(id, "cancelado");
+  }
+  return { id, estado: "cancelado", detenido };
+}
+
+// ---- flujos ----
+function listaFlujos(e) { return e.flujos.map(f => ({ ...f, pasos: f.pasos.map(p => ({ ...p })) })); }
+function accionFlujos(c) {
+  return cambiar(e => {
+    if (c?.accion === "guardar") {
+      const nombre = texto(c.nombre, MAX_NOMBRE);
+      if (!nombre) throw falla("nombre");
+      const pasos = pasosValidos(c.pasos);
+      if (!pasos) throw falla("pasos");
+      const ahora = Date.now();
+      let f = c.id ? e.flujos.find(x => x.id === c.id) : null;
+      if (c.id && !f) throw falla("no_existe", 404);
+      if (f) Object.assign(f, { nombre, pasos, actualizado: ahora });
+      else {
+        if (e.flujos.length >= MAX_FLUJOS) throw falla("lleno", 409);
+        f = { id: idNuevo("fl-"), nombre, pasos, creado: ahora, actualizado: ahora };
+        e.flujos.push(f);
+      }
+      return { flujo: { ...f }, flujos: listaFlujos(e) };
+    }
+    if (c?.accion === "borrar") {
+      const i = e.flujos.findIndex(x => x.id === c.id);
+      if (i < 0) throw falla("no_existe", 404);
+      e.flujos.splice(i, 1);
+      return { flujos: listaFlujos(e) };
+    }
+    throw falla("accion");
+  });
+}
+function promptDePaso(fe, i, resumenAnterior, diff) {
+  const paso = fe.definicion[i];
+  let p = `${paso.instruccion}\n\nTarefa: ${fe.tarea}`;
+  if (i > 0) p += `\n\nResultado do passo anterior: ${resumenAnterior || "(sem resumo)"}`;
+  if (paso.agente === "ollama" && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
+  return p.slice(0, MAX_PROMPT);
+}
+async function lanzarPaso(feId, i, resumenAnterior) {
+  const fe = leerGuardado().flujos_ejec.find(f => f.id === feId);
+  if (!fe || fe.estado !== "ejecutando") return null;
+  const paso = fe.definicion[i];
+  const diff = paso.agente === "ollama" && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
+  const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
+    proyecto: fe.proyecto, ejecucion_flujo: fe.id, paso: i };
+  if (paso.agente !== "ollama") Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined });
+  // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
+  const ej = iniciarEjecucion(o);
+  cambiar(e => {
+    const f = e.flujos_ejec.find(x => x.id === feId);
+    f.pasos[i] = ej.id; f.paso_actual = i;
+    if (!f.rama && ej.rama) f.rama = ej.rama;
+  });
+  return ej.id;
+}
+let avanzando = null;
+function avanzarFlujos() {
+  if (avanzando) return avanzando.then(() => avanzarFlujos());
+  avanzando = (async () => {
+    const e = leerGuardado();
+    for (const fe of e.flujos_ejec.filter(f => f.estado === "ejecutando")) {
+      const idPaso = fe.pasos[fe.paso_actual];
+      // todavía lanzándose (el id se apunta justo después): se espera, salvo que lleve demasiado
+      if (!idPaso) { if (Date.now() - fe.inicio > SIN_AGENTE_MS) cerrarFlujo(fe.id, "error", "paso_perdido"); continue; }
+      const ej = buscarEj(e, idPaso);
+      if (!ej) { cerrarFlujo(fe.id, "error", "paso_perdido"); continue; }
+      if (ACTIVOS.has(ej.estado)) {
+        if (ej.worktree && !fe.worktree) cambiar(x => { x.flujos_ejec.find(f => f.id === fe.id).worktree = ej.worktree; });
+        continue;
+      }
+      if (ej.estado === "error") { cerrarFlujo(fe.id, "error", `passo ${fe.paso_actual + 1}: ${ej.error || "error"}`); continue; }
+      if (ej.estado === "cancelado") { cerrarFlujo(fe.id, "cancelado"); continue; }
+      if (ej.worktree && !fe.worktree) cambiar(x => { x.flujos_ejec.find(f => f.id === fe.id).worktree = ej.worktree; });
+      const siguiente = fe.paso_actual + 1;
+      if (siguiente >= fe.definicion.length) { cerrarFlujo(fe.id, "terminado"); continue; }
+      try { await lanzarPaso(fe.id, siguiente, ej.resumen); }
+      catch (err) { cerrarFlujo(fe.id, "error", err.message); }
+    }
+  })().finally(() => { avanzando = null; });
+  return avanzando;
+}
+function cerrarFlujo(id, estado, error) {
+  cambiar(e => {
+    const f = e.flujos_ejec.find(x => x.id === id);
+    if (!f || f.estado !== "ejecutando") return;
+    Object.assign(f, { estado, fin: Date.now() });
+    if (error) f.error = corto(texto(error, 1000), MAX_ERROR);
+    const palabra = { terminado: "terminado", error: "parou com erro", cancelado: "cancelado" }[estado];
+    anotarOrquestacion(e, `Fluxo ${palabra}: ${f.nombre}`);
+  });
+}
+
+// ---- comprobaciones comunes de ejecutar y flujos/ejecutar ----
+async function comprobarProyecto(proyectoId, proyectos) {
+  if (typeof proyectoId !== "string" || !proyectoId) throw falla("proyecto");
+  const p = proyectos?.()?.[proyectoId];
+  if (!p || typeof p.ruta !== "string" || !fs.existsSync(p.ruta)) throw falla("proyecto", 404);
+  return prepararRepo(p.ruta);
+}
+async function comprobarOrca() {
+  if (!(await asegurarOrca())) throw falla("sin_orca", 503);
+}
+
+async function ejecutar(c, proyectos) {
+  if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
+  if (typeof c.prompt !== "string" || !c.prompt.trim()) throw falla("prompt");
+  if (c.prompt.length > MAX_PROMPT) throw falla("prompt_grande");
+  const prompt = c.prompt.trim();
+  const tareaId = typeof c.tarea_id === "string" && c.tarea_id.length <= 80 ? c.tarea_id : undefined;
+  const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
+  if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
+  const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
+  if (c.agente === "ollama") {
+    if (c.proyecto && proyectos?.()?.[c.proyecto]) o.proyecto = c.proyecto;
+    o.modelo = await elegirModelo();
+  } else {
+    Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
+    await comprobarOrca();
+  }
+  const ej = iniciarEjecucion(o);
+  return { id: ej.id, agente: ej.agente, estado: "iniciando" };
+}
+
+async function ejecutarFlujo(c, proyectos) {
+  const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
+  if (!flujo) throw falla("no_existe", 404);
+  if (typeof c.tarea !== "string" || !c.tarea.trim()) throw falla("tarea");
+  if (c.tarea.length > MAX_TAREA) throw falla("tarea_grande");
+  if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
+  const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
+    tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
+  if (flujo.pasos.some(p => p.agente !== "ollama")) {
+    Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
+    await comprobarOrca();
+  } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) fe.proyecto = c.proyecto;
+  cambiar(e => {
+    e.flujos_ejec.push(fe);
+    while (e.flujos_ejec.length > MAX_FLUJOS_EJEC) {
+      const i = e.flujos_ejec.findIndex(f => f.estado !== "ejecutando");
+      if (i < 0) break;
+      e.flujos_ejec.splice(i, 1);
+    }
+    anotarOrquestacion(e, `Fluxo iniciado: ${fe.nombre}`);
+  });
+  try { await lanzarPaso(fe.id, 0, null); }
+  catch (err) { cerrarFlujo(fe.id, "error", err.message); throw err; }
+  const actual = leerGuardado().flujos_ejec.find(f => f.id === fe.id);
+  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean) };
+}
+
+// ---- detalle de una ejecución ----
+async function detalle(id) {
+  const ej = leerGuardado().ejecuciones.find(x => x.id === id);
+  if (!ej) throw falla("no_existe", 404);
+  const r = publica(ej);
+  if (ej.agente === "ollama") {
+    const vivo = ollamaVivos.get(id);
+    const t = vivo ? vivo.texto : ej.texto || "";
+    r.salida = t ? [{ t: ej.inicio, texto: t }] : [];
+  } else {
+    const leido = ej.sesion ? await leerAgente(ej.sesion).catch(() => null) : null;
+    r.salida = leido ? salidaDeEntradas(leido.entradas, ej.inicio) : [];
+    const diff = await diffDeRama(ej).catch(() => null);
+    if (diff) r.diff = { archivos: diff.archivos, inserciones: diff.inserciones, borrados: diff.borrados, stat: diff.stat };
+  }
+  return r;
+}
+
+// ---- chat de prueba ----
+function conversacionTexto(mensajes) {
+  return "Conversa de teste dentro do Codestudio. Você não tem projeto nem arquivos: só responda em texto, sem usar ferramentas.\n\n" +
+    mensajes.map(m => `### ${m.role === "assistant" ? "ASSISTENTE (você, antes)" : "USUÁRIO"}:\n${m.content}`).join("\n\n") +
+    "\n\n(Responda como ASSISTENTE à última mensagem do USUÁRIO.)";
+}
+function correrCli(exe, args, entrada, { archivoSalida } = {}) {
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-chat-"));
+  return new Promise((ok, mal) => {
+    let stdout = "", stderr = "", terminado = false;
+    const finArgs = archivoSalida ? args.map(a => (a === "{salida}" ? path.join(carpeta, "ultima.txt") : a)) : args;
+    const p = spawn(exe, finArgs, { cwd: carpeta, env: entornoLimpio(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const fin = (f, v) => {
+      if (terminado) return; terminado = true; clearTimeout(reloj);
+      let ultima = "";
+      if (archivoSalida) { try { ultima = fs.readFileSync(path.join(carpeta, "ultima.txt"), "utf8"); } catch {} }
+      try { fs.rmSync(carpeta, { recursive: true, force: true }); } catch {}
+      f(typeof v === "function" ? v(ultima) : v);
+    };
+    const reloj = setTimeout(() => { try { p.kill("SIGKILL"); } catch {} fin(mal, falla("tiempo", 504)); }, tiempoChat());
+    p.stdout.on("data", d => { if (stdout.length < MAX_SALIDA_CLI) stdout += d; });
+    p.stderr.on("data", d => { if (stderr.length < MAX_SALIDA_CLI) stderr += d; });
+    p.stdin.on("error", () => {});
+    p.on("error", err => fin(mal, falla("no_disponible", 503, texto(err.message, MAX_ERROR))));
+    p.on("close", codigo => {
+      if (codigo !== 0) return fin(mal, falla("no_disponible", 503, corto(texto(stderr || stdout || `código ${codigo}`, 4000).slice(-MAX_ERROR), MAX_ERROR)));
+      fin(ok, ultima => (ultima.trim() || stdout.trim()));
+    });
+    p.stdin.end(entrada);
+  });
+}
+async function chat(c) {
+  if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
+  const mensajes = c.mensajes;
+  if (!Array.isArray(mensajes) || !mensajes.length || mensajes.length > MAX_MENSAJES_CHAT) throw falla("mensajes");
+  let total = 0;
+  for (const m of mensajes) {
+    if (!m || !["user", "assistant"].includes(m.role) || typeof m.content !== "string" || !m.content.trim()) throw falla("mensajes");
+    total += m.content.length;
+  }
+  if (total > MAX_CHARS_CHAT) throw falla("mensajes_grandes");
+  if (mensajes.at(-1).role !== "user") throw falla("mensajes");
+  const lista = mensajes.map(m => ({ role: m.role, content: m.content }));
+  const inicio = Date.now();
+  let respuesta, modelo;
+  switch (c.agente) {
+    case "ollama": {
+      try { modelo = await elegirModelo(); } catch (err) { throw falla("no_disponible", 503, err.message); }
+      try {
+        respuesta = await pedirOllamaChat({ model: modelo, stream: false, messages: [{ role: "system", content: SISTEMA_OLLAMA }, ...lista] }, { tiempo: tiempoChat() });
+      } catch (err) {
+        if (err.status === 504) throw err;
+        throw falla("no_disponible", 503, err.message);
+      }
+      break;
+    }
+    case "claude": {
+      if (!claudeDisponible()) throw falla("no_disponible", 503, "sin_claude");
+      const control = new AbortController(), r = setTimeout(() => control.abort(), tiempoChat());
+      try { respuesta = await pedirClaude({ mensajes: lista, senal: control.signal }); }
+      catch (err) {
+        if (control.signal.aborted) throw falla("tiempo", 504);
+        throw falla("no_disponible", 503, texto(err.message, MAX_ERROR));
+      } finally { clearTimeout(r); }
+      modelo = MODELO_NORMAL;
+      break;
+    }
+    case "codex": {
+      const exe = buscarEjecutable("codex");
+      if (!exe) throw falla("no_disponible", 503, "sin_codex");
+      respuesta = await correrCli(exe, ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", "--color", "never", "-o", "{salida}", "-"],
+        conversacionTexto(lista), { archivoSalida: true });
+      modelo = "codex (padrão da CLI)";
+      break;
+    }
+    case "gemini": {
+      const exe = buscarEjecutable("gemini");
+      if (!exe) throw falla("no_disponible", 503, "sin_gemini");
+      respuesta = await correrCli(exe, ["--skip-trust", "--approval-mode", "plan", "-o", "text", "-p", "Responda à conversa acima."], conversacionTexto(lista));
+      modelo = "gemini (padrão da CLI)";
+      break;
+    }
+  }
+  respuesta = String(respuesta ?? "").trim();
+  if (!respuesta) throw falla("no_disponible", 503, "respuesta_vacia");
+  return { respuesta: respuesta.slice(0, MAX_OLLAMA_MEMORIA), agente: c.agente, modelo, ms: Date.now() - inicio };
+}
+
+// ---- para la vista del panel (GET /pc/orquestacion) ----
+export function ejecucionesParaPanel(e) {
+  const activas = e.ejecuciones.filter(x => ACTIVOS.has(x.estado));
+  return {
+    agentes: new Set(activas.map(x => x.agente)),
+    sesiones: new Set(e.ejecuciones.map(x => x.sesion).filter(Boolean)),
+    // las ligadas a una tarea del panel ya mueven esa tarea: no se repiten
+    tareas: activas.filter(x => !x.tarea_id).map(x => {
+      const t = { id: x.id, titulo: x.titulo, agente: x.agente, fase: "ejecutando", origen: "ejecucion" };
+      const d = [x.rama, x.estado === "iniciando" ? "iniciando" : x.atencion ? "esperando resposta" : "trabalhando"].filter(Boolean).join(" · ");
+      if (d) t.detalle = d;
+      return t;
+    }),
+  };
+}
+
+// ---- rutas ----
+export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos }) {
+  const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
+    "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones"];
+  if (!rutas.includes(ruta)) return false;
+  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones"].includes(ruta) ? "GET"
+    : ruta === "/pc/orquestacion/flujos" ? null : "POST";
+  try {
+    if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
+    reanudar();
+    switch (ruta) {
+      case "/pc/orquestacion/ejecutar": responder(200, await ejecutar(await leerCuerpo(req), proyectos)); break;
+      case "/pc/orquestacion/ejecuciones": {
+        const lista = leerGuardado().ejecuciones.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publica);
+        responder(200, { ejecuciones: lista });
+        break;
+      }
+      case "/pc/orquestacion/ejecucion": responder(200, await detalle(url?.searchParams?.get("id") || "")); break;
+      case "/pc/orquestacion/cancelar": { const c = await leerCuerpo(req); responder(200, await cancelar(typeof c?.id === "string" ? c.id : "")); break; }
+      case "/pc/orquestacion/chat": responder(200, await chat(await leerCuerpo(req))); break;
+      case "/pc/orquestacion/flujos":
+        if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
+        else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));
+        else responder(405, { error: "metodo" });
+        break;
+      case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos)); break;
+      case "/pc/orquestacion/flujos/ejecuciones":
+        responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));
+        break;
+    }
+  } catch (err) {
+    responder(err.status || 500, { error: err.status ? err.message : "error", ...(err.detalle ? { detalle: err.detalle } : {}) });
+  }
+  return true;
+}

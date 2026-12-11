@@ -948,7 +948,7 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { id, nombre, ruta: real, principal });
     }
     if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
-    if (await atenderOrquestacion({ req, ruta, responder, leerCuerpo })) return;
+    if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
