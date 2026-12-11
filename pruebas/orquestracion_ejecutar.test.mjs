@@ -637,6 +637,136 @@ test("Orca: «agent_session_operation_unknown» → mira «agent list»; si no h
   assert.equal(llamadasOrca().filter((a) => a[0] === "worktree").length, 2, "un solo reintento");
 });
 
+// ---- proyecto nuevo y tarea suelta ----
+const proyectosNuevos = () => path.join(casa, "Codestudio", "projetos");
+const tareasSueltas = () => path.join(casa, ".local", "share", "codestudio", "tareas");
+const vinculados = () => JSON.parse(fs.readFileSync(path.join(casa, ".config", "codestudio", "puente.json"), "utf8")).proyectos;
+const listar = (d) => (fs.existsSync(d) ? fs.readdirSync(d) : []);
+function limpiarCreadas() {
+  fs.rmSync(path.join(casa, "Codestudio"), { recursive: true, force: true });
+  fs.rmSync(path.join(casa, ".local"), { recursive: true, force: true });
+  // los proyectos vinculados por las pruebas anteriores se quitan del puente.json de prueba
+  const archivo = path.join(casa, ".config", "codestudio", "puente.json"), conf = JSON.parse(fs.readFileSync(archivo, "utf8"));
+  for (const id of Object.keys(conf.proyectos)) if (![PROYECTO, PROYECTO_SIN_GIT].includes(id)) delete conf.proyectos[id];
+  fs.writeFileSync(archivo, JSON.stringify(conf), { mode: 0o600 });
+}
+
+test("proyecto «nuevo»: validación del nombre, nada se crea ni llega al Orca si no vale", async () => {
+  limpiarCreadas();
+  const malos = [undefined, "", "   ", "a/b", "../fuera", "..", "x".repeat(61), "---", "nome;rm", "ponto.final", "日本"];
+  for (const nombre_proyecto of malos) {
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: "nuevo", nombre_proyecto });
+    assert.deepEqual([r.status, r.cuerpo.error], [400, "nombre_proyecto"], String(nombre_proyecto));
+  }
+  assert.deepEqual(listar(proyectosNuevos()), []);
+  assert.equal(fs.existsSync(path.join(casa, "fuera")), false);
+  assert.equal(llamadasOrca().length, 0);
+  assert.equal(Object.keys(vinculados()).length, 2);
+});
+
+test("proyecto «nuevo»: carpeta con git y README, commit inicial, vinculado, registrado en el Orca, ruta en el historial; 409 si ya existe", async () => {
+  limpiarCreadas();
+  const prompt = "Crie um app de tarefas com login\n$(touch " + casa + "/pwned)";
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt, proyecto: "nuevo", nombre_proyecto: "Meu App Ñandú_2" });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  const ruta = path.join(fs.realpathSync(proyectosNuevos()), "meu-app-nandu_2");
+  assert.deepEqual(r.cuerpo.proyecto, { id: crypto.createHash("sha1").update(ruta).digest("hex").slice(0, 12), nombre: "Meu App Ñandú_2", ruta });
+  // git: rama main, un solo commit «Inicio del proyecto» con el README (nombre y tarea)
+  assert.equal(git(ruta, "symbolic-ref", "--short", "HEAD").trim(), "main");
+  assert.equal(git(ruta, "log", "--format=%s").trim(), "Inicio del proyecto");
+  assert.equal(git(ruta, "ls-files").trim(), "README.md");
+  const leeme = fs.readFileSync(path.join(ruta, "README.md"), "utf8");
+  assert.ok(leeme.startsWith("# Meu App Ñandú_2\n") && leeme.includes(prompt));
+  assert.equal(git(ruta, "status", "--porcelain").trim(), "");
+  assert.equal(fs.existsSync(path.join(casa, "pwned")), false);
+  // vinculado como proyecto de la puente (lo mismo que /pc/vincular)
+  assert.deepEqual(vinculados()[r.cuerpo.proyecto.id], { nombre: "Meu App Ñandú_2", ruta });
+  assert.ok((await llamar("/pc/proyectos")).cuerpo.proyectos.some((p) => p.id === r.cuerpo.proyecto.id && p.ruta === ruta));
+  // registrado en el Orca y el worktree sale de ESTE repositorio
+  const x = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "trabajando" && v; });
+  const orden = llamadasOrca().filter((a) => a[0] !== "status").map((a) => a.slice(0, 2).join(" "));
+  assert.deepEqual(orden.slice(0, 3), ["repo list", "repo add", "worktree create"]);
+  const add = llamadasOrca().find((a) => a[0] === "repo" && a[1] === "add");
+  assert.equal(add[add.indexOf("--path") + 1], ruta);
+  const crear = llamadasOrca().find((a) => a[0] === "worktree");
+  assert.equal(crear[crear.indexOf("--repo") + 1], "path:" + ruta);
+  assert.equal(crear[crear.indexOf("--base-branch") + 1], "main");
+  assert.ok(git(ruta, "worktree", "list").includes(x.rama));
+  assert.equal(x.proyecto, r.cuerpo.proyecto.id); assert.equal(x.ruta, ruta);
+  const lista = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones;
+  assert.equal(lista.find((e) => e.id === r.cuerpo.id).ruta, ruta);
+  // el mismo nombre otra vez: 409 y nada cambia
+  fs.writeFileSync(orcaLog, "");
+  const r2 = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "y", proyecto: "nuevo", nombre_proyecto: "meu app nandu_2" });
+  assert.deepEqual([r2.status, r2.cuerpo.error], [409, "existe"]);
+  assert.equal(git(ruta, "log", "--format=%s").trim(), "Inicio del proyecto");
+  assert.equal(llamadasOrca().length, 0);
+  // proyecto existente: también con su ruta
+  const r3 = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "z", proyecto: PROYECTO });
+  assert.equal(r3.status, 200);
+  assert.ok(!("proyecto" in r3.cuerpo));
+  assert.equal((await ejecucion(r3.cuerpo.id)).ruta, repo);
+});
+
+test("proyecto «nuevo»: Orca cerrado → 503 sin crear nada; «repo add» falla → 503 y la carpeta se borra, sin vincular; con ollama no usa el Orca", async () => {
+  limpiarCreadas();
+  ponerOrca({ listo: false });
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Fechado" });
+  assert.deepEqual([r.status, r.cuerpo.error], [503, "sin_orca"]);
+  assert.deepEqual(listar(proyectosNuevos()), []);
+  ponerOrca({ listo: true, fallaRepoAdd: true, repos: [] });
+  const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Sem registro" });
+  assert.deepEqual([r2.status, r2.cuerpo.error], [503, "orca_repo"]);
+  assert.deepEqual(listar(proyectosNuevos()), [], "la carpeta creada se borró");
+  assert.equal(Object.keys(vinculados()).length, 2, "sin vincular");
+  assert.ok(!llamadasOrca().some((a) => a[0] === "worktree"));
+  // ollama: crea y vincula el proyecto, pero no pasa por el Orca
+  fs.writeFileSync(orcaLog, "");
+  const r3 = await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "Plano do app", proyecto: "nuevo", nombre_proyecto: "Local" });
+  assert.equal(r3.status, 200);
+  assert.equal(r3.cuerpo.proyecto.ruta, path.join(fs.realpathSync(proyectosNuevos()), "local"));
+  assert.ok(vinculados()[r3.cuerpo.proyecto.id]);
+  assert.equal(llamadasOrca().length, 0);
+  const fin = await esperar(async () => { const v = await ejecucion(r3.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+  assert.equal(fin.ruta, r3.cuerpo.proyecto.ruta);
+});
+
+test("proyecto «ninguno»: carpeta suelta en ~/.local/share/codestudio/tareas, sin vincular; con ollama no se crea nada", async () => {
+  limpiarCreadas();
+  const antesVinculados = vinculados();
+  // sin nombre ni correo en la configuración global: el commit va a nombre de Codestudio
+  const global = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = path.join(casa, "gitconfig-vacio"); fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, "");
+  let r;
+  try { r = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "Revisar o CSV\ncom cuidado", titulo: "Revisão do CSV de vendas!", proyecto: "ninguno" }); }
+  finally { process.env.GIT_CONFIG_GLOBAL = global; }
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.equal(r.cuerpo.proyecto.nombre, "Tarefa avulsa");
+  assert.ok(!("id" in r.cuerpo.proyecto));
+  const [carpeta] = listar(tareasSueltas());
+  assert.match(carpeta, /^[0-9a-f]{6}-revisao-do-csv-de-vendas$/);
+  const ruta = path.join(fs.realpathSync(tareasSueltas()), carpeta);
+  assert.equal(r.cuerpo.proyecto.ruta, ruta);
+  assert.equal(fs.statSync(tareasSueltas()).mode & 0o777, 0o700);
+  assert.equal(git(ruta, "log", "--format=%s|%an").trim(), "Inicio del proyecto|Codestudio");
+  assert.match(fs.readFileSync(path.join(ruta, "README.md"), "utf8"), /Revisar o CSV\ncom cuidado/);
+  assert.deepEqual(vinculados(), antesVinculados, "no se vincula");
+  const x = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "trabajando" && v; });
+  assert.ok(!("proyecto" in x)); assert.equal(x.ruta, ruta);
+  const crear = llamadasOrca().find((a) => a[0] === "worktree");
+  assert.equal(crear[crear.indexOf("--repo") + 1], "path:" + ruta);
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.find((e) => e.id === r.cuerpo.id).ruta, ruta);
+  // ollama: solo responde, sin carpeta ni Orca
+  fs.writeFileSync(orcaLog, "");
+  const r2 = await post("/pc/orquestacion/ejecutar", { agente: "ollama", prompt: "Só uma ideia", proyecto: "ninguno" });
+  assert.equal(r2.status, 200);
+  assert.deepEqual(r2.cuerpo.proyecto, { nombre: "Tarefa avulsa", ruta: null });
+  assert.equal(listar(tareasSueltas()).length, 1);
+  assert.equal(llamadasOrca().length, 0);
+  const fin = await esperar(async () => { const v = await ejecucion(r2.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+  assert.ok(!("ruta" in fin));
+});
+
 test("límite de ejecuciones activas (429) y reinicio de la puente: Ollama a medias → error «interrumpido»", async () => {
   const ahora = Date.now();
   const activas = Array.from({ length: 6 }, (_, i) => ({ id: `ej-00000000${i}a`, agente: "codex", titulo: "t" + i, estado: "trabajando", inicio: ahora, rama: "orq-aaaaa" + i, sesion: "nada" + i, visto: true }));

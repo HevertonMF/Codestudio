@@ -69,6 +69,12 @@ function guardarConfig(c) {
   fs.writeFileSync(tmp, JSON.stringify(c, null, 1), { mode: 0o600 });
   fs.renameSync(tmp, CONFIG);
 }
+// vincula una carpeta como proyecto de la puente (POST /pc/vincular y la Orquestación con «proyecto nuevo»): id = sha1 de la ruta
+function vincularCarpeta(nombre, carpeta) {
+  const id = crypto.createHash("sha1").update(carpeta).digest("hex").slice(0, 12), conf = leerConfig();
+  conf.proyectos[id] = { nombre: String(nombre).slice(0, 120), ruta: carpeta }; guardarConfig(conf);
+  return { id, nombre: conf.proyectos[id].nombre, ruta: carpeta };
+}
 const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");
 // Los tokens vencen: 30 días desde que se crearon (el programa crea uno nuevo cada vez que se abre).
 // Formato { h: hash, creado: ms }; los antiguos (solo el hash) cuentan desde la primera vez que se ven y se convierten.
@@ -949,16 +955,14 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { id, nombre, ruta: real, principal });
     }
     if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
-    if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
+    if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos, vincular: vincularCarpeta })) return;
     // lee su propio cuerpo (la captura puede llegar a 6 MB) y sirve la imagen PNG él mismo
     if (await atenderAnotaciones({ req, res, cabeceras, ruta, url, responder })) return;
     if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
       if (!carpeta) return responder(400, { error: "cancelado" });
-      const id = crypto.createHash("sha1").update(carpeta).digest("hex").slice(0, 12), conf = leerConfig();
-      conf.proyectos[id] = { nombre: String(c.nombre || path.basename(carpeta)).slice(0, 120), ruta: carpeta }; guardarConfig(conf);
-      return responder(200, { id, nombre: conf.proyectos[id].nombre, ruta: carpeta });
+      return responder(200, vincularCarpeta(c.nombre || path.basename(carpeta), carpeta));
     }
     if (req.method === "POST" && ruta === "/pc/ejecutar") {
       const c = await leerCuerpo(req);

@@ -3,10 +3,16 @@
 // prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
 // Host y del token de scripts/puente_pc.mjs. Fechas en ms.
 //
-//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo? }
-//        → 200 { id, agente, estado: "iniciando" } | 400 sin_git | 503 sin_orca | 503 orca_repo | 503 sin_ollama/sin_modelo_local
-//          | 429 ocupado
-//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes)
+//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo?,
+//        nombre_proyecto? } → 200 { id, agente, estado: "iniciando", proyecto?: { id?, nombre, ruta } } | 400 sin_git
+//          | 400 nombre_proyecto | 409 existe | 503 sin_orca | 503 orca_repo | 503 sin_ollama/sin_modelo_local | 429 ocupado
+//        proyecto puede ser el id de un proyecto vinculado o:
+//          · "nuevo" + nombre_proyecto (1–60: letras, números, espacio, - y _) → se crea ~/Codestudio/projetos/<slug> (si ya
+//            existe, 409 existe) con git init -b main, un README.md con el nombre y la tarea y el commit «Inicio del proyecto»;
+//            queda vinculado como proyecto de la puente (lo mismo que /pc/vincular, sin zenity) y registrado en el Orca.
+//          · "ninguno" → tarea suelta: ~/.local/share/codestudio/tareas/<id corto>-<slug del título> con git y README, sin
+//            vincular (solo sale en el historial). Con ollama no se crea nada (solo responde).
+//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   POST /pc/orquestacion/cancelar { id } → { id, estado: "cancelado", detenido }
 //   POST /pc/orquestacion/chat { agente, mensajes } → { respuesta, agente, modelo, ms } | 504 tiempo | 503 no_disponible
@@ -82,7 +88,7 @@ const CAMPOS_EJ = {
   id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
-  en_worktree: "b", prompt: "s",
+  en_worktree: "b", prompt: "s", ruta: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -139,6 +145,8 @@ function actualizarEj(id, cambios) {
 function publica(ej) {
   const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
   for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
+  // la carpeta del proyecto usado (las guardadas antes de este campo: la raíz git)
+  if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
   if (ej.atencion && ACTIVOS.has(ej.estado)) r.atencion = true;
   return r;
@@ -275,7 +283,7 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (o.agente !== "ollama") {
     if (o.rama) { ej.rama = o.rama; ej.en_worktree = true; }
@@ -658,14 +666,82 @@ async function comprobarProyecto(proyectoId, proyectos) {
   if (typeof proyectoId !== "string" || !proyectoId) throw falla("proyecto");
   const p = proyectos?.()?.[proyectoId];
   if (!p || typeof p.ruta !== "string" || !fs.existsSync(p.ruta)) throw falla("proyecto", 404);
-  return prepararRepo(p.ruta);
+  return { ...(await prepararRepo(p.ruta)), ruta: p.ruta };
 }
 async function comprobarOrca(repo) {
   if (!(await asegurarOrca())) throw falla("sin_orca", 503, "Abra o Orca e tente de novo");
   await asegurarRepoOrca(repo);
 }
 
-async function ejecutar(c, proyectos) {
+// ---- proyecto nuevo y tarea suelta: carpetas creadas por la puente ----
+export const carpetaProyectosNuevos = () => path.join(os.homedir(), "Codestudio", "projetos");
+export const carpetaTareasSueltas = () => path.join(os.homedir(), ".local", "share", "codestudio", "tareas");
+const NOMBRE_TAREA_SUELTA = "Tarefa avulsa";
+const NOMBRE_PROYECTO_VALIDO = /^[\p{L}\p{N} _-]{1,60}$/u;
+// «Mi Proyecto Ñandú» → «mi-proyecto-nandu»: solo a-z, 0-9, - y _ (nunca «..», «/» ni un punto)
+function slug(t, max = 60) {
+  return String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-").replace(/-{2,}/g, "-").slice(0, max).replace(/^[-_]+|[-_]+$/g, "");
+}
+function nombreProyectoNuevo(v) {
+  const nombre = typeof v === "string" ? v.trim().replace(/ {2,}/g, " ") : "";
+  if (!NOMBRE_PROYECTO_VALIDO.test(nombre)) throw falla("nombre_proyecto");
+  const s = slug(nombre);
+  if (!s) throw falla("nombre_proyecto");
+  return { nombre, slug: s };
+}
+// la ruta de «nombre» dentro de «base», comprobada: un solo nivel, sin «..» ni separadores, y la base real sin enlaces raros
+function rutaDentro(base, nombre, modo = 0o755) {
+  if (!/^[a-z0-9][a-z0-9_-]{0,99}$/.test(nombre)) throw falla("nombre_proyecto");
+  fs.mkdirSync(base, { recursive: true, mode: modo });
+  const baseReal = fs.realpathSync(base), destino = path.join(baseReal, nombre);
+  if (path.dirname(destino) !== baseReal || path.basename(destino) !== nombre) throw falla("nombre_proyecto");
+  return destino;
+}
+// carpeta nueva con git (rama main), README.md y el commit «Inicio del proyecto»; 409 existe si la carpeta ya estaba
+async function crearRepoInicial(destino, nombre, tarea) {
+  try { fs.mkdirSync(destino, { mode: 0o755 }); }
+  catch (err) { if (err.code === "EEXIST") throw falla("existe", 409); throw err; }
+  try {
+    fs.writeFileSync(path.join(destino, "README.md"), `# ${nombre}\n\n## Tarea\n\n${tarea}\n`, { flag: "wx" });
+    const paso = async args => {
+      const r = await ejecutarGit(destino, args, { timeout: 30_000 });
+      if (r.codigo !== 0) throw falla("git", 500, corto(texto(r.stderr || r.stdout || "git", 1000), MAX_ERROR));
+    };
+    await paso(["init", "-q", "-b", "main"]);
+    await paso(["add", "README.md"]);
+    // sin nombre o correo en la configuración de la persona, el commit va firmado por Codestudio; nunca se firma con gpg
+    const autor = [];
+    for (const [clave, valor] of [["user.name", "Codestudio"], ["user.email", "codestudio@localhost"]]) {
+      const r = await ejecutarGit(destino, ["config", "--get", clave], { timeout: 10_000 });
+      if (r.codigo !== 0 || !r.stdout.trim()) autor.push("-c", `${clave}=${valor}`);
+    }
+    await paso([...autor, "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Inicio del proyecto"]);
+    return fs.realpathSync(destino);
+  } catch (err) {
+    borrarCreada(destino);
+    throw err;
+  }
+}
+// solo carpetas que esta misma petición acaba de crear dentro de las dos bases de arriba
+function borrarCreada(ruta) {
+  const dentro = [carpetaProyectosNuevos(), carpetaTareasSueltas()].some(b => { try { return path.dirname(ruta) === fs.realpathSync(b); } catch { return false; } });
+  if (dentro) { try { fs.rmSync(ruta, { recursive: true, force: true }); } catch {} }
+}
+// crea la carpeta y la deja lista para el Orca (raíz git + registrada); si algo falla, la carpeta se borra
+async function prepararCarpetaNueva(destino, nombre, tarea, conOrca) {
+  const ruta = await crearRepoInicial(destino, nombre, tarea);
+  try {
+    const repo = await prepararRepo(ruta);
+    if (conOrca) await asegurarRepoOrca(repo.repo);
+    return { ...repo, ruta };
+  } catch (err) {
+    borrarCreada(ruta);
+    throw err;
+  }
+}
+
+async function ejecutar(c, proyectos, vincular) {
   if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
   if (typeof c.prompt !== "string" || !c.prompt.trim()) throw falla("prompt");
   if (c.prompt.length > MAX_PROMPT) throw falla("prompt_grande");
@@ -674,15 +750,44 @@ async function ejecutar(c, proyectos) {
   const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
-  if (c.agente === "ollama") {
-    if (c.proyecto && proyectos?.()?.[c.proyecto]) o.proyecto = c.proyecto;
+  const conOrca = c.agente !== "ollama";
+  // el Orca y el modelo se miran ANTES de crear carpetas: un 503 no deja nada a medias
+  const prepararAgente = async () => {
+    if (conOrca) { if (!(await asegurarOrca())) throw falla("sin_orca", 503, "Abra o Orca e tente de novo"); }
+    else o.modelo = await elegirModelo();
+  };
+  let proyecto;
+  if (c.proyecto === "nuevo") {
+    const { nombre, slug: s } = nombreProyectoNuevo(c.nombre_proyecto);
+    if (typeof vincular !== "function") throw falla("proyecto", 500);
+    const destino = rutaDentro(carpetaProyectosNuevos(), s);
+    if (fs.existsSync(destino)) throw falla("existe", 409);
+    await prepararAgente();
+    const listo = await prepararCarpetaNueva(destino, nombre, prompt, conOrca);
+    let p;
+    try { p = vincular(nombre, listo.ruta); }
+    catch (err) { borrarCreada(listo.ruta); throw err; }
+    proyecto = { id: p.id, nombre: p.nombre, ruta: p.ruta };
+    Object.assign(o, conOrca ? listo : {}, { proyecto: p.id, ruta: p.ruta });
+  } else if (c.proyecto === "ninguno") {
+    await prepararAgente();
+    proyecto = { nombre: NOMBRE_TAREA_SUELTA, ruta: null };
+    if (conOrca) {
+      const nombreCarpeta = `${crypto.randomBytes(3).toString("hex")}-${slug(titulo, 40) || "tarea"}`;
+      const listo = await prepararCarpetaNueva(rutaDentro(carpetaTareasSueltas(), nombreCarpeta, 0o700), titulo, prompt, true);
+      Object.assign(o, listo);
+      proyecto.ruta = listo.ruta;
+    }
+  } else if (c.agente === "ollama") {
+    const p = c.proyecto ? proyectos?.()?.[c.proyecto] : null;
+    if (p) { o.proyecto = c.proyecto; if (typeof p.ruta === "string") o.ruta = p.ruta; }
     o.modelo = await elegirModelo();
   } else {
     Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
     await comprobarOrca(o.repo);
   }
   const ej = iniciarEjecucion(o);
-  return { id: ej.id, agente: ej.agente, estado: "iniciando" };
+  return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(proyecto ? { proyecto } : {}) };
 }
 
 async function ejecutarFlujo(c, proyectos) {
@@ -835,7 +940,7 @@ export function ejecucionesParaPanel(e) {
 }
 
 // ---- rutas ----
-export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos }) {
+export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones"];
   if (!rutas.includes(ruta)) return false;
@@ -845,7 +950,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
     reanudar();
     switch (ruta) {
-      case "/pc/orquestacion/ejecutar": responder(200, await ejecutar(await leerCuerpo(req), proyectos)); break;
+      case "/pc/orquestacion/ejecutar": responder(200, await ejecutar(await leerCuerpo(req), proyectos, vincular)); break;
       case "/pc/orquestacion/ejecuciones": {
         const lista = leerGuardado().ejecuciones.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publica);
         responder(200, { ejecuciones: lista });
