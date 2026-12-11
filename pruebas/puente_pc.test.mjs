@@ -102,6 +102,7 @@ test("/pc/hola responde sem token; rotas protegidas sem token dão 401", async (
   assert.equal((await chamar({ rota: "/pc/proyectos" })).status, 401);
   assert.equal((await chamar({ rota: "/pc/proyectos" })).corpo.error, "token");
   assert.equal((await chamar({ metodo: "POST", rota: "/pc/http", corpo: { url: "http://127.0.0.1:8000/" } })).status, 401);
+  assert.equal((await chamar({ rota: "/pc/proyecto/roteiro-auto?proyecto=x&ia=0" })).status, 401);
 });
 
 test("token curto ou desconhecido dá 401; token válido entra", async () => {
