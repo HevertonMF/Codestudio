@@ -86,5 +86,16 @@ test("El acabado anima los agentes activos y desactiva el movimiento según la p
   assert.match(html, /#orquestacion \.orq-esfera \{[\s\S]*?conic-gradient/);
   assert.match(html, /#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites \{[^}]*animation:orquestacion-giro/);
   assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-esfera::after,\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites,\s+#orquestacion \.orq-conexion\[data-en-accion\] \.orq-curva-pulso \{ animation:none;/);
-  assert.match(html, /#orquestacion \.orq-etiqueta \{[^}]*backdrop-filter:blur\(12px\)/);
+});
+
+test("El vidrio líquido cubre las tarjetas y los controles con alternativa opaca", () => {
+  assert.match(panel, /class="controles orq-barra-vidrio orq-vidrio"[\s\S]*?data-orq-reponer[\s\S]*?data-orq-estado[\s\S]*?data-orq-letra/);
+  assert.match(panel, /agente\.etiqueta = nodo\("span", "", "orq-etiqueta orq-vidrio"\)/);
+  assert.match(panel, /nodo\("li", "", "tarea orq-vidrio"\)/);
+  assert.match(panel, /botonPanel\(nombre, \(\) => seleccionarAgente\(id\), "orq-vidrio"\)/);
+  assert.match(html, /#orquestacion \.orq-vidrio \{[^}]*border-color:#ffffff57 #ffffff30 #ffffff20;[^}]*background:#172437;/);
+  assert.match(html, /#orquestacion \.orq-vidrio::before \{[^}]*linear-gradient\(180deg/);
+  assert.match(html, /@supports \(backdrop-filter:blur\(20px\)\) \{\s+#orquestacion \.orq-vidrio \{[^}]*backdrop-filter:blur\(20px\) saturate\(170%\)/);
+  assert.match(html, /#orquestacion button\.orq-vidrio:active:not\(:disabled\)[\s\S]*?scale:\.98;/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-vidrio,[\s\S]*?scale:1;/);
 });

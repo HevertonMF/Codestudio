@@ -2409,7 +2409,6 @@
     #orquestacion .tarjeta h2{margin:0 0 12px;font-size:20px}
     #orquestacion .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
     #orquestacion .filtros button{padding:8px 12px;border-radius:999px}
-    #orquestacion .filtros button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#06281e}
     #orquestacion #lista-tareas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;max-height:52vh;overflow:auto}
     #orquestacion .tarea{border:1px solid var(--line);border-left:6px solid var(--muted);border-radius:10px;padding:12px;background:var(--surface3)}
     #orquestacion .tarea .titulo-tarea{font-weight:800}
@@ -2442,8 +2441,6 @@
     #orquestacion fieldset { display:contents; }
     #orquestacion .tarea, #orquestacion #actividad { overflow-wrap:anywhere; }
     #orquestacion .orq-detalle { white-space:pre-wrap; margin:4px 0 0; }
-    #orquestacion .filtros button[style] { border-color:var(--color-agente); color:var(--color-agente); }
-    #orquestacion .filtros button[style][aria-pressed="true"] { background:var(--color-agente); color:#080e19; }
     #orquestacion .filtros button { line-height:inherit; }
     #orquestacion .orq-cuadricula { display:grid; gap:20px; padding:24px clamp(14px,2.7cqi,32px) 16px; }
     #orquestacion #marco-orbita { min-width:0; }
@@ -2507,7 +2504,6 @@
     #orquestacion button.orq-nodo[data-agente="code"]:focus { z-index:3; }
     #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { font:700 clamp(20px,4cqi,39px)/1 monospace; text-shadow:none; }
     #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 12px); width:clamp(124px,28cqi,258px); }
-    #orquestacion .orq-nodo[data-agente="code"] .orq-nombre { color:#d5b9ff; }
     #orquestacion .orq-panel-tareas {
       min-width:0; padding:16px 20px; border-radius:24px; border-color:#373961;
       background:linear-gradient(135deg,#182842,#121926 65%);
@@ -2518,7 +2514,6 @@
     @container (max-width:680px) {
       #orquestacion #orbita { height:610px; }
       #orquestacion .orq-plano { inset-block:15% 29%; }
-      #orquestacion .orq-etiqueta { border-radius:10px; }
       #orquestacion .orq-progreso-total { font-size:34px; }
     }
     #orquestacion {
@@ -2596,24 +2591,8 @@
       inset:-13%; border-color:#a78bfa80; box-shadow:0 0 28px #a78bfa55, 0 0 50px #a78bfa38;
     }
     #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { text-shadow:0 1px 5px #1c153a; }
-    #orquestacion .orq-etiqueta {
-      border-color:transparent;
-      background:linear-gradient(160deg,#15263aed,#101929f2) padding-box;
-      backdrop-filter:blur(12px);
-      box-shadow:0 15px 28px #020711a6, inset 0 1px #e6f4ff11;
-      transition:box-shadow var(--duracion-orq);
-    }
-    #orquestacion .orq-etiqueta::before {
-      content:""; position:absolute; inset:-1px; padding:1px; border-radius:inherit;
-      background:linear-gradient(145deg,color-mix(in srgb,var(--color-agente) 54%,#344664), #34445e 64%);
-      mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      mask-composite:exclude;
-    }
-    #orquestacion .orq-nodo[aria-pressed="true"] .orq-etiqueta { box-shadow:0 0 0 1px var(--color-agente), 0 15px 28px #020711a6; }
     #orquestacion .orq-nombre { font-weight:700; }
     #orquestacion .orq-estado { color:#b8c8dd; transition:color var(--duracion-orq); }
-    #orquestacion .orq-nodo[data-estado="trabajando"] .orq-estado { color:var(--color-agente); }
-    #orquestacion .orq-nodo[data-estado="inactivo"] .orq-estado { color:#a5b5cd; }
     #orquestacion .orq-cabecera-nodo {
       display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
       gap:8px; padding:0 2px 6px; text-align:start;
@@ -2636,11 +2615,10 @@
     #orquestacion .orq-campo + .orq-campo { border-inline-start:1px solid #8da7d027; }
     #orquestacion .orq-rotulo-campo { color:#b8c8dd; font-size:clamp(9px,2.1cqi,11px); line-height:1.2; }
     #orquestacion .orq-valor-campo { font-weight:700; color:#edf4ff; overflow-wrap:anywhere; }
-    #orquestacion .orq-nodo .orq-etiqueta { transition:transform 240ms ease-out, box-shadow 240ms ease-out; }
     #orquestacion button.orq-nodo[data-arrastrando] { cursor:grabbing; z-index:4; }
     #orquestacion .orq-nodo:is(:hover,[data-arrastrando]) .orq-etiqueta {
       transform:translateX(-50%) translateY(-3px);
-      box-shadow:0 20px 34px #020711c9, inset 0 1px #e6f4ff20;
+      --sombra-vidrio:0 18px 34px #020711a6;
     }
     #orquestacion .orq-nodo[data-arrastrando] .orq-esfera {
       box-shadow:inset 0 0 16px #0a111c, 0 0 18px color-mix(in srgb,var(--color-agente) 55%,transparent), 0 14px 30px #020711b3;
@@ -2662,6 +2640,99 @@
       #orquestacion .filtros button, #orquestacion .controles :is(button,select), #orquestacion #lista-tareas > .tarea {
         transition:none; animation:none;
       }
+    }
+    #orquestacion .orq-vidrio {
+      --tinte-vidrio:var(--color-agente,#a8bdf3);
+      --luz-vidrio:.08;
+      --sombra-vidrio:0 12px 30px #03081385;
+      border:1px solid;
+      border-color:#ffffff57 #ffffff30 #ffffff20;
+      background:#172437;
+      box-shadow:inset 0 1px 5px #ffffff18, inset 0 -7px 14px #040a192e, var(--sombra-vidrio);
+      transition:box-shadow 240ms ease-out, border-color 240ms ease-out, scale 180ms ease-out;
+    }
+    #orquestacion .orq-vidrio::before {
+      content:""; position:absolute; inset:0 7% auto; height:12px; border-radius:inherit;
+      background:linear-gradient(180deg,#ffffff50 0,#e9f4ff13 38%,transparent 100%);
+      opacity:.62; pointer-events:none; transition:opacity 240ms ease-out;
+    }
+    @supports (backdrop-filter:blur(20px)) {
+      #orquestacion .orq-vidrio {
+        background:
+          radial-gradient(ellipse at 18% 0%,color-mix(in srgb,var(--tinte-vidrio) 8%,transparent),transparent 70%),
+          linear-gradient(rgb(255 255 255 / var(--luz-vidrio)),#ffffff0f),
+          rgb(9 17 31 / 56%);
+        backdrop-filter:blur(20px) saturate(170%);
+      }
+    }
+    #orquestacion :is(.orq-etiqueta,.orq-panel-tareas,.tarea).orq-vidrio { border-radius:24px; }
+    #orquestacion .orq-etiqueta.orq-vidrio {
+      color:#d5e0f0; transition:box-shadow 240ms ease-out, border-color 240ms ease-out, transform 240ms ease-out, scale 180ms ease-out;
+    }
+    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta,
+    #orquestacion .filtros [data-agente="code"] { --tinte-vidrio:#c6a9ff; }
+    #orquestacion .orq-etiqueta .orq-nombre,
+    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta .orq-nombre {
+      color:color-mix(in srgb,var(--tinte-vidrio) 63%,white);
+    }
+    #orquestacion .orq-etiqueta :is(.orq-papel,.orq-rotulo-campo,.orq-valor-campo) { color:#e4ecf8; }
+    #orquestacion .orq-nodo[data-estado="trabajando"] .orq-etiqueta .orq-estado {
+      color:color-mix(in srgb,var(--tinte-vidrio) 63%,white);
+    }
+    #orquestacion .orq-nodo[data-estado="inactivo"] .orq-etiqueta .orq-estado { color:#d5e0f0; }
+    #orquestacion .orq-barra-vidrio, #orquestacion .orq-control-vidrio, #orquestacion button.orq-vidrio,
+    #orquestacion .orq-panel-tareas.orq-vidrio, #orquestacion .tarea.orq-vidrio { position:relative; }
+    #orquestacion .orq-barra-vidrio {
+      --luz-vidrio:.06; --sombra-vidrio:0 8px 18px #03081360;
+      padding:5px; gap:5px; border-radius:999px;
+    }
+    #orquestacion .orq-barra-vidrio :is(button,.orq-control-vidrio), #orquestacion .filtros button.orq-vidrio {
+      --sombra-vidrio:0 4px 10px #03081358;
+      border-radius:999px; color:#f1f6ff;
+    }
+    #orquestacion .orq-barra-vidrio .orq-control-vidrio {
+      display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px;
+      padding-inline:12px 3px;
+    }
+    #orquestacion .orq-barra-vidrio select {
+      color:inherit; background:transparent; border:0; border-radius:999px; padding:9px 10px;
+    }
+    #orquestacion .orq-barra-vidrio select option { background:#172437; color:#f1f6ff; }
+    #orquestacion .filtros button.orq-vidrio { color:color-mix(in srgb,var(--tinte-vidrio) 63%,white); }
+    #orquestacion .filtros button.orq-vidrio[aria-pressed="true"], #orquestacion .orq-barra-vidrio button[aria-pressed="true"],
+    #orquestacion .orq-nodo[aria-pressed="true"] .orq-etiqueta {
+      --luz-vidrio:.12;
+      border-color:color-mix(in srgb,var(--tinte-vidrio) 73%,transparent);
+      box-shadow:inset 0 0 0 1px #ffffff22, inset 0 -7px 14px #040a192e, var(--sombra-vidrio);
+    }
+    #orquestacion :is(.filtros,.orq-barra-vidrio) button.orq-vidrio:disabled { opacity:.62; }
+    #orquestacion .tarea.orq-vidrio {
+      --sombra-vidrio:0 5px 16px #03081355;
+      border-inline-start-color:color-mix(in srgb,var(--tinte-vidrio) 62%,transparent);
+    }
+    #orquestacion #lista-tareas > .tarea.orq-vidrio {
+      transition:opacity 240ms ease-out, transform 240ms ease-out, box-shadow 240ms ease-out, scale 180ms ease-out;
+    }
+    #orquestacion .tarea.orq-vidrio .meta-tarea { color:#d5e0f0; }
+    #orquestacion .orq-nodo:is(:hover,[data-arrastrando]) .orq-etiqueta,
+    #orquestacion .orq-vidrio:is(button,.orq-control-vidrio,.tarea):hover:not(:disabled) {
+      --luz-vidrio:.12;
+      box-shadow:inset 0 1px 7px #ffffff38, inset 0 -7px 14px #040a192e, var(--sombra-vidrio);
+    }
+    #orquestacion .orq-nodo:hover .orq-etiqueta::before,
+    #orquestacion .orq-vidrio:is(button,.orq-control-vidrio,.tarea):hover:not(:disabled)::before { opacity:.9; }
+    #orquestacion button.orq-vidrio:active:not(:disabled), #orquestacion .orq-control-vidrio:active,
+    #orquestacion .orq-nodo:active .orq-etiqueta, #orquestacion .tarea:has(button:active:not(:disabled)) { scale:.98; }
+    @container (max-width:560px) {
+      #orquestacion .orq-barra-vidrio { border-radius:24px; }
+      #orquestacion .orq-barra-vidrio select { inline-size:auto; }
+      #orquestacion .orq-etiqueta.orq-vidrio { border-radius:20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #orquestacion .orq-vidrio, #orquestacion .orq-vidrio::before,
+      #orquestacion .orq-etiqueta.orq-vidrio, #orquestacion #lista-tareas > .tarea.orq-vidrio { transition:none; }
+      #orquestacion button.orq-vidrio:active:not(:disabled), #orquestacion .orq-control-vidrio:active,
+      #orquestacion .orq-nodo:active .orq-etiqueta, #orquestacion .tarea:has(button:active:not(:disabled)) { scale:1; }
     }
     #orquestacion .orq-resumen, #orquestacion .orq-registro { margin:0 20px 12px; font-size:20px; }
     #orquestacion #actividad p { display:inline; }
@@ -29610,10 +29681,6 @@ self.addEventListener("fetch", evento => {
               <h1>CODE<span>STUDIO</span> — <span data-i18n="Painel de Orquestração">${t("Painel de Orquestração")}</span></h1>
               <p class="subtitulo" data-i18n="Claude Code + Codex + Gemini + Ollama — Code orquestra: tu pedes, eu faço e delego">${t("Claude Code + Codex + Gemini + Ollama — Code orquestra: tu pedes, eu faço e delego")}</p>
             </div>
-            <div class="controles">
-              <button type="button" class="ghost" data-orq-letra aria-pressed="false"
-                data-i18n-aria="Aumentar texto da orquestração" aria-label="${t("Aumentar texto da orquestração")}">A+</button>
-            </div>
           </header>
           <p class="orq-aviso" role="status" data-orq-aviso></p>
           <div data-orq-contenido hidden>
@@ -29621,15 +29688,17 @@ self.addEventListener("fetch", evento => {
               <section id="marco-orbita" aria-labelledby="orq-titulo-orbita">
                 <div class="orq-cabecera-orbita">
                   <h2 id="orq-titulo-orbita" data-i18n="Orquestrador orbital">${t("Orquestrador orbital")}</h2>
-                  <div class="controles">
-                    <button type="button" class="ghost" data-orq-reponer data-i18n="Repor posições">${t("Repor posições")}</button>
-                    <label><span data-i18n="Estado">${t("Estado")}</span>
+                  <div class="controles orq-barra-vidrio orq-vidrio">
+                    <button type="button" class="orq-vidrio" data-orq-reponer data-i18n="Repor posições">${t("Repor posições")}</button>
+                    <label class="orq-control-vidrio orq-vidrio"><span data-i18n="Estado">${t("Estado")}</span>
                       <select data-orq-estado>
                         <option value="espera" data-i18n="Espera">${t("Espera")}</option>
                         <option value="trabajando" data-i18n="Trabalhando">${t("Trabalhando")}</option>
                         <option value="resuelto" data-i18n="Concluído">${t("Concluído")}</option>
                       </select>
                     </label>
+                    <button type="button" class="orq-vidrio" data-orq-letra aria-pressed="false"
+                      data-i18n-aria="Aumentar texto da orquestração" aria-label="${t("Aumentar texto da orquestração")}">A+</button>
                   </div>
                 </div>
                 <p class="pista-orbita" data-i18n="Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.">${t("Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.")}</p>
@@ -29639,7 +29708,7 @@ self.addEventListener("fetch", evento => {
                   <div class="orq-plano"></div>
                 </div>
               </section>
-              <section class="tarjeta orq-panel-tareas" aria-labelledby="orq-titulo-tareas">
+              <section class="tarjeta orq-panel-tareas orq-vidrio" aria-labelledby="orq-titulo-tareas">
                 <div class="orq-cabecera-tareas">
                   <div>
                     <h2 id="orq-titulo-tareas">${t("Todas as tarefas")}</h2>
@@ -29829,7 +29898,7 @@ self.addEventListener("fetch", evento => {
           boton.style.setProperty("--color-agente", agente.color);
           const simbolo = nodo("span", agente.simbolo, "orq-simbolo");
           simbolo.setAttribute("aria-hidden", "true");
-          agente.etiqueta = nodo("span", "", "orq-etiqueta");
+          agente.etiqueta = nodo("span", "", "orq-etiqueta orq-vidrio");
           const esfera = nodo("span", "", "orq-esfera");
           esfera.setAttribute("aria-hidden", "true");
           boton.append(esfera, simbolo, agente.etiqueta);
@@ -29906,11 +29975,11 @@ self.addEventListener("fetch", evento => {
           vacio.hidden = coincidencias.length > 0 || !filtro;
           vacio.textContent = t("Nenhuma tarefa neste filtro.");
           listaTareas.replaceChildren(...coincidencias.map(tarea => {
-            const fila = nodo("li", "", "tarea");
+            const fila = nodo("li", "", "tarea orq-vidrio");
             const nombre = nombreAgente(tarea.agente) || "Code";
             const fase = Object.hasOwn(fases, tarea.fase) ? t(fases[tarea.fase]) : "";
             const porcentaje = Object.hasOwn(porcentajes, tarea.fase) ? porcentajes[tarea.fase] : 0;
-            fila.style.borderLeftColor = (Object.hasOwn(agentes, tarea.agente) ? agentes[tarea.agente] : agentes.code).color;
+            fila.style.setProperty("--color-agente", (Object.hasOwn(agentes, tarea.agente) ? agentes[tarea.agente] : agentes.code).color);
             const titulo = nodo("strong", tarea.titulo);
             titulo.className = "titulo-tarea";
             fila.append(titulo, nodo("div", [
@@ -29986,7 +30055,7 @@ self.addEventListener("fetch", evento => {
             if (!conocidos.includes(filtro)) filtro = "";
             opciones(formulario.elements.agente, nombres, "code");
             filtros.replaceChildren(...[["", t("Todos")], ...nombres].map(([id, nombre]) => {
-              const boton = botonPanel(nombre, () => seleccionarAgente(id));
+              const boton = botonPanel(nombre, () => seleccionarAgente(id), "orq-vidrio");
               boton.dataset.agente = id;
               if (id) boton.style.setProperty("--color-agente", agentes[id].color);
               return boton;
