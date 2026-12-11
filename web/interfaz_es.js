@@ -172,6 +172,8 @@ window.INTERFAZ_ES = {
  "Aberta — pronta para trabalhar": "Abierta — lista para trabajar",
  "Abrir pasta de trabalho…": "Abrir carpeta de trabajo…",
  "Recentes": "Recientes",
+ "Copiar caminho da pasta": "Copiar ruta de la carpeta",
+ "Não deu para copiar o caminho.": "No se pudo copiar la ruta.",
  "Trocar de pasta de trabalho": "Cambiar de carpeta de trabajo",
  "Pasta recente: {nome}": "Carpeta reciente: {nome}",
  "Tirar da lista: {nome}": "Quitar de la lista: {nome}",
