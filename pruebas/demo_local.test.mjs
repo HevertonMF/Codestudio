@@ -12,7 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { resumenProyecto, atenderDemo, puertosDemo } from "../scripts/demo_local.mjs";
+import { resumenProyecto, atenderDemo, puertosDemo, cabecerasProxy } from "../scripts/demo_local.mjs";
 import { dirTemporal } from "./ayuda.mjs";
 
 function proyecto(t, archivos) {
@@ -194,6 +194,49 @@ test("demo web: conteúdo, 404 para sensíveis e Host estrito (via servidor real
   assert.equal(hostMau.status, 403);
   const semCookie = await pedirDemo(`http://127.0.0.1:${base.port}/__codestudio_demo.js`);
   assert.equal(semCookie.status, 403);
+});
+
+// A página do Codestudio é cross-origin isolated (COOP same-origin + COEP credentialless):
+// sem estes cabeçalhos o iframe da demo dá ERR_BLOCKED_BY_RESPONSE.
+function aislada(res, onde) {
+  assert.equal(res.cabeceras["cross-origin-embedder-policy"], "credentialless", onde);
+  assert.equal(res.cabeceras["cross-origin-resource-policy"], "cross-origin", onde);
+}
+test("demo web: COEP credentialless e CORP cross-origin em HTML, recursos, ajudante, redireção e erros", async (t) => {
+  const raiz = proyecto(t, WEB);
+  const mapa = { p1: raiz };
+  const { cuerpo } = await iniciar(mapa, "p1");
+  t.after(async () => { await parar(mapa, cuerpo.id); });
+  const base = new URL(cuerpo.url);
+  const primeiro = await pedirDemo(cuerpo.url);
+  aislada(primeiro, "303");
+  const cookie = cookiesDe(primeiro);
+  const comCookie = (rota) => pedirDemo(`http://127.0.0.1:${base.port}${rota}`, { cookie });
+  const pagina = await comCookie("/");
+  assert.match(pagina.cabeceras["content-type"], /text\/html/);
+  aislada(pagina, "html");
+  aislada(await comCookie("/estilo.css"), "css");
+  aislada(await comCookie("/__codestudio_demo.js"), "ajudante");
+  aislada(await comCookie("/nao-existe.png"), "404");
+  aislada(await pedirDemo(`http://127.0.0.1:${base.port}/`), "403");
+  // a segurança continua igual
+  assert.equal(pagina.cabeceras["x-content-type-options"], "nosniff");
+  assert.equal(pagina.cabeceras["cache-control"], "no-store");
+});
+
+test("demo proxy (flask): cabeçalhos de isolamento sobrescrevem os da app e o resto continua", () => {
+  const h = cabecerasProxy({ "content-type": "text/html", "cross-origin-embedder-policy": "require-corp", "Cross-Origin-Resource-Policy": "same-origin",
+    "x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'", "transfer-encoding": "chunked",
+    location: "http://127.0.0.1:5000/painel" }, 5000);
+  assert.equal(h["cross-origin-embedder-policy"], "credentialless");
+  assert.equal(h["cross-origin-resource-policy"], "cross-origin");
+  assert.ok(!("Cross-Origin-Resource-Policy" in h));
+  assert.ok(!("x-frame-options" in h) && !("content-security-policy" in h) && !("transfer-encoding" in h));
+  assert.equal(h.location, "/painel");
+  assert.equal(h["content-type"], "text/html");
+  const r = cabecerasProxy({ "content-type": "image/png" }, 5000);
+  assert.equal(r["cross-origin-embedder-policy"], "credentialless");
+  assert.equal(r["cross-origin-resource-policy"], "cross-origin");
 });
 
 test("demo web: método que muda estado sem a Origin da demo dá 403; com ela dá 405 (só leitura)", async (t) => {

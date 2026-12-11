@@ -26219,17 +26219,26 @@ self.addEventListener("fetch", evento => {
         }
       }
 
+      // true cuando el proyecto ya estaba finalizado o la persona lo marca en el diálogo (el flujo sigue solo,
+      // sin otro clic); false si cancela o si no se pudo guardar
       async function exigirFinalizadoAdmin(x, resumen) {
         if ((resumen || await resumenProyectoAdmin(x)).finalizado) return true;
-        confirm(t("Projeto finalizado"), t("Finalize o projeto antes de preparar ou agendar a publicação. Marcar como finalizado agora?"), async () => {
-          try {
-            await guardarPublicacionPcAdmin(x, { finalizado: true });
-            await cargarResumenVisibleAdmin();
-          } catch (error) {
-            $("#admAutoEstado").textContent = mensajePublicacionPcAdmin(error);
-          }
+        return new Promise(resolver => {
+          let aceptado = false;
+          confirm(t("Projeto finalizado"), t("Finalize o projeto antes de preparar ou agendar a publicação. Marcar como finalizado agora?"), async () => {
+            aceptado = true;
+            try {
+              await guardarPublicacionPcAdmin(x, { finalizado: true });
+              await cargarResumenVisibleAdmin();
+              resolver(true);
+            } catch (error) {
+              const estado = $("#admAutoEstado"); if (estado) estado.textContent = mensajePublicacionPcAdmin(error);
+              resolver(false);
+            }
+          });
+          // Cancelar o Escape cierran el diálogo sin confirmar («close» llega después del clic en Confirmar)
+          $("#confirmDialog").addEventListener("close", () => { if (!aceptado) resolver(false); }, { once: true });
         });
-        return false;
       }
 
       async function iniciarDemoPcAdmin(x, entrada) {
@@ -26404,7 +26413,7 @@ self.addEventListener("fetch", evento => {
         let demo, dialogo, cambioEntrada;
         try {
           const resumen = await resumenProyectoAdmin(x);
-          if (adm.sel !== sel || (modo === "todo" && !await exigirFinalizadoAdmin(x, resumen))) return;
+          if (adm.sel !== sel || (modo === "todo" && (!await exigirFinalizadoAdmin(x, resumen) || adm.sel !== sel))) return;
           if (x.tipo !== "pc" || !pcAdmin(sel)) return;
           estado(t("Gerando roteiro… a IA está escrevendo as legendas"));
           const entrada = entradaPedida || resumen.entrada;

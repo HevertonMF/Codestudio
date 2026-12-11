@@ -574,6 +574,26 @@ function servirEstatico(d, req, res, cabeceras, negar) {
   fs.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
 }
 
+// La página del Codestudio está aislada (COOP same-origin + COEP credentialless, web/_headers): un iframe de otra origen
+// solo carga si cada respuesta acepta ser incrustada así; si no, Chromium da ERR_BLOCKED_BY_RESPONSE. Van en TODAS las
+// respuestas de la demo (estático, node, proxy del Flask, ayudante y errores) y pisan lo que mande la app del proyecto.
+export const CABECERAS_AISLAMIENTO = { "Cross-Origin-Embedder-Policy": "credentialless", "Cross-Origin-Resource-Policy": "cross-origin" };
+
+// cabeceras de la respuesta del servidor del proyecto, ajustadas para el iframe de la demo
+export function cabecerasProxy(originales, puertoInterno) {
+  const h = { ...originales };
+  for (const n of SALTO) delete h[n];
+  // el iframe vive en otra origen: sin X-Frame-Options/frame-ancestors; y sin CSP, que podría bloquear el ayudante
+  delete h["x-frame-options"]; delete h["content-security-policy"]; delete h["content-security-policy-report-only"];
+  // con «no-referrer» el navegador manda «Origin: null» en los POST y la comprobación de origen los rechazaría
+  if (/(^|,)\s*no-referrer\s*$/i.test(String(h["referrer-policy"] || ""))) h["referrer-policy"] = "same-origin";
+  if (typeof h.location === "string") h.location = h.location.replace(new RegExp(`^https?://(127\\.0\\.0\\.1|localhost):${puertoInterno}(?=/|$)`), "");
+  // las de aislamiento mandan sobre las del proyecto (sin importar mayúsculas)
+  for (const n of Object.keys(h)) if (/^cross-origin-(embedder|resource)-policy$/i.test(n)) delete h[n];
+  for (const [n, v] of Object.entries(CABECERAS_AISLAMIENTO)) h[n.toLowerCase()] = v;
+  return h;
+}
+
 // proxy hacia el servidor del proyecto (Flask en 127.0.0.1:puertoInterno); en las respuestas text/html pone el ayudante
 function servirProxy(d, req, res, negar) {
   if (!req.url.startsWith("/")) return negar(400, "ruta");
@@ -584,13 +604,7 @@ function servirProxy(d, req, res, negar) {
   const sinNuestras = String(cab.cookie || "").split(/;\s*/).filter(c => c && !c.trim().startsWith(`${PARAMETRO}_`));
   if (sinNuestras.length) cab.cookie = sinNuestras.join("; "); else delete cab.cookie;
   const sub = http.request({ host: "127.0.0.1", port: d.puertoInterno, method: req.method, path: req.url, headers: cab }, r => {
-    const h = { ...r.headers };
-    for (const n of SALTO) delete h[n];
-    // el iframe vive en otra origen: sin X-Frame-Options/frame-ancestors; y sin CSP, que podría bloquear el ayudante
-    delete h["x-frame-options"]; delete h["content-security-policy"]; delete h["content-security-policy-report-only"];
-    // con «no-referrer» el navegador manda «Origin: null» en los POST y la comprobación de origen los rechazaría
-    if (/(^|,)\s*no-referrer\s*$/i.test(String(h["referrer-policy"] || ""))) h["referrer-policy"] = "same-origin";
-    if (typeof h.location === "string") h.location = h.location.replace(new RegExp(`^https?://(127\\.0\\.0\\.1|localhost):${d.puertoInterno}(?=/|$)`), "");
+    const h = cabecerasProxy(r.headers, d.puertoInterno);
     const esHtml = /^\s*text\/html/i.test(String(h["content-type"] || "")) && req.method !== "HEAD" && ![204, 304].includes(r.statusCode);
     if (!esHtml) { res.writeHead(r.statusCode, h); return r.pipe(res); }
     const trozos = []; let total = 0, paso = false;
@@ -642,7 +656,7 @@ function acceso(d, req, url) {
 
 function servidorDemo(d) {
   const servidor = http.createServer((req, res) => {
-    const cabeceras = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+    const cabeceras = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", ...CABECERAS_AISLAMIENTO };
     const negar = (codigo, texto) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "text/plain; charset=utf-8" }); res.end(texto); };
     if (String(req.headers.host || "") !== `127.0.0.1:${d.puerto}`) return negar(403, "host");
     if (!req.url.startsWith("/")) return negar(400, "ruta");
