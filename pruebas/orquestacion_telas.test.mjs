@@ -18,7 +18,7 @@ test("El editor usa un plano SVG con los seis nodos y cinco conexiones", () => {
   assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.map\(id => \["code", id\]\)\]/);
   assert.match(panel, /const trabajadores = \["claude", "codex", "gemini", "ollama"\]/);
   assert.match(panel, /M \$\{x1\} \$\{y1\} C /);
-  assert.match(panel, /toggleAttribute\("data-activa", porAgente\(destino\)\?\.estado === "trabajando"\)/);
+  assert.match(panel, /toggleAttribute\("data-activa", agenteActivo\(agentes\[destino\]\.tipo\)\)/);
   assert.doesNotMatch(panel, /marco-orbita|orq-esfera|<canvas|React/);
 });
 
@@ -34,7 +34,7 @@ test("El lienzo se encuadra, admite zoom y pan y dibuja el minimapa", () => {
 
 test("El arrastre y las flechas guardan coordenadas del plano en el puente", () => {
   assert.match(panel, /arrastre.original.x \+ dx \/ camara.escala/);
-  assert.match(panel, /boton.onkeydown[^]*?guardarPosicion\(id, \{ x: x \+ dx, y: y \+ dy \}\)/);
+  assert.match(panel, /principal.onkeydown[^]*?guardarPosicion\(id, \{ x: x \+ dx, y: y \+ dy \}\)/);
   assert.match(panel, /accion: "posiciones", posiciones: \{ \.\.\.datos.posiciones, \[id\]: nueva \}/);
   assert.match(panel, /guardada.x >= 0 && guardada.x <= 1 && guardada.y >= 0 && guardada.y <= 1/);
   assert.match(panel, /if \(bloqueado \|\| operando \|\| !datos/);
@@ -61,14 +61,16 @@ test("Los valores del puente se insertan como texto", () => {
 });
 
 test("El puente se consulta cada cinco segundos y conserva las acciones de tareas", () => {
-  assert.match(panel, /clearInterval\(reloj\);\s+if \(!visible\(\)\) return;/);
+  assert.match(panel, /clearInterval\(reloj\);\s+clearInterval\(relojEjecuciones\);\s+if \(!visible\(\)\) return;/);
   assert.match(panel, /setInterval\(consultar, 5000\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion"\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion", \{ datos: cambio \}\)/);
   assert.match(panel, /if \(tarea.origen === "manual"\) acciones.append[^]*?accion: "borrar", id: tarea.id/);
   assert.match(panel, /actuar\(\{ accion: "crear", titulo: tarea.titulo, agente \}, tarea.id\)/);
   assert.match(panel, /accion: "mover", id: idAnterior, fase: "resuelto"/);
-  assert.match(panel, /navigator.clipboard.writeText\(\[prompt, tarea.detalle\]/);
+  assert.match(panel, /tarea_id: tarea.id, titulo: tarea.titulo/);
+  assert.match(panel, /prompt: agente \? \[prompt, tarea.detalle\]/);
+  assert.doesNotMatch(panel, /Copiar prompt/);
 });
 
 test("El vidrio tiene reflejos y las aristas respetan el movimiento reducido", () => {
@@ -76,4 +78,67 @@ test("El vidrio tiene reflejos y las aristas respetan el movimiento reducido", (
   assert.match(html, /#orquestacion \.orq-vidrio::before \{[^}]*linear-gradient/);
   assert.match(html, /#orquestacion :focus-visible \{[^}]*outline:2px solid/);
   assert.match(html, /@media \(prefers-reduced-motion:reduce\) \{\s+#orquestacion \.orq-curva\[data-activa\] \{ animation:none/);
+});
+
+test("La ejecución usa el proyecto del editor y el puente autenticado", () => {
+  assert.match(panel, /const actual = vinculoPuenteIde\(ide\)/);
+  assert.match(panel, /solicitarPuenteIde\("\/proyectos"\)/);
+  assert.match(panel, /pedirPuente\("\/ejecutar"[^]*?proyecto: proyecto.value[^]*?tarea_id: configuracion.tarea_id/);
+  assert.match(panel, /return solicitarPuenteIde\("\/orquestacion" \+ ruta, opciones\)/);
+  assert.match(html, /cabeceras\["X-Codestudio-Token"\] = token/);
+  assert.match(panel, /error.estado === 404.*ainda não está disponível/);
+  assert.match(panel, /branch nova .*Nada é publicado/);
+  assert.match(panel, /setInterval\(\(\) => void consultarEjecuciones\(\), 3000\)/);
+  assert.match(panel, /pedirPuente\("\/ejecucion\?" \+ new URLSearchParams\(\{ id \}\)\)/);
+  assert.match(panel, /pedirPuente\("\/cancelar", \{ datos: \{ id: item.id \} \}\)/);
+  assert.match(panel, /salidaViva.textContent = salida/);
+  assert.match(panel, /item.diff/);
+});
+
+test("El chat conserva conversaciones por agente y limita el contexto enviado", () => {
+  assert.match(panel, /agenteChat = "ollama"/);
+  assert.match(panel, /evento.key === "Enter" && !evento.shiftKey && !evento.isComposing/);
+  assert.match(panel, /sesion.mensajes, nuevo\]\.slice\(-20\)/);
+  assert.match(panel, /m.content.length, 0\) > 40000/);
+  assert.match(panel, /pedirPuente\("\/chat", \{ datos: \{ agente: id, mensajes \}, espera: 125000 \}\)/);
+  assert.match(panel, /nodo\("div", m.content, "orq-burbuja"\)/);
+  assert.match(panel, /sin_ollama:[^\n]*Ollama local está indisponível/);
+  assert.match(panel, /tiempo: "O tempo de resposta se esgotou\."/);
+});
+
+test("Las conexiones manuales forman una cadena de hasta seis pasos", () => {
+  assert.match(panel, /puerto.setPointerCapture\(evento.pointerId\)/);
+  assert.match(panel, /elementFromPoint\(evento.clientX, evento.clientY\)\?\.closest\('\[data-puerto="entrada"\]'\)/);
+  assert.match(panel, /trazarEnlace\(curva, inicio, fin\)/);
+  assert.match(panel, /stroke: agentes\[origen\].color/);
+  assert.match(panel, /evento.key === "Delete"[^]*?quitarEnlace\(enlace\)/);
+  assert.match(panel, /enlaces.get\("code"\)\?\.destino/);
+  assert.match(panel, /enlaces.size >= 6/);
+  assert.match(panel, /pasos.length !== enlaces.size/);
+  assert.match(panel, /entrada.maxLength = 4000/);
+  assert.match(panel, /accion: "guardar", id: anterior, nombre, pasos/);
+  assert.match(panel, /accion: "borrar", id: flujo.id/);
+  assert.match(panel, /pedirPuente\("\/flujos\/ejecutar"[^]*?proyecto: proyecto.value, tarea: prompt.value.trim\(\)/);
+  assert.match(panel, /pasosActuales.has\(id\).*completo \? "✓"/);
+});
+
+test("El historial reúne ejecuciones y flujos y el encuadre reserva el minimapa", () => {
+  assert.match(panel, /pedirPuente\("\/ejecuciones"\), pedirPuente\("\/flujos\/ejecuciones"\)/);
+  assert.match(panel, /\[\.\.\.ejecuciones.values\(\), \.\.\.grupos\].filter/);
+  assert.match(panel, /filtroAgente.value/);
+  assert.match(panel, /e.estado === filtroEstado.value/);
+  assert.match(panel, /sort\(\(a, b\) => b.inicio - a.inicio\)/);
+  assert.match(panel, /margenInferior = mapa.offsetHeight \+ 28/);
+  assert.match(panel, /if \(!herramienta.hidden\) cerrarHerramienta\(\)/);
+  assert.match(html, /\.orq-nodo\[data-activo\], #orquestacion \.orq-spin \{ animation:none/);
+});
+
+test("Los textos de ejecución están en el diccionario y en la exportación", () => {
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  const exportado = readFileSync(new URL("../web/interfaz_es.js", import.meta.url), "utf8");
+  for (const texto of ["Chat de teste", "Executar fluxo", "Salvar fluxo", "Saída da execução",
+    "Esta função ainda não está disponível na ponte.", "O tempo de resposta se esgotou."]) {
+    assert.ok(local[texto], texto);
+    assert.ok(exportado.includes(JSON.stringify(local[texto])), texto);
+  }
 });
