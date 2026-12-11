@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Implementar el modo de anotación de pantallas — GPT — Selección, captura opcional, alfileres y panel bilingüe verificados en Brave con puente simulado. Suite con HOME temporal superada. Pendientes la revisión por Claude y la integración real en Electron.
 - [x] Unificar las pantallas del programa y renovar Inicio — GPT — Pantallas e Inicio verificados a 1280×720 y 1440×900 en Brave con puente simulado, auditoría axe sin incidencias en las vistas evaluadas y suite con HOME temporal superada.
 - [x] Rediseñar la base visual del programa Linux — GPT — Barra única, cabecera compartida y componentes base comprobados en Brave a 1280×720 y 1440×900 con puente simulado. Suite aislada superada. Revisión por Claude y validación en Electron pendientes.
 - [x] Correções da ponte da Orquestração (teste real com o Orca) — Claude worker — scripts/orquestracion_ejecutar.mjs → a ponte nunca chama `orca open` (Orca fechado → 503 `sin_orca` «Abra o Orca e tente de novo»); antes de criar, `orca repo list` e, se a raiz (realpath) não estiver, `orca repo add --path` (falha → 503 `orca_repo` com detalhe); `worktree create` com `agent_session_operation_unknown` + retrySafe → confere `orca agent list` e, sem agente, tenta mais uma vez (por `agent launch` se a branch já existe). Testes novos com Orca falso; suíte com HOME falso passando.
