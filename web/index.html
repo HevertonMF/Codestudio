@@ -3222,10 +3222,6 @@
     .es-programa #app.con-actividad-ampliada { --ancho-actividad:192px; }
     .es-programa #app > aside { display:none; }
     .es-programa .view.active { animation:none; }
-    .es-programa .view:not(#editor,#crm,#orquestacion), .es-programa #app > main > .cabecera-programa {
-      --primary:var(--programa-acento); --primary-2:var(--programa-acento);
-      --acento-suave:color-mix(in srgb,var(--programa-acento) 14%,transparent);
-    }
     .es-programa #app > main {
       grid-area:1 / 2; align-self:stretch; min-width:0; min-height:0; overflow:auto;
     }
@@ -3315,13 +3311,137 @@
       font:500 var(--programa-tamano)/1.35 var(--programa-fuente);
     }
     .es-programa .boton-programa { cursor:pointer; box-shadow:var(--programa-reflejo); }
-    .es-programa :is(.view:not(#editor,#crm,#orquestacion),.ide-vacia,.ide-carpeta-trabajo) .btn.primary {
-      color:var(--programa-tinta); background:var(--programa-acento); box-shadow:var(--programa-reflejo);
+    .es-programa {
+      --programa-accion:var(--programa-texto);
+      --green:#83d9b2; --yellow:#efc77e; --red:#ff9290;
+      --programa-accion-tinta:var(--programa-fondo);
+      --programa-ancho:1280px;
+      --programa-relleno:calc(4 * var(--programa-paso));
     }
-    .es-programa .view:not(#editor,#crm,#orquestacion) :is(.card,.problem-card) {
-      border-radius:var(--programa-radio-tarjeta); box-shadow:var(--programa-reflejo),var(--programa-sombra);
+    [data-theme="light"] .es-programa { --green:#086047; --yellow:#774608; --red:#a02d31; }
+    .es-programa #app > main { padding:0; max-width:none; }
+    .es-programa #app > main > .cabecera-programa {
+      position:sticky; top:0; z-index:12;
     }
-    .es-programa .boton-programa.primario { background:var(--programa-acento); color:var(--programa-tinta); border-color:transparent; }
+    .es-programa #app:not(:has(#editor.active,#orquestacion.active)) > main > .cabecera-programa {
+      padding-inline:max(var(--programa-relleno),calc((100% - var(--programa-ancho)) / 2 + var(--programa-relleno)));
+    }
+    .es-programa #app > main > .view:not(#editor:has(#ide),#orquestacion) {
+      width:100%; max-width:var(--programa-ancho); margin-inline:auto;
+      padding:var(--programa-relleno);
+    }
+    .es-programa #app > main { scroll-padding-block-start:56px; }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog) {
+      --primary:var(--programa-accion); --primary-2:var(--programa-accion);
+      --acento-suave:color-mix(in srgb,var(--programa-accion) 10%,transparent);
+      --relleno-primario:var(--programa-accion);
+      font-family:var(--programa-fuente); color:var(--programa-texto);
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,.ide-vacia) :is(h1,h2,h3) {
+      font:600 var(--programa-titulo)/1.35 var(--programa-fuente);
+      color:var(--programa-texto); letter-spacing:0; text-transform:none;
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,.ide-vacia,#editor .ide-carpeta-trabajo)
+      .btn:not(.option,.chip,.pill,.theme-btn) {
+      min-height:36px; border-radius:var(--programa-radio);
+      border-color:var(--programa-borde-control); color:var(--programa-texto);
+      background:var(--programa-superficie); box-shadow:var(--programa-reflejo);
+      font:500 var(--programa-tamano)/1.35 var(--programa-fuente);
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,.ide-vacia,#editor .ide-carpeta-trabajo)
+      .btn:not(.option,.chip,.pill,.theme-btn):hover:not(:disabled) {
+      background:var(--programa-elevado); border-color:var(--programa-texto); transform:none;
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,#editor)
+      .btn.primary:not(.option,.chip,.pill,.theme-btn),
+    .es-programa .boton-programa.primario {
+      background:var(--programa-accion); color:var(--programa-accion-tinta); border-color:transparent;
+      box-shadow:var(--programa-reflejo);
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,#editor)
+      .btn.primary:not(.option,.chip,.pill,.theme-btn):hover:not(:disabled),
+    .es-programa .boton-programa.primario:hover:not(:disabled) {
+      background:color-mix(in srgb,var(--programa-accion) 88%,var(--programa-accion-tinta));
+      color:var(--programa-accion-tinta);
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog)
+      :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not(.CodeMirror *) {
+      min-height:36px; border:1px solid var(--programa-borde-control); border-radius:var(--programa-radio);
+      background:var(--programa-superficie); color:var(--programa-texto);
+    }
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog)
+      :is(input,textarea)::placeholder { color:var(--programa-secundario); opacity:1; }
+    .es-programa .view:not(#editor,#orquestacion) :is(.pill,.tag,.badge,.adm-etiqueta) {
+      border-radius:var(--programa-radio-pildora); font-size:12px;
+    }
+    .es-programa :is(.ide-fase-dialogo,#cuentaDialog) { --sombra-elevada:var(--programa-sombra-flotante); }
+    .es-programa :is(.ide-fase-dialogo,#cuentaDialog) > header {
+      border-bottom:1px solid var(--programa-borde);
+    }
+    .es-programa .view:not(#editor,#orquestacion) table { border-collapse:collapse; text-align:start; }
+    .es-programa .view:not(#editor,#orquestacion) :is(th,td) {
+      text-align:start; padding:8px 12px; border-bottom:1px solid var(--programa-borde);
+    }
+    .es-programa .view:not(#editor,#orquestacion) th { background:var(--programa-elevado); color:var(--programa-texto); }
+    .es-programa :is(#problemas,#simulacro,#quiz,#ejercicios,#soft,#progreso,#cuenta) > .topline {
+      margin-bottom:var(--programa-relleno);
+    }
+    .es-programa .view:not(#editor,#orquestacion) .problem-list {
+      gap:calc(3 * var(--programa-paso));
+    }
+    .es-programa .view:not(#editor,#orquestacion) .filter {
+      border:1px solid var(--programa-borde-control); border-radius:var(--programa-radio);
+      color:var(--programa-texto); background:var(--programa-superficie);
+    }
+    .es-programa .view:not(#editor,#orquestacion) .filter:is(.active,[aria-pressed="true"]) {
+      border-color:var(--programa-accion); background:var(--acento-suave);
+    }
+    .es-programa #progreso .progreso-bajo {
+      display:flex; flex-direction:column; gap:calc(3 * var(--programa-paso)); margin-top:var(--programa-relleno);
+    }
+    .es-programa #progreso .progreso-numeros {
+      order:-1; display:grid; width:100%; border:0;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+      gap:calc(3 * var(--programa-paso));
+    }
+    .es-programa #progreso .progreso-numeros > div {
+      flex-direction:column; justify-content:space-between; gap:4px;
+    }
+    .es-programa #crm .crm-cifras > .crm-fila {
+      display:flex; flex-direction:column; align-items:start; justify-content:space-between; gap:4px;
+    }
+    .es-programa #progreso .progreso-lineas { width:100%; }
+    .es-programa #progreso .metro-fila { --linea:var(--programa-estudio) !important; }
+    .es-programa #progreso .metro-sigla { color:var(--programa-tinta); }
+    .es-programa #progreso .mapa-red { margin:0; }
+    .es-programa #progreso .mapa-red summary { cursor:pointer; font-weight:600; }
+    .es-programa #progreso .mapa-via { stroke-width:4; }
+    .es-programa #admin { --adm-cristal:var(--programa-superficie); --adm-borde:var(--programa-borde); }
+    .es-programa #admin .adm { max-width:none; padding:0; }
+    .es-programa #admin .adm-navegacion { flex-wrap:wrap; gap:var(--programa-paso); overflow:visible; }
+    .es-programa #admin .adm-navegacion .btn { flex-direction:row; }
+    .es-programa #admin .adm-navegacion .btn::after,
+    .es-programa #admin .adm-navegacion .btn::before { content:none; }
+    .es-programa :is(#admin .adm-navegacion,#crm .crm-barra) .btn[aria-current]:not(.option,.chip,.pill,.theme-btn) {
+      border-color:var(--programa-accion); background:var(--acento-suave);
+    }
+    .es-programa #editor .ide-rodape #idePublicar:not(:disabled) {
+      background:var(--programa-accion); color:var(--programa-accion-tinta);
+    }
+    .es-programa #editor .ide-rodape #idePublicar[aria-pressed="true"]:not(:disabled) {
+      background:var(--programa-elevado); color:var(--programa-texto);
+    }
+    .es-programa #editor :is(#ide,.ide-lateral,.ide-chat,.ide-barra,.ide-panel,.ide-rodape) {
+      border-color:var(--programa-borde);
+    }
+    .es-programa #editor :is(.ide-lateral,.ide-chat,.ide-barra,.ide-panel,.ide-rodape) { background:var(--programa-panel); }
+    .es-programa .view:not(#editor,#orquestacion) :is(.stat-value,.adm-indicador strong,.crm-cifras strong,.progreso-numeros dd) {
+      font:600 24px/1.2 var(--programa-fuente); font-variant-numeric:tabular-nums;
+      color:var(--programa-texto); letter-spacing:0;
+    }
+    .es-programa .view:not(#editor,#orquestacion) :is(.stat-label,.adm-indicador span,.crm-cifras .crm-fila > span,.progreso-numeros dt) {
+      font:500 13px/1.35 var(--programa-fuente); color:var(--programa-secundario);
+    }
     .es-programa .boton-programa.fantasma { background:transparent; border-color:transparent; box-shadow:none; }
     .es-programa .boton-programa:hover:not(:disabled) { border-color:currentColor; }
     .es-programa .boton-programa:disabled { opacity:.55; cursor:default; }
@@ -3336,7 +3456,19 @@
     .es-programa #orquestacion .icono-orquestacion-programa { color:#93e4e0; }
     .es-programa .campo-programa::placeholder { color:var(--programa-secundario); }
     .es-programa textarea.campo-programa { resize:vertical; }
-    .es-programa .tarjeta-programa { border:1px solid var(--programa-borde); border-radius:var(--programa-radio-tarjeta); padding:16px; }
+    .es-programa .tarjeta-programa,
+    .es-programa .view:not(#editor,#orquestacion) :is(.card,.problem-card,.ej-tarjeta,.adm-paso,.adm-previa,.adm-entrar,.adm-indicador,.crm-fila,.crm-proceso,.crm-columna,.cuenta-pase,.cuenta-bloque,.mapa-red,.progreso-numeros > div,.ide-preferencias-seccion),
+    .es-programa :is(.ide-fase-dialogo,#cuentaDialog,.ide-preferencias-seccion) {
+      background:var(--programa-superficie); border:1px solid var(--programa-borde);
+      border-radius:var(--programa-radio-tarjeta); padding:var(--programa-relleno);
+      box-shadow:var(--programa-reflejo),var(--programa-sombra);
+    }
+    .es-programa .view:not(#editor,#orquestacion) :is(.problem-card,.ej-tarjeta) {
+      border-color:var(--programa-borde-control);
+    }
+    .es-programa .view:not(#editor,#orquestacion) :is(.problem-card,.ej-tarjeta):hover {
+      background:var(--programa-elevado);
+    }
     .es-programa .sello-programa { display:inline-flex; padding:2px 8px; background:var(--programa-elevado); color:var(--programa-texto); font-size:12px; }
     .es-programa .tabla-programa { width:100%; border-collapse:collapse; text-align:start; }
     .es-programa .tabla-programa :is(th,td) { text-align:start; padding:8px 12px; border-bottom:1px solid var(--programa-borde); }
@@ -3346,7 +3478,7 @@
     .es-programa :focus-visible { outline:2px solid var(--programa-acento) !important; outline-offset:2px; }
     .es-programa #orquestacion :focus-visible { outline-color:#b0f3f1 !important; }
     @media (prefers-reduced-motion:reduce) {
-      .es-programa *, .es-programa *::before, .es-programa *::after { scroll-behavior:auto !important; }
+      .es-programa *, .es-programa *::before, .es-programa *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
     }
   </style>
 </head>
@@ -6149,6 +6281,9 @@ SOFTWARE.
           }
           programarAutoguardadoIde(ide, true);
         }
+        if (window.codestudioNativo && !document.getElementById(vista)?.classList.contains("active")) {
+          $("#app > main").scrollTop = 0;
+        }
         $$(".view").forEach(v => v.classList.toggle("active", v.id === vista));
         $$(".nav-btn").forEach(b => { const activo = b.dataset.view === vista; b.classList.toggle("active", activo); if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
         actualizarTituloSeccion();
@@ -7986,16 +8121,16 @@ SOFTWARE.
               <div class="ide-tirador" id="ideTirador" role="separator" aria-orientation="vertical" tabindex="0" title="${t("Arraste para mudar a largura da lista de arquivos (duplo clique volta ao normal)")}" aria-label="${t("Largura da lista de arquivos")}"></div>
               <div class="ide-centro">
                 <div class="ide-zoom" role="group" aria-label="${t("Zoom do código")}">
-                  <button type="button" class="btn small ghost" id="ideReducirLetra" aria-label="${t("Diminuir fonte do código")}" title="${t("Diminuir fonte do código")} (Ctrl+−)">A−</button>
+                  <button type="button" class="btn small ghost" id="ideReducirLetra" aria-label="${window.codestudioNativo ? "A− " : ""}${t("Diminuir fonte do código")}" title="${t("Diminuir fonte do código")} (Ctrl+−)">A−</button>
                   <output id="ideTamanoLetra" aria-live="polite"></output>
-                  <button type="button" class="btn small ghost" id="ideAumentarLetra" aria-label="${t("Aumentar fonte do código")}" title="${t("Aumentar fonte do código")} (Ctrl++)">A+</button>
+                  <button type="button" class="btn small ghost" id="ideAumentarLetra" aria-label="${window.codestudioNativo ? "A+ " : ""}${t("Aumentar fonte do código")}" title="${t("Aumentar fonte do código")} (Ctrl++)">A+</button>
                   <button class="ide-mini" id="ideAlternarPanel" type="button" aria-controls="idePanel" aria-label="${t("Alternar painel inferior")}" title="${t("Alternar painel inferior")} (Ctrl+J)">${iconoLucide("panel-bottom")}</button>
                   <button class="ide-mini ide-dividir" id="ideDividir" aria-pressed="false" title="${t("Dividir o editor: dois arquivos lado a lado")} (Ctrl+\\)" aria-label="${t("Dividir o editor: dois arquivos lado a lado")}">◫</button>
                   <button class="ide-mini ide-texto-boton ide-abrir-markdown" id="ideAbrirMarkdown" type="button" aria-pressed="false" hidden>${t("Prévia")}</button>
                 </div>
                 <section id="idePublicacionModo" aria-label="${t("Publicar")}" hidden></section>
                 <nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>
-                <div class="ide-pestanas" id="idePestanas" role="tablist"></div>
+                <div class="ide-pestanas" id="idePestanas" ${window.codestudioNativo ? `role="group" aria-label="${escaparHtml(t("Arquivos abertos"))}"` : 'role="tablist"'}></div>
                 ${e.pc || c.id === "editor" ? `<nav class="ide-migas-espacio" id="ideMigasEspacio" aria-label="${t("Caminho do arquivo")}" hidden></nav>` : ""}
                 <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
                 <div class="ide-editores">
@@ -8121,6 +8256,7 @@ SOFTWARE.
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
+        if (window.codestudioNativo) ide.cm.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm);
         conectarMinimapaIde(ide.cm);
         aplicarPreferenciasIde(ide.cm);
@@ -8330,8 +8466,8 @@ SOFTWARE.
         pintarProyectosAbiertosIde();
         const el = $("#idePestanas"); if (!el) return;
         if (ide.pc) { pintarPestanasPcIde(el); return; }
-        el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" role="tab" aria-selected="${r === ide.activo}">
-            <button class="ide-pestana-nombre" data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
+        el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" ${window.codestudioNativo ? "" : `role="tab" aria-selected="${r === ide.activo}"`}>
+            <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
             <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
         el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
@@ -9536,7 +9672,8 @@ SOFTWARE.
         const ps = problemasIde(), { errores, avisos } = totalesProblemasIde();
         const b = $("#ideProblemas");
         b.textContent = `⊗ ${errores}  ⚠ ${avisos}`;
-        b.setAttribute("aria-label", t("Problemas: {erros} erro(s), {avisos} aviso(s)", { erros: errores, avisos }));
+        const etiqueta = t("Problemas: {erros} erro(s), {avisos} aviso(s)", { erros: errores, avisos });
+        b.setAttribute("aria-label", window.codestudioNativo ? b.textContent + " " + etiqueta : etiqueta);
         b.classList.toggle("con-errores", errores > 0); b.classList.toggle("con-avisos", !errores && avisos > 0);
         let posicion = "", msg = "";
         if (editable) {
@@ -9897,6 +10034,7 @@ SOFTWARE.
             "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
             "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
+        if (window.codestudioNativo) ide.cm2.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm2, true);
         conectarMinimapaIde(ide.cm2);
         aplicarPreferenciasIde(ide.cm2);
@@ -16942,11 +17080,14 @@ SOFTWARE.
         for (const { est } of espaciosPcIde.values()) for (const ruta of est.abiertos) {
           const activa = est === ide && ruta === est.activo;
           const grupo = textoFaseIde("div", "", "ide-pestana" + (activa ? " active" : ""));
-          grupo.setAttribute("role", "tab"); grupo.setAttribute("aria-selected", String(activa));
+          if (!window.codestudioNativo) {
+            grupo.setAttribute("role", "tab"); grupo.setAttribute("aria-selected", String(activa));
+          }
           const proyecto = est.ej.pc;
           const abrir = textoFaseIde("button", "", "ide-pestana-nombre");
           abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), est.sucios.has(ruta));
           abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
+          if (window.codestudioNativo) abrir.setAttribute("aria-pressed", String(activa));
           abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
           grupo.append(abrir);
           if (est.pc.conflictos.has(ruta)) {
@@ -25198,7 +25339,9 @@ self.addEventListener("fetch", evento => {
       function mostrarProgreso() {
         const totalResueltos=D.problemas.filter(p=>ps(p).resuelto).length, intentosTotales=Object.values(progreso.problemas).reduce((a,s)=>a+(s.intentos||0),0);
         $("#progreso").innerHTML=`<div class="topline"><div><h1>${t("Seu progresso")}</h1><p class="muted">${t("Acompanhe sua evolução ao longo do tempo.")}</p></div><button class="btn danger" id="resetProgress">${t("Zerar progresso")}</button></div>
-          <section class="mapa-red" aria-labelledby="mapaTitulo"><h2 id="mapaTitulo">${t("Mapa da rede")}</h2><div class="mapa-lienzo">${htmlMapaRed()}</div></section>
+          ${window.codestudioNativo
+            ? `<details class="mapa-red"><summary>${t("Mapa da rede")}</summary><div class="mapa-lienzo">${htmlMapaRed()}</div></details>`
+            : `<section class="mapa-red" aria-labelledby="mapaTitulo"><h2 id="mapaTitulo">${t("Mapa da rede")}</h2><div class="mapa-lienzo">${htmlMapaRed()}</div></section>`}
           <div class="progreso-bajo">
             <section class="progreso-lineas" aria-label="${t("Linhas")}">${htmlLineasProgreso()}</section>
             <dl class="progreso-numeros">
@@ -25681,7 +25824,7 @@ self.addEventListener("fetch", evento => {
         const locales = adm.locales.filter(x => pasa(x.nombre) || "l:" + x.clave === adm.sel), cuentaLista = (adm.proyectos || []).filter(p => pasa(p.titulo) || p.id === adm.sel);
         const deRaiz = adm.raiz ? adm.raiz.proyectos.filter(p => pasa(p.ruta) || "r:" + p.ruta === adm.sel) : [];
         // lista propia (no un <select>): se ve entera, con su barra de desplazamiento, y un clic elige
-        const item = (valor, titulo, sub) => `<button type="button" role="option" class="adm-item${valor === adm.sel ? " sel" : ""}" aria-selected="${valor === adm.sel}" data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
+        const item = (valor, titulo, sub) => `<button type="button" class="adm-item${valor === adm.sel ? " sel" : ""}" ${window.codestudioNativo ? `aria-pressed="${valor === adm.sel}"` : `role="option" aria-selected="${valor === adm.sel}"`} data-valor="${escaparHtml(String(valor))}"><span>${escaparHtml(titulo)}</span>${sub ? `<small>${escaparHtml(sub)}</small>` : ""}</button>`;
         const grupo = (nombre, html, quitar) => html ? `<div class="adm-grupo" role="group" aria-label="${escaparHtml(nombre)}"><p class="adm-grupo-titulo">${escaparHtml(nombre)}${quitar ? `<button type="button" class="adm-quitar" data-quitar="${quitar}" title="${escaparHtml(t("Tirar da lista"))}" aria-label="${escaparHtml(t("Tirar da lista"))}">${iconoLucide("x")}</button>` : ""}</p>${html}</div>` : "";
         const delPc = comoLista(adm.proyectosPc).filter(p => pasa(p.nombre) || adm.sel === "pc:" + p.id);
         const opciones = grupo(t("Projetos do PC"), delPc.map(p => item("pc:" + p.id, p.nombre)).join(""))
@@ -25729,7 +25872,7 @@ self.addEventListener("fetch", evento => {
                   ${PUEDE_DISCO ? "" : `<input type="file" id="admCarpetaInput" webkitdirectory multiple hidden><input type="file" id="admRaizInput" webkitdirectory multiple hidden>`}</div>
                 <p class="muted adm-pista">${t("Para a pasta Claude, use «Pasta com vários projetos»: cada projeto dela aparece separado na lista.")}</p>
                 <p class="adm-elegido">${elegido ? `${t("Projeto escolhido:")} <b>${escaparHtml(elegido.titulo)}</b> <button type="button" class="adm-quitar" id="admQuitarSel" title="${escaparHtml(t("Tirar a escolha"))}" aria-label="${escaparHtml(t("Tirar a escolha"))}">${iconoLucide("x")}</button>` : t("Escolha um projeto na lista.")}</p>
-                <div class="adm-lista" id="admLista" role="listbox" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${htmlListaProyectosAdmin()}</div>
+                <div class="adm-lista" id="admLista" role="${window.codestudioNativo ? "group" : "listbox"}" aria-label="${escaparHtml(t("Qual projeto você vai mostrar"))}">${htmlListaProyectosAdmin()}</div>
                 <div class="adm-auto">
                   <div id="admProyectoPc"></div>
                   <p id="admAutoAyuda" class="muted">${pcAdmin() ? t("Confira o roteiro antes de gravar apenas o resultado do projeto.") : t("O app grava sozinho um vídeo de 1 minuto mostrando o projeto e a IA escreve o texto. O navegador pede uma vez para gravar esta aba: escolha esta aba e clique em Compartilhar. Não mexa no mouse durante a gravação; tudo fica pronto em cerca de 1 minuto e meio.")}</p>

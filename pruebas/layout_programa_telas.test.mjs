@@ -34,3 +34,16 @@ test("la cabecera de las vistas y la del lienzo usan el mismo componente", () =>
   assert.match(html, /\.es-programa #app:has\(#orquestacion\.active\) > main > \.barra-seccion \{ display:none; \}/);
   assert.match(html, /\.es-programa :focus-visible \{ outline:2px solid var\(--programa-acento\)/);
 });
+
+test("las pantallas del programa comparten encuadre, controles y cifras", () => {
+  const estilos = bloque("    .es-programa {\r\n      --programa-accion", "    .es-programa .boton-programa.fantasma");
+  assert.match(estilos, /--programa-ancho:1280px/);
+  assert.match(estilos, /\.view:not\(#editor:has\(#ide\),#orquestacion\)/);
+  assert.match(estilos, /max-width:var\(--programa-ancho\)/);
+  assert.match(estilos, /--programa-accion:var\(--programa-texto\)/);
+  assert.match(estilos, /\.stat-value,\.adm-indicador strong,\.crm-cifras strong,\.progreso-numeros dd/);
+  assert.match(estilos, /\.ide-fase-dialogo,#cuentaDialog/);
+  assert.match(estilos, /#admin .adm-navegacion/);
+  assert.match(estilos, /#editor :is\([^\r\n]+\.ide-lateral/);
+  assert.match(html, /prefers-reduced-motion:reduce[\s\S]*?\.es-programa [^\r\n]+transition-duration:\.01ms/);
+});

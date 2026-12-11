@@ -2712,5 +2712,6 @@ window.INTERFAZ_ES = {
  "Fluxos salvos": "Flujos guardados",
  "Prompt": "Prompt",
  "Fluxo": "Flujo",
- "Ver": "Ver"
+ "Ver": "Ver",
+ "Arquivos abertos": "Archivos abiertos"
 };
