@@ -2452,49 +2452,25 @@
     #orquestacion .filtros button[style] { border-color:var(--color-agente); color:var(--color-agente); }
     #orquestacion .filtros button[style][aria-pressed="true"] { background:var(--color-agente); color:#080e19; }
     #orquestacion .filtros button { line-height:inherit; }
-    #orquestacion .orq-plano { position:absolute; inset:19% min(23%, 145px) 21%; }
-    #orquestacion #orbita::before {
-      content:""; position:absolute; inset:0; pointer-events:none; opacity:.65;
-      background:radial-gradient(circle at 17px 19px,#a0beff44 0 1px,transparent 1.6px) 0 0/71px 113px,
-        radial-gradient(circle at 42px 28px,#a0beff33 0 1px,transparent 1.6px) 0 0/119px 79px;
-    }
-    #orquestacion .orq-trayectorias { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
-    #orquestacion .orq-trayectorias line { vector-effect:non-scaling-stroke; stroke-width:1.5; stroke-opacity:.33; }
-    #orquestacion .orq-trayectorias circle { display:none; }
-    #orquestacion [data-orq-animacion="trabajando"] circle { display:inline; }
+    #orquestacion .orq-lienzo { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    #orquestacion .orq-plano { position:absolute; inset:19% 23% 22%; }
     #orquestacion button.orq-nodo {
       position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
-      width:clamp(48px,25cqi,90px); aspect-ratio:1; padding:0; border-radius:50%;
-      background:var(--surface); color:var(--color-agente); border:2px solid var(--color-agente);
-      box-shadow:0 0 4px var(--color-agente), 0 0 28px color-mix(in srgb,var(--color-agente) 18%,transparent);
+      width:min(25cqi,90px); aspect-ratio:1; padding:0; border-radius:50%;
+      background:transparent; color:var(--color-agente); border:0;
       cursor:grab; touch-action:none;
     }
     #orquestacion button.orq-nodo:active { cursor:grabbing; }
     #orquestacion button.orq-nodo:focus { z-index:3; }
     #orquestacion button.orq-nodo[aria-pressed="true"] { outline:2px solid white; outline-offset:11px; }
     #orquestacion button.orq-nodo:focus-visible { outline:2px solid var(--teal); outline-offset:11px; }
-    #orquestacion .orq-nodo::before {
-      content:""; position:absolute; inset:-9px; border-radius:50%; pointer-events:none;
-      border:1px solid color-mix(in srgb,var(--color-agente) 27%,transparent);
-      border-top-color:var(--color-agente);
-    }
-    #orquestacion [data-orq-animacion="trabajando"] .orq-nodo {
-      box-shadow:0 0 14px color-mix(in srgb,var(--color-agente) 80%,transparent);
-    }
-    #orquestacion [data-orq-animacion="trabajando"] .orq-nodo::before { animation:orquestacion-giro 4.2s linear infinite; }
-    #orquestacion [data-orq-animacion="resuelto"] .orq-nodo::before { border-color:var(--color-agente); }
-    @keyframes orquestacion-giro { to { transform:rotate(1turn); } }
     #orquestacion .orq-simbolo { font:36px/1 system-ui,sans-serif; pointer-events:none; }
     #orquestacion .orq-etiqueta {
       position:absolute; top:calc(100% + 13px); left:50%; transform:translateX(-50%);
       font:700 14px/1.35 system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none;
     }
     #orquestacion .orq-estado { display:block; font-size:10px; font-weight:400; margin-top:3px; color:var(--muted); }
-    #orquestacion button.orq-nodo[data-agente="code"] {
-      z-index:2; width:70px; border:0; cursor:pointer; color:white;
-      background:linear-gradient(135deg,#4ec9f5,#8e72f4 55%,#e56adb); box-shadow:0 0 22px #ad77ff;
-    }
-    #orquestacion .orq-nodo[data-agente="code"]::before { border:1px solid #b798ff66; animation:none; }
+    #orquestacion button.orq-nodo[data-agente="code"] { z-index:2; width:70px; cursor:pointer; color:white; }
     #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { font:700 27px/1 monospace; }
     #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 13px); color:#d5b9ff; }
     #orquestacion .pista-orbita { margin:0; bottom:26px; left:26px; right:26px; pointer-events:none; }
@@ -2506,11 +2482,6 @@
       #orquestacion header h1 { font-size:22px; }
       #orquestacion .pista-orbita { font-size:13px; }
     }
-    @media (prefers-reduced-motion:reduce) {
-      #orquestacion [data-orq-animacion="trabajando"] .orq-nodo::before { animation:none; }
-      #orquestacion [data-orq-animacion="trabajando"] circle { display:none; }
-    }
-
     #crm { max-width:1440px; margin-inline:auto; }
     #crm h2, #crm h3, #crm p { margin-block:0; overflow-wrap:anywhere; }
     #crm :is(input, select, textarea) {
@@ -29426,11 +29397,11 @@ self.addEventListener("fetch", evento => {
       // El puente es la fuente de las tareas, la actividad y las posiciones normalizadas.
       function crearOrquestacion(seccion) {
         const agentes = {
-          code: { simbolo: ">_", color: "var(--code)", x: .5, y: .5 },
-          claude: { simbolo: "✳", color: "var(--claude)", x: 0, y: 0 },
-          ollama: { simbolo: "♧", color: "var(--ollama)", x: 1, y: 0 },
-          gemini: { simbolo: "✦", color: "var(--gemini)", x: 0, y: 1 },
-          codex: { simbolo: "❋", color: "var(--codex)", x: 1, y: 1 }
+          code: { simbolo: ">_", color: "#8e72f4", x: .5, y: 30 / 59 },
+          claude: { simbolo: "✳", color: "#ffa45d", x: 0, y: 0 },
+          ollama: { simbolo: "♧", color: "#edf4ff", x: 1, y: 0 },
+          gemini: { simbolo: "✦", color: "#49bfff", x: 0, y: 1 },
+          codex: { simbolo: "❋", color: "#48e19a", x: 1, y: 1 }
         };
         const fases = { fila: "Na fila", delegando: "Delegando", ejecutando: "Executando", resuelto: "Resolvido" };
         const porcentajes = { fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 };
@@ -29486,9 +29457,8 @@ self.addEventListener("fetch", evento => {
               <section class="tarjeta" id="marco-orbita" aria-labelledby="orq-titulo-orbita">
                 <h2 id="orq-titulo-orbita" data-i18n="Órbita — Code no centro">${t("Órbita — Code no centro")}</h2>
                 <div id="orbita">
-                  <div class="orq-plano">
-                    <svg class="orq-trayectorias" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-                  </div>
+                  <canvas class="orq-lienzo" aria-hidden="true"></canvas>
+                  <div class="orq-plano"></div>
                   <p class="pista-orbita" data-i18n="Clique ou toque em um agente para filtrar. Arraste ou use as setas com o agente em foco.">${t("Clique ou toque em um agente para filtrar. Arraste ou use as setas com o agente em foco.")}</p>
                 </div>
               </section>
@@ -29502,10 +29472,12 @@ self.addEventListener("fetch", evento => {
               <ul id="actividad" data-orq-registro></ul>
             </section>
           </div>`;
-        const plano = buscar(".orq-plano"), trayectorias = buscar(".orq-trayectorias");
+        const plano = buscar(".orq-plano"), lienzo = buscar(".orq-lienzo");
+        const contexto = lienzo.getContext("2d");
+        const movimientoReducido = matchMedia("(prefers-reduced-motion: reduce)");
+        let cuadroOrbita = 0;
         const contenido = buscar("[data-orq-contenido]"), aviso = buscar("[data-orq-aviso]");
         const selectorEstado = buscar("[data-orq-estado]"), filtros = buscar("[data-orq-filtros]");
-        const svg = etiqueta => document.createElementNS("http://www.w3.org/2000/svg", etiqueta);
         const formulario = buscar("form"), reponer = buscar("[data-orq-reponer]");
         const listaTareas = buscar("[data-orq-tareas]");
         const limite = valor => Math.max(0, Math.min(1, valor));
@@ -29528,15 +29500,120 @@ self.addEventListener("fetch", evento => {
         };
 
         function situar(id, { x, y }) {
-          const { boton, linea, trayectos = [] } = agentes[id];
-          boton.style.left = `${x * 100}%`;
-          boton.style.top = `${y * 100}%`;
-          linea?.setAttribute("x2", x * 100);
-          linea?.setAttribute("y2", y * 100);
-          const ruta = `M50 50 L${x * 100} ${y * 100}`;
-          for (const trayecto of trayectos) {
-            if (trayecto.getAttribute("path") !== ruta) trayecto.setAttribute("path", ruta);
+          const agente = agentes[id];
+          agente.actual = { x, y };
+          agente.boton.style.left = `${x * 100}%`;
+          agente.boton.style.top = `${y * 100}%`;
+          solicitarDibujoOrbita();
+        }
+
+        function solicitarDibujoOrbita() {
+          if (contexto && !cuadroOrbita && visible()) cuadroOrbita = requestAnimationFrame(dibujarOrbita);
+        }
+
+        function dibujarOrbita(ms) {
+          cuadroOrbita = 0;
+          if (!visible()) return;
+          const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
+          if (!ancho || !alto) return;
+          const escala = window.devicePixelRatio || 1;
+          const pixelesX = Math.round(ancho * escala), pixelesY = Math.round(alto * escala);
+          if (lienzo.width !== pixelesX || lienzo.height !== pixelesY) {
+            lienzo.width = pixelesX;
+            lienzo.height = pixelesY;
           }
+          contexto.setTransform(escala, 0, 0, escala, 0, 0);
+          contexto.clearRect(0, 0, ancho, alto);
+
+          const rect = lienzo.getBoundingClientRect(), marco = plano.getBoundingClientRect();
+          const centro = agente => [
+            marco.left - rect.left + marco.width * agente.actual.x,
+            marco.top - rect.top + marco.height * agente.actual.y
+          ];
+          if (!agentes.code.actual) return;
+          const [cx, cy] = centro(agentes.code);
+          const trabajando = animacion === "trabajando";
+          const moverParticulas = trabajando && !movimientoReducido.matches;
+          const tiempo = ms / 1000;
+          const fondo = contexto.createRadialGradient(cx, cy, 0, cx, cy, ancho * .7);
+          fondo.addColorStop(0, "#1c2040");
+          fondo.addColorStop(1, "#080e19");
+          contexto.fillStyle = fondo;
+          contexto.fillRect(0, 0, ancho, alto);
+          contexto.fillStyle = "rgba(160,190,255,.15)";
+          for (let i = 0; i < 100; i++) {
+            contexto.fillRect((i * 71.37) % ancho, (i * 39.13) % alto, 1.3, 1.3);
+          }
+
+          const radio = Math.min(ancho * .125, 45);
+          for (const [id, agente] of Object.entries(agentes)) {
+            if (id === "code" || agente.boton.hidden) continue;
+            const [x, y] = centro(agente);
+            const { color } = agente;
+            contexto.strokeStyle = color + "55";
+            contexto.lineWidth = 1.5;
+            contexto.beginPath();
+            contexto.moveTo(cx, cy);
+            contexto.lineTo(x, y);
+            contexto.stroke();
+
+            if (moverParticulas) {
+              contexto.shadowBlur = 14;
+              contexto.shadowColor = color;
+              contexto.fillStyle = color;
+              for (let j = 0; j < 3; j++) {
+                const avance = (tiempo * .55 + j / 3) % 1;
+                arcoOrbita(cx + (x - cx) * avance, cy + (y - cy) * avance, 2.7);
+                contexto.fill();
+              }
+              contexto.shadowBlur = 0;
+            }
+
+            const halo = contexto.createRadialGradient(x, y, 0, x, y, radio * 1.6);
+            halo.addColorStop(0, color + "25");
+            halo.addColorStop(1, color + "00");
+            contexto.fillStyle = halo;
+            contexto.fillRect(x - radio * 1.7, y - radio * 1.7, radio * 3.4, radio * 3.4);
+            contexto.fillStyle = "#101a29";
+            arcoOrbita(x, y, radio);
+            contexto.fill();
+            contexto.strokeStyle = color;
+            contexto.lineWidth = 2;
+            contexto.shadowColor = color;
+            contexto.shadowBlur = trabajando ? 14 : 4;
+            contexto.stroke();
+            contexto.shadowBlur = 0;
+            contexto.strokeStyle = color + "44";
+            contexto.lineWidth = 1;
+            arcoOrbita(x, y, radio + 7);
+            contexto.stroke();
+            contexto.strokeStyle = color;
+            const angulo = moverParticulas ? tiempo * 1.5 : 0;
+            arcoOrbita(x, y, radio + 7, angulo, angulo + .65);
+            contexto.stroke();
+          }
+
+          const gradienteCode = contexto.createLinearGradient(cx - 38, cy - 38, cx + 38, cy + 38);
+          gradienteCode.addColorStop(0, "#4ec9f5");
+          gradienteCode.addColorStop(.55, "#8e72f4");
+          gradienteCode.addColorStop(1, "#e56adb");
+          contexto.fillStyle = gradienteCode;
+          contexto.shadowColor = "#ad77ff";
+          contexto.shadowBlur = 22;
+          arcoOrbita(cx, cy, 35);
+          contexto.fill();
+          contexto.shadowBlur = 0;
+          contexto.lineWidth = 1;
+          contexto.strokeStyle = "#b798ff66";
+          arcoOrbita(cx, cy, 43);
+          contexto.stroke();
+
+          if (moverParticulas) solicitarDibujoOrbita();
+        }
+
+        function arcoOrbita(x, y, radio, inicio = 0, fin = 2 * Math.PI) {
+          contexto.beginPath();
+          contexto.arc(x, y, radio, inicio, fin);
         }
 
         function seleccionarAgente(id) {
@@ -29548,10 +29625,6 @@ self.addEventListener("fetch", evento => {
         function pintarSeleccion() {
           for (const [clave, { boton }] of Object.entries(agentes)) boton.setAttribute("aria-pressed", String(clave === filtro));
           for (const boton of filtros.children) boton.setAttribute("aria-pressed", String(boton.dataset.agente === filtro));
-        }
-
-        function pintarAnimacion() {
-          plano.dataset.orqAnimacion = animacion;
         }
 
         for (const [id, agente] of Object.entries(agentes)) {
@@ -29568,26 +29641,6 @@ self.addEventListener("fetch", evento => {
           plano.append(boton);
           agente.boton = boton;
           if (id === "code") continue;
-          const grupo = svg("g"), linea = svg("line");
-          grupo.style.setProperty("--color-agente", agente.color);
-          grupo.append(linea);
-          linea.setAttribute("stroke", "var(--color-agente)");
-          agente.trayectos = Array.from({ length: 3 }, (_, indice) => {
-            const punto = svg("circle"), trayecto = svg("animateMotion");
-            punto.setAttribute("r", ".62");
-            punto.setAttribute("fill", "var(--color-agente)");
-            trayecto.setAttribute("begin", `-${indice * .6}s`);
-            trayecto.setAttribute("dur", "1.8s");
-            trayecto.setAttribute("repeatCount", "indefinite");
-            punto.append(trayecto);
-            grupo.append(punto);
-            return trayecto;
-          });
-          trayectorias.append(grupo);
-          agente.grupo = grupo;
-          linea.setAttribute("x1", "50");
-          linea.setAttribute("y1", "50");
-          agente.linea = linea;
           boton.onpointerdown = evento => {
             if (evento.button !== 0 || !evento.isPrimary || operando || !datos) return;
             arrastre = { id, puntero: evento.pointerId, inicioX: evento.clientX, inicioY: evento.clientY, inicial: posicion(id) };
@@ -29728,11 +29781,10 @@ self.addEventListener("fetch", evento => {
             estadoReal = animacion = real;
             selectorEstado.value = real;
           }
-          pintarAnimacion();
-          for (const [id, { boton, etiqueta, estado, grupo }] of Object.entries(agentes)) {
+          solicitarDibujoOrbita();
+          for (const [id, { boton, etiqueta, estado }] of Object.entries(agentes)) {
             const agente = porAgente(id);
             boton.hidden = !agente;
-            if (grupo) grupo.style.display = agente ? "" : "none";
             if (!agente) continue;
             const nombre = id === "code" ? `${nombreAgente(id)} · ${t("Orquestrador")}` : nombreAgente(id);
             etiqueta.textContent = nombre;
@@ -29827,7 +29879,7 @@ self.addEventListener("fetch", evento => {
 
         selectorEstado.onchange = () => {
           animacion = selectorEstado.value;
-          pintarAnimacion();
+          solicitarDibujoOrbita();
         };
         formulario.onsubmit = evento => {
           evento.preventDefault();
@@ -29842,12 +29894,18 @@ self.addEventListener("fetch", evento => {
 
         function sincronizar() {
           clearInterval(reloj);
-          if (!visible()) return;
+          if (!visible()) {
+            cancelAnimationFrame(cuadroOrbita);
+            cuadroOrbita = 0;
+            return;
+          }
           if (!datos) indicar(t("Consultando a ponte local…"));
           pintar();
           void consultar();
           reloj = setInterval(consultar, 5000);
         }
+        new ResizeObserver(solicitarDibujoOrbita).observe(lienzo);
+        movimientoReducido.addEventListener("change", solicitarDibujoOrbita);
         document.addEventListener("visibilitychange", sincronizar);
         return sincronizar;
       }

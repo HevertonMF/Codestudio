@@ -27,7 +27,7 @@ test("El panel inserta los datos de la tarea y la actividad como texto", () => {
 test("El panel consulta el puente cada cinco segundos y solo borra tareas manuales", () => {
   assert.match(panel, /const visible = \(\) => seccion\.classList\.contains\("active"\) && !document\.hidden/);
   assert.match(panel, /if \(!visible\(\) \|\| consulta \|\| operando\) return;/);
-  assert.match(panel, /clearInterval\(reloj\);\s+if \(!visible\(\)\) return;/);
+  assert.match(panel, /clearInterval\(reloj\);\s+if \(!visible\(\)\) \{\s+cancelAnimationFrame\(cuadroOrbita\);\s+cuadroOrbita = 0;\s+return;/);
   assert.match(panel, /setInterval\(consultar, 5000\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion"\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion", \{ datos: cambio \}\)/);
@@ -41,14 +41,12 @@ test("El panel muestra las tareas, la órbita, los contadores y la actividad de 
   assert.match(panel, /porcentajes = \{ fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 \}/);
   assert.match(panel, /relleno\.style\.width = `\$\{porcentaje\}%`/);
   assert.match(panel, /navigator\.clipboard\.writeText\(\[prompt, tarea\.detalle\]/);
-  assert.match(html, /#orquestacion #orbita\{[^}]*radial-gradient/);
-  assert.match(html, /@media \(prefers-reduced-motion:reduce\) \{\s+#orquestacion [^\n]+animation:none;[^\n]*\n\s+#orquestacion [^\n]+circle \{ display:none/);
 });
 
 test("El selector parte del estado real y el cambio manual solo ajusta la animación", () => {
   assert.match(panel, /conocidos\.some\(id => porAgente\(id\)\.estado === "trabajando"\)/);
   assert.match(panel, /if \(real !== estadoReal\) \{\s+estadoReal = animacion = real;\s+selectorEstado\.value = real;/);
-  assert.match(panel, /selectorEstado\.onchange = \(\) => \{\s+animacion = selectorEstado\.value;\s+pintarAnimacion\(\);\s+\};/);
+  assert.match(panel, /selectorEstado\.onchange = \(\) => \{\s+animacion = selectorEstado\.value;\s+solicitarDibujoOrbita\(\);\s+\};/);
   assert.match(panel, /boton\.onpointerup[\s\S]*?boton\.onkeydown[\s\S]*?accion: "posiciones"/);
   assert.match(panel, /accion: "reponer"/);
 });
@@ -56,4 +54,19 @@ test("El selector parte del estado real y el cambio manual solo ajusta la animac
 test("El traspaso de tareas manuales crea en el destino y luego resuelve la anterior", () => {
   assert.match(panel, /if \(tarea\.origen === "manual"\) \{[\s\S]*?actuar\(\{ accion: "crear", titulo: tarea\.titulo, agente \}, tarea\.id\)/);
   assert.match(panel, /await solicitarPuenteIde\("\/orquestacion", \{ datos: cambio \}\);[\s\S]*?if \(idAnterior\)[\s\S]*?accion: "mover", id: idAnterior, fase: "resuelto"/);
+});
+
+test("El canvas JARVIS sigue los nodos HTML y respeta el movimiento reducido", () => {
+  assert.match(panel, /<canvas class="orq-lienzo" aria-hidden="true"><\/canvas>\s+<div class="orq-plano"/);
+  assert.match(html, /#orquestacion \.orq-lienzo \{[^}]*pointer-events:none/);
+  assert.match(panel, /agente\.actual = \{ x, y \};[\s\S]*?agente\.boton\.style\.top[\s\S]*?solicitarDibujoOrbita\(\)/);
+  assert.match(panel, /marco\.width \* agente\.actual\.x/);
+  assert.match(panel, /fondo\.addColorStop\(0, "#1c2040"\);\s+fondo\.addColorStop\(1, "#080e19"\)/);
+  assert.match(panel, /i < 100; i\+\+/);
+  assert.match(panel, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+  assert.match(panel, /const moverParticulas = trabajando && !movimientoReducido\.matches;/);
+  assert.match(panel, /if \(moverParticulas\) \{[\s\S]*?j < 3; j\+\+/);
+  assert.match(panel, /halo\.addColorStop\(0, color \+ "25"\)/);
+  assert.match(panel, /if \(moverParticulas\) solicitarDibujoOrbita\(\)/);
+  assert.doesNotMatch(panel, /animateMotion|orq-trayectorias/);
 });
