@@ -1,4 +1,13 @@
 window.INTERFAZ_ES = {
+ "A ponte ainda não confirmou a troca do arquivo final.": "El puente todavía no ha confirmado el cambio de archivo final.",
+ "Gerando roteiro…": "Generando el guion…",
+ "Páginas do projeto": "Páginas del proyecto",
+ "Comando da gravação": "Comando de la grabación",
+ "Respostas de exemplo": "Respuestas de ejemplo",
+ "Gerar roteiro completo": "Generar guion completo",
+ "A geração de roteiro ainda não está disponível nesta versão.": "La generación de guiones todavía no está disponible en esta versión.",
+ "Executando o programa…": "Ejecutando el programa…",
+ "O programa terminou com erro. Confira a saída no vídeo.": "El programa terminó con un error. Revisa la salida en el vídeo.",
  "Detalhes da verificação": "Detalles de la verificación",
  "Informe um caminho relativo à pasta de trabalho.": "Indica una ruta relativa a la carpeta de trabajo.",
  "Confira o index.html da pasta na verificação.": "Comprueba el index.html de la carpeta durante la verificación.",
