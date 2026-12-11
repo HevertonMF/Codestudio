@@ -2458,9 +2458,28 @@
     #orquestacion .pista-orbita { color:#b5c8e0; margin:8px 0 12px; line-height:1.45; }
     #orquestacion #orbita {
       position:relative; height:760px; overflow:hidden; border-radius:28px; border:1px solid #44406e;
-      background:#121624; container-type:inline-size;
+      background:
+        radial-gradient(circle,#9eb7ed35 .85px,transparent 1.15px) center / 22px 22px,
+        radial-gradient(ellipse at 50% 56%,#22243b 0%,#151f32 47%,#101520 86%);
+      container-type:inline-size;
     }
-    #orquestacion .orq-lienzo { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    #orquestacion .orq-lienzo, #orquestacion .orq-conexiones {
+      position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+    }
+    #orquestacion .orq-conexion { transition:opacity 240ms; }
+    #orquestacion .orq-conexion[data-estado="inactivo"] { opacity:.42; }
+    #orquestacion .orq-curva, #orquestacion .orq-curva-pulso {
+      fill:none; stroke:var(--trazo-orq); stroke-width:2; stroke-linecap:round;
+    }
+    #orquestacion .orq-curva-pulso, #orquestacion .orq-particula { display:none; }
+    #orquestacion .orq-conexion[data-en-accion] .orq-curva-pulso {
+      display:inline; stroke-width:3; stroke-dasharray:3 7; animation:orquestacion-trazo 2.7s linear infinite;
+    }
+    #orquestacion .orq-conexion[data-en-accion] .orq-particula { display:inline; }
+    #orquestacion .orq-particula { fill:var(--color-agente); filter:drop-shadow(0 0 5px var(--color-agente)); }
+    #orquestacion .orq-puerto { fill:#101827; stroke:var(--color-agente); stroke-width:1.75; }
+    #orquestacion .orq-salida { stroke:#bcabff; }
+    @keyframes orquestacion-trazo { to { stroke-dashoffset:-100; } }
     #orquestacion .orq-plano { position:absolute; inset:14% 23% 29% 21.5%; }
     #orquestacion button.orq-nodo {
       position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
@@ -2480,7 +2499,6 @@
       color:#b8c8dd; pointer-events:none;
       text-align:center; font:clamp(10px,2.25cqi,14px)/1.45 system-ui,sans-serif;
     }
-    #orquestacion .orq-etiqueta > span, #orquestacion .orq-etiqueta > strong { display:block; }
     #orquestacion .orq-nombre { color:var(--color-agente); font-size:clamp(13px,3.8cqi,24px); line-height:1.2; margin-bottom:3px; }
     #orquestacion .orq-cantidad, #orquestacion .orq-estado { font-weight:650; }
     #orquestacion button.orq-nodo[data-agente="code"] {
@@ -2596,9 +2614,49 @@
     #orquestacion .orq-estado { color:#b8c8dd; transition:color var(--duracion-orq); }
     #orquestacion .orq-nodo[data-estado="trabajando"] .orq-estado { color:var(--color-agente); }
     #orquestacion .orq-nodo[data-estado="inactivo"] .orq-estado { color:#a5b5cd; }
+    #orquestacion .orq-cabecera-nodo {
+      display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+      gap:8px; padding:0 2px 6px; text-align:start;
+    }
+    #orquestacion .orq-icono-nodo {
+      display:grid; place-items:center; width:clamp(20px,5cqi,31px); aspect-ratio:1; border-radius:7px;
+      background:color-mix(in srgb,var(--color-agente) 17%,#142239);
+      color:var(--color-agente); border:1px solid color-mix(in srgb,var(--color-agente) 36%,transparent);
+      font-size:clamp(12px,3cqi,18px); font-weight:700; line-height:1;
+    }
+    #orquestacion .orq-cabecera-nodo .orq-nombre, #orquestacion .orq-papel { display:block; overflow-wrap:anywhere; }
+    #orquestacion .orq-cabecera-nodo .orq-nombre { font-size:clamp(12px,3.3cqi,18px); margin-bottom:2px; }
+    #orquestacion .orq-papel { font-size:clamp(10px,2.4cqi,12px); line-height:1.3; }
+    #orquestacion .orq-campos {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr); gap:5px;
+      padding:6px 1px 0; border-top:1px solid #8da7d035;
+    }
+    #orquestacion .orq-campo { display:grid; gap:2px; padding:0 3px; align-content:start; }
+    #orquestacion .orq-campo:first-child { padding-inline-start:0; }
+    #orquestacion .orq-campo + .orq-campo { border-inline-start:1px solid #8da7d027; }
+    #orquestacion .orq-rotulo-campo { color:#b8c8dd; font-size:clamp(9px,2.1cqi,11px); line-height:1.2; }
+    #orquestacion .orq-valor-campo { font-weight:700; color:#edf4ff; overflow-wrap:anywhere; }
+    #orquestacion .orq-nodo .orq-etiqueta { transition:transform 240ms ease-out, box-shadow 240ms ease-out; }
+    #orquestacion button.orq-nodo[data-arrastrando] { cursor:grabbing; z-index:4; }
+    #orquestacion .orq-nodo:is(:hover,[data-arrastrando]) .orq-etiqueta {
+      transform:translateX(-50%) translateY(-3px);
+      box-shadow:0 20px 34px #020711c9, inset 0 1px #e6f4ff20;
+    }
+    #orquestacion .orq-nodo[data-arrastrando] .orq-esfera {
+      box-shadow:inset 0 0 16px #0a111c, 0 0 18px color-mix(in srgb,var(--color-agente) 55%,transparent), 0 14px 30px #020711b3;
+    }
+    @container (max-width:480px) {
+      #orquestacion .orq-cabecera-nodo { gap:4px; }
+      #orquestacion .orq-campos { gap:3px; }
+      #orquestacion .orq-campo { padding-inline:1px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       #orquestacion .orq-nodo[data-en-accion] .orq-esfera::after,
-      #orquestacion .orq-nodo[data-en-accion] .orq-satelites { animation:none; }
+      #orquestacion .orq-nodo[data-en-accion] .orq-satelites,
+      #orquestacion .orq-conexion[data-en-accion] .orq-curva-pulso { animation:none; }
+      #orquestacion .orq-conexion[data-en-accion] .orq-particula { display:none; }
+      #orquestacion .orq-nodo:is(:hover,[data-arrastrando]) .orq-etiqueta { transform:translateX(-50%); }
+      #orquestacion .orq-nodo .orq-etiqueta, #orquestacion .orq-conexion { transition:none; }
       #app #orquestacion.view, #orquestacion .orq-esfera::after,
       #orquestacion :is(.orq-esfera,.orq-satelites,.orq-etiqueta,.orq-estado),
       #orquestacion .filtros button, #orquestacion .controles :is(button,select), #orquestacion #lista-tareas > .tarea {
@@ -29577,6 +29635,7 @@ self.addEventListener("fetch", evento => {
                 <p class="pista-orbita" data-i18n="Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.">${t("Arrasta as bolas para as moveres — a disposição fica guardada. Toca sem arrastar numa bola para ver só as tarefas dela. Com teclado, usa as setas na bola escolhida.")}</p>
                 <div id="orbita">
                   <canvas class="orq-lienzo" aria-hidden="true"></canvas>
+                  <svg class="orq-conexiones" aria-hidden="true" focusable="false"><defs></defs></svg>
                   <div class="orq-plano"></div>
                 </div>
               </section>
@@ -29615,9 +29674,9 @@ self.addEventListener("fetch", evento => {
             </section>
           </div>`;
         const plano = buscar(".orq-plano"), lienzo = buscar(".orq-lienzo");
-        const contexto = lienzo.getContext("2d");
+        const contexto = lienzo.getContext("2d"), conexiones = buscar(".orq-conexiones");
         const movimientoReducido = matchMedia("(prefers-reduced-motion: reduce)");
-        let cuadroOrbita = 0;
+        let cuadroOrbita = 0, fondoOrbita = "";
         const contenido = buscar("[data-orq-contenido]"), aviso = buscar("[data-orq-aviso]");
         const selectorEstado = buscar("[data-orq-estado]"), filtros = buscar("[data-orq-filtros]");
         const formulario = buscar("form"), reponer = buscar("[data-orq-reponer]");
@@ -29650,91 +29709,106 @@ self.addEventListener("fetch", evento => {
         }
 
         function solicitarDibujoOrbita() {
-          if (contexto && !cuadroOrbita && visible()) cuadroOrbita = requestAnimationFrame(dibujarOrbita);
+          if (!cuadroOrbita && visible()) cuadroOrbita = requestAnimationFrame(dibujarOrbita);
         }
 
-        function dibujarOrbita(ms) {
+        function dibujarOrbita() {
           cuadroOrbita = 0;
           if (!visible()) return;
-          const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
-          if (!ancho || !alto) return;
-          const escala = window.devicePixelRatio || 1;
-          const pixelesX = Math.round(ancho * escala), pixelesY = Math.round(alto * escala);
-          if (lienzo.width !== pixelesX || lienzo.height !== pixelesY) {
-            lienzo.width = pixelesX;
-            lienzo.height = pixelesY;
-          }
-          contexto.setTransform(escala, 0, 0, escala, 0, 0);
-          contexto.clearRect(0, 0, ancho, alto);
-
           const rect = lienzo.getBoundingClientRect(), marco = plano.getBoundingClientRect();
+          const { width: ancho, height: alto } = rect;
+          if (!ancho || !alto || !agentes.code.actual) return;
+          pintarEstrellas(ancho, alto);
           const centro = agente => [
             marco.left - rect.left + marco.width * agente.actual.x,
             marco.top - rect.top + marco.height * agente.actual.y
           ];
-          if (!agentes.code.actual) return;
           const [cx, cy] = centro(agentes.code);
-          let moverParticulas = false;
-          const tiempo = ms / 1000;
-          const fondo = contexto.createRadialGradient(cx, cy, 0, cx, cy, ancho * .7);
-          fondo.addColorStop(0, "#22243b");
-          fondo.addColorStop(1, "#101520");
-          contexto.fillStyle = fondo;
-          contexto.fillRect(0, 0, ancho, alto);
+          const radioCode = agentes.code.boton.offsetWidth / 2;
+          for (const agente of Object.values(agentes)) {
+            if (agente.conexion && agente.actual) situarConexion(agente, cx, cy, ...centro(agente), radioCode);
+          }
+        }
+
+        function pintarEstrellas(ancho, alto) {
+          const escala = window.devicePixelRatio || 1;
+          const medida = `${ancho}:${alto}:${escala}`;
+          if (!contexto || fondoOrbita === medida) return;
+          fondoOrbita = medida;
+          lienzo.width = Math.round(ancho * escala);
+          lienzo.height = Math.round(alto * escala);
+          contexto.setTransform(escala, 0, 0, escala, 0, 0);
           for (let i = 0; i < 145; i++) {
             contexto.fillStyle = `rgba(170,200,255,${.16 + (i % 7) * .065})`;
             const estrella = i % 11 === 0 ? 2.2 : 1.15;
             contexto.fillRect((i * 71.37) % ancho, (i * 39.13) % alto, estrella, estrella);
           }
-          contexto.strokeStyle = "#5c93ff44";
-          contexto.lineWidth = 1.5;
-          contexto.setLineDash([9, 16]);
-          contexto.strokeRect(ancho * .22, alto * .235, ancho * .55, alto * .555);
-          contexto.setLineDash([]);
-
-          for (const [id, agente] of Object.entries(agentes)) {
-            if (id === "code" || agente.boton.hidden) continue;
-            const [x, y] = centro(agente);
-            const { color, boton } = agente;
-            const animarLinea = boton.hasAttribute("data-en-accion") && !movimientoReducido.matches;
-            moverParticulas ||= animarLinea;
-            const inactivo = boton.dataset.estado === "inactivo";
-            const enlace = contexto.createLinearGradient(cx, cy, x, y);
-            enlace.addColorStop(0, color + "20");
-            enlace.addColorStop(.55, color + (inactivo ? "33" : "66"));
-            enlace.addColorStop(1, color + (inactivo ? "4d" : "ad"));
-            contexto.lineWidth = 5;
-            contexto.strokeStyle = color + "13";
-            contexto.beginPath();
-            contexto.moveTo(cx, cy);
-            contexto.lineTo(x, y);
-            contexto.stroke();
-            contexto.lineWidth = 2.5;
-            contexto.strokeStyle = enlace;
-            contexto.setLineDash(animarLinea ? [11, 12] : []);
-            contexto.lineDashOffset = animarLinea ? -tiempo * 26 : 0;
-            contexto.stroke();
-            contexto.setLineDash([]);
-
-            if (animarLinea) {
-              contexto.shadowBlur = 14;
-              contexto.shadowColor = color;
-              contexto.fillStyle = color;
-              for (let j = 0; j < 3; j++) {
-                const avance = (tiempo * .55 + j / 3) % 1;
-                arcoOrbita(cx + (x - cx) * avance, cy + (y - cy) * avance, 2.7);
-                contexto.fill();
-              }
-              contexto.shadowBlur = 0;
-            }
-          }
-
-          if (moverParticulas) solicitarDibujoOrbita();
         }
 
-        function arcoOrbita(x, y, radio, inicio = 0, fin = 2 * Math.PI) {
-          contexto.beginPath();
-          contexto.arc(x, y, radio, inicio, fin);
+        function elementoSvg(etiqueta, atributos) {
+          const elemento = document.createElementNS("http://www.w3.org/2000/svg", etiqueta);
+          for (const [nombre, valor] of Object.entries(atributos)) elemento.setAttribute(nombre, valor);
+          return elemento;
+        }
+
+        function crearConexionOrbita(id, color) {
+          const grupo = elementoSvg("g", { class: "orq-conexion" });
+          const idGradiente = `orq-gradiente-${id}`, idCurva = `orq-curva-${id}`;
+          const gradiente = elementoSvg("linearGradient", { id: idGradiente, gradientUnits: "userSpaceOnUse" });
+          gradiente.append(
+            elementoSvg("stop", { offset: 0, "stop-color": "#9c85f5", "stop-opacity": .52 }),
+            elementoSvg("stop", { offset: .62, "stop-color": color, "stop-opacity": .63 }),
+            elementoSvg("stop", { offset: 1, "stop-color": color })
+          );
+          buscar(".orq-conexiones defs").append(gradiente);
+          grupo.style.setProperty("--color-agente", color);
+          grupo.style.setProperty("--trazo-orq", `url(#${idGradiente})`);
+          const curva = elementoSvg("path", { id: idCurva, class: "orq-curva", pathLength: 100 });
+          const pulso = elementoSvg("path", { class: "orq-curva-pulso", pathLength: 100 });
+          const salida = elementoSvg("circle", { class: "orq-puerto orq-salida", r: 4 });
+          const entrada = elementoSvg("circle", { class: "orq-puerto", r: 4 });
+          const particula = elementoSvg("circle", { class: "orq-particula", r: 3 });
+          const movimiento = elementoSvg("animateMotion", { dur: "2.7s", begin: "indefinite", end: "indefinite", repeatCount: "indefinite" });
+          movimiento.append(elementoSvg("mpath", { href: `#${idCurva}` }));
+          particula.append(movimiento);
+          grupo.append(curva, pulso, particula, salida, entrada);
+          conexiones.append(grupo);
+          return { grupo, gradiente, curva, pulso, salida, entrada, movimiento, animando: false };
+        }
+
+        function situarConexion(agente, cx, cy, x, y, radioCode) {
+          const { grupo, gradiente, curva, pulso, salida, entrada, movimiento } = agente.conexion;
+          const dx = x - cx, dy = y - cy, distancia = Math.hypot(dx, dy);
+          const radio = agente.boton.offsetWidth / 2 + 4;
+          const salidaCode = radioCode + 4;
+          const visible = !agente.boton.hidden && distancia > salidaCode + radio + 8;
+          grupo.toggleAttribute("hidden", !visible);
+          const enAccion = visible && agente.boton.hasAttribute("data-en-accion") && !movimientoReducido.matches;
+          grupo.dataset.estado = agente.boton.dataset.estado || "";
+          grupo.toggleAttribute("data-en-accion", enAccion);
+          if (visible) {
+            const ux = dx / distancia, uy = dy / distancia;
+            const x1 = cx + ux * salidaCode, y1 = cy + uy * salidaCode;
+            const x2 = x - ux * radio, y2 = y - uy * radio;
+            const vuelo = distancia - salidaCode - radio;
+            const arco = Math.min(64, vuelo * .24) * (agente.x < .5 ? 1 : -1);
+            const c1x = x1 + ux * vuelo * .24 - uy * arco, c1y = y1 + uy * vuelo * .24 + ux * arco;
+            const c2x = x2 - ux * vuelo * .24 - uy * arco, c2y = y2 - uy * vuelo * .24 + ux * arco;
+            const trazado = `M ${x1} ${y1} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${x2} ${y2}`;
+            if (curva.getAttribute("d") !== trazado) {
+              curva.setAttribute("d", trazado);
+              pulso.setAttribute("d", trazado);
+              for (const [nombre, valor] of Object.entries({ x1, y1, x2, y2 })) gradiente.setAttribute(nombre, valor);
+              salida.setAttribute("cx", x1);
+              salida.setAttribute("cy", y1);
+              entrada.setAttribute("cx", x2);
+              entrada.setAttribute("cy", y2);
+            }
+          }
+          if (agente.conexion.animando === enAccion) return;
+          agente.conexion.animando = enAccion;
+          if (enAccion) movimiento.beginElement();
+          else movimiento.endElement();
         }
 
         function seleccionarAgente(id) {
@@ -29768,6 +29842,7 @@ self.addEventListener("fetch", evento => {
           plano.append(boton);
           agente.boton = boton;
           if (id === "code") continue;
+          agente.conexion = crearConexionOrbita(id, agente.color);
           boton.onpointerdown = evento => {
             if (evento.button !== 0 || !evento.isPrimary || operando || !datos) return;
             arrastre = { id, puntero: evento.pointerId, inicioX: evento.clientX, inicioY: evento.clientY, inicial: posicion(id) };
@@ -29778,17 +29853,20 @@ self.addEventListener("fetch", evento => {
             const dx = evento.clientX - arrastre.inicioX, dy = evento.clientY - arrastre.inicioY;
             if (!arrastre.nueva && Math.hypot(dx, dy) < 6) return;
             arrastre.nueva = { x: limite(arrastre.inicial.x + dx / plano.clientWidth), y: limite(arrastre.inicial.y + dy / plano.clientHeight) };
+            boton.setAttribute("data-arrastrando", "");
             situar(id, arrastre.nueva);
           };
           boton.onpointerup = evento => {
             if (arrastre?.id !== id || arrastre.puntero !== evento.pointerId) return;
             const { nueva } = arrastre;
             arrastre = null;
+            boton.removeAttribute("data-arrastrando");
             if (nueva) void guardarPosicion(id, nueva);
           };
           boton.onlostpointercapture = evento => {
             if (arrastre?.puntero !== evento.pointerId) return;
             arrastre = null;
+            boton.removeAttribute("data-arrastrando");
             situar(id, posicion(id));
           };
           boton.onclick = () => { if (!operando) seleccionarAgente(id); };
@@ -29930,11 +30008,27 @@ self.addEventListener("fetch", evento => {
             boton.dataset.estado = agente.estado;
             const estado = t(Object.hasOwn(estados, agente.estado) ? estados[agente.estado] : "Estado desconhecido");
             const conteo = t(id === "code" ? "{total} tarefas minhas · {activas} em ação" : "{total} tarefas · {activas} em ação", cantidades);
-            const tarjeta = id === "code"
-              ? [nodo("span", t("Tu pedes, eu faço e delego")), nodo("span", conteo, "orq-cantidad")]
-              : [nodo("span", conteo, "orq-cantidad"), nodo("span", t(papel)), nodo("span", estado, "orq-estado")];
-            etiqueta.replaceChildren(nodo("strong", nombre, "orq-nombre"), ...tarjeta);
-            boton.setAttribute("aria-label", [nombre, ...tarjeta.map(linea => linea.textContent), agente.detalle].filter(Boolean).join(" · "));
+            const cabecera = nodo("span", "", "orq-cabecera-nodo");
+            const icono = nodo("span", agentes[id].simbolo, "orq-icono-nodo");
+            icono.setAttribute("aria-hidden", "true");
+            const descripcion = id === "code" ? t("Tu pedes, eu faço e delego") : t(papel);
+            const identificacion = nodo("span", "");
+            identificacion.append(nodo("strong", nombre, "orq-nombre"), nodo("span", descripcion, "orq-papel"));
+            cabecera.append(icono, identificacion);
+
+            const campos = nodo("span", "", "orq-campos");
+            const metricas = [
+              [id === "code" ? t("Tarefas minhas") : t("Tarefas"), cantidades.total, "orq-valor-campo"],
+              [t("Em ação"), cantidades.activas, "orq-valor-campo"],
+              [t("Estado"), estado, "orq-valor-campo orq-estado"]
+            ];
+            for (const [rotulo, valor, clase] of metricas) {
+              const campo = nodo("span", "", "orq-campo");
+              campo.append(nodo("span", rotulo, "orq-rotulo-campo"), nodo("strong", valor, clase));
+              campos.append(campo);
+            }
+            etiqueta.replaceChildren(cabecera, campos);
+            boton.setAttribute("aria-label", [nombre, descripcion, conteo, estado, agente.detalle].filter(Boolean).join(" · "));
             situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
           }
           actualizarAnimacionOrbita();
@@ -29980,6 +30074,7 @@ self.addEventListener("fetch", evento => {
           } catch (_) {
             if (consulta !== turno) return;
             datos = null;
+            if (arrastre) agentes[arrastre.id].boton.removeAttribute("data-arrastrando");
             arrastre = null;
             contenido.hidden = true;
             indicar(t("Painel indisponível. Verifique a conexão com a ponte local do Codestudio."));
@@ -30051,8 +30146,10 @@ self.addEventListener("fetch", evento => {
           if (!visible()) {
             cancelAnimationFrame(cuadroOrbita);
             cuadroOrbita = 0;
+            conexiones.pauseAnimations();
             return;
           }
+          conexiones.unpauseAnimations();
           if (!datos) indicar(t("Consultando a ponte local…"));
           pintar();
           void consultar();

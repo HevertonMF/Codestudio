@@ -19,7 +19,7 @@ test("El panel inserta los datos de la tarea y la actividad como texto", () => {
   assert.match(panel, /nodo\("strong", tarea\.titulo\)/);
   assert.match(panel, /nodo\("p", tarea\.detalle,/);
   assert.match(panel, /nodo\("p", entrada\.texto,/);
-  assert.match(panel, /etiqueta\.replaceChildren\(nodo\("strong", nombre, "orq-nombre"\), \.\.\.tarjeta\)/);
+  assert.match(panel, /identificacion\.append\(nodo\("strong", nombre, "orq-nombre"\), nodo\("span", descripcion, "orq-papel"\)\)/);
   assert.equal((panel.match(/innerHTML/g) || []).length, 1);
   assert.doesNotMatch(panel.match(/seccion\.innerHTML = `[\s\S]*?`;/)[0], /\$\{\s*(?:datos|tarea|agente|entrada)\./);
 });
@@ -27,7 +27,7 @@ test("El panel inserta los datos de la tarea y la actividad como texto", () => {
 test("El panel consulta el puente cada cinco segundos y solo borra tareas manuales", () => {
   assert.match(panel, /const visible = \(\) => seccion\.classList\.contains\("active"\) && !document\.hidden/);
   assert.match(panel, /if \(!visible\(\) \|\| consulta \|\| operando\) return;/);
-  assert.match(panel, /clearInterval\(reloj\);\s+if \(!visible\(\)\) \{\s+cancelAnimationFrame\(cuadroOrbita\);\s+cuadroOrbita = 0;\s+return;/);
+  assert.match(panel, /clearInterval\(reloj\);\s+if \(!visible\(\)\) \{\s+cancelAnimationFrame\(cuadroOrbita\);\s+cuadroOrbita = 0;\s+conexiones\.pauseAnimations\(\);\s+return;/);
   assert.match(panel, /setInterval\(consultar, 5000\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion"\)/);
   assert.match(panel, /solicitarPuenteIde\("\/orquestacion", \{ datos: cambio \}\)/);
@@ -56,24 +56,24 @@ test("El traspaso de tareas manuales crea en el destino y luego resuelve la ante
   assert.match(panel, /await solicitarPuenteIde\("\/orquestacion", \{ datos: cambio \}\);[\s\S]*?if \(idAnterior\)[\s\S]*?accion: "mover", id: idAnterior, fase: "resuelto"/);
 });
 
-test("El canvas JARVIS sigue los nodos HTML y respeta el movimiento reducido", () => {
-  assert.match(panel, /<canvas class="orq-lienzo" aria-hidden="true"><\/canvas>\s+<div class="orq-plano"/);
-  assert.match(html, /#orquestacion \.orq-lienzo \{[^}]*pointer-events:none/);
+test("Las curvas SVG siguen los nodos y animan las partículas solo cuando corresponde", () => {
+  assert.match(panel, /<canvas class="orq-lienzo" aria-hidden="true"><\/canvas>\s+<svg class="orq-conexiones" aria-hidden="true" focusable="false">/);
+  assert.match(html, /#orquestacion \.orq-lienzo, #orquestacion \.orq-conexiones \{[^}]*pointer-events:none/);
   assert.match(panel, /agente\.actual = \{ x, y \};[\s\S]*?agente\.boton\.style\.top[\s\S]*?solicitarDibujoOrbita\(\)/);
   assert.match(panel, /marco\.width \* agente\.actual\.x/);
-  assert.match(panel, /fondo\.addColorStop\(0, "#22243b"\);\s+fondo\.addColorStop\(1, "#101520"\)/);
-  assert.match(panel, /i < 145; i\+\+/);
-  assert.match(panel, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
-  assert.match(panel, /const animarLinea = boton\.hasAttribute\("data-en-accion"\) && !movimientoReducido\.matches;/);
-  assert.match(panel, /if \(animarLinea\) \{[\s\S]*?j < 3; j\+\+/);
-  assert.match(panel, /const enlace = contexto\.createLinearGradient\(cx, cy, x, y\)/);
-  assert.match(panel, /if \(moverParticulas\) solicitarDibujoOrbita\(\)/);
-  assert.doesNotMatch(panel, /animateMotion|orq-trayectorias/);
+  assert.match(panel, /const trazado = `M \$\{x1\} \$\{y1\} C /);
+  assert.match(panel, /salida\.setAttribute\("cx", x1\);[\s\S]*?entrada\.setAttribute\("cx", x2\)/);
+  assert.match(panel, /"linearGradient", \{ id: idGradiente, gradientUnits: "userSpaceOnUse" \}/);
+  assert.match(panel, /const enAccion = visible && agente\.boton\.hasAttribute\("data-en-accion"\) && !movimientoReducido\.matches;/);
+  assert.match(panel, /if \(enAccion\) movimiento\.beginElement\(\);\s+else movimiento\.endElement\(\);/);
+  assert.match(html, /@keyframes orquestacion-trazo \{ to \{ stroke-dashoffset:-100;/);
 });
 
 test("La órbita reproduce la captura y muestra los totales reales por agente", () => {
   assert.match(panel, /Orquestrador orbital[\s\S]*?data-orq-reponer[\s\S]*?data-orq-estado[\s\S]*?Arrasta as bolas/);
-  assert.match(panel, /contexto\.setLineDash\(\[9, 16\]\);\s+contexto\.strokeRect/);
+  assert.match(html, /radial-gradient\(circle,#9eb7ed35 .85px,transparent 1.15px\) center \/ 22px 22px/);
+  assert.match(panel, /i < 145; i\+\+/);
+  assert.match(panel, /cabecera\.append\(icono, identificacion\);[\s\S]*?etiqueta\.replaceChildren\(cabecera, campos\)/);
   assert.match(panel, /boton\.append\(satelites\)/);
   assert.match(html, /width:clamp\(54px,15\.25cqi,180px\)/);
   assert.match(panel, /contarTareas\(datos\.tareas\.filter\(tarea => tarea\.agente === id\)\)/);
@@ -85,6 +85,6 @@ test("El acabado anima los agentes activos y desactiva el movimiento según la p
   assert.match(panel, /boton\.toggleAttribute\("data-en-accion", !boton\.hidden && animacion === "trabajando"\s+&& \(estado === "trabajando" \|\| \(animacionManual && estado === "espera"\)\)/);
   assert.match(html, /#orquestacion \.orq-esfera \{[\s\S]*?conic-gradient/);
   assert.match(html, /#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites \{[^}]*animation:orquestacion-giro/);
-  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-esfera::after,\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites \{ animation:none;/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-esfera::after,\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites,\s+#orquestacion \.orq-conexion\[data-en-accion\] \.orq-curva-pulso \{ animation:none;/);
   assert.match(html, /#orquestacion \.orq-etiqueta \{[^}]*backdrop-filter:blur\(12px\)/);
 });

@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Incorporar conexiones curvas y tarjetas de nodo al orquestador orbital — GPT — Cuadrícula de puntos, puertos y curvas SVG sincronizados con los nodos. Geometría, movimiento reducido y suite aislada verificados. Validación visual en Electron y revisión por Claude pendientes.
 - [x] Pulir el acabado y el movimiento del orquestador orbital — GPT — Anillos y tarjetas en CSS, animación por estado, movimiento reducido y contraste de la paleta verificados. Suite aislada sin fallos. Validación visual en Electron y revisión por Claude pendientes.
 - [x] Ajustar el orquestador orbital a la captura original de Muse — GPT — Anillos, tarjetas con conteos del puente y avance bajo la órbita. Ocho pruebas de pantalla y suite aislada sin fallos. Validación visual en Electron y revisión por Claude pendientes.
 - [x] Integrar la órbita JARVIS de Muse en canvas — GPT — Campo de estrellas, halos y partículas sincronizados con los botones accesibles. Suite con HOME temporal sin fallos. Validación en Electron y revisión por Claude pendientes.
