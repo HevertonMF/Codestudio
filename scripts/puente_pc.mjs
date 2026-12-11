@@ -46,6 +46,7 @@ import { atenderDemo, puertosDemo } from "./demo_local.mjs";   // resumen del pr
 import { modeloLocalOllama, pedirOllama } from "./crm_ia.mjs";
 import { atenderCrm } from "./crm_local.mjs";   // CRM de la asesoría (cofre cifrado, solo en este PC): /pc/crm/*
 import { atenderEspacios } from "./puente_espacios.mjs";   // espacios de trabajo, búsqueda en varias carpetas y ramas: /pc/espacios, /pc/buscar, /pc/git/ramas
+import { atenderAnotaciones } from "./anotaciones.mjs";   // «modo anotação»: notas sobre partes del editor: /pc/anotaciones
 import { atenderOrquestacion } from "./orquestracion.mjs";   // «Painel de Orquestração»: agentes y tareas reales: /pc/orquestacion
 
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
@@ -949,6 +950,8 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
+    // lee su propio cuerpo (la captura puede llegar a 6 MB) y sirve la imagen PNG él mismo
+    if (await atenderAnotaciones({ req, res, cabeceras, ruta, url, responder })) return;
     if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");

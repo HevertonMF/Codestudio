@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   obtenerToken: () => ipcRenderer.invoke("codestudio:token"),
   // captura de la ventana para mostrársela al Claude ({x, y, width, height} en píxeles de la página; sin rect, toda)
   capturar: rect => ipcRenderer.invoke("codestudio:capturar", rect),
+  // «modo anotação»: recorte de la ventana como "data:image/png;base64,…" (o null si falla); { x, y, width, height } en
+  // píxeles CSS de la ventana; el proceso principal los convierte a los de la pantalla (zoom y devicePixelRatio)
+  capturarArea: rect => ipcRenderer.invoke("codestudio:capturarArea", rect && typeof rect === "object"
+    ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null),
   // lo guardado para funcionar sin internet: { total, tamano, urls: [{ url, fecha, tamano }] }
   estadoSinRed: () => ipcRenderer.invoke("codestudio:sinRed"),
   // «Gravar tela»: { wayland, sistema, audioSistema, error, fuentes: [{ id, nombre, tipo: "pantalla"|"ventana", miniatura (PNG base64 o null) }] }

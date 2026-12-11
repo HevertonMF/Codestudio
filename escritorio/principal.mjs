@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
-import { elegirSitio } from "./sitio.mjs";   // CODESTUDIO_URL: solo https: (o http local en las pruebas)
+import { elegirSitio } from "./sitio.mjs";
+import { MAX_AREA, MAX_PNG_DATA_URL, rectArea } from "./area_captura.mjs";   // «modo anotação»: el recorte pedido por la página   // CODESTUDIO_URL: solo https: (o http local en las pruebas)
 
 const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
 const SITIO = elegirSitio(process.env.CODESTUDIO_URL, { prueba: PRUEBA });
@@ -75,6 +76,36 @@ ipcMain.handle("codestudio:capturar", async (evento, rect) => {
   let img = await evento.sender.capturePage(r);
   if (img.getSize().width > 1600) img = img.resize({ width: 1600, quality: "good" });
   return { tipo: "image/jpeg", datos: img.toJPEG(82).toString("base64") };
+});
+
+// ---- «modo anotação»: recorte de una parte de la ventana en PNG (data URL), o null si algo falla ----
+// El rect llega en píxeles CSS de la ventana; capturePage los quiere en píxeles independientes del dispositivo (DIP), que con
+// zoom en la página son CSS × factor de zoom (devicePixelRatio = escala de la pantalla × zoom; la escala ya la pone capturePage).
+// Límite: 4000 × 4000 (CSS y en la imagen final); el PNG debe caber en la puente (≤ 6 MB como data URL).
+ipcMain.handle("codestudio:capturarArea", async (evento, rect) => {
+  try {
+    if (!delSitio(evento.senderFrame?.url)) return null;
+    const wc = evento.sender, bw = BrowserWindow.fromWebContents(wc);
+    if (!bw) return null;
+    const [ancho, alto] = bw.getContentSize();
+    const r = rectArea(rect, wc.getZoomFactor(), { width: ancho, height: alto });
+    if (!r) return null;
+    let img = await wc.capturePage(r);
+    if (img.isEmpty()) return null;
+    let { width, height } = img.getSize();
+    if (width > MAX_AREA || height > MAX_AREA) {
+      const f = MAX_AREA / Math.max(width, height);
+      img = img.resize({ width: Math.max(1, Math.floor(width * f)), height: Math.max(1, Math.floor(height * f)), quality: "good" });
+    }
+    // si el PNG no cabe en la puente, se reduce (hasta 4 veces) antes de rendirse
+    for (let i = 0; i < 5; i++) {
+      const png = img.toPNG(), largo = "data:image/png;base64,".length + Math.ceil(png.length / 3) * 4;
+      if (png.length && largo <= MAX_PNG_DATA_URL) return "data:image/png;base64," + png.toString("base64");
+      ({ width, height } = img.getSize());
+      img = img.resize({ width: Math.max(1, Math.floor(width * 0.7)), height: Math.max(1, Math.floor(height * 0.7)), quality: "good" });
+    }
+    return null;
+  } catch { return null; }
 });
 
 // ---- «Gravar tela»: la página pide las ventanas y pantallas del PC y elige una para su PRÓXIMO getDisplayMedia ----
