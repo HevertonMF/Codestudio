@@ -7137,7 +7137,7 @@ SOFTWARE.
               vistas.add(id);
               return true;
             };
-            const historial = actual.proyectos.length > 1 || actual.nombre ? [actual, ...recientes] : recientes;
+            const historial = [actual, ...recientes];
             const principales = historial.filter(sinRepetir).slice(0, 5);
             vistas.clear();
             principales.forEach(sinRepetir);
@@ -16750,7 +16750,7 @@ SOFTWARE.
       // Cada raíz conserva sus documentos, sesiones y rutas relativas. El proyecto activo
       // sigue siendo el destino de las herramientas que operan sobre un solo proyecto.
       const espaciosPcIde = new Map(), raicesCerradasEspacioIde = new Set();
-      let datosEspacioIde = null, espaciosOcupadosIde = false, proyectoTerminalEspacioIde = null;
+      let datosEspacioIde = null, espaciosOcupadosIde = null, proyectoTerminalEspacioIde = null;
       const estadoTerminalEspacioIde = est => est?.pc ? espaciosPcIde.get(proyectoTerminalEspacioIde)?.est || est : est;
       const consultaEspacioIde = extras => new URLSearchParams({ proyectos: [...espaciosPcIde.keys()].join(","), ...extras });
       const rotuloProyectoEspacioIde = proyecto => [...espaciosPcIde.values()].filter(({ e }) => e.pc.nombre === proyecto.nombre).length > 1
@@ -16881,7 +16881,8 @@ SOFTWARE.
 
       async function operarConjuntoIde(operar, { silencioso = false } = {}) {
         if (espaciosOcupadosIde) return;
-        espaciosOcupadosIde = true;
+        let liberar;
+        espaciosOcupadosIde = new Promise(resolver => { liberar = resolver; });
         const control = $("#editor");
         control.inert = true;
         try { await operar(); }
@@ -16892,29 +16893,37 @@ SOFTWARE.
           }
         } finally {
           control.inert = false;
-          espaciosOcupadosIde = false;
+          espaciosOcupadosIde = null;
+          liberar();
         }
       }
 
       function abrirConjuntoIde(proyectos, nombre = null, { reapertura = null, despues, preferido = proyectos[0]?.id } = {}) {
-        const abrir = () => operarConjuntoIde(async () => {
-          const cargados = new Map();
-          await Promise.all(proyectos.map(async proyecto => {
-            try { cargados.set(proyecto.id, await cargarRaizEspacioIde(proyecto)); }
-            catch (error) {
-              if (error.estado !== 404 && error.message !== "ENOENT") throw error;
-              quitarCarpetaPcRecienteIde(proyecto.id);
+        const abrir = async () => {
+          // Una reapertura cancelada todavía puede estar cargando el árbol.
+          while (!reapertura && espaciosOcupadosIde) await espaciosOcupadosIde;
+          return operarConjuntoIde(async () => {
+            const cargados = new Map();
+            await Promise.all(proyectos.map(async proyecto => {
+              try { cargados.set(proyecto.id, await cargarRaizEspacioIde(proyecto)); }
+              catch (error) {
+                if (error.estado !== 404 && error.message !== "ENOENT") throw error;
+                quitarCarpetaPcRecienteIde(proyecto.id);
+              }
+            }));
+            if (reapertura && (reaperturaPcIde !== reapertura || !$("#editor").classList.contains("active") || espacioLocal)) return;
+            const vigentes = proyectos.filter(p => cargados.has(p.id));
+            if (!vigentes.length) {
+              if (!reapertura) throw new Error("no_existe");
+              return;
             }
-          }));
-          if (reapertura && (reaperturaPcIde !== reapertura || !$("#editor").classList.contains("active") || espacioLocal)) return;
-          const vigentes = proyectos.filter(p => cargados.has(p.id));
-          if (!vigentes.length) return;
-          const datos = reapertura?.datos || await solicitarPuenteIde("/espacios", {
-            datos: { accion: "abrir", proyectos: vigentes.map(p => p.id), nombre }
-          });
-          aplicarConjuntoIde(datos, cargados, preferido, true);
-          if (espacioLocal) despues?.();
-        }, { silencioso: !!reapertura });
+            const datos = reapertura?.datos || await solicitarPuenteIde("/espacios", {
+              datos: { accion: "abrir", proyectos: vigentes.map(p => p.id), nombre }
+            });
+            aplicarConjuntoIde(datos, cargados, preferido, true);
+            if (espacioLocal) despues?.();
+          }, { silencioso: !!reapertura });
+        };
         if (reapertura) return abrir();
         cancelarReaperturaPcIde();
         intentoReaperturaPcIde = true;
@@ -26161,6 +26170,9 @@ self.addEventListener("fetch", evento => {
           sin_servidor: "Este projeto não tem uma página que possa ser aberta na demonstração.",
           captura_region: "O programa não conseguiu recortar a gravação para a prévia.",
           paso_demo: "Um passo do roteiro não pôde ser executado.",
+          no_encontrado: "Um passo do roteiro não pôde ser executado.",
+          demo_sin_respuesta: "A página da demonstração parou de responder.",
+          pasos_seguidos_demo: "Três passos seguidos do roteiro falharam.",
           ruta_demo: "Informe um caminho dentro da página do projeto.",
           bloqueado: "Passo pulado por segurança"
         };
@@ -26287,7 +26299,7 @@ self.addEventListener("fetch", evento => {
         marco.title = t("Prévia do projeto");
         const origen = new URL(url).origin;
         if (origen === location.origin) throw new Error("ruta_demo");
-        marco.setAttribute("sandbox", "allow-scripts allow-same-origin");
+        marco.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
         marco.referrerPolicy = "no-referrer";
         zona.append(marco);
         document.body.append(zona);
@@ -26305,7 +26317,7 @@ self.addEventListener("fetch", evento => {
             clearTimeout(reloj);
             pendientes.delete(id);
             if (respuesta.ok !== true || respuesta.error !== undefined) {
-              const codigo = ["bloqueado", "timeout", "cancelado"].includes(respuesta.error) ? respuesta.error : "paso_demo";
+              const codigo = ["bloqueado", "timeout", "cancelado", "no_encontrado"].includes(respuesta.error) ? respuesta.error : "paso_demo";
               rechazar(new Error(codigo));
               return;
             }
@@ -26634,7 +26646,7 @@ self.addEventListener("fetch", evento => {
         // El puente de la demo aísla el documento. Su rectángulo aproxima la altura; el último
         // desplazamiento alcanza también el contenido que desborda o se carga durante el recorrido.
         const documento = await vista.pedir("rect", { selector: "html" }).catch(error => {
-          if (error.message !== "paso_demo") throw error;
+          if (!["paso_demo", "no_encontrado"].includes(error.message)) throw error;
           return null;
         });
         if (!vivo()) return;
@@ -26651,8 +26663,14 @@ self.addEventListener("fetch", evento => {
         await esperar(650);
       }
 
-      async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar, progreso) {
+      async function comprobarPaginaDemoAdmin(vista) {
+        try { await vista.pedir("hola", {}, 5000); }
+        catch (_) { throw new Error("demo_sin_respuesta"); }
+      }
+
+      async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar, progreso, omitir = () => {}) {
         const inicial = urlDemoPcAdmin(base, guion.ruta);
+        let fallosSeguidos = 0;
         for (const [indice, paso] of guion.pasos.entries()) {
           if (!vivo()) return;
           progreso(t("Passo {n} de {total}", { n: indice + 1, total: guion.pasos.length }));
@@ -26685,11 +26703,16 @@ self.addEventListener("fetch", evento => {
               await vista.pedir(paso.tipo, paso.tipo === "clic" ? { selector } : { selector, texto: paso.texto });
               await esperar(1100);
             }
+            fallosSeguidos = 0;
           } catch (error) {
-            if (error.message !== "bloqueado") throw error;
-            adm.avisoDemo = t("Passo pulado por segurança");
-            leyendaDemo(tv("Passo pulado por segurança"));
-            await esperar(1800);
+            if (!vivo()) return;
+            console.warn("Paso del guion omitido", { paso: indice + 1, tipo: paso.tipo, error: error.message });
+            omitir();
+            if (++fallosSeguidos >= 3) throw new Error("pasos_seguidos_demo");
+            if (error.message === "timeout") await comprobarPaginaDemoAdmin(vista);
+            if (!vivo()) return;
+            leyendaDemo(error.message === "bloqueado" ? tv("Passo pulado por segurança") : null);
+            if (error.message === "bloqueado") await esperar(1800);
           }
         }
       }
@@ -26728,7 +26751,7 @@ self.addEventListener("fetch", evento => {
       }
 
       async function grabarResultadoPcAdmin(x, demo, guion, consola) {
-        let flujo, vista, rec, indicador, editor, restaurarEditor, cortado = false;
+        let flujo, vista, rec, indicador, editor, restaurarEditor, cortado = false, pasosOmitidos = 0;
         const partes = [], tipo = tipoVideoDemo();
         const titulo = tituloVideoAdmin(x);
         const tarjetaInicial = [["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]];
@@ -26782,7 +26805,8 @@ self.addEventListener("fetch", evento => {
             if (!pista.cropTo) throw new Error("captura_region");
             vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta));
             vista.zona.append(capaDemo());
-            await vista.carga;
+            await vista.carga.catch(() => { throw new Error("demo_sin_respuesta"); });
+            await comprobarPaginaDemoAdmin(vista);
             try { await pista.cropTo(await CropTarget.fromElement(vista.zona)); }
             catch (_) { throw new Error("captura_region"); }
             zona = vista.zona.getBoundingClientRect();
@@ -26826,9 +26850,10 @@ self.addEventListener("fetch", evento => {
               tarjetaDemo(null);
               const recorrido = consola
                 ? grabarConsolaGuionAdmin(editor, consola, vivo, esperar, progreso)
-                : ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar, progreso);
+                : ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar, progreso, () => { pasosOmitidos++; });
               await Promise.race([recorrido, cancelado]);
             }
+            if (vivo() && vista) await Promise.race([comprobarPaginaDemoAdmin(vista), cancelado]);
             if (vivo()) {
               progreso("");
               leyendaDemo(null);
@@ -26842,7 +26867,7 @@ self.addEventListener("fetch", evento => {
             if (DEMO.t0) await fin;
           }
           const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
-          return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado,
+          return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado, pasosOmitidos,
             focos: { w: zona.width, h: zona.height, puntos: DEMO.focos, leyendas: DEMO.leyendas } } : null;
         } finally {
           DEMO.activo = false; DEMO.t0 = 0;
@@ -27285,7 +27310,10 @@ self.addEventListener("fetch", evento => {
         if (resultadoTexto && typeof resultadoTexto === "object") avisos.push(resultadoTexto.error === "sin_ia_pc" ? t("Sem IA no PC: entre na sua conta ou abra o Claude/Ollama") : resultadoTexto.error === "admin" ? t("Sua sessão de admin expirou. Entre de novo.") : resultadoTexto.error === "invalido" ? t("Este projeto não tem arquivos de código para a IA ler.") : pc && resultadoTexto.estado ? mensajePublicacionPcAdmin(resultadoTexto) : errorApi(resultadoTexto));
         avisos.forEach(avisarEscritorio);
         const estado = $("#admAutoEstado");
-        if (estado) estado.textContent = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
+        const resumen = avisos.length ? avisos.join(" ") : pc?.soloVideo ? t("Demonstração atualizada. Os textos do post foram mantidos.") : t("Pronto: vídeos do LinkedIn e do Instagram baixados e textos escritos. Confira, ajuste o que quiser e publique.");
+        const omitidos = video?.pasosOmitidos || 0;
+        const avisoPasos = omitidos === 1 ? t("1 passo foi pulado.") : t("{n} passos foram pulados.", { n: omitidos });
+        if (estado) estado.textContent = omitidos ? resumen + " " + avisoPasos : resumen;
       }
       function esqueletoEscritorio() {
         const carga = textoFaseIde("div", "", "esqueleto-escritorio");

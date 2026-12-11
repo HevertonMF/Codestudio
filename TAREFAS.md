@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Corregir la grabación automática y la reapertura desde Recientes — GPT — Formularios habilitados en la demo, tolerancia a fallos y reapertura verificada con pruebas aisladas. Revisión por Claude y verificación en Electron pendientes.
 - [x] Selector del archivo final de Publicaciones en Linux — GPT — Muestra la entrada y permite cambiarla cuando el puente confirma el archivo del guion y de la demo. Suite aislada superada. Integración en Electron y contrato definitivo del puente pendientes.
 - [x] Guion completo y grabación de Publicaciones en Linux — GPT — Guion editable, recorrido con progreso y captura de consola con entradas interactivas. Suite aislada superada. Integración en Electron con el puente nuevo y revisión por Claude pendientes.
 - [x] Mejorar el panel de salida nativo — GPT — Entrada en vivo y preparada, altura, maximización y zoom verificados con la suite aislada y Brave con integración nativa simulada. Revisión por Claude pendiente.

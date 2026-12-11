@@ -258,3 +258,95 @@ test("Preparar tudo: confirmar «Projeto finalizado» marca e continua o fluxo s
   // quien llama sigue con el flujo después de confirmar (no hay un «return false» fijo)
   assert.match(html, /modo === "todo" && \(!await exigirFinalizadoAdmin\(x, resumen\) \|\| adm\.sel !== sel\)/);
 });
+
+test("Sólo el iframe de la demo del proyecto añade permiso para formularios", () => {
+  const cuerpo = html.match(/^      function zonaDemoPcAdmin\([\s\S]*?^      }/m)?.[0];
+  assert.match(cuerpo, /marco\.setAttribute\("sandbox", "allow-scripts allow-same-origin allow-forms"\)/);
+  assert.equal(html.match(/allow-scripts allow-same-origin allow-forms/g)?.length, 1);
+});
+
+function escenarioGuion(fallos, paginaViva = true) {
+  const visitados = [], registro = [];
+  let omitidos = 0, salud = 0;
+  const entorno = {
+    urlDemoPcAdmin: (base, ruta) => base + ruta,
+    t: texto => texto, leyendaDemo() {}, focoDemo() {},
+    console: { warn: (_, dato) => registro.push(dato.error) }
+  };
+  entorno.comprobarPaginaDemoAdmin = funcion("comprobarPaginaDemoAdmin", entorno);
+  const ejecutar = funcion("ejecutarGuionAdmin", entorno);
+  const vista = {
+    marco: { getBoundingClientRect: () => ({ height: 100, width: 200, top: 0, left: 0 }) },
+    pedir: async (accion, { selector }) => {
+      if (accion === "hola") {
+        salud++;
+        if (!paginaViva) throw new Error("timeout");
+        return;
+      }
+      const indice = Number(selector.slice(1));
+      visitados.push(indice);
+      if (fallos[indice]) throw new Error(fallos[indice]);
+    }
+  };
+  const guion = { ruta: "/", pasos: fallos.map((_, i) => ({ tipo: "rolar", selector: "#" + i })) };
+  return {
+    ejecutar: () => ejecutar(vista, "http://127.0.0.1:8080", guion, () => true, async () => {}, () => {}, () => { omitidos++; }),
+    resultado: () => ({ visitados, registro, omitidos, salud })
+  };
+}
+
+test("El guion sigue tras un selector ausente y un timeout con la página viva", async () => {
+  const escenario = escenarioGuion(["no_encontrado", "timeout", null, "no_encontrado", null]);
+  await escenario.ejecutar();
+  assert.deepEqual(escenario.resultado(), {
+    visitados: [0, 1, 2, 3, 4], registro: ["no_encontrado", "timeout", "no_encontrado"], omitidos: 3, salud: 1
+  });
+  assert.match(html, /video\?\.pasosOmitidos[\s\S]*?estado\.textContent = omitidos \? resumen \+ " " \+ avisoPasos/);
+});
+
+test("El guion se interrumpe con tres fallos seguidos o al perder la página", async () => {
+  const seguidos = escenarioGuion(["no_encontrado", "no_encontrado", null, "no_encontrado", "no_encontrado", "no_encontrado", null]);
+  await assert.rejects(seguidos.ejecutar(), { message: "pasos_seguidos_demo" });
+  assert.deepEqual(seguidos.resultado().visitados, [0, 1, 2, 3, 4, 5]);
+  const caida = escenarioGuion(["timeout", null], false);
+  await assert.rejects(caida.ejecutar(), { message: "demo_sin_respuesta" });
+  assert.deepEqual(caida.resultado().visitados, [0]);
+});
+
+test("Recientes abre la carpeta vinculada aunque siga cargando la reapertura cancelada", async () => {
+  const proyecto = { id: "abc", nombre: "videojuegos", ruta: "/proyectos/videojuegos" };
+  const datos = { actual: { proyectos: [proyecto], nombre: null }, recientes: [], guardados: [] };
+  const reapertura = { datos }, editor = { inert: false };
+  let liberar, cargas = 0, aplicado;
+  const bloqueado = new Promise(resolver => { liberar = resolver; });
+  const entorno = {
+    espaciosOcupadosIde: null, reaperturaPcIde: reapertura, espacioLocal: null,
+    tokenPuenteIde: () => true,
+    $: () => editor,
+    cargarRaizEspacioIde: async () => { if (++cargas === 1) await bloqueado; return {}; },
+    solicitarPuenteIde: async (ruta, opciones) => {
+      assert.equal(ruta, "/espacios");
+      if (opciones.datos) assert.equal(opciones.datos.proyectos.join(","), proyecto.id);
+      return datos;
+    },
+    aplicarConjuntoIde: (_, cargados, preferido) => { aplicado = preferido; assert.ok(cargados.has(preferido)); },
+    cancelarReaperturaPcIde: () => { entorno.reaperturaPcIde = null; },
+    confirmarSalidaEspacioIde: (_, abrir) => abrir(),
+    mensajePuenteIde: error => { throw error; }
+  };
+  entorno.operarConjuntoIde = funcion("operarConjuntoIde", entorno);
+  const codigo = html.match(/^      (function abrirConjuntoIde\([\s\S]*?^      })/m)?.[1];
+  assert.ok(codigo);
+  entorno.abrirConjuntoIde = runInNewContext("(" + codigo + ")", entorno);
+  const carga = entorno.abrirConjuntoIde([proyecto], null, { reapertura });
+  const recientes = await funcion("carpetasRecientesIde", entorno)();
+  assert.equal(recientes[0].nombre, proyecto.nombre);
+  const apertura = recientes[0].abrir();
+  assert.equal(cargas, 1);
+  assert.equal(editor.inert, true);
+  liberar();
+  await Promise.all([carga, apertura]);
+  assert.equal(cargas, 2);
+  assert.equal(aplicado, proyecto.id);
+  assert.equal(editor.inert, false);
+});
