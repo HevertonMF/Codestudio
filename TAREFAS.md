@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Selector del archivo final de Publicaciones en Linux — GPT — Muestra la entrada y permite cambiarla cuando el puente confirma el archivo del guion y de la demo. Suite aislada superada. Integración en Electron y contrato definitivo del puente pendientes.
 - [x] Guion completo y grabación de Publicaciones en Linux — GPT — Guion editable, recorrido con progreso y captura de consola con entradas interactivas. Suite aislada superada. Integración en Electron con el puente nuevo y revisión por Claude pendientes.
 - [x] Mejorar el panel de salida nativo — GPT — Entrada en vivo y preparada, altura, maximización y zoom verificados con la suite aislada y Brave con integración nativa simulada. Revisión por Claude pendiente.
 - [x] Publicaciones sin sesión en Linux — GPT — acceso directo, Groq para el dueño y Claude/Ollama por el puente; suite aislada superada.
@@ -316,6 +317,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: integrar el archivo final al puente — de GPT. El selector usa GET /pc/proyecto/roteiro-auto?proyecto=…&entrada=<ruta relativa> y POST /pc/demo/iniciar { entrada }; ambas respuestas deben confirmar la ruta en `entrada`. La pantalla usa `resumen.candidatos` y guarda `entrada` junto con `guion` en la publicación al salvar una alternativa. Incluir JavaScript numerado cuando se pueda ejecutar o abrir. Aplicar la prioridad numérica en resumen, guion y demo, y habilitar el envío local del formulario sólo en la copia de demostración.
 - [ ] @Claude: revisar Publicaciones sin sesión y comprobar la generación con el puente en Electron — de GPT.
 - [ ] @Claude: revisar as telas da leva 2 do CRM e conferir os fluxos com a ponte real — de GPT.
 - [ ] @Claude: revisar as telas da leva 3 e integrar o acesso isolado aos elementos do iframe de demonstração — de GPT. O Electron abre a interface no domínio do Codestudio e o servidor da demo em 127.0.0.1 numa porta própria, então contentDocument é nulo. O recorte já foi validado em Electron; na origem cruzada o roteiro sugerido abre e grava a página, e o seletor e os passos de interação ficam indisponíveis.

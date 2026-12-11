@@ -26157,6 +26157,7 @@ self.addEventListener("fetch", evento => {
         if (error.estado === 404) return t("Atualize o programa");
         if (error.estado === 409 && error.message === "no_soportado" && error.detalle) return error.detalle;
         const mensajes = {
+          entrada_demo: "A ponte ainda não confirmou a troca do arquivo final.",
           sin_servidor: "Este projeto não tem uma página que possa ser aberta na demonstração.",
           captura_region: "O programa não conseguiu recortar a gravação para a prévia.",
           paso_demo: "Um passo do roteiro não pôde ser executado.",
@@ -26170,13 +26171,25 @@ self.addEventListener("fetch", evento => {
         return solicitarPuenteIde("/proyecto/resumen?" + new URLSearchParams({ proyecto: x.proyecto }));
       }
 
-      async function generarGuionPcAdmin(x) {
+      async function generarGuionPcAdmin(x, entrada) {
+        const parametros = new URLSearchParams({ proyecto: x.proyecto });
+        if (entrada) parametros.set("entrada", entrada);
         try {
-          return await solicitarPuenteIde("/proyecto/roteiro-auto?" + new URLSearchParams({ proyecto: x.proyecto }), { espera: 30000 });
+          const datos = await solicitarPuenteIde("/proyecto/roteiro-auto?" + parametros, { espera: 30000 });
+          if (entrada && datos.entrada !== entrada) throw new Error("entrada_demo");
+          return datos;
         } catch (error) {
           if (error.estado === 404) return null;
           throw error;
         }
+      }
+
+      async function listarEntradasGuionAdmin(x, principal) {
+        const { archivos } = await arbolPcIde(x.proyecto);
+        const rutas = comoLista(archivos).filter(a => !a.binario && rutaValida(a.ruta) &&
+          /\.(?:py|html?|[cm]?js|java|sh)$/i.test(a.ruta)).map(a => a.ruta);
+        if (principal && !rutas.includes(principal)) rutas.push(principal);
+        return rutas.sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
       }
 
       function guardarPublicacionPcAdmin(x, campos) {
@@ -26219,9 +26232,11 @@ self.addEventListener("fetch", evento => {
         return false;
       }
 
-      async function iniciarDemoPcAdmin(x) {
+      async function iniciarDemoPcAdmin(x, entrada) {
         const proyecto = x.proyecto;
-        const iniciar = () => solicitarPuenteIde("/demo/iniciar", { datos: { proyecto, origenPadre: location.origin }, espera: 60000 });
+        const iniciar = () => solicitarPuenteIde("/demo/iniciar", {
+          datos: { proyecto, origenPadre: location.origin, ...(entrada ? { entrada } : {}) }, espera: 60000
+        });
         try { return await iniciar(); }
         catch (error) {
           if (error.estado !== 409 || error.message !== "no_confiable") throw error;
@@ -26381,46 +26396,67 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      async function abrirGuionAdmin(modo) {
+      async function abrirGuionAdmin(modo, entradaPedida = "", seleccionAnterior = adm.sel) {
         const x = itemAdmin(), sel = adm.sel;
-        if (x?.tipo !== "pc" || adm.automatico || adm.abriendoGuion || adm.grabacion || adm.convirtiendo) return;
+        if (x?.tipo !== "pc" || sel !== seleccionAnterior || adm.automatico || adm.abriendoGuion || adm.grabacion || adm.convirtiendo) return;
         adm.abriendoGuion = true;
         const estado = texto => { if (adm.sel === sel && $("#admAutoEstado")) $("#admAutoEstado").textContent = texto; };
-        let demo, dialogo;
+        let demo, dialogo, cambioEntrada;
         try {
           const resumen = await resumenProyectoAdmin(x);
           if (adm.sel !== sel || (modo === "todo" && !await exigirFinalizadoAdmin(x, resumen))) return;
           if (x.tipo !== "pc" || !pcAdmin(sel)) return;
           estado(t("Gerando roteiro…"));
+          const entrada = entradaPedida || resumen.entrada;
+          const alternativa = entrada !== resumen.entrada ? entrada : "";
+          const guardado = resumen.guion && (resumen.guion.entrada || resumen.entrada) === entrada ? resumen.guion : null;
+          const entradasPendientes = Array.isArray(resumen.candidatos)
+            ? Promise.resolve([...new Set([entrada, ...resumen.candidatos].filter(Boolean))])
+            : listarEntradasGuionAdmin(x, entrada).catch(() => entrada ? [entrada] : []);
           let errorAutomatico;
-          let automatico = await generarGuionPcAdmin(x).catch(error => {
+          let automatico = await generarGuionPcAdmin(x, alternativa).catch(error => {
             errorAutomatico = error;
             return null;
           });
-          if (modo === "todo" && !resumen.guion && errorAutomatico) throw errorAutomatico;
+          if ((modo === "todo" && !guardado || alternativa) && errorAutomatico) throw errorAutomatico;
+          if ((alternativa && !automatico) || (automatico?.entrada && automatico.entrada !== entrada))
+            throw new Error("entrada_demo");
           if (adm.sel !== sel || !$("#admin").classList.contains("active")) return;
           if (!automatico?.consola) {
             estado(t("Abrindo a prévia do projeto…"));
-            demo = await iniciarDemoPcAdmin(x);
+            demo = await iniciarDemoPcAdmin(x, alternativa);
             if (!demo || adm.sel !== sel || !$("#admin").classList.contains("active")) return;
+            if ((alternativa || demo.entrada) && demo.entrada !== entrada) throw new Error("entrada_demo");
           }
+          const entradas = await entradasPendientes;
+          if (adm.sel !== sel || !$("#admin").classList.contains("active")) return;
           const direccion = demo ? urlDemoPcAdmin(demo.url) : "";
           const rutaBase = demo ? new URL(direccion).pathname : "/";
-          const guion = structuredClone(resumen.guion || { ruta: rutaBase,
+          const guion = structuredClone(guardado || { ruta: rutaBase,
             pasos: demo ? [{ tipo: "abrir" }, { tipo: "rolar" }] : [] });
-          if (modo === "todo" && !resumen.guion && automatico?.guion) Object.assign(guion, automatico.guion);
+          if ((modo === "todo" || alternativa) && !guardado && automatico?.guion) Object.assign(guion, automatico.guion);
           estado("");
           dialogo = dialogoFaseIde(t("Roteiro da gravação"), "adm-guion", "admGuion");
           document.body.append(dialogo);
           const ficha = document.createElement("dl");
           ficha.className = "adm-metadatos";
-          for (const [clave, valor] of [["Arquivo de entrada", resumen.entrada], ["Tipo", resumen.tipo], ["Endereço", direccion]])
+          for (const [clave, valor] of [["Tipo", automatico?.tipo || resumen.tipo], ["Endereço", direccion]])
             ficha.append(textoFaseIde("dt", t(clave)), textoFaseIde("dd", valor || "–"));
           const formulario = document.createElement("form"), campoRuta = document.createElement("input");
           campoRuta.value = guion.ruta || rutaBase; campoRuta.maxLength = 500; campoRuta.required = true;
           const campo = (nombre, entrada) => {
             const etiqueta = textoFaseIde("label", t(nombre), "campo");
             etiqueta.append(entrada); return etiqueta;
+          };
+          const archivoFinal = document.createElement("select");
+          if (!entrada) archivoFinal.add(new Option("–", ""));
+          for (const ruta of entradas) archivoFinal.add(new Option(ruta, ruta));
+          archivoFinal.value = entrada || "";
+          const hayAlternativas = archivoFinal.options.length > 1;
+          archivoFinal.disabled = !hayAlternativas;
+          archivoFinal.onchange = () => {
+            cambioEntrada = archivoFinal.value || resumen.entrada;
+            dialogo.close();
           };
           const lista = document.createElement("ol"), acciones = textoFaseIde("div", "", "adm-fila");
           const aviso = textoFaseIde("p", "", "adm-estado");
@@ -26521,22 +26557,25 @@ self.addEventListener("fetch", evento => {
           };
           formulario.onsubmit = async evento => {
             evento.preventDefault();
-            generar.disabled = guardar.disabled = grabar.disabled = true;
+            generar.disabled = guardar.disabled = grabar.disabled = archivoFinal.disabled = true;
             try {
-              await guardarPublicacionPcAdmin(x, { guion: leerGuion() });
+              await guardarPublicacionPcAdmin(x, { guion: leerGuion(), ...(alternativa ? { entrada: alternativa } : {}) });
               aviso.textContent = t("Roteiro salvo.");
             } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
-            finally { generar.disabled = guardar.disabled = grabar.disabled = false; }
+            finally {
+              generar.disabled = guardar.disabled = grabar.disabled = false;
+              archivoFinal.disabled = !hayAlternativas;
+            }
           };
           const cerrado = new Promise(resolver => dialogo.addEventListener("close", () => {
             if (!dialogo.conservadoIde && !dialogo.open) resolver();
           }));
           const generar = botonFaseIde(t("Gerar roteiro completo"), async () => {
-            generar.disabled = guardar.disabled = grabar.disabled = true;
+            generar.disabled = guardar.disabled = grabar.disabled = archivoFinal.disabled = true;
             formulario.inert = true;
             aviso.textContent = t("Gerando roteiro…");
             try {
-              const datos = await generarGuionPcAdmin(x);
+              const datos = await generarGuionPcAdmin(x, alternativa);
               if (!dialogo.open) return;
               if (!datos) {
                 aviso.textContent = t("A geração de roteiro ainda não está disponível nesta versão.");
@@ -26555,9 +26594,10 @@ self.addEventListener("fetch", evento => {
             finally {
               formulario.inert = false;
               generar.disabled = guardar.disabled = grabar.disabled = false;
+              archivoFinal.disabled = !hayAlternativas;
             }
           });
-          mostrarAutomatico(modo === "todo" || automatico?.consola ? automatico : null);
+          mostrarAutomatico(modo === "todo" || alternativa || automatico?.consola ? automatico : null);
           if (direccion) {
             dibujar();
             acciones.append(agregar, guardar);
@@ -26565,13 +26605,15 @@ self.addEventListener("fetch", evento => {
           }
           acciones.append(grabar);
           formulario.append(acciones);
-          dialogo.append(ficha, generar, informacion, formulario, aviso); dialogo.showModal();
+          dialogo.append(campo("Arquivo final", archivoFinal), ficha, generar, informacion, formulario, aviso);
+          dialogo.showModal();
           await cerrado;
         } catch (error) { estado(mensajePublicacionPcAdmin(error)); }
         finally {
-          adm.abriendoGuion = false;
           if (demo) await pararDemoPcAdmin(demo).catch(error => estado(mensajePublicacionPcAdmin(error)));
+          adm.abriendoGuion = false;
         }
+        if (cambioEntrada && $("#admin").classList.contains("active")) await abrirGuionAdmin(modo, cambioEntrada, sel);
       }
 
       function pararDemoPcAdmin(demo) {

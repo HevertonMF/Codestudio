@@ -1,4 +1,5 @@
 window.INTERFAZ_ES = {
+ "A ponte ainda não confirmou a troca do arquivo final.": "El puente todavía no ha confirmado el cambio de archivo final.",
  "Gerando roteiro…": "Generando el guion…",
  "Páginas do projeto": "Páginas del proyecto",
  "Comando da gravação": "Comando de la grabación",

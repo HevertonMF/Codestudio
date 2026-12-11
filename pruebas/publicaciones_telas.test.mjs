@@ -105,12 +105,12 @@ test("El guion automático del PC usa la ruta de la nueva versión y admite el p
 test("El diálogo del programa genera y carga pasos editables y conserva el guion guardado", () => {
   const cuerpo = html.match(/^      async function abrirGuionAdmin\([\s\S]*?^      }/m)?.[0];
   assert.match(cuerpo, /pcAdmin\(sel\)/);
-  assert.match(cuerpo, /modo === "todo" && !resumen.guion && automatico\?\.guion/);
-  assert.match(cuerpo, /t\("Gerar roteiro completo"\)[\s\S]*?await generarGuionPcAdmin\(x\)/);
+  assert.match(cuerpo, /\(modo === "todo" \|\| alternativa\) && !guardado && automatico\?\.guion/);
+  assert.match(cuerpo, /t\("Gerar roteiro completo"\)[\s\S]*?await generarGuionPcAdmin\(x, alternativa\)/);
   assert.match(cuerpo, /guion\.pasos = datos\.guion\.pasos;\s*dibujar\(\)/);
   assert.match(cuerpo, /datos\.explicacion/);
   assert.match(cuerpo, /of datos\.paginas/);
-  assert.match(cuerpo, /guardarPublicacionPcAdmin\(x, \{ guion: leerGuion\(\) \}\)/);
+  assert.match(cuerpo, /guardarPublicacionPcAdmin\(x, \{ guion: leerGuion\(\), \.\.\.\(alternativa \? \{ entrada: alternativa \}/);
 });
 
 test("El recorrido baja en tramos y conserva el progreso y las leyendas de cada paso", async () => {
@@ -177,4 +177,42 @@ test("La captura nativa finaliza tras el recorrido con dos segundos de margen y 
   assert.match(cuerpo, /alternarMaximoPanelIde\(\)/);
   assert.match(cuerpo, /detenerSalidaPcIde\(editor, editor\.procesoSalidaPc\)/);
   assert.match(html, /grabacion && codigo === 0 \? t\("✓ Programa terminou\."\)/);
+});
+
+test("El archivo final se puede cambiar y debe ser confirmado por el puente", async () => {
+  const entrada = "011-Buscador de videojuegos.py";
+  let confirma = true;
+  const generar = funcion("generarGuionPcAdmin", {
+    URLSearchParams,
+    solicitarPuenteIde: async ruta => {
+      const consulta = new URL(ruta, "http://127.0.0.1").searchParams;
+      assert.equal(consulta.get("proyecto"), "videojuegos");
+      assert.equal(consulta.get("entrada"), entrada);
+      return confirma ? { entrada, guion: { ruta: "/", pasos: [] } } : { guion: { ruta: "/", pasos: [] } };
+    }
+  });
+  assert.equal((await generar({ proyecto: "videojuegos" }, entrada)).entrada, entrada);
+  confirma = false;
+  await assert.rejects(generar({ proyecto: "videojuegos" }, entrada), { message: "entrada_demo" });
+  const cuerpo = html.match(/^      async function abrirGuionAdmin\([\s\S]*?^      }/m)?.[0];
+  assert.match(cuerpo, /campo\("Arquivo final", archivoFinal\)/);
+  assert.match(cuerpo, /iniciarDemoPcAdmin\(x, alternativa\)/);
+  assert.match(cuerpo, /demo\.entrada !== entrada/);
+  assert.match(cuerpo, /\(resumen\.guion\.entrada \|\| resumen\.entrada\) === entrada/);
+});
+
+test("El selector del archivo final excluye el banco y ordena los nombres por número", async () => {
+  const listar = funcion("listarEntradasGuionAdmin", {
+    comoLista: valor => valor,
+    rutaValida: valor => !valor.startsWith("../"),
+    arbolPcIde: async () => ({ archivos: [
+      { ruta: "011-Buscador de videojuegos.py" },
+      { ruta: "9-Ejemplo.py" },
+      { ruta: "1-Estudio.py" },
+      { ruta: "videojuegos20261125.db", binario: true },
+      { ruta: "../ejemplo.sh" }
+    ] })
+  });
+  assert.deepEqual(Array.from(await listar({ proyecto: "videojuegos" }, "011-Buscador de videojuegos.py")),
+    ["1-Estudio.py", "9-Ejemplo.py", "011-Buscador de videojuegos.py"]);
 });
