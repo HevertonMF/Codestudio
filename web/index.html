@@ -2395,7 +2395,7 @@
     #orquestacion *{box-sizing:border-box}
     #orquestacion{margin:0;background:var(--bg);color:var(--fg);font:19px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:calc(100dvh - var(--alto-nav, 0px))}
     #orquestacion.orq-letra-grande{font-size:22px}
-    #orquestacion header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+    #orquestacion header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:8px 20px;border-bottom:1px solid var(--line)}
     #orquestacion header h1{margin:0;font-size:28px;letter-spacing:.14em;font-weight:900;text-transform:none}
     #orquestacion header h1{background:linear-gradient(90deg,#4ec9f5,#8e72f4 55%,#e56adb);background-clip:text;color:transparent}
     #orquestacion .subtitulo{margin:2px 0 0;color:var(--muted);font-size:16px}
@@ -2442,7 +2442,7 @@
     #orquestacion .tarea, #orquestacion #actividad { overflow-wrap:anywhere; }
     #orquestacion .orq-detalle { white-space:pre-wrap; margin:4px 0 0; }
     #orquestacion .filtros button { line-height:inherit; }
-    #orquestacion .orq-cuadricula { display:grid; gap:20px; padding:24px clamp(14px,2.7cqi,32px) 16px; }
+    #orquestacion .orq-cuadricula { display:grid; gap:20px; padding:10px clamp(14px,2.7cqi,32px) 16px; }
     #orquestacion #marco-orbita { min-width:0; }
     #orquestacion .orq-cabecera-orbita, #orquestacion .orq-cabecera-tareas {
       display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
@@ -2452,13 +2452,15 @@
     }
     #orquestacion .orq-cabecera-orbita .controles { font-weight:700; }
     #orquestacion .orq-cabecera-orbita select { inline-size:166px; }
-    #orquestacion .pista-orbita { color:#b5c8e0; margin:8px 0 12px; line-height:1.45; }
+    #orquestacion .pista-orbita { color:#b5c8e0; margin:6px 0 8px; font-size:14px; line-height:1.4; }
     #orquestacion #orbita {
-      position:relative; height:760px; overflow:hidden; border-radius:28px; border:1px solid #44406e;
+      position:relative; height:clamp(520px,calc(100dvh - var(--alto-cabecera-orq, 200px)),760px);
+      max-height:max(400px,calc(100dvh - var(--alto-cabecera-orq, 200px)));
+      overflow:hidden; border-radius:28px; border:1px solid #44406e;
       background:
         radial-gradient(circle,#9eb7ed35 .85px,transparent 1.15px) center / 22px 22px,
         radial-gradient(ellipse at 50% 56%,#22243b 0%,#151f32 47%,#101520 86%);
-      container-type:inline-size;
+      container-type:size;
     }
     #orquestacion .orq-lienzo, #orquestacion .orq-conexiones {
       position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
@@ -2477,10 +2479,10 @@
     #orquestacion .orq-puerto { fill:#101827; stroke:var(--color-agente); stroke-width:1.75; }
     #orquestacion .orq-salida { stroke:#bcabff; }
     @keyframes orquestacion-trazo { to { stroke-dashoffset:-100; } }
-    #orquestacion .orq-plano { position:absolute; inset:14% 23% 29% 21.5%; }
+    #orquestacion .orq-plano { position:absolute; inset:var(--margen-superior-orq, 0px) var(--margen-lateral-orq, 0px) var(--margen-inferior-orq, 0px); }
     #orquestacion button.orq-nodo {
       position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
-      width:clamp(54px,15.25cqi,180px); aspect-ratio:1; padding:0; border-radius:50%;
+      width:min(clamp(120px,16vmin,180px),17cqh,24cqi); aspect-ratio:1; padding:0; border-radius:50%;
       background:transparent; color:var(--color-agente); border:0; cursor:grab; touch-action:none;
     }
     #orquestacion button.orq-nodo:active { cursor:grabbing; }
@@ -2488,22 +2490,22 @@
     #orquestacion button.orq-nodo[aria-pressed="true"] { outline:2px solid white; outline-offset:8px; }
     #orquestacion button.orq-nodo:focus-visible { outline:2px solid var(--teal); outline-offset:8px; }
     #orquestacion .orq-simbolo {
-      font:clamp(28px,6.1cqi,72px)/1 system-ui,sans-serif; text-shadow:0 0 19px var(--color-agente); pointer-events:none;
+      font:clamp(24px,min(6.1cqi,8cqh),72px)/1 system-ui,sans-serif; text-shadow:0 0 19px var(--color-agente); pointer-events:none;
     }
     #orquestacion .orq-etiqueta {
       position:absolute; top:calc(100% + 12px); left:50%; transform:translateX(-50%);
-      width:clamp(94px,27cqi,208px); padding:8px 6px 10px; border:1px solid #344d6a; border-radius:16px;
+      width:min(240px,44cqi); padding:7px 8px; border:1px solid #344d6a; border-radius:16px;
       color:#b8c8dd; pointer-events:none;
       text-align:center; font:clamp(10px,2.25cqi,14px)/1.45 system-ui,sans-serif;
     }
     #orquestacion .orq-nombre { color:var(--color-agente); font-size:clamp(13px,3.8cqi,24px); line-height:1.2; margin-bottom:3px; }
-    #orquestacion .orq-cantidad, #orquestacion .orq-estado { font-weight:650; }
+    #orquestacion .orq-cantidad { font-weight:650; }
     #orquestacion button.orq-nodo[data-agente="code"] {
-      z-index:2; width:clamp(46px,10.5cqi,112px); cursor:pointer; color:white;
+      z-index:2; width:min(clamp(46px,10.5cqi,112px),15cqh); cursor:pointer; color:white;
     }
     #orquestacion button.orq-nodo[data-agente="code"]:focus { z-index:3; }
     #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { font:700 clamp(20px,4cqi,39px)/1 monospace; text-shadow:none; }
-    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 12px); width:clamp(124px,28cqi,258px); }
+    #orquestacion .orq-nodo[data-agente="code"] .orq-etiqueta { top:auto; bottom:calc(100% + 12px); width:min(258px,44cqi); }
     #orquestacion .orq-panel-tareas {
       min-width:0; padding:16px 20px; border-radius:24px; border-color:#373961;
       background:linear-gradient(135deg,#182842,#121926 65%);
@@ -2512,8 +2514,6 @@
     #orquestacion .orq-cabecera-tareas p { margin:5px 0 0; color:#b8c8dd; }
     #orquestacion .orq-progreso-total { color:#3dffc0; text-shadow:0 0 20px #3dffc055; font-size:46px; font-weight:900; line-height:1; }
     @container (max-width:680px) {
-      #orquestacion #orbita { height:610px; }
-      #orquestacion .orq-plano { inset-block:15% 29%; }
       #orquestacion .orq-progreso-total { font-size:34px; }
     }
     #orquestacion {
@@ -2592,10 +2592,16 @@
     }
     #orquestacion .orq-nodo[data-agente="code"] .orq-simbolo { text-shadow:0 1px 5px #1c153a; }
     #orquestacion .orq-nombre { font-weight:700; }
-    #orquestacion .orq-estado { color:#b8c8dd; transition:color var(--duracion-orq); }
+    #orquestacion .orq-estado {
+      --color-estado:#d5e0f0;
+      display:inline-block; margin-top:4px; padding:1px 8px; border-radius:999px;
+      color:var(--color-estado); white-space:nowrap; font-weight:650; font-size:clamp(10px,2.4cqi,12px);
+      background:color-mix(in srgb,var(--color-estado) 16%,#172437);
+      transition:color var(--duracion-orq);
+    }
     #orquestacion .orq-cabecera-nodo {
       display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
-      gap:8px; padding:0 2px 6px; text-align:start;
+      gap:8px; padding:0 2px 4px; text-align:start;
     }
     #orquestacion .orq-icono-nodo {
       display:grid; place-items:center; width:clamp(20px,5cqi,31px); aspect-ratio:1; border-radius:7px;
@@ -2607,10 +2613,10 @@
     #orquestacion .orq-cabecera-nodo .orq-nombre { font-size:clamp(12px,3.3cqi,18px); margin-bottom:2px; }
     #orquestacion .orq-papel { font-size:clamp(10px,2.4cqi,12px); line-height:1.3; }
     #orquestacion .orq-campos {
-      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr); gap:5px;
-      padding:6px 1px 0; border-top:1px solid #8da7d035;
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+      padding:4px 1px 0; border-top:1px solid #8da7d035;
     }
-    #orquestacion .orq-campo { display:grid; gap:2px; padding:0 3px; align-content:start; }
+    #orquestacion .orq-campo { display:flex; gap:5px; padding:0 3px; align-items:baseline; justify-content:center; }
     #orquestacion .orq-campo:first-child { padding-inline-start:0; }
     #orquestacion .orq-campo + .orq-campo { border-inline-start:1px solid #8da7d027; }
     #orquestacion .orq-rotulo-campo { color:#b8c8dd; font-size:clamp(9px,2.1cqi,11px); line-height:1.2; }
@@ -2676,10 +2682,8 @@
       color:color-mix(in srgb,var(--tinte-vidrio) 63%,white);
     }
     #orquestacion .orq-etiqueta :is(.orq-papel,.orq-rotulo-campo,.orq-valor-campo) { color:#e4ecf8; }
-    #orquestacion .orq-nodo[data-estado="trabajando"] .orq-etiqueta .orq-estado {
-      color:color-mix(in srgb,var(--tinte-vidrio) 63%,white);
-    }
-    #orquestacion .orq-nodo[data-estado="inactivo"] .orq-etiqueta .orq-estado { color:#d5e0f0; }
+    #orquestacion .orq-nodo[data-estado="espera"] .orq-estado { --color-estado:var(--codex); }
+    #orquestacion .orq-nodo[data-estado="trabajando"] .orq-estado { --color-estado:var(--tinte-vidrio); }
     #orquestacion .orq-barra-vidrio, #orquestacion .orq-control-vidrio, #orquestacion button.orq-vidrio,
     #orquestacion .orq-panel-tareas.orq-vidrio, #orquestacion .tarea.orq-vidrio { position:relative; }
     #orquestacion .orq-barra-vidrio {
@@ -2696,6 +2700,12 @@
     }
     #orquestacion .orq-barra-vidrio select {
       color:inherit; background:transparent; border:0; border-radius:999px; padding:9px 10px;
+    }
+    @media (max-height:780px) {
+      #orquestacion header h1 { font-size:22px; }
+      #orquestacion :is(header .subtitulo,.orq-aviso,.pista-orbita) { font-size:13px; }
+      #orquestacion .orq-barra-vidrio { font-size:15px; }
+      #orquestacion .orq-barra-vidrio button, #orquestacion .orq-barra-vidrio select { padding-block:5px; }
     }
     #orquestacion .orq-barra-vidrio select option { background:#172437; color:#f1f6ff; }
     #orquestacion .filtros button.orq-vidrio { color:color-mix(in srgb,var(--tinte-vidrio) 63%,white); }
@@ -29657,7 +29667,7 @@ self.addEventListener("fetch", evento => {
       // El puente es la fuente de las tareas, la actividad y las posiciones normalizadas.
       function crearOrquestacion(seccion) {
         const agentes = {
-          code: { simbolo: ">_", color: "#8e72f4", x: (50 - 21.5) / 55.5, y: (58.6 - 14) / 57 },
+          code: { simbolo: ">_", color: "#8e72f4", x: .5, y: .85 },
           claude: { simbolo: "✳", color: "#ffa45d", papel: "Ponte / programa", x: 0, y: .04 },
           ollama: { simbolo: "♧", color: "#edf4ff", papel: "IA local / privada", x: 1, y: 0 },
           gemini: { simbolo: "✦", color: "#49bfff", papel: "Segunda opinião", x: .03, y: 1 },
@@ -29742,7 +29752,8 @@ self.addEventListener("fetch", evento => {
               <ul id="actividad" data-orq-registro></ul>
             </section>
           </div>`;
-        const plano = buscar(".orq-plano"), lienzo = buscar(".orq-lienzo");
+        const orbita = buscar("#orbita"), plano = buscar(".orq-plano"), lienzo = buscar(".orq-lienzo");
+        const principal = seccion.closest("main");
         const contexto = lienzo.getContext("2d"), conexiones = buscar(".orq-conexiones");
         const movimientoReducido = matchMedia("(prefers-reduced-motion: reduce)");
         let cuadroOrbita = 0, fondoOrbita = "";
@@ -29781,13 +29792,37 @@ self.addEventListener("fetch", evento => {
           if (!cuadroOrbita && visible()) cuadroOrbita = requestAnimationFrame(dibujarOrbita);
         }
 
+        function ajustarMarcoOrbita() {
+          const borde = principal.getBoundingClientRect().bottom;
+          const cabecera = orbita.getBoundingClientRect().top + principal.scrollTop + 4;
+          orbita.style.setProperty("--alto-cabecera-orq", `${innerHeight - borde + cabecera}px`);
+
+          let lateral = 0, superior = 0, inferior = 0;
+          for (const [id, { boton, etiqueta }] of Object.entries(agentes)) {
+            if (boton.hidden) continue;
+            const radio = boton.offsetWidth / 2;
+            // Reserva el halo animado y la tarjeta completa en ambos extremos del arrastre.
+            const halo = radio * 1.3 + 8;
+            const tarjeta = radio + 12 + etiqueta.offsetHeight;
+            lateral = Math.max(lateral, halo, etiqueta.offsetWidth / 2 + 8);
+            superior = Math.max(superior, halo);
+            inferior = Math.max(inferior, halo, id === "code" ? 0 : tarjeta + 8);
+          }
+          // Code ocupa el centro y su tarjeta sube. Los nodos arrastrables comparten el plano.
+          plano.style.setProperty("--margen-lateral-orq", `${lateral}px`);
+          plano.style.setProperty("--margen-superior-orq", `${superior}px`);
+          plano.style.setProperty("--margen-inferior-orq", `${inferior}px`);
+        }
+
         function dibujarOrbita() {
           cuadroOrbita = 0;
-          if (!visible()) return;
+          if (!visible() || contenido.hidden) return;
+          ajustarMarcoOrbita();
           const rect = lienzo.getBoundingClientRect(), marco = plano.getBoundingClientRect();
           const { width: ancho, height: alto } = rect;
-          if (!ancho || !alto || !agentes.code.actual) return;
+          if (!ancho || !alto) return;
           pintarEstrellas(ancho, alto);
+          if (agentes.code.boton.hidden || !agentes.code.actual) return;
           const centro = agente => [
             marco.left - rect.left + marco.width * agente.actual.x,
             marco.top - rect.top + marco.height * agente.actual.y
@@ -30087,16 +30122,15 @@ self.addEventListener("fetch", evento => {
 
             const campos = nodo("span", "", "orq-campos");
             const metricas = [
-              [id === "code" ? t("Tarefas minhas") : t("Tarefas"), cantidades.total, "orq-valor-campo"],
-              [t("Em ação"), cantidades.activas, "orq-valor-campo"],
-              [t("Estado"), estado, "orq-valor-campo orq-estado"]
+              [id === "code" ? t("Tarefas minhas") : t("Tarefas"), cantidades.total],
+              [t("Em ação"), cantidades.activas]
             ];
-            for (const [rotulo, valor, clase] of metricas) {
+            for (const [rotulo, valor] of metricas) {
               const campo = nodo("span", "", "orq-campo");
-              campo.append(nodo("span", rotulo, "orq-rotulo-campo"), nodo("strong", valor, clase));
+              campo.append(nodo("span", rotulo, "orq-rotulo-campo"), nodo("strong", valor, "orq-valor-campo"));
               campos.append(campo);
             }
-            etiqueta.replaceChildren(cabecera, campos);
+            etiqueta.replaceChildren(cabecera, campos, nodo("strong", estado, "orq-estado"));
             boton.setAttribute("aria-label", [nombre, descripcion, conteo, estado, agente.detalle].filter(Boolean).join(" · "));
             situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
           }
@@ -30224,7 +30258,10 @@ self.addEventListener("fetch", evento => {
           void consultar();
           reloj = setInterval(consultar, 5000);
         }
-        new ResizeObserver(solicitarDibujoOrbita).observe(lienzo);
+        const observarOrbita = new ResizeObserver(solicitarDibujoOrbita);
+        for (const elemento of [principal, lienzo, buscar("header"), aviso, buscar(".orq-cabecera-orbita"), buscar(".pista-orbita")]) {
+          observarOrbita.observe(elemento);
+        }
         movimientoReducido.addEventListener("change", solicitarDibujoOrbita);
         document.addEventListener("visibilitychange", sincronizar);
         return sincronizar;
