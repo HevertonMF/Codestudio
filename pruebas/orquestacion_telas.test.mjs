@@ -7,9 +7,9 @@ const panel = html.slice(html.indexOf("      function crearOrquestacion("), html
 
 test("Orquestación se instala en la barra y la paleta del programa", () => {
   assert.match(html, /if \(window\.codestudioNativo\) iniciarEntornoEscritorio\(\)/);
-  assert.match(html, /\["orquestacion", "orquestacion", "Orquestração"\]/);
+  assert.match(html, /\["orquestacion", "Orquestração", iconoLucide\("orquestacion"\)\]/);
   assert.match(html, /vista === "orquestacion"\) && !window\.codestudioNativo\) return/);
-  assert.match(html, /window\.codestudioNativo \? \[\[t\("Orquestração"\), "", \(\) => cambiarVista\("orquestacion"\)\]\]/);
+  assert.match(html, /window\.codestudioNativo \? \[\s*\.\.\.destinosPrograma\(\)\.flat\(\)\.map\(\(\[vista, rotulo\]\) => \[t\(rotulo\), "", \(\) => abrirDestinoPrograma\(vista\)\]/);
   assert.doesNotMatch(html, /<section[^>]*id="orquestacion"/);
 });
 
