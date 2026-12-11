@@ -158,6 +158,46 @@ test("bilhete SSE: vale uma vez, só para o canal, e sem bilhete dá 401", async
   assert.equal((await chamar({ rota: "/pc/salida?id=inexistente", token })).status, 404);
 });
 
+test("La salida nativa espera stdin y acepta respuestas preparadas y en vivo", { skip: process.platform !== "linux" }, async () => {
+  comProjeto("entrada");
+  const post = (rota, corpo) => chamar({ metodo: "POST", rota, token, corpo });
+  const inicio = await post("/pc/ejecutar", {
+    proyecto: "entrada", interactivo: true, entrada: "preparada",
+    comando: 'IFS= read -r primera && IFS= read -r segunda && IFS= read -r tercera && echo "$primera/$segunda/$tercera"'
+  });
+  assert.equal(inicio.status, 200);
+  const { id } = inicio.corpo;
+  const eventos = [];
+  const req = peticion({ rota: "/pc/salida?id=" + id, token });
+  const res = resposta();
+  const escribir = res.write;
+  res.write = function (texto) {
+    escribir.call(this, texto);
+    eventos.push(JSON.parse(texto.slice(6)));
+  };
+  const esperar = async condicion => {
+    const limite = Date.now() + 5000;
+    while (!condicion()) {
+      assert.ok(Date.now() < limite, JSON.stringify(eventos));
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  };
+  const solicitudes = () => eventos.filter(evento => evento.t === "entrada").length;
+  try {
+    await puente.atenderPuente(req, res, {});
+    assert.equal(res.status, 200);
+    await esperar(() => solicitudes() === 1);
+    assert.equal((await post("/pc/entrada", { id, texto: "en vivo" })).status, 200);
+    await esperar(() => solicitudes() === 2);
+    assert.equal((await post("/pc/entrada", { id, texto: "" })).status, 200);
+    await esperar(() => eventos.some(evento => evento.t === "fin"));
+    assert.deepEqual(eventos.at(-1), { t: "fin", codigo: 0 });
+    assert.equal(eventos.filter(evento => evento.t === "out").map(evento => evento.d).join(""), "preparada/en vivo/\n");
+  } finally {
+    await post("/pc/detener", { id });
+  }
+});
+
 test("/pc/http/portas: listar, permitir, remover e validar", async () => {
   comProjeto("proj1", [8000]);
   const lista = await chamar({ rota: "/pc/http/portas?proyecto=proj1", token });

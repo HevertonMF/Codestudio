@@ -152,7 +152,38 @@ async function elegirCarpetaEnPc(nombre) {
 // ---- procesos de la terminal (sin TTY), con salida por SSE ----
 const procesos = new Map();
 let siguiente = 1;
-function iniciarProceso(ruta, comando) {
+// Solo la ejecución interactiva consulta /proc: los pipes no avisan cuando el lector se bloquea.
+function esperaEntradaProceso(pid, entrada) {
+  const pendientes = [pid];
+  for (let i = 0; i < pendientes.length && i < 32; i++) {
+    const raiz = "/proc/" + pendientes[i];
+    try {
+      const tareas = fs.readdirSync(raiz + "/task").slice(0, 64);
+      const mismaEntrada = fs.readlinkSync(raiz + "/fd/0") === entrada;
+      for (const tarea of tareas) {
+        const base = raiz + "/task/" + tarea;
+        try {
+          const hijos = fs.readFileSync(base + "/children", "utf8").trim();
+          if (hijos) pendientes.push(...hijos.split(/ +/));
+          if (!mismaEntrada) continue;
+          const espera = fs.readFileSync(base + "/wchan", "utf8").trim();
+          if (/pipe_read|unix_stream_/.test(espera)
+            && fs.readFileSync(base + "/syscall", "utf8").split(" ")[1] === "0x0") return true;
+          // Node registra stdin en epoll mientras readline está escuchando.
+          if ((espera === "ep_poll" || espera === "do_epoll_wait") && tarea === String(pendientes[i])) {
+            for (const fd of fs.readdirSync(raiz + "/fd").slice(0, 128)) {
+              if (fs.readlinkSync(raiz + "/fd/" + fd) !== "anon_inode:[eventpoll]") continue;
+              if (/^tfd:\s+0\s/m.test(fs.readFileSync(raiz + "/fdinfo/" + fd, "utf8"))) return true;
+            }
+          }
+        } catch { /* La tarea o el descriptor ya puede haber terminado. */ }
+      }
+    } catch { /* El proceso puede acabar entre dos lecturas. */ }
+  }
+  return false;
+}
+
+function iniciarProceso(ruta, comando, entrada = null) {
   if ([...procesos.values()].filter(p => !p.fin).length >= MAX_PROCESOS) throw Object.assign(new Error("ocupado"), { status: 409 });
   const id = String(siguiente++), p = { eventos: [], oyentes: new Set(), fin: false };
   p.hijo = spawn("bash", ["-lc", String(comando)], { cwd: ruta, detached: true,
@@ -161,7 +192,25 @@ function iniciarProceso(ruta, comando) {
   p.hijo.stdout.on("data", d => emitir({ t: "out", d: d.toString("utf8") }));
   p.hijo.stderr.on("data", d => emitir({ t: "err", d: d.toString("utf8") }));
   p.hijo.on("error", e => emitir({ t: "err", d: String(e.message) + "\n" }));
-  p.hijo.on("close", codigo => { p.fin = true; emitir({ t: "fin", codigo: codigo ?? -1 }); setTimeout(() => procesos.delete(id), 10 * 60_000); });
+  let vigilar;
+  p.hijo.stdin.on("error", () => {});
+  if (entrada !== null && process.platform === "linux" && p.hijo.pid) {
+    p.interactivo = true;
+    if (entrada) p.hijo.stdin.write(entrada.endsWith("\n") ? entrada : entrada + "\n");
+    let descriptor;
+    try { descriptor = fs.readlinkSync("/proc/" + p.hijo.pid + "/fd/0"); } catch {}
+    if (descriptor) vigilar = setInterval(() => {
+      if (p.hijo.stdin.destroyed || p.hijo.stdin.writableEnded) return;
+      const esperando = esperaEntradaProceso(p.hijo.pid, descriptor);
+      if (esperando && !p.esperando) emitir({ t: "entrada" });
+      p.esperando = esperando;
+    }, 150);
+  }
+  p.hijo.on("close", codigo => {
+    clearInterval(vigilar);
+    p.fin = true; emitir({ t: "fin", codigo: codigo ?? -1 });
+    setTimeout(() => procesos.delete(id), 10 * 60_000).unref();
+  });
   procesos.set(id, p);
   return id;
 }
@@ -909,7 +958,7 @@ export async function atenderPuente(req, res, cabeceras) {
     if (req.method === "POST" && ruta === "/pc/ejecutar") {
       const c = await leerCuerpo(req);
       if (!String(c.comando || "").trim()) return responder(400, { error: "comando" });
-      return responder(200, { id: iniciarProceso(carpetaDe(c.proyecto), c.comando) });
+      return responder(200, { id: iniciarProceso(carpetaDe(c.proyecto), c.comando, c.interactivo === true ? String(c.entrada ?? "") : null) });
     }
     if (req.method === "GET" && ruta === "/pc/salida") {
       const p = procesos.get(url.searchParams.get("id") || "");
@@ -925,7 +974,12 @@ export async function atenderPuente(req, res, cabeceras) {
     if (req.method === "POST" && (ruta === "/pc/entrada" || ruta === "/pc/detener")) {
       const c = await leerCuerpo(req), p = procesos.get(String(c.id || ""));
       if (!p) return responder(404, { error: "proceso" });
-      if (ruta === "/pc/detener") detenerProceso(p); else if (!p.fin) p.hijo.stdin.write(String(c.texto ?? "") + "\n");
+      if (ruta === "/pc/detener") detenerProceso(p);
+      else if (!p.fin && !p.hijo.stdin.writableEnded) {
+        if (p.interactivo && c.finEntrada === true) p.hijo.stdin.end();
+        else p.hijo.stdin.write(String(c.texto ?? "") + "\n");
+        p.esperando = false;
+      }
       return responder(200, { ok: true });
     }
     if (req.method === "POST" && ruta === "/pc/git") {
