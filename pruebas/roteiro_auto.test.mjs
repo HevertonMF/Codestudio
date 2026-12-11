@@ -241,19 +241,43 @@ test("IA: reordena páginas e troca legendas; resposta inválida é ignorada; ia
   assert.equal(r.guion.pasos[0].leyenda, "A vitrine da loja");
   guionValido(r.guion);
   assert.match(r.explicacion, /IA do PC/);
+  assert.equal(r.ia, "ok");
 
   _iaGuion(async () => "isto não é json");
   const { cuerpo: sem } = await pedir(raiz, "ia=1");
   assert.deepEqual(sem.paginas.map(p => p.ruta), ["/", "/sobre.html", "/contato/"]);
   assert.doesNotMatch(sem.explicacion, /IA/);
+  assert.equal(sem.ia, "sem_ia");
 
   _iaGuion(async () => JSON.stringify({ orden: [0, 0, 1] }));   // repetido: ignora
   assert.deepEqual((await pedir(raiz, "ia=1")).cuerpo.paginas.map(p => p.ruta), ["/", "/sobre.html", "/contato/"]);
 
   chamadas = 0;
   _iaGuion(async () => { chamadas++; return null; });
-  await pedir(raiz, "ia=0");
+  assert.equal((await pedir(raiz, "ia=0")).cuerpo.ia, "sem_ia");
   assert.equal(chamadas, 0);
+});
+
+test("IA lenta: em menos de 25 s volta o roteiro heurístico com ia «tempo» e a IA é cancelada", { timeout: 40_000 }, async t => {
+  const raiz = proyecto(t, SITIO);
+  let cancelada = false;
+  const antes = _iaGuion((sistema, texto, senal) => new Promise(ok => {
+    const reloj = setTimeout(() => ok(JSON.stringify({ orden: [2, 1, 0], leyendas: { 0: "Tarde demais" } })), 60_000);
+    senal?.addEventListener("abort", () => { cancelada = true; clearTimeout(reloj); ok(null); }, { once: true });
+  }));
+  t.after(() => _iaGuion(antes));
+  const inicio = Date.now();
+  const { codigo, cuerpo: r } = await pedir(raiz, "ia=1");
+  const ms = Date.now() - inicio;
+  assert.equal(codigo, 200);
+  assert.ok(ms < 25_000, `demorou ${ms} ms`);
+  assert.ok(ms >= 19_000, `cortou cedo demais: ${ms} ms`);
+  assert.equal(r.ia, "tempo");
+  assert.ok(cancelada, "a IA recebe o aviso de cancelamento");
+  assert.deepEqual(r.paginas.map(p => p.ruta), ["/", "/sobre.html", "/contato/"]);
+  assert.notEqual(r.guion.pasos[0].leyenda, "Tarde demais");
+  assert.doesNotMatch(r.explicacion, /IA/);
+  guionValido(r.guion);
 });
 
 test("node sem build e projeto desconhecido: roteiro vazio com explicação; proyecto inexistente dá 404", async t => {
