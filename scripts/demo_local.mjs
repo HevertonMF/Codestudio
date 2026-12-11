@@ -13,17 +13,20 @@
 //      final o null; nunca se lee)
 //      Protegida por el token como todas las /pc/* (puente_pc.mjs comprueba x-codestudio-token antes de llamar a atenderDemo).
 //      Roteiro completo para el vídeo, generado SOLO leyendo archivos (nunca ejecuta el proyecto; nada oculto, sensible ni bancos;
-//      de .codestudio/ no lee nada). guion pasa por validarGuion (≤30 pasos, los mismos tipos). explicacion: texto corto en pt.
+//      de .codestudio/ no lee nada). guion pasa por validarGuion (≤60 pasos, los mismos tipos). explicacion: texto corto en pt.
 //      web/node (build): las páginas .html enlazadas por <a href> internos desde la entrada (anchura, sin repetir, ≤8); en cada una
 //           abrir {texto:"/ruta"} + esperar 800 + rolar hasta el último elemento con selector estable (footer, secciones, h2/h3;
-//           sin ninguno, rolar sin selector); formularios sin contraseña: escribir en cada input/textarea visible con dato de
-//           ejemplo según type/name/id/placeholder/label (nombre, e-mail, teléfono, número, fecha, texto…) y clic en enviar;
+//           sin ninguno, rolar sin selector); formularios sin contraseña: rellenar TODOS los campos visibles (hasta 25, los
+//           required siempre) con dato de ejemplo según type/name/id/label (nombre, e-mail, teléfono, número con min/max,
+//           fecha, url…); select: la 1.ª opción con valor; checkbox: marcado; radio: el 1.º de cada grupo; y clic en enviar;
 //           botones sin type=submit, [data-tab], .tab, [role=tab] y <nav> a[href="#…"]: clic + esperar 800 (hasta 4 por página).
 //           Nada que parezca pago o login (el ayudante lo bloquearía). Reparto: primero abrir/esperar/rolar de cada página, lo
 //           que sobra para formularios, luego botones, luego un rolar intermedio. Selectores únicos en la página o el elemento
 //           no entra: #id, tag[data-*="…"], tag[name="…"], input[type][value], a[href], «tag >> texto="…"», footer/main/header.
 //           Con numeración, los otros «NNN-….html» no se recorren. Campos fuera de formularios (búsquedas por JavaScript):
-//           escribir antes de los botones. Un placeholder con ejemplo («Ej: Zelda») da el dato.
+//           escribir antes de los botones. Botones de ejemplo que rellenan la pregunta (.chip, .ejemplo, data-pregunta…,
+//           o un texto en forma de pregunta): se clica uno y después el botón de enviar, sin escribir en el campo libre.
+//           Un placeholder que empieza por «Ej.:»/«Ex.:» nunca se copia (a menudo es de otro tema); «e.g.»/«p. ex.» sí.
 //      flask: solo el archivo final y los módulos locales sin numerar que importa (nunca los 001…010 anteriores):
 //           @x.route/@x.get/@x.post (con url_prefix de Blueprint/register_blueprint); páginas = rutas GET sin <parámetros>,
 //           «/» primero, ≤8; la plantilla de render_template (templates/ junto al archivo final primero, y su {% extends %})
@@ -41,8 +44,8 @@
 //           ia: "ok" (la IA cambió orden o leyendas) | "sem_ia" (ia=0, sin IA, error o respuesta inválida) | "tempo" (pasó de 20 s).
 //  - POST /pc/proyecto/publicacion {proyecto, finalizado?, guion?, entrada?} -> { ok, finalizado, guion?, entrada? }
 //      entrada: el archivo final escogido (uno de los .py/.html/.java del proyecto, si no 400 «entrada»); null lo borra
-//      guion = { pasos:[{tipo:"abrir"|"clic"|"escribir"|"esperar"|"rolar", selector?, texto?, ms?, leyenda?}] (≤30), ruta?:"/…" };
-//      guion:null lo borra; datos inválidos -> 400 { error:"datos", detalle }
+//      guion = { pasos:[{tipo:"abrir"|"clic"|"escribir"|"esperar"|"rolar", selector?, texto?, ms?, leyenda?}], ruta?:"/…" };
+//      (≤60 pasos) guion:null lo borra; datos inválidos -> 400 { error:"datos", detalle }
 //  - POST /pc/demo/iniciar {proyecto, origenPadre?, entrada?} -> { url, id, tipo }   (un servidor por proyecto: si ya hay uno con
 //      el mismo archivo final, devuelve ese; con otro, lo para y arranca el nuevo). entrada: como ?entrada= de resumen
 //      origenPadre: origen de la página del Codestudio (http(s)://127.0.0.1|localhost[:puerto] o https://<sitio>); si no viene,
@@ -242,7 +245,7 @@ function textosDe(raiz, archivos, pkg) {
 const TIPOS_PASO = new Set(["abrir", "clic", "escribir", "esperar", "rolar"]);
 function validarGuion(g) {
   if (!g || typeof g !== "object" || Array.isArray(g)) throw fallo("datos", 400, "guion");
-  if (!Array.isArray(g.pasos) || g.pasos.length > 30) throw fallo("datos", 400, "pasos");
+  if (!Array.isArray(g.pasos) || g.pasos.length > MAX_PASOS) throw fallo("datos", 400, "pasos");
   const texto = (v, max, campo) => { if (v == null) return undefined; if (typeof v !== "string" || v.length > max) throw fallo("datos", 400, campo); return v; };
   const pasos = g.pasos.map((p, i) => {
     if (!p || typeof p !== "object" || !TIPOS_PASO.has(p.tipo)) throw fallo("datos", 400, `pasos[${i}].tipo`);
@@ -442,8 +445,26 @@ function ayudanteDemo(ORIGEN_PADRE, PERMITIR_ENVIO) {
   function escribir(el, texto) {
     var tag = el.tagName.toLowerCase(), tipo = String(el.getAttribute("type") || "text").toLowerCase();
     var auto = String(el.getAttribute("autocomplete") || "").toLowerCase();
-    if (tag === "input" && (tipo === "password" || /^(file|hidden|checkbox|radio|submit|button|image|reset)$/.test(tipo))) return tipo === "password" ? "senha" : "no_editable";
+    if (tag === "input" && (tipo === "password" || /^(file|hidden|submit|button|image|reset)$/.test(tipo))) return tipo === "password" ? "senha" : "no_editable";
     if (/^cc-|password/.test(auto)) return "senha";
+    // checkbox/radio: «marcar» (o 1, sí, true…) lo marca; «desmarcar» (0, no, false…) lo desmarca; con clic, como una persona
+    if (tag === "input" && (tipo === "checkbox" || tipo === "radio")) {
+      var marcar = !/^(0|false|no|n[aã]o|off|desmarcar)$/i.test(String(texto).trim());
+      if (formConSenha(el)) return "senha";
+      if (el.checked !== marcar) { el.focus(); el.click(); }
+      return null;
+    }
+    // select: la opción con ese valor (o, si no, con ese texto visible)
+    if (tag === "select") {
+      var elegida = null, i;
+      for (i = 0; i < el.options.length && !elegida; i++) if (el.options[i].value === texto) elegida = el.options[i];
+      for (i = 0; i < el.options.length && !elegida; i++) if (el.options[i].text.trim() === String(texto).trim()) elegida = el.options[i];
+      if (!elegida || elegida.disabled) return "opcion";
+      el.focus(); el.value = elegida.value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return null;
+    }
     if (tag === "input" || tag === "textarea") {
       var proto = tag === "input" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
       el.focus();
@@ -788,7 +809,8 @@ async function iniciarDemo(id, raiz, confiable, origenPadre, pedida) {
 
 // ---- roteiro automático: GET /pc/proyecto/roteiro-auto ----
 // Solo LEE archivos (nunca ejecuta el proyecto). Lo mismo que el estático: nada oculto, ni sensible, ni bancos.
-const MAX_PASOS = 30, MAX_PAGINAS = 8, ESPERA_PAGINA = 800, ESPERA_CLIC = 800, ESPERA_ACCION = 4000, MAX_CAMPOS_FORM = 6;
+// 60 pasos: un formulario grande (≈25 campos) cabe entero junto con las demás páginas
+const MAX_PASOS = 60, MAX_PAGINAS = 8, ESPERA_PAGINA = 800, ESPERA_CLIC = 800, ESPERA_ACCION = 4000, MAX_CAMPOS_FORM = 25;
 // igual que PELIGROSO del ayudante (allí no se puede importar: se serializa con toString); el ayudante bloquearía el clic
 const PELIGROSO_GUION = /pag(ar|o|amento)|compr(ar|a)\b|checkout|carrinho|carrito|cart[aã]o|tarjeta|\bcard\b|credit|cr[eé]dit|payment|\bpay\b|paypal|\bbuy\b|purchase|login|log[ -]?in|sign[ -]?in|\bentrar\b|iniciar sesi[oó]n|acceder|\bsenha\b|contrase[nñ]a|password/i;
 const sinAcentos = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -821,6 +843,7 @@ function analizarHtml(html) {
   const limpio = String(html).replace(/<!--[\s\S]*?-->/g, m => " ".repeat(m.length)).replace(/\{#[\s\S]*?#\}/g, m => " ".repeat(m.length))
     .replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, m => " ".repeat(m.length));
   const els = [], formularios = [], navs = [], abiertos = [];   // abiertos: pila para saber si un antepasado está oculto
+  let selectAbierto = null;   // las <option> se guardan en el <select> que las contiene
   for (const m of limpio.matchAll(/<(\/?)([a-zA-Z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
     const tag = m[2].toLowerCase();
     if (m[1]) {
@@ -828,6 +851,7 @@ function analizarHtml(html) {
       if (k >= 0) abiertos.length = k;
       if (tag === "form" && formularios.length && formularios.at(-1).fin == null) formularios.at(-1).fin = m.index;
       if (tag === "nav" && navs.length && navs.at(-1).fin == null) navs.at(-1).fin = m.index;
+      if (tag === "select") selectAbierto = null;
       continue;
     }
     const at = atributos(m[3]), el = { tag, at, pos: m.index, dentroOculto: abiertos.some(x => x.oculto) };
@@ -838,6 +862,8 @@ function analizarHtml(html) {
     }
     if (tag === "form") formularios.push({ pos: m.index, fin: null, at });
     if (tag === "nav") navs.push({ pos: m.index, fin: null });
+    if (tag === "select") { el.opciones = []; selectAbierto = el; }
+    else if (tag === "option" && selectAbierto) selectAbierto.opciones.push(el);
     els.push(el);
   }
   for (const f of [...formularios, ...navs]) if (f.fin == null) f.fin = limpio.length;
@@ -862,6 +888,10 @@ function selectorDe(el, pagina) {
   const nombre = el.at.name;
   if (valorSeguro(nombre) && /^(input|textarea|select|button)$/.test(el.tag) && cuenta(e => e.tag === el.tag && e.at.name === nombre) === 1)
     return `${el.tag}[name=${JSON.stringify(nombre)}]`;
+  // radio: varios con el mismo name; el value los distingue
+  if (el.tag === "input" && /^radio$/i.test(el.at.type || "") && valorSeguro(nombre) && valorSeguro(el.at.value)
+    && cuenta(e => e.tag === "input" && e.at.name === nombre && e.at.value === el.at.value) === 1)
+    return `input[name=${JSON.stringify(nombre)}][value=${JSON.stringify(el.at.value)}]`;
   if (el.tag === "input" && /^(submit|button)$/i.test(el.at.type || "") && valorSeguro(el.at.value)
     && cuenta(e => e.tag === "input" && e.at.value === el.at.value && e.at.type === el.at.type) === 1)
     return `input[type=${JSON.stringify(el.at.type.toLowerCase())}][value=${JSON.stringify(el.at.value)}]`;
@@ -874,25 +904,38 @@ function selectorDe(el, pagina) {
 // dato de ejemplo plausible según type/name/id/placeholder/etiqueta
 function datoEjemplo(el, etiqueta) {
   const tipo = (el.at.type || (el.tag === "textarea" ? "textarea" : "text")).toLowerCase();
-  const c = sinAcentos([el.at.name, el.at.id, el.at.placeholder, etiqueta, el.at.autocomplete].join(" "));
+  const c = sinAcentos([el.at.name, el.at.id, placeholderGenerico(el.at.placeholder) ? "" : el.at.placeholder, etiqueta, el.at.autocomplete].join(" "))
+    .replace(/_/g, " ");   // «url_trailer», «precio_original»: cada parte cuenta como palabra
   const numero = (n) => { let v = n; const min = Number(el.at.min), max = Number(el.at.max);
     if (el.at.min != null && Number.isFinite(min) && v < min) v = min; if (el.at.max != null && Number.isFinite(max) && v > max) v = max; return String(v); };
   let v;
   if (tipo === "email" || /e-?mail|correo/.test(c)) v = "ana.souza@exemplo.com";
   else if (tipo === "tel" || /tel|fone|phone|celular|whats|movil/.test(c)) v = "(11) 98765-4321";
-  else if (tipo === "url" || /\burl\b|site|web|link/.test(c)) v = "https://exemplo.com";
+  else if (/imagen|imagem|image|foto|portada|\bcapa\b|cover|avatar|logo/.test(c)) v = "https://exemplo.com/imagem.png";
+  else if (tipo === "url" || /\burl\b|site|web|link|trailer|video/.test(c)) v = "https://exemplo.com";
   else if (tipo === "date") v = "2026-12-15";
   else if (tipo === "time") v = "14:30";
   else if (tipo === "datetime-local") v = "2026-12-15T14:30";
   else if (tipo === "month") v = "2026-12";
   else if (/data|fecha|date|nasc/.test(c)) v = "15/12/2026";
   else if (/\banio|\bano\b|year|_ano\b|ano_/.test(c)) v = numero(2023);
-  else if (tipo === "number" || /idade|edad|\bage\b|quant|cantidad|qtd|numero|valor|preco|precio|price|nota|peso/.test(c))
-    v = /idade|edad|\bage\b/.test(c) ? numero(25) : /valor|preco|precio|price/.test(c) ? numero(100) : numero(2);
+  else if (/clasific|classific|rating|pegi|faixa etaria/.test(c)) v = tipo === "number" ? numero(12) : "12";
+  else if (/^(disponible|disponivel|activo|ativo|favorito|multijugador|multiplayer|online|publicado|visible|visivel)$|\b(es|is|tiene|tem|has) /.test(sinAcentos(el.at.name || el.at.id || "").replace(/_/g, " "))
+    || /integrad|disponib|favorit|multijug|multiplay/.test(c)) v = tipo === "number" ? numero(1) : "1";
+  else if (/numero|cantidad|quant|qtd|unidades|vendid|\bcount\b/.test(c)) v = numero(2);
+  else if (/valoraci|avaliac|puntuac|\bnota\b|\bscore\b|media/.test(c)) v = tipo === "number" && el.at.step !== "any" && !/\./.test(el.at.step || "") ? numero(4) : numero(4.5);
+  else if (/presupuesto|orcamento|ingreso|receita|budget|revenue/.test(c)) v = numero(100000);
+  else if (tipo === "number" || /idade|edad|\bage\b|valor|preco|precio|price|peso|espacio|espaco|tamano|size/.test(c))
+    v = /idade|edad|\bage\b/.test(c) ? numero(25) : /rebaj|descuent|desconto|oferta/.test(c) ? numero(39.99) : /valor|preco|precio|price/.test(c) ? numero(59.99) : numero(2);
   else if (/cpf/.test(c)) v = "123.456.789-09";
   else if (/\banio|\bano\b|year|_ano\b|ano_/.test(c)) v = numero(2023);
   else if (/desarroll|desenvolv|developer|distribu|editora|publisher|fabricante|marca|estudio/.test(c)) v = "Estúdio Exemplo";
   else if (/cep|zip|postal/.test(c)) v = "01310-100";
+  else if (/genero|genre|categoria|category/.test(c)) v = "Aventura";
+  else if (/plataforma|platform|consola|console/.test(c)) v = "PC";
+  else if (/\bpais\b|country|nacionalidad/.test(c)) v = "Brasil";
+  else if (/idioma|lengua|language|lingua/.test(c)) v = "Português";
+  else if (/pregunta|pergunta|consulta|question|prompt/.test(c)) v = "Mostre todos os registros";
   else if (/usuario|username|\buser\b|login/.test(c)) v = "ana.souza";
   else if (/sobrenome|apellido|last/.test(c)) v = "Souza";
   else if (/nome|nombre|name/.test(c)) v = "Ana Souza";
@@ -902,7 +945,7 @@ function datoEjemplo(el, etiqueta) {
   else if (/assunto|asunto|subject/.test(c)) v = "Dúvida sobre o projeto";
   else if (/tarefa|tarea|task/.test(c)) v = "Estudar para a prova";
   else if (/titulo|title|item|produto|producto/.test(c)) v = "Exemplo de título";
-  else if (tipo === "search" || /busca|buscar|search|pesquis|filtr/.test(c)) v = "exemplo";
+  else if (tipo === "search" || /busca|busq|search|pesquis|filtr/.test(c)) v = "exemplo";
   else if (tipo === "textarea" || /mensag|mensaje|message|coment|descri|obs|texto/.test(c)) v = "Olá! Gostaria de saber mais sobre este projeto.";
   else v = "Exemplo";
   const max = Number(el.at.maxlength);
@@ -916,10 +959,36 @@ const destinosRolar = pagina => pagina.els.filter(e => !oculto(e) && (["footer",
 // el final de la página: el footer o el último elemento con selector estable (null: rolar sin selector)
 function destinoFinal(pagina) { const d = destinosRolar(pagina); return (d.find(x => x.e.tag === "footer") || d.at(-1))?.s ?? null; }
 // el ejemplo que trae el placeholder («Ej: Zelda», «Ex.: Maria», «p. ex. 42», «e.g. Mario») es el mejor dato
-const ejemploDelPlaceholder = ph => String(ph || "").match(/(?:^|\s|\()(?:ej|ex|p\.\s?ex|e\.g)\.?\s*:?\s*([^,;()…]{2,80})/i)?.[1]?.replace(/[.\s]+$/, "").trim() || null;
+// salvo los que empiezan por «Ej.:»/«Ex.:»: suelen venir de una plantilla de otro tema («Ej.: Dame las películas de Nolan»)
+const placeholderGenerico = ph => /^\s*(ej|ex)\b\.?\s*:?/i.test(String(ph || ""));
+const ejemploDelPlaceholder = ph => placeholderGenerico(ph) ? null : String(ph || "").match(/(?:^|\s|\()(?:ej|ex|p\.\s?ex|e\.g)\.?\s*:?\s*([^,;()…]{2,80})/i)?.[1]?.replace(/[.\s]+$/, "").trim() || null;
 const CAMPO_NO = /^(hidden|password|file|checkbox|radio|submit|button|image|reset|range|color|week)$/;
 const campoEscribible = e => ["input", "textarea"].includes(e.tag) && !oculto(e) && !CAMPO_NO.test((e.at.type || "text").toLowerCase())
   && !/password|^cc-/.test(e.at.autocomplete || "");
+// en formularios también select, checkbox y radio
+const tipoDe = e => (e.at.type || "text").toLowerCase();
+const campoRellenable = e => campoEscribible(e) || (!oculto(e) && !/password|^cc-/.test(e.at.autocomplete || "")
+  && (e.tag === "select" || (e.tag === "input" && /^(checkbox|radio)$/.test(tipoDe(e)))));
+// texto libre (donde va una pregunta o una búsqueda escrita)
+const campoLibre = e => e.tag === "textarea" || (e.tag === "input" && /^(text|search)$/.test(tipoDe(e)));
+// 1.ª opción válida de un select: con valor, no deshabilitada ni oculta, y que no sea «Selecciona…»/«--»
+const PRIMERA_NO = /^\s*(-{2,}|selecc|selec|seleciona|elig|escoj|escolh|choose|select|pick|ninguno|nenhum|none)/i;
+function opcionValida(sel) {
+  for (const o of sel.opciones || []) {
+    if ("disabled" in o.at || "hidden" in o.at) continue;
+    const valor = o.at.value ?? o.texto ?? "";
+    if (!String(valor).trim() || (o.at.value == null && PRIMERA_NO.test(o.texto || ""))) continue;
+    if (o.at.value != null && PRIMERA_NO.test(o.texto || "") && /^(0|-1|none|null)$/i.test(o.at.value)) continue;
+    return { valor: String(valor), texto: o.texto || String(valor) };
+  }
+  return null;
+}
+// botones de ejemplo que rellenan la pregunta («Muéstrame todos los videojuegos»)
+const CLASE_EJEMPLO = /(^|[\s_-])(chips?|ejemplos?|exemplos?|examples?|sugerencias?|sugestao|sugestoes|sugest(ão|ões)|suggestions?|presets?|preguntas?-?rapidas?)([\s_-]|$)/i;
+const DATA_EJEMPLO = /^data-(q|pregunta|pergunta|consulta|ejemplo|exemplo|example|prompt|texto|text|query|sugerencia)$/;
+const esBotonEjemplo = e => e.tag === "button" && e.form < 0 && !oculto(e) && !/^(submit|reset)$/i.test(e.at.type || "")
+  && (CLASE_EJEMPLO.test(e.at.class || "") || Object.keys(e.at).some(k => DATA_EJEMPLO.test(k))
+    || (String(e.texto || "").length >= 8 && /^¿|\?$/.test(String(e.texto || "").trim())));
 
 // pasos de una página ya analizada: { esencial:[abrir, esperar, rolar], extra:[{prioridad, pasos, navega?}] }
 // pagina.despuesDeEnviar(form) (Flask): pasos en la página que sale al enviar ese formulario
@@ -933,11 +1002,18 @@ function bloquePagina(pagina, ruta, titulo, esPrimera) {
     extra.push({ prioridad: 3, pasos: [{ tipo: "rolar", selector: medio.s, leyenda: "Mostra o conteúdo da página" }] });
   esencial.push(final ? { tipo: "rolar", selector: final, leyenda: "Percorre a página até o fim" } : { tipo: "rolar", leyenda: "Percorre a página" });
 
-  const etiquetaDe = e => els.find(l => l.tag === "label" && e.at.id && l.at.for === e.at.id)?.texto || e.at.placeholder || e.at["aria-label"]
-    || (e.at.name ? `o campo ${e.at.name}` : "");
+  const etiquetaDe = e => els.find(l => l.tag === "label" && e.at.id && l.at.for === e.at.id)?.texto
+    || (placeholderGenerico(e.at.placeholder) ? "" : e.at.placeholder) || e.at["aria-label"]
+    || (e.at.name || e.at.id ? `o campo ${e.at.name || e.at.id}` : "");
   const escribirEn = e => {
     const s = selectorDe(e, pagina); if (!s) return null;
     const etiqueta = etiquetaDe(e), max = Number(e.at.maxlength);
+    if (e.tag === "select") {
+      const op = opcionValida(e); if (!op) return null;
+      return { tipo: "escribir", selector: s, texto: op.valor, leyenda: `Escolhe ${corto(op.texto, 30)}${etiqueta ? ` em ${corto(etiqueta, 30)}` : ""}` };
+    }
+    if (e.tag === "input" && /^(checkbox|radio)$/.test(tipoDe(e)))
+      return { tipo: "escribir", selector: s, texto: "marcar", leyenda: `Marca ${corto(etiqueta || "a opção", 40)}` };
     const ejemplo = ejemploDelPlaceholder(e.at.placeholder);
     let texto = ejemplo ?? datoEjemplo(e, etiqueta);
     if (Number.isInteger(max) && max > 0) texto = texto.slice(0, max);
@@ -949,8 +1025,14 @@ function bloquePagina(pagina, ruta, titulo, esPrimera) {
   formularios.forEach((f, i) => {
     const campos = els.filter(e => e.form === i);
     if (campos.some(e => e.tag === "input" && (e.at.type || "").toLowerCase() === "password")) return;
-    // los obligatorios (required) siempre; los demás hasta MAX_CAMPOS_FORM, en el orden del formulario (los vacíos se envían igual)
-    const escribibles = campos.filter(campoEscribible), obligatorios = escribibles.filter(e => "required" in e.at);
+    // todos los campos visibles (texto, número, fecha, url, select, checkbox, el 1.º radio de cada grupo), en el orden del
+    // formulario; los obligatorios (required) siempre y los demás hasta MAX_CAMPOS_FORM
+    const gruposRadio = new Set();
+    const escribibles = campos.filter(e => campoRellenable(e) && (e.tag !== "select" || opcionValida(e))).filter(e => {
+      if (!(e.tag === "input" && tipoDe(e) === "radio")) return true;
+      const g = e.at.name || e.at.id; if (!g || gruposRadio.has(g)) return false; gruposRadio.add(g); return true;
+    });
+    const obligatorios = escribibles.filter(e => "required" in e.at);
     let opcionales = Math.max(0, MAX_CAMPOS_FORM - obligatorios.length);
     const elegidos = escribibles.filter(e => "required" in e.at || opcionales-- > 0);
     const pasos = elegidos.map(escribirEn).filter(Boolean);
@@ -968,10 +1050,28 @@ function bloquePagina(pagina, ruta, titulo, esPrimera) {
   });
 
   // campos sueltos (búsquedas con JavaScript, p. ej. un fetch a /consultar): se escriben antes de los botones
-  const sueltos = els.filter(e => e.form < 0 && campoEscribible(e)).map(escribirEn).filter(Boolean).slice(0, 3);
+  // con botones de ejemplo, el campo libre (la pregunta) lo rellena el ejemplo: no se escribe nada propio en él
+  const ejemplos = els.filter(esBotonEjemplo).map(e => ({ e, s: selectorDe(e, pagina), texto: e.texto || e.at["aria-label"] || e.at.title || "" }))
+    .filter(x => x.s && !PELIGROSO_GUION.test([x.texto, x.e.at.id, x.e.at.name].join(" ")));
+  const sueltos = els.filter(e => e.form < 0 && campoEscribible(e) && !(ejemplos.length && campoLibre(e))).map(escribirEn).filter(Boolean).slice(0, 3);
   if (sueltos.length) extra.push({ prioridad: 2, pasos: sueltos });
   // botones, pestañas y menús que cambian el contenido (fuera de formularios)
   const vistos = new Set(), clases = new Set();
+  const ACCION = /enviar|buscar|consult|generar|ejecutar|calcular|procesar|preguntar|send|search|submit|run|go\b|ask|pesquis|gerar|executar|perguntar/i;
+  if (ejemplos.length) {   // clic en un ejemplo y después en enviar (si hay botón de enviar fuera de formularios)
+    const ej = ejemplos[0];
+    const enviar = els.find(e => e.tag === "button" && e.form < 0 && !oculto(e) && !esBotonEjemplo(e) && !/^reset$/i.test(e.at.type || "")
+      && ACCION.test([e.texto, e.at.id, e.at["aria-label"]].join(" ")) && !PELIGROSO_GUION.test([e.texto, e.at.id, e.at.name].join(" ")));
+    const sEnviar = enviar ? selectorDe(enviar, pagina) : null;
+    const pasos = [{ tipo: "clic", selector: ej.s, leyenda: ej.texto ? `Escolhe o exemplo «${corto(ej.texto, 40)}»` : "Escolhe um exemplo" }];
+    vistos.add(ej.s); for (const x of ejemplos) { vistos.add(x.s); if ((x.e.at.class || "").trim()) clases.add(x.e.at.class.trim()); }
+    if (sEnviar) {
+      vistos.add(sEnviar);
+      pasos.push({ tipo: "esperar", ms: ESPERA_CLIC },
+        { tipo: "clic", selector: sEnviar, leyenda: `Clica em ${corto(enviar.texto || enviar.at["aria-label"] || "enviar", 40)}` }, { tipo: "esperar", ms: ESPERA_ACCION });
+    } else pasos.push({ tipo: "esperar", ms: ESPERA_ACCION });
+    extra.push({ prioridad: 2, pasos });
+  }
   for (const e of els) {
     if (e.form >= 0 || oculto(e)) continue;
     const clase = ` ${e.at.class || ""} `;
@@ -986,7 +1086,7 @@ function bloquePagina(pagina, ruta, titulo, esPrimera) {
     if (claseBoton && !e.at.id && clases.has(claseBoton)) continue;
     vistos.add(s); if (claseBoton) clases.add(claseBoton);
     // botones que piden algo al servidor o a una IA (generar, enviar, buscar…): más tiempo para ver la respuesta
-    const accion = /enviar|buscar|consult|generar|ejecutar|calcular|procesar|send|search|submit|run|go\b|pesquis|gerar|executar/i.test([texto, e.at.id].join(" "));
+    const accion = ACCION.test([texto, e.at.id].join(" "));
     extra.push({ prioridad: 2, pasos: [{ tipo: "clic", selector: s, leyenda: texto ? `Clica em ${corto(texto, 40)}` : "Clica no botão" }, { tipo: "esperar", ms: accion ? ESPERA_ACCION : ESPERA_CLIC }] });
     if (vistos.size >= 4) break;
   }

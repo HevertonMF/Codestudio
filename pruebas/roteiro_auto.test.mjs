@@ -1,6 +1,6 @@
 // Pruebas del roteiro automático (GET /pc/proyecto/roteiro-auto, scripts/demo_local.mjs):
 // sitio con 3 páginas y un formulario, Flask con 2 rutas y un formulario, Python con 2 input(),
-// Java con Scanner y menú, límites (30 pasos, 8 páginas), archivos sensibles y la IA (falsa).
+// Java con Scanner y menú, límites (60 pasos, 8 páginas), archivos sensibles y la IA (falsa).
 // Nunca se ejecuta código del proyecto: los proyectos de ejemplo dejan una marca si alguien los corre.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ function pedir(raiz, consulta = "ia=0") {
 }
 const TIPOS = new Set(["abrir", "clic", "escribir", "esperar", "rolar"]);
 function guionValido(g) {
-  assert.ok(Array.isArray(g.pasos) && g.pasos.length <= 30);
+  assert.ok(Array.isArray(g.pasos) && g.pasos.length <= 60);
   for (const p of g.pasos) {
     assert.ok(TIPOS.has(p.tipo), p.tipo);
     if (p.tipo === "clic" || p.tipo === "escribir") assert.ok(p.selector);
@@ -97,7 +97,7 @@ test("web: 3 páginas, index primeiro, formulário preenchido e enviado, sem pá
   assert.ok(!JSON.stringify(r).includes("segredo"));
 });
 
-test("web: no máximo 8 páginas e 30 passos, com prioridade para o essencial de cada página", async t => {
+test("web: no máximo 8 páginas e 60 passos, com prioridade para o essencial de cada página", async t => {
   const arquivos = {};
   for (let i = 0; i < 12; i++) arquivos[i ? `p${i}.html` : "index.html"] = `<html><head><title>P${i}</title></head><body>
 <a href="p${i + 1}.html">próxima</a><form><input name="a${i}"><input name="b${i}"><textarea name="c${i}"></textarea><button>Salvar</button></form>
@@ -105,7 +105,7 @@ test("web: no máximo 8 páginas e 30 passos, com prioridade para o essencial de
   const r = await roteiroAuto(proyecto(t, arquivos), { ia: false });
   assert.equal(r.paginas.length, 8);
   guionValido(r.guion);
-  assert.equal(r.guion.pasos.length, 30);
+  assert.equal(r.guion.pasos.length, 60);
   assert.equal(r.guion.pasos.filter(p => p.tipo === "abrir").length, 8);
   assert.equal(r.guion.pasos.filter(p => p.tipo === "rolar").length, 8);
 });
@@ -370,8 +370,9 @@ test("numerados: resumen e roteiro usam o arquivo de maior número (011) e passa
   assert.deepEqual(r.paginas, [{ ruta: "/", titulo: "Buscador" }, { ruta: "/formulario", titulo: "Nuevo juego" }]);   // sem /antiga do 010
   guionValido(r.guion);
   const { pasos } = r.guion;
-  // busca por JavaScript: campo solto preenchido com o exemplo do placeholder e botão clicado
-  assert.ok(pasos.some(p => p.tipo === "escribir" && p.selector === "#busqueda" && p.texto === "Zelda"));
+  // busca por JavaScript: campo solto preenchido e botão clicado; o placeholder «Ej: Zelda» não é copiado
+  assert.ok(pasos.some(p => p.tipo === "escribir" && p.selector === "#busqueda" && p.texto === "exemplo"));
+  assert.ok(!JSON.stringify(pasos).includes("Zelda"));
   assert.ok(pasos.some(p => p.tipo === "clic" && p.selector === "#buscar"));
   // formulário: preenche, envia e mostra a confirmação; o rolar da própria página vem antes do envio
   const envio = pasos.findIndex(p => p.tipo === "clic" && p.selector === 'button >> texto="Guardar"');
@@ -463,7 +464,7 @@ test("demo flask: roda sobre cópia temporária; enviar o formulário não alter
   assert.ok(!fs.existsSync(copia), "a cópia é apagada ao parar");
 });
 
-test("formulário grande: até 6 campos (mais os required), envio garantido; nada oculto recebe clique", async t => {
+test("formulário grande: todos os campos (até 25), envio garantido; chip em vez do placeholder; nada oculto recebe clique", async t => {
   const campos = Array.from({ length: 25 }, (_, i) => `<input id="c${i}" name="c${i}"${i === 20 ? " required" : ""}>`).join("");
   const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>T</title></head><body>
 <textarea id="pregunta" placeholder="Ej.: Los 5 juegos más caros"></textarea>
@@ -472,9 +473,93 @@ test("formulário grande: até 6 campos (mais os required), envio garantido; nad
 <form>${campos}<button>Guardar</button></form><footer>f</footer></body></html>` }), { ia: false });
   const { pasos } = r.guion;
   const escritos = pasos.filter(p => p.tipo === "escribir").map(p => p.selector);
-  assert.deepEqual(escritos, ["#pregunta", "#c0", "#c1", "#c2", "#c3", "#c4", "#c20"]);
-  assert.deepEqual(pasos.find(p => p.selector === "#pregunta"), { tipo: "escribir", selector: "#pregunta", texto: "Los 5 juegos más caros", leyenda: "Escreve «Los 5 juegos más caros»" });
+  assert.deepEqual(escritos, Array.from({ length: 25 }, (_, i) => `#c${i}`));   // a pergunta não: quem a preenche é o chip
+  assert.ok(!JSON.stringify(pasos).includes("Los 5 juegos"), "o placeholder «Ej.:» nunca é copiado");
   const cliques = pasos.filter(p => p.tipo === "clic").map(p => p.selector);
   assert.deepEqual(cliques, ['button >> texto="Uno"', "#enviar", 'button >> texto="Guardar"']);   // um chip só; nada oculto
   assert.equal(pasos[pasos.findIndex(p => p.selector === "#enviar") + 1].ms, 4000);
+});
+
+// ---- prueba real del vídeo automático (011-Buscador de videojuegos): formulario de ~24 campos y chips de ejemplo ----
+const CAMPOS_JUEGO = ["titulo", "desarrollador", "distribuidor", "genero", "descripcion", ["anio_lanzamiento", "number"], "fecha_lanzamiento",
+  "plataforma", "pais", "idioma", "clasificacion_edades", "presupuesto", "ingresos", "valoracion_media", ["numero_valoraciones", "number"],
+  ["unidades_vendidas", "number"], "disponible", "multijugador", "favorito", "imagen_portada", "url_trailer", ["precio_original", "number"],
+  ["precio_rebajado", "number"], ["espacio_requerido", "number"], "compras_integradas"];
+
+test("videojuegos: o formulário de 25 campos é preenchido inteiro, cada um com dado do seu tipo, e enviado", async t => {
+  const form = CAMPOS_JUEGO.map(c => Array.isArray(c) ? c : [c, null]).map(([n, tipo]) =>
+    `<label for="${n}">${n.replace(/_/g, " ")}</label><input id="${n}" name="${n}"${tipo ? ` type="${tipo}" step="any"` : ""}>`).join("\n");
+  const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>videojuegos</title></head><body>
+<form method="post" action="/recibedatos" class="formulario">${form}<button type="submit">Guardar</button></form><footer>f</footer></body></html>` }), { ia: false });
+  guionValido(r.guion);
+  const escritos = Object.fromEntries(r.guion.pasos.filter(p => p.tipo === "escribir").map(p => [p.selector.slice(1), p.texto]));
+  assert.deepEqual(Object.keys(escritos), CAMPOS_JUEGO.map(c => Array.isArray(c) ? c[0] : c));
+  for (const n of ["anio_lanzamiento", "numero_valoraciones", "unidades_vendidas", "precio_original", "precio_rebajado", "espacio_requerido",
+    "presupuesto", "ingresos", "valoracion_media", "clasificacion_edades"]) assert.ok(Number.isFinite(Number(escritos[n])), `${n}: ${escritos[n]}`);
+  assert.equal(escritos.anio_lanzamiento, "2023");
+  assert.match(escritos.url_trailer, /^https:\/\//);
+  assert.match(escritos.imagen_portada, /^https:\/\/.+\.png$/);
+  for (const n of ["disponible", "multijugador", "favorito", "compras_integradas"]) assert.equal(escritos[n], "1", n);
+  assert.ok(Number(escritos.precio_rebajado) < Number(escritos.precio_original));
+  assert.ok(r.guion.pasos.some(p => p.tipo === "clic" && p.selector === 'button >> texto="Guardar"'));
+});
+
+test("formulário: select escolhe a 1ª opção válida, checkbox marca, radio só o 1º do grupo, required além dos 25 entra", async t => {
+  const extra = Array.from({ length: 26 }, (_, i) => `<input name="e${i}"${i === 25 ? " required" : ""}>`).join("");
+  const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>T</title></head><body><form>
+<select name="genero"><option value="">Selecciona…</option><option value="x" disabled>X</option><option value="rpg">RPG</option><option value="acc">Acción</option></select>
+<select name="vazio"><option value="">--</option></select>
+<select name="pais"><option>Elige un país</option><option>España</option></select>
+<input type="checkbox" name="disponible" id="disponible"><label for="disponible">Disponible</label>
+<input type="radio" name="tipo" value="a"><input type="radio" name="tipo" value="b">
+<input type="url" name="web"><input type="email" name="correo"><input type="date" name="cuando"><input type="number" name="cantidad" min="5" required>
+${extra}<button>Guardar</button></form></body></html>` }), { ia: false });
+  guionValido(r.guion);
+  const escritos = r.guion.pasos.filter(p => p.tipo === "escribir");
+  const de = s => escritos.find(p => p.selector === s);
+  assert.equal(de('select[name="genero"]').texto, "rpg");
+  assert.match(de('select[name="genero"]').leyenda, /RPG/);
+  assert.equal(de('select[name="vazio"]'), undefined, "sem opção válida não há passo");
+  assert.equal(de('select[name="pais"]').texto, "España");
+  assert.deepEqual(de("#disponible"), { tipo: "escribir", selector: "#disponible", texto: "marcar", leyenda: "Marca Disponible" });
+  assert.equal(escritos.filter(p => p.selector.includes('name="tipo"')).length, 1);
+  assert.equal(de('input[name="web"]').texto, "https://exemplo.com");
+  assert.equal(de('input[name="correo"]').texto, "ana.souza@exemplo.com");
+  assert.equal(de('input[name="cuando"]').texto, "2026-12-15");
+  assert.equal(de('input[name="cantidad"]').texto, "5");
+  // 25 no total: os 2 required (cantidad, e25) + os 23 primeiros opcionais (até e15); o select sem opção não ocupa vaga
+  assert.equal(escritos.length, 25);
+  assert.ok(de('input[name="e25"]') && de('input[name="e15"]'));
+  assert.equal(de('input[name="e16"]'), undefined);
+});
+
+test("chips de exemplo: clica um exemplo e depois enviar, sem escrever o placeholder «Ej.:» de outro assunto", async t => {
+  const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>Consultor SQL</title></head><body>
+<h2>Tu pregunta</h2><textarea id="pregunta" placeholder="Ej.: Dame todos las peliculas de Christopher Nolan"></textarea>
+<div class="chips"><button class="chip">Muéstrame todos las videojuegos</button><button class="chip">¿Cuántos videojuegos hay por desarrollador?</button></div>
+<button class="btn" id="enviar"><span id="btn-text">Generar y ejecutar</span></button>
+<label class="toggle"><input type="checkbox" id="permitir"> Permitir modificar datos</label>
+<div class="card hidden" id="card-sql"><button class="copy" id="copiar">Copiar</button></div><footer>(C) 2026</footer></body></html>` }), { ia: false });
+  guionValido(r.guion);
+  const { pasos } = r.guion;
+  assert.ok(!JSON.stringify(pasos).includes("Nolan"));
+  assert.ok(!pasos.some(p => p.tipo === "escribir" && p.selector === "#pregunta"));
+  const cliques = pasos.filter(p => p.tipo === "clic").map(p => p.selector);
+  assert.deepEqual(cliques, ['button >> texto="Muéstrame todos las videojuegos"', "#enviar"]);
+  const chip = pasos.findIndex(p => p.tipo === "clic");
+  assert.equal(pasos[chip].leyenda, "Escolhe o exemplo «Muéstrame todos las videojuegos»");
+  assert.equal(pasos[pasos.findIndex(p => p.selector === "#enviar") + 1].ms, 4000);
+});
+
+test("sem exemplos: escreve um texto próprio, nunca o placeholder que começa com «Ej.:»/«Ex.:»", async t => {
+  const r = await roteiroAuto(proyecto(t, { "index.html": `<html><head><title>Consultor</title></head><body>
+<textarea id="pregunta" placeholder="Ej.: Dame todos las peliculas de Christopher Nolan"></textarea>
+<input id="filtro" placeholder="Ex.: Maria"><input id="cidade" placeholder="p. ex. Recife">
+<button id="enviar">Generar y ejecutar</button><footer>f</footer></body></html>` }), { ia: false });
+  const escritos = Object.fromEntries(r.guion.pasos.filter(p => p.tipo === "escribir").map(p => [p.selector, p]));
+  assert.equal(escritos["#pregunta"].texto, "Mostre todos os registros");
+  assert.equal(escritos["#pregunta"].leyenda, "Preenche o campo pregunta");
+  assert.equal(escritos["#filtro"].texto, "exemplo");
+  assert.equal(escritos["#cidade"].texto, "Recife", "«p. ex.» continua valendo");
+  assert.ok(!/Nolan|Maria/.test(JSON.stringify(r.guion.pasos)));
 });

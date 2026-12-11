@@ -118,7 +118,7 @@ test("publicacion: guion inválido dá 400 (tipo, selector, ms, ruta, muitos pas
     { pasos: [{ tipo: "clic" }] },
     { pasos: [{ tipo: "escribir" }] },
     { pasos: [{ tipo: "esperar", ms: 61000 }] },
-    { pasos: Array.from({ length: 31 }, () => ({ tipo: "esperar", ms: 1 })) },
+    { pasos: Array.from({ length: 61 }, () => ({ tipo: "esperar", ms: 1 })) },
     { pasos: [], ruta: "//evil.com" },
     { pasos: [], ruta: "https://evil.com" },
     { pasos: "nao-e-lista" },

@@ -15,6 +15,7 @@ import { atenderPuente, tokenValido } from "./puente_pc.mjs";   // terminal, Git
 import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
 import { fileURLToPath } from "node:url";
 import { hayAgentesTrabajando } from "./puente_claude.mjs";
+import { asegurarDuracion } from "./arreglar_video.mjs";   // los .webm de MediaRecorder no traen duración y OpenScreen no los abre
 
 // Se actualiza solo: como servicio (node, no dentro del programa), cuando cambia algún archivo de scripts/
 // sale con un código de error y systemd lo vuelve a arrancar con el código nuevo (Restart=on-failure)
@@ -176,8 +177,16 @@ async function ponerVoz(video, wav) {
   fs.renameSync(tmp, video);
 }
 
-async function pulir(rutaCrudo, datos) {
-  const base = rutaCrudo.replace(/-crudo\.\w+$/, "");
+async function pulir(rutaOriginal, datos) {
+  const base = rutaOriginal.replace(/-crudo\.\w+$/, "");
+  // OpenScreen (createProject) falla con «Could not read the duration» si el cabecero no trae la duración:
+  // se rehace el contenedor (o se convierte a mp4) y se usa esa copia; el crudo original queda igual
+  const { ruta: rutaCrudo, temporal } = await asegurarDuracion(rutaOriginal);
+  try { return await pulirArchivo(rutaCrudo, datos, base); }
+  finally { if (temporal) fs.rmSync(rutaCrudo, { force: true }); }
+}
+
+async function pulirArchivo(rutaCrudo, datos, base) {
   // la narración se hace a la vez que los vídeos: cada leyenda de la grabación se dice en su segundo
   const voz = datos.narrar ? narrarEscenas((datos.focos?.leyendas || []).map(l => ({ t: Number(l.t) / 1000 + 0.3, texto: l.texto })), datos.idioma, base + "-narracion.wav")
     .catch(e => { console.error("voz:", e.message); return null; }) : null;
