@@ -46,7 +46,7 @@ test("El panel muestra las tareas, la órbita, los contadores y la actividad de 
 test("El selector parte del estado real y el cambio manual solo ajusta la animación", () => {
   assert.match(panel, /conocidos\.some\(id => porAgente\(id\)\.estado === "trabajando"\)/);
   assert.match(panel, /if \(real !== estadoReal\) \{\s+estadoReal = animacion = real;\s+selectorEstado\.value = real;/);
-  assert.match(panel, /selectorEstado\.onchange = \(\) => \{\s+animacion = selectorEstado\.value;\s+solicitarDibujoOrbita\(\);\s+\};/);
+  assert.match(panel, /selectorEstado\.onchange = \(\) => \{\s+animacion = selectorEstado\.value;\s+animacionManual = true;\s+actualizarAnimacionOrbita\(\);\s+\};/);
   assert.match(panel, /boton\.onpointerup[\s\S]*?boton\.onkeydown[\s\S]*?accion: "posiciones"/);
   assert.match(panel, /accion: "reponer"/);
 });
@@ -64,9 +64,9 @@ test("El canvas JARVIS sigue los nodos HTML y respeta el movimiento reducido", (
   assert.match(panel, /fondo\.addColorStop\(0, "#22243b"\);\s+fondo\.addColorStop\(1, "#101520"\)/);
   assert.match(panel, /i < 145; i\+\+/);
   assert.match(panel, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
-  assert.match(panel, /const moverParticulas = trabajando && !movimientoReducido\.matches;/);
-  assert.match(panel, /if \(moverParticulas\) \{[\s\S]*?j < 3; j\+\+/);
-  assert.match(panel, /halo\.addColorStop\(0, color \+ "25"\)/);
+  assert.match(panel, /const animarLinea = boton\.hasAttribute\("data-en-accion"\) && !movimientoReducido\.matches;/);
+  assert.match(panel, /if \(animarLinea\) \{[\s\S]*?j < 3; j\+\+/);
+  assert.match(panel, /const enlace = contexto\.createLinearGradient\(cx, cy, x, y\)/);
   assert.match(panel, /if \(moverParticulas\) solicitarDibujoOrbita\(\)/);
   assert.doesNotMatch(panel, /animateMotion|orq-trayectorias/);
 });
@@ -74,9 +74,17 @@ test("El canvas JARVIS sigue los nodos HTML y respeta el movimiento reducido", (
 test("La órbita reproduce la captura y muestra los totales reales por agente", () => {
   assert.match(panel, /Orquestrador orbital[\s\S]*?data-orq-reponer[\s\S]*?data-orq-estado[\s\S]*?Arrasta as bolas/);
   assert.match(panel, /contexto\.setLineDash\(\[9, 16\]\);\s+contexto\.strokeRect/);
-  assert.match(panel, /for \(const fase of \[2\.87, 4\.1\]\)/);
+  assert.match(panel, /boton\.append\(satelites\)/);
   assert.match(html, /width:clamp\(54px,15\.25cqi,180px\)/);
   assert.match(panel, /contarTareas\(datos\.tareas\.filter\(tarea => tarea\.agente === id\)\)/);
   assert.match(panel, /\{total\} tarefas minhas · \{activas\} em ação/);
   assert.match(panel, /Todas as tarefas[\s\S]*?data-orq-progreso-total[\s\S]*?data-orq-tareas/);
+});
+
+test("El acabado anima los agentes activos y desactiva el movimiento según la preferencia del usuario", () => {
+  assert.match(panel, /boton\.toggleAttribute\("data-en-accion", !boton\.hidden && animacion === "trabajando"\s+&& \(estado === "trabajando" \|\| \(animacionManual && estado === "espera"\)\)/);
+  assert.match(html, /#orquestacion \.orq-esfera \{[\s\S]*?conic-gradient/);
+  assert.match(html, /#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites \{[^}]*animation:orquestacion-giro/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-esfera::after,\s+#orquestacion \.orq-nodo\[data-en-accion\] \.orq-satelites \{ animation:none;/);
+  assert.match(html, /#orquestacion \.orq-etiqueta \{[^}]*backdrop-filter:blur\(12px\)/);
 });
