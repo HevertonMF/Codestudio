@@ -2266,10 +2266,12 @@
     .demo-leyenda { position: fixed; left: 50%; bottom: 40px; transform: translate(-50%, 12px); opacity: 0; max-width: 80vw; padding: 14px 26px; border-radius: 12px;
       background: rgba(12,12,18,.92); color: var(--gris-96-2); border: 1px solid rgba(255,255,255,.14); font: 500 clamp(18px, 1.8vw, 28px)/1.25 var(--fuente);
       box-shadow: 0 8px 30px rgba(0,0,0,.45); transition: opacity .35s, transform .35s; text-align: center; }
+    .demo-leyenda:empty { visibility: hidden; }
     .demo-leyenda.ver { opacity: 1; transform: translate(-50%, 0); }
     .demo-leyenda.arriba { bottom: auto; top: 84px; }
     .demo-tarjeta { position: fixed; inset: 0; background: var(--azul-07-2); color: var(--gris-96-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
       opacity: 0; transition: opacity .5s; padding: 24px; text-align: center; font-family: var(--fuente); }
+    .demo-corte-directo .demo-tarjeta { transition: none; }
     .demo-tarjeta.ver { opacity: 1; }
     .demo-marca { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; color: var(--azul-81); }
     .demo-marca .brand-mark { width: 40px; height: 40px; }
@@ -26293,7 +26295,7 @@ self.addEventListener("fetch", evento => {
         return destino.href;
       }
 
-      function zonaDemoPcAdmin(url) {
+      function zonaDemoPcAdmin(url, alCargar) {
         const zona = document.createElement("div"), marco = document.createElement("iframe");
         zona.className = "adm-zona-demo";
         marco.title = t("Prévia do projeto");
@@ -26352,9 +26354,11 @@ self.addEventListener("fetch", evento => {
           marco.addEventListener("load", listo, { once: true });
           marco.src = destino;
         });
+        if (alCargar) marco.addEventListener("load", alCargar);
         const carga = navegar(url);
         return { zona, marco, carga, navegar, pedir, cerrar: () => {
           cancelarCarga?.();
+          if (alCargar) marco.removeEventListener("load", alCargar);
           window.removeEventListener("message", recibir);
           for (const terminar of pendientes.values()) terminar({ error: "paso_demo" });
           zona.remove();
@@ -26677,8 +26681,9 @@ self.addEventListener("fetch", evento => {
           leyendaDemo(paso.leyenda || "");
           try {
             if (paso.tipo === "abrir") {
+              vista.encuadrar?.();
               await vista.navegar(paso.texto ? urlDemoPcAdmin(base, paso.texto) : inicial);
-              await esperar(1000);
+              await esperar(1500);
             } else if (paso.tipo === "esperar") await esperar(paso.ms ?? 1000);
             else if (paso.tipo === "rolar") {
               const marco = vista.marco.getBoundingClientRect();
@@ -26751,7 +26756,7 @@ self.addEventListener("fetch", evento => {
       }
 
       async function grabarResultadoPcAdmin(x, demo, guion, consola) {
-        let flujo, vista, rec, indicador, editor, restaurarEditor, cortado = false, pasosOmitidos = 0;
+        let flujo, vista, rec, indicador, editor, restaurarEditor, duracion = 0, cortado = false, pasosOmitidos = 0;
         const partes = [], tipo = tipoVideoDemo();
         const titulo = tituloVideoAdmin(x);
         const tarjetaInicial = [["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]];
@@ -26803,7 +26808,9 @@ self.addEventListener("fetch", evento => {
             zona = { width: innerWidth, height: innerHeight };
           } else {
             if (!pista.cropTo) throw new Error("captura_region");
-            vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta));
+            const encuadrar = () => encuadrarDemoPcAdmin(vista?.marco.getBoundingClientRect());
+            vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta), encuadrar);
+            vista.encuadrar = encuadrar;
             vista.zona.append(capaDemo());
             await vista.carga.catch(() => { throw new Error("demo_sin_respuesta"); });
             await comprobarPaginaDemoAdmin(vista);
@@ -26813,13 +26820,16 @@ self.addEventListener("fetch", evento => {
             vista.marco.style.pointerEvents = "none";
             vista.marco.tabIndex = -1;
           }
+          capaDemo().classList.add("demo-corte-directo");
           tarjetaDemo(tarjetaInicial);
           indicador = textoFaseIde("p", "", "adm-guion-progreso");
           indicador.setAttribute("role", "status");
           indicador.hidden = true;
           (vista?.zona || document.body).append(indicador);
           const progreso = texto => { indicador.hidden = !texto; indicador.textContent = texto; };
-          DEMO.activo = true; DEMO.focos = [{ t: 0, x: zona.width / 2, y: zona.height / 2, todo: true }]; DEMO.leyendas = [];
+          DEMO.activo = true; DEMO.cuadroEnteroHasta = 0;
+          const cuadro = { x: zona.width / 2, y: zona.height / 2, todo: true };
+          DEMO.focos = [{ t: 0, ...cuadro }]; DEMO.leyendas = [];
           rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 25_000_000 });
           rec.ondataavailable = ev => { if (ev.data.size) partes.push(ev.data); };
           const fin = new Promise(resolver => rec.addEventListener("stop", resolver, { once: true }));
@@ -26831,11 +26841,16 @@ self.addEventListener("fetch", evento => {
           });
           let cancelarRecorrido;
           const cancelado = new Promise(resolver => { cancelarRecorrido = resolver; });
+          const detenerGrabacion = () => {
+            if (rec.state === "inactive") return;
+            duracion = performance.now() - DEMO.t0;
+            rec.stop();
+          };
           const detener = () => {
             cortado = true;
             cancelarEspera?.();
             cancelarRecorrido();
-            if (rec.state !== "inactive") rec.stop();
+            detenerGrabacion();
           };
           const vivo = () => !cortado && rec.state === "recording";
           const escapar = ev => { if (ev.key === "Escape") detener(); };
@@ -26845,9 +26860,10 @@ self.addEventListener("fetch", evento => {
           try {
             rec.start(1000); DEMO.t0 = performance.now();
             limite = setTimeout(detener, 180000);
-            await esperar(3200);
+            await esperar(2000);
             if (vivo()) {
               tarjetaDemo(null);
+              vista?.encuadrar();
               const recorrido = consola
                 ? grabarConsolaGuionAdmin(editor, consola, vivo, esperar, progreso)
                 : ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar, progreso, () => { pasosOmitidos++; });
@@ -26857,20 +26873,21 @@ self.addEventListener("fetch", evento => {
             if (vivo()) {
               progreso("");
               leyendaDemo(null);
-              await esperar(2000);
+              focoDemo(cuadro.x, cuadro.y, true);
+              await esperar(3000);
             }
           } finally {
             clearTimeout(limite);
             pista.removeEventListener("ended", detener);
             window.removeEventListener("keydown", escapar, true);
-            if (rec.state !== "inactive") rec.stop();
+            detenerGrabacion();
             if (DEMO.t0) await fin;
           }
           const mime = (rec.mimeType || tipo || "video/webm").split(";")[0];
           return partes.length ? { blob: new Blob(partes, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm", cortado, pasosOmitidos,
-            focos: { w: zona.width, h: zona.height, puntos: DEMO.focos, leyendas: DEMO.leyendas } } : null;
+            focos: { w: zona.width, h: zona.height, puntos: cerrarFocosDemoPcAdmin(DEMO.focos, cuadro, duracion), leyendas: DEMO.leyendas } } : null;
         } finally {
-          DEMO.activo = false; DEMO.t0 = 0;
+          DEMO.activo = false; DEMO.t0 = 0; DEMO.cuadroEnteroHasta = 0;
           indicador?.remove();
           $("#demoCapa")?.remove();
           vista?.cerrar();
@@ -27032,12 +27049,31 @@ self.addEventListener("fetch", evento => {
       }
       function leyendaDemo(texto) {
         const l = $("#demoLeyenda"); if (!l) return;
-        l.classList.remove("ver");
-        if (texto) setTimeout(() => { l.textContent = texto; l.classList.add("ver"); }, l.textContent ? 300 : 0);
-        if (DEMO.activo && DEMO.t0) (DEMO.leyendas ||= []).push({ t: Math.round(performance.now() - DEMO.t0), texto: texto || "" });   // el vídeo vertical las escribe abajo, grandes
+        const contenido = String(texto ?? "").trim();
+        if (l.textContent === contenido) return;
+        l.textContent = contenido;
+        l.classList.toggle("ver", !!contenido);
+        if (DEMO.activo && DEMO.t0) (DEMO.leyendas ||= []).push({ t: Math.round(performance.now() - DEMO.t0), texto: contenido });   // el vídeo vertical las escribe abajo, grandes
       }
       // dónde está la acción en cada momento de la grabación: el vídeo vertical acerca la cámara a esos puntos
-      function focoDemo(x, y, todo, clic) { if (DEMO.activo && DEMO.t0) DEMO.focos.push({ t: performance.now() - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo, ...(clic ? { clic: true } : {}) }); }
+      function focoDemo(x, y, todo, clic) {
+        if (!DEMO.activo || !DEMO.t0) return;
+        const ahora = performance.now();
+        if (!todo && ahora < DEMO.cuadroEnteroHasta) return;
+        DEMO.focos.push({ t: ahora - DEMO.t0, x: Math.round(x), y: Math.round(y), todo: !!todo, ...(clic ? { clic: true } : {}) });
+      }
+      function encuadrarDemoPcAdmin(marco) {
+        if (!marco || !DEMO.activo || !DEMO.t0) return;
+        DEMO.cuadroEnteroHasta = performance.now() + 1500;
+        focoDemo(marco.left + marco.width / 2, marco.top + marco.height / 2, true);
+      }
+      function cerrarFocosDemoPcAdmin(puntos, cuadro, duracion) {
+        // Si se interrumpe la grabación, se abre igualmente el cuadro en sus últimos tres segundos.
+        const t = Math.max(0, duracion - 3000);
+        const anteriores = puntos.filter(punto => punto.t < t);
+        if (!anteriores.at(-1)?.todo) anteriores.push({ t, ...cuadro });
+        return anteriores;
+      }
       function tarjetaDemo(lineas) {
         const tj = $("#demoTarjeta"); if (!tj) return;
         if (lineas) focoDemo(innerWidth / 2, innerHeight / 2, true);
