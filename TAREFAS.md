@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Guion completo y grabación de Publicaciones en Linux — GPT — Guion editable, recorrido con progreso y captura de consola con entradas interactivas. Suite aislada superada. Integración en Electron con el puente nuevo y revisión por Claude pendientes.
 - [x] Mejorar el panel de salida nativo — GPT — Entrada en vivo y preparada, altura, maximización y zoom verificados con la suite aislada y Brave con integración nativa simulada. Revisión por Claude pendiente.
 - [x] Publicaciones sin sesión en Linux — GPT — acceso directo, Groq para el dueño y Claude/Ollama por el puente; suite aislada superada.
 - [x] Acabamento do rodapé do Editor — GPT — Rodapé único, Publicar centralizado e retorno ao código verificados no Brave com ponte simulada. Suíte isolada passou. Revisão pelo Claude pendente.

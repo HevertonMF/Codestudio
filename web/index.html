@@ -2235,6 +2235,11 @@
     .adm-guion.ide-fase-dialogo { width: min(860px, calc(100vw - 32px)); max-width: none; }
     .adm-guion .adm-metadatos { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; overflow-wrap: anywhere; }
     .adm-guion .adm-metadatos dd { margin: 0; }
+    .adm-guion .adm-guion-auto { margin-block: 12px; overflow-wrap: anywhere; }
+    .adm-guion .adm-guion-auto ul { padding-inline-start: 22px; }
+    .adm-guion .adm-guion-auto code { font-family: var(--mono); }
+    .adm-guion-progreso { position: fixed; inset: 12px 12px auto auto; z-index: 2147483641; pointer-events: none;
+      margin: 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
     .adm-guion .adm-pasos { padding-left: 26px; }
     .adm-guion .adm-pasos li { border-top: 1px solid var(--line); padding: 8px 0; }
     .adm-guion input, .adm-guion select, .adm-modelos input { min-width: 0; width: 100%; }
@@ -19334,7 +19339,7 @@ self.addEventListener("fetch", evento => {
         ejecutarPuenteIde(comando, true);
       }
 
-      async function ejecutarConSalidaPcIde(est, comando, entrada) {
+      async function ejecutarConSalidaPcIde(est, comando, entrada, { grabacion = false } = {}) {
         if (!window.codestudioNativo || est !== ide || est.ejecutando) return;
         const vinculo = vinculoPuenteIde(est), token = tokenPuenteIde();
         if (!vinculo || !token) { abrirPuenteIde(); return; }
@@ -19349,7 +19354,7 @@ self.addEventListener("fetch", evento => {
         $("#ideEjecutar").disabled = true;
         $("#ideDetener").hidden = false;
         limpiarErroresIde(est);
-        const turno = iniciarEjecucionClaudeIde(est);
+        const turno = grabacion ? null : iniciarEjecucionClaudeIde(est);
         let codigo = -1;
         try {
           const { id } = await solicitarPuenteIde("/ejecutar", {
@@ -19364,13 +19369,16 @@ self.addEventListener("fetch", evento => {
               if (evento.t === "entrada" && !proceso.detener) terminalPedirEntrada(est);
               else if (evento.t === "fin") resolver(evento.codigo);
               else if (evento.t === "out" || evento.t === "err") {
-                if (herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, proceso, evento.d);
+                if (!grabacion && herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, proceso, evento.d);
                 terminalEscribir(est, evento.d, evento.t === "err" ? "ide-error" : undefined);
               }
             };
             proceso.flujo.onerror = () => rechazar(new Error("conexion"));
           });
-          if (!proceso.detener) terminalEscribir(est, "\n" + t("Terminal encerrado (código {n}).", { n: codigo }) + "\n", "ide-terminal-info");
+          if (!proceso.detener) {
+            const fin = grabacion && codigo === 0 ? t("✓ Programa terminou.") : t("Terminal encerrado (código {n}).", { n: codigo });
+            terminalEscribir(est, "\n" + fin + "\n", "ide-terminal-info");
+          }
         } catch (error) {
           if (proceso.id) solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token }).catch(() => {});
           terminalEscribir(est, "\n" + mensajePuenteIde(error) + "\n", "ide-error");
@@ -19378,7 +19386,7 @@ self.addEventListener("fetch", evento => {
           proceso.flujo?.close();
           est.procesoSalidaPc = null;
           est.ejecutando = est.esperandoEntrada = false;
-          if (!proceso.detener) registrarResultadoClaudeIde(est, turno, est.terminal, codigo);
+          if (!grabacion && !proceso.detener) registrarResultadoClaudeIde(est, turno, est.terminal, codigo);
           if (ide === est && $("#ideSalida")) {
             $("#ideSalida").querySelector(".ide-terminal-linea")?.remove();
             $("#ideEjecutar").disabled = false;
@@ -22707,6 +22715,7 @@ self.addEventListener("fetch", evento => {
             datos: { id: proceso.id, texto: linea, finEntrada: linea === null }, token: proceso.token
           });
           if (linea && est.historialEntradas.at(-1) !== linea) est.historialEntradas.push(linea);
+          return true;
         } catch (error) {
           if (est.procesoSalidaPc !== proceso || proceso.detener) return;
           terminalEscribir(est, mensajePuenteIde(error) + "\n", "ide-error");
@@ -22724,17 +22733,20 @@ self.addEventListener("fetch", evento => {
         if (linea && est.historialEntradas[est.historialEntradas.length - 1] !== linea) est.historialEntradas.push(linea);
         enviarEntrada(linea);
       }
+      function detenerSalidaPcIde(est, proceso) {
+        if (proceso.detener) return;
+        proceso.detener = true;
+        if (proceso.id) solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token: proceso.token }).catch(error => {
+          proceso.detener = false;
+          terminalEscribir(est, mensajePuenteIde(error) + "\n", "ide-error");
+        });
+      }
       function detenerEjecucionIde() {
         if (sesionDepuracionIde?.est === ide) { detenerDepuracionIde(sesionDepuracionIde); return; }
         const est = ide; if (!est || !est.ejecutando) return;
         const proceso = window.codestudioNativo && est.procesoSalidaPc;
         if (proceso) {
-          if (proceso.detener) return;
-          proceso.detener = true;
-          if (proceso.id) solicitarPuenteIde("/detener", { datos: { id: proceso.id }, token: proceso.token }).catch(error => {
-            proceso.detener = false;
-            terminalEscribir(est, mensajePuenteIde(error) + "\n", "ide-error");
-          });
+          detenerSalidaPcIde(est, proceso);
           return;
         }
         ejecucionInterrumpida = true;
@@ -26158,6 +26170,15 @@ self.addEventListener("fetch", evento => {
         return solicitarPuenteIde("/proyecto/resumen?" + new URLSearchParams({ proyecto: x.proyecto }));
       }
 
+      async function generarGuionPcAdmin(x) {
+        try {
+          return await solicitarPuenteIde("/proyecto/roteiro-auto?" + new URLSearchParams({ proyecto: x.proyecto }), { espera: 30000 });
+        } catch (error) {
+          if (error.estado === 404) return null;
+          throw error;
+        }
+      }
+
       function guardarPublicacionPcAdmin(x, campos) {
         return solicitarPuenteIde("/proyecto/publicacion", { datos: { proyecto: x.proyecto, ...campos } });
       }
@@ -26369,14 +26390,25 @@ self.addEventListener("fetch", evento => {
         try {
           const resumen = await resumenProyectoAdmin(x);
           if (adm.sel !== sel || (modo === "todo" && !await exigirFinalizadoAdmin(x, resumen))) return;
-          estado(t("Abrindo a prévia do projeto…"));
-          demo = await iniciarDemoPcAdmin(x);
-          if (!demo || adm.sel !== sel || !$("#admin").classList.contains("active")) return;
-          const direccion = urlDemoPcAdmin(demo.url);
-          await window.codestudioNativo.elegirFuente?.(null);
-          const rutaBase = new URL(direccion).pathname;
-          const guion = structuredClone(resumen.guion || { ruta: rutaBase, pasos: [] });
-          if (!resumen.guion) guion.pasos = [{ tipo: "abrir" }, { tipo: "rolar" }];
+          if (x.tipo !== "pc" || !pcAdmin(sel)) return;
+          estado(t("Gerando roteiro…"));
+          let errorAutomatico;
+          let automatico = await generarGuionPcAdmin(x).catch(error => {
+            errorAutomatico = error;
+            return null;
+          });
+          if (modo === "todo" && !resumen.guion && errorAutomatico) throw errorAutomatico;
+          if (adm.sel !== sel || !$("#admin").classList.contains("active")) return;
+          if (!automatico?.consola) {
+            estado(t("Abrindo a prévia do projeto…"));
+            demo = await iniciarDemoPcAdmin(x);
+            if (!demo || adm.sel !== sel || !$("#admin").classList.contains("active")) return;
+          }
+          const direccion = demo ? urlDemoPcAdmin(demo.url) : "";
+          const rutaBase = demo ? new URL(direccion).pathname : "/";
+          const guion = structuredClone(resumen.guion || { ruta: rutaBase,
+            pasos: demo ? [{ tipo: "abrir" }, { tipo: "rolar" }] : [] });
+          if (modo === "todo" && !resumen.guion && automatico?.guion) Object.assign(guion, automatico.guion);
           estado("");
           dialogo = dialogoFaseIde(t("Roteiro da gravação"), "adm-guion", "admGuion");
           document.body.append(dialogo);
@@ -26393,6 +26425,30 @@ self.addEventListener("fetch", evento => {
           const lista = document.createElement("ol"), acciones = textoFaseIde("div", "", "adm-fila");
           const aviso = textoFaseIde("p", "", "adm-estado");
           aviso.setAttribute("role", "status");
+          const informacion = textoFaseIde("div", "", "adm-guion-auto");
+          const mostrarAutomatico = datos => {
+            informacion.replaceChildren();
+            informacion.hidden = !datos;
+            if (!datos) return;
+            if (datos.explicacion) informacion.append(textoFaseIde("p", datos.explicacion, "muted"));
+            if (datos.paginas?.length) {
+              const paginas = document.createElement("ul");
+              for (const { ruta, titulo } of datos.paginas) {
+                const pagina = textoFaseIde("li", titulo && titulo !== ruta ? titulo + " " : "");
+                pagina.append(textoFaseIde("code", ruta));
+                paginas.append(pagina);
+              }
+              informacion.append(textoFaseIde("strong", t("Páginas do projeto")), paginas);
+            }
+            if (datos.consola) {
+              informacion.append(textoFaseIde("p", t("Comando da gravação")), textoFaseIde("code", datos.consola.comando));
+              if (datos.consola.entradas.length) {
+                const entradas = document.createElement("ol");
+                for (const entrada of datos.consola.entradas) entradas.append(textoFaseIde("li", entrada));
+                informacion.append(textoFaseIde("p", t("Respostas de exemplo")), entradas);
+              }
+            }
+          };
           lista.className = "adm-pasos";
           const dibujar = () => {
             lista.replaceChildren(...guion.pasos.map((paso, indice) => {
@@ -26427,6 +26483,7 @@ self.addEventListener("fetch", evento => {
                 }));
               }
               if (paso.tipo === "abrir") entrada("Caminho da página", "texto", 500);
+              if (paso.tipo === "rolar") entrada("Seletor", "selector", 500);
               if (paso.tipo === "escribir") entrada("Texto para digitar", "texto", 2000, true);
               if (paso.tipo === "esperar") {
                 paso.ms ??= 1000;
@@ -26452,29 +26509,63 @@ self.addEventListener("fetch", evento => {
             const vivo = demo;
             demo = null;
             dialogo.close();
-            void prepararTodoAdmin({ x, sel, demo: vivo, guion: datos, soloVideo: modo !== "todo" });
+            void prepararTodoAdmin({ x, sel, demo: vivo, guion: datos, consola: automatico?.consola, soloVideo: modo !== "todo" });
           });
+          grabar.classList.add("primary");
           const leerGuion = () => {
-            urlDemoPcAdmin(direccion, campoRuta.value);
-            for (const paso of guion.pasos) if (paso.tipo === "abrir" && paso.texto) urlDemoPcAdmin(direccion, paso.texto);
+            if (direccion) {
+              urlDemoPcAdmin(direccion, campoRuta.value);
+              for (const paso of guion.pasos) if (paso.tipo === "abrir" && paso.texto) urlDemoPcAdmin(direccion, paso.texto);
+            }
             return { ruta: campoRuta.value, pasos: guion.pasos };
           };
           formulario.onsubmit = async evento => {
             evento.preventDefault();
-            guardar.disabled = grabar.disabled = true;
+            generar.disabled = guardar.disabled = grabar.disabled = true;
             try {
               await guardarPublicacionPcAdmin(x, { guion: leerGuion() });
               aviso.textContent = t("Roteiro salvo.");
             } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
-            finally { guardar.disabled = grabar.disabled = false; }
+            finally { generar.disabled = guardar.disabled = grabar.disabled = false; }
           };
           const cerrado = new Promise(resolver => dialogo.addEventListener("close", () => {
             if (!dialogo.conservadoIde && !dialogo.open) resolver();
           }));
-          dibujar();
-          acciones.append(agregar, guardar, grabar);
-          formulario.append(campo("Página inicial", campoRuta), lista, acciones, aviso);
-          dialogo.append(ficha, formulario); dialogo.showModal();
+          const generar = botonFaseIde(t("Gerar roteiro completo"), async () => {
+            generar.disabled = guardar.disabled = grabar.disabled = true;
+            formulario.inert = true;
+            aviso.textContent = t("Gerando roteiro…");
+            try {
+              const datos = await generarGuionPcAdmin(x);
+              if (!dialogo.open) return;
+              if (!datos) {
+                aviso.textContent = t("A geração de roteiro ainda não está disponível nesta versão.");
+                return;
+              }
+              if (!!datos.consola !== !direccion) throw new Error("paso_demo");
+              automatico = datos;
+              if (datos.guion) {
+                campoRuta.value = datos.guion.ruta || rutaBase;
+                guion.pasos = datos.guion.pasos;
+                dibujar();
+              }
+              mostrarAutomatico(datos);
+              aviso.textContent = "";
+            } catch (error) { aviso.textContent = mensajePublicacionPcAdmin(error); }
+            finally {
+              formulario.inert = false;
+              generar.disabled = guardar.disabled = grabar.disabled = false;
+            }
+          });
+          mostrarAutomatico(modo === "todo" || automatico?.consola ? automatico : null);
+          if (direccion) {
+            dibujar();
+            acciones.append(agregar, guardar);
+            formulario.append(campo("Página inicial", campoRuta), lista);
+          }
+          acciones.append(grabar);
+          formulario.append(acciones);
+          dialogo.append(ficha, generar, informacion, formulario, aviso); dialogo.showModal();
           await cerrado;
         } catch (error) { estado(mensajePublicacionPcAdmin(error)); }
         finally {
@@ -26487,10 +26578,32 @@ self.addEventListener("fetch", evento => {
         return solicitarPuenteIde("/demo/parar", { datos: { id: demo.id } });
       }
 
-      async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar) {
+      async function recorrerPaginaGuionAdmin(vista, alto, vivo, esperar) {
+        // El puente de la demo aísla el documento. Su rectángulo aproxima la altura; el último
+        // desplazamiento alcanza también el contenido que desborda o se carga durante el recorrido.
+        const documento = await vista.pedir("rect", { selector: "html" }).catch(error => {
+          if (error.message !== "paso_demo") throw error;
+          return null;
+        });
+        if (!vivo()) return;
+        const salto = Math.max(1, Math.round(alto * .72));
+        const fondo = Math.max(0, (documento?.alto ?? salto * 4) - alto);
+        const tramos = Math.ceil(fondo / salto);
+        await vista.pedir("rolar", { y: 0 });
+        await esperar(550);
+        for (let tramo = 1; tramo <= tramos && vivo(); tramo++) {
+          await vista.pedir("rolar", { y: Math.min(fondo, tramo * salto) });
+          await esperar(500);
+        }
+        if (vivo()) await vista.pedir("rolar", { y: 1_000_000_000 });
+        await esperar(650);
+      }
+
+      async function ejecutarGuionAdmin(vista, base, guion, vivo, esperar, progreso) {
         const inicial = urlDemoPcAdmin(base, guion.ruta);
-        for (const paso of guion.pasos) {
+        for (const [indice, paso] of guion.pasos.entries()) {
           if (!vivo()) return;
+          progreso(t("Passo {n} de {total}", { n: indice + 1, total: guion.pasos.length }));
           leyendaDemo(paso.leyenda || "");
           try {
             if (paso.tipo === "abrir") {
@@ -26500,8 +26613,10 @@ self.addEventListener("fetch", evento => {
             else if (paso.tipo === "rolar") {
               const marco = vista.marco.getBoundingClientRect();
               focoDemo(marco.left + marco.width / 2, marco.top + marco.height / 2, true);
-              await vista.pedir("rolar", paso.selector ? { selector: paso.selector } : { y: Math.round(marco.height * .8) });
-              await esperar(1300);
+              if (paso.selector) {
+                await vista.pedir("rolar", { selector: paso.selector });
+                await esperar(1300);
+              } else await recorrerPaginaGuionAdmin(vista, marco.height, vivo, esperar);
             } else if (paso.tipo === "clic" || paso.tipo === "escribir") {
               const selector = paso.tipo === "clic" ? paso.selector.replace(/^auto:/, "") : paso.selector;
               await vista.pedir("rolar", { selector });
@@ -26527,27 +26642,107 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      async function grabarResultadoPcAdmin(x, demo, guion) {
-        let flujo, vista, rec, cortado = false;
+      async function grabarConsolaGuionAdmin(est, consola, vivo, esperar, progreso) {
+        progreso(t("Executando o programa…"));
+        const entradas = [...consola.entradas];
+        let terminado = false;
+        const ejecucion = ejecutarConSalidaPcIde(est, consola.comando, "", { grabacion: true })
+          .finally(() => { terminado = true; });
+        while (vivo() && !terminado) {
+          if (ide !== est) throw new Error("paso_demo");
+          const campo = $(".ide-terminal-entrada");
+          if (campo && est.esperandoEntrada && !est.procesoSalidaPc?.enviando) {
+            const linea = entradas[0] ?? null;
+            campo.value = linea ?? "";
+            await esperar(700);
+            if (vivo() && !terminado && await responderTerminal(est, linea) && entradas.length) entradas.shift();
+          }
+          await esperar(150);
+        }
+        if (!vivo()) return;
+        if (!await ejecucion) adm.avisoDemo = t("O programa terminou com erro. Confira a saída no vídeo.");
+        const salida = $("#ideSalida");
+        if (salida?.clientHeight && salida.scrollHeight > salida.clientHeight) {
+          salida.scrollTop = 0;
+          await esperar(600);
+          const salto = salida.clientHeight * .75;
+          const fondo = salida.scrollHeight - salida.clientHeight;
+          for (let y = 0; vivo() && y < fondo;) {
+            y = Math.min(fondo, y + salto);
+            salida.scrollTo({ top: y, behavior: "smooth" });
+            await esperar(650);
+          }
+        }
+      }
+
+      async function grabarResultadoPcAdmin(x, demo, guion, consola) {
+        let flujo, vista, rec, indicador, editor, restaurarEditor, cortado = false;
         const partes = [], tipo = tipoVideoDemo();
         const titulo = tituloVideoAdmin(x);
         const tarjetaInicial = [["demo-titulo", titulo], ["demo-sub", tv("Um projeto feito por {nombre}", { nombre: autorVideoAdmin() })]];
         try {
-          if (!window.CropTarget?.fromElement || !navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder)
+          if ((!consola && !window.CropTarget?.fromElement) || !navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder)
             throw new Error("captura_region");
+          await window.codestudioNativo.elegirFuente?.(null);
           const captura = navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: { ideal: 60, max: 60 } },
             audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" });
           flujo = await captura;
           const pista = flujo.getVideoTracks()[0];
-          if (!pista?.cropTo || (pista.getSettings().displaySurface && pista.getSettings().displaySurface !== "browser"))
+          if (!pista || (pista.getSettings().displaySurface && pista.getSettings().displaySurface !== "browser"))
             throw new Error("captura_region");
-          vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta));
-          vista.zona.append(capaDemo());
+          let zona;
+          if (consola) {
+            const anterior = espacioLocal;
+            const abierto = espaciosPcIde.get(x.proyecto);
+            const vinculo = adm.proyectosPc.find(p => p.id === x.proyecto);
+            if (!abierto && !vinculo) throw new Error("paso_demo");
+            const espacio = abierto || await cargarRaizEspacioIde(vinculo);
+            espacio.est ||= crearEstadoIde(espacio.e, espacio.carpetas, espacio.omitidos);
+            if (espacio.est?.ejecutando) throw new Error("ocupado");
+            espacioLocal = espacio;
+            restaurarEditor = () => { espacioLocal = anterior; };
+            cambiarVista("editor");
+            editor = ide;
+            const { modo, panel, panelAbierto, panelMaximizado, ampliarPanelEjecucion, pantallaCompleta } = editor;
+            restaurarEditor = () => {
+              if (editor.procesoSalidaPc) detenerSalidaPcIde(editor, editor.procesoSalidaPc);
+              if (ide === editor) {
+                ponerModoIde(modo);
+                mostrarPanelIde(panel, false);
+                Object.assign(editor, { panelAbierto, panelMaximizado, ampliarPanelEjecucion, pantallaCompleta });
+                ajustarAlturasIde();
+              }
+              espacioLocal = anterior;
+              if (!abierto) {
+                if (ide === editor) ide = null;
+                liberarEspacioPcIde(editor);
+                estadosIde.delete(espacio.e.id);
+              }
+            };
+            ponerModoIde("ejecutar");
+            mostrarPanelIde("terminal", false);
+            editor.pantallaCompleta = true;
+            if (!editor.panelMaximizado) alternarMaximoPanelIde();
+            ajustarAlturasIde();
+            capaDemo();
+            zona = { width: innerWidth, height: innerHeight };
+          } else {
+            if (!pista.cropTo) throw new Error("captura_region");
+            vista = zonaDemoPcAdmin(urlDemoPcAdmin(demo.url, guion.ruta));
+            vista.zona.append(capaDemo());
+            await vista.carga;
+            try { await pista.cropTo(await CropTarget.fromElement(vista.zona)); }
+            catch (_) { throw new Error("captura_region"); }
+            zona = vista.zona.getBoundingClientRect();
+            vista.marco.style.pointerEvents = "none";
+            vista.marco.tabIndex = -1;
+          }
           tarjetaDemo(tarjetaInicial);
-          await vista.carga;
-          try { await pista.cropTo(await CropTarget.fromElement(vista.zona)); }
-          catch (_) { throw new Error("captura_region"); }
-          const zona = vista.zona.getBoundingClientRect();
+          indicador = textoFaseIde("p", "", "adm-guion-progreso");
+          indicador.setAttribute("role", "status");
+          indicador.hidden = true;
+          (vista?.zona || document.body).append(indicador);
+          const progreso = texto => { indicador.hidden = !texto; indicador.textContent = texto; };
           DEMO.activo = true; DEMO.focos = [{ t: 0, x: zona.width / 2, y: zona.height / 2, todo: true }]; DEMO.leyendas = [];
           rec = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 25_000_000 });
           rec.ondataavailable = ev => { if (ev.data.size) partes.push(ev.data); };
@@ -26558,26 +26753,38 @@ self.addEventListener("fetch", evento => {
             const reloj = setTimeout(terminar, ms);
             cancelarEspera = terminar;
           });
-          const detener = () => { cortado = true; cancelarEspera?.(); if (rec.state !== "inactive") rec.stop(); };
+          let cancelarRecorrido;
+          const cancelado = new Promise(resolver => { cancelarRecorrido = resolver; });
+          const detener = () => {
+            cortado = true;
+            cancelarEspera?.();
+            cancelarRecorrido();
+            if (rec.state !== "inactive") rec.stop();
+          };
           const vivo = () => !cortado && rec.state === "recording";
           const escapar = ev => { if (ev.key === "Escape") detener(); };
           pista.addEventListener("ended", detener, { once: true });
-          vista.marco.style.pointerEvents = "none";
-          vista.marco.tabIndex = -1;
           window.addEventListener("keydown", escapar, true);
+          let limite;
           try {
             rec.start(1000); DEMO.t0 = performance.now();
+            limite = setTimeout(detener, 180000);
             await esperar(3200);
             if (vivo()) {
               tarjetaDemo(null);
-              await ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar);
+              const recorrido = consola
+                ? grabarConsolaGuionAdmin(editor, consola, vivo, esperar, progreso)
+                : ejecutarGuionAdmin(vista, demo.url, guion, vivo, esperar, progreso);
+              await Promise.race([recorrido, cancelado]);
             }
             if (vivo()) {
+              progreso("");
               leyendaDemo(null);
-              tarjetaDemo([["demo-titulo", titulo], ["demo-sub", autorVideoAdmin()]]);
-              await esperar(2800);
+              await esperar(2000);
             }
           } finally {
+            clearTimeout(limite);
+            pista.removeEventListener("ended", detener);
             window.removeEventListener("keydown", escapar, true);
             if (rec.state !== "inactive") rec.stop();
             if (DEMO.t0) await fin;
@@ -26587,9 +26794,12 @@ self.addEventListener("fetch", evento => {
             focos: { w: zona.width, h: zona.height, puntos: DEMO.focos, leyendas: DEMO.leyendas } } : null;
         } finally {
           DEMO.activo = false; DEMO.t0 = 0;
+          indicador?.remove();
+          $("#demoCapa")?.remove();
           vista?.cerrar();
           flujo?.getTracks().forEach(p => p.stop());
-          await pararDemoPcAdmin(demo).catch(error => { adm.avisoDemo = mensajePublicacionPcAdmin(error); });
+          restaurarEditor?.();
+          if (demo) await pararDemoPcAdmin(demo).catch(error => { adm.avisoDemo = mensajePublicacionPcAdmin(error); });
         }
       }
 
@@ -26977,7 +27187,7 @@ self.addEventListener("fetch", evento => {
         const texto = pc?.soloVideo || textoAdmin().trim() ? Promise.resolve(null) : pedirTextoAdmin(sel).catch(e => e);   // si ya hay texto tuyo, no se toca
         const textoIg = pc?.soloVideo || borradorIgAdmin(sel).trim() ? Promise.resolve(null) : texto.then(() => pedirTextoAdmin(sel, "instagram")).catch(e => e);   // después del de LinkedIn (límite por minuto)
         let video;
-        try { video = pc ? await grabarResultadoPcAdmin(x, pc.demo, pc.guion) : await grabarRecorridoDemo(x); }
+        try { video = pc ? await grabarResultadoPcAdmin(x, pc.demo, pc.guion, pc.consola) : await grabarRecorridoDemo(x); }
         catch (error) {
           errorVideo = error.name === "NotAllowedError" ? t("O vídeo não foi gravado (a permissão foi negada ou cancelada).") :
             pc ? mensajePublicacionPcAdmin(error) : errorApi(error);

@@ -83,3 +83,98 @@ test("Las instrucciones locales de LinkedIn e Instagram coinciden con el Worker"
   assert.ok(esperado);
   assert.equal(puente.match(bloque)?.[0], esperado[0]);
 });
+
+test("El guion automático del PC usa la ruta de la nueva versión y admite el puente anterior", async () => {
+  let error;
+  const datos = { guion: { ruta: "/", pasos: [] }, paginas: [], tipo: "web", consola: null, explicacion: "" };
+  const generar = funcion("generarGuionPcAdmin", {
+    URLSearchParams,
+    solicitarPuenteIde: async ruta => {
+      assert.equal(ruta, "/proyecto/roteiro-auto?proyecto=uno+dos");
+      if (error) throw error;
+      return datos;
+    }
+  });
+  assert.equal(await generar({ proyecto: "uno dos" }), datos);
+  error = { estado: 404 };
+  assert.equal(await generar({ proyecto: "uno dos" }), null);
+  error = { estado: 500 };
+  await assert.rejects(generar({ proyecto: "uno dos" }), error);
+});
+
+test("El diálogo del programa genera y carga pasos editables y conserva el guion guardado", () => {
+  const cuerpo = html.match(/^      async function abrirGuionAdmin\([\s\S]*?^      }/m)?.[0];
+  assert.match(cuerpo, /pcAdmin\(sel\)/);
+  assert.match(cuerpo, /modo === "todo" && !resumen.guion && automatico\?\.guion/);
+  assert.match(cuerpo, /t\("Gerar roteiro completo"\)[\s\S]*?await generarGuionPcAdmin\(x\)/);
+  assert.match(cuerpo, /guion\.pasos = datos\.guion\.pasos;\s*dibujar\(\)/);
+  assert.match(cuerpo, /datos\.explicacion/);
+  assert.match(cuerpo, /of datos\.paginas/);
+  assert.match(cuerpo, /guardarPublicacionPcAdmin\(x, \{ guion: leerGuion\(\) \}\)/);
+});
+
+test("El recorrido baja en tramos y conserva el progreso y las leyendas de cada paso", async () => {
+  const acciones = [], progreso = [], leyendas = [];
+  const entorno = {
+    urlDemoPcAdmin: (base, ruta) => base + ruta,
+    t: (_, { n, total }) => `Paso ${n} de ${total}`,
+    leyendaDemo: texto => leyendas.push(texto),
+    focoDemo() {}
+  };
+  entorno.recorrerPaginaGuionAdmin = funcion("recorrerPaginaGuionAdmin", entorno);
+  const ejecutar = funcion("ejecutarGuionAdmin", entorno);
+  await ejecutar({
+    marco: { getBoundingClientRect: () => ({ height: 100, width: 200, top: 0, left: 0 }) },
+    pedir: async (accion, datos) => {
+      if (accion === "rect") return { alto: 325 };
+      acciones.push(datos.y ?? datos.selector);
+    }
+  }, "http://127.0.0.1:8080", { ruta: "/", pasos: [
+    { tipo: "rolar", leyenda: "Página completa" },
+    { tipo: "rolar", selector: "#pie", leyenda: "Pie de página" }
+  ] }, () => true, async () => {}, texto => progreso.push(texto));
+  assert.deepEqual(acciones, [0, 72, 144, 216, 225, 1_000_000_000, "#pie"]);
+  assert.deepEqual(progreso, ["Paso 1 de 2", "Paso 2 de 2"]);
+  assert.deepEqual(leyendas, ["Página completa", "Pie de página"]);
+});
+
+test("La grabación de consola espera las solicitudes de entrada y el fin del programa", async () => {
+  const est = { esperandoEntrada: false };
+  const campo = { value: "" }, enviadas = [];
+  let terminar;
+  const grabar = funcion("grabarConsolaGuionAdmin", {
+    ide: est, t: texto => texto, adm: {},
+    $: selector => selector === ".ide-terminal-entrada" && est.esperandoEntrada ? campo : null,
+    ejecutarConSalidaPcIde: (estado, comando, entrada, opciones) => {
+      assert.equal(estado, est);
+      assert.equal(comando, "python3 main.py");
+      assert.equal(entrada, "");
+      assert.equal(opciones.grabacion, true);
+      return new Promise(resolver => { terminar = resolver; });
+    },
+    responderTerminal: async (estado, linea) => {
+      assert.equal(estado, est);
+      assert.ok(est.esperandoEntrada);
+      assert.equal(campo.value, linea);
+      enviadas.push(linea);
+      est.esperandoEntrada = false;
+      return true;
+    }
+  });
+  await grabar(est, { comando: "python3 main.py", entradas: ["Ana", ""] }, () => true, async ms => {
+    if (ms !== 150) return;
+    if (enviadas.length === 2) terminar(true);
+    else est.esperandoEntrada = true;
+  }, () => {});
+  assert.deepEqual(enviadas, ["Ana", ""]);
+});
+
+test("La captura nativa finaliza tras el recorrido con dos segundos de margen y un máximo de tres minutos", () => {
+  const cuerpo = html.match(/^      async function grabarResultadoPcAdmin\([\s\S]*?^      }/m)?.[0];
+  assert.match(cuerpo, /setTimeout\(detener, 180000\)/);
+  assert.match(cuerpo, /await Promise\.race\(\[recorrido, cancelado\]\)[\s\S]*?await esperar\(2000\)/);
+  assert.match(cuerpo, /ponerModoIde\("ejecutar"\)/);
+  assert.match(cuerpo, /alternarMaximoPanelIde\(\)/);
+  assert.match(cuerpo, /detenerSalidaPcIde\(editor, editor\.procesoSalidaPc\)/);
+  assert.match(html, /grabacion && codigo === 0 \? t\("✓ Programa terminou\."\)/);
+});
