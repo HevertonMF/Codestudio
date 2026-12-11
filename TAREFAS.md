@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Afinar el aspecto del editor Agentflow V2 — GPT — Cuadrícula neutra de 16 px, nodos compactos por tipo y cristal sutil. Brave a 1280×720 y 1440×900 con puente simulado y suite aislada sin fallos. Revisión por Claude y validación en Electron pendientes.
 - [x] Editor de flujos nativo de Orquestación — GPT — Lienzo, paneles, minimapa y posiciones del puente verificados en Brave a 1280×720 y 1440×900. Suite aislada sin fallos. Revisión por Claude y validación en Electron con el puente real pendientes.
 - [x] Ajustar la órbita y los estados de los nodos — GPT — Cinco nodos visibles en 1440×900 y 1280×720 con puente simulado, arrastre acotado y posiciones normalizadas. Suite aislada sin fallos. Revisión por Claude y validación en Electron pendientes.
 - [x] Aplicar el acabado Liquid Glass al orquestador orbital — GPT — Superficies translúcidas con reflejo superior, contraste calculado y alternativa opaca. Validación visual en Electron y revisión por Claude pendientes.

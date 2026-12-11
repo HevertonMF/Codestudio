@@ -2390,88 +2390,99 @@
     #app:has(#orquestacion.active) > main > .barra-seccion { display:none; }
     #app #orquestacion.view {
       position:relative; height:100%; overflow:hidden; padding:0; animation:none;
-      background:#10141e; color:#f3f6ff; font:14px/1.4 system-ui,sans-serif; color-scheme:dark;
+      --orq-fondo:#171717; --orq-superficie:#242424; --orq-texto:#f2f2f2; --orq-secundario:#d2d2d2;
+      background:var(--orq-fondo); color:var(--orq-texto); font:14px/1.35 system-ui,sans-serif; color-scheme:dark;
     }
     #orquestacion *, #orquestacion *::before { box-sizing:border-box; }
     #orquestacion [hidden] { display:none !important; }
-    #orquestacion :focus-visible { outline:2px solid #a6e8ff; outline-offset:3px; }
+    #orquestacion :focus-visible { outline:2px solid #b0f3f1; outline-offset:2px; }
     #orquestacion :is(h1,h2,p,ul) { margin:0; }
-    #orquestacion h1 { font-size:17px; }
-    #orquestacion h2 { font-size:19px; }
+    #orquestacion h1 { font-size:16px; font-weight:600; }
+    #orquestacion h2 { font-size:17px; font-weight:600; }
     #orquestacion ul { list-style:none; padding:0; }
     #orquestacion :is(button,input,select) { font:inherit; color:inherit; }
     #orquestacion :is(button,input,select) {
-      border:1px solid #8593ac; border-radius:9px; background:#202839; padding:7px 10px;
+      border:1px solid #777; border-radius:6px; background:#202020; padding:7px 10px;
     }
     #orquestacion button { cursor:pointer; }
     #orquestacion button:disabled { cursor:default; opacity:.55; }
     #orquestacion .orq-vidrio {
-      border:1px solid #ffffff36; border-radius:18px; background:#273043;
-      box-shadow:inset 0 1px 0 #ffffff28,inset 0 -2px 6px #0005,0 8px 24px #0004;
+      border:1px solid #ffffff30; border-radius:10px;
+      background:linear-gradient(var(--tinte,transparent),var(--tinte,transparent)),var(--orq-superficie);
+      box-shadow:inset 0 1px 0 #ffffff0d,0 2px 7px #0003;
     }
     @supports (backdrop-filter:blur(20px)) {
       #orquestacion .orq-vidrio {
-        background:linear-gradient(var(--tinte,#ffffff00),var(--tinte,#ffffff00)),rgba(255,255,255,.09);
-        backdrop-filter:blur(20px) saturate(170%);
+        background:linear-gradient(var(--tinte,transparent),var(--tinte,transparent)),var(--cristal,#252525ed);
+        backdrop-filter:blur(12px) saturate(120%);
       }
     }
     #orquestacion .orq-vidrio::before {
       content:""; position:absolute; pointer-events:none; inset:0; border-radius:inherit;
-      background:linear-gradient(180deg,#ffffff21,transparent 11px);
+      background:linear-gradient(180deg,#ffffff0d,transparent 8px);
     }
-    #orquestacion button.orq-vidrio:hover:not(:disabled) { border-color:#a6e8ff; background-color:#ffffff12; }
-    #orquestacion button.orq-vidrio:active:not(:disabled) { box-shadow:inset 0 2px 8px #0009; }
+    #orquestacion button.orq-vidrio { transition:border-color 120ms,box-shadow 120ms; }
+    #orquestacion button.orq-vidrio:hover:not(:disabled) { border-color:#a2a2a2; box-shadow:inset 0 0 0 40px #ffffff0b; }
+    #orquestacion button.orq-vidrio:active:not(:disabled) { box-shadow:inset 0 2px 5px #0007; }
     #orquestacion .orq-escena {
       position:absolute; inset:0; overflow:clip; touch-action:none; cursor:grab;
-      background-image:radial-gradient(circle,#9eb7ed50 .9px,transparent 1.2px);
+      background-image:radial-gradient(circle,#aaa6 .85px,transparent 1.15px);
     }
     #orquestacion .orq-escena:active { cursor:grabbing; }
     #orquestacion .orq-plano { position:absolute; top:0; left:0; transform-origin:0 0; }
     #orquestacion .orq-conexiones { position:absolute; overflow:visible; pointer-events:none; }
-    #orquestacion .orq-curva { fill:none; stroke-width:2; }
+    #orquestacion .orq-curva { fill:none; stroke-width:1.75; }
     #orquestacion .orq-curva[data-activa] { stroke-dasharray:7 5; animation:orquestacion-trazo .8s linear infinite; }
     @keyframes orquestacion-trazo { to { stroke-dashoffset:-24; } }
     @media (prefers-reduced-motion:reduce) {
       #orquestacion .orq-curva[data-activa] { animation:none; stroke-dasharray:none; }
+      #orquestacion button.orq-vidrio { transition:none; }
     }
     #orquestacion button.orq-nodo {
-      position:absolute; width:258px; padding:9px 11px; text-align:left; cursor:grab; border-color:var(--borde);
+      position:absolute; width:244px; min-height:60px; padding:9px 10px; text-align:left; cursor:grab;
+      --cristal:#1d1d1ded; border-color:var(--borde);
       user-select:none;
     }
-    #orquestacion button.orq-nodo:active { cursor:grabbing; }
+    #orquestacion button.orq-nodo[data-orq-nodo="inicio"] { width:152px; }
+    #orquestacion button.orq-nodo[data-orq-nodo="code"] { width:228px; }
+    #orquestacion button.orq-nodo:not([data-orq-nodo="inicio"]):active { cursor:grabbing; }
+    #orquestacion button.orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
     #orquestacion .orq-nodo:focus { z-index:1; }
     #orquestacion .orq-puerto {
-      position:absolute; width:12px; height:12px; top:50%; translate:0 -50%;
-      border:2px solid var(--borde); background:#10141e; border-radius:50%;
+      position:absolute; width:6px; height:17px; top:50%; translate:0 -50%;
+      background:var(--puerto); border-radius:3px; pointer-events:none;
     }
-    #orquestacion .orq-entrada { left:-7px; }
-    #orquestacion .orq-salida { right:-7px; }
-    #orquestacion .orq-identidad { display:flex; gap:9px; align-items:center; min-width:0; }
+    #orquestacion .orq-entrada { left:-4px; }
+    #orquestacion .orq-salida { right:-4px; }
+    #orquestacion .orq-identidad { display:flex; gap:10px; align-items:center; min-width:0; }
     #orquestacion .orq-icono {
-      width:32px; height:32px; flex:none; display:grid; place-items:center;
-      border-radius:9px; background:var(--acento); color:#10141e; font-weight:800;
+      width:38px; height:38px; flex:none; display:grid; place-items:center;
+      border-radius:10px; background:var(--acento); color:#171717;
     }
-    #orquestacion .orq-modelo { display:block; width:max-content; max-width:177px; }
+    #orquestacion .orq-identidad strong { font-size:13px; font-weight:600; }
+    #orquestacion .orq-modelo { display:block; width:max-content; max-width:166px; margin-top:3px; }
     #orquestacion .orq-sello {
-      border-radius:999px; padding:2px 7px; background:#0d1421; color:#e4edff;
+      border-radius:999px; padding:2px 7px; background:#111a; color:var(--orq-texto);
       font-size:11px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
-    #orquestacion .orq-estado { display:block; margin-top:5px; font-size:12px; color:#e0e9fa; }
+    #orquestacion .orq-estado { display:block; margin-top:5px; font-size:12px; color:var(--orq-secundario); }
     #orquestacion .orq-muestra { display:flex; align-items:center; justify-content:space-between; gap:5px; margin-top:3px; font-size:12px; line-height:1.2; }
     #orquestacion .orq-muestra > :first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
     #orquestacion .orq-muestra > :last-child { flex:none; }
     #orquestacion :is(.orq-barra,.orq-atajos,.orq-zoom,.orq-resumen,.orq-mapa,.orq-panel,.orq-aviso) { position:absolute; }
-    #orquestacion .orq-barra { inset:12px 14px auto; display:flex; align-items:center; gap:8px; padding:6px; }
+    #orquestacion .orq-barra { inset:0 0 auto; display:flex; align-items:center; gap:10px; padding:10px 14px;
+      background:#202020; border-bottom:1px solid #3b3b3b; }
     #orquestacion .orq-barra-acciones { margin-left:auto; display:flex; gap:6px; }
     #orquestacion .orq-atajos { top:78px; left:14px; display:grid; gap:8px; }
     #orquestacion button.orq-redondo {
       position:relative; width:36px; height:36px; border-radius:50%; padding:0; display:grid; place-items:center;
     }
-    #orquestacion button[aria-pressed="true"] { border-color:#a6e8ff; color:#a6e8ff; }
-    #orquestacion .orq-zoom { bottom:14px; left:50%; translate:-50% 0; padding:4px; display:flex; gap:4px; }
+    #orquestacion button[aria-pressed="true"] { border-color:#93e4e0; color:#b0f3f1; }
+    #orquestacion .orq-zoom { bottom:14px; left:50%; translate:-50% 0; padding:3px; display:flex; gap:3px; }
     #orquestacion .orq-resumen {
       top:78px; right:14px; display:flex; flex-wrap:wrap; justify-content:end; gap:8px 12px;
-      padding:7px 10px; max-width:calc(100% - 68px); font-size:12px; font-variant-numeric:tabular-nums;
+      padding:6px 9px; max-width:calc(100% - 68px); color:var(--orq-secundario);
+      font-size:12px; font-variant-numeric:tabular-nums;
       pointer-events:none;
     }
     #orquestacion .orq-mapa { bottom:14px; right:14px; width:152px; height:87px; padding:0; }
@@ -2479,27 +2490,28 @@
     #orquestacion .orq-panel {
       top:78px; bottom:14px; width:min(390px,calc(100% - 28px)); padding:12px;
       display:flex; flex-direction:column; gap:10px; overflow:auto; overflow-wrap:anywhere; z-index:2;
-      background-color:#10141ebd;
+      --cristal:#202020f5;
     }
-    #orquestacion .orq-panel-izquierdo { left:14px; width:min(300px,calc(100% - 28px)); }
+    #orquestacion .orq-panel-izquierdo { left:14px; width:min(310px,calc(100% - 28px)); }
     #orquestacion .orq-panel-derecho { right:14px; }
     #orquestacion .orq-panel-cabecera { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    #orquestacion .orq-paleta { display:grid; gap:6px; }
-    #orquestacion .orq-paleta button { width:100%; text-align:left; }
-    #orquestacion .orq-paleta small { display:block; color:#e0e9fa; }
+    #orquestacion .orq-paleta { display:grid; gap:2px; }
+    #orquestacion .orq-paleta button { width:100%; text-align:left; background:transparent; border-color:transparent; }
+    #orquestacion .orq-paleta button:hover:not(:disabled) { background:#ffffff0d; }
+    #orquestacion .orq-paleta small { display:block; color:var(--orq-secundario); }
     #orquestacion fieldset { display:contents; }
     #orquestacion #nueva-tarea { display:grid; gap:6px; }
     #orquestacion .tarea, #orquestacion #actividad li {
-      padding:9px; border:1px solid #ffffff36; background:#111827b8; border-radius:10px;
+      padding:9px; border:1px solid #ffffff25; background:#191919; border-radius:7px;
     }
     #orquestacion :is(#lista-tareas,#actividad) { display:grid; gap:6px; }
-    #orquestacion .meta-tarea { color:#d5e0f0; font-size:12px; }
+    #orquestacion .meta-tarea { color:var(--orq-secundario); font-size:12px; }
     #orquestacion .orq-detalle { white-space:pre-wrap; }
     #orquestacion .acciones { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
     #orquestacion .acciones button { font-size:12px; }
     #orquestacion .orq-aviso {
       z-index:3; bottom:68px; left:14px; max-width:calc(100% - 28px);
-      background:#202839; padding:6px 9px; border-radius:9px;
+      background:#242424; padding:6px 9px; border-radius:7px;
     }
     #orquestacion .orq-aviso:empty { display:none; }
     #orquestacion [data-orq-detalles-panel] > select { margin:0 0 8px 4px; }
@@ -29424,12 +29436,12 @@ self.addEventListener("fetch", evento => {
       // El puente es la fuente de las tareas, la actividad y las posiciones del flujo.
       function crearOrquestacion(seccion) {
         const agentes = {
-          inicio: { nombre: "Início", simbolo: "▶", color: "#77e3a9", x: 0, y: 242 },
-          code: { nombre: "Code", simbolo: "⑂", color: "#eca9ef", x: 328, y: 242 },
-          claude: { nombre: "Claude Code", simbolo: "✳", color: "#ffb17a", papel: "Ponte / programa", x: 656, y: 0 },
-          codex: { nombre: "Codex", simbolo: "❋", color: "#77e3a9", papel: "Telas / interface", x: 656, y: 169 },
-          gemini: { nombre: "Gemini", simbolo: "✦", color: "#91baff", papel: "Segunda opinião", x: 656, y: 338 },
-          ollama: { nombre: "Ollama", simbolo: "◉", color: "#edf4ff", papel: "IA local / privada", x: 656, y: 507 }
+          inicio: { nombre: "Início", trazo: "m9 5 11 7-11 7Z", color: "#77e3a9", x: 0, y: 242 },
+          code: { nombre: "Code", trazo: "M12 20v-6m0 0-5-5V4m5 10 5-5V4m-2 2 2-2 2 2M5 6l2-2 2 2", color: "#eca9ef", x: 238, y: 242 },
+          claude: { nombre: "Claude Code", trazo: "M12 3v18M3 12h18M6 6l12 12M6 18 18 6", color: "#ffb17a", papel: "Ponte / programa", x: 564, y: 0 },
+          codex: { nombre: "Codex", trazo: "m8 7-5 5 5 5m8-10 5 5-5 5m-2-14-4 18", color: "#77e3a9", papel: "Telas / interface", x: 564, y: 169 },
+          gemini: { nombre: "Gemini", trazo: "M12 3c1 5 4 8 9 9-5 1-8 4-9 9-1-5-4-8-9-9 5-1 8-4 9-9Z", color: "#91baff", papel: "Segunda opinião", x: 564, y: 338 },
+          ollama: { nombre: "Ollama", trazo: "M5 6h14v12H5zM8 10l2 2-2 2m4 0h4", color: "#edf4ff", papel: "IA local / privada", x: 564, y: 507 }
         };
         const trabajadores = ["claude", "codex", "gemini", "ollama"];
         const fases = { fila: "Na fila", delegando: "Delegando", ejecutando: "Executando", resuelto: "Resolvido" };
@@ -29465,7 +29477,7 @@ self.addEventListener("fetch", evento => {
               <svg class="orq-conexiones" width="1" height="1" aria-hidden="true"></svg>
             </div>
           </div>
-          <div class="orq-barra orq-vidrio">
+          <div class="orq-barra">
             ${botonIcono("volver", "volver", "Voltar")}
             <h1 data-orq-titulo>${t("Orquestração")}</h1>
             ${botonIcono("renombrar", "lapiz", "Editar título")}
@@ -29548,14 +29560,15 @@ self.addEventListener("fetch", evento => {
           conexiones.append(curva);
           return { origen, destino, curva };
         });
-        const ventanaMapa = svg("rect", { fill: "#b3d3ff24", stroke: "#d0e4ff", rx: 2 });
+        const ventanaMapa = svg("rect", { fill: "#ffffff12", stroke: "#b9b9b9", rx: 2 });
         const regionesMapa = {};
         for (const [id, agente] of Object.entries(agentes)) {
           const boton = botonPanel("", () => abrirDetalles(id, boton), "orq-nodo orq-vidrio");
           boton.style.setProperty("--acento", agente.color);
-          const borde = trabajadores.includes(id) ? "#78dbe5" : agente.color;
-          boton.style.setProperty("--borde", borde);
-          boton.style.setProperty("--tinte", `${borde}16`);
+          const colorTipo = trabajadores.includes(id) ? "#64caca" : agente.color;
+          boton.style.setProperty("--puerto", colorTipo);
+          boton.style.setProperty("--borde", `${colorTipo}82`);
+          boton.style.setProperty("--tinte", `${colorTipo}23`);
           boton.dataset.orqNodo = id;
           agente.boton = boton;
           agente.actual = { x: agente.x, y: agente.y };
@@ -29587,7 +29600,7 @@ self.addEventListener("fetch", evento => {
           if (!Number.isFinite(guardada?.x) || !Number.isFinite(guardada?.y)) return { x: agente.x, y: agente.y };
           // Las versiones orbitales solo guardaban coordenadas entre cero y uno.
           if (guardada.x >= 0 && guardada.x <= 1 && guardada.y >= 0 && guardada.y <= 1)
-            return { x: 656 + guardada.x * 310, y: guardada.y * 507 };
+            return { x: 564 + guardada.x * 280, y: guardada.y * 507 };
           return guardada;
         }
 
@@ -29620,7 +29633,7 @@ self.addEventListener("fetch", evento => {
           }
           const { x, y, escala } = camara;
           plano.style.transform = `translate(${x}px,${y}px) scale(${escala})`;
-          escena.style.backgroundSize = `${22 * escala}px ${22 * escala}px`;
+          escena.style.backgroundSize = `${16 * escala}px ${16 * escala}px`;
           escena.style.backgroundPosition = `${x}px ${y}px`;
           const marco = limites(), ancho = escena.clientWidth / escala, alto = escena.clientHeight / escala;
           const vx = -x / escala, vy = -y / escala;
@@ -29770,8 +29783,13 @@ self.addEventListener("fetch", evento => {
 
         function identidad(id, titulo, papel, clase) {
           const fila = nodo("span", "", "orq-identidad");
-          const icono = nodo("span", agentes[id].simbolo, "orq-icono");
+          const icono = nodo("span", "", "orq-icono");
           icono.setAttribute("aria-hidden", "true");
+          const dibujo = svg("svg", { width: 21, height: 21, viewBox: "0 0 24 24",
+            fill: id === "inicio" ? "currentColor" : "none", stroke: "currentColor", "stroke-width": 1.8,
+            "stroke-linecap": "round", "stroke-linejoin": "round" });
+          dibujo.append(svg("path", { d: agentes[id].trazo }));
+          icono.append(dibujo);
           const texto = nodo("span", "");
           texto.append(nodo("strong", titulo), nodo(clase ? "span" : "small", papel, clase || ""));
           fila.append(icono, texto);
@@ -29816,7 +29834,7 @@ self.addEventListener("fetch", evento => {
           for (const id of trabajadores) {
             const agente = agentes[id], papel = t(agente.papel);
             if (!`${agente.nombre} ${papel}`.toLocaleLowerCase().includes(filtro)) continue;
-            const boton = botonPanel("", () => abrirCreacion(id, control("agregar")), "orq-vidrio");
+            const boton = botonPanel("", () => abrirCreacion(id, control("agregar")), "");
             boton.style.setProperty("--acento", agente.color);
             boton.append(identidad(id, agente.nombre, papel));
             boton.disabled = !datos;

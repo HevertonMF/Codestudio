@@ -24,7 +24,7 @@ test("El editor usa un plano SVG con los seis nodos y cinco conexiones", () => {
 
 test("El lienzo se encuadra, admite zoom y pan y dibuja el minimapa", () => {
   assert.match(html, /#app #orquestacion\.view \{[^}]*height:100%; overflow:hidden/);
-  assert.match(html, /background-image:radial-gradient\(circle,#9eb7ed50/);
+  assert.match(html, /background-image:radial-gradient\(circle,#aaa6/);
   assert.match(panel, /addEventListener\("wheel"[^]*?\{ passive: false \}/);
   assert.match(panel, /if \(punteros.size === 2\) \{[^}]*zoom\(distancia/s);
   assert.match(panel, /camara\.x = arrastre\.camaraX \+ dx/);
@@ -72,7 +72,7 @@ test("El puente se consulta cada cinco segundos y conserva las acciones de tarea
 });
 
 test("El vidrio tiene reflejos y las aristas respetan el movimiento reducido", () => {
-  assert.match(html, /backdrop-filter:blur\(20px\) saturate\(170%\)/);
+  assert.match(html, /backdrop-filter:blur\(12px\) saturate\(120%\)/);
   assert.match(html, /#orquestacion \.orq-vidrio::before \{[^}]*linear-gradient/);
   assert.match(html, /#orquestacion :focus-visible \{[^}]*outline:2px solid/);
   assert.match(html, /@media \(prefers-reduced-motion:reduce\) \{\s+#orquestacion \.orq-curva\[data-activa\] \{ animation:none/);
