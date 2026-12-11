@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Corregir el recorte del texto en el nodo Inicio de Orquestación — GPT — Espaciado de los sellos restaurado y recorte desactivado; suite con HOME temporal superada.
 - [x] Aplicar las anotaciones del editor y de Orquestación — GPT — Panel en la columna del código y envío desde Inicio verificados en Brave con puente simulado. Suite con HOME temporal superada.
 - [x] Modo anotação — programa (IPC capturarArea) e ponte (/pc/anotaciones) — Claude — `window.codestudioNativo.capturarArea(rect)` (precarga → `codestudio:capturarArea`; só delSitio; CSS → DIP com `getZoomFactor()` e recorte à janela em `escritorio/area_captura.mjs`, que entrou no `package.json`; limite 4000×4000; PNG ≤ 6 MB, senão reduz; `null` ao falhar). Testado no Electron real com Xvfb: recorte exato com zoom 1 e 1,5. Ponte em `scripts/anotaciones.mjs` (ligada em puente_pc.mjs e copiar_scripts.mjs): todo o contrato, ids `an-` + 16 hex, PNG conferido pela assinatura + IHDR, corpo próprio até 6 MB + 64 KB (413 acima), 400 `datos` com `detalle` = campo, 404 `no_existe`, 409 `limite` (300), imagem com nosniff, no-store e CSP. Testes: pruebas/anotaciones.test.mjs (14); suíte com HOME falso passando. A tela (web/index.html) é do Codex.
 =======
