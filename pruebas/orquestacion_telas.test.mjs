@@ -124,7 +124,8 @@ test("Las conexiones manuales forman una cadena de hasta seis pasos", () => {
   assert.match(panel, /entrada.maxLength = 4000/);
   assert.match(panel, /accion: "guardar", id: anterior, nombre, pasos/);
   assert.match(panel, /accion: "borrar", id: flujo.id/);
-  assert.match(panel, /pedirPuente\("\/flujos\/ejecutar"[^]*?proyecto: proyecto.value, tarea: prompt.value.trim\(\)/);
+  assert.match(panel, /ejecutarFlujoDialogo\(configuracion.flujo, configuracion.nombre, proyecto.value, pedido,/);
+  assert.match(panel, /pedirPuente\("\/flujos\/ejecutar", \{ espera: 75000, datos: \{\s*id, proyecto, tarea, .*nombre_proyecto: nombreProyecto/);
   assert.match(panel, /pasosActuales.has\(id\).*completo \? "✓"/);
 });
 
@@ -149,12 +150,15 @@ test("Los textos de ejecución están en el diccionario y en la exportación", (
   }
 });
 
-test("Inicio muestra la elección antes de enviar el prompt por la ejecución existente", () => {
+test("Inicio y Ejecutar usan Muse por defecto y conservan la elección manual de Code", () => {
   assert.match(panel, /id === "inicio"\) \{\s*void pedirEjecucion\(\{ desdeInicio: true \}, origen\)/);
   assert.match(panel, /t\("Clique para pedir uma tarefa"\)/);
   assert.match(panel, /"O que você quer fazer\?"/);
-  assert.match(panel, /opciones\(selectorAgente, \[\["", t\("Deixar o Code escolher"\)\]/);
-  assert.match(panel, /if \(desdeInicio\) prompt.oninput = actualizarAgente/);
+  assert.match(panel, /\["muse", t\("Deixar o Muse orquestrar"\)\][^]*?\["", t\("Deixar o Code escolher"\)\][^]*?permiteMuse \? "muse" : ""/);
+  assert.match(panel, /if \(desdeInicio \|\| permiteMuse\) prompt.oninput = actualizarAgente/);
+  assert.match(panel, /pedirMuse\("planear", \{ pedido, proyecto: proyecto.value \}\)[^]*?mostrarPlanMuse\(dialogo, formulario, plan, pedido, proyecto.value/);
+  assert.match(panel, /editor.onsubmit = async evento => \{[^]*?pedirPuente\("\/flujos", \{ datos: \{ accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto \} \}\)[^]*?ejecutarFlujoDialogo\(guardado, nombre, proyecto, pedido,/);
+  assert.match(panel, /pedirMuse\("revisar", \{ ejecucion_flujo: item.id \}\)/);
   assert.match(panel, /t\("Code escolheu \{agente\}\. \{motivo\}"/);
   assert.match(panel, /opciones\(proyecto,[^]*?vinculado\?\.id\)/);
   assert.match(panel, /agenteEnInicio = agente;[^]*?dibujar\(\);[^]*?pedirPuente\("\/ejecutar"/);

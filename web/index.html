@@ -2455,6 +2455,12 @@
     }
     #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:182px; }
     #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
+    .es-programa #orquestacion .orq-nodo[data-orq-nodo="code"] .orq-icono {
+      background:linear-gradient(135deg,#91baff,#b69aff,#eca9ef);
+    }
+    #orquestacion .orq-plan { margin:0; padding-inline-start:24px; }
+    #orquestacion .orq-plan > li { padding:10px 0; border-top:1px solid #ffffff28; }
+    #orquestacion .orq-plan .orq-formulario { gap:8px; }
     #orquestacion .orq-nodo:active { cursor:grabbing; }
     #orquestacion .orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
     #orquestacion .orq-nodo:focus { z-index:1; }
@@ -2577,6 +2583,7 @@
     #orquestacion .orq-dialogo-tarea button[type="submit"]:enabled { background:#93e4e0; color:#121212; }
     #orquestacion .orq-dialogo-tarea .orq-formulario { gap:14px; }
     #orquestacion .orq-dialogo-tarea textarea { min-height:9em; resize:vertical; }
+    #orquestacion .orq-dialogo .orq-plan textarea { min-height:4em; }
     #orquestacion .orq-destino-tarea { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:10px; }
     #orquestacion .orq-eleccion-tarea { margin:0; border-inline-start:2px solid #93e4e0; padding-inline-start:10px; }
     #orquestacion .orq-dialogo-tarea .orq-formulario > p:empty { display:none; }
@@ -17518,6 +17525,7 @@ SOFTWARE.
             rutaAusente,
             detalle: typeof resultado.detalle === "string" ? resultado.detalle : "",
             achados: resultado.achados,
+            bruto: typeof resultado.bruto === "string" ? resultado.bruto : "",
             local: respuesta.status === 428 ? resultado.local : undefined,
             id: typeof resultado.id === "string" ? resultado.id : ""
           });
@@ -30544,6 +30552,8 @@ self.addEventListener("fetch", evento => {
         const nodo = textoFaseIde;
         const buscar = selector => seccion.querySelector(selector);
         const limitar = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
+        const claveEstadoMuse = "codestudioEstadoMuse";
+        let estadoMuse = leerAjusteIde(claveEstadoMuse, "");
         let datos = null, reloj, consulta = null, operando = false, arrastre = null;
         let revisionTareas = "", revisionRegistro = "", revisionNodos = "", revisionPaleta = "";
         let filtro = "", filtroFase = "", bloqueado = false, ajustado = true, tituloPersonalizado = "";
@@ -30640,7 +30650,8 @@ self.addEventListener("fetch", evento => {
         const busqueda = control("busqueda"), paleta = control("paleta"), formulario = buscar("#nueva-tarea");
         const listaTareas = control("tareas"), selectorFase = buscar("#orq-fase"), aviso = control("aviso");
         const porAgente = id => datos?.agentes.find(agente => agente.id === id);
-        const nombreAgente = id => t(Object.hasOwn(agentes, id) ? agentes[id].nombre : "Code");
+        const esMuse = id => id === "code" && document.body.classList.contains("es-programa");
+        const nombreAgente = id => esMuse(id) ? "Muse" : t(Object.hasOwn(agentes, id) ? agentes[id].nombre : "Code");
         const fecha = valor => {
           if (!valor) return "";
           const instante = new Date(valor);
@@ -30956,12 +30967,13 @@ self.addEventListener("fetch", evento => {
           for (const [id, agente] of Object.entries(agentes)) {
             const vivo = porAgente(agente.tipo), tareas = datos?.tareas.filter(tarea => tarea.agente === agente.tipo) || [];
             const actuales = tareas.filter(tarea => tarea.fase !== "resuelto");
-            const titulo = id === "code" ? `Code · ${t("Orquestrador")}` : nombreAgente(id);
+            const titulo = id === "code" ? `${nombreAgente(id)} · ${t("Orquestrador")}` : nombreAgente(id);
             const modelo = id === "inicio" ? t("Clique para pedir uma tarefa") : id === "code"
               ? t("{total} tarefas", { total: datos?.tareas.length || 0 })
               : (agente.tipo === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || agente.tipo;
             agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
-            if (id === "code") agente.principal.append(nodo("span", t("Decide e delega"), "orq-estado"));
+            if (esMuse(id)) agente.principal.append(nodo("span", t(estadoMuse === "abierto" ? "Muse aberto" :
+              estadoMuse === "cerrado" ? "Muse fechado" : "Estado desconhecido"), "orq-estado"));
             if (trabajadores.includes(agente.tipo)) {
               const estado = t(Object.hasOwn(estados, vivo?.estado) ? estados[vivo.estado] : datos ? "Inativo" : "Estado desconhecido");
               const conteo = t("{total} tarefas · {activas} em ação", contarTareas(tareas));
@@ -31134,7 +31146,7 @@ self.addEventListener("fetch", evento => {
 
         function pintar() {
           if (!tituloPersonalizado) control("titulo").textContent = t("Orquestração");
-          const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas]);
+          const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas, esMuse("code"), estadoMuse]);
           if (revisionNodos !== revision) {
             revisionNodos = revision;
             for (const boton of seccion.querySelectorAll("button[data-i18n-aria][title]"))
@@ -31273,6 +31285,117 @@ self.addEventListener("fetch", evento => {
           return solicitarPuenteIde("/orquestacion" + ruta, opciones);
         }
 
+        function errorMuse(error) {
+          if (error.message === "sin_muse") return t("Abra o app do Muse (com a porta 9340) e tente de novo.");
+          if (["tiempo", "timeout"].includes(error.message)) return t("O Muse demorou demais para responder.");
+          if (error.message === "respuesta_invalida") return t("O Muse enviou uma resposta inválida.");
+          return errorOrquestacion(error);
+        }
+
+        async function pedirMuse(ruta, datos) {
+          let estado;
+          try {
+            const respuesta = await pedirPuente("/muse/" + ruta, { datos, espera: 255000 });
+            estado = "abierto";
+            return respuesta;
+          } catch (error) {
+            if (error.message === "sin_muse") estado = "cerrado";
+            if (["tiempo", "respuesta_invalida"].includes(error.message)) estado = "abierto";
+            throw error;
+          } finally {
+            if (estado && estado !== estadoMuse) {
+              estadoMuse = estado;
+              guardarAjusteIde(claveEstadoMuse, estado, true);
+              pintar();
+            }
+          }
+        }
+
+        function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto) {
+          const editor = nodo("form", "", "orq-formulario");
+          const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
+          const resumen = nodo("textarea", "");
+          resumen.rows = 2;
+          resumen.value = plan.resumen;
+          resumen.required = true;
+          const confirmar = botonEnviar("Confirmar e executar");
+          const volver = botonPanel(t("Voltar ao pedido"), () => {
+            bloqueo.abort();
+            editor.remove();
+            formulario.hidden = false;
+            formulario.querySelector("textarea").focus();
+          });
+          const campos = new Map();
+          let guardado, enviando = false;
+          const bloqueo = new AbortController();
+          dialogo.addEventListener("cancel", evento => { if (enviando) evento.preventDefault(); }, { signal: bloqueo.signal });
+          dialogo.addEventListener("close", () => bloqueo.abort(), { once: true, signal: bloqueo.signal });
+          for (const paso of plan.pasos) {
+            const fila = nodo("li", ""), controles = nodo("div", "", "orq-formulario");
+            const agente = nodo("select", ""), instruccion = nodo("textarea", "");
+            opciones(agente, trabajadores.map(id => [id, nombreAgente(id)]), paso.agente);
+            instruccion.value = paso.instruccion;
+            instruccion.maxLength = 4000;
+            instruccion.rows = 3;
+            instruccion.required = true;
+            const quitar = botonPanel(t("Remover passo"), () => {
+              campos.delete(fila);
+              fila.remove();
+              confirmar.disabled = !campos.size;
+              (campos.values().next().value?.agente || volver).focus();
+            });
+            campos.set(fila, { agente, instruccion });
+            controles.append(campo("Agente", agente), campo("Instrução", instruccion), quitar);
+            fila.append(controles);
+            pasos.append(fila);
+          }
+          editor.append(nodo("h3", t("Plano do Muse")), campo("Resumo", resumen), pasos, aviso, volver, confirmar);
+          formulario.hidden = true;
+          dialogo.append(editor);
+          resumen.focus();
+          editor.onsubmit = async evento => {
+            evento.preventDefault();
+            if (enviando || !campos.size) return;
+            const definicion = [...campos.values()].map(({ agente, instruccion }) => ({
+              agente: agente.value, instruccion: instruccion.value.trim()
+            }));
+            if (!resumen.value.trim() || definicion.some(paso => !paso.instruccion)) {
+              aviso.textContent = t("Preencha o resumo e a instrução de cada passo.");
+              return;
+            }
+            const nombre = (titulo || resumen.value.trim()).slice(0, 80);
+            const controles = [...editor.elements, dialogo.querySelector("button")];
+            enviando = true;
+            controles.forEach(control => { control.disabled = true; });
+            aviso.textContent = t("Iniciando…");
+            try {
+              const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto } });
+              if (!respuesta.flujo?.id) throw new Error("flujo");
+              guardado = respuesta.flujo.id;
+              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto);
+            } catch (error) {
+              aviso.textContent = errorOrquestacion(error);
+            } finally {
+              controles.forEach(control => { control.disabled = false; });
+              enviando = false;
+            }
+          };
+        }
+
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto) {
+          const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
+            id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {})
+          } });
+          ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
+            inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
+          nodosEjecucionFlujo = nodos;
+          dialogo.close();
+          abrirEjecucion(ejecucionFlujo.id, true, origen);
+          sinRutas = false;
+          pintar();
+          void consultarEjecuciones();
+        }
+
         function campo(rotulo, entrada) {
           entrada.id ||= `orq-campo-${++serieNodo}`;
           const etiqueta = nodo("label", t(rotulo));
@@ -31332,7 +31455,9 @@ self.addEventListener("fetch", evento => {
         async function pedirEjecucion(configuracion, origen) {
           const flujo = Boolean(configuracion.flujo), desdeInicio = configuracion.desdeInicio === true;
           const destinosNuevos = !flujo && document.body.classList.contains("es-programa");
+          const permiteMuse = destinosNuevos;
           let agente = configuracion.agente || "claude";
+          const usaMuse = () => permiteMuse && selectorAgente.value === "muse";
           const dialogo = dialogoOrquestacion(desdeInicio ? "O que você quer fazer?" : flujo ? "Executar fluxo" : "Executar", origen);
           if (desdeInicio) dialogo.classList.add("orq-dialogo-tarea");
           const formulario = nodo("form", "", "orq-formulario");
@@ -31350,9 +31475,11 @@ self.addEventListener("fetch", evento => {
             nombreProyecto.title = t("Use de 1 a 60 caracteres: letras, números, espaços, hífen ou sublinhado.");
           }
           const selectorAgente = nodo("select", "");
-          if (desdeInicio) {
-            opciones(selectorAgente, [["", t("Deixar o Code escolher")],
-              ...trabajadores.map(id => [id, nombreAgente(id)])], "");
+          if (desdeInicio || permiteMuse) {
+            opciones(selectorAgente, [
+              ...(permiteMuse ? [["muse", t("Deixar o Muse orquestrar")]] : []),
+              ["", t("Deixar o Code escolher")], ...trabajadores.map(id => [id, nombreAgente(id)])
+            ], permiteMuse ? "muse" : "");
           } else if (!flujo && !configuracion.agente) {
             opciones(selectorAgente, trabajadores.map(id => [id, nombreAgente(id)]), agente);
             formulario.append(campo("Agente", selectorAgente));
@@ -31361,7 +31488,7 @@ self.addEventListener("fetch", evento => {
           titulo.maxLength = 200;
           titulo.value = (configuracion.titulo || "").slice(0, titulo.maxLength);
           prompt.value = configuracion.prompt || "";
-          prompt.maxLength = 20000;
+          prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
           prompt.rows = desdeInicio ? 9 : 6;
           prompt.required = true;
           enviar.disabled = true;
@@ -31372,11 +31499,20 @@ self.addEventListener("fetch", evento => {
             formulario.append(campo("Prompt", prompt), destino, eleccion);
           } else {
             formulario.append(campo("Projeto", proyecto));
+            if (permiteMuse) formulario.append(campo("Agente", selectorAgente), eleccion);
             if (!flujo) formulario.append(campo("Título", titulo));
             formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
           }
           if (campoNombre) formulario.append(campoNombre);
-          formulario.append(confirmacion, aviso, enviar);
+          const bruto = nodo("pre", "", "orq-detalle"), usarCode = botonPanel(t("Usar o Code"), () => {
+            selectorAgente.value = "";
+            aviso.textContent = bruto.textContent = "";
+            bruto.hidden = usarCode.hidden = true;
+            actualizarAgente();
+            enviar.focus();
+          });
+          bruto.hidden = usarCode.hidden = true;
+          formulario.append(confirmacion, aviso, bruto, usarCode, enviar);
           dialogo.append(formulario);
           dialogo.showModal();
           prompt.focus();
@@ -31390,7 +31526,7 @@ self.addEventListener("fetch", evento => {
                 return;
               }
               if (proyecto.value === "ninguno") {
-                confirmacion.textContent = agente === "ollama"
+                confirmacion.textContent = !usaMuse() && agente === "ollama"
                   ? t("O Ollama vai responder localmente sem criar uma pasta.")
                   : t("O agente trabalha numa pasta de rascunho própria; seus projetos não são tocados");
                 return;
@@ -31409,10 +31545,11 @@ self.addEventListener("fetch", evento => {
           }
           proyecto.onchange = confirmarProyecto;
           function actualizarAgente() {
-            const automatico = desdeInicio && !selectorAgente.value;
+            const automatico = (desdeInicio || permiteMuse) && !selectorAgente.value;
             const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value) : null;
             agente = sugerencia?.agente || selectorAgente.value;
-            if (desdeInicio) {
+            prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
+            if (desdeInicio || permiteMuse) {
               eleccion.hidden = !automatico || !prompt.value.trim();
               const propuesta = eleccion.hidden ? "" : t("Code escolheu {agente}. {motivo}", {
                 agente: nombreAgente(agente), motivo: t(sugerencia.motivo)
@@ -31425,13 +31562,20 @@ self.addEventListener("fetch", evento => {
             confirmarProyecto();
           }
           selectorAgente.onchange = actualizarAgente;
-          if (desdeInicio) prompt.oninput = actualizarAgente;
+          if (desdeInicio || permiteMuse) prompt.oninput = actualizarAgente;
           let enviando = false, proyectosCargados = false;
           dialogo.addEventListener("cancel", evento => { if (enviando) evento.preventDefault(); });
           dialogo.querySelector("button").onclick = () => { if (!enviando) dialogo.close(); };
           formulario.onsubmit = async evento => {
             evento.preventDefault();
-            if (enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
+            if (formulario.hidden || enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
+            const pedido = prompt.value.trim();
+            if (usaMuse() && pedido.length > 8000) {
+              aviso.textContent = t("O pedido ao Muse deve ter até 8.000 caracteres.");
+              return;
+            }
+            bruto.hidden = usarCode.hidden = true;
+            bruto.textContent = "";
             const nuevo = destinosNuevos && proyecto.value === "nuevo";
             if (nuevo && !nombreProyecto.value.trim()) {
               aviso.textContent = t("Digite o nome do projeto.");
@@ -31439,23 +31583,31 @@ self.addEventListener("fetch", evento => {
               return;
             }
             enviar.disabled = enviando = true;
-            aviso.textContent = t("Iniciando…");
+            const planear = usaMuse();
+            aviso.textContent = t(planear ? "Muse está planejando…" : "Iniciando…");
             if (destinosNuevos) nombreProyecto.disabled = titulo.disabled = true;
             if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = true;
-            if (desdeInicio) {
+            if (desdeInicio && !planear) {
               agenteEnInicio = agente;
               dibujar();
             }
             try {
+              if (planear) {
+                const { plan, bruto } = await pedirMuse("planear", { pedido, proyecto: proyecto.value });
+                if (typeof plan?.resumen !== "string" || !plan.resumen.trim() || !Array.isArray(plan.pasos) ||
+                    plan.pasos.length < 1 || plan.pasos.length > 6 || plan.pasos.some(paso =>
+                      !trabajadores.includes(paso?.agente) || typeof paso.instruccion !== "string" ||
+                      !paso.instruccion.trim() || paso.instruccion.length > 4000)) {
+                  throw Object.assign(new Error("respuesta_invalida"), { bruto });
+                }
+                aviso.textContent = "";
+                mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen, nombreProyecto.value.trim());
+                return;
+              }
               if (flujo) {
-                const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
-                  id: configuracion.flujo, proyecto: proyecto.value, tarea: prompt.value.trim()
-                } });
-                ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: configuracion.flujo, nombre: configuracion.nombre,
-                  pasos: respuesta.pasos, inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
-                nodosEjecucionFlujo = configuracion.nodos;
-                dialogo.close();
-                abrirEjecucion(ejecucionFlujo.id, true, origen);
+                await ejecutarFlujoDialogo(configuracion.flujo, configuracion.nombre, proyecto.value, pedido,
+                  configuracion.nodos, dialogo, origen);
+                return;
               } else {
                 const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
                   agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(),
@@ -31472,7 +31624,12 @@ self.addEventListener("fetch", evento => {
               pintar();
               void consultarEjecuciones();
             } catch (error) {
-              aviso.textContent = errorOrquestacion(error, agente);
+              aviso.textContent = planear ? errorMuse(error) : errorOrquestacion(error, agente);
+              if (planear) {
+                usarCode.hidden = false;
+                bruto.textContent = error.bruto || "";
+                bruto.hidden = !bruto.textContent;
+              }
             } finally {
               enviar.disabled = enviando = false;
               if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
@@ -31514,7 +31671,7 @@ self.addEventListener("fetch", evento => {
             else enviar.disabled = requiereProyecto;
           }
           proyectosCargados = true;
-          if (desdeInicio) actualizarAgente();
+          if (desdeInicio || permiteMuse) actualizarAgente();
           else confirmarProyecto();
         }
 
@@ -31650,6 +31807,37 @@ self.addEventListener("fetch", evento => {
           return [estadoEjecucion(e), duracion(e), e.rama, fecha(e.inicio)].filter(Boolean).join(" · ");
         }
 
+        const revisionesMuse = new Map();
+        let panelRevisionMuse;
+
+        function pintarRevisionMuse(item) {
+          if (!panelRevisionMuse) return;
+          const revision = revisionesMuse.get(item.id);
+          const disponible = item.estado === "terminado";
+          panelRevisionMuse.hidden = !disponible;
+          if (!disponible || (panelRevisionMuse.childElementCount && panelRevisionMuse.revision === revision)) return;
+          panelRevisionMuse.revision = revision;
+          const aviso = estadoLocal();
+          const pedir = botonPanel(t("Pedir revisão ao Muse"), async () => {
+            if (revisionesMuse.get(item.id)?.pendiente) return;
+            revisionesMuse.set(item.id, { pendiente: true });
+            pintarRevisionMuse(item);
+            try {
+              const { texto } = await pedirMuse("revisar", { ejecucion_flujo: item.id });
+              if (typeof texto !== "string" || !texto.trim()) throw new Error("respuesta_invalida");
+              revisionesMuse.set(item.id, { texto });
+            } catch (error) {
+              revisionesMuse.set(item.id, { error: errorMuse(error), bruto: error.bruto });
+            }
+            if (vistaHerramienta === "ejecucion" && esDetalleFlujo && idDetalle === item.id) pintarRevisionMuse(item);
+          });
+          pedir.disabled = Boolean(revision?.pendiente);
+          aviso.textContent = revision?.pendiente ? t("Muse está revisando…") : revision?.error || "";
+          panelRevisionMuse.replaceChildren(pedir, aviso);
+          if (revision?.texto) panelRevisionMuse.append(nodo("strong", t("Parecer do Muse")), nodo("p", revision.texto, "orq-detalle"));
+          if (revision?.bruto) panelRevisionMuse.append(nodo("pre", revision.bruto, "orq-detalle"));
+        }
+
         function abrirEjecucion(id, flujo, origen) {
           idDetalle = id;
           esDetalleFlujo = flujo;
@@ -31660,6 +31848,8 @@ self.addEventListener("fetch", evento => {
           salidaViva.tabIndex = 0;
           salidaViva.setAttribute("aria-label", t("Saída da execução"));
           cuerpo.append(contenidoEjecucion, salidaViva, avisoHerramienta);
+          panelRevisionMuse = flujo && document.body.classList.contains("es-programa") ? nodo("div", "", "orq-cuerpo") : null;
+          if (panelRevisionMuse) cuerpo.append(panelRevisionMuse);
           pintarEjecucion();
           void consultarEjecuciones(true);
         }
@@ -31720,6 +31910,7 @@ self.addEventListener("fetch", evento => {
             if (pasoConFoco) [...contenidoEjecucion.querySelectorAll("[data-orq-paso]")]
               .find(boton => boton.dataset.orqPaso === pasoConFoco)?.focus();
           }
+          pintarRevisionMuse(item);
           salidaViva.hidden = esDetalleFlujo;
           if (salidaViva.textContent !== salida) {
             const alFinal = salidaViva.scrollHeight - salidaViva.scrollTop <= salidaViva.clientHeight + 20;

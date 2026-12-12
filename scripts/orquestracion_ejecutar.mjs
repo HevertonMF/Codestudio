@@ -58,7 +58,7 @@ const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
 const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
 const TIEMPO_OLLAMA_EJEC = 15 * 60_000, TIEMPO_MAX_EJECUCION = 12 * 3600_000;
 const SIN_AGENTE_MS = 10 * 60_000, DONE_MINIMO_MS = 20_000;
-const MAX_RESUMEN_CLI = 64 * 1024;
+const MAX_RESUMEN_CLI = 64 * 1024, MAX_STAT_PASO = 4000;
 // solo las pruebas cambian estos tiempos (la máquina sigue siendo 127.0.0.1)
 const intervalo = () => Number(process.env.CODESTUDIO_ORQ_INTERVALO) || 5000;
 const tiempoChat = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_CHAT) || 120_000;
@@ -94,7 +94,7 @@ const CAMPOS_EJ = {
   id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
-  en_worktree: "b", prompt: "s", ruta: "s", modo: "s",
+  en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -130,7 +130,7 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s" }),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   return { ejecuciones, flujos, flujos_ejec };
@@ -291,7 +291,7 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (o.agente !== "ollama") {
     ej.modo = o.modo === "directo" ? "directo" : "orca";
@@ -818,7 +818,10 @@ async function lanzarPaso(feId, i, resumenAnterior) {
   const paso = fe.definicion[i];
   const diff = paso.agente === "ollama" && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
   const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
-    proyecto: fe.proyecto, ejecucion_flujo: fe.id, paso: i };
+    proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i };
+  // dónde estaba la rama al empezar el paso: el diff de cada paso va de aquí al inicio del siguiente (lo usa la revisión del Muse)
+  if (fe.repo) o.inicio_sha = i > 0 && ramaValida(fe.rama) ? await punta(fe.repo, fe.rama) || fe.base_sha : fe.base_sha;
+  if (i > 0 && leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
   if (paso.agente !== "ollama") Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
     modo: fe.modo });
   // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
@@ -998,7 +1001,7 @@ async function ejecutar(c, proyectos, vincular) {
   return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(ej.modo ? { modo: ej.modo } : {}), ...(proyecto ? { proyecto } : {}) };
 }
 
-async function ejecutarFlujo(c, proyectos) {
+async function ejecutarFlujo(c, proyectos, vincular) {
   const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
   if (typeof c.tarea !== "string" || !c.tarea.trim()) throw falla("tarea");
@@ -1006,9 +1009,34 @@ async function ejecutarFlujo(c, proyectos) {
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
-  if (flujo.pasos.some(p => p.agente !== "ollama")) {
+  const agentes = flujo.pasos.map(p => p.agente);
+  const conRama = agentes.some(a => a !== "ollama");
+  let proyecto;
+  if (c.proyecto === "nuevo") {
+    const { nombre, slug: s } = nombreProyectoNuevo(c.nombre_proyecto);
+    if (typeof vincular !== "function") throw falla("proyecto", 500);
+    const destino = rutaDentro(carpetaProyectosNuevos(), s);
+    if (fs.existsSync(destino)) throw falla("existe", 409);
+    if (conRama) fe.modo = await elegirModo(agentes);
+    if (agentes.includes("ollama")) await elegirModelo();
+    const listo = await prepararCarpetaNueva(destino, nombre, fe.tarea, fe.modo === "orca");
+    let p;
+    try { p = vincular(nombre, listo.ruta); }
+    catch (err) { borrarCreada(listo.ruta); throw err; }
+    proyecto = { id: p.id, nombre: p.nombre, ruta: p.ruta };
+    Object.assign(fe, conRama ? listo : {}, { proyecto: p.id, ruta: p.ruta });
+  } else if (c.proyecto === "ninguno") {
+    if (conRama) fe.modo = await elegirModo(agentes);
+    if (agentes.includes("ollama")) await elegirModelo();
+    if (conRama) {
+      const carpeta = `${crypto.randomBytes(3).toString("hex")}-${slug(fe.nombre, 40) || "tarea"}`;
+      Object.assign(fe, await prepararCarpetaNueva(
+        rutaDentro(carpetaTareasSueltas(), carpeta, 0o700), fe.nombre, fe.tarea, fe.modo === "orca"));
+    }
+    proyecto = { nombre: NOMBRE_TAREA_SUELTA, ruta: fe.ruta || null };
+  } else if (conRama) {
     Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
-    fe.modo = await comprobarModo(fe.repo, flujo.pasos.map(p => p.agente));
+    fe.modo = await comprobarModo(fe.repo, agentes);
   } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) fe.proyecto = c.proyecto;
   cambiar(e => {
     e.flujos_ejec.push(fe);
@@ -1022,7 +1050,44 @@ async function ejecutarFlujo(c, proyectos) {
   try { await lanzarPaso(fe.id, 0, null); }
   catch (err) { cerrarFlujo(fe.id, "error", err.message); throw err; }
   const actual = leerGuardado().flujos_ejec.find(f => f.id === fe.id);
-  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), ...(fe.modo ? { modo: fe.modo } : {}) };
+  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), ...(fe.modo ? { modo: fe.modo } : {}), ...(proyecto ? { proyecto } : {}) };
+}
+
+// ---- lo que el Muse revisa de un flujo: resumen y diff --stat de cada paso (POST /pc/orquestacion/muse/revisar) ----
+const shaValido = v => typeof v === "string" && /^[0-9a-f]{40,64}$/.test(v);
+async function punta(repo, rama) {
+  const r = await ejecutarGit(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${rama}^{commit}`], { timeout: 15_000 });
+  return r.codigo === 0 && shaValido(r.stdout.trim()) ? r.stdout.trim() : null;
+}
+async function statEntre(repo, desde, hasta) {
+  const r = await ejecutarGit(repo, ["-c", "core.quotepath=off", "diff", "--stat=120", "--no-color", "--no-renames", `${desde}..${hasta}`], { timeout: 30_000 });
+  return r.codigo === 0 ? corto(r.stdout.trimEnd(), MAX_STAT_PASO) : null;
+}
+export async function datosRevisionFlujo(id) {
+  const e = leerGuardado(), fe = e.flujos_ejec.find(f => f.id === id);
+  if (!fe) throw falla("no_existe", 404);
+  const ejs = fe.definicion.map((_, i) => (fe.pasos[i] ? buscarEj(e, fe.pasos[i]) || null : null));
+  const conGit = !!fe.repo && ramaValida(fe.rama);
+  const pasos = [];
+  for (const [i, d] of fe.definicion.entries()) {
+    const x = ejs[i], p = { n: i + 1, agente: d.agente, instruccion: d.instruccion, estado: x?.estado || "pendiente" };
+    if (x?.resumen) p.resumen = x.resumen;
+    if (x?.error) p.error = x.error;
+    if (x && conGit && shaValido(x.inicio_sha)) {
+      const siguiente = ejs[i + 1]?.inicio_sha, hasta = shaValido(siguiente) ? siguiente : `refs/heads/${fe.rama}`;
+      const stat = await statEntre(fe.repo, x.inicio_sha, hasta).catch(() => null);
+      if (stat !== null) p.stat = stat;
+    }
+    pasos.push(p);
+  }
+  const r = { id: fe.id, nombre: fe.nombre, tarea: fe.tarea || "", estado: fe.estado, pasos };
+  if (fe.error) r.error = fe.error;
+  if (fe.rama) r.rama = fe.rama;
+  if (conGit) {
+    const total = await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }).catch(() => null);
+    if (total) r.total = { archivos: total.archivos, inserciones: total.inserciones, borrados: total.borrados, stat: total.stat };
+  }
+  return r;
 }
 
 // ---- detalle de una ejecución ----
@@ -1177,7 +1242,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));
         else responder(405, { error: "metodo" });
         break;
-      case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos)); break;
+      case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular)); break;
       case "/pc/orquestacion/flujos/ejecuciones":
         responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));
         break;

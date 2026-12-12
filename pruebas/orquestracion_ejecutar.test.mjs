@@ -1028,3 +1028,20 @@ test("seguridad: sin shell, sin red fuera de 127.0.0.1, empaquetado en el progra
   assert.match(fuente, /host: "127\.0\.0\.1"/);
   assert.match(fs.readFileSync(path.join(raiz, "escritorio", "copiar_scripts.mjs"), "utf8"), /"orquestracion_ejecutar\.mjs"/);
 });
+
+test("flujo: crea y vincula un proyecto nuevo antes de ejecutar sus pasos", async () => {
+  limpiarCreadas();
+  const creado = await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Plan del Muse",
+    pasos: [{ agente: "codex", instruccion: "Preparar el proyecto" }] });
+  assert.equal(creado.status, 200);
+  const respuesta = await post("/pc/orquestacion/flujos/ejecutar", {
+    id: creado.cuerpo.flujo.id, proyecto: "nuevo", nombre_proyecto: "Proyecto del Muse", tarea: "Preparar el proyecto",
+  });
+  assert.equal(respuesta.status, 200, JSON.stringify(respuesta.cuerpo));
+  const { proyecto, pasos } = respuesta.cuerpo;
+  assert.equal(proyecto.ruta, path.join(fs.realpathSync(proyectosNuevos()), "proyecto-del-muse"));
+  assert.equal(vinculados()[proyecto.id].ruta, proyecto.ruta);
+  const paso = await esperar(async () => { const v = await ejecucion(pasos[0]); return v.estado === "trabajando" && v; });
+  assert.equal(paso.ruta, proyecto.ruta);
+  await post("/pc/orquestacion/cancelar", { id: respuesta.cuerpo.ejecucion_flujo });
+});

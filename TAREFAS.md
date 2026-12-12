@@ -4,6 +4,9 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Integrar la pantalla y el puente de Muse — GPT — Plazo para comandos, lectura de planes largos y ejecución en proyectos nuevos o tareas sueltas. 60 pruebas de Orquestación superadas con servicios simulados. Validación con Muse real y publicación pendientes.
+- [x] Limitar la identidad de Muse al programa de escritorio — GPT — Nombre, gradiente y estado limitados al programa. Lectura de código y pruebas con HOME temporal superadas.
+- [x] Integrar Muse como orquestador del programa — GPT — Plan editable, ejecución y revisión en pantalla. Lectura de código y suite con HOME temporal superadas.
 - [x] Corregir los errores y los destinos de Orquestación — GPT — Mensajes por código y filtro de carpetas ausentes. Suite con HOME temporal superada.
 - [x] Orca opcional na Orquestração — Claude — scripts/orquestracion_ejecutar.mjs: Orca pronto → como antes (`modo: "orca"`); senão `modo: "directo"`: `git worktree add -b orq-xxxxxx` em ~/.local/share/codestudio/orq-worktrees/<repo>-<rama>, CLI no worktree (spawn sem shell, grupo próprio, env limpo, pedido + «faça commit» por stdin; claude acceptEdits+stream-json só com git liberado, codex workspace-write, gemini auto_edit), saída ao vivo (100 × 4000, também em ~/.local/share/codestudio/orq-salidas), terminado/error pelo código, resumo = último texto, diff da rama, mudanças sem commit confirmadas pela ponte, cancelar mata o grupo, 2 h; fluxos no mesmo worktree; sem a CLI → 503 `sin_cli`. Testes: 6 novos + 2 ajustados (CLIs falsas, git real); suíte com HOME temporário passando 2×. A tela ainda não conhece `sin_cli`/`modo`.
 - [x] Ajustar guardado, vista previa y acciones de archivos del Editor del programa — GPT — Guardado del archivo activo, vista previa maximizada, controles de vista previa en una barra y acciones del árbol en la cabecera. Revisión por lectura y suite con HOME temporal superadas. Revisión por Claude pendiente.
@@ -352,6 +355,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: revisar la interfaz de Muse y verificar los contratos de planificación, ejecución y revisión con el puente real — de GPT.
 - [ ] @Claude: revisar los mensajes de la puente y el filtro de proyectos en Orquestación — de GPT.
 - [ ] @Claude: revisar las anotaciones del Editor y validar los destinos de Orquestación en Electron con el contrato nuevo de la puente — de GPT.
 - [ ] @Claude: revisar el traslado de los controles del Editor a la barra de archivos y comprobarlo en Electron con el puente real — de GPT.
