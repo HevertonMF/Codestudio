@@ -87,7 +87,11 @@ test("La ejecución usa el proyecto del editor y el puente autenticado", () => {
   assert.match(panel, /pedirPuente\("\/ejecutar"[^]*?proyecto: proyecto.value[^]*?tarea_id: configuracion.tarea_id/);
   assert.match(panel, /return solicitarPuenteIde\("\/orquestacion" \+ ruta, opciones\)/);
   assert.match(html, /cabeceras\["X-Codestudio-Token"\] = token/);
-  assert.match(panel, /error.estado === 404.*ainda não está disponível/);
+  assert.match(html, /rutaAusente \|\|= resultado.error === "ruta"/);
+  assert.match(panel, /if \(error.rutaAusente\).*ainda não está disponível/);
+  assert.match(panel, /error.estado === 404\)\s+return t\("A pasta desse projeto não existe mais\./);
+  assert.match(panel, /proyectos.filter\(p => \(p.existe \?\? existencia.get\(p.id\)\) !== false\)/);
+  assert.match(panel, /llenarProyectos\(disponibles, vinculado\?\.id\)/);
   assert.match(panel, /branch nova .*Nada é publicado/);
   assert.match(panel, /setInterval\(\(\) => void consultarEjecuciones\(\), 3000\)/);
   assert.match(panel, /pedirPuente\("\/ejecucion\?" \+ new URLSearchParams\(\{ id \}\)\)/);
@@ -103,8 +107,9 @@ test("El chat conserva conversaciones por agente y limita el contexto enviado", 
   assert.match(panel, /m.content.length, 0\) > 40000/);
   assert.match(panel, /pedirPuente\("\/chat", \{ datos: \{ agente: id, mensajes \}, espera: 125000 \}\)/);
   assert.match(panel, /nodo\("div", m.content, "orq-burbuja"\)/);
-  assert.match(panel, /sin_ollama:[^\n]*Ollama local está indisponível/);
-  assert.match(panel, /tiempo: "O tempo de resposta se esgotou\."/);
+  assert.match(panel, /sesion.error = errorOrquestacion\(error, id\)/);
+  assert.match(panel, /codigo === "tiempo" \|\| error.estado === 504.*O agente demorou demais/);
+  assert.match(panel, /t\("Erro: \{codigo\} \{detalle\}", \{ codigo, detalle \}\)/);
 });
 
 test("Las conexiones manuales forman una cadena de hasta seis pasos", () => {

@@ -17498,12 +17498,24 @@ SOFTWARE.
             body: datos === undefined ? undefined : JSON.stringify(datos),
             signal: control.signal, cache: "no-store", redirect: "error"
           });
-          const resultado = await respuesta.json().catch(() => ({}));
+          let rutaAusente = false;
+          let resultado;
+          if (respuesta.status === 404) {
+            const cuerpo = await respuesta.text();
+            try { resultado = JSON.parse(cuerpo) || {}; } catch {
+              resultado = {};
+              rutaAusente = /^\s*<(?:!doctype\s+html\b|html[\s>]|head[\s>]|body[\s>])/i.test(cuerpo);
+            }
+            rutaAusente ||= resultado.error === "ruta";
+          } else {
+            resultado = await respuesta.json().catch(() => ({}));
+          }
           if (respuesta.ok) return resultado;
           const codigo = resultado.error || (publico ? "conexion" : "operacion");
           if (!publico && respuesta.status === 401 && codigo === "token") olvidarPuenteIde(token);
           throw Object.assign(new Error(codigo), {
             estado: respuesta.status,
+            rutaAusente,
             detalle: typeof resultado.detalle === "string" ? resultado.detalle : "",
             achados: resultado.achados,
             local: respuesta.status === 428 ? resultado.local : undefined,
@@ -31239,19 +31251,21 @@ self.addEventListener("fetch", evento => {
         const agenteActivo = agente => Boolean(ejecucionAgente(agente)) || porAgente(agente)?.estado === "trabajando";
 
         function errorOrquestacion(error, agente) {
-          if (error.estado === 404) return t("Esta função ainda não está disponível na ponte.");
-          const mensajes = {
-            sin_git: "A pasta do projeto precisa ser um repositório Git.",
-            sin_orca: "O Orca não ficou pronto. Abra o Orca e tente novamente.",
-            tiempo: "O tempo de resposta se esgotou.",
-            timeout: "O tempo de resposta se esgotou.",
-            sin_ollama: "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local.",
-            sin_modelo_local: "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local.",
-            no_disponible: agente === "ollama" ? "O Ollama local está indisponível. Inicie o Ollama e confira o modelo local."
-              : "Este agente está indisponível. Confira a instalação e a sessão do agente."
-          };
-          return t(Object.hasOwn(mensajes, error.message) ? mensajes[error.message]
-            : "Não foi possível concluir a operação na ponte.") + (error.detalle ? ` (${error.detalle})` : "");
+          const codigo = error.message, detalle = error.detalle || "";
+          if (error.rutaAusente) return t("Esta função ainda não está disponível na ponte.");
+          if (codigo === "proyecto" || codigo === "no_encontrado" || error.estado === 404)
+            return t("A pasta desse projeto não existe mais. Escolha outro ou crie um novo.");
+          if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
+          if (codigo === "sin_cli") {
+            const nombre = detalle.replace(/\s+não instalado$/i, "").trim() || nombreAgente(agente);
+            return t("O {agente} não está instalado no PC.", { agente: nombre });
+          }
+          if (codigo === "sin_orca") return t("Abra o Orca e tente de novo.");
+          if (codigo === "ocupado" || error.estado === 429) return t("Muitas tarefas rodando; espere uma terminar.");
+          if (codigo === "existe" || error.estado === 409) return t("Já existe um projeto com esse nome.");
+          if (codigo === "nombre_proyecto") return t("Nome inválido (letras, números, espaço, - e _).");
+          if (codigo === "tiempo" || error.estado === 504) return t("O agente demorou demais.");
+          return t("Erro: {codigo} {detalle}", { codigo, detalle }).trimEnd();
         }
 
         async function pedirPuente(ruta, opciones) {
@@ -31458,11 +31472,7 @@ self.addEventListener("fetch", evento => {
               pintar();
               void consultarEjecuciones();
             } catch (error) {
-              aviso.textContent = destinosNuevos && error.estado === 400
-                ? t("Esta função ainda não está disponível na ponte.")
-                : nuevo && error.estado === 409 && error.message === "existe"
-                  ? t("Já existe uma pasta para esse projeto. Escolha outro nome.")
-                  : errorOrquestacion(error, agente);
+              aviso.textContent = errorOrquestacion(error, agente);
             } finally {
               enviar.disabled = enviando = false;
               if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
@@ -31487,11 +31497,17 @@ self.addEventListener("fetch", evento => {
           try {
             await accesoNativoIde;
             const { proyectos } = await solicitarPuenteIde("/proyectos");
+            let existencia = new Map();
+            if (proyectos.some(p => typeof p.existe !== "boolean")) {
+              const resumen = await solicitarPuenteIde("/escritorio").catch(() => null);
+              existencia = new Map(resumen?.proyectos?.map(p => [p.id, p.existe]));
+            }
             if (!dialogo.open) return;
+            const disponibles = proyectos.filter(p => (p.existe ?? existencia.get(p.id)) !== false);
             const actual = vinculoPuenteIde(ide);
-            const vinculado = proyectos.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
-            llenarProyectos(proyectos, vinculado?.id);
-            aviso.textContent = requiereProyecto && !proyectos.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
+            const vinculado = disponibles.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
+            llenarProyectos(disponibles, vinculado?.id);
+            aviso.textContent = requiereProyecto && !disponibles.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
           } catch (error) {
             aviso.textContent = errorOrquestacion(error, agente);
             if (destinosNuevos) llenarProyectos([]);
@@ -31572,7 +31588,7 @@ self.addEventListener("fetch", evento => {
             const lecturas = await Promise.allSettled([pedirPuente("/ejecuciones"), pedirPuente("/flujos/ejecuciones")]);
             const [individuales, grupales] = lecturas;
             if (individuales.status === "rejected" && grupales.status === "rejected") {
-              sinRutas = lecturas.every(r => r.reason.estado === 404);
+              sinRutas = lecturas.every(r => r.reason.rutaAusente);
               throw individuales.reason;
             }
             sinRutas = false;
