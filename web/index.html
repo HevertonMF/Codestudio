@@ -2370,17 +2370,18 @@
     .ide-diseno-lienzo { overflow:auto; background:var(--surface-2); padding:var(--espacio-2); margin:var(--espacio-2) 0; border-radius:var(--radio-tarjeta); }
     .ide-diseno-lienzo iframe { display:block; height:260px; margin:auto; border:0; background:var(--surface); }
     .ide-diseno-codigo { display:block; width:100%; min-height:115px; font:var(--texto-pequeno) var(--mono); margin:var(--espacio-2) 0; }
-    .ide-regla-previa { display:grid; gap:var(--espacio-1); padding:var(--espacio-2); font:var(--texto-pequeno) var(--mono); }
+    .ide-regla-previa { padding:var(--espacio-2); }
     .ide-regla-previa[hidden], .ide-tirador-previa[hidden] { display:none !important; }
-    .ide-regla-escala { position:relative; border-top:1px solid var(--control-line); height:var(--espacio-5); margin:0 auto; max-width:100%; }
-    .ide-regla-escala span { position:absolute; border-left:1px solid var(--control-line); padding-left:var(--espacio-1); color:var(--muted); }
-    .ide-regla-escala .ide-regla-corte {
-      position:absolute; top:0; width:var(--espacio-2); height:var(--espacio-3);
-      padding:0; border:0; border-radius:0 0 var(--radio-control) var(--radio-control);
-      background:var(--primary); transform:translateX(-50%); cursor:pointer;
+    .ide-menu-cortes {
+      position-area:block-start span-inline-end; position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;
+      margin:4px; padding:8px; width:max-content; max-width:calc(100vw - 16px); max-height:50dvh;
+      overflow:auto; border:1px solid var(--programa-borde-control); border-radius:var(--programa-radio);
+      background:var(--programa-superficie); color:var(--programa-texto);
+      box-shadow:var(--programa-sombra-flotante);
+      font:500 var(--programa-tamano)/1.35 var(--programa-fuente);
     }
-    .ide-regla-cortes { justify-content:center; }
-    .ide-regla-cortes .ide-mini { font:inherit; }
+    .ide-regla-cortes { display:grid; gap:2px; margin-top:4px; }
+    .ide-regla-cortes .btn { width:100%; text-align:start; }
     .ide-tirador-previa { position:absolute; top:40%; right:0; height:20%; width:var(--espacio-3); padding:0; border:1px solid var(--control-line);
       border-radius:var(--radio-control); background:var(--surface-2); cursor:ew-resize; touch-action:none; }
     .ide-comparar { display:grid; align-items:start; background:var(--surface-2); }
@@ -3427,11 +3428,18 @@
     }
     .es-programa #app > main { scroll-padding-block-start:56px; }
     .es-programa #ideExpandirProyecto { margin-inline-start:auto; }
+    .es-programa #ejercicios .ide-buscador:has(> #ideGit) { display:flex; flex-wrap:wrap; gap:4px; }
+    .es-programa #ejercicios .ide-buscador:has(> #ideGit) .ide-filtro { flex:1 0 100%; }
+    .es-programa #editor .ide-lateral:not([data-vista-lateral="archivos"]) > summary #ideRecolher { display:none; }
+    .es-programa #editor summary > #ideRecolher { flex:none; }
+    .es-programa #app:has(#ejercicios.active .ide-proyecto-expandido) > .barra-actividad { display:none; }
     .es-programa #ejCuerpo .ide-barra:has(#ideExpandirProyecto) .ide-estado:empty { display:none; }
     @media (max-width:850px) {
       .es-programa #ejCuerpo .ide-barra:has(#ideExpandirProyecto) .ide-estado { order:1; }
     }
-    .es-programa #app > main:has(#ejercicios.active .ide-proyecto-expandido) { overflow:hidden; }
+    .es-programa #app > main:has(#ejercicios.active .ide-proyecto-expandido) {
+      grid-column:1 / -1; overflow:hidden;
+    }
     .es-programa #app > main:has(#ejercicios.active .ide-proyecto-expandido) > :not(#ejercicios),
     .es-programa #ejercicios.active:has(.ide-proyecto-expandido) > :not(#ejCuerpo) { display:none; }
     .es-programa #app > main > #ejercicios.active:has(.ide-proyecto-expandido),
@@ -8538,6 +8546,8 @@ SOFTWARE.
         const otro = $("#ide"); if (otro && !c.contains(otro)) { const sec = otro.closest(".view"); if (sec) sec.innerHTML = ""; }   // un solo editor en la página (pestaña Editor o Proyectos)
         abrirIde(e);
         const editorPrograma = c.id === "editor" && document.body.classList.contains("es-programa");
+        const proyectoPrograma = c.id === "ejCuerpo" && !!window.codestudioNativo;
+        const botonGit = `<button class="btn small ghost" id="ideGit">${t("Git")}</button>`;
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             ${c.id === "editor" && !editorPrograma ? htmlCarpetaTrabajoIde(e) : ""}
             <div class="ide-barra">
@@ -8579,7 +8589,7 @@ SOFTWARE.
               </div>
               ${htmlModosIde()}
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
-              ${window.codestudioNativo && c.id === "ejCuerpo" ? `<button class="btn small ghost" type="button" id="ideExpandirProyecto" aria-controls="ide" title="${t("Expandir editor")}" aria-label="${t("Expandir editor")}">${ico("pantalla")}</button>` : ""}
+              ${proyectoPrograma ? `<button class="btn small ghost" type="button" id="ideExpandirProyecto" aria-controls="ide" title="${t("Expandir editor")}" aria-label="${t("Expandir editor")}">${ico("pantalla")}</button>` : ""}
             </div>
             ${c.id === "editor" ? '<div id="espaciosEstado" role="status" class="muted"></div>' : ""}
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
@@ -8587,8 +8597,8 @@ SOFTWARE.
             <div class="ide-cuerpo">
               ${c.id === "editor" ? htmlActividadEditorIde() : ""}
               <details class="ide-lateral" id="ideLateral" open><summary><span id="ideTituloLateral">${t("Arquivos")}</span>${editorPrograma ? htmlNombreCarpetaProgramaIde(e) : htmlAccionesArbolIde()}</summary>
-                <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button></div>
-                <button class="btn small ghost" id="ideGit">${t("Git")}</button>
+                <div class="ide-buscador"><input class="ide-filtro" id="ideFiltro" type="search" spellcheck="false" autocomplete="off" placeholder="${t("Buscar arquivo ou texto (Ctrl+P)")}" aria-label="${t("Buscar arquivo ou texto")}"><button class="btn small ghost" id="ideReemplazoProyecto" title="Ctrl+Shift+F">${t("Buscar no projeto")}</button>${proyectoPrograma ? botonGit : ""}</div>
+                ${proyectoPrograma ? "" : botonGit}
                 ${c.id === "editor" ? '<div id="ideGitLateral" class="ide-dialogo-git" tabindex="-1"></div>' : ""}
                 <div class="ide-acciones-espacio" id="ideAccionesEspacio" ${e.pc ? "" : "hidden"}></div>
                 <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
@@ -8718,13 +8728,14 @@ SOFTWARE.
             ajustarAlturasIde();
           };
           raiz.addEventListener("keydown", evento => {
-            if (evento.key === "Escape" && raiz.classList.contains("ide-proyecto-expandido")) {
+            if (evento.key === "Escape" && raiz.classList.contains("ide-proyecto-expandido") && !evento.target.closest(".ide-menu-cortes")) {
               evento.preventDefault();
               evento.stopPropagation();
               expandirProyecto.click();
             }
           }, true);
         }
+        if (editorPrograma) $("#ideLateral summary .ide-carpeta-identidad").after($("#ideRecolher"));
         agruparBarraIde();
         conectarFijadosIde();
         organizarBarraEditorIde();
@@ -14092,18 +14103,16 @@ SOFTWARE.
         girar.disabled = !anchoBase;
         const tirador = $(".ide-tirador-previa", marco);
         if (tirador) tirador.hidden = !libre;
-        let escalaRegla = 1;
         girar.setAttribute("aria-pressed", String(girado));
         if (ancho && !marco.hidden) {
           const escala = libre ? 1 : Math.min(1, Math.max(0, marco.clientWidth - 16) / ancho, Math.max(0.5, (marco.clientHeight - 16) / alto));
-          escalaRegla = escala;
           marco.style.setProperty("--ancho-dispositivo", ancho + "px");
           marco.style.setProperty("--alto-dispositivo", alto + "px");
           marco.style.setProperty("--escala-dispositivo", escala);
           marco.style.setProperty("--ancho-marco-dispositivo", ancho * escala + "px");
           marco.style.setProperty("--alto-marco-dispositivo", alto * escala + "px");
         }
-        pintarReglaDisenoIde(marco, ancho || previa.clientWidth, escalaRegla);
+        pintarReglaDisenoIde(marco, ancho || previa.clientWidth);
       }
       function conectarFaseIde() {
         $("#idePaleta").onclick = abrirPaletaIde;
@@ -14322,31 +14331,24 @@ SOFTWARE.
         ajustarPreviaFaseIde();
       }
 
-      function pintarReglaDisenoIde(marco, ancho, escala) {
+      function pintarReglaDisenoIde(marco, ancho) {
         const regla = $("#ideReglaPrevia");
         if (!regla) return;
         regla.hidden = marco.hidden;
-        if (regla.hidden) return;
+        if (regla.hidden || ide.panel !== "previa" || $("#idePanel").hidden) {
+          regla.menu.hidePopover();
+          return;
+        }
         regla.medida.textContent = ancho + " px";
         const maximo = anchoDisponibleDisenoIde(marco);
         const tirador = $(".ide-tirador-previa", marco);
         tirador.setAttribute("aria-valuemax", maximo);
         tirador.setAttribute("aria-valuenow", ancho);
         tirador.setAttribute("aria-valuetext", ancho + " px");
-        const anchoRegla = Math.round(ancho * escala);
-        const firma = [ancho, anchoRegla, maximo, ...regla.cortes].join(",");
+        const firma = [maximo, ...regla.cortes].join(",");
         if (firma === regla.firma) return;
         regla.firma = firma;
-        regla.escala.style.width = anchoRegla + "px";
-        regla.escala.replaceChildren();
-        const balizas = document.createDocumentFragment();
-        for (let marca = 0; marca < ancho; marca += 100 * Math.max(1, Math.ceil(ancho / 50000))) {
-          const baliza = textoFaseIde("span", (marca % (escala < 0.6 ? 200 : 100) === 0 && (ancho - marca) * escala > 26) ? marca : "");
-          baliza.setAttribute("aria-hidden", "true");
-          baliza.style.left = (100 * marca / ancho) + "%";
-          balizas.append(baliza);
-        }
-        regla.escala.append(balizas);
+        const enfocado = document.activeElement?.dataset.corte;
         regla.marcas.replaceChildren(...regla.cortes.map(corte => {
           const rotulo = t("CSS muda em {n} px", { n: corte });
           const marca = botonFaseIde(rotulo, () => {
@@ -14356,24 +14358,13 @@ SOFTWARE.
             guardarAjusteIde(claveAnchoDisenoIde(ide), Math.max(1, siguiente));
             guardarAjusteIde(claveDispositivoIde(ide), Number.isInteger(siguiente) && siguiente >= 280 && siguiente <= maximo ? "libre" : "corte");
             ajustarPreviaFaseIde();
-            regla.marcas.querySelector('[data-corte="' + corte + '"]')?.focus();
           });
-          marca.className = "ide-mini";
           marca.dataset.corte = corte;
           marca.dataset.paso = regla.pasos.get(corte) || "";
           marca.title = t("Clique para alternar entre {antes} e {depois} px.", { antes: corte - 1, depois: corte });
-          if (corte <= ancho) {
-            const baliza = nodoDisenoIde("button", "ide-regla-corte");
-            baliza.type = "button";
-            baliza.tabIndex = -1;
-            baliza.setAttribute("aria-label", rotulo);
-            baliza.title = rotulo;
-            baliza.onclick = () => marca.click();
-            baliza.style.left = (100 * corte / ancho) + "%";
-            regla.escala.append(baliza);
-          }
           return marca;
         }));
+        if (enfocado) regla.marcas.querySelector('[data-corte="' + enfocado + '"]')?.focus();
       }
 
       function conectarReglaDisenoIde() {
@@ -14385,13 +14376,26 @@ SOFTWARE.
         regla.cortes = [];
         regla.pasos = new Map();
         regla.medida = nodoDisenoIde("output", "");
-        regla.escala = nodoDisenoIde("div", "ide-regla-escala");
-        regla.marcas = nodoDisenoIde("div", "ide-diseno-fila ide-regla-cortes");
+        regla.marcas = nodoDisenoIde("div", "ide-regla-cortes");
         const estado = nodoDisenoIde("span", "muted");
         estado.setAttribute("role", "status");
-        const actualizar = botonFaseIde(t("Ler breakpoints do CSS"), () => leerCortesDisenoIde(ide, regla, estado));
-        const acciones = nodoDisenoIde("div", "ide-diseno-fila", regla.medida, actualizar, estado);
-        regla.append(acciones, regla.escala, regla.marcas);
+        const actualizar = botonFaseIde(t("Ler breakpoints do CSS"));
+        actualizar.autofocus = true;
+        const botonCortes = botonFaseIde(t("Largura da prévia") + " ▾");
+        botonCortes.setAttribute("popovertarget", "ideMenuCortes");
+        regla.menu = nodoDisenoIde("div", "ide-menu-cortes",
+          nodoDisenoIde("div", "ide-diseno-fila", regla.medida, actualizar), regla.marcas);
+        regla.menu.id = "ideMenuCortes";
+        regla.menu.setAttribute("popover", "auto");
+        regla.menu.onkeydown = evento => {
+          if (evento.key !== "Escape") return;
+          evento.preventDefault();
+          evento.stopPropagation();
+          regla.menu.hidePopover();
+          botonCortes.focus();
+        };
+        const acciones = nodoDisenoIde("div", "ide-diseno-fila", botonCortes, regla.menu, estado);
+        regla.append(acciones);
         marco.before(regla);
         const tirador = nodoDisenoIde("button", "ide-tirador-previa");
         tirador.type = "button";
@@ -23137,7 +23141,8 @@ self.addEventListener("fetch", evento => {
       function htmlModosIde() {
         const controlesPanel = window.codestudioNativo ? [
           ["terminal", "Terminal", '<path d="m4 6 6 6-6 6m8 0h8"/>', " (Ctrl+`)", "Ctrl+`"],
-          ["salida", "Saída", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 14h7"/>', "", ""]
+          ["salida", "Saída", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 14h7"/>', "", ""],
+          ["previa", "Prévia", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', "", ""]
         ].map(([panel, nombre, dibujo, atajo, tecla]) =>
           `<button type="button" data-panel-barra="${panel}" aria-controls="idePanel" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}${atajo}"${tecla ? ` aria-keyshortcuts="${tecla}"` : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>`).join("") : "";
         return `<span class="ide-modos" role="group" aria-label="${t("Modo do editor")}">${MODOS_IDE.map(([modo, nombre, dibujo]) =>
