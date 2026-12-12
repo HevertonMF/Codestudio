@@ -1,11 +1,11 @@
 // Puente con el PC, parte de la Orquestación que EJECUTA de verdad: mandar una tarea a un agente (Claude, Codex y Gemini
-// por el Orca, en un worktree propio del proyecto elegido; Ollama directo en este PC), seguirla, cancelarla, el chat de
-// prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
+// por el Orca si está abierto, o directo por la puente si no, en un worktree propio del proyecto elegido; Ollama directo en
+// este PC), seguirla, cancelarla, el chat de prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
 // Host y del token de scripts/puente_pc.mjs. Fechas en ms.
 //
 //   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo?,
 //        nombre_proyecto? } → 200 { id, agente, estado: "iniciando", proyecto?: { id?, nombre, ruta } } | 400 sin_git
-//          | 400 nombre_proyecto | 409 existe | 503 sin_orca | 503 orca_repo | 503 sin_ollama/sin_modelo_local | 429 ocupado
+//          | 400 nombre_proyecto | 409 existe | 503 sin_cli | 503 orca_repo | 503 sin_ollama/sin_modelo_local | 429 ocupado
 //        proyecto puede ser el id de un proyecto vinculado o:
 //          · "nuevo" + nombre_proyecto (1–60: letras, números, espacio, - y _) → se crea ~/Codestudio/projetos/<slug> (si ya
 //            existe, 409 existe) con git init -b main, un README.md con el nombre y la tarea y el commit «Inicio del proyecto»;
@@ -24,8 +24,11 @@
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
 // siempre por git_seguro.mjs. El worktree lo crea el Orca en el repositorio del PROYECTO elegido (--repo path:<raíz git>).
 //
-// El Orca: la puente NUNCA lo abre (un «orca open» lanzado desde aquí abrió un segundo Orca con otro perfil); si no está
-// listo → 503 { error: "sin_orca", detalle: "Abra o Orca e tente de novo" }. El Orca solo crea worktrees en repositorios
+// El Orca: la puente NUNCA lo abre (un «orca open» lanzado desde aquí abrió un segundo Orca con otro perfil). Es OPCIONAL:
+// cada ejecución lleva «modo»: "orca" (el Orca está listo: se usa como siempre) o "directo" (no lo está: la puente crea el
+// worktree con «git worktree add -b orq-xxxxxx ~/.local/share/codestudio/orq-worktrees/<repo>-<rama> <base>» y lanza la CLI
+// del agente ella misma; ver «Modo directo» más abajo). Sin la CLI del agente → 503 { error: "sin_cli", detalle }.
+// Un flujo elige el modo al empezar y todos sus pasos lo siguen (los siguientes, en el mismo worktree). El Orca solo crea worktrees en repositorios
 // que tiene REGISTRADOS: antes de crear se mira «orca repo list» y, si la raíz (realpath) no está, «orca repo add --path»
 // (si falla → 503 { error: "orca_repo", detalle }). Si «worktree create» responde ok:false con el código
 // «agent_session_operation_unknown» y retrySafe, se mira «orca agent list» por si el agente sí se creó; si no, se intenta
@@ -41,7 +44,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { ejecutarGit } from "./git_seguro.mjs";
-import { claudeDisponible, pedirClaude, MODELO_NORMAL } from "./claude_local.mjs";
+import { claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
@@ -55,10 +58,13 @@ const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
 const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
 const TIEMPO_OLLAMA_EJEC = 15 * 60_000, TIEMPO_MAX_EJECUCION = 12 * 3600_000;
 const SIN_AGENTE_MS = 10 * 60_000, DONE_MINIMO_MS = 20_000;
+const MAX_RESUMEN_CLI = 64 * 1024;
 // solo las pruebas cambian estos tiempos (la máquina sigue siendo 127.0.0.1)
 const intervalo = () => Number(process.env.CODESTUDIO_ORQ_INTERVALO) || 5000;
 const tiempoChat = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_CHAT) || 120_000;
 const puertoOllama = () => Number(process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO) || 11434;
+const tiempoDirecto = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_DIRECTO) || 2 * 3600_000;
+const graciaMatar = () => Number(process.env.CODESTUDIO_ORQ_GRACIA_MATAR) || 5000;
 
 // ---- utilidades ----
 const falla = (codigo, status = 400, detalle) => Object.assign(new Error(codigo), { status, ...(detalle ? { detalle } : {}) });
@@ -88,7 +94,7 @@ const CAMPOS_EJ = {
   id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
-  en_worktree: "b", prompt: "s", ruta: "s",
+  en_worktree: "b", prompt: "s", ruta: "s", modo: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -124,7 +130,7 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a" }),
+      proyecto: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   return { ejecuciones, flujos, flujos_ejec };
@@ -145,6 +151,7 @@ function actualizarEj(id, cambios) {
 function publica(ej) {
   const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
   for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
+  if (ej.agente !== "ollama") r.modo = ej.modo === "directo" ? "directo" : "orca";
   // la carpeta del proyecto usado (las guardadas antes de este campo: la raíz git)
   if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
@@ -154,7 +161,7 @@ function publica(ej) {
 const publicaFlujoEj = f => {
   const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
     total_pasos: f.definicion.length };
-  for (const k of ["fin", "rama", "worktree", "error"]) if (f[k] !== undefined) r[k] = f[k];
+  for (const k of ["fin", "rama", "worktree", "error", "modo"]) if (f[k] !== undefined) r[k] = f[k];
   return r;
 };
 
@@ -275,19 +282,23 @@ function agregarEjecucion(e, ej) {
   while (e.ejecuciones.length > MAX_GUARDADAS) {
     const i = e.ejecuciones.findIndex(x => !ACTIVOS.has(x.estado));
     if (i < 0) break;
-    e.ejecuciones.splice(i, 1);
+    const [quitada] = e.ejecuciones.splice(i, 1);
+    if (quitada.modo === "directo") borrarSalidaDirecta(quitada.id);
   }
 }
 
 // opciones: { agente, prompt, titulo, proyecto, tarea_id, repo/base/base_sha (ya comprobados), rama/worktree (paso de flujo
-// en una rama que ya existe), ejecucion_flujo, paso }
+// en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
   for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (o.agente !== "ollama") {
+    ej.modo = o.modo === "directo" ? "directo" : "orca";
     if (o.rama) { ej.rama = o.rama; ej.en_worktree = true; }
     else ej.rama = "orq-" + crypto.randomBytes(3).toString("hex");
+    // en directo la carpeta del worktree se sabe desde ya (el flujo la necesita para los pasos siguientes)
+    if (ej.modo === "directo" && !ej.worktree) ej.worktree = carpetaWorktreeDirecto(ej.repo, ej.rama);
   }
   cambiar(e => {
     agregarEjecucion(e, ej);
@@ -295,6 +306,7 @@ function iniciarEjecucion(o) {
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
   if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
+  else if (ej.modo === "directo") lanzarDirecto(ej.id, o.prompt);
   else lanzarOrca(ej.id, o.prompt);
   vigilar();
   return ej;
@@ -421,6 +433,192 @@ async function correrOllama(id, prompt, modeloElegido) {
   }
 }
 
+// ---- Modo directo: sin el Orca, la puente crea el worktree y lanza la CLI del agente ----
+// Worktree: «git worktree add -b orq-xxxxxx <carpeta> <base>» (por git_seguro, sin shell) en
+// ~/.local/share/codestudio/orq-worktrees/<repo>-<rama>. La CLI corre con cwd = worktree, entorno limpio, sin shell, en su
+// propio grupo de procesos (cancelar = matar el grupo) y con el pedido por stdin:
+//   claude -p --permission-mode acceptEdits --output-format stream-json --verbose --allowedTools=<solo git add/commit/…>
+//   codex exec --skip-git-repo-check -s workspace-write --color never -C <worktree> -o <última respuesta> -
+//   gemini --skip-trust --approval-mode auto_edit -o text -p <instrucción corta>   (-p se suma a lo que llega por stdin)
+// Nunca un modo que apruebe cualquier orden de shell (bypassPermissions, yolo, danger-full-access).
+// La salida (texto; del stream-json de claude, el texto de los mensajes) va a «salida»: las últimas 100, ≤ 4000 caracteres
+// cada una, en memoria y en ~/.local/share/codestudio/orq-salidas/<id>.json (0600). Código 0 → terminado (si el agente
+// dejó cambios sin commit, la puente los confirma en la rama), otro → error. Tiempo máximo: 2 h.
+const COMMIT_AL_TERMINAR = "Ao terminar, faça commit das mudanças nesta branch com mensagem em espanhol.";
+const INSTRUCCION_GEMINI = "Siga as instruções recebidas pela entrada padrão.";
+const HERRAMIENTAS_GIT_CLAUDE = "Bash(git status:*) Bash(git diff:*) Bash(git add:*) Bash(git commit:*)";
+export const carpetaWorktreesDirectos = () => path.join(os.homedir(), ".local", "share", "codestudio", "orq-worktrees");
+const carpetaSalidasDirectas = () => path.join(os.homedir(), ".local", "share", "codestudio", "orq-salidas");
+const directosVivos = new Map();   // id → { proceso, salida, ultimoTexto, cola, ... }
+const idValido = id => typeof id === "string" && /^ej-[0-9a-f]{10}$/.test(id);
+
+export function carpetaWorktreeDirecto(repo, rama) {
+  return path.join(carpetaWorktreesDirectos(), `${slug(path.basename(repo || ""), 40) || "repo"}-${rama}`);
+}
+// el ejecutable y los argumentos de cada agente; null si la CLI no está instalada
+function comandoDirecto(agente, worktree, archivoFinal) {
+  if (agente === "claude") {
+    const exe = rutaClaude() || buscarEjecutable("claude");
+    return exe && { exe, args: ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose", `--allowedTools=${HERRAMIENTAS_GIT_CLAUDE}`], json: true };
+  }
+  if (agente === "codex") {
+    const exe = buscarEjecutable("codex");
+    return exe && { exe, args: ["exec", "--skip-git-repo-check", "-s", "workspace-write", "--color", "never", "-C", worktree, "-o", archivoFinal, "-"] };
+  }
+  if (agente === "gemini") {
+    const exe = buscarEjecutable("gemini");
+    return exe && { exe, args: ["--skip-trust", "--approval-mode", "auto_edit", "-o", "text", "-p", INSTRUCCION_GEMINI] };
+  }
+  return null;
+}
+
+function guardarSalidaDirecta(id, vivo) {
+  if (!idValido(id)) return;
+  try {
+    const carpeta = carpetaSalidasDirectas();
+    fs.mkdirSync(carpeta, { recursive: true, mode: 0o700 });
+    const destino = path.join(carpeta, `${id}.json`), temporal = `${destino}.${process.pid}.tmp`;
+    fs.writeFileSync(temporal, JSON.stringify(vivo.salida), { mode: 0o600 });
+    fs.renameSync(temporal, destino);
+    vivo.guardado = Date.now();
+  } catch {}
+}
+function leerSalidaDirecta(id) {
+  if (!idValido(id)) return [];
+  try {
+    const lista = JSON.parse(fs.readFileSync(path.join(carpetaSalidasDirectas(), `${id}.json`), "utf8"));
+    return (Array.isArray(lista) ? lista : []).filter(x => x && Number.isFinite(x.t) && typeof x.texto === "string")
+      .slice(-MAX_SALIDA).map(x => ({ t: x.t, texto: corto(x.texto, MAX_TEXTO_SALIDA), ...(typeof x.tipo === "string" ? { tipo: x.tipo.slice(0, 20) } : {}) }));
+  } catch { return []; }
+}
+function borrarSalidaDirecta(id) {
+  if (idValido(id)) { try { fs.rmSync(path.join(carpetaSalidasDirectas(), `${id}.json`), { force: true }); } catch {} }
+}
+
+function anotarSalida(id, vivo, linea, tipo) {
+  if (!linea.trim()) return;
+  vivo.salida.push({ t: Date.now(), texto: corto(linea.trimEnd(), MAX_TEXTO_SALIDA), tipo });
+  if (vivo.salida.length > MAX_SALIDA) vivo.salida.splice(0, vivo.salida.length - MAX_SALIDA);
+  if (Date.now() - (vivo.guardado || 0) > 2000) guardarSalidaDirecta(id, vivo);
+}
+// una línea del stream-json de claude: el texto de los mensajes, el nombre de las herramientas y el resultado final
+function lineaClaude(id, vivo, linea) {
+  let j; try { j = JSON.parse(linea); } catch { return anotarSalida(id, vivo, linea, "stdout"); }
+  if (j?.type === "assistant" && Array.isArray(j.message?.content)) {
+    for (const c of j.message.content) {
+      if (c?.type === "text" && typeof c.text === "string" && c.text.trim()) { vivo.ultimoTexto = c.text.trim(); anotarSalida(id, vivo, `Agente: ${c.text.trim()}`, "message"); }
+      else if (c?.type === "tool_use") anotarSalida(id, vivo, `[ferramenta] ${texto(String(c.name ?? ""), 100)}`, "tool");
+    }
+  } else if (j?.type === "result") {
+    if (typeof j.result === "string" && j.result.trim()) vivo.ultimoTexto = j.result.trim();
+    if (j.is_error) vivo.errorCli = texto(String(j.result || j.subtype || "error"), MAX_ERROR);
+  }
+}
+// lo que llega por stdout/stderr, partido en líneas (lo que queda a medias espera a la siguiente vez o al cierre)
+function alRecibir(id, vivo, flujo, trozo, json, final = false) {
+  vivo.cola[flujo] += trozo;
+  if (vivo.cola[flujo].length > MAX_SALIDA_CLI) vivo.cola[flujo] = vivo.cola[flujo].slice(-MAX_SALIDA_CLI);
+  const lineas = vivo.cola[flujo].split("\n");
+  vivo.cola[flujo] = final ? "" : lineas.pop();
+  for (const l of lineas) {
+    if (flujo === "stdout" && json) lineaClaude(id, vivo, l);
+    else {
+      anotarSalida(id, vivo, l, flujo);
+      if (l.trim()) vivo.colas[flujo] = (vivo.colas[flujo] + l + "\n").slice(-MAX_RESUMEN_CLI);
+    }
+  }
+}
+// cancelar y tiempo máximo: SIGTERM al grupo entero y, si sigue vivo, SIGKILL
+function matarGrupo(vivo) {
+  const p = vivo.proceso;
+  if (!p) return true;   // todavía creando el worktree: lanzarDirecto ve el estado y no lanza nada
+  if (p.exitCode !== null || p.signalCode !== null) return false;
+  try { process.kill(-p.pid, "SIGTERM"); } catch { try { p.kill("SIGTERM"); } catch { return false; } }
+  setTimeout(() => { try { process.kill(-p.pid, "SIGKILL"); } catch {} }, graciaMatar()).unref?.();
+  return true;
+}
+// el autor del commit cuando la persona no tiene nombre o correo en su configuración de git
+async function autorSiFalta(carpeta) {
+  const autor = [];
+  for (const [clave, valor] of [["user.name", "Codestudio"], ["user.email", "codestudio@localhost"]]) {
+    const r = await ejecutarGit(carpeta, ["config", "--get", clave], { timeout: 10_000 });
+    if (r.codigo !== 0 || !r.stdout.trim()) autor.push("-c", `${clave}=${valor}`);
+  }
+  return autor;
+}
+// si el agente dejó cambios sin commit (sus permisos no siempre dejan usar git), se confirman en la rama del worktree
+async function confirmarPendientes(worktree, ej) {
+  const estado = await ejecutarGit(worktree, ["status", "--porcelain"], { timeout: 30_000 });
+  if (estado.codigo !== 0 || !estado.stdout.trim()) return;
+  if ((await ejecutarGit(worktree, ["add", "-A"], { timeout: 60_000 })).codigo !== 0) return;
+  await ejecutarGit(worktree, [...(await autorSiFalta(worktree)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify",
+    "-m", corto(`Cambios pendientes de ${nombreAgente(ej.agente)}: ${ej.titulo}`, 200)], { timeout: 60_000 });
+}
+
+async function lanzarDirecto(id, pedido) {
+  const ej = { ...buscarEj(leerGuardado(), id) };
+  const vivo = { proceso: null, salida: [], cola: { stdout: "", stderr: "" }, colas: { stdout: "", stderr: "" }, ultimoTexto: "", guardado: 0 };
+  directosVivos.set(id, vivo);
+  let carpetaTemporal = null, entregado = false;
+  const limpiar = () => { if (carpetaTemporal) { try { fs.rmSync(carpetaTemporal, { recursive: true, force: true }); } catch {} } };
+  try {
+    const worktree = ej.worktree || carpetaWorktreeDirecto(ej.repo, ej.rama);
+    if (!ej.en_worktree) {
+      fs.mkdirSync(carpetaWorktreesDirectos(), { recursive: true, mode: 0o700 });
+      if (fs.existsSync(worktree)) throw falla("worktree", 409, "a pasta já existe");
+      const r = await ejecutarGit(ej.repo, ["worktree", "add", "-q", "-b", ej.rama, worktree, ej.base_sha || ej.base], { timeout: 120_000 });
+      if (r.codigo !== 0) throw falla("worktree", 500, corto(texto(r.stderr || r.stdout || "git", 1000), MAX_ERROR));
+    } else if (!fs.existsSync(worktree)) throw falla("worktree", 404, "o worktree do passo anterior não existe");
+    if (!ACTIVOS.has(buscarEj(leerGuardado(), id)?.estado)) return;   // cancelada mientras se creaba el worktree
+    carpetaTemporal = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-directo-"));
+    const archivoFinal = path.join(carpetaTemporal, "ultima.txt");
+    const cmd = comandoDirecto(ej.agente, worktree, archivoFinal);
+    if (!cmd) throw falla("sin_cli", 503, `${nombreAgente(ej.agente)} não instalado`);
+    const p = spawn(cmd.exe, cmd.args, { cwd: worktree, env: entornoLimpio(), stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
+    vivo.proceso = p;
+    entregado = true;
+    actualizarEj(id, { estado: "trabajando", worktree });
+    vivo.reloj = setTimeout(() => { vivo.porTiempo = true; matarGrupo(vivo); }, tiempoDirecto());
+    vivo.reloj.unref?.();
+    p.stdout.setEncoding("utf8"); p.stderr.setEncoding("utf8");
+    p.stdout.on("data", t => alRecibir(id, vivo, "stdout", t, cmd.json));
+    p.stderr.on("data", t => alRecibir(id, vivo, "stderr", t, false));
+    p.stdin.on("error", () => {});
+    let cerrado = false;
+    const cerrar = async (codigo, senal, errorLanzar) => {
+      if (cerrado) return; cerrado = true;
+      clearTimeout(vivo.reloj);
+      alRecibir(id, vivo, "stdout", "", cmd.json, true); alRecibir(id, vivo, "stderr", "", false, true);
+      try {
+        if (!ACTIVOS.has(buscarEj(leerGuardado(), id)?.estado)) return;   // cancelada: el estado ya está
+        if (errorLanzar) return terminar(id, "error", { error: `${nombreAgente(ej.agente)}: ${texto(errorLanzar.message, MAX_ERROR)}` });
+        if (vivo.porTiempo) return terminar(id, "error", { error: "tiempo" });
+        if (codigo === 0 && !vivo.errorCli) {
+          await confirmarPendientes(worktree, ej).catch(() => {});
+          let final = "";
+          try { final = fs.readFileSync(archivoFinal, "utf8").trim(); } catch {}
+          const resto = vivo.colas.stdout.trim();
+          const resumen = corto(final || vivo.ultimoTexto, MAX_RESUMEN) || (resto.length > MAX_RESUMEN ? "…" + resto.slice(-(MAX_RESUMEN - 1)) : resto);
+          return terminar(id, "terminado", { resumen: resumen || "(sem resposta)" });
+        }
+        const motivo = vivo.errorCli || texto(vivo.colas.stderr || vivo.colas.stdout, 4000).slice(-MAX_ERROR) || (senal ? `sinal ${senal}` : `código ${codigo}`);
+        terminar(id, "error", { error: `${nombreAgente(ej.agente)} saiu com ${senal ? `sinal ${senal}` : `código ${codigo}`}: ${motivo}` });
+      } finally {
+        guardarSalidaDirecta(id, vivo);
+        directosVivos.delete(id);
+        limpiar();
+      }
+    };
+    p.on("error", err => cerrar(null, null, err));
+    p.on("close", (codigo, senal) => cerrar(codigo, senal));
+    p.stdin.end(`${pedido}\n\n${COMMIT_AL_TERMINAR}\n`);
+  } catch (err) {
+    terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message });
+  } finally {
+    if (!entregado) { directosVivos.delete(id); limpiar(); }
+  }
+}
+
 // ---- fin de una ejecución ----
 function terminar(id, estado, extra = {}) {
   const ej = cambiar(e => {
@@ -472,18 +670,21 @@ export function vigilar() {
   }, intervalo());
   reloj.unref?.();
 }
-// al arrancar la puente: las de Ollama no sobreviven a un reinicio; las del Orca siguen en el Orca y se vuelven a seguir
+// al arrancar la puente: las de Ollama y las directas no sobreviven a un reinicio (su proceso era hijo de la puente);
+// las del Orca siguen en el Orca y se vuelven a seguir
 export function reanudar(forzar = false) {
   if (reanudado && !forzar) return;
   reanudado = true;
-  const huerfanas = leerGuardado().ejecuciones.filter(x => x.agente === "ollama" && ACTIVOS.has(x.estado) && !ollamaVivos.has(x.id));
+  const huerfanas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) &&
+    ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
   for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
   if (hayActivas()) vigilar();
 }
 export function revisarEjecuciones() {
   if (revisando) return revisando;
   revisando = (async () => {
-    const activas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) && x.agente !== "ollama");
+    // las directas las sigue su propio proceso (lanzarDirecto): aquí solo las del Orca
+    const activas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) && x.agente !== "ollama" && x.modo !== "directo");
     // las que todavía se están lanzando (sin «trabajando») se miran solo para el tiempo máximo
     for (const ej of activas) {
       try { await revisarUna(ej); } catch {}
@@ -556,6 +757,10 @@ async function cancelar(id) {
     const vivo = ollamaVivos.get(id);
     terminar(id, "cancelado", vivo ? { texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) } : {});
     if (vivo) { vivo.controlador.abort(); detenido = true; }
+  } else if (ej.modo === "directo") {
+    const vivo = directosVivos.get(id);
+    terminar(id, "cancelado");
+    if (vivo) { vivo.cancelado = true; detenido = matarGrupo(vivo); guardarSalidaDirecta(id, vivo); }
   } else {
     // «agent stop» si este Orca lo tiene; si no, se cierra la terminal del agente o las del worktree de esta ejecución
     const intentos = [];
@@ -614,7 +819,8 @@ async function lanzarPaso(feId, i, resumenAnterior) {
   const diff = paso.agente === "ollama" && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
   const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
     proyecto: fe.proyecto, ejecucion_flujo: fe.id, paso: i };
-  if (paso.agente !== "ollama") Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined });
+  if (paso.agente !== "ollama") Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
+    modo: fe.modo });
   // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
   const ej = iniciarEjecucion(o);
   cambiar(e => {
@@ -668,9 +874,16 @@ async function comprobarProyecto(proyectoId, proyectos) {
   if (!p || typeof p.ruta !== "string" || !fs.existsSync(p.ruta)) throw falla("proyecto", 404);
   return { ...(await prepararRepo(p.ruta)), ruta: p.ruta };
 }
-async function comprobarOrca(repo) {
-  if (!(await asegurarOrca())) throw falla("sin_orca", 503, "Abra o Orca e tente de novo");
-  await asegurarRepoOrca(repo);
+// "orca" si el Orca está listo; si no, "directo" (y entonces la CLI de cada agente tiene que estar instalada)
+async function elegirModo(agentes) {
+  if (await asegurarOrca()) return "orca";
+  for (const a of new Set(agentes)) if (a !== "ollama" && !comandoDirecto(a, "", "")) throw falla("sin_cli", 503, `${nombreAgente(a)} não instalado`);
+  return "directo";
+}
+async function comprobarModo(repo, agentes) {
+  const modo = await elegirModo(agentes);
+  if (modo === "orca") await asegurarRepoOrca(repo);
+  return modo;
 }
 
 // ---- proyecto nuevo y tarea suelta: carpetas creadas por la puente ----
@@ -711,12 +924,7 @@ async function crearRepoInicial(destino, nombre, tarea) {
     await paso(["init", "-q", "-b", "main"]);
     await paso(["add", "README.md"]);
     // sin nombre o correo en la configuración de la persona, el commit va firmado por Codestudio; nunca se firma con gpg
-    const autor = [];
-    for (const [clave, valor] of [["user.name", "Codestudio"], ["user.email", "codestudio@localhost"]]) {
-      const r = await ejecutarGit(destino, ["config", "--get", clave], { timeout: 10_000 });
-      if (r.codigo !== 0 || !r.stdout.trim()) autor.push("-c", `${clave}=${valor}`);
-    }
-    await paso([...autor, "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Inicio del proyecto"]);
+    await paso([...(await autorSiFalta(destino)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Inicio del proyecto"]);
     return fs.realpathSync(destino);
   } catch (err) {
     borrarCreada(destino);
@@ -729,7 +937,7 @@ function borrarCreada(ruta) {
   if (dentro) { try { fs.rmSync(ruta, { recursive: true, force: true }); } catch {} }
 }
 // crea la carpeta y la deja lista para el Orca (raíz git + registrada); si algo falla, la carpeta se borra
-async function prepararCarpetaNueva(destino, nombre, tarea, conOrca) {
+async function prepararCarpetaNueva(destino, nombre, tarea, conOrca) {   // conOrca: registrarla en el Orca
   const ruta = await crearRepoInicial(destino, nombre, tarea);
   try {
     const repo = await prepararRepo(ruta);
@@ -750,10 +958,10 @@ async function ejecutar(c, proyectos, vincular) {
   const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
-  const conOrca = c.agente !== "ollama";
-  // el Orca y el modelo se miran ANTES de crear carpetas: un 503 no deja nada a medias
+  const conRama = c.agente !== "ollama";   // claude/codex/gemini: worktree propio (por el Orca o directo)
+  // el modo (Orca o CLI directa) y el modelo se miran ANTES de crear carpetas: un 503 no deja nada a medias
   const prepararAgente = async () => {
-    if (conOrca) { if (!(await asegurarOrca())) throw falla("sin_orca", 503, "Abra o Orca e tente de novo"); }
+    if (conRama) o.modo = await elegirModo([c.agente]);
     else o.modelo = await elegirModelo();
   };
   let proyecto;
@@ -763,18 +971,18 @@ async function ejecutar(c, proyectos, vincular) {
     const destino = rutaDentro(carpetaProyectosNuevos(), s);
     if (fs.existsSync(destino)) throw falla("existe", 409);
     await prepararAgente();
-    const listo = await prepararCarpetaNueva(destino, nombre, prompt, conOrca);
+    const listo = await prepararCarpetaNueva(destino, nombre, prompt, o.modo === "orca");
     let p;
     try { p = vincular(nombre, listo.ruta); }
     catch (err) { borrarCreada(listo.ruta); throw err; }
     proyecto = { id: p.id, nombre: p.nombre, ruta: p.ruta };
-    Object.assign(o, conOrca ? listo : {}, { proyecto: p.id, ruta: p.ruta });
+    Object.assign(o, conRama ? listo : {}, { proyecto: p.id, ruta: p.ruta });
   } else if (c.proyecto === "ninguno") {
     await prepararAgente();
     proyecto = { nombre: NOMBRE_TAREA_SUELTA, ruta: null };
-    if (conOrca) {
+    if (conRama) {
       const nombreCarpeta = `${crypto.randomBytes(3).toString("hex")}-${slug(titulo, 40) || "tarea"}`;
-      const listo = await prepararCarpetaNueva(rutaDentro(carpetaTareasSueltas(), nombreCarpeta, 0o700), titulo, prompt, true);
+      const listo = await prepararCarpetaNueva(rutaDentro(carpetaTareasSueltas(), nombreCarpeta, 0o700), titulo, prompt, o.modo === "orca");
       Object.assign(o, listo);
       proyecto.ruta = listo.ruta;
     }
@@ -784,10 +992,10 @@ async function ejecutar(c, proyectos, vincular) {
     o.modelo = await elegirModelo();
   } else {
     Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
-    await comprobarOrca(o.repo);
+    o.modo = await comprobarModo(o.repo, [c.agente]);
   }
   const ej = iniciarEjecucion(o);
-  return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(proyecto ? { proyecto } : {}) };
+  return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(ej.modo ? { modo: ej.modo } : {}), ...(proyecto ? { proyecto } : {}) };
 }
 
 async function ejecutarFlujo(c, proyectos) {
@@ -800,7 +1008,7 @@ async function ejecutarFlujo(c, proyectos) {
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
   if (flujo.pasos.some(p => p.agente !== "ollama")) {
     Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
-    await comprobarOrca(fe.repo);
+    fe.modo = await comprobarModo(fe.repo, flujo.pasos.map(p => p.agente));
   } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) fe.proyecto = c.proyecto;
   cambiar(e => {
     e.flujos_ejec.push(fe);
@@ -814,7 +1022,7 @@ async function ejecutarFlujo(c, proyectos) {
   try { await lanzarPaso(fe.id, 0, null); }
   catch (err) { cerrarFlujo(fe.id, "error", err.message); throw err; }
   const actual = leerGuardado().flujos_ejec.find(f => f.id === fe.id);
-  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean) };
+  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), ...(fe.modo ? { modo: fe.modo } : {}) };
 }
 
 // ---- detalle de una ejecución ----
@@ -826,6 +1034,11 @@ async function detalle(id) {
     const vivo = ollamaVivos.get(id);
     const t = vivo ? vivo.texto : ej.texto || "";
     r.salida = t ? [{ t: ej.inicio, texto: t }] : [];
+  } else if (ej.modo === "directo") {
+    const vivo = directosVivos.get(id);
+    r.salida = (vivo ? vivo.salida : leerSalidaDirecta(id)).map(x => ({ ...x }));
+    const diff = await diffDeRama(ej).catch(() => null);
+    if (diff) r.diff = { archivos: diff.archivos, inserciones: diff.inserciones, borrados: diff.borrados, stat: diff.stat };
   } else {
     const leido = ej.sesion ? await leerAgente(ej.sesion).catch(() => null) : null;
     r.salida = leido ? salidaDeEntradas(leido.entradas, ej.inicio) : [];
