@@ -220,7 +220,26 @@ before(async () => {
   crmIa._puertoIa(ollama.address().port);
 });
 
+// Una prueba puede terminar con una ejecución todavía lanzándose (lanzarOrca no se espera en «ejecutar»). El Orca falso
+// lee su JSON entero y lo vuelve a escribir: si sigue vivo, pisaría el estado nuevo de la prueba siguiente (por ejemplo
+// devolvería «listo: true» después de ponerOrca({ listo: false })) y anotaría sus llamadas en el log de la otra prueba.
+// Antes de reiniciar el estado se espera a que no quede ninguna ejecución «iniciando» ni ningún proceso del Orca falso.
+function orcaFalsoVivo() {
+  try { execFileSync("pgrep", ["-f", orcaExe], { stdio: "ignore" }); return true; } catch { return false; }
+}
+async function esperarLanzamientos(ms = 20000) {
+  const limite = Date.now() + ms;
+  let tranquilos = 0;
+  while (tranquilos < 2) {
+    const iniciando = fs.existsSync(orq.rutaOrquestacion()) && orq.leerGuardado().ejecuciones.some((x) => x.estado === "iniciando");
+    tranquilos = iniciando || orcaFalsoVivo() ? 0 : tranquilos + 1;
+    if (Date.now() > limite) throw new Error("una prueba anterior dejó un lanzamiento del Orca sin terminar");
+    await dormir(25);
+  }
+}
+
 beforeEach(async () => {
+  await esperarLanzamientos();
   await ej.revisarEjecuciones().catch(() => {});
   fs.rmSync(orq.rutaOrquestacion(), { force: true });
   fs.writeFileSync(orcaEstado, JSON.stringify({ listo: true, repos: [fs.realpathSync(repo)], agentes: [], lecturas: {}, carpetaWt: path.join(casa, "wt") }));
