@@ -2768,5 +2768,6 @@ window.INTERFAZ_ES = {
  "Digite o nome do projeto.": "Escribe el nombre del proyecto.",
  "Já existe uma pasta para esse projeto. Escolha outro nome.": "Ya existe una carpeta para ese proyecto. Elige otro nombre.",
  "Sem projeto (tarefa avulsa)": "Sin proyecto (tarea independiente)",
- "Expandir editor": "Expandir editor"
+ "Expandir editor": "Expandir editor",
+ "Expandir/dispositivo": "Expandir/dispositivo"
 };
