@@ -38,6 +38,7 @@
 // El estado se guarda en ~/.config/codestudio/orquestacion.json (el mismo archivo del panel; escritura atómica 0600):
 // «ejecuciones», «flujos» y «flujos_ejec». Mientras haya algo activo, cada ~5 s se consulta el Orca.
 import { execFile, spawn } from "node:child_process";
+import { registrarCuotaClaude } from "./orquestracion_cuotas.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -504,6 +505,7 @@ function anotarSalida(id, vivo, linea, tipo) {
 // una línea del stream-json de claude: el texto de los mensajes, el nombre de las herramientas y el resultado final
 function lineaClaude(id, vivo, linea) {
   let j; try { j = JSON.parse(linea); } catch { return anotarSalida(id, vivo, linea, "stdout"); }
+  registrarCuotaClaude(j);
   if (j?.type === "assistant" && Array.isArray(j.message?.content)) {
     for (const c of j.message.content) {
       if (c?.type === "text" && typeof c.text === "string" && c.text.trim()) { vivo.ultimoTexto = c.text.trim(); anotarSalida(id, vivo, `Agente: ${c.text.trim()}`, "message"); }

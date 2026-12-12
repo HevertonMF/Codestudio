@@ -2,6 +2,7 @@
 // Sin herramientas: solo recibe texto y devuelve texto. Sin ajustes, ganchos ni servidores MCP del usuario, y sin guardar sesiones.
 // Para responder antes, cada modelo deja un proceso «caliente» ya arrancado esperando el próximo pedido (arrancar cuesta ~2 s).
 import { spawn } from "node:child_process";
+import { registrarCuotaClaude } from "./orquestracion_cuotas.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -42,6 +43,7 @@ function arrancar(modelo) {
       while ((i = buf.indexOf("\n")) >= 0) {
         const linea = buf.slice(0, i); buf = buf.slice(i + 1);
         let m; try { m = JSON.parse(linea); } catch { continue; }
+        registrarCuotaClaude(m);
         if (m.type === "result") {
           if (m.is_error || m.subtype !== "success") mal(Object.assign(new Error("claude"), { detalle: String(m.result || m.subtype || "").slice(0, 300) }));
           else ok(String(m.result ?? ""));

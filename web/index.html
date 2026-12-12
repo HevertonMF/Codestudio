@@ -30630,6 +30630,7 @@ self.addEventListener("fetch", evento => {
               </fieldset>
             </form>
             <div data-orq-detalles-panel hidden>
+              <ul data-orq-cuotas hidden></ul>
               <label for="orq-fase" data-i18n="Filtrar por fase">${t("Filtrar por fase")}</label>
               <select id="orq-fase"></select>
               <fieldset data-orq-acciones><ul id="lista-tareas" data-orq-tareas></ul></fieldset>
@@ -30963,6 +30964,36 @@ self.addEventListener("fetch", evento => {
           return fila;
         }
 
+        function textoCuota(id, cuota) {
+          if (!cuota) {
+            if (id === "ollama") return t("Sem cota de assinatura");
+            return t("Cota indisponível");
+          }
+          const porcentaje = new Intl.NumberFormat(idiomaActual === "es" ? "es" : "pt-BR", {
+            maximumFractionDigits: 1
+          }).format(cuota.restante);
+          return t("{porcentaje}% da cota disponível", { porcentaje });
+        }
+
+        function pintarCuotas(id) {
+          const lista = control("cuotas");
+          lista.hidden = !id || !document.body.classList.contains("es-programa");
+          if (lista.hidden) return;
+          const cuotas = porAgente(id)?.cuotas || [];
+          if (!cuotas.length) {
+            const texto = id === "gemini" ? t("Consulte a cota no Gemini CLI com /stats model.")
+              : id === "claude" ? t("A cota aparece quando o Claude Code informa o uso durante uma execução.")
+              : textoCuota(id);
+            lista.replaceChildren(nodo("li", texto));
+            return;
+          }
+          lista.replaceChildren(...cuotas.map(cuota => {
+            const periodo = cuota.minutos === 300 ? t("5 horas") : cuota.minutos === 10080 ? t("7 dias") : "";
+            const renueva = cuota.renueva ? t("Renova em {data}", { data: fecha(cuota.renueva) }) : "";
+            return nodo("li", [cuota.modelo, periodo, textoCuota(id, cuota), renueva].filter(Boolean).join(" · "));
+          }));
+        }
+
         function pintarNodos() {
           for (const [id, agente] of Object.entries(agentes)) {
             const vivo = porAgente(agente.tipo), tareas = datos?.tareas.filter(tarea => tarea.agente === agente.tipo) || [];
@@ -30974,6 +31005,11 @@ self.addEventListener("fetch", evento => {
             agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
             if (esMuse(id)) agente.principal.append(nodo("span", t(estadoMuse === "abierto" ? "Muse aberto" :
               estadoMuse === "cerrado" ? "Muse fechado" : "Estado desconhecido"), "orq-estado"));
+            if (document.body.classList.contains("es-programa") && id !== "inicio") {
+              const cuotas = (porAgente(agente.tipo)?.cuotas || []).filter(cuota => Number.isFinite(cuota.restante));
+              const menor = cuotas.reduce((minima, cuota) => !minima || cuota.restante < minima.restante ? cuota : minima, null);
+              agente.principal.append(nodo("span", textoCuota(agente.tipo, menor), "orq-estado"));
+            }
             if (trabajadores.includes(agente.tipo)) {
               const estado = t(Object.hasOwn(estados, vivo?.estado) ? estados[vivo.estado] : datos ? "Inativo" : "Estado desconhecido");
               const conteo = t("{total} tarefas · {activas} em ação", contarTareas(tareas));
@@ -31077,9 +31113,10 @@ self.addEventListener("fetch", evento => {
             (!filtro || tarea.agente === filtro) && (!filtroFase || tarea.fase === filtroFase));
           buscar("#orq-titulo-tareas").textContent = filtro
             ? t("Tarefas de {agente}", { agente: nombreAgente(filtro) }) : t("Todas as tarefas");
-          const revision = JSON.stringify([idiomaActual, filtro, filtroFase, coincidencias, datos?.agentes.map(a => a.id)]);
+          const revision = JSON.stringify([idiomaActual, filtro, filtroFase, coincidencias, datos?.agentes.map(a => a.id), porAgente(filtro)?.cuotas]);
           if (revisionTareas === revision) return;
           revisionTareas = revision;
+          pintarCuotas(filtro);
           const vacio = control("vacio");
           vacio.hidden = coincidencias.length > 0;
           vacio.textContent = t("Nenhuma tarefa neste filtro.");

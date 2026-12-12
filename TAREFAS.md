@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Mostrar cuotas de uso en el Gestor de Agentes — GPT — Ventanas de Codex y avisos de Claude Code con renovación cuando está disponible. 68 pruebas superadas. Validación con cuentas reales pendiente.
 - [x] Integrar la pantalla y el puente de Muse — GPT — Plazo para comandos, lectura de planes largos y ejecución en proyectos nuevos o tareas sueltas. 60 pruebas de Orquestación superadas con servicios simulados. Validación con Muse real y publicación pendientes.
 - [x] Limitar la identidad de Muse al programa de escritorio — GPT — Nombre, gradiente y estado limitados al programa. Lectura de código y pruebas con HOME temporal superadas.
 - [x] Integrar Muse como orquestador del programa — GPT — Plan editable, ejecución y revisión en pantalla. Lectura de código y suite con HOME temporal superadas.

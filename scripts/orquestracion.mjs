@@ -24,6 +24,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
 
+import { cuotasAgentes } from "./orquestracion_cuotas.mjs";
+
 export const AGENTES = ["code", "claude", "codex", "gemini", "ollama"];
 export const FASES = ["fila", "delegando", "ejecutando", "resuelto"];
 export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama" };
@@ -192,11 +194,15 @@ async function leerOllama() {
   } catch { return null; }
 }
 // busca el ejecutable en el PATH y en las carpetas de siempre, sin abrir ningún proceso
-function instalado(nombre) {
+function rutaEjecutable(nombre) {
   const casa = os.homedir();
   const carpetas = [...String(process.env.PATH || "").split(path.delimiter), path.join(casa, ".local/bin"), path.join(casa, ".npm-global/bin"), "/usr/local/bin"];
   if (nombre === "claude") carpetas.push(path.join(casa, ".claude/local"));
-  return carpetas.filter(Boolean).some(c => { try { fs.accessSync(path.join(c, nombre), fs.constants.X_OK); return true; } catch { return false; } });
+  for (const carpeta of carpetas.filter(Boolean)) {
+    const ruta = path.resolve(carpeta, nombre);
+    try { fs.accessSync(ruta, fs.constants.X_OK); if (fs.statSync(ruta).isFile()) return ruta; } catch {}
+  }
+  return null;
 }
 
 // lo que viene de fuera se pide como mucho una vez cada 2 s (el panel lo consulta seguido)
@@ -222,6 +228,8 @@ export async function vistaOrquestacion() {
   const activas = id => tareas.filter(t => t.agente === id && (t.fase === "ejecutando" || t.fase === "delegando"));
   const enFila = id => tareas.filter(t => t.agente === id && t.fase === "fila").length;
 
+  const codex = rutaEjecutable("codex");
+  const cuotas = cuotasAgentes(codex);
   const agentes = AGENTES.filter(id => id !== "code").map(id => {
     const ocupadas = activas(id), fila = enFila(id);
     let estado, detalle;
@@ -230,7 +238,7 @@ export async function vistaOrquestacion() {
       detalle = ollama ? `${plural(ollama.modelos, "modelo local", "modelos locais")}` : "Ollama não responde em 127.0.0.1:11434";
     } else {
       const cli = id === "claude" ? "claude" : id;
-      estado = instalado(cli) ? "espera" : "inactivo";
+      estado = (id === "codex" ? codex : rutaEjecutable(cli)) ? "espera" : "inactivo";
       detalle = estado === "espera" ? "pronto" : `CLI «${cli}» não encontrada`;
     }
     if (ocupadas.length && (estado !== "inactivo" || ejec.agentes.has(id) || ocupadas.some(t => t.origen === "orca" || t.origen === "ejecucion"))) {
@@ -238,7 +246,7 @@ export async function vistaOrquestacion() {
       detalle = ocupadas.length === 1 ? ocupadas[0].titulo : `${plural(ocupadas.length, "tarefa", "tarefas")} em execução`;
     }
     if (fila && estado !== "inactivo") detalle += ` · ${fila} na fila`;
-    return { id, nombre: NOMBRES_AGENTES[id], estado, detalle: corto(detalle, 200) };
+    return { id, nombre: NOMBRES_AGENTES[id], estado, detalle: corto(detalle, 200), ...(cuotas[id]?.length ? { cuotas: cuotas[id] } : {}) };
   });
   // el Code, en el centro, coordina: trabaja si algún otro trabaja
   const quienes = agentes.filter(a => a.estado === "trabajando").map(a => a.nombre);

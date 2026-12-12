@@ -1,4 +1,12 @@
 window.INTERFAZ_ES = {
+ "Sem cota de assinatura": "Sin cuota de suscripción",
+ "Cota indisponível": "Cuota no disponible",
+ "{porcentaje}% da cota disponível": "{porcentaje}% de la cuota disponible",
+ "Consulte a cota no Gemini CLI com /stats model.": "Consulta la cuota en Gemini CLI con /stats model.",
+ "A cota aparece quando o Claude Code informa o uso durante uma execução.": "La cuota aparece cuando Claude Code informa del uso durante una ejecución.",
+ "5 horas": "5 horas",
+ "7 dias": "7 días",
+ "Renova em {data}": "Se renueva el {data}",
  "Muse aberto": "Muse abierto",
  "Muse fechado": "Muse cerrado",
  "Abra o app do Muse (com a porta 9340) e tente de novo.": "Abre la aplicación de Muse (con el puerto 9340) y vuelve a intentarlo.",
