@@ -259,6 +259,19 @@ function crearVentana() {
   // enlaces de fuera del sitio (LinkedIn, GitHub, documentación…) se abren en el navegador
   ventana.webContents.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
   ventana.webContents.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  ventana.webContents.on("will-prevent-unload", evento => {
+    const eleccion = dialog.showMessageBoxSync(ventana, {
+      type: "warning",
+      title: "CodeStudio",
+      message: "Há alterações sem salvar.",
+      detail: "Volte ao editor para salvar suas alterações ou continue sem salvar.",
+      buttons: ["Voltar ao editor", "Continuar sem salvar"],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (eleccion === 1) evento.preventDefault();
+  });
   ventana.loadURL(SITIO);
   return ventana;
 }

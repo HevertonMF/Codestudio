@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (rel) => fs.readFileSync(path.join(raiz, rel), "utf8");
@@ -104,4 +105,22 @@ test("R7-12: CODESTUDIO_URL solo acepta https: (y http://127.0.0.1 en pruebas)",
   assert.equal(elegirSitio("http://127.0.0.1:8787", { prueba: true, registrar }), "http://127.0.0.1:8787/");
   assert.equal(elegirSitio("http://localhost:8787", { prueba: true, registrar }), "http://localhost:8787/");
   assert.ok(registro.some(l => /rechazada/.test(l)) && registro.some(l => /abriendo/.test(l)), "el uso y el rechazo quedan en el registro");
+});
+
+test("el programa muestra el motivo del cierre bloqueado y conserva cambios por defecto", () => {
+  const fuente = leer("escritorio/principal.mjs");
+  const [handler] = fuente.match(/  ventana\.webContents\.on\("will-prevent-unload",[\s\S]*?^  \}\);/m);
+  const ejecutar = eleccion => {
+    let mostrar, permitir = false;
+    runInNewContext(handler, {
+      ventana: { webContents: { on: (_tipo, cb) => cb({ preventDefault: () => { permitir = true; } }) } },
+      dialog: { showMessageBoxSync: (_ventana, opciones) => { mostrar = opciones; return eleccion; } },
+    });
+    return { mostrar, permitir };
+  };
+  const quedarse = ejecutar(0);
+  assert.equal(quedarse.mostrar.defaultId, 0);
+  assert.equal(quedarse.mostrar.cancelId, 0);
+  assert.equal(quedarse.permitir, false);
+  assert.equal(ejecutar(1).permitir, true);
 });
