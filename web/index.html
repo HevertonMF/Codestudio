@@ -30728,6 +30728,9 @@ self.addEventListener("fetch", evento => {
           marca.setAttribute("aria-hidden", "true");
           boton.append(principal);
           if (trabajadores.includes(agente.tipo)) boton.append(accion, marca);
+          if (esMuse(id)) boton.append(botonPanel(t("Pedir tarefa"), evento => {
+            void pedirEjecucion({ desdeInicio: true }, evento.currentTarget);
+          }, "orq-ejecutar"));
           if (agente.tipo === "muse") {
             boton.dataset.orqMuseAgente = "";
             boton.append(botonPanel(t("Remover nó"), () => quitarNodoMuse(id), "orq-quitar-muse"));
@@ -31370,6 +31373,7 @@ self.addEventListener("fetch", evento => {
           if (error.rutaAusente) return t("Esta função ainda não está disponível na ponte.");
           if (codigo === "proyecto" || codigo === "no_encontrado" || error.estado === 404)
             return t("A pasta desse projeto não existe mais. Escolha outro ou crie um novo.");
+          if (/(?:^|: )sin_muse(?:$|:)/.test(codigo)) return t("O Muse está indisponível. Verifique se o aplicativo está aberto.");
           if (codigo === "agente_sin_cuota") return t("O agente selecionado está sem cota. Escolha um agente disponível.");
           if (codigo === "paralelo") return t("Para executar em paralelo, escolha agentes diferentes.");
           if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
@@ -31675,6 +31679,15 @@ self.addEventListener("fetch", evento => {
           prompt.value = configuracion.prompt || "";
           prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
           prompt.rows = desdeInicio ? 9 : 6;
+          if (desdeInicio) {
+            prompt.placeholder = t("Cole ou escreva o pedido para a equipe.");
+            prompt.onkeydown = evento => {
+              if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey) && !evento.isComposing && !enviar.disabled) {
+                evento.preventDefault();
+                formulario.requestSubmit();
+              }
+            };
+          }
           prompt.required = true;
           enviar.disabled = true;
           if (desdeInicio) {

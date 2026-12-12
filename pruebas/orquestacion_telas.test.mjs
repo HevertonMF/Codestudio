@@ -290,3 +290,10 @@ test("el programa muestra el escritorio mientras la comprobación de cuenta sigu
   apertura.seguir();
   await apertura.consulta;
 });
+
+test("el orquestador abre directamente el formulario de petición", () => {
+  assert.match(panel, /if \(esMuse\(id\)\) boton.append\(botonPanel\(t\("Pedir tarefa"\)/);
+  assert.match(panel, /Cole ou escreva o pedido para a equipe/);
+  assert.match(panel, /evento.ctrlKey \|\| evento.metaKey[^]*?formulario.requestSubmit\(\)/);
+  assert.match(panel, /sin_muse.*Verifique se o aplicativo está aberto/);
+});

@@ -466,3 +466,12 @@ test("la ejecución directa con Muse cerrado falla antes de registrar una tarea"
   assert.equal(respuesta.cuerpo.error, "sin_muse");
   assert.equal(respuesta.cuerpo.id, undefined);
 });
+
+test("una solicitud de edición recibe un responsable de implementar en el proyecto", async () => {
+  muse.responder = () => JSON.stringify({ resumen: "Visual", pasos: [{ agente: "muse", instruccion: "Esbozar proposta" }] });
+  const respuesta = await planear({ pedido: "Vamos deixar mais bonito", proyecto: PROYECTO });
+  assert.equal(respuesta.status, 200, JSON.stringify(respuesta.cuerpo));
+  assert.equal(respuesta.cuerpo.plan.pasos.length, 2);
+  assert.match(respuesta.cuerpo.plan.pasos[1].instruccion, /Implemente no projeto/);
+  assert.ok(["codex", "claude", "gemini"].includes(respuesta.cuerpo.plan.pasos[1].agente));
+});

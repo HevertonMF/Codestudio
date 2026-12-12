@@ -589,14 +589,14 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, tarea: "x" })).cuerpo.error, "proyecto");
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: " " })).cuerpo.error, "tarea");
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: "fl-nada", proyecto: PROYECTO, tarea: "x" })).status, 404);
-  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Adicionar busca por nome" });
+  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Adicionar busca por nome", evitar_sin_cuota: true });
   assert.equal(r.status, 200);
   assert.match(r.cuerpo.ejecucion_flujo, /^fe-/); assert.equal(r.cuerpo.pasos.length, 1);
   const [p1] = r.cuerpo.pasos;
   const e1 = await esperar(async () => { const x = await ejecucion(p1); return x.estado === "trabajando" && x; });
   assert.equal(e1.ejecucion_flujo, r.cuerpo.ejecucion_flujo); assert.equal(e1.paso, 0);
   const crear = llamadasOrca().find((a) => a[0] === "worktree");
-  assert.equal(crear[crear.indexOf("--prompt") + 1], "Implemente a busca.\n\nTarefa: Adicionar busca por nome");
+  assert.ok(crear[crear.indexOf("--prompt") + 1].startsWith("Implemente a busca.\n\nTarefa: Adicionar busca por nome"));
   // paso 1 termina con un commit
   fs.writeFileSync(path.join(e1.worktree, "busca.js"), "export const buscar = (n) => n;\n");
   git(e1.worktree, "add", "."); git(e1.worktree, "commit", "-q", "-m", "busca");
@@ -611,7 +611,7 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   const op = (n) => lanzar[lanzar.indexOf("--" + n) + 1];
   assert.equal(op("agent"), "claude");
   assert.ok(["path:" + e1.worktree, "branch:" + e1.rama].includes(op("worktree")), op("worktree"));
-  assert.equal(op("prompt"), "Revise e corrija.\n\nTarefa: Adicionar busca por nome\n\nResultado do passo anterior: Busca implementada em busca.js.");
+  assert.ok(op("prompt").startsWith("Revise e corrija.\n\nTarefa: Adicionar busca por nome\n\nResultado do passo anterior: Busca implementada em busca.js."));
   assert.equal(llamadasOrca().filter((a) => a[0] === "worktree").length, 1, "un solo worktree para todo el flujo");
   assert.equal(e2.rama, e1.rama);
   const sesion2 = leerOrca().agentes.find((a) => a.agent === "claude").orcaSessionId;
@@ -625,6 +625,8 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   assert.equal(fin.pasos.length, 3); assert.equal(fin.paso_actual, 2); assert.equal(fin.flujo_id, f.id); assert.equal(fin.nombre, "Busca");
   const pedido = ollamaPedidos.at(-1).messages.at(-1).content;
   assert.ok(pedido.startsWith("Dê um parecer final.\n\nTarefa: Adicionar busca por nome\n\nResultado do passo anterior: Revisado, tudo certo."));
+  assert.match(pedido, /Entregas anteriores da equipe:[\s\S]*Busca implementada em busca\.js/);
+  assert.match(pedido, /Passe o trabalho adiante/);
   assert.match(pedido, /busca\.js/); assert.match(pedido, /\+export const buscar/);
   const e3 = await ejecucion(fin.pasos[2]);
   assert.equal(e3.estado, "terminado"); assert.equal(e3.agente, "ollama");
@@ -1086,4 +1088,35 @@ test("el atajo vincula el código fuente del propio CodeStudio, con token y sin 
   assert.equal(vinculo.status, 200);
   assert.deepEqual(vinculo.cuerpo, lista.fuenteCodestudio);
   assert.ok((await llamar("/pc/proyectos")).cuerpo.proyectos.some(p => p.id === vinculo.cuerpo.id));
+});
+
+test("una edición pasa a otro agente si Muse se cierra, conservando el mismo flujo", async () => {
+  const servidor = http.createServer((_req, res) => res.writeHead(200).end("[]"));
+  await new Promise(ok => servidor.listen(0, "127.0.0.1", ok));
+  const previo = process.env.CODESTUDIO_MUSE_PUERTO;
+  process.env.CODESTUDIO_MUSE_PUERTO = String(servidor.address().port);
+  try {
+    const { cuerpo } = await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Melhorar o visual",
+      pasos: [{ agente: "muse", instruccion: "Ajustar o visual da página" }] });
+    const inicio = await post("/pc/orquestacion/flujos/ejecutar", {
+      id: cuerpo.flujo.id, proyecto: PROYECTO, tarea: "Vamos deixar o visual mais bonito", evitar_sin_cuota: true,
+    });
+    assert.equal(inicio.status, 200, JSON.stringify(inicio.cuerpo));
+    const [primero] = inicio.cuerpo.pasos;
+    const segundo = await esperar(async () => {
+      const flujos = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo;
+      const flujo = flujos.find(f => f.id === inicio.cuerpo.ejecucion_flujo);
+      if (flujo?.estado === "error") assert.fail(JSON.stringify(flujo));
+      return flujo?.pasos[0] !== primero && flujo?.pasos[0];
+    });
+    assert.equal((await ejecucion(primero)).error, "sin_muse");
+    const reemplazo = await esperar(async () => { const x = await ejecucion(segundo); return x.estado === "trabajando" && x; });
+    assert.notEqual(reemplazo.agente, "muse");
+    assert.equal(reemplazo.ejecucion_flujo, inicio.cuerpo.ejecucion_flujo);
+    assert.ok(llamadasOrca().some(args => args[0] === "worktree" && args.includes(reemplazo.agente)));
+  } finally {
+    if (previo === undefined) delete process.env.CODESTUDIO_MUSE_PUERTO;
+    else process.env.CODESTUDIO_MUSE_PUERTO = previo;
+    await new Promise(ok => servidor.close(ok));
+  }
 });

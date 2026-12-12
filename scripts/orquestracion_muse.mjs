@@ -15,7 +15,7 @@
 // Enter (Input.dispatchKeyEvent) y espera a que la respuesta nueva del asistente
 // ([data-message-item][data-message-role=assistant]) quede quieta 10 s (como mucho 4 min en total → 504).
 // Una sola conversación con el Muse a la vez (la segunda → 429 ocupado): dos mensajes a la vez se mezclarían en el chat.
-import { AGENTES_EJECUTAN, datosRevisionFlujo } from "./orquestracion_ejecutar.mjs";
+import { AGENTES_EJECUTAN, datosRevisionFlujo, pedidoPideEdicion } from "./orquestracion_ejecutar.mjs";
 
 export const NOMBRE_CHAT = "Codestudio · Orquestração";
 const MAX_PEDIDO = 8000, MAX_INSTRUCCION = 4000, MAX_PASOS = 6, MAX_RESUMEN = 2000, MAX_BRUTO = 20_000, MAX_MENSAJE = 30_000;
@@ -186,6 +186,8 @@ function mensajePlan(pedido, proyecto, agentes) {
     "- gemini: Gemini CLI (investiga o revisa)",
     "- ollama: modelo local pequeño (borradores y revisiones cortas; no cambia archivos)",
     "- muse: ejecuta tareas de análisis, investigación y revisión en su chat propio, sin acceso a los archivos del PC",
+    "Actúa como líder del equipo: asigna entregas concretas, indica qué recibe cada agente del anterior y termina los pedidos de cambios con un paso que implemente o verifique el código en el proyecto.",
+    "Para pedidos de cambiar la apariencia, botones, pantallas, diseño o código, incluye como mínimo un paso de Claude, Codex o Gemini que edite archivos. Muse u Ollama pueden preparar propuestas y revisar; no son los únicos responsables de un cambio de código.",
     "Elige por aptitud para cada paso y evita agentes no disponibles o con cuota agotada. No supongas que una cuota desconocida está disponible ni reemplaces un agente que modifica archivos con uno de solo texto.",
     `Estado observado de los agentes: ${agentes.map(a => `${a.id}: ${a.estado}, ${a.restante === null ? "cuota desconocida" : `${a.restante}% restante`}`).join("; ") || "desconocido"}`,
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
@@ -259,6 +261,12 @@ async function planear(c, proyectos, vistaOrquestacion) {
   const plan = validarPlan(sacarJson(respuesta));
   const bruto = corto(respuesta, MAX_BRUTO);
   if (!plan) throw falla("respuesta_invalida", 502, { bruto });
+  if (proyecto && proyecto !== "ninguno" && pedidoPideEdicion(pedido) && plan.pasos.every(p => ["muse", "ollama"].includes(p.agente))) {
+    const instruccion = "Implemente no projeto o que o usuário pediu, usando as recomendações da equipe, e verifique as mudanças.";
+    if (plan.pasos.length < MAX_PASOS) plan.pasos.push({ agente: "codex", instruccion });
+    else plan.pasos[MAX_PASOS - 1] = { agente: "codex", instruccion };
+    delete plan.paralelo;
+  }
   return { plan, bruto, cambios: ajustarAgentesPlan(plan, agentes) };
 }
 

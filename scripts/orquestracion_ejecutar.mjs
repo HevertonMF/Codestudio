@@ -53,6 +53,11 @@ import { comprobarMuseDisponible, preguntarMuse } from "./orquestracion_muse.mjs
 
 export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
 const usaRama = agente => agente !== "ollama" && agente !== "muse";
+export function pedidoPideEdicion(pedido) {
+  const frase = pedido.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return !/^(?:(?:me|por favor)\s+)?(?:explique|explica|avalie|analise|como|o que|que opinas)\b/.test(frase)
+    && /\b(?:melhorar|melhore|alterar|altere|ajustar|ajuste|corrigir|corrija|criar|crie|implementar|implemente|deixar|deixe|mejorar|mejora|editar|edita|arreglar|arregla)\b/.test(frase);
+}
 const canalMuse = valor => typeof valor === "string" && /^muse-[0-9a-f]{12}$/.test(valor) ? valor : undefined;
 const museVivos = new Map();
 export const ESTADOS = ["iniciando", "trabajando", "terminado", "error", "cancelado"];
@@ -137,7 +142,7 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s" }),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   return { ejecuciones, flujos, flujos_ejec };
@@ -840,23 +845,32 @@ function accionFlujos(c) {
     throw falla("accion");
   });
 }
-function promptDePaso(fe, i, resumenAnterior, diff) {
+function promptDePaso(fe, i, resumenAnterior, diff, historial = []) {
   const paso = fe.definicion[i];
   let p = `${paso.instruccion}\n\nTarefa: ${fe.tarea}`;
   if (i > 0) p += `\n\nResultado do passo anterior: ${resumenAnterior || "(sem resumo)"}`;
+  if (fe.colaborar) {
+    const anteriores = historial.filter(e => e?.estado === "terminado" && e.paso < i - 1);
+    if (anteriores.length) {
+      p += "\n\nEntregas anteriores da equipe:\n" + anteriores.map(e =>
+        `- Etapa ${e.paso + 1} (${nombreAgente(e.agente)}): ${corto(e.resumen || "(sem resumo)", MAX_RESUMEN)}`).join("\n");
+    }
+    p += "\n\nPasse o trabalho adiante: diga o que entregou, o que verificou e o que ainda precisa de atenção. Use as entregas anteriores como contexto e confira o que for relevante.";
+  }
   if (!usaRama(paso.agente) && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
   return p.slice(0, MAX_PROMPT);
 }
 async function lanzarPaso(feId, i, resumenAnterior) {
-  const fe = leerGuardado().flujos_ejec.find(f => f.id === feId);
+  const e = leerGuardado();
+  const fe = e.flujos_ejec.find(f => f.id === feId);
   if (!fe || fe.estado !== "ejecutando") return null;
   const paso = fe.definicion[i];
   const diff = !usaRama(paso.agente) && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
-  const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
+  const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff, fe.pasos.map(id => buscarEj(e, id))), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
     proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i, canal_muse: paso.canal_muse };
   // dónde estaba la rama al empezar el paso: el diff de cada paso va de aquí al inicio del siguiente (lo usa la revisión del Muse)
   if (fe.repo) o.inicio_sha = i > 0 && ramaValida(fe.rama) ? await punta(fe.repo, fe.rama) || fe.base_sha : fe.base_sha;
-  if (i > 0 && leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
+  if (leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
   if (usaRama(paso.agente)) Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
     modo: fe.modo });
   // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
@@ -868,6 +882,51 @@ async function lanzarPaso(feId, i, resumenAnterior) {
   });
   return ej.id;
 }
+async function sustituirPaso(fe, ej, estado) {
+  if (!fe.colaborar) return false;
+  const falloMuse = ej.agente === "muse" && ej.error === "sin_muse";
+  const falloCuota = pareceErrorDeCuota(ej.error);
+  if (!falloMuse && !falloCuota) return false;
+  if (usaRama(ej.agente)) {
+    if (!ej.worktree || !ej.inicio_sha || !fs.existsSync(ej.worktree)) return false;
+    const [head, estadoGit] = await Promise.all([
+      ejecutarGit(ej.worktree, ["rev-parse", "HEAD"], { timeout: 5000 }),
+      ejecutarGit(ej.worktree, ["status", "--porcelain"], { timeout: 5000 }),
+    ]);
+    if (head.codigo !== 0 || head.stdout.trim() !== ej.inicio_sha || estadoGit.codigo !== 0 || estadoGit.stdout.trim()) return false;
+  }
+  const i = fe.paso_actual;
+  const intentados = new Set(estado.ejecuciones.filter(e => e.ejecucion_flujo === fe.id && e.paso === i).map(e => e.agente));
+  const editar = usaRama(ej.agente) || (falloMuse && i === 0 && fe.definicion.length === 1 && fe.ruta &&
+    pedidoPideEdicion(fe.tarea));
+  const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+  const candidatos = editar ? ["codex", "claude", "gemini"] : ["ollama"];
+  const posibles = candidatos.filter(a => !intentados.has(a) && tieneCupo(a, cuotas) && (a === "ollama" || comandoDirecto(a, "", "")));
+  const agente = posibles.find(a => cuotas[a]?.some(q => q.restante > 0)) || posibles[0];
+  if (!agente) return false;
+
+  let git = {};
+  if (editar) {
+    if (!fe.repo) {
+      if (!fe.ruta) return false;
+      git = await prepararRepo(fe.ruta);
+      git.modo = await comprobarModo(git.repo, [agente]);
+    } else if (ej.worktree && !fe.worktree) git.worktree = ej.worktree;
+  } else await elegirModelo();
+
+  const anterior = buscarEj(estado, fe.pasos[i - 1]);
+  const valido = cambiar(e => {
+    const f = e.flujos_ejec.find(f => f.id === fe.id);
+    if (f?.estado !== "ejecutando" || f.pasos[i] !== ej.id) return false;
+    Object.assign(f, git);
+    f.definicion[i] = { ...f.definicion[i], agente, canal_muse: undefined };
+    anotarOrquestacion(e, `Etapa ${i + 1}: ${nombreAgente(agente)} assumiu o trabalho de ${nombreAgente(ej.agente)} (${falloMuse ? "Muse indisponível" : "cota atingida"}).`);
+    return true;
+  });
+  if (valido) await lanzarPaso(fe.id, i, anterior?.resumen);
+  return true;
+}
+
 let avanzando = null;
 function avanzarFlujos() {
   if (avanzando) return avanzando.then(() => avanzarFlujos());
@@ -883,7 +942,16 @@ function avanzarFlujos() {
         if (ej.worktree && !fe.worktree) cambiar(x => { x.flujos_ejec.find(f => f.id === fe.id).worktree = ej.worktree; });
         continue;
       }
-      if (ej.estado === "error") { cerrarFlujo(fe.id, "error", `passo ${fe.paso_actual + 1}: ${ej.error || "error"}`); continue; }
+      if (ej.estado === "error") {
+        try {
+          if (await sustituirPaso(fe, ej, e)) continue;
+        } catch (error) {
+          cerrarFlujo(fe.id, "error", `passo ${fe.paso_actual + 1}: ${error.message}`);
+          continue;
+        }
+        cerrarFlujo(fe.id, "error", `passo ${fe.paso_actual + 1}: ${ej.error || "error"}`);
+        continue;
+      }
       if (ej.estado === "cancelado") { cerrarFlujo(fe.id, "cancelado"); continue; }
       if (ej.worktree && !fe.worktree) cambiar(x => { x.flujos_ejec.find(f => f.id === fe.id).worktree = ej.worktree; });
       const siguiente = fe.paso_actual + 1;
@@ -1052,7 +1120,7 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   if (c.tarea.length > MAX_TAREA) throw falla("tarea_grande");
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
-    tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
+    tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true };
   const agentes = flujo.pasos.map(p => p.agente);
   if (c.evitar_sin_cuota === true) {
     const cuotas = cuotasAgentes(buscarEjecutable("codex"));
@@ -1086,7 +1154,10 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   } else if (conRama) {
     Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
     fe.modo = await comprobarModo(fe.repo, agentes);
-  } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) fe.proyecto = c.proyecto;
+  } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) {
+    fe.proyecto = c.proyecto;
+    fe.ruta = proyectos()[c.proyecto].ruta;
+  }
   cambiar(e => {
     e.flujos_ejec.push(fe);
     while (e.flujos_ejec.length > MAX_FLUJOS_EJEC) {
