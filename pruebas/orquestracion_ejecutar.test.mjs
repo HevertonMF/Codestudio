@@ -4,7 +4,7 @@
 // Ollama (servidor en 127.0.0.1, puerto libre), codex, gemini y claude (guiones en un PATH falso). Nunca el HOME real.
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -1237,4 +1237,44 @@ exit 0
     assert.match(llamada, /Ajustar o botão/);
     assert.equal(fs.existsSync(path.join(repo, "avance-parcial.txt")), false);
   } finally { fs.writeFileSync(ruta, original); }
+});
+
+test("una tarea interrumpida espera al proceso anterior y se retoma una sola vez en la rama guardada", async () => {
+  const grupo = "fe-retomada-prueba";
+  const rota = "/pc/orquestacion/equipo";
+  const rama = "orq-fedcba", worktree = path.join(casa, rama);
+  const base = git(repo, "rev-parse", "HEAD").trim();
+  git(repo, "worktree", "add", "-qb", rama, worktree, base);
+  fs.writeFileSync(path.join(worktree, "pendiente.txt"), "preservar\n");
+  const previo = { id: "ej-0000000001", agente: "ollama", estado: "terminado", paso: 0, inicio: Date.now() - 300,
+    titulo: "Análise", resumen: "Análise anterior preservada", ejecucion_flujo: grupo };
+  const intento = { id: "ej-0000000002", agente: "gemini", estado: "error", error: "interrumpido", paso: 1,
+    inicio: Date.now() - 100, titulo: "Implementação", ejecucion_flujo: grupo, repo, ruta: repo, rama, worktree,
+    modo: "directo", inicio_sha: base, base_sha: base, resumen: "Relato parcial da implementação" };
+  const flujo = { id: grupo, nombre: "Retomar trabalho", estado: "error", inicio: previo.inicio, paso_actual: 1,
+    pasos: [previo.id, intento.id], definicion: [{ agente: "ollama", instruccion: "Analisar" }, { agente: "gemini", instruccion: "Ajustar botão" }],
+    repo, ruta: repo, rama, worktree, modo: "directo", base: "main", base_sha: base, proyecto: PROYECTO, tarea: "Entregar o ajuste" };
+  const processo = spawn(process.execPath, ["-e", "setInterval(() => {}, 250)"], { cwd: worktree, detached: true, stdio: "ignore" });
+  const fechado = new Promise(resolve => processo.once("close", resolve));
+  try {
+    orq.guardarOrquestacion({ ...orq.leerGuardado(), ejecuciones: [previo, { ...intento, grupo_proceso: processo.pid }], flujos_ejec: [flujo] });
+    const vista = async () => (await llamar(rota + "?id=" + grupo)).cuerpo.conversa;
+    assert.equal((await vista()).pasos[1].retomar, true);
+    const cuerpo = { id: grupo, intento: intento.id };
+    assert.equal((await llamar(rota + "/retomar", { metodo: "POST", tk: null, corpo: cuerpo })).status, 401);
+    assert.equal((await post(rota + "/retomar", cuerpo)).cuerpo.error, "retomar_ocupado");
+    processo.kill();
+    await fechado;
+    const respostas = await Promise.all([post(rota + "/retomar", cuerpo), post(rota + "/retomar", cuerpo)]);
+    assert.deepEqual(respostas.map(r => r.status).sort(), [200, 409], JSON.stringify(respostas));
+    const fin = await esperar(async () => { const c = await vista(); return c?.estado === "terminado" && c; });
+    assert.equal(fin.pasos[0].id, previo.id);
+    assert.equal(fin.pasos[1].repasse.causa, "retomada");
+    assert.equal(fin.pasos.length, 3);
+    assert.match(fs.readFileSync(chatLog, "utf8"), /Análise anterior preservada/);
+    assert.match(fs.readFileSync(chatLog, "utf8"), /Relato parcial da implementação/);
+    assert.match(fs.readFileSync(chatLog, "utf8"), /Ajustar botão/);
+    assert.equal(git(worktree, "show", "HEAD:pendiente.txt").trim(), "preservar");
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), base);
+  } finally { processo.kill(); await fechado; }
 });

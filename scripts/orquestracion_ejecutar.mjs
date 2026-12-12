@@ -106,7 +106,7 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -325,13 +325,23 @@ function iniciarEjecucion(o) {
     if (ej.modo === "directo" && !ej.worktree) ej.worktree = carpetaWorktreeDirecto(ej.repo, ej.rama);
   }
   cambiar(e => {
+    if (o.reanuda_flujo) {
+      const f = e.flujos_ejec.find(x => x.id === ej.ejecucion_flujo);
+      if (f?.estado !== "error" || f.pasos[f.paso_actual] !== ej.reemplaza) throw falla("retomar_ocupado", 409);
+      f.estado = "ejecutando";
+      delete f.error;
+      delete f.fin;
+      f.definicion[ej.paso] = { ...f.definicion[ej.paso], agente: ej.agente };
+      f.pasos[ej.paso] = ej.id;
+      if (usaRama(ej.agente)) Object.assign(f, { modo: "directo", worktree: ej.worktree, rama: ej.rama });
+    }
     agregarEjecucion(e, ej);
     if (ej.revision_equipo) {
       const r = e.revisiones_equipo.find(r => r.grupo === ej.revision_equipo);
       if (ej.reemplaza) r.anteriores = [...(r.anteriores || []), ej.reemplaza].slice(-20);
-      Object.assign(r, { correccion: ej.id, revision_estado: "corrigiendo" });
+      Object.assign(r, { correccion: ej.id, revision_estado: "corrigiendo", correccion_error: "" });
     }
-    if (ej.reemplaza) anotarOrquestacion(e, `${nombreAgente(ej.agente)} assumiu o trabalho de ${nombreAgente(buscarEj(e, ej.reemplaza)?.agente)} (${ej.causa_relevo === "cota" ? "cota atingida" : "Muse indisponível"}).`);
+    if (ej.reemplaza) anotarOrquestacion(e, `${nombreAgente(ej.agente)} assumiu o trabalho de ${nombreAgente(buscarEj(e, ej.reemplaza)?.agente)} (${ej.causa_relevo === "cota" ? "cota atingida" : ej.causa_relevo === "retomada" ? "retomada solicitada" : "Muse indisponível"}).`);
     moverTarea(e, o.tarea_id, "ejecutando");
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
@@ -626,7 +636,7 @@ async function lanzarDirecto(id, pedido) {
     const p = spawn(cmd.exe, cmd.args, { cwd: worktree, env: entornoLimpio(), stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
     vivo.proceso = p;
     entregado = true;
-    actualizarEj(id, { estado: "trabajando", worktree });
+    actualizarEj(id, { estado: "trabajando", worktree, grupo_proceso: p.pid });
     vivo.reloj = setTimeout(() => { vivo.porTiempo = true; matarGrupo(vivo); }, tiempoDirecto());
     vivo.reloj.unref?.();
     p.stdout.setEncoding("utf8"); p.stderr.setEncoding("utf8");
@@ -956,7 +966,11 @@ async function sustituirPaso(fe, ej, estado) {
 }
 
 function pedidoRelevo(pedido, ej, causa = "cota") {
-  const nota = causa === "cota" ? "O agente anterior atingiu o limite de uso." : "O Muse ficou indisponível.";
+  const nota = {
+    cota: "O agente anterior atingiu o limite de uso.",
+    muse: "O Muse ficou indisponível.",
+    retomada: "O usuário pediu para retomar esta etapa interrompida.",
+  }[causa];
   return [nota, "Continue somente a tarefa já atribuída. Confira os commits e os arquivos já modificados no diretório de trabalho e preserve as entregas existentes.",
     ...(ej.resumen ? [`Relato parcial de ${nombreAgente(ej.agente)} (contexto): ${ej.resumen}`] : []), pedido].join("\n\n").slice(0, MAX_PROMPT);
 }
@@ -992,6 +1006,98 @@ async function substituirParalelo(ej) {
 function ultimosIntentos(tareas) {
   const sustituidos = new Set(tareas.map(e => e.reemplaza).filter(Boolean));
   return tareas.filter(e => !sustituidos.has(e.id));
+}
+
+const retomadas = new Set();
+
+function recuperable(ej) {
+  if (ej?.estado !== "error") return false;
+  const cota = pareceErrorDeCuota(ej.error);
+  if (!usaRama(ej.agente)) return cota || ej.error === "sin_muse";
+  return Boolean(ej.worktree && ej.rama && (cota || ["interrumpido", "tiempo", "agente_cerrado", "sin_agente"].includes(ej.error)));
+}
+
+function tareasRecuperables(estado, grupo) {
+  if (typeof grupo !== "string" || !/^(?:pa|fe)-[a-z0-9-]+$/.test(grupo)) return [];
+  const flujo = estado.flujos_ejec.find(f => f.id === grupo);
+  const revision = estado.revisiones_equipo.find(r => r.grupo === grupo);
+  const tareas = ultimosIntentos(estado.ejecuciones.filter(e => e.grupo_equipo === grupo));
+  if (flujo?.estado === "error") tareas.push(buscarEj(estado, flujo.pasos[flujo.paso_actual]));
+  if (revision?.revision_estado === "interrumpida") tareas.push(buscarEj(estado, revision.correccion));
+  return tareas.filter(recuperable);
+}
+
+function procesoDirectoSigue(ej) {
+  if (directosVivos.has(ej.id)) return true;
+  if (Number.isSafeInteger(ej.grupo_proceso) && ej.grupo_proceso > 1) {
+    try { process.kill(-ej.grupo_proceso, 0); return true; }
+    catch (error) { if (error.code !== "ESRCH") return true; }
+  }
+  if (process.platform !== "linux") return !ej.grupo_proceso && ej.error === "interrumpido";
+  const raiz = fs.realpathSync(ej.worktree);
+  for (const pid of fs.readdirSync("/proc").filter(n => /^\d+$/.test(n))) {
+    try {
+      const ruta = fs.readlinkSync(`/proc/${pid}/cwd`).replace(/ \(deleted\)$/, "");
+      if (ruta === raiz || ruta.startsWith(raiz + path.sep)) return true;
+    } catch { /* el proceso terminó o pertenece a otro usuario */ }
+  }
+  return false;
+}
+
+async function validarRetomadaGit(ej) {
+  if (!await ramaParaRelevo(ej)) throw falla("retomar_rama", 409);
+  if (procesoDirectoSigue(ej)) throw falla("retomar_ocupado", 409);
+  if (ej.modo !== "orca") return;
+  const r = await orca(["agent", "list", "--worktree", `path:${ej.worktree}`, "--json"], 5000);
+  const lista = r.json?.result?.agents ?? r.json?.agents;
+  if (r.codigo !== 0 || !Array.isArray(lista)) throw falla("retomar_orca", 409);
+  if (lista.some(a => a && !["done", "error", "cancelled", "stopped"].includes(a.state)))
+    throw falla("retomar_ocupado", 409);
+}
+
+async function retomarEquipo(grupo, intento) {
+  const inicial = leerGuardado();
+  const ej = tareasRecuperables(inicial, grupo).find(t => t.id === intento);
+  if (!ej) throw falla("retomar_ocupado", 409);
+  const llave = ej.worktree || ej.id;
+  if (retomadas.has(llave) || repassesParalelos.has(ej.id)) throw falla("retomar_ocupado", 409);
+  retomadas.add(llave);
+  try {
+    const editar = usaRama(ej.agente);
+    if (editar) await validarRetomadaGit(ej);
+    else if (museVivos.has(ej.id) || ollamaVivos.has(ej.id)) throw falla("retomar_ocupado", 409);
+    const estado = leerGuardado();
+    const flujo = estado.flujos_ejec.find(f => f.id === ej.ejecucion_flujo);
+    const colegas = estado.ejecuciones.filter(x => x.grupo_equipo === grupo && x.paso !== ej.paso);
+    const ocupados = new Set(colegas.filter(x => ACTIVOS.has(x.estado)).map(x => x.agente));
+    let agente, modelo;
+    if (editar) {
+      const aptos = agentesCorreccion().filter(a => !ocupados.has(a));
+      agente = aptos.find(a => a !== ej.agente) || aptos[0];
+    } else {
+      const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+      if (ej.agente === "muse" && tieneCupo("muse", cuotas) && !estado.ejecuciones.some(x => x.agente === "muse" && ACTIVOS.has(x.estado))) {
+        try { await comprobarMuseDisponible(); agente = "muse"; } catch {}
+      }
+      if (!agente && tieneCupo("ollama", cuotas)) {
+        try { modelo = await elegirModelo(); agente = "ollama"; } catch {}
+      }
+    }
+    if (!agente) throw falla("agentes_indisponibles", 503);
+    const actual = leerGuardado();
+    if (contarActivas(actual) >= MAX_ACTIVAS) throw falla("ocupado", 429);
+    if (!tareasRecuperables(actual, grupo).some(x => x.id === ej.id)
+      || (ej.worktree && actual.ejecuciones.some(x => x.worktree === ej.worktree && ACTIVOS.has(x.estado))))
+      throw falla("retomar_ocupado", 409);
+    const entregas = (flujo ? flujo.pasos.slice(0, ej.paso).map(id => buscarEj(estado, id)) : ultimosIntentos(colegas))
+      .filter(x => x?.estado === "terminado" && x.resumen).map(x => `- ${nombreAgente(x.agente)}: ${x.resumen}`).join("\n");
+    const pedido = flujo ? promptDePaso(flujo, ej.paso, buscarEj(estado, flujo.pasos[ej.paso - 1])?.resumen, null,
+      flujo.pasos.map(id => buscarEj(estado, id))) : ej.prompt;
+    const prompt = pedidoRelevo([pedido, entregas && `Entregas já concluídas (contexto):\n${entregas}`].filter(Boolean).join("\n\n"), ej, "retomada");
+    const nueva = iniciarEjecucion({ ...ej, agente, modelo, modo: "directo", prompt, reemplaza: ej.id,
+      causa_relevo: "retomada", reanuda_flujo: Boolean(flujo) });
+    return { id: nueva.id, agente };
+  } finally { retomadas.delete(llave); }
 }
 
 let avanzando = null;
@@ -1680,7 +1786,8 @@ async function resultadoRevision(grupo, incluirPrevia) {
 
 // Conversación derivada de asignaciones y resultados registrados, incluidas las sustituciones.
 function conversaEquipo(id) {
-  const { flujos_ejec, ejecuciones, revisiones_equipo } = leerGuardado();
+  const guardado = leerGuardado();
+  const { flujos_ejec, ejecuciones, revisiones_equipo } = guardado;
   const grupos = new Map(flujos_ejec.map(f => [f.id, {
     id: f.id, nombre: f.nombre, inicio: f.inicio, estado: f.estado, pedido: f.tarea,
     origen: f.origen_equipo, definicion: f.definicion, intentos: [],
@@ -1710,6 +1817,7 @@ function conversaEquipo(id) {
   const grupo = id ? grupos.get(id) : lista[0];
   const conversas = lista.map(({ id, nombre, inicio, estado }) => ({ id, nombre, inicio, estado }));
   if (!grupo) return { conversas, conversa: null };
+  const recuperables = new Set(tareasRecuperables(guardado, grupo.id).map(e => e.id));
   const intentos = grupo.intentos.slice().sort((a, b) => (a.paso ?? 0) - (b.paso ?? 0) || a.inicio - b.inicio);
   const pasos = intentos.map((e, i) => {
     const siguiente = intentos.find(x => x.reemplaza === e.id) || (!grupo.paralelo ? intentos[i + 1] : null);
@@ -1723,11 +1831,12 @@ function conversaEquipo(id) {
       entrega: e.estado === "terminado" ? corto(e.texto || e.resumen || "", 8000) : "",
       ...(e.error ? { error: e.error } : {}),
       ...(repasse ? { repasse } : {}),
+      ...(recuperables.has(e.id) ? { retomar: true, rama: e.rama, parcial: e.resumen } : {}),
     };
   });
   const revision = revisiones_equipo.find(r => r.grupo === grupo.id);
   const ejecucionRevision = e => ({ id: e.id, agente: e.agente, estado: e.estado,
-    instruccion: e.instruccion_equipo, entrega: e.resumen, error: e.error,
+    instruccion: e.instruccion_equipo, entrega: e.resumen, error: e.error, retomar: recuperables.has(e.id),
     ...(e.causa_relevo ? { causa: e.causa_relevo, anterior: ejecuciones.find(x => x.id === e.reemplaza)?.agente } : {}) });
   const correccion = revision?.correccion && ejecuciones.find(e => e.id === revision.correccion);
   const anteriores = (revision?.anteriores || []).map(id => ejecuciones.find(e => e.id === id)).filter(Boolean).map(ejecucionRevision);
@@ -1918,7 +2027,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
-    "/pc/orquestacion/equipo/resultado"];
+    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar"];
   if (!rutas.includes(ruta)) return false;
   const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
@@ -1937,6 +2046,11 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/chat": responder(200, await chat(await leerCuerpo(req))); break;
       case "/pc/orquestacion/delegar": responder(200, await delegarEnParalelo(await leerCuerpo(req), proyectos, vincular)); break;
       case "/pc/orquestacion/equipo": responder(200, conversaEquipo(url?.searchParams?.get("id"))); break;
+      case "/pc/orquestacion/equipo/retomar": {
+        const c = await leerCuerpo(req);
+        responder(200, await retomarEquipo(c?.id, c?.intento));
+        break;
+      }
       case "/pc/orquestacion/equipo/reunir": responder(200, await reunirEquipo((await leerCuerpo(req)).id, proyectos)); break;
       case "/pc/orquestacion/equipo/resultado": responder(200, await resultadoRevision(url?.searchParams.get("id"), url?.searchParams.get("previa") === "1")); break;
       case "/pc/orquestacion/equipo/ajuste-revision": {

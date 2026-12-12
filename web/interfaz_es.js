@@ -1,4 +1,10 @@
 window.INTERFAZ_ES = {
+ "Retomar tarefa": "Retomar tarea",
+ "A tarefa ainda pode estar em execução ou já foi retomada.": "La tarea podría seguir en ejecución o ya haberse retomado.",
+ "Abra o Orca para confirmar que a execução anterior terminou.": "Abre Orca para confirmar que terminó la ejecución anterior.",
+ "A branch com o trabalho salvo está indisponível.": "La rama con el trabajo guardado no está disponible.",
+ "{agente} retomou a tarefa.": "{agente} retomó la tarea.",
+ "Branch preservada {rama}": "Rama preservada {rama}",
  "{agente} assumiu porque {anterior} atingiu o limite de uso.": "{agente} asumió la tarea porque {anterior} alcanzó el límite de uso.",
  "{agente} assumiu porque o Muse ficou indisponível.": "{agente} asumió la tarea porque Muse no estaba disponible.",
  "O agente não registrou mudanças neste ajuste.": "El agente no registró cambios en este ajuste.",
