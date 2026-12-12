@@ -261,3 +261,32 @@ test("el diálogo ofrece la raíz del código cuando la instalación estaba sele
   assert.match(panel, /vinculado = disponibles.find\(p => p.id === fuente.id/);
   assert.match(panel, /agente === "muse" && error.message === "sin_muse"[^]*?await mostrarPlanAlternativo\(pedido\)/);
 });
+
+test("el programa muestra el escritorio mientras la comprobación de cuenta sigue pendiente", async () => {
+  const [codigo] = html.match(/^      async function iniciarCuenta\(\) \{[\s\S]*?^      }/m);
+  const ejecutar = runInNewContext(`
+    let visible = false, peticion, responderCuenta;
+    const escritorio = {};
+    const window = { codestudioNativo: escritorio };
+    const vista = {};
+    const $ = () => vista;
+    const ocultarEntrada = () => { visible = true; };
+    const turnoCarpetaNativaIde = 0, lugarGuardado = () => null;
+    const fetch = (_url, opciones) => {
+      peticion = opciones;
+      return new Promise(resolver => { responderCuenta = resolver; });
+    };
+    const localStorage = { removeItem() {} };
+    const actualizarCuenta = () => {}, decidirEntrada = () => {}, volverAlLugar = () => {};
+    ${codigo}
+    () => {
+      const consulta = iniciarCuenta();
+      return { visible, peticion, consulta, seguir: () => responderCuenta({ ok: true, json: async () => ({}) }) };
+    }
+  `, { AbortSignal });
+  const apertura = ejecutar();
+  assert.equal(apertura.visible, true);
+  assert.ok(apertura.peticion.signal instanceof AbortSignal);
+  apertura.seguir();
+  await apertura.consulta;
+});

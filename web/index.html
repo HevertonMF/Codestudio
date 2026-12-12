@@ -6107,12 +6107,19 @@ json.dumps(_resultado)
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && temporizadorSync) enviarProgreso(true); });
       let turnoCarpetaNativaIde = 0;
       async function iniciarCuenta() {
+        const escritorio = Boolean(window.codestudioNativo);
+        const vistaInicial = $(".view.active");
+        if (escritorio) ocultarEntrada();
         const turnoCarpeta = turnoCarpetaNativaIde;
         const lugar = lugarGuardado();   // antes de redibujar, que lo pisaría con la pantalla de inicio
         try {
-          const d = await (await fetch("/api/yo", { cache:"no-store" })).json();
+          const respuesta = await fetch("/api/yo", {
+            cache: "no-store", ...(escritorio ? { signal: AbortSignal.timeout(3500) } : {}),
+          });
+          if (!respuesta.ok) throw new Error("cuenta");
+          const d = await respuesta.json();
           if (d.email) {
-            cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); await enviarProgreso(); redibujar();
+            cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); void enviarProgreso(); redibujar();
             try { localStorage.setItem("codestudioUltimaCuenta", JSON.stringify({ email: d.email, nombre: d.nombre || null })); } catch (_) {}   // solo nombre y correo, para usar sin internet
           } else { try { localStorage.removeItem("codestudioUltimaCuenta"); } catch (_) {} }
         } catch (_) {   // sin internet: se sigue con la última cuenta de este ordenador (el progreso queda aquí y se envía al volver la red)
@@ -6124,7 +6131,7 @@ json.dumps(_resultado)
           }
         }
         actualizarCuenta(); decidirEntrada();
-        if (turnoCarpeta === turnoCarpetaNativaIde) volverAlLugar(true, lugar);
+        if (turnoCarpeta === turnoCarpetaNativaIde && (!escritorio || $(".view.active") === vistaInicial)) volverAlLugar(true, lugar);
       }
       function avisoSinRedIde() {   // franja discreta: se quita sola cuando vuelve la conexión
         if ($("#avisoSinRed")) return;
