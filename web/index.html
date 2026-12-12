@@ -152,8 +152,11 @@
     .ide-minimapa { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; touch-action:none; }
     .ide-minimapa:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
     .ide-proyectos-abiertos:not([hidden]) { display:flex; gap:var(--espacio-1); overflow:auto; padding:var(--espacio-1) var(--espacio-2); border-bottom:1px solid var(--line); }
+    .ide-proyectos-abiertos { align-items:center; }
     .ide-proyectos-abiertos button { flex:none; }
-    .ide-proyectos-abiertos [aria-current="true"] { border-color:var(--editor-acento); color:var(--text); }
+    .ide-proyectos-abiertos select, .ide-proyectos-abiertos strong {
+      min-width:0; max-width:32ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px;
+    }
     .ide-trecho-git { min-width:0; margin:var(--espacio-2) 0; padding:var(--espacio-2); border:1px solid var(--line); border-radius:var(--radio-control); }
     .ide-lineas-git { overflow:auto; max-height:18rem; }
     .ide-trecho-git .ide-lineas-git label, .ide-trecho-git legend label { display:flex; align-items:center; gap:var(--espacio-2); white-space:pre; }
@@ -6118,6 +6121,7 @@ json.dumps(_resultado)
           });
           if (!respuesta.ok) throw new Error("cuenta");
           const d = await respuesta.json();
+          $("#avisoSinRed")?.remove();
           if (d.email) {
             cuenta = d.email; aplicarPerfil(d); progreso = unir(progreso, convertirProgresoAntiguo(d.progreso, NOMBRES_ANTIGUOS)); guardarLocal(); void enviarProgreso(); redibujar();
             try { localStorage.setItem("codestudioUltimaCuenta", JSON.stringify({ email: d.email, nombre: d.nombre || null })); } catch (_) {}   // solo nombre y correo, para usar sin internet
@@ -6133,14 +6137,20 @@ json.dumps(_resultado)
         actualizarCuenta(); decidirEntrada();
         if (turnoCarpeta === turnoCarpetaNativaIde && (!escritorio || $(".view.active") === vistaInicial)) volverAlLugar(true, lugar);
       }
-      function avisoSinRedIde() {   // franja discreta: se quita sola cuando vuelve la conexión
-        if ($("#avisoSinRed")) return;
-        const a = document.createElement("div"); a.id = "avisoSinRed"; a.setAttribute("role", "status");
-        a.textContent = t("Sem internet: usando o que está guardado neste computador. Seu progresso é enviado quando a conexão voltar.");
-        a.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:8px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25)";
-        document.body.append(a);
-        addEventListener("online", () => { a.remove(); iniciarCuenta(); }, { once: true });
+      function avisoSinRedIde() {
+        let aviso = $("#avisoSinRed");
+        if (!aviso) {
+          aviso = document.createElement("div");
+          aviso.id = "avisoSinRed";
+          aviso.setAttribute("role", "status");
+          aviso.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:8px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+          document.body.append(aviso);
+        }
+        aviso.textContent = t(navigator.onLine
+          ? "Sincronização da conta indisponível. Você pode continuar trabalhando."
+          : "Sem internet. Você pode continuar com os arquivos deste computador.");
       }
+      addEventListener("online", () => { if ($("#avisoSinRed")) void iniciarCuenta(); });
       function redibujar() { const v = ($(".view.active") || {}).id || "inicio"; if (v !== "quiz" && v !== "simulacro") cambiarVista(v); }
       function actualizarCuenta() {
         const etq = $("#cuentaEtiqueta"); if (!etq) return;
@@ -14132,7 +14142,7 @@ SOFTWARE.
             ${rotulo ? escaparHtml(t(rotulo)) : opciones[indice] + (ancho ? " " + ancho + "×" + alto : "")}</button>`).join("");
         const girar = `<button type="button" class="${clase}" id="ideGirarPrevia" aria-pressed="false" disabled>${t("Girar")}</button>`;
         if (editorPrograma) return `
-          <button type="button" class="btn small ghost" popovertarget="ideMenuDispositivos">${iconoLucide("maximize-2")}${t("Expandir/dispositivo")} ▾</button>
+          <button type="button" class="btn small ghost" popovertarget="ideMenuDispositivos">${t("Dispositivos")}</button>
           <div class="ide-menu-cortes" id="ideMenuDispositivos" popover="auto">
             <div class="ide-regla-cortes" role="group" aria-label="${t("Tamanho da prévia")}">${botones}${girar}</div>
           </div>`;
@@ -17868,14 +17878,26 @@ SOFTWARE.
       function pintarProyectosAbiertosIde() {
         const barra = $("#ideProyectosAbiertos");
         if (!barra) return;
-        barra.hidden = !ide?.pc || espaciosPcIde.size < 2;
-        if (barra.hidden) return;
-        barra.replaceChildren(...[...espaciosPcIde.values()].map(({ e: { pc } }) => {
-          const boton = botonFaseIde(rotuloProyectoEspacioIde(pc), () => activarProyectoEspacioIde(pc.id));
-          boton.title = pc.ruta;
-          if (pc.id === ide.ej.pc.id) boton.setAttribute("aria-current", "true");
-          return boton;
-        }));
+        const activo = ide?.pc ? ide.ej.pc : null;
+        barra.hidden = !activo;
+        if (!activo) return;
+        const abrir = botonFaseIde(t("Abrir pasta…"), elegirCarpetaTrabajoIde);
+        if (espaciosPcIde.size < 2) {
+          const nombre = textoFaseIde("strong", rotuloProyectoEspacioIde(activo));
+          nombre.title = activo.ruta;
+          barra.replaceChildren(abrir, nombre);
+          return;
+        }
+        const selector = document.createElement("select");
+        selector.setAttribute("aria-label", t("Projeto ativo"));
+        for (const { e: { pc } } of espaciosPcIde.values()) {
+          const opcion = new Option(rotuloProyectoEspacioIde(pc), pc.id);
+          opcion.title = pc.ruta;
+          selector.append(opcion);
+        }
+        selector.value = activo.id;
+        selector.onchange = () => activarProyectoEspacioIde(selector.value);
+        barra.replaceChildren(abrir, selector);
       }
 
       function activarProyectoEspacioIde(id) {

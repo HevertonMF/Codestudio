@@ -129,3 +129,48 @@ test("El programa conserva los modos guardados y coloca el panel en la columna d
   assert.match(html, /const panel = window\.codestudioNativo \? "salida" : "terminal";\s*if \(ide\.panel !== panel\) mostrarPanelIde\(panel\);\s*abrirPanelEjecucionIde\(\)/);
   assert.match(html, /\.panel-en-columna \.ide-lateral \{ min-height:0; overflow:auto; \}/);
 });
+
+test("una sola carpeta muestra su nombre y varias carpetas usan un selector", () => {
+  const uno = { id: "uno", ruta: "/proyectos/uno", nombre: "Uno" };
+  const dos = { id: "dos", ruta: "/proyectos/dos", nombre: "Dos" };
+  const espaciosPcIde = new Map([[uno.id, { e: { pc: uno } }]]);
+  const barra = { replaceChildren: (...hijos) => { barra.hijos = hijos; } };
+  const selector = { setAttribute() {}, append: opcion => selector.opciones.push(opcion), opciones: [] };
+  let abierto = false, elegido;
+  const pintar = funcion("pintarProyectosAbiertosIde", {
+    $: () => barra, ide: { pc: {}, ej: { pc: uno } }, espaciosPcIde,
+    textoFaseIde: (tag, texto) => ({ tag, texto }),
+    botonFaseIde: (texto, onclick) => ({ texto, onclick }),
+    elegirCarpetaTrabajoIde: () => { abierto = true; },
+    activarProyectoEspacioIde: id => { elegido = id; },
+    rotuloProyectoEspacioIde: pc => pc.nombre, t: texto => texto,
+    document: { createElement: () => selector }, Option: function (texto, valor) { this.texto = texto; this.value = valor; },
+  });
+  pintar();
+  assert.equal(barra.hijos[1].texto, "Uno");
+  barra.hijos[0].onclick();
+  assert.equal(abierto, true);
+  espaciosPcIde.set(dos.id, { e: { pc: dos } });
+  pintar();
+  assert.equal(barra.hijos[1], selector);
+  assert.deepEqual(selector.opciones.map(p => p.value), ["uno", "dos"]);
+  selector.value = "dos";
+  selector.onchange();
+  assert.equal(elegido, "dos");
+});
+
+test("el aviso separa la sincronización de cuenta del estado sin internet", () => {
+  let aviso;
+  const navigator = { onLine: true };
+  const mostrar = funcion("avisoSinRedIde", {
+    $: () => aviso,
+    document: { createElement: () => ({ setAttribute() {}, style: {} }), body: { append: nodo => { aviso = nodo; } } },
+    navigator, t: texto => texto,
+  });
+  mostrar();
+  assert.match(aviso.textContent, /^Sincronização da conta indisponível/);
+  navigator.onLine = false;
+  mostrar();
+  assert.match(aviso.textContent, /^Sem internet\./);
+  assert.match(html, /popovertarget="ideMenuDispositivos">\$\{t\("Dispositivos"\)\}<\/button>/);
+});

@@ -269,7 +269,7 @@ test("el programa muestra el escritorio mientras la comprobación de cuenta sigu
     const escritorio = {};
     const window = { codestudioNativo: escritorio };
     const vista = {};
-    const $ = () => vista;
+    const $ = selector => selector === "#avisoSinRed" ? null : vista;
     const ocultarEntrada = () => { visible = true; };
     const turnoCarpetaNativaIde = 0, lugarGuardado = () => null;
     const fetch = (_url, opciones) => {
