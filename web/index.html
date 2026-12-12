@@ -32489,6 +32489,10 @@ self.addEventListener("fetch", evento => {
             const agente = nombreAgente(correccion.agente);
             panel.append(nodo("strong", t("Correção encaminhada a {agente}", { agente })),
               nodo("p", correccion.instruccion, "orq-equipe-texto"));
+            if (correccion.causa === "cota" && correccion.anterior) {
+              panel.append(nodo("p", t("{agente} assumiu porque {anterior} atingiu o limite de uso.",
+                { agente, anterior: nombreAgente(correccion.anterior) }), "orq-equipe-repasse"));
+            }
             if (correccion.entrega) panel.append(nodo("p", correccion.entrega, "orq-equipe-texto"));
             panel.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(correccion.id, false, evento.currentTarget, conversa.id)));
           }
@@ -32539,8 +32543,10 @@ self.addEventListener("fetch", evento => {
               nodo("p", paso.entrega, "orq-equipe-texto"));
             if (paso.error) fila.append(nodo("p", errorOrquestacion(new Error(paso.error), paso.agente), "orq-equipe-texto"));
             if (paso.repasse) {
-              const texto = paso.repasse.relevo ? "{agente} assumiu o trabalho" : "Trabalho repassado para {agente}";
-              fila.append(nodo("p", t(texto, { agente: nombreAgente(paso.repasse.agente) }), "orq-equipe-repasse"));
+              const texto = paso.repasse.causa === "cota" ? "{agente} assumiu porque {anterior} atingiu o limite de uso."
+                : paso.repasse.causa === "muse" ? "{agente} assumiu porque o Muse ficou indisponível."
+                  : paso.repasse.relevo ? "{agente} assumiu o trabalho" : "Trabalho repassado para {agente}";
+              fila.append(nodo("p", t(texto, { agente: nombreAgente(paso.repasse.agente), anterior: agente }), "orq-equipe-repasse"));
             }
             fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
             pasos.append(fila);

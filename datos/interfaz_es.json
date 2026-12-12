@@ -1,4 +1,6 @@
 {
+ "{agente} assumiu porque {anterior} atingiu o limite de uso.": "{agente} asumió la tarea porque {anterior} alcanzó el límite de uso.",
+ "{agente} assumiu porque o Muse ficou indisponível.": "{agente} asumió la tarea porque Muse no estaba disponible.",
  "O agente não registrou mudanças neste ajuste.": "El agente no registró cambios en este ajuste.",
  "Resultado da entrega": "Resultado de la entrega",
  "Versão {versao} · {total} arquivos alterados": "Versión {versao} · {total} archivos modificados",

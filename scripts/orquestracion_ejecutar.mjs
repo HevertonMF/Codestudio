@@ -106,7 +106,7 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -315,7 +315,7 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
     ej.modo = o.modo === "directo" ? "directo" : "orca";
@@ -326,8 +326,12 @@ function iniciarEjecucion(o) {
   }
   cambiar(e => {
     agregarEjecucion(e, ej);
-    if (ej.revision_equipo) Object.assign(e.revisiones_equipo.find(r => r.grupo === ej.revision_equipo),
-      { correccion: ej.id, revision_estado: "corrigiendo" });
+    if (ej.revision_equipo) {
+      const r = e.revisiones_equipo.find(r => r.grupo === ej.revision_equipo);
+      if (ej.reemplaza) r.anteriores = [...(r.anteriores || []), ej.reemplaza].slice(-20);
+      Object.assign(r, { correccion: ej.id, revision_estado: "corrigiendo" });
+    }
+    if (ej.reemplaza) anotarOrquestacion(e, `${nombreAgente(ej.agente)} assumiu o trabalho de ${nombreAgente(buscarEj(e, ej.reemplaza)?.agente)} (${ej.causa_relevo === "cota" ? "cota atingida" : "Muse indisponível"}).`);
     moverTarea(e, o.tarea_id, "ejecutando");
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
@@ -638,7 +642,7 @@ async function lanzarDirecto(id, pedido) {
         if (!ACTIVOS.has(buscarEj(leerGuardado(), id)?.estado)) return;   // cancelada: el estado ya está
         if (errorLanzar) return terminar(id, "error", { error: `${nombreAgente(ej.agente)}: ${texto(errorLanzar.message, MAX_ERROR)}` });
         if (vivo.porTiempo) return terminar(id, "error", { error: "tiempo" });
-        if (codigo === 0 && !vivo.errorCli) {
+        if (codigo === 0 && !vivo.errorCli && !pareceErrorDeCuota(vivo.colas.stderr)) {
           await confirmarPendientes(worktree, ej).catch(() => {});
           let final = "";
           try { final = fs.readFileSync(archivoFinal, "utf8").trim(); } catch {}
@@ -647,7 +651,8 @@ async function lanzarDirecto(id, pedido) {
           return terminar(id, "terminado", { resumen: resumen || "(sem resposta)" });
         }
         const motivo = vivo.errorCli || texto(vivo.colas.stderr || vivo.colas.stdout, 4000).slice(-MAX_ERROR) || (senal ? `sinal ${senal}` : `código ${codigo}`);
-        terminar(id, "error", { error: `${nombreAgente(ej.agente)} saiu com ${senal ? `sinal ${senal}` : `código ${codigo}`}: ${motivo}` });
+        terminar(id, "error", { error: `${nombreAgente(ej.agente)} saiu com ${senal ? `sinal ${senal}` : `código ${codigo}`}: ${motivo}`,
+          resumen: corto(vivo.ultimoTexto, MAX_RESUMEN) });
       } finally {
         guardarSalidaDirecta(id, vivo);
         directosVivos.delete(id);
@@ -682,7 +687,8 @@ function terminar(id, estado, extra = {}) {
     return { ...x };
   });
   if (ej?.ejecucion_flujo) avanzarFlujos().catch(() => {});
-  if (ej) void cerrarCorreccion(ej);
+  if (ej?.revision_equipo) void cerrarCorreccion(ej);
+  else if (ej?.grupo_equipo && ej.estado === "error" && pareceErrorDeCuota(ej.error)) void substituirParalelo(ej);
   return ej;
 }
 
@@ -887,7 +893,7 @@ function promptDePaso(fe, i, resumenAnterior, diff, historial = []) {
   if (!usaRama(paso.agente) && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
   return p.slice(0, MAX_PROMPT);
 }
-async function lanzarPaso(feId, i, resumenAnterior) {
+async function lanzarPaso(feId, i, resumenAnterior, relevo) {
   const e = leerGuardado();
   const fe = e.flujos_ejec.find(f => f.id === feId);
   if (!fe || fe.estado !== "ejecutando") return null;
@@ -895,8 +901,10 @@ async function lanzarPaso(feId, i, resumenAnterior) {
   const diff = !usaRama(paso.agente) && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
   const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff, fe.pasos.map(id => buscarEj(e, id))), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
     proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i, canal_muse: paso.canal_muse };
+  if (relevo) Object.assign(o, { reemplaza: relevo.ej.id, causa_relevo: relevo.causa,
+    prompt: pedidoRelevo(o.prompt, relevo.ej, relevo.causa) });
   // dónde estaba la rama al empezar el paso: el diff de cada paso va de aquí al inicio del siguiente (lo usa la revisión del Muse)
-  if (fe.repo) o.inicio_sha = i > 0 && ramaValida(fe.rama) ? await punta(fe.repo, fe.rama) || fe.base_sha : fe.base_sha;
+  if (fe.repo) o.inicio_sha = relevo?.ej.inicio_sha || (i > 0 && ramaValida(fe.rama) ? await punta(fe.repo, fe.rama) || fe.base_sha : fe.base_sha);
   if (leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
   if (usaRama(paso.agente)) Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
     modo: fe.modo });
@@ -914,14 +922,7 @@ async function sustituirPaso(fe, ej, estado) {
   const falloMuse = ej.agente === "muse" && ej.error === "sin_muse";
   const falloCuota = pareceErrorDeCuota(ej.error);
   if (!falloMuse && !falloCuota) return false;
-  if (usaRama(ej.agente)) {
-    if (!ej.worktree || !ej.inicio_sha || !fs.existsSync(ej.worktree)) return false;
-    const [head, estadoGit] = await Promise.all([
-      ejecutarGit(ej.worktree, ["rev-parse", "HEAD"], { timeout: 5000 }),
-      ejecutarGit(ej.worktree, ["status", "--porcelain"], { timeout: 5000 }),
-    ]);
-    if (head.codigo !== 0 || head.stdout.trim() !== ej.inicio_sha || estadoGit.codigo !== 0 || estadoGit.stdout.trim()) return false;
-  }
+  if (usaRama(ej.agente) && !await ramaParaRelevo(ej)) return false;
   const i = fe.paso_actual;
   const intentados = new Set(estado.ejecuciones.filter(e => e.ejecucion_flujo === fe.id && e.paso === i).map(e => e.agente));
   const editar = usaRama(ej.agente) || (falloMuse && i === 0 && fe.definicion.length === 1 && fe.ruta &&
@@ -950,8 +951,47 @@ async function sustituirPaso(fe, ej, estado) {
     anotarOrquestacion(e, `Etapa ${i + 1}: ${nombreAgente(agente)} assumiu o trabalho de ${nombreAgente(ej.agente)} (${falloMuse ? "Muse indisponível" : "cota atingida"}).`);
     return true;
   });
-  if (valido) await lanzarPaso(fe.id, i, anterior?.resumen);
+  if (valido) await lanzarPaso(fe.id, i, anterior?.resumen, { ej, causa: falloCuota ? "cota" : "muse" });
   return true;
+}
+
+function pedidoRelevo(pedido, ej, causa = "cota") {
+  const nota = causa === "cota" ? "O agente anterior atingiu o limite de uso." : "O Muse ficou indisponível.";
+  return [nota, "Continue somente a tarefa já atribuída. Confira os commits e os arquivos já modificados no diretório de trabalho e preserve as entregas existentes.",
+    ...(ej.resumen ? [`Relato parcial de ${nombreAgente(ej.agente)} (contexto): ${ej.resumen}`] : []), pedido].join("\n\n").slice(0, MAX_PROMPT);
+}
+
+async function ramaParaRelevo(ej) {
+  const desde = ej.inicio_sha || ej.base_sha;
+  if (!ej.worktree || !fs.existsSync(ej.worktree) || !ramaValida(ej.rama) || !shaValido(desde)) return false;
+  const ref = await ejecutarGit(ej.worktree, ["symbolic-ref", "--short", "HEAD"], { timeout: 5000 });
+  if (ref.codigo !== 0 || ref.stdout.trim() !== ej.rama) return false;
+  const avance = await ejecutarGit(ej.worktree, ["merge-base", "--is-ancestor", desde, "HEAD"], { timeout: 5000 });
+  return avance.codigo === 0;
+}
+
+const repassesParalelos = new Set();
+
+async function substituirParalelo(ej) {
+  repassesParalelos.add(ej.id);
+  try {
+    if (!usaRama(ej.agente) || !await ramaParaRelevo(ej)) return;
+    const equipo = leerGuardado().ejecuciones.filter(e => e.grupo_equipo === ej.grupo_equipo);
+    const intentos = equipo.filter(e => e.paso === ej.paso);
+    if (intentos.some(e => e.reemplaza === ej.id) || contarActivas(leerGuardado()) >= MAX_ACTIVAS) return;
+    const usados = new Set(equipo.filter(e => e.paso === ej.paso || ACTIVOS.has(e.estado)).map(e => e.agente));
+    const agente = agentesCorreccion().find(a => !usados.has(a));
+    const pedido = `Sua parte da tarefa:\n${ej.instruccion_equipo || ej.prompt}\n\nTrabalhe só na sua parte. Outras IAs cuidam das demais partes em paralelo. Não publique nem faça merge.`;
+    if (agente) iniciarEjecucion({ ...ej, agente, modo: "directo", reemplaza: ej.id, causa_relevo: "cota",
+      prompt: pedidoRelevo(pedido, ej) });
+  } catch {
+    // Conserva la ejecución fallida y la rama intacta si el relevo no se puede preparar.
+  } finally { repassesParalelos.delete(ej.id); }
+}
+
+function ultimosIntentos(tareas) {
+  const sustituidos = new Set(tareas.map(e => e.reemplaza).filter(Boolean));
+  return tareas.filter(e => !sustituidos.has(e.id));
 }
 
 let avanzando = null;
@@ -1479,6 +1519,19 @@ async function cerrarCorreccion(ej) {
   const { grupo, worktree } = revision;
   revisionesVivas.add(grupo);
   try {
+    if (ej.estado === "error" && pareceErrorDeCuota(ej.error) && await ramaParaRelevo(ej)) {
+      const ejecutadas = leerGuardado().ejecuciones;
+      const ronda = new Set([ej.id]);
+      for (let intento = ej; intento?.reemplaza && !ronda.has(intento.reemplaza); intento = buscarEj({ ejecuciones: ejecutadas }, intento.reemplaza))
+        ronda.add(intento.reemplaza);
+      const usados = new Set(ejecutadas.filter(e => ronda.has(e.id)).map(e => e.agente));
+      const agente = agentesCorreccion().find(a => !usados.has(a));
+      if (agente && contarActivas(leerGuardado()) < MAX_ACTIVAS) {
+        iniciarEjecucion({ ...ej, agente, modo: "directo", reemplaza: ej.id, causa_relevo: "cota",
+          prompt: pedidoRelevo(ej.prompt, ej) });
+        return;
+      }
+    }
     if (ej.estado !== "terminado") throw falla(ej.error || ej.estado);
     cambiarRevision(grupo, { revision_estado: "verificando" });
     const status = await ejecutarGit(worktree, ["status", "--porcelain"]);
@@ -1528,7 +1581,7 @@ async function reunirEquipo(grupo, proyectos) {
   const estado = leerGuardado();
   const existente = estado.revisiones_equipo.find(r => r.grupo === grupo);
   if (existente) return existente;
-  const tareas = estado.ejecuciones.filter(e => e.grupo_equipo === grupo);
+  const tareas = ultimosIntentos(estado.ejecuciones.filter(e => e.grupo_equipo === grupo));
   if (!entregasListas(tareas)) throw falla("entregas_no_listas", 409);
   const conRama = tareas.filter(e => e.rama).sort((a, b) => a.paso - b.paso);
   const origen = conRama[0];
@@ -1648,9 +1701,10 @@ function conversaEquipo(id) {
     }
   }
   for (const grupo of grupos.values()) if (grupo.paralelo) {
-    grupo.estado = grupo.intentos.some(e => ACTIVOS.has(e.estado)) ? "ejecutando"
-      : grupo.intentos.some(e => e.estado === "error") ? "error"
-        : grupo.intentos.every(e => e.estado === "cancelado") ? "cancelado" : "terminado";
+    const ultimos = ultimosIntentos(grupo.intentos);
+    grupo.estado = ultimos.some(e => ACTIVOS.has(e.estado) || repassesParalelos.has(e.id)) ? "ejecutando"
+      : ultimos.some(e => e.estado === "error") ? "error"
+        : ultimos.some(e => e.estado === "cancelado") ? "cancelado" : "terminado";
   }
   const lista = [...grupos.values()].sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA);
   const grupo = id ? grupos.get(id) : lista[0];
@@ -1658,9 +1712,10 @@ function conversaEquipo(id) {
   if (!grupo) return { conversas, conversa: null };
   const intentos = grupo.intentos.slice().sort((a, b) => (a.paso ?? 0) - (b.paso ?? 0) || a.inicio - b.inicio);
   const pasos = intentos.map((e, i) => {
-    const siguiente = grupo.paralelo ? null : intentos[i + 1];
+    const siguiente = intentos.find(x => x.reemplaza === e.id) || (!grupo.paralelo ? intentos[i + 1] : null);
     const repasse = siguiente && ["terminado", "error"].includes(e.estado) ? {
       agente: siguiente.agente, relevo: siguiente.paso === e.paso,
+      ...(siguiente.causa_relevo ? { causa: siguiente.causa_relevo } : {}),
     } : undefined;
     return {
       id: e.id, numero: (e.paso ?? i) + 1, agente: e.agente, estado: e.estado, inicio: e.inicio,
@@ -1672,12 +1727,13 @@ function conversaEquipo(id) {
   });
   const revision = revisiones_equipo.find(r => r.grupo === grupo.id);
   const ejecucionRevision = e => ({ id: e.id, agente: e.agente, estado: e.estado,
-    instruccion: e.instruccion_equipo, entrega: e.resumen, error: e.error });
+    instruccion: e.instruccion_equipo, entrega: e.resumen, error: e.error,
+    ...(e.causa_relevo ? { causa: e.causa_relevo, anterior: ejecuciones.find(x => x.id === e.reemplaza)?.agente } : {}) });
   const correccion = revision?.correccion && ejecuciones.find(e => e.id === revision.correccion);
   const anteriores = (revision?.anteriores || []).map(id => ejecuciones.find(e => e.id === id)).filter(Boolean).map(ejecucionRevision);
   return { conversas, conversa: {
     id: grupo.id,
-    puede_reunir: Boolean(grupo.paralelo && entregasListas(grupo.intentos)),
+    puede_reunir: Boolean(grupo.paralelo && entregasListas(ultimosIntentos(grupo.intentos))),
     ...(revision ? { revision } : {}),
     ...(correccion ? { correccion: ejecucionRevision(correccion) } : {}), anteriores, nombre: grupo.nombre, estado: grupo.estado, pedido: grupo.pedido,
     origen: grupo.origen, paralelo: Boolean(grupo.paralelo), pasos,

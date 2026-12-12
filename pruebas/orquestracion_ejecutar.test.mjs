@@ -1150,7 +1150,7 @@ test("una edición pasa a otro agente si Muse se cierra, conservando el mismo fl
     assert.ok(llamadasOrca().some(args => args[0] === "worktree" && args.includes(reemplazo.agente)));
     const linea = (await llamar(`/pc/orquestacion/equipo?id=${inicio.cuerpo.ejecucion_flujo}`)).cuerpo.conversa;
     assert.deepEqual(linea.pasos.map(p => p.agente), ["muse", reemplazo.agente]);
-    assert.deepEqual(linea.pasos[0].repasse, { agente: reemplazo.agente, relevo: true });
+    assert.deepEqual(linea.pasos[0].repasse, { agente: reemplazo.agente, relevo: true, causa: "muse" });
   } finally {
     if (previo === undefined) delete process.env.CODESTUDIO_MUSE_PUERTO;
     else process.env.CODESTUDIO_MUSE_PUERTO = previo;
@@ -1204,4 +1204,37 @@ test("reúne entregas en otra rama, verifica el resultado y muestra conflictos",
     assert.equal(git(repo, "rev-parse", "HEAD").trim(), base);
     assert.equal(fs.existsSync(path.join(repo, "claude.txt")), false);
   }
+});
+
+test("una cuota agotada en paralelo transfiere el mismo trabajo y sus cambios pendientes", async () => {
+  ponerOrca({ listo: false });
+  const ruta = path.join(binFalso, "gemini");
+  const original = fs.readFileSync(ruta);
+  fs.writeFileSync(ruta, `#!/bin/sh
+cat >/dev/null
+printf 'avance\\n' > avance-parcial.txt
+printf 'quota exceeded\\n' >&2
+exit 0
+`);
+  try {
+    const inicio = await post("/pc/orquestacion/delegar", { proyecto: PROYECTO, tarea: "Entregas em paralelo",
+      pasos: [{ agente: "gemini", instruccion: "Ajustar o botão" }, { agente: "ollama", instruccion: "Revisar texto" }] });
+    assert.equal(inicio.status, 200, JSON.stringify(inicio.cuerpo));
+    const { grupo } = inicio.cuerpo;
+    const conversa = await esperar(async () => {
+      const c = (await llamar("/pc/orquestacion/equipo?id=" + grupo)).cuerpo.conversa;
+      return c?.pasos.length === 3 && c.estado !== "ejecutando" && c;
+    }, { revisar: false });
+    assert.equal(conversa.estado, "terminado", JSON.stringify(conversa));
+    const fallida = conversa.pasos.find(p => p.agente === "gemini");
+    assert.equal(fallida.repasse.causa, "cota");
+    const reemplazo = conversa.pasos.find(p => p.agente === fallida.repasse.agente);
+    const [primera, segunda] = await Promise.all([ejecucion(fallida.id), ejecucion(reemplazo.id)]);
+    assert.equal(primera.rama, segunda.rama);
+    assert.equal(git(segunda.worktree, "show", "HEAD:avance-parcial.txt").trim(), "avance");
+    const llamada = fs.readFileSync(chatLog, "utf8");
+    assert.match(llamada, /O agente anterior atingiu o limite de uso/);
+    assert.match(llamada, /Ajustar o botão/);
+    assert.equal(fs.existsSync(path.join(repo, "avance-parcial.txt")), false);
+  } finally { fs.writeFileSync(ruta, original); }
 });
