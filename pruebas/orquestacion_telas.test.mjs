@@ -210,3 +210,31 @@ test("la recomendación automática evita cuota agotada sin mandar tareas locale
   assert.equal(elegir("Melhorar CSS", estados).agente, "gemini");
   assert.equal(elegir("Fazer um resumo local", estados).agente, "");
 });
+
+test("conectar un nodo Muse conserva las conexiones de los demás agentes", () => {
+  const [dibujarAristas] = panel.match(/for \(const \{ origen, destino, curva \} of aristas\) \{[\s\S]*?^          \}/m);
+  const ejecutar = runInNewContext(`
+    (destinoManual, agenteActivo) => {
+      const agentes = Object.fromEntries(["inicio", "code", "claude", "codex", "gemini", "ollama", "muse"].map(
+        id => [id, { tipo: id, actual: { x: 0, y: 0 }, boton: { offsetWidth: 10, offsetHeight: 10 } }]
+      ));
+      const trabajadores = ["claude", "codex", "gemini", "ollama", "muse"];
+      const agenteEnInicio = undefined, editandoFlujo = true;
+      const enlaces = new Map([["code", { destino: destinoManual }]]);
+      const estados = {};
+      const aristas = [["inicio", "code"], ...trabajadores.slice(0, 4).map(destino => ["code", destino])]
+        .map(([origen, destino]) => ({ origen, destino, curva: {
+          toggleAttribute: (atributo, valor) => { (estados[destino] ??= {})[atributo] = valor; },
+          setAttribute: () => {},
+        } }));
+      ${dibujarAristas}
+      return estados;
+    }`);
+  const conMuse = ejecutar("muse", id => id === "gemini");
+  for (const id of ["code", "claude", "codex", "gemini", "ollama"]) assert.equal(conMuse[id].hidden, false);
+  assert.equal(conMuse.claude["data-referencia"], true);
+  assert.equal(conMuse.gemini["data-activa"], true);
+  const conCodex = ejecutar("codex", () => false);
+  assert.equal(conCodex.codex.hidden, true, "la línea manual ya dibuja esa conexión");
+  assert.equal(conCodex.claude.hidden, false);
+});

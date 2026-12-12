@@ -2442,6 +2442,7 @@
     #orquestacion .orq-plano { position:absolute; top:0; left:0; transform-origin:0 0; }
     #orquestacion .orq-conexiones { position:absolute; overflow:visible; pointer-events:none; }
     #orquestacion .orq-curva { fill:none; stroke-width:1.75; }
+    #orquestacion .orq-curva[data-referencia] { opacity:.55; }
     #orquestacion .orq-curva[data-activa] { stroke-dasharray:7 5; animation:orquestacion-trazo .8s linear infinite; }
     @keyframes orquestacion-trazo { to { stroke-dashoffset:-24; } }
     @media (prefers-reduced-motion:reduce) {
@@ -30785,7 +30786,9 @@ self.addEventListener("fetch", evento => {
             const activa = origen === "inicio"
               ? trabajadores.some(agente => agenteEnInicio === agente || agenteActivo(agente))
               : agenteEnInicio === destino || agenteActivo(agentes[destino].tipo);
-            curva.toggleAttribute("hidden", origen === "code" && editandoFlujo && !activa);
+            const duplicada = enlaces.get(origen)?.destino === destino;
+            curva.toggleAttribute("hidden", duplicada);
+            curva.toggleAttribute("data-referencia", origen === "code" && editandoFlujo && !activa);
 
             const a = agentes[origen], b = agentes[destino];
             const x1 = a.actual.x + a.boton.offsetWidth, y1 = a.actual.y + a.boton.offsetHeight / 2;
