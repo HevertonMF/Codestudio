@@ -116,8 +116,48 @@ function crearOllama() {
   });
 }
 
+// ---- CLIs falsas en modo directo (sin el Orca): con los argumentos de escritura (acceptEdits, workspace-write,
+// auto_edit) leen el pedido por stdin, anotan todo, crean un archivo en su carpeta (el worktree) y hacen commit.
+// ORQ_DIRECTO_MODO: «dormir» (con un hijo en el mismo grupo; los pids van a ORQ_DIRECTO_PIDS), «fallar», «sin_commit».
+const DIRECTO_FALSO = (nombre) => `
+const __args = process.argv.slice(2);
+if (__args.includes("acceptEdits") || __args.includes("workspace-write") || __args.includes("auto_edit")) {
+  const fs = require("node:fs"), path = require("node:path"), { execFileSync, spawn } = require("node:child_process");
+  const N = ${JSON.stringify(nombre)};
+  let entrada = ""; process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (d) => (entrada += d));
+  process.stdin.on("end", () => {
+    fs.appendFileSync(process.env.ORQ_CHAT_LOG, JSON.stringify({ nombre: N, directo: true, args: __args, cwd: process.cwd(), entrada,
+      electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")) }) + "\\n");
+    const decir = (t) => process.stdout.write(N === "claude" ? JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: t }] } }) + "\\n" : t + "\\n");
+    if (N === "claude") process.stdout.write(JSON.stringify({ type: "system", subtype: "init" }) + "\\n");
+    decir("Lendo o projeto");
+    process.stderr.write("aviso de progreso\\n");
+    const modo = process.env.ORQ_DIRECTO_MODO || "";
+    if (modo === "dormir") {
+      const hijo = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+      fs.writeFileSync(process.env.ORQ_DIRECTO_PIDS, JSON.stringify([process.pid, hijo.pid]));
+      return setTimeout(() => {}, 60000);
+    }
+    if (modo === "fallar") { process.stderr.write("quota exceeded\\n"); process.exit(3); }
+    const archivo = N + "-" + process.pid + ".txt";
+    fs.writeFileSync(path.join(process.cwd(), archivo), "hecho por " + N + "\\n");
+    if (modo !== "sin_commit") { execFileSync("git", ["add", archivo]); execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Cambio de " + N]); }
+    if (N === "claude") {
+      decir("Arquivo criado");
+      process.stdout.write(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Write" }] } }) + "\\n");
+      process.stdout.write(JSON.stringify({ type: "result", subtype: "success", result: "Pronto: " + archivo }) + "\\n");
+    } else if (N === "codex") { fs.writeFileSync(__args[__args.indexOf("-o") + 1], "Pronto: " + archivo); process.stdout.write("ruido final\\n"); }
+    else process.stdout.write("Pronto: " + archivo + "\\n");
+    process.exit(0);
+  });
+  return;
+}
+`;
+
 // ---- CLIs falsas del chat: anotan argumentos, carpeta y entrada ----
 const GUION_CLI = (nombre) => `#!${process.execPath}
+${DIRECTO_FALSO(nombre)}
 const fs = require("node:fs");
 let entrada = ""; process.stdin.setEncoding("utf8");
 process.stdin.on("data", (d) => (entrada += d));
@@ -133,6 +173,7 @@ process.stdin.on("end", () => {
 });
 `;
 const GUION_CLAUDE = `#!${process.execPath}
+${DIRECTO_FALSO("claude")}
 let buf = ""; process.stdin.setEncoding("utf8");
 const sinUso = setTimeout(() => process.exit(0), 20000);
 process.stdin.on("data", (d) => {
@@ -178,7 +219,8 @@ const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Prueba", "-c
 
 before(async () => {
   for (const k of ["HOME", "XDG_CONFIG_HOME", "PATH", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_OLLAMA_PUERTO", "CODESTUDIO_ORQ_INTERVALO",
-    "CODESTUDIO_ORQ_TIEMPO_CHAT", "CODESTUDIO_CLAUDE", "ORQ_CHAT_LOG", "ORQ_CHAT_MODO", "GIT_CONFIG_GLOBAL"]) antes[k] = process.env[k];
+    "CODESTUDIO_ORQ_TIEMPO_CHAT", "CODESTUDIO_CLAUDE", "ORQ_CHAT_LOG", "ORQ_CHAT_MODO", "GIT_CONFIG_GLOBAL", "ORQ_DIRECTO_MODO", "ORQ_DIRECTO_PIDS",
+    "CODESTUDIO_ORQ_TIEMPO_DIRECTO", "CODESTUDIO_ORQ_GRACIA_MATAR"]) antes[k] = process.env[k];
   casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-ejecutar-casa-"));
   process.env.HOME = casa;
   process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
@@ -190,6 +232,7 @@ before(async () => {
   process.env.CODESTUDIO_CLAUDE = path.join(binFalso, "claude");
   process.env.PATH = [binFalso, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
   chatLog = path.join(casa, "chat.jsonl"); process.env.ORQ_CHAT_LOG = chatLog;
+  process.env.ORQ_DIRECTO_PIDS = path.join(casa, "pids.json");
   process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
   process.env.CODESTUDIO_ORQ_INTERVALO = "2000000000";   // el seguimiento se llama a mano (revisarEjecuciones)
   process.env.CODESTUDIO_ORQ_TIEMPO_CHAT = "1500";
@@ -231,7 +274,9 @@ async function esperarLanzamientos(ms = 20000) {
   const limite = Date.now() + ms;
   let tranquilos = 0;
   while (tranquilos < 2) {
-    const iniciando = fs.existsSync(orq.rutaOrquestacion()) && orq.leerGuardado().ejecuciones.some((x) => x.estado === "iniciando");
+    // también las directas que siguen corriendo (su CLI falsa escribiría en el log de la prueba siguiente)
+    const iniciando = fs.existsSync(orq.rutaOrquestacion()) && orq.leerGuardado().ejecuciones.some((x) => x.estado === "iniciando" ||
+      (x.modo === "directo" && x.estado === "trabajando"));
     tranquilos = iniciando || orcaFalsoVivo() ? 0 : tranquilos + 1;
     if (Date.now() > limite) throw new Error("una prueba anterior dejó un lanzamiento del Orca sin terminar");
     await dormir(25);
@@ -248,6 +293,8 @@ beforeEach(async () => {
   ollamaPedidos = [];
   ollamaModo = { trozos: ["Olá", ", ", "parecer ", "pronto."], pausa: 5 };
   delete process.env.ORQ_CHAT_MODO;
+  delete process.env.ORQ_DIRECTO_MODO;
+  delete process.env.CODESTUDIO_ORQ_TIEMPO_DIRECTO;
 });
 
 after(async () => {
@@ -269,7 +316,7 @@ test("todas las rutas nuevas piden token", async () => {
   assert.equal(fs.existsSync(orq.rutaOrquestacion()), false);
 });
 
-test("ejecutar: validaciones, sin_git y sin_orca", async () => {
+test("ejecutar: validaciones, sin_git; Orca no listo → modo directo (nunca se abre el Orca)", async () => {
   const casos = [
     [{ agente: "muse", prompt: "x", proyecto: PROYECTO }, 400, "agente"],
     [{ agente: "codex", prompt: "  ", proyecto: PROYECTO }, 400, "prompt"],
@@ -283,17 +330,21 @@ test("ejecutar: validaciones, sin_git y sin_orca", async () => {
     assert.deepEqual([r.status, r.cuerpo.error], [status, error], JSON.stringify(corpo).slice(0, 80));
   }
   assert.equal(llamadasOrca().length, 0, "nada llega al Orca si los datos no valen");
-  // Orca no listo: NUNCA se abre desde la puente (abriría otro Orca con otro perfil); 503 y se pide al usuario
+  // Orca no listo: NUNCA se abre desde la puente (abriría otro Orca con otro perfil); se corre directo, sin error
   ponerOrca({ listo: false });
   const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
-  assert.deepEqual([r.status, r.cuerpo.error, r.cuerpo.detalle], [503, "sin_orca", "Abra o Orca e tente de novo"]);
+  assert.deepEqual([r.status, r.cuerpo.modo], [200, "directo"]);
   assert.deepEqual(llamadasOrca().map((a) => a[0]), ["status"], "solo se miró el estado; ningún «orca open»");
   assert.equal(leerOrca().listo, false);
-  // sin el ejecutable del Orca, también 503
+  await esperar(async () => (await ejecucion(r.cuerpo.id)).estado === "terminado", { revisar: false });
+  // sin el ejecutable del Orca, también directo
   fs.renameSync(orcaExe, orcaExe + ".fuera");
-  try { assert.equal((await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO })).cuerpo.error, "sin_orca"); }
-  finally { fs.renameSync(orcaExe + ".fuera", orcaExe); }
-  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 0);
+  try {
+    const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+    assert.deepEqual([r2.status, r2.cuerpo.modo], [200, "directo"]);
+    await esperar(async () => (await ejecucion(r2.cuerpo.id)).estado === "terminado", { revisar: false });
+  } finally { fs.renameSync(orcaExe + ".fuera", orcaExe); }
+  assert.deepEqual((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.map((x) => x.modo), ["directo", "directo"]);
 });
 
 test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un solo argumento, seguimiento, resumen y diff", async () => {
@@ -301,7 +352,8 @@ test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un
   const prompt = `Corrija o login; $(touch ${casa}/pwned) \`id\` "aspas" 'simples' && rm -rf / # fim\nsegunda linha`;
   const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt, proyecto: PROYECTO, tarea_id: tarea.id, titulo: "Login" });
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "estado", "id"]);
+  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "estado", "id", "modo"]);
+  assert.equal(r.cuerpo.modo, "orca");
   assert.match(r.cuerpo.id, /^ej-[0-9a-f]{10}$/);
   assert.deepEqual([r.cuerpo.agente, r.cuerpo.estado], ["codex", "iniciando"]);
   const id = r.cuerpo.id;
@@ -727,12 +779,25 @@ test("proyecto «nuevo»: carpeta con git y README, commit inicial, vinculado, r
   assert.equal((await ejecucion(r3.cuerpo.id)).ruta, repo);
 });
 
-test("proyecto «nuevo»: Orca cerrado → 503 sin crear nada; «repo add» falla → 503 y la carpeta se borra, sin vincular; con ollama no usa el Orca", async () => {
+test("proyecto «nuevo»: Orca cerrado → directo sin registrar en el Orca; sin la CLI → 503 sin crear nada; «repo add» falla → 503 y la carpeta se borra; con ollama no usa el Orca", async () => {
   limpiarCreadas();
   ponerOrca({ listo: false });
   const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Fechado" });
-  assert.deepEqual([r.status, r.cuerpo.error], [503, "sin_orca"]);
-  assert.deepEqual(listar(proyectosNuevos()), []);
+  assert.deepEqual([r.status, r.cuerpo.modo], [200, "directo"]);
+  assert.deepEqual(listar(proyectosNuevos()), ["fechado"]);
+  assert.deepEqual(llamadasOrca().map((a) => a[0]), ["status"], "ni «repo add» ni nada más en el Orca");
+  const hecho = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+  assert.equal(hecho.diff.archivos, 1);
+  assert.ok(git(r.cuerpo.proyecto.ruta, "worktree", "list").includes(hecho.rama));
+  // sin la CLI del agente: 503 sin_cli ANTES de crear la carpeta
+  fs.renameSync(path.join(binFalso, "gemini"), path.join(binFalso, "gemini.fuera"));
+  try {
+    const r1 = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Sem cli" });
+    assert.deepEqual([r1.status, r1.cuerpo.error, r1.cuerpo.detalle], [503, "sin_cli", "Gemini não instalado"]);
+  } finally { fs.renameSync(path.join(binFalso, "gemini.fuera"), path.join(binFalso, "gemini")); }
+  assert.deepEqual(listar(proyectosNuevos()), ["fechado"]);
+  limpiarCreadas();
+  fs.writeFileSync(orcaLog, "");
   ponerOrca({ listo: true, fallaRepoAdd: true, repos: [] });
   const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Sem registro" });
   assert.deepEqual([r2.status, r2.cuerpo.error], [503, "orca_repo"]);
@@ -799,6 +864,157 @@ test("límite de ejecuciones activas (429) y reinicio de la puente: Ollama a med
   const lista = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones;
   assert.equal(lista.length, 1);
   assert.deepEqual([lista[0].estado, lista[0].error], ["error", "interrumpido"]);
+});
+
+// ---- modo directo (sin el Orca) ----
+const carpetaWtDirectos = () => path.join(casa, ".local", "share", "codestudio", "orq-worktrees");
+const llamadasDirectas = () => fs.readFileSync(chatLog, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.directo);
+const vivoPid = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+test("modo directo: Orca indisponible → worktree propio, CLI con el pedido por stdin, salida, resumen y diff (claude, codex, gemini)", async () => {
+  ponerOrca({ listo: false });
+  const prompt = "Criar um arquivo de teste\nsem apagar nada";
+  for (const agente of ["claude", "codex", "gemini"]) {
+    fs.writeFileSync(chatLog, "");
+    process.env.ELECTRON_RUN_AS_NODE = "1";
+    let r;
+    try { r = await post("/pc/orquestacion/ejecutar", { agente, prompt, proyecto: PROYECTO }); }
+    finally { delete process.env.ELECTRON_RUN_AS_NODE; }
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    assert.deepEqual([r.cuerpo.agente, r.cuerpo.estado, r.cuerpo.modo], [agente, "iniciando", "directo"]);
+    const fin = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+    assert.equal(fin.modo, "directo");
+    assert.match(fin.rama, /^orq-[0-9a-f]{6}$/);
+    // el worktree: ~/.local/share/codestudio/orq-worktrees/<repo>-<rama>, rama nueva desde main, en el repositorio del proyecto
+    const wt = path.join(carpetaWtDirectos(), `proyecto-${fin.rama}`);
+    assert.equal(fin.worktree, wt);
+    assert.ok(git(repo, "worktree", "list", "--porcelain").includes(`worktree ${fs.realpathSync(wt)}`));
+    assert.equal(git(wt, "rev-parse", "--abbrev-ref", "HEAD").trim(), fin.rama);
+    assert.equal(git(repo, "merge-base", "main", fin.rama).trim(), git(repo, "rev-parse", "main").trim());
+    // la CLI: cwd = worktree, pedido + instrucción de commit por stdin, entorno sin ELECTRON_
+    const [llamada] = llamadasDirectas();
+    assert.equal(llamada.nombre, agente);
+    assert.equal(fs.realpathSync(llamada.cwd), fs.realpathSync(wt));
+    assert.ok(llamada.entrada.startsWith(prompt));
+    assert.match(llamada.entrada, /Ao terminar, faça commit das mudanças nesta branch com mensagem em espanhol\./);
+    assert.deepEqual(llamada.electron, []);
+    assert.ok(!llamada.args.some((a) => /bypassPermissions|yolo|danger/.test(a)), llamada.args.join(" "));
+    if (agente === "claude") assert.deepEqual(llamada.args.slice(0, 6), ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]);
+    if (agente === "codex") {
+      assert.deepEqual(llamada.args.slice(0, 4), ["exec", "--skip-git-repo-check", "-s", "workspace-write"]);
+      assert.equal(llamada.args[llamada.args.indexOf("-C") + 1], wt);
+      assert.equal(llamada.args.at(-1), "-");
+    }
+    if (agente === "gemini") {
+      assert.deepEqual(llamada.args.slice(0, 3), ["--skip-trust", "--approval-mode", "auto_edit"]);
+      assert.ok(llamada.args.includes("-p"));
+    }
+    // salida (para claude, el texto de los mensajes del stream-json), resumen = último texto, diff de la rama
+    const textos = fin.salida.map((x) => x.texto);
+    assert.ok(textos.includes(agente === "claude" ? "Agente: Lendo o projeto" : "Lendo o projeto"), textos.join(" | "));
+    assert.ok(textos.includes("aviso de progreso"));
+    if (agente === "claude") { assert.ok(textos.includes("[ferramenta] Write")); assert.ok(!textos.some((t) => t.includes('"type"'))); }
+    // claude: el resultado; codex: su última respuesta (-o); gemini: lo último que escribió
+    assert.match(fin.resumen, new RegExp(`${agente === "gemini" ? "" : "^"}Pronto: ${agente}-\\d+\\.txt$`));
+    assert.ok(fin.salida.every((x) => Number.isFinite(x.t) && x.texto.length <= 4000));
+    assert.deepEqual([fin.diff.archivos, fin.diff.inserciones], [1, 1]);
+    assert.match(fin.diff.stat, new RegExp(`${agente}-\\d+\\.txt`));
+    assert.equal(git(repo, "log", "-1", "--format=%s", fin.rama).trim(), `Cambio de ${agente}`);
+    // la salida sigue ahí después (guardada en disco)
+    assert.ok(fs.existsSync(path.join(casa, ".local", "share", "codestudio", "orq-salidas", `${fin.id}.json`)));
+  }
+  assert.deepEqual([...new Set(llamadasOrca().map((a) => a[0]))], ["status"], "el Orca solo se miró");
+  assert.equal(git(repo, "rev-parse", "--abbrev-ref", "HEAD").trim(), "main", "el proyecto sigue en su rama");
+});
+
+test("modo directo: cambios sin commit → la puente los confirma; código ≠ 0 → error con el motivo", async () => {
+  ponerOrca({ listo: false });
+  process.env.ORQ_DIRECTO_MODO = "sin_commit";
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: PROYECTO, titulo: "Sem commit" });
+  const fin = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+  assert.equal(fin.diff.archivos, 1);
+  assert.equal(git(repo, "log", "-1", "--format=%s", fin.rama).trim(), "Cambios pendientes de Gemini: Sem commit");
+  assert.equal(git(fin.worktree, "status", "--porcelain").trim(), "");
+  process.env.ORQ_DIRECTO_MODO = "fallar";
+  const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+  const mal = await esperar(async () => { const v = await ejecucion(r2.cuerpo.id); return v.estado === "error" && v; }, { revisar: false });
+  assert.match(mal.error, /^Codex saiu com código 3: .*quota exceeded/);
+  assert.ok(!("diff" in mal));
+});
+
+test("modo directo: cancelar mata el grupo de procesos; tiempo máximo → error «tiempo»", async () => {
+  ponerOrca({ listo: false });
+  process.env.ORQ_DIRECTO_MODO = "dormir";
+  fs.rmSync(process.env.ORQ_DIRECTO_PIDS, { force: true });
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "demorar", proyecto: PROYECTO });
+  await esperar(async () => fs.existsSync(process.env.ORQ_DIRECTO_PIDS) && (await ejecucion(r.cuerpo.id)).estado === "trabajando", { revisar: false });
+  const pids = JSON.parse(fs.readFileSync(process.env.ORQ_DIRECTO_PIDS, "utf8"));
+  assert.ok(pids.every(vivoPid));
+  const c = await post("/pc/orquestacion/cancelar", { id: r.cuerpo.id });
+  assert.deepEqual(c.cuerpo, { id: r.cuerpo.id, estado: "cancelado", detenido: true });
+  await esperar(async () => !pids.some(vivoPid), { revisar: false });
+  const x = await ejecucion(r.cuerpo.id);
+  assert.equal(x.estado, "cancelado");
+  assert.ok(x.salida.some((s) => s.texto === "Agente: Lendo o projeto"), "lo que dijo antes de cancelar se guarda");
+  assert.equal((await post("/pc/orquestacion/cancelar", { id: r.cuerpo.id })).status, 409);
+  // tiempo máximo (2 h; aquí 300 ms)
+  fs.rmSync(process.env.ORQ_DIRECTO_PIDS, { force: true });
+  process.env.CODESTUDIO_ORQ_TIEMPO_DIRECTO = "300";
+  const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "demorar", proyecto: PROYECTO });
+  const mal = await esperar(async () => { const v = await ejecucion(r2.cuerpo.id); return v.estado === "error" && v; }, { revisar: false });
+  assert.equal(mal.error, "tiempo");
+  const pids2 = JSON.parse(fs.readFileSync(process.env.ORQ_DIRECTO_PIDS, "utf8"));
+  await esperar(async () => !pids2.some(vivoPid), { revisar: false });
+});
+
+test("modo directo: sin la CLI del agente → 503 sin_cli, sin worktree ni ejecución", async () => {
+  ponerOrca({ listo: false });
+  const antesWt = listar(carpetaWtDirectos());
+  fs.renameSync(path.join(binFalso, "gemini"), path.join(binFalso, "gemini.fuera"));
+  try {
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: PROYECTO });
+    assert.deepEqual([r.status, r.cuerpo.error, r.cuerpo.detalle], [503, "sin_cli", "Gemini não instalado"]);
+    // un flujo con un paso de gemini tampoco empieza
+    const f = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Com gemini", pasos: [{ agente: "codex", instruccion: "a" }, { agente: "gemini", instruccion: "b" }] })).cuerpo.flujo;
+    const rf = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "t" });
+    assert.deepEqual([rf.status, rf.cuerpo.error], [503, "sin_cli"]);
+    // con el Orca listo la CLI no hace falta aquí: va por el Orca
+    ponerOrca({ listo: true });
+    const r2 = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: PROYECTO });
+    assert.deepEqual([r2.status, r2.cuerpo.modo], [200, "orca"]);
+  } finally { fs.renameSync(path.join(binFalso, "gemini.fuera"), path.join(binFalso, "gemini")); }
+  assert.deepEqual(listar(carpetaWtDirectos()), antesWt);
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 1);
+});
+
+test("modo directo: flujo en secuencia en el MISMO worktree (codex crea, claude sigue, ollama opina sobre el diff)", async () => {
+  ponerOrca({ listo: false });
+  const f = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Directo", pasos: [
+    { agente: "codex", instruccion: "Implemente" }, { agente: "claude", instruccion: "Revise" }, { agente: "ollama", instruccion: "Opine" }] })).cuerpo.flujo;
+  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Botão de sair" });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.equal(r.cuerpo.modo, "directo");
+  const fe = await esperar(async () => (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo.find((x) => x.id === r.cuerpo.ejecucion_flujo && x.estado === "terminado"), { ms: 15000 });
+  assert.equal(fe.modo, "directo");
+  assert.equal(fe.pasos.length, 3);
+  const [p1, p2, p3] = await Promise.all(fe.pasos.map(ejecucion));
+  assert.deepEqual([p1.modo, p2.modo, p3.modo], ["directo", "directo", undefined]);
+  assert.equal(p1.rama, p2.rama); assert.equal(p1.worktree, p2.worktree); assert.equal(fe.worktree, p1.worktree);
+  const llamadas = llamadasDirectas();
+  assert.deepEqual(llamadas.map((x) => x.nombre), ["codex", "claude"]);
+  assert.equal(fs.realpathSync(llamadas[1].cwd), fs.realpathSync(p1.worktree));
+  assert.match(llamadas[1].entrada, /Resultado do passo anterior: Pronto: codex-/);
+  assert.equal(git(repo, "rev-list", "--count", `main..${p1.rama}`).trim(), "2");
+  assert.match(ollamaPedidos.at(-1).messages.at(-1).content, /codex-\d+\.txt/);
+  assert.deepEqual([...new Set(llamadasOrca().map((a) => a[0]))], ["status"]);
+});
+
+test("modo directo: reinicio de la puente con una directa a medias → error «interrumpido»", async () => {
+  fs.mkdirSync(path.dirname(orq.rutaOrquestacion()), { recursive: true });
+  fs.writeFileSync(orq.rutaOrquestacion(), JSON.stringify({ ejecuciones: [{ id: "ej-00000000ee", agente: "codex", modo: "directo", titulo: "velha", estado: "trabajando", inicio: Date.now() - 1000, rama: "orq-abcdef" }] }));
+  ej.reanudar(true);
+  const [x] = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones;
+  assert.deepEqual([x.estado, x.error, x.modo], ["error", "interrumpido", "directo"]);
 });
 
 test("seguridad: sin shell, sin red fuera de 127.0.0.1, empaquetado en el programa", () => {
