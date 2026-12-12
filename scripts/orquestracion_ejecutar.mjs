@@ -112,7 +112,7 @@ function copiarCampos(o, campos) {
   const r = {};
   for (const [k, tipo] of Object.entries(campos)) {
     const v = o[k];
-    if (tipo === "s" && typeof v === "string") r[k] = v.slice(0, { texto: MAX_OLLAMA_GUARDADO, prompt: MAX_PROMPT, tarea: MAX_TAREA, instruccion_equipo: MAX_INSTRUCCION, pedido_equipo: MAX_TAREA }[k] || 2000);
+    if (tipo === "s" && typeof v === "string") r[k] = v.slice(0, { texto: MAX_OLLAMA_GUARDADO, prompt: MAX_PROMPT, tarea: MAX_TAREA, instruccion_equipo: MAX_INSTRUCCION, pedido_equipo: MAX_TAREA, contexto_equipo: 4800 }[k] || 2000);
     else if (tipo === "n" && Number.isFinite(v)) r[k] = v;
     else if (tipo === "b" && typeof v === "boolean") r[k] = v;
     else if (tipo === "a" && Array.isArray(v)) r[k] = v.filter(x => typeof x === "string").slice(0, MAX_PASOS);
@@ -143,7 +143,7 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s" }),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   return { ejecuciones, flujos, flujos_ejec };
@@ -849,6 +849,7 @@ function accionFlujos(c) {
 function promptDePaso(fe, i, resumenAnterior, diff, historial = []) {
   const paso = fe.definicion[i];
   let p = `${paso.instruccion}\n\nTarefa: ${fe.tarea}`;
+  if (fe.contexto_equipo) p += `\n\nContexto do pedido anterior (resultados de referência):\n${fe.contexto_equipo}`;
   if (i > 0) p += `\n\nResultado do passo anterior: ${resumenAnterior || "(sem resumo)"}`;
   if (fe.colaborar) {
     const anteriores = historial.filter(e => e?.estado === "terminado" && e.paso < i - 1);
@@ -1116,6 +1117,42 @@ async function ejecutar(c, proyectos, vincular, equipo = {}) {
 
 const origenEquipo = origen => ["muse", "code"].includes(origen) ? origen : undefined;
 
+export function datosContinuacionEquipo(id, proyecto) {
+  const { flujos_ejec, ejecuciones } = leerGuardado();
+  const anterior = flujos_ejec.find(f => f.id === id);
+  if (!anterior || anterior.estado !== "terminado" || !proyecto || proyecto !== anterior.proyecto) {
+    throw falla("conversa_proyecto", 409);
+  }
+  const entregas = anterior.pasos.map(paso => ejecuciones.find(e => e.id === paso && e.estado === "terminado"))
+    .filter(Boolean).map(e => `- ${nombreAgente(e.agente)}: ${corto(e.resumen || e.texto || "", MAX_RESUMEN)}`);
+  const contexto = [`Pedido: ${corto(anterior.tarea || "", 1400)}`, ...entregas].join("\n").slice(0, 4800);
+  return { anterior, contexto };
+}
+
+async function prepararContinuacion(fe, previo, proyectos, agentes) {
+  const conRama = agentes.some(usaRama);
+  const local = proyectos?.()?.[previo.proyecto];
+  if (!local?.ruta || !fs.existsSync(local.ruta)) throw falla("conversa_proyecto", 409);
+  Object.assign(fe, { proyecto: previo.proyecto, ruta: local.ruta });
+  if (!conRama && !previo.rama) return;
+  const destino = await comprobarProyecto(previo.proyecto, proyectos);
+  Object.assign(fe, destino);
+  if (previo.rama) {
+    if (!ramaValida(previo.rama) || !previo.repo || fs.realpathSync(previo.repo) !== fs.realpathSync(destino.repo)) {
+      throw falla("conversa_rama", 409);
+    }
+    const sha = await punta(destino.repo, previo.rama);
+    if (!sha) throw falla("conversa_rama", 409);
+    if (previo.worktree && fs.existsSync(previo.worktree)) {
+      const limpio = await ejecutarGit(previo.worktree, ["status", "--porcelain"], { timeout: 5000 });
+      if (limpio.codigo !== 0 || limpio.stdout.trim()) throw falla("conversa_sin_commit", 409);
+    }
+    Object.assign(fe, { base: previo.rama, base_sha: sha });
+    if (!conRama) fe.rama = previo.rama;
+  }
+  if (conRama) fe.modo = await comprobarModo(fe.repo, agentes);
+}
+
 async function ejecutarFlujo(c, proyectos, vincular) {
   const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
@@ -1133,7 +1170,11 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   }
   const conRama = agentes.some(usaRama);
   let proyecto;
-  if (c.proyecto === "nuevo") {
+  if (c.anterior_equipo) {
+    const { anterior, contexto } = datosContinuacionEquipo(c.anterior_equipo, c.proyecto);
+    await prepararContinuacion(fe, anterior, proyectos, agentes);
+    Object.assign(fe, { anterior_equipo: anterior.id, contexto_equipo: contexto });
+  } else if (c.proyecto === "nuevo") {
     const { nombre, slug: s } = nombreProyectoNuevo(c.nombre_proyecto);
     if (typeof vincular !== "function") throw falla("proyecto", 500);
     const destino = rutaDentro(carpetaProyectosNuevos(), s);
@@ -1209,6 +1250,7 @@ function conversaEquipo(id) {
   const grupos = new Map(flujos_ejec.map(f => [f.id, {
     id: f.id, nombre: f.nombre, inicio: f.inicio, estado: f.estado, pedido: f.tarea,
     origen: f.origen_equipo, definicion: f.definicion, intentos: [],
+    anterior: f.anterior_equipo, proyecto: f.proyecto, rama: f.rama,
   }]));
   for (const e of ejecuciones) {
     if (e.ejecucion_flujo) {
@@ -1250,6 +1292,9 @@ function conversaEquipo(id) {
   return { conversas, conversa: {
     id: grupo.id, nombre: grupo.nombre, estado: grupo.estado, pedido: grupo.pedido,
     origen: grupo.origen, paralelo: Boolean(grupo.paralelo), pasos,
+    ...(grupo.anterior ? { anterior: grupo.anterior } : {}),
+    ...(grupo.estado === "terminado" && !grupo.paralelo && grupo.proyecto
+      ? { continuar: { id: grupo.id, nombre: grupo.nombre, proyecto: grupo.proyecto, rama: grupo.rama } } : {}),
   } };
 }
 

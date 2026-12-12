@@ -640,6 +640,28 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   assert.deepEqual(linea.pasos[0].repasse, { agente: "claude", relevo: false });
   assert.equal(linea.pasos[1].repasse.agente, "ollama");
   assert.equal(linea.pasos[2].repasse, undefined);
+  assert.equal(linea.continuar.rama, e1.rama);
+  const ajuste = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Ajuste",
+    pasos: [{ agente: "codex", instruccion: "Ajuste o botão da busca" }] })).cuerpo.flujo;
+  const outro = await post("/pc/orquestacion/flujos/ejecutar", {
+    id: ajuste.id, proyecto: PROYECTO_SIN_GIT, tarea: "Encurte o botão", anterior_equipo: fin.id,
+  });
+  assert.equal(outro.cuerpo.error, "conversa_proyecto");
+  const continuado = await post("/pc/orquestacion/flujos/ejecutar", {
+    id: ajuste.id, proyecto: PROYECTO, tarea: "Encurte o botão", anterior_equipo: fin.id,
+  });
+  assert.equal(continuado.status, 200, JSON.stringify(continuado.cuerpo));
+  const nova = await esperar(async () => {
+    const x = await ejecucion(continuado.cuerpo.pasos[0]);
+    return x.estado === "trabajando" && x;
+  });
+  assert.notEqual(nova.rama, e1.rama);
+  assert.ok(fs.existsSync(path.join(nova.worktree, "busca.js")), "el ajuste conserva el código entregado");
+  const trabajo = llamadasOrca().filter(a => a[0] === "worktree").at(-1);
+  assert.equal(trabajo[trabajo.indexOf("--base-branch") + 1], e1.rama);
+  assert.match(trabajo[trabajo.indexOf("--prompt") + 1], /Contexto do pedido anterior[\s\S]*Busca implementada em busca\.js/);
+  const conversaAjuste = (await llamar(`/pc/orquestacion/equipo?id=${continuado.cuerpo.ejecucion_flujo}`)).cuerpo.conversa;
+  assert.equal(conversaAjuste.anterior, fin.id);
 });
 
 test("flujo: un paso con error para el flujo; cancelar el flujo cancela el paso", async () => {

@@ -31415,6 +31415,9 @@ self.addEventListener("fetch", evento => {
           if (codigo === "proyecto" || codigo === "no_encontrado" || error.estado === 404)
             return t("A pasta desse projeto não existe mais. Escolha outro ou crie um novo.");
           if (/(?:^|: )sin_muse(?:$|:)/.test(codigo)) return t("O Muse está indisponível. Verifique se o aplicativo está aberto.");
+          if (codigo === "conversa_proyecto") return t("O projeto do pedido anterior não está disponível.");
+          if (codigo === "conversa_rama") return t("A branch da entrega anterior não está disponível. O ajuste não foi iniciado.");
+          if (codigo === "conversa_sin_commit") return t("A entrega anterior tem arquivos fora do commit. Registre essas mudanças antes do ajuste.");
           if (codigo === "agente_sin_cuota") return t("O agente selecionado está sem cota. Escolha um agente disponível.");
           if (codigo === "paralelo") return t("Para executar em paralelo, escolha agentes diferentes.");
           if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
@@ -31462,7 +31465,7 @@ self.addEventListener("fetch", evento => {
           }
         }
 
-        function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino) {
+        function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino, anteriorEquipe) {
           const editor = nodo("form", "", "orq-formulario");
           const origenEquipe = plan.local ? "code" : "muse";
           const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
@@ -31473,7 +31476,7 @@ self.addEventListener("fetch", evento => {
           const confirmar = botonEnviar("Confirmar e executar");
           const paralelo = nodo("input", "");
           paralelo.type = "checkbox";
-          const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto;
+          const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto && !anteriorEquipe;
           paralelo.checked = permiteParalelo && plan.paralelo === true && plan.pasos.length > 1
             && new Set(plan.pasos.map(p => p.agente)).size === plan.pasos.length;
           const campoParalelo = campo("Executar tarefas independentes em paralelo", paralelo);
@@ -31559,7 +31562,7 @@ self.addEventListener("fetch", evento => {
               const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto } });
               if (!respuesta.flujo?.id) throw new Error("flujo");
               guardado = respuesta.flujo.id;
-              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true, origenEquipe);
+              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true, origenEquipe, anteriorEquipe);
             } catch (error) {
               aviso.textContent = error.mensaje || errorOrquestacion(error);
             } finally {
@@ -31569,11 +31572,12 @@ self.addEventListener("fetch", evento => {
           };
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
             id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
             ...(evitarSinCuota ? { evitar_sin_cuota: true } : {}),
-            ...(origenEquipe ? { origen_equipo: origenEquipe } : {})
+            ...(origenEquipe ? { origen_equipo: origenEquipe } : {}),
+            ...(anteriorEquipe ? { anterior_equipo: anteriorEquipe } : {})
           } });
           ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
             inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
@@ -31644,11 +31648,12 @@ self.addEventListener("fetch", evento => {
 
         async function pedirEjecucion(configuracion, origen) {
           const flujo = Boolean(configuracion.flujo), desdeInicio = configuracion.desdeInicio === true;
+          const continuacion = configuracion.continuar;
           const destinosNuevos = !flujo && document.body.classList.contains("es-programa");
           const permiteMuse = destinosNuevos;
           let agente = configuracion.agente || "claude";
           const usaMuse = () => permiteMuse && selectorAgente.value === "muse-plan";
-          const dialogo = dialogoOrquestacion(desdeInicio ? "O que você quer fazer?" : flujo ? "Executar fluxo" : "Executar", origen);
+          const dialogo = dialogoOrquestacion(continuacion ? "Pedir ajuste" : desdeInicio ? "O que você quer fazer?" : flujo ? "Executar fluxo" : "Executar", origen);
           if (desdeInicio) dialogo.classList.add("orq-dialogo-tarea");
           const formulario = nodo("form", "", "orq-formulario");
           const proyecto = nodo("select", ""), titulo = nodo("input", ""), prompt = nodo("textarea", "");
@@ -31692,9 +31697,10 @@ self.addEventListener("fetch", evento => {
               aviso.textContent = errorOrquestacion(error, agente);
             } finally { abrirCarpeta.disabled = false; }
           });
-          abrirCarpeta.hidden = !window.codestudioNativo?.abrirCarpeta;
+          abrirCarpeta.hidden = Boolean(continuacion) || !window.codestudioNativo?.abrirCarpeta;
           const destinoProyecto = nodo("div", "", "orq-formulario");
-          destinoProyecto.append(campo("Buscar projeto", buscarProyecto), campo("Projeto", proyecto), usarFuente, abrirCarpeta, ubicacionProyecto);
+          if (!continuacion) destinoProyecto.append(campo("Buscar projeto", buscarProyecto));
+          destinoProyecto.append(campo("Projeto", proyecto), usarFuente, abrirCarpeta, ubicacionProyecto);
           const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar(desdeInicio ? "Mandar" : "Executar");
           const eleccion = nodo("p", "", "orq-eleccion-tarea");
           eleccion.setAttribute("role", "status");
@@ -31718,13 +31724,14 @@ self.addEventListener("fetch", evento => {
             formulario.append(campo("Agente", selectorAgente));
           }
           proyecto.required = requiereProyecto;
+          proyecto.disabled = selectorAgente.disabled = Boolean(continuacion);
           titulo.maxLength = 200;
           titulo.value = (configuracion.titulo || "").slice(0, titulo.maxLength);
           prompt.value = configuracion.prompt || "";
           prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
           prompt.rows = desdeInicio ? 9 : 6;
           if (desdeInicio) {
-            prompt.placeholder = t("Cole ou escreva o pedido para a equipe.");
+            prompt.placeholder = t(continuacion ? "O que a equipe deve ajustar?" : "Cole ou escreva o pedido para a equipe.");
             prompt.onkeydown = evento => {
               if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey) && !evento.isComposing && !enviar.disabled) {
                 evento.preventDefault();
@@ -31738,7 +31745,8 @@ self.addEventListener("fetch", evento => {
             const destino = nodo("div", "", "orq-destino-tarea");
             destino.append(destinoProyecto, campo("Agente", selectorAgente));
             eleccion.hidden = true;
-            formulario.append(campo("Prompt", prompt), destino, eleccion);
+            if (continuacion) formulario.append(nodo("p", t("Continuando o pedido: {pedido}", { pedido: continuacion.nombre }), "meta-tarea"));
+            formulario.append(campo(continuacion ? "Ajuste" : "Prompt", prompt), destino, eleccion);
           } else {
             formulario.append(destinoProyecto);
             if (permiteMuse) formulario.append(campo("Agente", selectorAgente), eleccion);
@@ -31790,10 +31798,14 @@ self.addEventListener("fetch", evento => {
             confirmarProyecto();
             const p = listaProyectos.find(p => p.id === proyecto.value);
             const turno = ++ultimaRama;
-            usarFuente.hidden = !fuente || p?.id === fuente.id;
+            usarFuente.hidden = Boolean(continuacion) || !fuente || p?.id === fuente.id;
             ubicacionProyecto.hidden = !p;
             ubicacionProyecto.textContent = p?.ruta || "";
             if (!p) return;
+            if (continuacion?.rama) {
+              ubicacionProyecto.textContent = [p.ruta, t("Branch da entrega anterior: {rama}", { rama: continuacion.rama })].filter(Boolean).join(" · ");
+              return;
+            }
             void solicitarPuenteIde(`/git/ramas?proyecto=${encodeURIComponent(p.id)}`).then(({ ramas }) => {
               if (turno !== ultimaRama || !dialogo.open) return;
               const rama = ramas?.find(r => r.id === p.id)?.rama;
@@ -31822,7 +31834,7 @@ self.addEventListener("fetch", evento => {
             if (!plan) return false;
             bruto.hidden = usarCode.hidden = true;
             mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen,
-              nombreProyecto.value.trim(), [], textoDestino());
+              nombreProyecto.value.trim(), [], textoDestino(), continuacion?.id);
             return true;
           }
           function actualizarAgente() {
@@ -31886,7 +31898,9 @@ self.addEventListener("fetch", evento => {
             }
             try {
               if (planear) {
-                const { plan, bruto, cambios } = await pedirMuse("planear", { pedido, proyecto: proyecto.value });
+                const { plan, bruto, cambios } = await pedirMuse("planear", { pedido, proyecto: proyecto.value,
+                  ...(continuacion ? { anterior_equipo: continuacion.id } : {}),
+                });
                 if (typeof plan?.resumen !== "string" || !plan.resumen.trim() || !Array.isArray(plan.pasos) ||
                     plan.pasos.length < 1 || plan.pasos.length > 6 || plan.pasos.some(paso =>
                       !trabajadores.includes(paso?.agente) || typeof paso.instruccion !== "string" ||
@@ -31895,7 +31909,7 @@ self.addEventListener("fetch", evento => {
                 }
                 aviso.textContent = "";
                 mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen,
-                  nombreProyecto.value.trim(), cambios, textoDestino());
+                  nombreProyecto.value.trim(), cambios, textoDestino(), continuacion?.id);
                 return;
               }
               if (flujo) {
@@ -31930,7 +31944,10 @@ self.addEventListener("fetch", evento => {
               }
             } finally {
               enviar.disabled = enviando = false;
-              if (desdeInicio || destinosNuevos) proyecto.disabled = selectorAgente.disabled = prompt.disabled = false;
+              if (desdeInicio || destinosNuevos) {
+                proyecto.disabled = selectorAgente.disabled = Boolean(continuacion);
+                prompt.disabled = false;
+              }
               if (campoNombre) {
                 titulo.disabled = false;
                 confirmarProyecto();
@@ -31959,7 +31976,7 @@ self.addEventListener("fetch", evento => {
             grupo("Recentes", recientes.map(id => encontrados.find(p => p.id === id && p.id !== vinculado?.id)).filter(Boolean));
             grupo("Projetos vinculados", encontrados.filter(p => p.id !== vinculado?.id && !recientes.includes(p.id))
               .sort((a, b) => a.nombre.localeCompare(b.nombre)));
-            if (destinosNuevos) proyecto.append(opcion("nuevo", t("Novo projeto…")), opcion("ninguno", t("Sem projeto (tarefa avulsa)")));
+            if (destinosNuevos && !continuacion) proyecto.append(opcion("nuevo", t("Novo projeto…")), opcion("ninguno", t("Sem projeto (tarefa avulsa)")));
             proyecto.value = [...proyecto.options].some(o => o.value === predeterminado) ? predeterminado : "";
             enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
           };
@@ -31984,10 +32001,11 @@ self.addEventListener("fetch", evento => {
             if (!vinculado && fuente && rutaInstalada(actual?.ruta)) {
               vinculado = disponibles.find(p => p.id === fuente.id || p.ruta === fuente.ruta);
             }
-            listaProyectos = disponibles;
-            llenarProyectos(vinculado?.id);
+            listaProyectos = continuacion ? disponibles.filter(p => p.id === continuacion.proyecto) : disponibles;
+            llenarProyectos(continuacion?.proyecto || vinculado?.id);
             actualizarProyecto();
-            aviso.textContent = requiereProyecto && !disponibles.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
+            aviso.textContent = continuacion && !listaProyectos.length ? t("O projeto do pedido anterior não está disponível.")
+              : requiereProyecto && !disponibles.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
           } catch (error) {
             aviso.textContent = errorOrquestacion(error, agente);
             if (destinosNuevos) llenarProyectos();
@@ -32305,6 +32323,12 @@ self.addEventListener("fetch", evento => {
           contenido.append(nodo("strong", conversa.nombre));
           contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
+          const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
+          if (ativos.length) contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
+          if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
+            void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
+          }));
+          if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
           if (!conversa.paralelo) contenido.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
           const pasos = nodo("ol", "", "orq-equipe-pasos");
           for (const paso of comoLista(conversa.pasos)) {

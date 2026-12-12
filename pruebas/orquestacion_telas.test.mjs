@@ -91,7 +91,7 @@ test("La ejecución usa el proyecto del editor y el puente autenticado", () => {
   assert.match(panel, /if \(error.rutaAusente\).*ainda não está disponível/);
   assert.match(panel, /error.estado === 404\)\s+return t\("A pasta desse projeto não existe mais\./);
   assert.match(panel, /proyectos.filter\(p => !rutaInstalada\(p.ruta\) && \(p.existe \?\? existencia.get\(p.id\)\) !== false\)/);
-  assert.match(panel, /llenarProyectos\(vinculado\?\.id\)/);
+  assert.match(panel, /llenarProyectos\(continuacion\?\.proyecto \|\| vinculado\?\.id\)/);
   assert.match(panel, /branch nova .*Nada é publicado/);
   assert.match(panel, /setInterval\(\(\) => void consultarEjecuciones\(\), 3000\)/);
   assert.match(panel, /pedirPuente\("\/ejecucion\?" \+ new URLSearchParams\(\{ id \}\)\)/);
@@ -156,11 +156,11 @@ test("Inicio y Ejecutar usan Muse por defecto y conservan la elección manual de
   assert.match(panel, /"O que você quer fazer\?"/);
   assert.match(panel, /\["muse-plan", t\("Deixar o Muse orquestrar"\)\][^]*?\["", t\("Deixar o Code escolher"\)\][^]*?permiteMuse \? "muse-plan" : ""/);
   assert.match(panel, /if \(desdeInicio \|\| permiteMuse\) prompt.oninput = actualizarAgente/);
-  assert.match(panel, /pedirMuse\("planear", \{ pedido, proyecto: proyecto.value \}\)[^]*?mostrarPlanMuse\(dialogo, formulario, plan, pedido, proyecto.value/);
+  assert.match(panel, /pedirMuse\("planear", \{ pedido, proyecto: proyecto.value,[^]*?mostrarPlanMuse\(dialogo, formulario, plan, pedido, proyecto.value/);
   assert.match(panel, /editor.onsubmit = async evento => \{[^]*?pedirPuente\("\/flujos", \{ datos: \{ accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto \} \}\)[^]*?ejecutarFlujoDialogo\(guardado, nombre, proyecto, pedido,/);
   assert.match(panel, /pedirMuse\("revisar", \{ ejecucion_flujo: item.id \}\)/);
   assert.match(panel, /t\("Code escolheu \{agente\}\. \{motivo\}"/);
-  assert.match(panel, /grupo\("Projeto aberto",[^]*?llenarProyectos\(vinculado\?\.id\)/);
+  assert.match(panel, /grupo\("Projeto aberto",[^]*?llenarProyectos\(continuacion\?\.proyecto \|\| vinculado\?\.id\)/);
   assert.match(panel, /agenteEnInicio = agente;[^]*?dibujar\(\);[^]*?pedirPuente\("\/ejecutar"/);
   assert.match(panel, /trabajadores.some\(agente => agenteEnInicio === agente \|\| agenteActivo\(agente\)\)/);
 });
@@ -314,4 +314,12 @@ test("la conversación del equipo muestra peticiones, entregas y a quién se pas
   assert.match(panel, /"Pedido para \{agente\}"[^]*?paso.instruccion[^]*?"Entrega de \{agente\}"[^]*?paso.entrega/);
   assert.match(panel, /paso.repasse.relevo \? "\{agente\} assumiu o trabalho" : "Trabalho repassado para \{agente\}"/);
   assert.match(panel, /abrirEjecucion\(paso.id, false, evento.currentTarget, conversa.id\)/);
+});
+
+test("la conversación mantiene el proyecto y la rama al pedir un ajuste", () => {
+  assert.match(panel, /botonPanel\(t\("Pedir ajuste"\)[^]*?continuar: conversa.continuar/);
+  assert.match(panel, /continuacion \? disponibles.filter\(p => p.id === continuacion.proyecto\)/);
+  assert.match(panel, /Branch da entrega anterior: \{rama\}/);
+  assert.match(panel, /anterior_equipo: anteriorEquipe/);
+  assert.match(panel, /Ver pedido anterior/);
 });

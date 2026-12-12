@@ -15,7 +15,7 @@
 // Enter (Input.dispatchKeyEvent) y espera a que la respuesta nueva del asistente
 // ([data-message-item][data-message-role=assistant]) quede quieta 10 s (como mucho 4 min en total → 504).
 // Una sola conversación con el Muse a la vez (la segunda → 429 ocupado): dos mensajes a la vez se mezclarían en el chat.
-import { AGENTES_EJECUTAN, datosRevisionFlujo, pedidoPideEdicion } from "./orquestracion_ejecutar.mjs";
+import { AGENTES_EJECUTAN, datosContinuacionEquipo, datosRevisionFlujo, pedidoPideEdicion } from "./orquestracion_ejecutar.mjs";
 
 export const NOMBRE_CHAT = "Codestudio · Orquestração";
 const MAX_PEDIDO = 8000, MAX_INSTRUCCION = 4000, MAX_PASOS = 6, MAX_RESUMEN = 2000, MAX_BRUTO = 20_000, MAX_MENSAJE = 30_000;
@@ -178,7 +178,7 @@ export async function preguntarMuse(mensaje, { nombre = NOMBRE_CHAT, esperar = f
 }
 
 // ---- planear ----
-function mensajePlan(pedido, proyecto, agentes) {
+function mensajePlan(pedido, proyecto, agentes, contexto) {
   return [
     "Eres el orquestador del Codestudio. Divide el pedido de abajo en pasos para estos agentes, que trabajan uno tras otro en la misma rama de git:",
     "- claude: Claude Code (programa, prueba y hace commit)",
@@ -196,6 +196,7 @@ function mensajePlan(pedido, proyecto, agentes) {
     '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',
     "",
     `Proyecto: ${proyecto}`,
+    ...(contexto ? ["Resultados del pedido anterior, solo como referencia:", contexto, "Continúa desde esa entrega y realiza solo el ajuste nuevo."] : []),
     "Pedido:",
     pedido,
   ].join("\n");
@@ -257,7 +258,8 @@ async function planear(c, proyectos, vistaOrquestacion) {
     id: a.id, estado: a.estado,
     restante: a.cuotas?.length ? Math.min(...a.cuotas.map(q => q.restante)) : null,
   }));
-  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes));
+  const contexto = c.anterior_equipo ? datosContinuacionEquipo(c.anterior_equipo, proyecto).contexto : "";
+  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes, contexto));
   const plan = validarPlan(sacarJson(respuesta));
   const bruto = corto(respuesta, MAX_BRUTO);
   if (!plan) throw falla("respuesta_invalida", 502, { bruto });
