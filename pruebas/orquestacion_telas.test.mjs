@@ -14,9 +14,9 @@ test("Orquestación se instala en la barra y la paleta del programa", () => {
   assert.doesNotMatch(html, /<section[^>]*id="orquestacion"/);
 });
 
-test("El editor usa un plano SVG con los seis nodos y cinco conexiones", () => {
+test("El editor usa un plano SVG con conexiones del orquestador a los agentes", () => {
   assert.match(panel, /<svg class="orq-conexiones"/);
-  assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.filter\(id => id !== "muse"\).map\(id => \["code", id\]\)\]/);
+  assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.map\(id => \["code", id\]\)\]/);
   assert.match(panel, /const trabajadores = \["claude", "codex", "gemini", "ollama", .*\["muse"\]/);
   assert.match(panel, /M \$\{x1\} \$\{y1\} C /);
   assert.match(panel, /toggleAttribute\("data-activa", activa\)/);
@@ -296,4 +296,13 @@ test("el orquestador abre directamente el formulario de petición", () => {
   assert.match(panel, /Cole ou escreva o pedido para a equipe/);
   assert.match(panel, /evento.ctrlKey \|\| evento.metaKey[^]*?formulario.requestSubmit\(\)/);
   assert.match(panel, /sin_muse.*Verifique se o aplicativo está aberto/);
+});
+
+test("Muse tiene un puesto fijo distinto del orquestador y conserva su canal en flujos", () => {
+  assert.match(panel, /agentes.muse = \{ \.\.\.plantillaMuse, fijo: true/);
+  assert.match(panel, /const fijo = leerAjusteIde\(claveMuseFijo, null\) \|\| guardadosMuse.shift\(\)/);
+  assert.match(panel, /if \(!agente.fijo\) boton.append\(botonPanel\(t\("Remover nó"\)/);
+  assert.match(panel, /guardarAjusteIde\(claveMuseFijo, \{ canal, x, y \}, true\)/);
+  assert.match(panel, /agentes\[id\]\.canal === paso.canal_muse/);
+  assert.match(panel, /esMuse\(id\).*?[\s\S]*?Pedir tarefa/);
 });

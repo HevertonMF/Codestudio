@@ -30586,6 +30586,20 @@ self.addEventListener("fetch", evento => {
         const escritorioMuse = document.body.classList.contains("es-programa");
         const trabajadores = ["claude", "codex", "gemini", "ollama", ...(escritorioMuse ? ["muse"] : [])];
         const plantillaMuse = { nombre: "Muse", tipo: "muse", trazo: agentes.code.trazo, color: "#b69aff" };
+        const claveMuseFijo = "codestudioMuseAgenteFixo";
+        const claveNodosMuse = "codestudioNodosMuseAgentes";
+        const anteriorMuse = leerAjusteIde("codestudioNodoMuseOrquestacion", null);
+        const guardadosMuse = [...comoLista(leerAjusteIde(claveNodosMuse, anteriorMuse ? [anteriorMuse] : []))]
+          .filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+        const esCanalMuse = canal => typeof canal === "string" && /^muse-[0-9a-f]{12}$/.test(canal);
+        if (escritorioMuse) {
+          const fijo = leerAjusteIde(claveMuseFijo, null) || guardadosMuse.shift();
+          agentes.muse = { ...plantillaMuse, fijo: true,
+            canal: esCanalMuse(fijo?.canal) ? fijo.canal : "muse-000000000001",
+            x: Number.isFinite(fijo?.x) ? fijo.x : 564,
+            y: Number.isFinite(fijo?.y) ? fijo.y : 676,
+          };
+        }
         const fases = { fila: "Na fila", delegando: "Delegando", ejecutando: "Executando", resuelto: "Resolvido" };
         const porcentajes = { fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 };
         const estados = { espera: "Disponível", trabajando: "Trabalhando", inactivo: "Inativo" };
@@ -30596,8 +30610,6 @@ self.addEventListener("fetch", evento => {
         const limitar = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
         const claveEstadoMuse = "codestudioEstadoMuse";
         let estadoMuse = leerAjusteIde(claveEstadoMuse, "");
-        const claveNodoMuse = "codestudioNodoMuseOrquestacion";
-        const claveNodosMuse = "codestudioNodosMuseAgentes";
         let datos = null, reloj, consulta = null, operando = false, arrastre = null;
         let revisionTareas = "", revisionRegistro = "", revisionNodos = "", revisionPaleta = "";
         let filtro = "", filtroFase = "", bloqueado = false, ajustado = true, tituloPersonalizado = "";
@@ -30713,7 +30725,7 @@ self.addEventListener("fetch", evento => {
           return elemento;
         };
 
-        const aristas = [["inicio", "code"], ...trabajadores.filter(id => id !== "muse").map(id => ["code", id])].map(([origen, destino]) => {
+        const aristas = [["inicio", "code"], ...trabajadores.map(id => ["code", id])].map(([origen, destino]) => {
           const curva = svg("path", { class: "orq-curva", stroke: agentes[destino].color });
           conexiones.append(curva);
           return { origen, destino, curva };
@@ -30733,7 +30745,7 @@ self.addEventListener("fetch", evento => {
           }, "orq-ejecutar"));
           if (agente.tipo === "muse") {
             boton.dataset.orqMuseAgente = "";
-            boton.append(botonPanel(t("Remover nó"), () => quitarNodoMuse(id), "orq-quitar-muse"));
+            if (!agente.fijo) boton.append(botonPanel(t("Remover nó"), () => quitarNodoMuse(id), "orq-quitar-muse"));
           }
           const puerto = (lado, rotulo) => {
             const control = botonPanel("", () => elegirPuerto(id, lado), `orq-puerto orq-${lado}`);
@@ -30784,8 +30796,9 @@ self.addEventListener("fetch", evento => {
         mapaSvg.append(ventanaMapa);
 
         function posicion(id) {
-          const guardada = datos?.posiciones?.[id];
           const agente = agentes[id];
+          if (agente.tipo === "muse") return { x: agente.x, y: agente.y };
+          const guardada = datos?.posiciones?.[id];
           if (!Number.isFinite(guardada?.x) || !Number.isFinite(guardada?.y)) return agente.extra ? agente.actual : { x: agente.x, y: agente.y };
           // Las versiones orbitales solo guardaban coordenadas entre cero y uno.
           if (guardada.x >= 0 && guardada.x <= 1 && guardada.y >= 0 && guardada.y <= 1)
@@ -32442,7 +32455,11 @@ self.addEventListener("fetch", evento => {
         }
 
         function guardarNodosMuse() {
-          const nodos = Object.values(agentes).filter(a => a.tipo === "muse" && !a.extra)
+          const fijo = agentes.muse;
+          if (!fijo) return;
+          const { canal, x, y } = fijo;
+          guardarAjusteIde(claveMuseFijo, { canal, x, y }, true);
+          const nodos = Object.values(agentes).filter(a => a.tipo === "muse" && !a.fijo && !a.extra)
             .map(({ canal, x, y }) => ({ canal, x, y }));
           guardarAjusteIde(claveNodosMuse, nodos, true);
         }
@@ -32466,6 +32483,7 @@ self.addEventListener("fetch", evento => {
         }
 
         function quitarNodoMuse(id) {
+          if (!agentes[id] || agentes[id].fijo) return;
           if (origenPuerto === id) limpiarPuerto();
           for (const enlace of enlaces.values()) {
             if (enlace.origen === id || enlace.destino === id) quitarEnlace(enlace, false);
@@ -32516,8 +32534,10 @@ self.addEventListener("fetch", evento => {
           const usados = new Set();
           for (const paso of flujo?.pasos || []) {
             if (!trabajadores.includes(paso.agente)) continue;
+            const libreMuse = paso.agente === "muse" && Object.keys(agentes).find(id =>
+              agentes[id].tipo === "muse" && !usados.has(id) && (!paso.canal_muse || agentes[id].canal === paso.canal_muse));
             const id = paso.agente === "muse"
-              ? (agentes[paso.canal_muse] && !usados.has(paso.canal_muse) ? paso.canal_muse : duplicarAgente("muse", paso.canal_muse))
+              ? libreMuse || duplicarAgente("muse", paso.canal_muse)
               : usados.has(paso.agente) ? duplicarAgente(paso.agente) : paso.agente;
             usados.add(id);
             usados.add(paso.agente);
@@ -32761,12 +32781,9 @@ self.addEventListener("fetch", evento => {
         }).observe(escena);
         document.addEventListener("visibilitychange", sincronizar);
         if (escritorioMuse) {
-          const anterior = leerAjusteIde(claveNodoMuse, null);
-          const guardados = leerAjusteIde(claveNodosMuse, anterior ? [anterior] : []);
-          for (const p of Array.isArray(guardados) ? guardados : []) {
-            if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) continue;
-            const canal = typeof p.canal === "string" && /^muse-[0-9a-f]{12}$/.test(p.canal) ? p.canal : undefined;
-            if (canal && agentes[canal]) continue;
+          for (const p of guardadosMuse) {
+            const canal = esCanalMuse(p.canal) ? p.canal : undefined;
+            if (canal && (agentes[canal] || agentes.muse.canal === canal)) continue;
             montarMuse(p.x, p.y, canal);
           }
           guardarNodosMuse();
