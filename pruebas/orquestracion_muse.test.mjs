@@ -583,3 +583,62 @@ test("replanificar conserva el plan previo como referencia y devuelve pasos sin 
   assert.match(propuesta.cuerpo.plan.pasos[0].instruccion, /preserve as cores/);
   assert.deepEqual(orq.leerGuardado().ejecuciones.map(e => e.id), antes);
 });
+
+test("la verificación final espera todas las entregas, integra las ramas y revisa los resultados", async () => {
+  const antesPath = process.env.PATH;
+  const bin = fs.mkdtempSync(path.join(casa, "agentes-fases-"));
+  const liberar = path.join(bin, "liberar-gemini");
+  for (const agente of ["codex", "gemini"]) {
+    fs.writeFileSync(path.join(bin, agente), `#!/bin/sh
+cat >/dev/null
+${agente === "gemini" ? `while [ ! -f '${liberar}' ]; do sleep 0.05; done` : ""}
+printf '%s\\n' '${agente}' > ${agente}-fase.txt
+echo 'Entrega de ${agente}'
+`, { mode: 0o700 });
+  }
+  process.env.PATH = bin + path.delimiter + antesPath;
+  try {
+    fs.mkdirSync(path.join(repo, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "LEEME.md"), "unido\n");
+    fs.writeFileSync(path.join(repo, "tests", "fase.test.mjs"), `
+      import assert from "node:assert/strict";
+      import { existsSync } from "node:fs";
+      assert.ok(existsSync("codex-fase.txt") && existsSync("gemini-fase.txt"));
+    `);
+    git(repo, "add", "LEEME.md", "tests/fase.test.mjs");
+    git(repo, "commit", "-qm", "Base para la prueba de fases");
+    const base = git(repo, "rev-parse", "HEAD");
+    muse.responder = () => "As duas entregas foram integradas e os testes passaram.";
+    const rota = "/pc/orquestacion/equipo";
+    const lanzamiento = await llamar({ rota: "/pc/orquestacion/delegar", corpo: {
+      proyecto: PROYECTO, tarea: "Atualizar layout e textos",
+      pasos: [{ agente: "codex", instruccion: "Ajustar layout" }, { agente: "gemini", instruccion: "Atualizar textos" }],
+      verificacion: "Confira o resultado das duas entregas e os testes.",
+    } });
+    assert.equal(lanzamiento.status, 200, JSON.stringify(lanzamiento.cuerpo));
+    assert.ok(lanzamiento.cuerpo.resultados.every(e => e.id), JSON.stringify(lanzamiento.cuerpo));
+    const { grupo } = lanzamiento.cuerpo;
+    async function esperarVista(condicion) {
+      for (let i = 0; i < 160; i++) {
+        const { cuerpo } = await llamar({ metodo: "GET", rota: rota + "?id=" + grupo });
+        if (condicion(cuerpo.conversa)) return cuerpo.conversa;
+        await dormir(50);
+      }
+      assert.fail("La conversación no llegó al estado esperado");
+    }
+    const pendiente = await esperarVista(c => c?.pasos.some(p => p.agente === "codex" && p.estado === "terminado"));
+    assert.deepEqual(pendiente.dependencias.faltan.map(p => p.agente), ["gemini"]);
+    assert.equal(pendiente.revision, undefined);
+    assert.equal(muse.enviados.length, 0);
+    fs.writeFileSync(liberar, "");
+    const completa = await esperarVista(c => c?.revision?.parecer || c?.revision?.correccion_error || c?.dependencias.error);
+    assert.equal(completa.revision?.pruebas, "aprobadas", JSON.stringify(completa.revision || completa.dependencias));
+    assert.match(completa.revision.parecer, /duas entregas/);
+    assert.equal(muse.enviados.length, 1);
+    assert.match(muse.enviados[0], /Confira o resultado das duas entregas/);
+    assert.match(muse.enviados[0], /Entrega de codex/);
+    assert.match(muse.enviados[0], /gemini-fase.txt/);
+    assert.equal(git(repo, "rev-parse", "HEAD"), base);
+    assert.equal(fs.existsSync(path.join(repo, "gemini-fase.txt")), false);
+  } finally { fs.writeFileSync(liberar, ""); process.env.PATH = antesPath; }
+});

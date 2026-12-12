@@ -31500,13 +31500,22 @@ self.addEventListener("fetch", evento => {
             planoPendente = null;
             abrirEquipe(origen);
           });
+          const verificacao = nodo("textarea", "");
+          verificacao.rows = 2;
+          verificacao.maxLength = 2000;
+          verificacao.value = plan.verificacion || "";
+          const campoVerificacao = campo("Verificação final do Muse", verificacao);
           const campos = new Map();
           const modo = nodo("p", "", "meta-tarea");
           const modoAtual = () => {
-            modo.textContent = t(paralelo.checked ? "Etapas independentes em paralelo." : "Cada etapa começa após a anterior.");
+            const editores = [...campos.values()].filter(({ agente }) => !["muse", "ollama"].includes(agente.value));
+            campoVerificacao.hidden = !paralelo.checked || editores.length < 2;
+            modo.textContent = t(!campoVerificacao.hidden && verificacao.value.trim()
+              ? "O Muse aguarda as entregas, reúne as branches e revisa o resultado dos testes."
+              : paralelo.checked ? "Etapas independentes em paralelo." : "Cada etapa começa após a anterior.");
           };
           paralelo.onchange = modoAtual;
-          modoAtual();
+          verificacao.oninput = modoAtual;
           const definicao = () => [...campos.values()].map(({ agente, instruccion }) => ({
             agente: agente.value, instruccion: instruccion.value.trim(),
           }));
@@ -31515,6 +31524,7 @@ self.addEventListener("fetch", evento => {
             const fila = nodo("li", ""), controles = nodo("div", "", "orq-formulario");
             const agente = nodo("select", ""), instruccion = nodo("textarea", "");
             opciones(agente, trabajadores.map(id => [id, nombreAgente(id)]), paso.agente);
+            agente.onchange = modoAtual;
             instruccion.value = paso.instruccion;
             instruccion.maxLength = 4000;
             instruccion.rows = 3;
@@ -31523,7 +31533,8 @@ self.addEventListener("fetch", evento => {
               campos.delete(fila);
               fila.remove();
               confirmar.disabled = !campos.size;
-              if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; modoAtual(); }
+              if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; }
+              modoAtual();
               (campos.values().next().value?.agente || volver).focus();
             });
             campos.set(fila, { agente, instruccion });
@@ -31539,7 +31550,8 @@ self.addEventListener("fetch", evento => {
               paso: cambio.paso, agente: nombreAgente(cambio.agente), anterior: nombreAgente(cambio.anterior),
             }), "orq-estado"));
           }
-          editor.append(pasos, campoParalelo, modo);
+          modoAtual();
+          editor.append(pasos, campoParalelo, campoVerificacao, modo);
           if (!plan.local) {
             const ajuste = nodo("textarea", "");
             ajuste.rows = 2;
@@ -31558,7 +31570,8 @@ self.addEventListener("fetch", evento => {
               aviso.textContent = t("Muse está planejando…");
               try {
                 const proposta = await pedirMuse("planear", { pedido: atualizado, proyecto,
-                  anterior_equipo: anteriorEquipe, plano_anterior: { resumen: resumen.value, pasos: definicao(), paralelo: paralelo.checked } });
+                  anterior_equipo: anteriorEquipe, plano_anterior: { resumen: resumen.value, pasos: definicao(), paralelo: paralelo.checked,
+                    verificacion: campoVerificacao.hidden ? "" : verificacao.value } });
                 if (planoPendente?.config !== config) return;
                 const atual = { ...config, plan: proposta.plan, cambios: proposta.cambios, pedido: atualizado };
                 planoPendente = { config: atual, editor: montarPlanoEquipe(atual) };
@@ -32614,6 +32627,19 @@ self.addEventListener("fetch", evento => {
           }));
           if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
           if (!conversa.paralelo) contenido.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
+          if (conversa.dependencias) {
+            const { faltan, no_iniciadas, instruccion, error } = conversa.dependencias;
+            const falta = faltan.map(e => t("Etapa {numero} · {agente} ({estado})",
+              { numero: e.numero, agente: nombreAgente(e.agente), estado: estadoEjecucion(e) }));
+            contenido.append(nodo("strong", t("Verificação final do Muse")),
+              nodo("p", instruccion, "orq-equipe-texto"));
+            if (falta.length) contenido.append(nodo("p", t("Aguardando {etapas}", { etapas: falta.join(", ") }), "orq-equipe-repasse"));
+            if (no_iniciadas) contenido.append(nodo("p", t("{total} etapas ainda não iniciaram.", { total: no_iniciadas }), "meta-tarea"));
+            if (!falta.length && !no_iniciadas && !error && !conversa.revision)
+              contenido.append(nodo("p", t("Preparando a verificação final…"), "meta-tarea"));
+            if (error && !conversa.revision)
+              contenido.append(nodo("p", t("A integração automática precisa de atenção. Confira as entregas e use Reunir e testar.")));
+          }
           if (conversa.puede_reunir || conversa.revision) contenido.append(pintarRevisionEquipe(conversa));
           const pasos = nodo("ol", "", "orq-equipe-pasos");
           for (const paso of comoLista(conversa.pasos)) {

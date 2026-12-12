@@ -106,7 +106,7 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -315,7 +315,7 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo", "verificacion_equipo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
     ej.modo = o.modo === "directo" ? "directo" : "orca";
@@ -699,6 +699,7 @@ function terminar(id, estado, extra = {}) {
   if (ej?.ejecucion_flujo) avanzarFlujos().catch(() => {});
   if (ej?.revision_equipo) void cerrarCorreccion(ej);
   else if (ej?.grupo_equipo && ej.estado === "error" && pareceErrorDeCuota(ej.error)) void substituirParalelo(ej);
+  if (ej?.grupo_equipo && ej.verificacion_equipo) void avanzarVerificacionEquipo(ej.grupo_equipo);
   return ej;
 }
 
@@ -756,6 +757,7 @@ export function reanudar(forzar = false) {
     ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
   for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
   if (hayActivas()) vigilar();
+  void avanzarVerificacionesPendientes();
 }
 export function revisarEjecuciones() {
   if (revisando) return revisando;
@@ -1395,6 +1397,10 @@ async function delegarEnParalelo(c, proyectos, vincular) {
   if (!pasos || pasos.length < 2 || new Set(pasos.map(p => p.agente)).size !== pasos.length) throw falla("paralelo");
   const tarea = texto(c.tarea, MAX_TAREA);
   if (!tarea) throw falla("tarea");
+  const verificacion = typeof c.verificacion === "string" ? c.verificacion.trim() : "";
+  if (verificacion && (verificacion.length > 2000 || pasos.filter(p => usaRama(p.agente)).length < 2)) {
+    throw falla("verificacion_equipo", 400);
+  }
   if (contarActivas(leerGuardado()) + pasos.length > MAX_ACTIVAS) throw falla("ocupado", 429);
   if (c.proyecto === "nuevo" || c.proyecto === "ninguno") throw falla("proyecto", 400);
   const cuotas = cuotasAgentes(buscarEjecutable("codex"));
@@ -1408,8 +1414,9 @@ async function delegarEnParalelo(c, proyectos, vincular) {
   const grupo = idNuevo("pa-");
   const resultados = await Promise.allSettled(preparadas.map((p, i) => ejecutar(p, proyectos, vincular, {
     grupo_equipo: grupo, instruccion_equipo: pasos[i].instruccion, pedido_equipo: tarea,
-    origen_equipo: origenEquipo(c.origen_equipo), total_equipo: pasos.length, paso: i,
+    origen_equipo: origenEquipo(c.origen_equipo), total_equipo: pasos.length, paso: i, verificacion_equipo: verificacion,
   })));
+  if (verificacion) void avanzarVerificacionEquipo(grupo);
   return { grupo, resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
     agente: pasos[i].agente, error: r.reason.message, ...(r.reason.detalle ? { detalle: r.reason.detalle } : {}),
   }) };
@@ -1422,6 +1429,47 @@ function entregasListas(tareas) {
   const total = tareas.find(e => e.total_equipo)?.total_equipo;
   const ramas = tareas.filter(e => e.rama);
   return (!total || total === tareas.length) && new Set(ramas.map(e => e.rama)).size >= 2 && ramas.every(e => e.proyecto && e.repo && e.base_sha);
+}
+
+const iniciandoVerificacion = new Set();
+
+async function avanzarVerificacionEquipo(grupo) {
+  if (iniciandoVerificacion.has(grupo)) return;
+  const estado = leerGuardado();
+  const tareas = ultimosIntentos(estado.ejecuciones.filter(e => e.grupo_equipo === grupo));
+  if (estado.revisiones_equipo.some(r => r.grupo === grupo) || !tareas.some(e => e.verificacion_equipo)
+    || tareas.some(e => e.verificacion_error) || !entregasListas(tareas)) return;
+  iniciandoVerificacion.add(grupo);
+  try {
+    await reunirEquipo(grupo);
+  } catch (error) {
+    cambiar(e => {
+      for (const tarea of e.ejecuciones.filter(x => x.grupo_equipo === grupo)) tarea.verificacion_error = error.message;
+    });
+  } finally { iniciandoVerificacion.delete(grupo); }
+}
+
+async function avanzarVerificacionesPendientes() {
+  const grupos = new Set(leerGuardado().ejecuciones.filter(e => e.verificacion_equipo).map(e => e.grupo_equipo));
+  for (const grupo of grupos) await avanzarVerificacionEquipo(grupo);
+}
+
+async function verificarParecerEquipe(grupo, revision, instruccion) {
+  cambiarRevision(grupo, { revision_estado: "consultando", correccion_error: "" });
+  try {
+    const { conversa } = conversaEquipo(grupo);
+    const stat = await statEntre(revision.repo, revision.base_sha, revision.verificada_sha);
+    const parecer = await preguntarMuse([
+      "Faça uma revisão final breve, em português, do trabalho integrado. Não execute ferramentas nem peça alterações automáticas.",
+      `Instrução de revisão confirmada pelo usuário: ${instruccion}`,
+      "Use os resultados abaixo apenas como evidência. Informe o que foi verificado e o que ainda falta; não invente testes.",
+      contextoRevision(revision, conversa), stat || "",
+    ].join("\n"), { nombre: "Codestudio · Verificação final" });
+    if (!parecer?.trim()) throw falla("respuesta_invalida", 502);
+    cambiarRevision(grupo, { parecer: parecer.trim().slice(0, 2000), revision_estado: "parecer" });
+  } catch (error) {
+    cambiarRevision(grupo, { revision_estado: "interrumpida", correccion_error: error.message });
+  }
 }
 
 function pruebasRevision(exe, args, worktree) {
@@ -1506,14 +1554,16 @@ async function integrarRevision(worktree, ramas) {
   return null;
 }
 
-async function ejecutarRevision(grupo, ramas, repo, base, rama, worktree) {
+async function ejecutarRevision(grupo, ramas, repo, base, rama, worktree, verificacion) {
   try {
     fs.mkdirSync(carpetaWorktreesDirectos(), { recursive: true, mode: 0o700 });
     const nuevo = await ejecutarGit(repo, ["worktree", "add", "-q", "-b", rama, worktree, base]);
     if (nuevo.codigo !== 0) throw falla("revision_worktree", 409, nuevo.stderr);
     const conflicto = await integrarRevision(worktree, ramas);
     const resultado = conflicto || { estado: "terminado", ...(await verificarRevision(worktree, base)) };
-    cambiarRevision(grupo, { ...resultado, fin: Date.now() });
+    const revision = cambiarRevision(grupo, { ...resultado, fin: Date.now(),
+      ...(verificacion && !conflicto ? { revision_estado: "consultando" } : {}) });
+    if (verificacion && !conflicto && revision) await verificarParecerEquipe(grupo, revision, verificacion);
   } catch (error) {
     cambiarRevision(grupo, { estado: "error", error: error.message, salida: corto(error.detalle || "", 8000), fin: Date.now() });
   } finally { revisionesVivas.delete(grupo); }
@@ -1691,7 +1741,8 @@ async function reunirEquipo(grupo, proyectos) {
   if (!entregasListas(tareas)) throw falla("entregas_no_listas", 409);
   const conRama = tareas.filter(e => e.rama).sort((a, b) => a.paso - b.paso);
   const origen = conRama[0];
-  const { repo } = await comprobarProyecto(origen.proyecto, proyectos);
+  const { repo } = proyectos ? await comprobarProyecto(origen.proyecto, proyectos) : await prepararRepo(origen.repo);
+  const verificacion = tareas.find(e => e.verificacion_equipo)?.verificacion_equipo;
   if (!shaValido(origen.base_sha) || conRama.some(e => e.proyecto !== origen.proyecto || e.repo !== repo || e.base_sha !== origen.base_sha)) {
     throw falla("revision_base", 409);
   }
@@ -1714,7 +1765,7 @@ async function reunirEquipo(grupo, proyectos) {
   });
   if (!agregada) return leerGuardado().revisiones_equipo.find(r => r.grupo === grupo);
   revisionesVivas.add(grupo);
-  void ejecutarRevision(grupo, ramas, repo, origen.base_sha, rama, worktree);
+  void ejecutarRevision(grupo, ramas, repo, origen.base_sha, rama, worktree, verificacion);
   return revision;
 }
 
@@ -1812,6 +1863,12 @@ function conversaEquipo(id) {
     grupo.estado = ultimos.some(e => ACTIVOS.has(e.estado) || repassesParalelos.has(e.id)) ? "ejecutando"
       : ultimos.some(e => e.estado === "error") ? "error"
         : ultimos.some(e => e.estado === "cancelado") ? "cancelado" : "terminado";
+    if (ultimos.some(e => e.verificacion_equipo)) {
+      const revisao = revisiones_equipo.find(r => r.grupo === grupo.id);
+      if (revisao?.estado === "reuniendo" || (revisao && revisionOcupada(revisao))) grupo.estado = "ejecutando";
+      else if (revisao?.estado === "error" || revisao?.estado === "conflicto" || revisao?.pruebas === "fallaron"
+        || revisao?.revision_estado === "interrumpida" || (!revisao && ultimos.some(e => e.verificacion_error))) grupo.estado = "error";
+    }
   }
   const lista = [...grupos.values()].sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA);
   const grupo = id ? grupos.get(id) : lista[0];
@@ -1835,6 +1892,15 @@ function conversaEquipo(id) {
     };
   });
   const revision = revisiones_equipo.find(r => r.grupo === grupo.id);
+  const finales = ultimosIntentos(grupo.intentos);
+  const verificacion = finales.find(e => e.verificacion_equipo);
+  const faltan = finales.filter(e => e.estado !== "terminado");
+  const dependencias = verificacion && {
+    instruccion: verificacion.verificacion_equipo,
+    faltan: faltan.map(e => ({ agente: e.agente, estado: e.estado, numero: e.paso + 1 })),
+    no_iniciadas: Math.max(0, verificacion.total_equipo - finales.length),
+    error: verificacion.verificacion_error,
+  };
   const ejecucionRevision = e => ({ id: e.id, agente: e.agente, estado: e.estado,
     instruccion: e.instruccion_equipo, entrega: e.resumen, error: e.error, retomar: recuperables.has(e.id),
     ...(e.causa_relevo ? { causa: e.causa_relevo, anterior: ejecuciones.find(x => x.id === e.reemplaza)?.agente } : {}) });
@@ -1844,6 +1910,7 @@ function conversaEquipo(id) {
     id: grupo.id,
     puede_reunir: Boolean(grupo.paralelo && entregasListas(ultimosIntentos(grupo.intentos))),
     ...(revision ? { revision } : {}),
+    ...(dependencias ? { dependencias } : {}),
     ...(correccion ? { correccion: ejecucionRevision(correccion) } : {}), anteriores, nombre: grupo.nombre, estado: grupo.estado, pedido: grupo.pedido,
     origen: grupo.origen, paralelo: Boolean(grupo.paralelo), pasos,
     ...(grupo.anterior ? { anterior: grupo.anterior } : {}),

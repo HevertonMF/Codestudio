@@ -192,6 +192,7 @@ function mensajePlan(pedido, proyecto, agentes, contexto, anterior) {
     `Estado observado de los agentes: ${agentes.map(a => `${a.id}: ${a.estado}, ${a.restante === null ? "cuota desconocida" : `${a.restante}% restante`}`).join("; ") || "desconocido"}`,
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
     "Incluye paralelo: true solo si cada paso es independiente, en una parte distinta, y usa un agente diferente. Si un paso consume el resultado de otro, paralelo: false.",
+    "Para dos o más tareas que editan archivos distintos y deben validarse juntas, usa paralelo: true y un campo verificacion con una instrucción concreta para el Muse, que revisará el resultado después de integrar y probar. En ese caso pon solo las tareas independientes en pasos, sin repetir la revisión final.",
     "Responde SOLO con un bloque ```json, sin nada más, con esta forma exacta:",
     '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',
     "",
@@ -224,7 +225,11 @@ export function validarPlan(d) {
     if (!AGENTES_EJECUTAN.includes(agente) || !instruccion || instruccion.length > MAX_INSTRUCCION) return null;
     pasos.push({ agente, instruccion });
   }
-  return { resumen, pasos, ...(d.paralelo === true ? { paralelo: true } : {}) };
+  const paralelo = d.paralelo === true;
+  const verificacion = typeof d.verificacion === "string" ? d.verificacion.trim().slice(0, 2000) : "";
+  const revisable = paralelo && verificacion && pasos.filter(p => !["muse", "ollama"].includes(p.agente)).length >= 2
+    && new Set(pasos.map(p => p.agente)).size === pasos.length;
+  return { resumen, pasos, ...(paralelo ? { paralelo: true } : {}), ...(revisable ? { verificacion } : {}) };
 }
 function nombreProyecto(proyecto, proyectos) {
   if (proyecto === "nuevo") return "un proyecto nuevo (carpeta vacía con git)";
@@ -273,7 +278,12 @@ async function planear(c, proyectos, vistaOrquestacion) {
     else plan.pasos[MAX_PASOS - 1] = { agente: "codex", instruccion };
     delete plan.paralelo;
   }
-  return { plan, bruto, cambios: ajustarAgentesPlan(plan, agentes) };
+  const cambios = ajustarAgentesPlan(plan, agentes);
+  if (new Set(plan.pasos.map(p => p.agente)).size !== plan.pasos.length) {
+    delete plan.paralelo;
+    delete plan.verificacion;
+  }
+  return { plan, bruto, cambios };
 }
 
 // ---- revisar ----

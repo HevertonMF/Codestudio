@@ -1,4 +1,11 @@
 {
+ "Verificação final do Muse": "Verificación final de Muse",
+ "O Muse aguarda as entregas, reúne as branches e revisa o resultado dos testes.": "Muse espera las entregas, integra las ramas y revisa el resultado de las pruebas.",
+ "Etapa {numero} · {agente} ({estado})": "Etapa {numero} · {agente} ({estado})",
+ "Aguardando {etapas}": "Esperando {etapas}",
+ "{total} etapas ainda não iniciaram.": "{total} etapas aún no han comenzado.",
+ "Preparando a verificação final…": "Preparando la verificación final…",
+ "A integração automática precisa de atenção. Confira as entregas e use Reunir e testar.": "La integración automática requiere atención. Revisa las entregas y usa Integrar y probar.",
  "Começar trabalho": "Empezar el trabajo",
  "Descartar plano": "Descartar plan",
  "Etapas independentes em paralelo.": "Etapas independientes en paralelo.",
