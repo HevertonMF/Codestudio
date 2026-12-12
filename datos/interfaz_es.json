@@ -2767,5 +2767,6 @@
  "O agente trabalha numa pasta de rascunho própria; seus projetos não são tocados": "El agente trabaja en su propia carpeta de borrador; tus proyectos no se modifican",
  "Digite o nome do projeto.": "Escribe el nombre del proyecto.",
  "Já existe uma pasta para esse projeto. Escolha outro nome.": "Ya existe una carpeta para ese proyecto. Elige otro nombre.",
- "Sem projeto (tarefa avulsa)": "Sin proyecto (tarea independiente)"
+ "Sem projeto (tarefa avulsa)": "Sin proyecto (tarea independiente)",
+ "Expandir editor": "Expandir editor"
 }

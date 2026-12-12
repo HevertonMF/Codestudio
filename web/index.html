@@ -2143,6 +2143,16 @@
     .adm-calendario time { border: 1px solid transparent; border-radius: 8px; }
     .adm-calendario .programado { background: var(--acento-suave); border-color: var(--control-line); font-weight: 800; }
     .adm-calendario [aria-current="date"] { border-color: var(--primary); }
+    .es-programa .adm-calendario button {
+      font:inherit; color:inherit; background:transparent; border:1px solid transparent; border-radius:8px;
+    }
+    .es-programa .adm-calendario button.programado { background:var(--acento-suave); border-color:var(--control-line); font-weight:600; }
+    .es-programa .adm-calendario button[aria-current="date"] { border-color:var(--primary); }
+    .es-programa .adm-calendario button:not(:disabled):hover { background:var(--acento-suave); }
+    .es-programa .adm-calendario button[aria-pressed="true"]:not(:disabled) {
+      background:var(--programa-accion); color:var(--programa-accion-tinta); border-color:var(--programa-accion); font-weight:600;
+    }
+    .es-programa .adm-calendario button:disabled { opacity:.55; cursor:default; }
     @media (max-width: 920px) {
       .adm-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-areas:
         "proyecto" "texto" "previa" "video" "publicar" "tareas" "calendario" "instagram"; }
@@ -2444,7 +2454,7 @@
     }
     #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:182px; }
     #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
-    #orquestacion .orq-nodo:not([data-orq-nodo="inicio"]):active { cursor:grabbing; }
+    #orquestacion .orq-nodo:active { cursor:grabbing; }
     #orquestacion .orq-nodo.orq-vidrio:hover { border-color:color-mix(in srgb,var(--borde),white 25%); }
     #orquestacion .orq-nodo:focus { z-index:1; }
     #orquestacion .orq-puerto {
@@ -2514,8 +2524,7 @@
     }
     #orquestacion .orq-aviso:empty { display:none; }
     #orquestacion [data-orq-detalles-panel] > select { margin:0 0 8px 4px; }
-    #orquestacion .orq-escena[data-orq-bloqueado] .orq-nodo,
-    #orquestacion .orq-nodo[data-orq-nodo="inicio"] { cursor:pointer; }
+    #orquestacion .orq-escena[data-orq-bloqueado] .orq-nodo { cursor:pointer; }
     #orquestacion .orq-barra h1 {
       overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
@@ -3417,6 +3426,30 @@
       padding:var(--programa-relleno);
     }
     .es-programa #app > main { scroll-padding-block-start:56px; }
+    .es-programa #ideExpandirProyecto { margin-inline-start:auto; }
+    .es-programa #ejCuerpo .ide-barra:has(#ideExpandirProyecto) .ide-estado:empty { display:none; }
+    @media (max-width:850px) {
+      .es-programa #ejCuerpo .ide-barra:has(#ideExpandirProyecto) .ide-estado { order:1; }
+    }
+    .es-programa #app > main:has(#ejercicios.active .ide-proyecto-expandido) { overflow:hidden; }
+    .es-programa #app > main:has(#ejercicios.active .ide-proyecto-expandido) > :not(#ejercicios),
+    .es-programa #ejercicios.active:has(.ide-proyecto-expandido) > :not(#ejCuerpo) { display:none; }
+    .es-programa #app > main > #ejercicios.active:has(.ide-proyecto-expandido),
+    .es-programa #ejCuerpo:has(.ide-proyecto-expandido) { width:100%; max-width:none; height:100%; padding:0; }
+    .es-programa .ide-proyecto-expandido {
+      display:flex; flex-direction:column; height:100%; border:0; border-radius:0; box-shadow:none;
+    }
+    .ide-proyecto-expandido > :not(.ide-cuerpo) { flex-shrink:0; }
+    .ide-proyecto-expandido .ide-cuerpo { flex:1; grid-template-rows:minmax(0,1fr); }
+    .ide-proyecto-expandido :is(.ide-centro,.ide-editor,.ide-lienzo-editor) { min-height:0; }
+    .ide-proyecto-expandido .ide-editor { display:flex; flex-direction:column; }
+    .ide-proyecto-expandido .ide-lienzo-editor,
+    .ide.ide-proyecto-expandido .ide-editor .CodeMirror { flex:1; height:auto; min-height:0; }
+    .ide.ide-proyecto-expandido :is(.ide-lateral,.ide-chat,.ide-vista,.ide-markdown) { max-height:none; }
+    @media (max-width:850px) {
+      .ide-proyecto-expandido .ide-cuerpo { grid-template-rows:minmax(0,auto) minmax(0,1fr); }
+      .ide.ide-proyecto-expandido .ide-lateral { max-height:30dvh; }
+    }
     .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog) {
       --primary:var(--programa-accion); --primary-2:var(--programa-accion);
       --acento-suave:color-mix(in srgb,var(--programa-accion) 10%,transparent);
@@ -6393,6 +6426,7 @@ SOFTWARE.
         "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
         "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
         "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
+        "minimize-2": "<path d=\"M8 3v5H3m13-5v5h5M8 21v-5H3m13 5v-5h5M3 3l5 5m13-5-5 5M3 21l5-5m13 5-5-5\" />",
         "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />",
         "orquestacion": '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 7 3 3m4 0 3-3M7 17l3-3m4 0 3 3"/>',
         "megaphone": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /><path d=\"M8 6v8\" />",
@@ -8545,6 +8579,7 @@ SOFTWARE.
               </div>
               ${htmlModosIde()}
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
+              ${window.codestudioNativo && c.id === "ejCuerpo" ? `<button class="btn small ghost" type="button" id="ideExpandirProyecto" aria-controls="ide" title="${t("Expandir editor")}" aria-label="${t("Expandir editor")}">${ico("pantalla")}</button>` : ""}
             </div>
             ${c.id === "editor" ? '<div id="espaciosEstado" role="status" class="muted"></div>' : ""}
             <div class="ide-aviso" id="ideAviso" role="status" hidden></div>
@@ -8671,6 +8706,25 @@ SOFTWARE.
               <iframe id="ideJs" sandbox="allow-scripts" hidden title="JS"></iframe>
             </div>
           </div>`;
+        const expandirProyecto = $("#ideExpandirProyecto");
+        if (expandirProyecto) {
+          const raiz = $("#ide");
+          expandirProyecto.onclick = () => {
+            const expandido = raiz.classList.toggle("ide-proyecto-expandido");
+            const rotulo = expandido ? t("Restaurar (Esc)") : t("Expandir editor");
+            expandirProyecto.title = rotulo;
+            expandirProyecto.setAttribute("aria-label", rotulo);
+            expandirProyecto.innerHTML = expandido ? iconoLucide("minimize-2") : ico("pantalla");
+            ajustarAlturasIde();
+          };
+          raiz.addEventListener("keydown", evento => {
+            if (evento.key === "Escape" && raiz.classList.contains("ide-proyecto-expandido")) {
+              evento.preventDefault();
+              evento.stopPropagation();
+              expandirProyecto.click();
+            }
+          }, true);
+        }
         agruparBarraIde();
         conectarFijadosIde();
         organizarBarraEditorIde();
@@ -23174,7 +23228,8 @@ self.addEventListener("fetch", evento => {
         raiz.querySelectorAll("[data-panel-barra]").forEach(b =>
           b.setAttribute("aria-pressed", String(!panel.hidden && b.dataset.panelBarra === ide.panel)));
         divisor.hidden = panel.hidden || maximizado;
-        const disponible = raiz.closest("#editor") || ide.pantallaCompleta ? raiz.clientHeight || innerHeight : innerHeight;
+        const ajustadoAlMarco = raiz.closest("#editor") || raiz.classList.contains("ide-proyecto-expandido") || ide.pantallaCompleta;
+        const disponible = ajustadoAlMarco ? raiz.clientHeight || innerHeight : innerHeight;
         const maximo = Math.max(100, Math.round(disponible * .65));
         const min = Math.min(140, maximo);
         const minimoEjecucion = window.codestudioNativo && ide.ampliarPanelEjecucion ? Math.round(disponible * .4) : min;
@@ -23196,7 +23251,8 @@ self.addEventListener("fetch", evento => {
 
       function salirVistaIde() {
         if (!ide) return false;
-        if (window.codestudioNativo && ide.panelMaximizado) alternarMaximoPanelIde();
+        if ($("#ejercicios.active .ide-proyecto-expandido")) $("#ideExpandirProyecto").click();
+        else if (window.codestudioNativo && ide.panelMaximizado) alternarMaximoPanelIde();
         else if (ide.previaAmpliada) alternarTelaAppIde();
         else if (ide.pantallaCompleta && !document.fullscreenElement) alternarPantallaIde(false);
         else if (ide.modo === "publicar" && !publicacionIdeEnCurso) ponerModoIde("editor");
@@ -26151,6 +26207,7 @@ self.addEventListener("fetch", evento => {
         const camposPlan = ["#admTareaForm input", "#admFechaForm [name=fecha]", "#admFechaForm [name=hora]"];
         const borradoresPlan = camposPlan.map(selector => {
           const campo = $(selector);
+          if (window.codestudioNativo && campo?.type === "date") return undefined;
           return campo && campo.value !== campo.defaultValue ? campo.value : undefined;
         });
         const enfocado = caja.ownerDocument?.activeElement;
@@ -26217,6 +26274,7 @@ self.addEventListener("fetch", evento => {
 
       const planAdmin = leerPlanAdmin();
       let mesAdmin = fechaLocalAdmin().slice(0, 7);
+      let borradorFechaAdmin;
 
       function resumenPlanAdmin() {
         const proyectos = (adm.proyectos || []).length + comoLista(adm.proyectosPc).length + adm.locales.length + (adm.raiz?.proyectos.length || 0);
@@ -26245,11 +26303,24 @@ self.addEventListener("fetch", evento => {
         const semana = new Intl.DateTimeFormat(idioma, { weekday: "short" });
         const columnas = Array.from({ length: 7 }, (_, dia) => `<span class="adm-dia-semana">${semana.format(new Date(2024, 0, dia + 1))}</span>`).join("");
         const hoy = fechaLocalAdmin(), elegido = itemAdmin();
-        const fechaElegida = planAdmin.agenda.find(entrada => entrada.clave === String(adm.sel))?.fecha || "";
+        const calendarioInteractivo = !!window.codestudioNativo;
+        const fechaGuardada = planAdmin.agenda.find(entrada => entrada.clave === String(adm.sel))?.fecha || "";
+        const fechaElegida = calendarioInteractivo && borradorFechaAdmin && borradorFechaAdmin.proyecto === adm.sel
+          ? borradorFechaAdmin.fecha : fechaGuardada;
+        const primerDia = fechaLocalAdmin(primero);
+        const diaEnfocable = fechaElegida >= hoy && fechaElegida.startsWith(mesAdmin + "-")
+          ? fechaElegida : (primerDia >= hoy ? primerDia : hoy);
+        const fechaCompleta = calendarioInteractivo ? new Intl.DateTimeFormat(idioma, { dateStyle: "full" }) : null;
         const cuadricula = Array.from({ length: dias }, (_, indice) => {
           const dia = indice + 1, fecha = mesAdmin + "-" + String(dia).padStart(2, "0");
           const hayEntrada = entradas.some(entrada => entrada.fecha === fecha);
-          return `<time datetime="${fecha}" class="${hayEntrada ? "programado" : ""}"${fecha === hoy ? ' aria-current="date"' : ""}>${dia}</time>`;
+          const actual = fecha === hoy ? ' aria-current="date"' : "";
+          if (calendarioInteractivo) {
+            const etiqueta = escaparHtml(fechaCompleta.format(new Date(ano, mes - 1, dia)));
+            return `<button type="button" data-fecha-agenda="${fecha}" class="${hayEntrada ? "programado" : ""}"
+              aria-label="${etiqueta}" aria-pressed="${fecha === fechaElegida && fecha >= hoy}" tabindex="${fecha === diaEnfocable ? 0 : -1}"${actual}${fecha < hoy ? " disabled" : ""}>${dia}</button>`;
+          }
+          return `<time datetime="${fecha}" class="${hayEntrada ? "programado" : ""}"${actual}>${dia}</time>`;
         }).join("");
         const formato = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" });
         const lista = entradas.filter(entrada => !pcAdmin(entrada.clave)).map(entrada => `<li><span><time datetime="${escaparHtml(entrada.fecha)}">${formato.format(new Date(entrada.fecha + "T12:00:00"))}</time> · ${escaparHtml(entrada.proyecto)}</span>
@@ -26259,7 +26330,7 @@ self.addEventListener("fetch", evento => {
           ${lista ? `<ul class="adm-registros">${lista}</ul>` : entradas.length ? "" : `<p class="muted adm-vacio">${t("Nenhuma publicação planejada neste mês.")}</p>`}
           ${window.codestudioNativo ? htmlAgendaPcAdmin(entradas) : ""}
           <form id="admFechaForm" class="adm-forma-rapida">
-            <label class="campo">${t("Data da publicação")}<input type="date" name="fecha" value="${escaparHtml(fechaElegida)}" required min="2000-01-01" max="2099-12-31"${elegido ? "" : " disabled"}></label>
+            <label class="campo">${t("Data da publicação")}<input type="date" name="fecha" value="${escaparHtml(fechaElegida)}" required min="${calendarioInteractivo ? hoy : "2000-01-01"}" max="2099-12-31"${elegido ? "" : " disabled"}></label>
             ${pcAdmin() ? `<label class="campo">${t("Horário")}<input type="time" name="hora" required value="${escaparHtml(entradas.find(e => e.clave === adm.sel)?.hora || "")}"></label>
               <label class="campo">${t("Rede")}<select name="red"><option>LinkedIn</option><option>Instagram</option></select></label>` : ""}
             <button type="submit" class="btn"${elegido ? "" : " disabled"}>${pcAdmin() ? t("Agendar") : t("Planejar publicação")}</button>
@@ -26287,6 +26358,36 @@ self.addEventListener("fetch", evento => {
         };
         const dibujarTareas = () => dibujar("#admTareas", htmlTareasAdmin, "#admTareaForm input");
         const dibujarCalendario = () => dibujar("#admCalendario", htmlCalendarioAdmin, "#admMes");
+        const destacarFecha = fecha => {
+          for (const dia of panel.querySelectorAll("[data-fecha-agenda]"))
+            dia.setAttribute("aria-pressed", String(!dia.disabled && dia.dataset.fechaAgenda === fecha));
+        };
+        const marcarFocoDia = dia => {
+          const previo = panel.querySelector('[data-fecha-agenda][tabindex="0"]');
+          if (previo) previo.tabIndex = -1;
+          dia.tabIndex = 0;
+        };
+        if (window.codestudioNativo) panel.addEventListener("keydown", ev => {
+          const dia = ev.target.closest("[data-fecha-agenda]");
+          const salto = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+          if (!dia || !salto) return;
+          ev.preventDefault();
+          const destino = new Date(dia.dataset.fechaAgenda + "T12:00:00");
+          destino.setDate(destino.getDate() + salto);
+          const fecha = fechaLocalAdmin(destino);
+          if (fecha < fechaLocalAdmin() || fecha > "2099-12-31") return;
+          if (!fecha.startsWith(mesAdmin + "-")) {
+            const formulario = $("#admFechaForm");
+            const campos = ["hora", "red"].filter(nombre => formulario.elements[nombre]);
+            const valores = campos.map(nombre => formulario.elements[nombre].value);
+            mesAdmin = fecha.slice(0, 7);
+            $("#admCalendario").innerHTML = htmlCalendarioAdmin();
+            campos.forEach((nombre, indice) => { $("#admFechaForm").elements[nombre].value = valores[indice]; });
+          }
+          const siguiente = panel.querySelector(`[data-fecha-agenda="${fecha}"]`);
+          marcarFocoDia(siguiente);
+          siguiente.focus();
+        });
         panel.addEventListener("submit", async ev => {
           const formulario = ev.target;
           if (formulario.id === "admTareaForm") {
@@ -26298,7 +26399,8 @@ self.addEventListener("fetch", evento => {
           } else if (formulario.id === "admFechaForm") {
             ev.preventDefault();
             const fecha = formulario.elements.fecha.value, elegido = itemAdmin();
-            if (!elegido || !/^20\d\d-\d\d-\d\d$/.test(fecha)) return;
+            if (!elegido || !/^20\d\d-\d\d-\d\d$/.test(fecha) ||
+                (window.codestudioNativo && fecha < fechaLocalAdmin())) return;
             const clave = String(adm.sel);
             if (window.codestudioNativo && elegido.tipo === "local") {
               estado.textContent = t("Abra a pasta pelo Editor do programa e escolha o projeto em «Projetos do PC».");
@@ -26325,6 +26427,9 @@ self.addEventListener("fetch", evento => {
           if (campo.id === "admMes" && /^20\d\d-(0[1-9]|1[0-2])$/.test(campo.value)) {
             mesAdmin = campo.value;
             dibujarCalendario();
+          } else if (window.codestudioNativo && campo.matches('#admFechaForm input[type="date"]')) {
+            borradorFechaAdmin = { proyecto: adm.sel, fecha: campo.value };
+            destacarFecha(campo.value);
           } else if (campo.dataset.tarea) {
             cambiar({ tareas: planAdmin.tareas.map(tarea => tarea.id === campo.dataset.tarea ? { ...tarea, hecha: campo.checked } : tarea) }, () => {});
             campo.checked = planAdmin.tareas.find(tarea => tarea.id === campo.dataset.tarea)?.hecha ?? false;
@@ -26332,6 +26437,16 @@ self.addEventListener("fetch", evento => {
         });
         panel.addEventListener("click", ev => {
           const boton = ev.target.closest("button");
+          if (boton?.dataset.fechaAgenda && !boton.disabled) {
+            const fecha = boton.dataset.fechaAgenda;
+            if (fecha < fechaLocalAdmin()) { dibujarCalendario(); return; }
+            borradorFechaAdmin = { proyecto: adm.sel, fecha };
+            for (const campo of panel.querySelectorAll('.adm-agenda input[type="date"]')) campo.value = fecha;
+            destacarFecha(fecha);
+            marcarFocoDia(boton);
+            const formulario = $("#admFechaForm");
+            (formulario.elements.hora || formulario.elements.fecha).focus();
+          }
           if (boton?.dataset.quitarTarea) cambiar({ tareas: planAdmin.tareas.filter(tarea => tarea.id !== boton.dataset.quitarTarea) }, dibujarTareas);
           if (boton?.dataset.marcarPublicada) cambiar({ agenda: planAdmin.agenda.map(entrada =>
             entrada.id === boton.dataset.marcarPublicada ? { ...entrada, publicada: !entrada.publicada } : entrada) }, dibujarCalendario);
@@ -30344,6 +30459,9 @@ self.addEventListener("fetch", evento => {
           gemini: { nombre: "Gemini", trazo: "M12 3c1 5 4 8 9 9-5 1-8 4-9 9-1-5-4-8-9-9 5-1 8-4 9-9Z", color: "#91baff", papel: "Segunda opinião", x: 564, y: 338 },
           ollama: { nombre: "Ollama", trazo: "M5 6h14v12H5zM8 10l2 2-2 2m4 0h4", color: "#edf4ff", papel: "IA local / privada", x: 564, y: 507 }
         };
+        // Las versiones del puente que filtran Inicio conservan los demás nodos.
+        const clavePosicionInicio = "codestudioPosicionInicioOrquestacion";
+        let posicionInicio = leerAjusteIde(clavePosicionInicio, null);
         const trabajadores = ["claude", "codex", "gemini", "ollama"];
         const fases = { fila: "Na fila", delegando: "Delegando", ejecutando: "Executando", resuelto: "Resolvido" };
         const porcentajes = { fila: 0, delegando: 25, ejecutando: 50, resuelto: 100 };
@@ -30505,7 +30623,7 @@ self.addEventListener("fetch", evento => {
           plano.append(boton);
           regionesMapa[id] = svg("rect", { fill: agente.color, rx: 2 });
           mapaSvg.append(regionesMapa[id]);
-          if (id !== "inicio") principal.onkeydown = evento => {
+          principal.onkeydown = evento => {
             if (!Object.hasOwn(flechas, evento.key)) return;
             evento.preventDefault();
             if (bloqueado || operando || !datos || arrastre) return;
@@ -30530,7 +30648,8 @@ self.addEventListener("fetch", evento => {
         mapaSvg.append(ventanaMapa);
 
         function posicion(id) {
-          const guardada = datos?.posiciones?.[id], agente = agentes[id];
+          const guardada = datos?.posiciones?.[id];
+          const agente = agentes[id];
           if (!Number.isFinite(guardada?.x) || !Number.isFinite(guardada?.y)) return agente.extra ? agente.actual : { x: agente.x, y: agente.y };
           // Las versiones orbitales solo guardaban coordenadas entre cero y uno.
           if (guardada.x >= 0 && guardada.x <= 1 && guardada.y >= 0 && guardada.y <= 1)
@@ -30690,7 +30809,7 @@ self.addEventListener("fetch", evento => {
           if (!arrastre.movido && Math.hypot(dx, dy) < 4) return;
           arrastre.movido = true;
           if (arrastre.id) {
-            if (bloqueado || operando || !datos || arrastre.id === "inicio") return;
+            if (bloqueado || operando || !datos) return;
             arrastre.nueva = { x: arrastre.original.x + dx / camara.escala, y: arrastre.original.y + dy / camara.escala };
             situar(arrastre.id, arrastre.nueva);
           } else {
@@ -30986,7 +31105,8 @@ self.addEventListener("fetch", evento => {
 
         function guardarRespuesta(respuesta) {
           if (![respuesta?.agentes, respuesta?.tareas, respuesta?.registro].every(Array.isArray)) throw new Error("respuesta");
-          datos = respuesta;
+          datos = posicionInicio && !respuesta.posiciones?.inicio
+            ? { ...respuesta, posiciones: { ...respuesta.posiciones, inicio: posicionInicio } } : respuesta;
         }
 
         async function consultar() {
@@ -31016,6 +31136,10 @@ self.addEventListener("fetch", evento => {
           let nuevaCreada = false;
           try {
             const respuesta = await solicitarPuenteIde("/orquestacion", { datos: cambio });
+            if (cambio.accion === "posiciones" && cambio.posiciones.inicio) {
+              posicionInicio = respuesta.posiciones?.inicio ?? cambio.posiciones.inicio;
+              guardarAjusteIde(clavePosicionInicio, posicionInicio, true);
+            }
             guardarRespuesta(respuesta);
             if (idAnterior) {
               nuevaCreada = true;
