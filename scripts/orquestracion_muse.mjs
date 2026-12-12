@@ -53,6 +53,10 @@ async function paginaMuse(limite) {
   return `ws://127.0.0.1:${puerto()}${ruta}`;
 }
 
+export async function comprobarMuseDisponible() {
+  await paginaMuse(Date.now() + 5000);
+}
+
 function conectar(direccion, limite) {
   return new Promise((ok, mal) => {
     let ws;

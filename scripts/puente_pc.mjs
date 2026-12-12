@@ -76,6 +76,16 @@ function vincularCarpeta(nombre, carpeta) {
   conf.proyectos[id] = { nombre: String(nombre).slice(0, 120), ruta: carpeta }; guardarConfig(conf);
   return { id, nombre: conf.proyectos[id].nombre, ruta: carpeta };
 }
+function fuenteCodestudio() {
+  const ruta = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  if (!fs.existsSync(path.join(ruta, ".git")) || !fs.existsSync(path.join(ruta, "web", "index.html"))
+      || !fs.existsSync(path.join(ruta, "escritorio", "principal.mjs"))) return null;
+  try {
+    const real = fs.realpathSync(ruta);
+    const id = crypto.createHash("sha1").update(real).digest("hex").slice(0, 12);
+    return { id, nombre: "CodeStudio · Código-fonte", ruta: real };
+  } catch { return null; }
+}
 const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");
 // Los tokens vencen: 30 días desde que se crearon (el programa crea uno nuevo cada vez que se abre).
 // Formato { h: hash, creado: ms }; los antiguos (solo el hash) cuentan desde la primera vez que se ven y se convierten.
@@ -931,8 +941,18 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(200, { git: v.codigo === 0 ? (v.stdout.match(/\d+\.\d+/) || [""])[0] : null, ias: { claude: claudeDisponible(), gpt: await existe("codex"), gemini: await existe("gemini"), local: ollama } });
     }
     if (req.method === "GET" && ruta === "/pc/requisitos") return responder(200, await requisitosPc());
-    if (req.method === "GET" && ruta === "/pc/proyectos")
-      return responder(200, { proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })) });
+    if (req.method === "GET" && ruta === "/pc/proyectos") {
+      const fuente = fuenteCodestudio();
+      return responder(200, {
+        proyectos: Object.entries(leerConfig().proyectos).map(([id, p]) => ({ id, nombre: p.nombre, ruta: p.ruta })),
+        ...(fuente ? { fuenteCodestudio: fuente } : {}),
+      });
+    }
+    if (req.method === "POST" && ruta === "/pc/proyectos/fuente-codestudio") {
+      const fuente = fuenteCodestudio();
+      if (!fuente) return responder(404, { error: "fuente_codestudio" });
+      return responder(200, vincularCarpeta(fuente.nombre, fuente.ruta));
+    }
     // ---- «Novo projeto»: la persona elige en su PC dónde crearlo; se crea la carpeta con el modelo, git init y queda vinculada ----
     if (req.method === "GET" && ruta === "/pc/plantillas") return responder(200, { plantillas: listaPlantillas() });
     if (req.method === "POST" && ruta === "/pc/proyectos/nuevo") {

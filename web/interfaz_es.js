@@ -1,4 +1,5 @@
 window.INTERFAZ_ES = {
+ "Usar código-fonte do CodeStudio": "Usar el código fuente de CodeStudio",
  "Planejar com agentes disponíveis": "Planificar con agentes disponibles",
  "Plano de delegação": "Plan de delegación",
  "O agente selecionado está sem cota. Escolha um agente disponível.": "El agente seleccionado ha agotado su cuota. Elige un agente disponible.",

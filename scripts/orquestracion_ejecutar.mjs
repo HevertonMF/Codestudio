@@ -49,7 +49,7 @@ import { claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./clau
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
-import { preguntarMuse } from "./orquestracion_muse.mjs";
+import { comprobarMuseDisponible, preguntarMuse } from "./orquestracion_muse.mjs";
 
 export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
 const usaRama = agente => agente !== "ollama" && agente !== "muse";
@@ -1005,6 +1005,7 @@ async function ejecutar(c, proyectos, vincular) {
   const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
   if (c.agente === "muse") o.canal_muse = canalMuse(c.canal_muse);
   const conRama = usaRama(c.agente);   // claude/codex/gemini: worktree propio (por el Orca o directo)
+  if (c.agente === "muse" && c.evitar_sin_cuota === true) await comprobarMuseDisponible();
   // el modo (Orca o CLI directa) y el modelo se miran ANTES de crear carpetas: un 503 no deja nada a medias
   const prepararAgente = async () => {
     if (conRama) o.modo = await elegirModo([c.agente]);

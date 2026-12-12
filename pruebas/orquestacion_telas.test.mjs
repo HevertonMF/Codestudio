@@ -90,7 +90,7 @@ test("La ejecución usa el proyecto del editor y el puente autenticado", () => {
   assert.match(html, /rutaAusente \|\|= resultado.error === "ruta"/);
   assert.match(panel, /if \(error.rutaAusente\).*ainda não está disponível/);
   assert.match(panel, /error.estado === 404\)\s+return t\("A pasta desse projeto não existe mais\./);
-  assert.match(panel, /proyectos.filter\(p => \(p.existe \?\? existencia.get\(p.id\)\) !== false\)/);
+  assert.match(panel, /proyectos.filter\(p => !rutaInstalada\(p.ruta\) && \(p.existe \?\? existencia.get\(p.id\)\) !== false\)/);
   assert.match(panel, /llenarProyectos\(vinculado\?\.id\)/);
   assert.match(panel, /branch nova .*Nada é publicado/);
   assert.match(panel, /setInterval\(\(\) => void consultarEjecuciones\(\), 3000\)/);
@@ -194,7 +194,7 @@ test("el selector agrupa proyectos, permite buscar y conserva la selección al a
   assert.match(panel, /grupo\("Recentes",/);
   assert.match(panel, /grupo\("Projetos vinculados",/);
   assert.match(panel, /buscarProyecto.oninput[^]*?llenarProyectos\(proyecto.value\)/);
-  assert.match(panel, /await window.codestudioNativo.abrirCarpeta\(\)[^]*?llenarProyectos\(nuevo.id\)/);
+  assert.match(panel, /await window.codestudioNativo.abrirCarpeta\(\)[^]*?elegirProyecto\(nuevo\)/);
   assert.match(panel, /solicitarPuenteIde\(`\/git\/ramas\?proyecto=/);
 });
 
@@ -253,4 +253,11 @@ test("el plan alternativo evita Codex bloqueado y distribuye una lista entre age
   assert.equal(resultado.pasos[1].agente, "gemini");
   assert.match(panel, /"sin_muse", "ocupado", "agentes_indisponibles"[^]*?await mostrarPlanAlternativo\(pedido\)/);
   assert.match(panel, /if \(paralelo.checked\) \{\s*const \{ resultados \} = await pedirPuente\("\/delegar"/);
+});
+
+test("el diálogo ofrece la raíz del código cuando la instalación estaba seleccionada", () => {
+  assert.match(panel, /Usar código-fonte do CodeStudio/);
+  assert.match(panel, /solicitarPuenteIde\("\/proyectos\/fuente-codestudio"[^]*?elegirProyecto\(nuevo\)/);
+  assert.match(panel, /vinculado = disponibles.find\(p => p.id === fuente.id/);
+  assert.match(panel, /agente === "muse" && error.message === "sin_muse"[^]*?await mostrarPlanAlternativo\(pedido\)/);
 });

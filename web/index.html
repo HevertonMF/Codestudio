@@ -31602,23 +31602,44 @@ self.addEventListener("fetch", evento => {
           buscarProyecto.type = "search";
           const ubicacionProyecto = nodo("p", "", "orq-detalle");
           ubicacionProyecto.hidden = true;
-          let listaProyectos = [], vinculado, ultimaRama = 0;
+          let listaProyectos = [], vinculado, fuente, ultimaRama = 0;
+          function elegirProyecto(nuevo) {
+            listaProyectos = [...listaProyectos.filter(p => p.id !== nuevo.id), nuevo];
+            buscarProyecto.value = "";
+            llenarProyectos(nuevo.id);
+            actualizarProyecto();
+          }
+          const usarFuente = botonPanel(t("Usar código-fonte do CodeStudio"), async () => {
+            usarFuente.disabled = true;
+            try {
+              const nuevo = await solicitarPuenteIde("/proyectos/fuente-codestudio", { datos: {} });
+              if (!nuevo?.id || !dialogo.open) return;
+              elegirProyecto(nuevo);
+              aviso.textContent = "";
+              if (selectorAgente.value === "muse" && estadoMuse === "cerrado") {
+                selectorAgente.value = "muse-plan";
+                actualizarAgente();
+              }
+              prompt.focus();
+            } catch (error) {
+              aviso.textContent = errorOrquestacion(error, agente);
+            } finally { usarFuente.disabled = false; }
+          });
+          usarFuente.hidden = true;
           const abrirCarpeta = botonPanel(t("Abrir pasta…"), async () => {
             abrirCarpeta.disabled = true;
             try {
               const nuevo = await window.codestudioNativo.abrirCarpeta();
               if (!nuevo?.id || !dialogo.open) return;
-              listaProyectos = [...listaProyectos.filter(p => p.id !== nuevo.id), nuevo];
-              buscarProyecto.value = "";
-              llenarProyectos(nuevo.id);
-              actualizarProyecto();
+              elegirProyecto(nuevo);
+              aviso.textContent = "";
             } catch (error) {
               aviso.textContent = errorOrquestacion(error, agente);
             } finally { abrirCarpeta.disabled = false; }
           });
           abrirCarpeta.hidden = !window.codestudioNativo?.abrirCarpeta;
           const destinoProyecto = nodo("div", "", "orq-formulario");
-          destinoProyecto.append(campo("Buscar projeto", buscarProyecto), campo("Projeto", proyecto), abrirCarpeta, ubicacionProyecto);
+          destinoProyecto.append(campo("Buscar projeto", buscarProyecto), campo("Projeto", proyecto), usarFuente, abrirCarpeta, ubicacionProyecto);
           const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar(desdeInicio ? "Mandar" : "Executar");
           const eleccion = nodo("p", "", "orq-eleccion-tarea");
           eleccion.setAttribute("role", "status");
@@ -31705,6 +31726,7 @@ self.addEventListener("fetch", evento => {
             confirmarProyecto();
             const p = listaProyectos.find(p => p.id === proyecto.value);
             const turno = ++ultimaRama;
+            usarFuente.hidden = !fuente || p?.id === fuente.id;
             ubicacionProyecto.hidden = !p;
             ubicacionProyecto.textContent = p?.ruta || "";
             if (!p) return;
@@ -31722,10 +31744,8 @@ self.addEventListener("fetch", evento => {
           }).catch(() => datos?.agentes || []);
           const textoDestino = () => [proyecto.value === "nuevo" ? nombreProyecto.value.trim() : proyecto.selectedOptions[0]?.textContent,
             ubicacionProyecto.textContent].filter(Boolean).join(" · ");
-          const esInstalacion = () => {
-            const ruta = listaProyectos.find(p => p.id === proyecto.value)?.ruta;
-            return typeof ruta === "string" && /(?:^|[/\\])codestudio-app[/\\]?$/.test(ruta);
-          };
+          const rutaInstalada = ruta => typeof ruta === "string" && /(?:^|[/\\])codestudio-app[/\\]?$/.test(ruta);
+          const esInstalacion = () => rutaInstalada(listaProyectos.find(p => p.id === proyecto.value)?.ruta);
           async function mostrarPlanAlternativo(pedido) {
             if (!pedido || formulario.hidden || (proyecto.value === "nuevo" && !nombreProyecto.value.trim())) return false;
             if (esInstalacion()) {
@@ -31836,7 +31856,8 @@ self.addEventListener("fetch", evento => {
               void consultarEjecuciones();
             } catch (error) {
               aviso.textContent = planear || agente === "muse" ? errorMuse(error) : errorOrquestacion(error, agente);
-              if (error.message === "agente_sin_cuota" && await mostrarPlanAlternativo(pedido)) return;
+              if ((error.message === "agente_sin_cuota" || (agente === "muse" && error.message === "sin_muse"))
+                  && await mostrarPlanAlternativo(pedido)) return;
               if (planear) {
                 if (["sin_muse", "ocupado", "agentes_indisponibles"].includes(error.message) && await mostrarPlanAlternativo(pedido)) return;
                 usarCode.hidden = false;
@@ -31885,16 +31906,20 @@ self.addEventListener("fetch", evento => {
           aviso.textContent = t("Carregando projetos…");
           try {
             await accesoNativoIde;
-            const { proyectos } = await solicitarPuenteIde("/proyectos");
+            const { proyectos, fuenteCodestudio } = await solicitarPuenteIde("/proyectos");
             let existencia = new Map();
             if (proyectos.some(p => typeof p.existe !== "boolean")) {
               const resumen = await solicitarPuenteIde("/escritorio").catch(() => null);
               existencia = new Map(resumen?.proyectos?.map(p => [p.id, p.existe]));
             }
             if (!dialogo.open) return;
-            const disponibles = proyectos.filter(p => (p.existe ?? existencia.get(p.id)) !== false);
+            fuente = fuenteCodestudio;
+            const disponibles = proyectos.filter(p => !rutaInstalada(p.ruta) && (p.existe ?? existencia.get(p.id)) !== false);
             const actual = vinculoPuenteIde(ide);
             vinculado = disponibles.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
+            if (!vinculado && fuente && rutaInstalada(actual?.ruta)) {
+              vinculado = disponibles.find(p => p.id === fuente.id || p.ruta === fuente.ruta);
+            }
             listaProyectos = disponibles;
             llenarProyectos(vinculado?.id);
             actualizarProyecto();

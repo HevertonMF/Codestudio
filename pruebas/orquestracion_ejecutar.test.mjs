@@ -1075,3 +1075,15 @@ test("el aviso del proveedor bloquea el despacho protegido antes de crear una ra
   assert.equal(bloqueado.cuerpo.error, "agente_sin_cuota");
   assert.ok(!llamadasOrca().some(a => a[0] === "worktree"));
 });
+
+test("el atajo vincula el código fuente del propio CodeStudio, con token y sin abrir el instalador", async () => {
+  const rota = "/pc/proyectos/fuente-codestudio";
+  assert.equal((await llamar(rota, { metodo: "POST", tk: null, corpo: {} })).status, 401);
+  const lista = (await llamar("/pc/proyectos")).cuerpo;
+  assert.equal(lista.fuenteCodestudio.ruta, fs.realpathSync(raiz));
+  assert.ok(!lista.proyectos.some(p => p.id === lista.fuenteCodestudio.id));
+  const vinculo = await post(rota, {});
+  assert.equal(vinculo.status, 200);
+  assert.deepEqual(vinculo.cuerpo, lista.fuenteCodestudio);
+  assert.ok((await llamar("/pc/proyectos")).cuerpo.proyectos.some(p => p.id === vinculo.cuerpo.id));
+});

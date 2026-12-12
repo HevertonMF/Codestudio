@@ -457,3 +457,12 @@ test("reemplaza agentes bloqueados por equivalentes con cuota confirmada", async
   const local = { pasos: [{ agente: "ollama", instruccion: "Revisar de forma local" }] };
   assert.throws(() => ajustarAgentesPlan(local, [{ id: "ollama", estado: "inactivo" }]), /agentes_indisponibles/);
 });
+
+test("la ejecución directa con Muse cerrado falla antes de registrar una tarea", async () => {
+  muse.sinPagina = true;
+  const respuesta = await llamar({ rota: "/pc/orquestacion/ejecutar",
+    corpo: { agente: "muse", prompt: "Revisar", proyecto: "ninguno", evitar_sin_cuota: true } });
+  assert.equal(respuesta.status, 503);
+  assert.equal(respuesta.cuerpo.error, "sin_muse");
+  assert.equal(respuesta.cuerpo.id, undefined);
+});
