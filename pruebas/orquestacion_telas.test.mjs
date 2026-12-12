@@ -91,7 +91,7 @@ test("La ejecución usa el proyecto del editor y el puente autenticado", () => {
   assert.match(panel, /if \(error.rutaAusente\).*ainda não está disponível/);
   assert.match(panel, /error.estado === 404\)\s+return t\("A pasta desse projeto não existe mais\./);
   assert.match(panel, /proyectos.filter\(p => \(p.existe \?\? existencia.get\(p.id\)\) !== false\)/);
-  assert.match(panel, /llenarProyectos\(disponibles, vinculado\?\.id\)/);
+  assert.match(panel, /llenarProyectos\(vinculado\?\.id\)/);
   assert.match(panel, /branch nova .*Nada é publicado/);
   assert.match(panel, /setInterval\(\(\) => void consultarEjecuciones\(\), 3000\)/);
   assert.match(panel, /pedirPuente\("\/ejecucion\?" \+ new URLSearchParams\(\{ id \}\)\)/);
@@ -160,7 +160,7 @@ test("Inicio y Ejecutar usan Muse por defecto y conservan la elección manual de
   assert.match(panel, /editor.onsubmit = async evento => \{[^]*?pedirPuente\("\/flujos", \{ datos: \{ accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto \} \}\)[^]*?ejecutarFlujoDialogo\(guardado, nombre, proyecto, pedido,/);
   assert.match(panel, /pedirMuse\("revisar", \{ ejecucion_flujo: item.id \}\)/);
   assert.match(panel, /t\("Code escolheu \{agente\}\. \{motivo\}"/);
-  assert.match(panel, /opciones\(proyecto,[^]*?vinculado\?\.id\)/);
+  assert.match(panel, /grupo\("Projeto aberto",[^]*?llenarProyectos\(vinculado\?\.id\)/);
   assert.match(panel, /agenteEnInicio = agente;[^]*?dibujar\(\);[^]*?pedirPuente\("\/ejecutar"/);
   assert.match(panel, /trabajadores.some\(agente => agenteEnInicio === agente \|\| agenteActivo\(agente\)\)/);
 });
@@ -187,4 +187,26 @@ test("Muse se puede añadir varias veces y participa como agente en el flujo", (
   assert.match(panel, /guardarAjusteIde\(claveNodosMuse, nodos, true\)/);
   assert.match(panel, /const pasosParaGuardar = \(\) => cadena\(\).map[^]*?canal_muse: agentes\[id\].canal/);
   assert.match(panel, /const ejecucionAgente = \(agente, canal\)[^]*?e.canal_muse === canal/);
+});
+
+test("el selector agrupa proyectos, permite buscar y conserva la selección al abrir una carpeta", () => {
+  assert.match(panel, /grupo\("Projeto aberto",/);
+  assert.match(panel, /grupo\("Recentes",/);
+  assert.match(panel, /grupo\("Projetos vinculados",/);
+  assert.match(panel, /buscarProyecto.oninput[^]*?llenarProyectos\(proyecto.value\)/);
+  assert.match(panel, /await window.codestudioNativo.abrirCarpeta\(\)[^]*?llenarProyectos\(nuevo.id\)/);
+  assert.match(panel, /solicitarPuenteIde\(`\/git\/ramas\?proyecto=/);
+});
+
+test("la recomendación automática evita cuota agotada sin mandar tareas locales a la nube", () => {
+  const [codigo] = html.match(/^      function elegirAgenteOrquestacion\([\s\S]*?^      }/m);
+  const elegir = runInNewContext(`(${codigo})`);
+  const estados = [
+    { id: "codex", estado: "espera", cuotas: [{ restante: 0 }] },
+    { id: "claude", estado: "espera" },
+    { id: "gemini", estado: "espera", cuotas: [{ restante: 70 }] },
+    { id: "ollama", estado: "inactivo" },
+  ];
+  assert.equal(elegir("Melhorar CSS", estados).agente, "gemini");
+  assert.equal(elegir("Fazer um resumo local", estados).agente, "");
 });

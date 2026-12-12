@@ -30520,17 +30520,25 @@ self.addEventListener("fetch", evento => {
 
 
 
-      function elegirAgenteOrquestacion(prompt) {
+      function elegirAgenteOrquestacion(prompt, estados = []) {
         const texto = prompt.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
         const reglas = [
           [/\b(tela|pantalla|interface|interfaz|css|html|layout|botao|boton)\b/, "codex", "O pedido envolve tela ou interface."],
           [/\b(revisar|revisao|revision|segunda opini(?:ao|on))\b/, "gemini", "O pedido envolve revisão ou segunda opinião."],
           [/\b(rapido|explica|explicar|resumo|resumen|local|privado)\b/, "ollama", "O pedido indica uma resposta rápida, explicação, resumo ou trabalho local."]
         ];
-        for (const [patron, agente, motivo] of reglas) {
-          if (patron.test(texto)) return { agente, motivo };
+        const [, preferido, motivo] = reglas.find(([patron]) => patron.test(texto))
+          || [null, "claude", "O pedido segue a rota geral de implementação."];
+        const estado = id => estados.find(e => e.id === id);
+        const restante = id => estado(id)?.cuotas?.length ? Math.min(...estado(id).cuotas.map(c => c.restante)) : null;
+        const disponivel = id => estado(id)?.estado !== "inactivo" && restante(id) !== 0;
+        if (disponivel(preferido)) return { agente: preferido, motivo };
+        if (preferido !== "ollama") {
+          const otros = ["codex", "claude", "gemini"].filter(id => id !== preferido && disponivel(id));
+          const agente = otros.find(id => restante(id) > 0) || otros[0];
+          if (agente) return { agente, motivo: "O agente preferido está indisponível ou sem cota." };
         }
-        return { agente: "claude", motivo: "O pedido segue a rota geral de implementação." };
+        return { agente: "", motivo: "Nenhum agente adequado está disponível para esta tarefa." };
       }
 
       // El puente es la fuente de las tareas, la actividad y las posiciones del flujo.
@@ -31350,6 +31358,7 @@ self.addEventListener("fetch", evento => {
         }
 
         function errorMuse(error) {
+          if (error.message === "agentes_indisponibles") return t("O plano precisa de um agente que está indisponível ou sem cota.");
           if (error.message === "sin_muse") return t("Abra o app do Muse (com a porta 9340) e tente de novo.");
           if (["tiempo", "timeout"].includes(error.message)) return t("O Muse demorou demais para responder.");
           if (error.message === "respuesta_invalida") return t("O Muse enviou uma resposta inválida.");
@@ -31375,7 +31384,7 @@ self.addEventListener("fetch", evento => {
           }
         }
 
-        function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto) {
+        function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino) {
           const editor = nodo("form", "", "orq-formulario");
           const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
           const resumen = nodo("textarea", "");
@@ -31413,7 +31422,15 @@ self.addEventListener("fetch", evento => {
             fila.append(controles);
             pasos.append(fila);
           }
-          editor.append(nodo("h3", t("Plano do Muse")), campo("Resumo", resumen), pasos, aviso, volver, confirmar);
+          editor.append(nodo("h3", t("Plano do Muse")));
+          if (destino) editor.append(nodo("p", destino, "orq-detalle"));
+          editor.append(campo("Resumo", resumen));
+          for (const cambio of comoLista(cambios)) {
+            editor.append(nodo("p", t("Passo {paso}: {agente} substituiu {anterior} por disponibilidade.", {
+              paso: cambio.paso, agente: nombreAgente(cambio.agente), anterior: nombreAgente(cambio.anterior),
+            }), "orq-estado"));
+          }
+          editor.append(pasos, aviso, volver, confirmar);
           formulario.hidden = true;
           dialogo.append(editor);
           resumen.focus();
@@ -31526,6 +31543,28 @@ self.addEventListener("fetch", evento => {
           if (desdeInicio) dialogo.classList.add("orq-dialogo-tarea");
           const formulario = nodo("form", "", "orq-formulario");
           const proyecto = nodo("select", ""), titulo = nodo("input", ""), prompt = nodo("textarea", "");
+          const proyectosRecientes = "codestudioProjetosRecentesOrquestracao";
+          const buscarProyecto = nodo("input", "");
+          buscarProyecto.type = "search";
+          const ubicacionProyecto = nodo("p", "", "orq-detalle");
+          ubicacionProyecto.hidden = true;
+          let listaProyectos = [], vinculado, ultimaRama = 0;
+          const abrirCarpeta = botonPanel(t("Abrir pasta…"), async () => {
+            abrirCarpeta.disabled = true;
+            try {
+              const nuevo = await window.codestudioNativo.abrirCarpeta();
+              if (!nuevo?.id || !dialogo.open) return;
+              listaProyectos = [...listaProyectos.filter(p => p.id !== nuevo.id), nuevo];
+              buscarProyecto.value = "";
+              llenarProyectos(nuevo.id);
+              actualizarProyecto();
+            } catch (error) {
+              aviso.textContent = errorOrquestacion(error, agente);
+            } finally { abrirCarpeta.disabled = false; }
+          });
+          abrirCarpeta.hidden = !window.codestudioNativo?.abrirCarpeta;
+          const destinoProyecto = nodo("div", "", "orq-formulario");
+          destinoProyecto.append(campo("Buscar projeto", buscarProyecto), campo("Projeto", proyecto), abrirCarpeta, ubicacionProyecto);
           const aviso = estadoLocal(), confirmacion = nodo("p", ""), enviar = botonEnviar(desdeInicio ? "Mandar" : "Executar");
           const eleccion = nodo("p", "", "orq-eleccion-tarea");
           eleccion.setAttribute("role", "status");
@@ -31543,7 +31582,7 @@ self.addEventListener("fetch", evento => {
             opciones(selectorAgente, [
               ...(permiteMuse ? [["muse-plan", t("Deixar o Muse orquestrar")]] : []),
               ["", t("Deixar o Code escolher")], ...trabajadores.map(id => [id, nombreAgente(id)])
-            ], configuracion.agente === "muse" ? "muse" : permiteMuse ? "muse-plan" : "");
+            ], configuracion.agente || (permiteMuse ? "muse-plan" : ""));
           } else if (!flujo && !configuracion.agente) {
             opciones(selectorAgente, trabajadores.map(id => [id, nombreAgente(id)]), agente);
             formulario.append(campo("Agente", selectorAgente));
@@ -31558,11 +31597,11 @@ self.addEventListener("fetch", evento => {
           enviar.disabled = true;
           if (desdeInicio) {
             const destino = nodo("div", "", "orq-destino-tarea");
-            destino.append(campo("Projeto", proyecto), campo("Agente", selectorAgente));
+            destino.append(destinoProyecto, campo("Agente", selectorAgente));
             eleccion.hidden = true;
             formulario.append(campo("Prompt", prompt), destino, eleccion);
           } else {
-            formulario.append(campo("Projeto", proyecto));
+            formulario.append(destinoProyecto);
             if (permiteMuse) formulario.append(campo("Agente", selectorAgente), eleccion);
             if (!flujo) formulario.append(campo("Título", titulo));
             formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
@@ -31611,15 +31650,28 @@ self.addEventListener("fetch", evento => {
               : t("O {agente} vai trabalhar numa branch nova do projeto {projeto}. Nada é publicado.",
                 { agente: nombreAgente(agente), projeto: nombre });
           }
-          proyecto.onchange = confirmarProyecto;
+          function actualizarProyecto() {
+            confirmarProyecto();
+            const p = listaProyectos.find(p => p.id === proyecto.value);
+            const turno = ++ultimaRama;
+            ubicacionProyecto.hidden = !p;
+            ubicacionProyecto.textContent = p?.ruta || "";
+            if (!p) return;
+            void solicitarPuenteIde(`/git/ramas?proyecto=${encodeURIComponent(p.id)}`).then(({ ramas }) => {
+              if (turno !== ultimaRama || !dialogo.open) return;
+              const rama = ramas?.find(r => r.id === p.id)?.rama;
+              ubicacionProyecto.textContent = [p.ruta, rama ? t("Branch atual: {rama}", { rama }) : ""].filter(Boolean).join(" · ");
+            }).catch(() => {});
+          }
+          proyecto.onchange = actualizarProyecto;
           function actualizarAgente() {
             const automatico = (desdeInicio || permiteMuse) && !selectorAgente.value;
-            const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value) : null;
+            const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value, datos?.agentes) : null;
             agente = sugerencia?.agente || selectorAgente.value;
             prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
             if (desdeInicio || permiteMuse) {
               eleccion.hidden = !automatico || !prompt.value.trim();
-              const propuesta = eleccion.hidden ? "" : t("Code escolheu {agente}. {motivo}", {
+              const propuesta = eleccion.hidden ? "" : !sugerencia.agente ? t(sugerencia.motivo) : t("Code escolheu {agente}. {motivo}", {
                 agente: nombreAgente(agente), motivo: t(sugerencia.motivo)
               });
               if (eleccion.textContent !== propuesta) eleccion.textContent = propuesta;
@@ -31638,6 +31690,10 @@ self.addEventListener("fetch", evento => {
             evento.preventDefault();
             if (formulario.hidden || enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
             const pedido = prompt.value.trim();
+            if (!flujo && !agente) {
+              aviso.textContent = t("Nenhum agente adequado está disponível para esta tarefa.");
+              return;
+            }
             if (usaMuse() && pedido.length > 8000) {
               aviso.textContent = t("O pedido ao Muse deve ter até 8.000 caracteres.");
               return;
@@ -31650,6 +31706,10 @@ self.addEventListener("fetch", evento => {
               nombreProyecto.focus();
               return;
             }
+            if (listaProyectos.some(p => p.id === proyecto.value)) {
+              const recientes = comoLista(leerAjusteIde(proyectosRecientes, []));
+              guardarAjusteIde(proyectosRecientes, [proyecto.value, ...recientes.filter(id => id !== proyecto.value)].slice(0, 6), true);
+            }
             enviar.disabled = enviando = true;
             const planear = usaMuse();
             aviso.textContent = t(planear ? "Muse está planejando…" : "Iniciando…");
@@ -31661,7 +31721,7 @@ self.addEventListener("fetch", evento => {
             }
             try {
               if (planear) {
-                const { plan, bruto } = await pedirMuse("planear", { pedido, proyecto: proyecto.value });
+                const { plan, bruto, cambios } = await pedirMuse("planear", { pedido, proyecto: proyecto.value });
                 if (typeof plan?.resumen !== "string" || !plan.resumen.trim() || !Array.isArray(plan.pasos) ||
                     plan.pasos.length < 1 || plan.pasos.length > 6 || plan.pasos.some(paso =>
                       !trabajadores.includes(paso?.agente) || typeof paso.instruccion !== "string" ||
@@ -31669,7 +31729,10 @@ self.addEventListener("fetch", evento => {
                   throw Object.assign(new Error("respuesta_invalida"), { bruto });
                 }
                 aviso.textContent = "";
-                mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen, nombreProyecto.value.trim());
+                const destino = [nuevo ? nombreProyecto.value.trim() : proyecto.selectedOptions[0]?.textContent,
+                  ubicacionProyecto.textContent].filter(Boolean).join(" · ");
+                mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen,
+                  nombreProyecto.value.trim(), cambios, destino);
                 return;
               }
               if (flujo) {
@@ -31712,12 +31775,31 @@ self.addEventListener("fetch", evento => {
               }
             }
           };
-          const llenarProyectos = (proyectos, predeterminado) => {
-            opciones(proyecto, [["", t(requiereProyecto ? "Escolha o projeto" : "Sem projeto")],
-              ...proyectos.map(p => [p.id, p.nombre]),
-              ...(destinosNuevos ? [["nuevo", t("Novo projeto…")], ["ninguno", t("Sem projeto (tarefa avulsa)")]] : [])
-            ], predeterminado);
+          const llenarProyectos = predeterminado => {
+            const normalizar = v => String(v ?? "").toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+            const consulta = normalizar(buscarProyecto.value.trim());
+            const recientes = comoLista(leerAjusteIde(proyectosRecientes, []));
+            const encontrados = listaProyectos.filter(p => normalizar(`${p.nombre} ${p.ruta || ""}`).includes(consulta));
+            const opcion = (id, texto) => new Option(texto, id);
+            proyecto.replaceChildren(opcion("", t(requiereProyecto ? "Escolha o projeto" : "Sem projeto")));
+            const grupo = (titulo, proyectos) => {
+              if (!proyectos.length) return;
+              const el = nodo("optgroup", "");
+              el.label = t(titulo);
+              el.append(...proyectos.map(p => opcion(p.id, p.nombre)));
+              proyecto.append(el);
+            };
+            grupo("Projeto aberto", encontrados.filter(p => p.id === vinculado?.id));
+            grupo("Recentes", recientes.map(id => encontrados.find(p => p.id === id && p.id !== vinculado?.id)).filter(Boolean));
+            grupo("Projetos vinculados", encontrados.filter(p => p.id !== vinculado?.id && !recientes.includes(p.id))
+              .sort((a, b) => a.nombre.localeCompare(b.nombre)));
+            if (destinosNuevos) proyecto.append(opcion("nuevo", t("Novo projeto…")), opcion("ninguno", t("Sem projeto (tarefa avulsa)")));
+            proyecto.value = [...proyecto.options].some(o => o.value === predeterminado) ? predeterminado : "";
             enviar.disabled = requiereProyecto && proyecto.options.length <= 1;
+          };
+          buscarProyecto.oninput = () => {
+            llenarProyectos(proyecto.value);
+            actualizarProyecto();
           };
           aviso.textContent = t("Carregando projetos…");
           try {
@@ -31731,12 +31813,14 @@ self.addEventListener("fetch", evento => {
             if (!dialogo.open) return;
             const disponibles = proyectos.filter(p => (p.existe ?? existencia.get(p.id)) !== false);
             const actual = vinculoPuenteIde(ide);
-            const vinculado = disponibles.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
-            llenarProyectos(disponibles, vinculado?.id);
+            vinculado = disponibles.find(p => p.id === actual?.id || p.ruta === actual?.ruta);
+            listaProyectos = disponibles;
+            llenarProyectos(vinculado?.id);
+            actualizarProyecto();
             aviso.textContent = requiereProyecto && !disponibles.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
           } catch (error) {
             aviso.textContent = errorOrquestacion(error, agente);
-            if (destinosNuevos) llenarProyectos([]);
+            if (destinosNuevos) llenarProyectos();
             else enviar.disabled = requiereProyecto;
           }
           proyectosCargados = true;

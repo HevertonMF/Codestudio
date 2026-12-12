@@ -174,7 +174,7 @@ export async function preguntarMuse(mensaje, { nombre = NOMBRE_CHAT, esperar = f
 }
 
 // ---- planear ----
-function mensajePlan(pedido, proyecto) {
+function mensajePlan(pedido, proyecto, agentes) {
   return [
     "Eres el orquestador del Codestudio. Divide el pedido de abajo en pasos para estos agentes, que trabajan uno tras otro en la misma rama de git:",
     "- claude: Claude Code (programa, prueba y hace commit)",
@@ -182,6 +182,8 @@ function mensajePlan(pedido, proyecto) {
     "- gemini: Gemini CLI (investiga o revisa)",
     "- ollama: modelo local pequeño (borradores y revisiones cortas; no cambia archivos)",
     "- muse: ejecuta tareas de análisis, investigación y revisión en su chat propio, sin acceso a los archivos del PC",
+    "Elige por aptitud para cada paso y evita agentes no disponibles o con cuota agotada. No supongas que una cuota desconocida está disponible ni reemplaces un agente que modifica archivos con uno de solo texto.",
+    `Estado observado de los agentes: ${agentes.map(a => `${a.id}: ${a.estado}, ${a.restante === null ? "cuota desconocida" : `${a.restante}% restante`}`).join("; ") || "desconocido"}`,
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
     "Responde SOLO con un bloque ```json, sin nada más, con esta forma exacta:",
     '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',
@@ -218,16 +220,41 @@ function nombreProyecto(proyecto, proyectos) {
   const p = proyectos?.()?.[proyecto];
   return p ? `${String(p.nombre || proyecto).slice(0, 80)}` : "ninguno (tarea suelta en una carpeta nueva)";
 }
-async function planear(c, proyectos) {
+const agentesEquivalentes = {
+  claude: ["codex", "gemini"], codex: ["claude", "gemini"], gemini: ["codex", "claude"],
+  ollama: [], muse: [],
+};
+
+export function ajustarAgentesPlan(plan, agentes) {
+  const bloqueado = id => agentes.some(a => a.id === id && (a.estado === "inactivo" || a.restante === 0));
+  const cambios = [];
+  for (const [indice, paso] of plan.pasos.entries()) {
+    if (!bloqueado(paso.agente)) continue;
+    const disponibles = agentesEquivalentes[paso.agente].filter(id => !bloqueado(id));
+    const recibeTarea = id => agentes.find(a => a.id === id);
+    const sustituto = disponibles.find(id => recibeTarea(id)?.restante > 0) || disponibles[0];
+    if (!sustituto) throw falla("agentes_indisponibles", 503, { detalle: paso.agente });
+    cambios.push({ paso: indice + 1, anterior: paso.agente, agente: sustituto });
+    paso.agente = sustituto;
+  }
+  return cambios;
+}
+
+async function planear(c, proyectos, vistaOrquestacion) {
   const pedido = typeof c?.pedido === "string" ? c.pedido.trim() : "";
   if (!pedido) throw falla("pedido");
   if (pedido.length > MAX_PEDIDO) throw falla("pedido_grande");
   const proyecto = typeof c.proyecto === "string" ? c.proyecto : "";
-  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos)));
+  const vista = await vistaOrquestacion?.().catch(() => null);
+  const agentes = (vista?.agentes || []).filter(a => AGENTES_EJECUTAN.includes(a.id)).map(a => ({
+    id: a.id, estado: a.estado,
+    restante: a.cuotas?.length ? Math.min(...a.cuotas.map(q => q.restante)) : null,
+  }));
+  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes));
   const plan = validarPlan(sacarJson(respuesta));
   const bruto = corto(respuesta, MAX_BRUTO);
   if (!plan) throw falla("respuesta_invalida", 502, { bruto });
-  return { plan, bruto };
+  return { plan, bruto, cambios: ajustarAgentesPlan(plan, agentes) };
 }
 
 // ---- revisar ----
@@ -256,12 +283,12 @@ async function revisar(c) {
 }
 
 // ---- rutas ----
-export async function atenderMuse({ req, ruta, responder, leerCuerpo, proyectos }) {
+export async function atenderMuse({ req, ruta, responder, leerCuerpo, proyectos, vistaOrquestacion }) {
   if (ruta !== "/pc/orquestacion/muse/planear" && ruta !== "/pc/orquestacion/muse/revisar") return false;
   try {
     if (req.method !== "POST") return responder(405, { error: "metodo" }), true;
     const c = await leerCuerpo(req);
-    responder(200, ruta.endsWith("/planear") ? await planear(c, proyectos) : await revisar(c));
+    responder(200, ruta.endsWith("/planear") ? await planear(c, proyectos, vistaOrquestacion) : await revisar(c));
   } catch (err) {
     responder(err.status || 500, { error: err.status ? err.message : "error", ...(err.detalle ? { detalle: err.detalle } : {}), ...(err.bruto !== undefined ? { bruto: err.bruto } : {}) });
   }

@@ -1,4 +1,11 @@
 window.INTERFAZ_ES = {
+ "Projeto aberto": "Proyecto abierto",
+ "Projetos vinculados": "Proyectos vinculados",
+ "Branch atual: {rama}": "Rama actual: {rama}",
+ "O agente preferido está indisponível ou sem cota.": "El agente preferido no está disponible o ha agotado su cuota.",
+ "Nenhum agente adequado está disponível para esta tarefa.": "No hay un agente adecuado disponible para esta tarea.",
+ "O plano precisa de um agente que está indisponível ou sem cota.": "El plan necesita un agente que no está disponible o ha agotado su cuota.",
+ "Passo {paso}: {agente} substituiu {anterior} por disponibilidade.": "Paso {paso}: {agente} reemplazó a {anterior} por disponibilidad.",
  "O Muse responde no chat, sem editar os arquivos do PC.": "Muse responde en el chat sin editar los archivos del PC.",
  "Planeja e revisa": "Planifica y revisa",
  "Remover nó": "Eliminar nodo",

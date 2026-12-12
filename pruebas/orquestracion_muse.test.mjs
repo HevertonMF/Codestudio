@@ -443,3 +443,17 @@ test("un flujo conserva el canal de cada nodo Muse y pasa el resultado al siguie
   assert.match(muse.enviados[1], /^Codestudio · Agente Muse muse-abcdef123459/);
   assert.match(muse.enviados[1], /Resultado do passo anterior: Primer hallazgo/);
 });
+
+test("reemplaza agentes bloqueados por equivalentes con cuota confirmada", async () => {
+  const { ajustarAgentesPlan } = await import("../scripts/orquestracion_muse.mjs");
+  const plan = { pasos: [{ agente: "codex", instruccion: "Editar el CSS" }] };
+  const agentes = [
+    { id: "codex", estado: "espera", restante: 0 },
+    { id: "claude", estado: "espera", restante: null },
+    { id: "gemini", estado: "espera", restante: 80 },
+  ];
+  assert.deepEqual(ajustarAgentesPlan(plan, agentes), [{ paso: 1, anterior: "codex", agente: "gemini" }]);
+  assert.equal(plan.pasos[0].agente, "gemini");
+  const local = { pasos: [{ agente: "ollama", instruccion: "Revisar de forma local" }] };
+  assert.throws(() => ajustarAgentesPlan(local, [{ id: "ollama", estado: "inactivo" }]), /agentes_indisponibles/);
+});
