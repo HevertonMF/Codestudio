@@ -9,6 +9,8 @@ import path from "node:path";
 
 const CARPETA = path.join(os.homedir(), ".cache", "codestudio", "sin-red");
 const MAX_ARCHIVO = 60_000_000;
+const ESPERA_INTERRUPCION = 3500;
+const ESPERA_DESCARGA = 30000;
 const PUBLICOS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com",
   "pypi.org", "files.pythonhosted.org"]);
 const CABECERAS_GUARDADAS = ["content-type", "content-encoding-original", "access-control-allow-origin", "cross-origin-resource-policy", "cache-control"];
@@ -51,9 +53,10 @@ export function resumenSinRed() {
 }
 
 // antes(req, pasar): da la primera oportunidad de responder (la IA del PC); null = sigue el camino normal
-export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
-  fs.mkdirSync(CARPETA, { recursive: true });
+export function activarSinRed(origenSitio, esquemas = ["https"], antes = null, carpeta = CARPETA) {
+  fs.mkdirSync(carpeta, { recursive: true });
   const sitio = new URL(origenSitio);
+  let usarCopiaHasta = 0;
   const clave = url => {
     const u = new URL(url);
     if (u.origin === sitio.origin && (u.pathname === "/" || u.pathname === "/index.html")) u.search = "";   // la portada con ?z=… es la misma
@@ -65,7 +68,15 @@ export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
     if (u.origin === sitio.origin) return !u.pathname.startsWith("/api/") && u.pathname !== "/sw.js";
     return PUBLICOS.has(u.hostname);
   };
-  const pasar = req => net.fetch(req, { bypassCustomProtocolHandlers: true });
+  const pasar = (req, senal) => net.fetch(req, {
+    bypassCustomProtocolHandlers: true, ...(senal ? { signal: senal } : {}),
+  });
+  const copiaGuardada = base => {
+    try {
+      const { meta, cuerpo } = leerGuardado(base);
+      return new Response(cuerpo, { status: meta.estado, headers: { ...meta.cab, "x-codestudio-copia": "1" } });
+    } catch { return null; }
+  };
 
   for (const esquema of esquemas) {
     protocol.handle(esquema, async req => {
@@ -74,9 +85,28 @@ export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
       if (u.origin === sitio.origin && u.pathname === "/sw.js") return new Response("", { status: 404 });
       if (antes && u.origin === sitio.origin && u.pathname.startsWith("/api/")) { const propia = await antes(req, pasar); if (propia) return propia; }
       if (!guardable(req)) return pasar(req);
-      const base = path.join(CARPETA, clave(req.url));
+      const base = path.join(carpeta, clave(req.url));
+      const versionado = u.hostname === "cdnjs.cloudflare.com" && /^\/ajax\/libs\/[^/]+\/\d+\.\d+\.\d+\//.test(u.pathname);
+      const propio = u.origin === sitio.origin;
+      const portada = propio && ["/", "/index.html"].includes(u.pathname);
+      if (versionado || (propio && !portada && Date.now() < usarCopiaHasta)) {
+        const copia = copiaGuardada(base);
+        if (copia) return copia;
+      }
+      const arranque = portada || (propio && ["/datos.js", "/interfaz_es.js"].includes(u.pathname))
+        || u.hostname === "fonts.googleapis.com" || /\.(?:css|woff2?)$/.test(u.pathname);
+      const plazo = AbortSignal.timeout(arranque ? ESPERA_INTERRUPCION : ESPERA_DESCARGA);
+      const senal = req.signal ? AbortSignal.any([req.signal, plazo]) : plazo;
       try {
-        const r = await pasar(req);
+        const r = await pasar(req, senal);
+        if (r.status >= 500) {
+          const copia = copiaGuardada(base);
+          if (copia) {
+            if (portada) usarCopiaHasta = Date.now() + ESPERA_DESCARGA;
+            void r.body?.cancel().catch(() => {});
+            return copia;
+          }
+        }
         if (r.ok && !r.headers.get("set-cookie")) {
           const cuerpo = Buffer.from(await r.arrayBuffer());
           if (cuerpo.length <= MAX_ARCHIVO) {
@@ -88,10 +118,12 @@ export function activarSinRed(origenSitio, esquemas = ["https"], antes = null) {
         }
         return r;
       } catch (error) {   // sin red: la copia guardada, si existe
-        try {
-          const { meta, cuerpo } = leerGuardado(base);
-          return new Response(cuerpo, { status: meta.estado, headers: { ...meta.cab, "x-codestudio-copia": "1" } });
-        } catch { throw error; }
+        const copia = copiaGuardada(base);
+        if (copia && !req.signal?.aborted) {
+          if (portada) usarCopiaHasta = Date.now() + ESPERA_DESCARGA;
+          return copia;
+        }
+        throw error;
       }
     });
   }
