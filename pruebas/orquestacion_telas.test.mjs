@@ -252,7 +252,7 @@ test("el plan alternativo evita Codex bloqueado y distribuye una lista entre age
   assert.equal(resultado.pasos[0].agente, "claude");
   assert.equal(resultado.pasos[1].agente, "gemini");
   assert.match(panel, /"sin_muse", "ocupado", "agentes_indisponibles"[^]*?await mostrarPlanAlternativo\(pedido\)/);
-  assert.match(panel, /if \(paralelo.checked\) \{\s*const \{ resultados \} = await pedirPuente\("\/delegar"/);
+  assert.match(panel, /if \(paralelo.checked\) \{\s*const \{ grupo, resultados \} = await pedirPuente\("\/delegar"/);
 });
 
 test("el diálogo ofrece la raíz del código cuando la instalación estaba seleccionada", () => {
@@ -305,4 +305,13 @@ test("Muse tiene un puesto fijo distinto del orquestador y conserva su canal en 
   assert.match(panel, /guardarAjusteIde\(claveMuseFijo, \{ canal, x, y \}, true\)/);
   assert.match(panel, /agentes\[id\]\.canal === paso.canal_muse/);
   assert.match(panel, /esMuse\(id\).*?[\s\S]*?Pedir tarefa/);
+});
+
+test("la conversación del equipo muestra peticiones, entregas y a quién se pasó cada paso", () => {
+  assert.match(panel, /botonIcono\("equipo", "equipo", "Conversa da equipe"\)/);
+  assert.match(panel, /if \(origenEquipe\) abrirEquipe\(origen, ejecucionFlujo.id\)/);
+  assert.match(panel, /const \{ conversas, conversa \} = await pedirPuente\("\/equipo" \+ query\)/);
+  assert.match(panel, /"Pedido para \{agente\}"[^]*?paso.instruccion[^]*?"Entrega de \{agente\}"[^]*?paso.entrega/);
+  assert.match(panel, /paso.repasse.relevo \? "\{agente\} assumiu o trabalho" : "Trabalho repassado para \{agente\}"/);
+  assert.match(panel, /abrirEjecucion\(paso.id, false, evento.currentTarget, conversa.id\)/);
 });

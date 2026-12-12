@@ -308,7 +308,7 @@ after(async () => {
 test("todas las rutas nuevas piden token", async () => {
   const rutas = [["GET", "/pc/orquestacion/ejecuciones"], ["GET", "/pc/orquestacion/ejecucion?id=x"], ["POST", "/pc/orquestacion/ejecutar"],
     ["POST", "/pc/orquestacion/cancelar"], ["POST", "/pc/orquestacion/chat"], ["GET", "/pc/orquestacion/flujos"], ["POST", "/pc/orquestacion/flujos"],
-    ["POST", "/pc/orquestacion/flujos/ejecutar"], ["GET", "/pc/orquestacion/flujos/ejecuciones"]];
+    ["POST", "/pc/orquestacion/flujos/ejecutar"], ["GET", "/pc/orquestacion/flujos/ejecuciones"], ["GET", "/pc/orquestacion/equipo"]];
   for (const [metodo, rota] of rutas) {
     assert.equal((await llamar(rota, { metodo, tk: null, corpo: metodo === "POST" ? { agente: "ollama", prompt: "x" } : undefined })).status, 401, rota);
   }
@@ -589,7 +589,7 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, tarea: "x" })).cuerpo.error, "proyecto");
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: " " })).cuerpo.error, "tarea");
   assert.equal((await post("/pc/orquestacion/flujos/ejecutar", { id: "fl-nada", proyecto: PROYECTO, tarea: "x" })).status, 404);
-  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Adicionar busca por nome", evitar_sin_cuota: true });
+  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "Adicionar busca por nome", evitar_sin_cuota: true, origen_equipo: "muse" });
   assert.equal(r.status, 200);
   assert.match(r.cuerpo.ejecucion_flujo, /^fe-/); assert.equal(r.cuerpo.pasos.length, 1);
   const [p1] = r.cuerpo.pasos;
@@ -632,6 +632,14 @@ test("flujo en secuencia en la MISMA rama: codex crea el worktree, claude sigue 
   assert.equal(e3.estado, "terminado"); assert.equal(e3.agente, "ollama");
   // el historial: 3 ejecuciones del flujo
   assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.filter((x) => x.ejecucion_flujo === fin.id).length, 3);
+  const linea = (await llamar(`/pc/orquestacion/equipo?id=${fin.id}`)).cuerpo.conversa;
+  assert.equal(linea.origen, "muse");
+  assert.equal(linea.pedido, "Adicionar busca por nome");
+  assert.equal(linea.pasos[0].instruccion, "Implemente a busca.");
+  assert.equal(linea.pasos[0].entrega, "Busca implementada em busca.js.");
+  assert.deepEqual(linea.pasos[0].repasse, { agente: "claude", relevo: false });
+  assert.equal(linea.pasos[1].repasse.agente, "ollama");
+  assert.equal(linea.pasos[2].repasse, undefined);
 });
 
 test("flujo: un paso con error para el flujo; cancelar el flujo cancela el paso", async () => {
@@ -1065,6 +1073,10 @@ test("delegación paralela distribuye instrucciones y crea ramas independientes"
   const pedidos = llamadasOrca().filter(a => a[0] === "worktree").map(a => a[a.indexOf("--prompt") + 1]);
   assert.ok(pedidos.some(p => p.includes("Ajustar estilos") && !p.includes("Documentar ajustes")));
   assert.ok(pedidos.some(p => p.includes("Documentar ajustes") && !p.includes("Ajustar estilos")));
+  const linea = (await llamar(`/pc/orquestacion/equipo?id=${lanzado.cuerpo.grupo}`)).cuerpo.conversa;
+  assert.equal(linea.paralelo, true);
+  assert.deepEqual(linea.pasos.map(p => p.instruccion), pasos.map(p => p.instruccion));
+  assert.ok(linea.pasos.every(p => !p.repasse));
 });
 
 test("el aviso del proveedor bloquea el despacho protegido antes de crear una rama", async () => {
@@ -1114,6 +1126,9 @@ test("una edición pasa a otro agente si Muse se cierra, conservando el mismo fl
     assert.notEqual(reemplazo.agente, "muse");
     assert.equal(reemplazo.ejecucion_flujo, inicio.cuerpo.ejecucion_flujo);
     assert.ok(llamadasOrca().some(args => args[0] === "worktree" && args.includes(reemplazo.agente)));
+    const linea = (await llamar(`/pc/orquestacion/equipo?id=${inicio.cuerpo.ejecucion_flujo}`)).cuerpo.conversa;
+    assert.deepEqual(linea.pasos.map(p => p.agente), ["muse", reemplazo.agente]);
+    assert.deepEqual(linea.pasos[0].repasse, { agente: reemplazo.agente, relevo: true });
   } finally {
     if (previo === undefined) delete process.env.CODESTUDIO_MUSE_PUERTO;
     else process.env.CODESTUDIO_MUSE_PUERTO = previo;

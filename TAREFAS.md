@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Mostrar la conversación del equipo en Orquestación — GPT — Pedido, asignaciones, entregas, relevos y acceso a la salida de cada ejecución, en secuencia o en paralelo.
 - [x] Coordinar entregas de equipo en Orquestación — GPT — Pedido desde el nodo fijo, resultados anteriores en cada paso y relevo automático cuando se puede continuar sin perder trabajo.
 - [x] Desbloquear pedidos al seleccionar la instalación o Muse cerrado — GPT — Atajo autenticado para el código fuente del propio CodeStudio y plan alternativo antes de registrar una ejecución con Muse inaccesible.
 - [x] Delegar tareas independientes y evitar agentes sin cuota — GPT — Plan alternativo si Muse no está accesible, validación de cuota previa y ejecución paralela en ramas separadas.

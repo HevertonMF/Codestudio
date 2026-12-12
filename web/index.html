@@ -2602,6 +2602,10 @@
     #orquestacion .orq-cuerpo > label { display:grid; grid-template-columns:74px minmax(0,1fr); align-items:center; gap:8px; }
     #orquestacion .orq-lista-pasos { margin:0; padding:0; list-style:none; }
     #orquestacion .orq-detalle { overflow-wrap:anywhere; }
+    #orquestacion .orq-equipe-pasos { list-style:none; padding:0; margin:0; }
+    #orquestacion .orq-equipe-pasos > li { padding:12px 0; border-top:1px solid var(--line); }
+    #orquestacion .orq-equipe-texto { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #orquestacion .orq-equipe-pasos .orq-equipe-repasse { color:var(--text); }
     #orquestacion [data-orq-herramienta] { z-index:3; }
 
     #crm { max-width:1440px; margin-inline:auto; }
@@ -30645,6 +30649,7 @@ self.addEventListener("fetch", evento => {
           detalles: "M4 5h16v14H4zM14 5v14", agregar: "M12 5v14M5 12h14",
           registro: "M5 5h14v14H5zM8 9h8m-8 3h8m-8 3h5", menos: "M5 12h14",
           trabar: "M7 11h10v9H7zM9 11V7a3 3 0 0 1 6 0v4", cerrar: "m6 6 12 12M18 6 6 18",
+          equipo: "M4 4h13v9H8l-4 3zm6 9v5h5l4 3v-3h1V8h-3",
           chat: "M4 5h16v12H9l-5 4z", reloj: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
           flujo: "M3 4h6v6H3zM15 14h6v6h-6zM9 7h9v7", play: "m8 5 12 7-12 7z"
         };
@@ -30671,6 +30676,7 @@ self.addEventListener("fetch", evento => {
               ${botonIcono("detalles", "detalles", "Detalhes do fluxo")}
               ${botonIcono("flujos", "flujo", "Fluxos")}
               ${botonIcono("historial", "reloj", "Histórico")}
+              ${botonIcono("equipo", "equipo", "Conversa da equipe")}
               ${botonIcono("chat", "chat", "Chat de teste")}
             </div>
           </header>
@@ -31394,7 +31400,7 @@ self.addEventListener("fetch", evento => {
         const enlaces = new Map(), instrucciones = new Map(), pasosActuales = new Set();
         let ejecucionesFlujo = [], flujosGuardados = [], ejecucionFlujo, nodosEjecucionFlujo = [];
         let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
-        let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo;
+        let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe;
         let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
         let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
@@ -31458,6 +31464,7 @@ self.addEventListener("fetch", evento => {
 
         function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino) {
           const editor = nodo("form", "", "orq-formulario");
+          const origenEquipe = plan.local ? "code" : "muse";
           const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
           const resumen = nodo("textarea", "");
           resumen.rows = 2;
@@ -31536,15 +31543,15 @@ self.addEventListener("fetch", evento => {
             aviso.textContent = t("Iniciando…");
             try {
               if (paralelo.checked) {
-                const { resultados } = await pedirPuente("/delegar", { espera: 75000, datos: {
-                  pasos: definicion, proyecto, tarea: pedido,
+                const { grupo, resultados } = await pedirPuente("/delegar", { espera: 75000, datos: {
+                  pasos: definicion, proyecto, tarea: pedido, origen_equipo: origenEquipe,
                 } });
                 const iniciados = comoLista(resultados).filter(r => r.id);
                 const erros = comoLista(resultados).filter(r => r.error)
                   .map(r => `${nombreAgente(r.agente)}: ${errorOrquestacion(new Error(r.error), r.agente)}`);
                 if (!iniciados.length) throw Object.assign(new Error("delegar"), { mensaje: erros.join(" · ") });
                 dialogo.close();
-                abrirHistorial(origen);
+                abrirEquipe(origen, grupo);
                 await consultarEjecuciones(true);
                 indicar(erros.length ? erros.join(" · ") : t("{total} tarefas iniciadas em paralelo.", { total: iniciados.length }));
                 return;
@@ -31552,7 +31559,7 @@ self.addEventListener("fetch", evento => {
               const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto } });
               if (!respuesta.flujo?.id) throw new Error("flujo");
               guardado = respuesta.flujo.id;
-              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true);
+              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true, origenEquipe);
             } catch (error) {
               aviso.textContent = error.mensaje || errorOrquestacion(error);
             } finally {
@@ -31562,16 +31569,18 @@ self.addEventListener("fetch", evento => {
           };
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
             id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
-            ...(evitarSinCuota ? { evitar_sin_cuota: true } : {})
+            ...(evitarSinCuota ? { evitar_sin_cuota: true } : {}),
+            ...(origenEquipe ? { origen_equipo: origenEquipe } : {})
           } });
           ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
             inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
           nodosEjecucionFlujo = nodos;
           dialogo.close();
-          abrirEjecucion(ejecucionFlujo.id, true, origen);
+          if (origenEquipe) abrirEquipe(origen, ejecucionFlujo.id);
+          else abrirEjecucion(ejecucionFlujo.id, true, origen);
           sinRutas = false;
           pintar();
           void consultarEjecuciones();
@@ -32055,6 +32064,7 @@ self.addEventListener("fetch", evento => {
         }
 
         async function consultarEjecuciones(forzar = false) {
+          if (vistaHerramienta === "equipo" && visible()) void consultarEquipe();
           if (!visible() || consultandoEjecuciones || (sinRutas && !forzar)) return;
           consultandoEjecuciones = true;
           try {
@@ -32154,15 +32164,17 @@ self.addEventListener("fetch", evento => {
           if (revision?.bruto) panelRevisionMuse.append(nodo("pre", revision.bruto, "orq-detalle"));
         }
 
-        function abrirEjecucion(id, flujo, origen) {
+        function abrirEjecucion(id, flujo, origen, conversa) {
           idDetalle = id;
           esDetalleFlujo = flujo;
+          idEquipeDetalle = flujo ? id : conversa || ejecuciones.get(id)?.ejecucion_flujo;
           abrirHerramienta("ejecucion", flujo ? "Execução de fluxo" : "Execução", origen);
           contenidoEjecucion = nodo("div", "", "orq-cuerpo");
           avisoHerramienta = estadoLocal();
           salidaViva = nodo("pre", "", "orq-salida-viva");
           salidaViva.tabIndex = 0;
           salidaViva.setAttribute("aria-label", t("Saída da execução"));
+          if (idEquipeDetalle) cuerpo.append(botonPanel(t("Conversa da equipe"), () => abrirEquipe(origen, idEquipeDetalle)));
           cuerpo.append(contenidoEjecucion, salidaViva, avisoHerramienta);
           panelRevisionMuse = flujo && document.body.classList.contains("es-programa") ? nodo("div", "", "orq-cuerpo") : null;
           if (panelRevisionMuse) cuerpo.append(panelRevisionMuse);
@@ -32233,6 +32245,85 @@ self.addEventListener("fetch", evento => {
             salidaViva.textContent = salida;
             if (alFinal) salidaViva.scrollTop = salidaViva.scrollHeight;
           }
+        }
+
+        function abrirEquipe(origen, id = "") {
+          abrirHerramienta("equipo", "Conversa da equipe", origen);
+          const selector = nodo("select", "");
+          const contenido = nodo("div", "");
+          const estado = estadoLocal();
+          estado.textContent = t("Carregando…");
+          estadoEquipe = { id, selector, contenido, estado };
+          selector.onchange = () => {
+            estadoEquipe.id = selector.value;
+            estado.textContent = t("Carregando…");
+            contenido.replaceChildren();
+            void consultarEquipe(true);
+          };
+          cuerpo.append(campo("Pedido", selector), estado, contenido);
+          void consultarEquipe(true);
+        }
+
+        async function consultarEquipe(forzar = false) {
+          const vista = estadoEquipe;
+          if (!vista || vistaHerramienta !== "equipo" || (vista.lectura && !forzar)) return;
+          const lectura = vista.lectura = {};
+          const vigente = () => vistaHerramienta === "equipo" && estadoEquipe === vista && vista.lectura === lectura;
+          try {
+            const query = vista.id ? "?" + new URLSearchParams({ id: vista.id }) : "";
+            const { conversas, conversa } = await pedirPuente("/equipo" + query);
+            if (!vigente()) return;
+            const lista = comoLista(conversas);
+            if (conversa && !lista.some(c => c.id === conversa.id)) lista.push(conversa);
+            const entradas = lista.map(c => [c.id, [c.nombre, fecha(c.inicio)].filter(Boolean).join(" · ")]);
+            const revisionSelector = JSON.stringify(entradas);
+            if (vista.revisionSelector !== revisionSelector) {
+              vista.revisionSelector = revisionSelector;
+              opciones(vista.selector, entradas, conversa?.id);
+            }
+            vista.selector.disabled = !entradas.length;
+            if (conversa) vista.id = vista.selector.value = conversa.id;
+            vista.estado.textContent = conversa ? "" : t("Nenhuma conversa de equipe registrada.");
+            const revision = JSON.stringify([idiomaActual, conversa]);
+            if (vista.revision !== revision) {
+              vista.revision = revision;
+              pintarEquipe(vista.contenido, conversa);
+            }
+          } catch (error) {
+            if (vigente()) vista.estado.textContent = errorOrquestacion(error);
+          } finally {
+            if (vista.lectura === lectura) vista.lectura = null;
+          }
+        }
+
+        function pintarEquipe(contenido, conversa) {
+          contenido.replaceChildren();
+          if (!conversa) return;
+          const autores = { muse: "Plano do Muse", code: "Plano de delegação" };
+          const origen = autores[conversa.origen];
+          const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
+          contenido.append(nodo("strong", conversa.nombre));
+          contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
+          if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
+          if (!conversa.paralelo) contenido.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
+          const pasos = nodo("ol", "", "orq-equipe-pasos");
+          for (const paso of comoLista(conversa.pasos)) {
+            const fila = nodo("li", "");
+            const agente = nombreAgente(paso.agente);
+            fila.append(nodo("strong", t("Pedido para {agente}", { agente })),
+              nodo("p", [estadoEjecucion(paso), fecha(paso.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
+              nodo("p", paso.instruccion, "orq-equipe-texto"));
+            if (paso.entrega) fila.append(nodo("strong", t("Entrega de {agente}", { agente })),
+              nodo("p", paso.entrega, "orq-equipe-texto"));
+            if (paso.error) fila.append(nodo("p", errorOrquestacion(new Error(paso.error), paso.agente), "orq-equipe-texto"));
+            if (paso.repasse) {
+              const texto = paso.repasse.relevo ? "{agente} assumiu o trabalho" : "Trabalho repassado para {agente}";
+              fila.append(nodo("p", t(texto, { agente: nombreAgente(paso.repasse.agente) }), "orq-equipe-repasse"));
+            }
+            fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
+            pasos.append(fila);
+          }
+          contenido.append(pasos);
         }
 
         function abrirHistorial(origen) {
@@ -32720,6 +32811,7 @@ self.addEventListener("fetch", evento => {
         }
 
         activar("chat", evento => abrirChat(evento.currentTarget));
+        activar("equipo", evento => abrirEquipe(evento.currentTarget));
         activar("flujos", evento => abrirFlujos(evento.currentTarget));
         activar("historial", evento => abrirHistorial(evento.currentTarget));
         activar("cerrar-herramienta", () => cerrarHerramienta());

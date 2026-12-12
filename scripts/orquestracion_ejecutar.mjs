@@ -106,12 +106,13 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
   for (const [k, tipo] of Object.entries(campos)) {
     const v = o[k];
-    if (tipo === "s" && typeof v === "string") r[k] = v.slice(0, { texto: MAX_OLLAMA_GUARDADO, prompt: MAX_PROMPT, tarea: MAX_TAREA }[k] || 2000);
+    if (tipo === "s" && typeof v === "string") r[k] = v.slice(0, { texto: MAX_OLLAMA_GUARDADO, prompt: MAX_PROMPT, tarea: MAX_TAREA, instruccion_equipo: MAX_INSTRUCCION, pedido_equipo: MAX_TAREA }[k] || 2000);
     else if (tipo === "n" && Number.isFinite(v)) r[k] = v;
     else if (tipo === "b" && typeof v === "boolean") r[k] = v;
     else if (tipo === "a" && Array.isArray(v)) r[k] = v.filter(x => typeof x === "string").slice(0, MAX_PASOS);
@@ -142,7 +143,7 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b" }),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   return { ejecuciones, flujos, flujos_ejec };
@@ -304,7 +305,7 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
     ej.modo = o.modo === "directo" ? "directo" : "orca";
@@ -1059,7 +1060,7 @@ function tieneCupo(agente, cuotas) {
   return !bloqueoCuota(agente) && !(cuotas[agente] || []).some(v => v.restante === 0);
 }
 
-async function ejecutar(c, proyectos, vincular) {
+async function ejecutar(c, proyectos, vincular, equipo = {}) {
   if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
   if (c.evitar_sin_cuota === true && !tieneCupo(c.agente, cuotasAgentes(buscarEjecutable("codex")))) {
     throw falla("agente_sin_cuota", 429, c.agente);
@@ -1070,7 +1071,7 @@ async function ejecutar(c, proyectos, vincular) {
   const tareaId = typeof c.tarea_id === "string" && c.tarea_id.length <= 80 ? c.tarea_id : undefined;
   const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
-  const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
+  const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId, ...equipo };
   if (c.agente === "muse") o.canal_muse = canalMuse(c.canal_muse);
   const conRama = usaRama(c.agente);   // claude/codex/gemini: worktree propio (por el Orca o directo)
   if (c.agente === "muse" && c.evitar_sin_cuota === true) await comprobarMuseDisponible();
@@ -1113,6 +1114,8 @@ async function ejecutar(c, proyectos, vincular) {
   return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(ej.modo ? { modo: ej.modo } : {}), ...(proyecto ? { proyecto } : {}) };
 }
 
+const origenEquipo = origen => ["muse", "code"].includes(origen) ? origen : undefined;
+
 async function ejecutarFlujo(c, proyectos, vincular) {
   const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
@@ -1120,7 +1123,8 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   if (c.tarea.length > MAX_TAREA) throw falla("tarea_grande");
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
-    tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true };
+    tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true,
+    origen_equipo: origenEquipo(c.origen_equipo) };
   const agentes = flujo.pasos.map(p => p.agente);
   if (c.evitar_sin_cuota === true) {
     const cuotas = cuotasAgentes(buscarEjecutable("codex"));
@@ -1189,10 +1193,64 @@ async function delegarEnParalelo(c, proyectos, vincular) {
     titulo: corto(p.instruccion.split("\n")[0], MAX_TITULO),
     prompt: `Sua parte da tarefa:\n${p.instruccion}\n\nTrabalhe só na sua parte. Outras IAs cuidam das demais partes em paralelo. Não publique nem faça merge.`,
   }));
-  const resultados = await Promise.allSettled(preparadas.map(p => ejecutar(p, proyectos, vincular)));
-  return { resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
+  const grupo = idNuevo("pa-");
+  const resultados = await Promise.allSettled(preparadas.map((p, i) => ejecutar(p, proyectos, vincular, {
+    grupo_equipo: grupo, instruccion_equipo: pasos[i].instruccion, pedido_equipo: tarea,
+    origen_equipo: origenEquipo(c.origen_equipo), paso: i,
+  })));
+  return { grupo, resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
     agente: pasos[i].agente, error: r.reason.message, ...(r.reason.detalle ? { detalle: r.reason.detalle } : {}),
   }) };
+}
+
+// Conversación derivada de asignaciones y resultados registrados, incluidas las sustituciones.
+function conversaEquipo(id) {
+  const { flujos_ejec, ejecuciones } = leerGuardado();
+  const grupos = new Map(flujos_ejec.map(f => [f.id, {
+    id: f.id, nombre: f.nombre, inicio: f.inicio, estado: f.estado, pedido: f.tarea,
+    origen: f.origen_equipo, definicion: f.definicion, intentos: [],
+  }]));
+  for (const e of ejecuciones) {
+    if (e.ejecucion_flujo) {
+      grupos.get(e.ejecucion_flujo)?.intentos.push(e);
+    } else if (e.grupo_equipo) {
+      let grupo = grupos.get(e.grupo_equipo);
+      if (!grupo) {
+        grupo = { id: e.grupo_equipo, nombre: corto(e.pedido_equipo, MAX_NOMBRE), inicio: e.inicio,
+          paralelo: true, pedido: e.pedido_equipo, origen: e.origen_equipo, intentos: [] };
+        grupos.set(grupo.id, grupo);
+      }
+      grupo.intentos.push(e);
+      grupo.inicio = Math.min(e.inicio, grupo.inicio);
+    }
+  }
+  for (const grupo of grupos.values()) if (grupo.paralelo) {
+    grupo.estado = grupo.intentos.some(e => ACTIVOS.has(e.estado)) ? "ejecutando"
+      : grupo.intentos.some(e => e.estado === "error") ? "error"
+        : grupo.intentos.every(e => e.estado === "cancelado") ? "cancelado" : "terminado";
+  }
+  const lista = [...grupos.values()].sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA);
+  const grupo = id ? grupos.get(id) : lista[0];
+  const conversas = lista.map(({ id, nombre, inicio, estado }) => ({ id, nombre, inicio, estado }));
+  if (!grupo) return { conversas, conversa: null };
+  const intentos = grupo.intentos.slice().sort((a, b) => (a.paso ?? 0) - (b.paso ?? 0) || a.inicio - b.inicio);
+  const pasos = intentos.map((e, i) => {
+    const siguiente = grupo.paralelo ? null : intentos[i + 1];
+    const repasse = siguiente && ["terminado", "error"].includes(e.estado) ? {
+      agente: siguiente.agente, relevo: siguiente.paso === e.paso,
+    } : undefined;
+    return {
+      id: e.id, numero: (e.paso ?? i) + 1, agente: e.agente, estado: e.estado, inicio: e.inicio,
+      instruccion: e.instruccion_equipo || grupo.definicion?.[e.paso]?.instruccion || e.prompt || "",
+      entrega: e.estado === "terminado" ? corto(e.texto || e.resumen || "", 8000) : "",
+      ...(e.error ? { error: e.error } : {}),
+      ...(repasse ? { repasse } : {}),
+    };
+  });
+  return { conversas, conversa: {
+    id: grupo.id, nombre: grupo.nombre, estado: grupo.estado, pedido: grupo.pedido,
+    origen: grupo.origen, paralelo: Boolean(grupo.paralelo), pasos,
+  } };
 }
 
 // ---- lo que el Muse revisa de un flujo: resumen y diff --stat de cada paso (POST /pc/orquestacion/muse/revisar) ----
@@ -1368,9 +1426,9 @@ export function ejecucionesParaPanel(e) {
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
-    "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar"];
+    "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo"];
   if (!rutas.includes(ruta)) return false;
-  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones"].includes(ruta) ? "GET"
+  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
   try {
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
@@ -1386,6 +1444,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/cancelar": { const c = await leerCuerpo(req); responder(200, await cancelar(typeof c?.id === "string" ? c.id : "")); break; }
       case "/pc/orquestacion/chat": responder(200, await chat(await leerCuerpo(req))); break;
       case "/pc/orquestacion/delegar": responder(200, await delegarEnParalelo(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/equipo": responder(200, conversaEquipo(url?.searchParams?.get("id"))); break;
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));
