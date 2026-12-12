@@ -3430,8 +3430,11 @@
     .es-programa #ideExpandirProyecto { margin-inline-start:auto; }
     .es-programa #ejercicios .ide-buscador:has(> #ideGit) { display:flex; flex-wrap:wrap; gap:4px; }
     .es-programa #ejercicios .ide-buscador:has(> #ideGit) .ide-filtro { flex:1 0 100%; }
-    .es-programa #editor .ide-lateral:not([data-vista-lateral="archivos"]) > summary #ideRecolher { display:none; }
-    .es-programa #editor summary > #ideRecolher { flex:none; }
+    .es-programa #editor .ide-lateral:not([data-vista-lateral="archivos"]) > summary .ide-lateral-acciones { display:none; }
+    .es-programa #editor .ide-lateral[data-vista-lateral="archivos"] > summary { display:flex; align-items:center; gap:6px; }
+    .es-programa #editor .ide-lateral > summary > .ide-lateral-acciones { display:inline-flex; gap:4px; flex:none; margin:0; }
+    .es-programa #editor #ideNav .ide-regla-previa { padding:0; }
+    .es-programa #editor #ideNav .ide-menu-cortes { position-area:block-end span-inline-end; }
     .es-programa #app:has(#ejercicios.active .ide-proyecto-expandido) > .barra-actividad { display:none; }
     .es-programa #ejCuerpo .ide-barra:has(#ideExpandirProyecto) .ide-estado:empty { display:none; }
     @media (max-width:850px) {
@@ -8400,7 +8403,12 @@ SOFTWARE.
         };
         const ejecutar = porId("ideEjecutar"), depurar = porId("ideDepurar"), parar = porId("ideDetener");
         compacto(ejecutar, "Executar"); compacto(depurar, "Depurar"); compacto(parar, "Parar");
-        grupo("ide-grupo-ejecucion", "Execução", ejecutar, depurar, parar);
+        const guardar = document.body.classList.contains("es-programa") ? porId("ideGuardar") : null;
+        if (guardar) {
+          compacto(guardar, "Salvar");
+          guardar.setAttribute("aria-keyshortcuts", "Control+S Meta+S");
+        }
+        grupo("ide-grupo-ejecucion", "Execução", ejecutar, depurar, guardar, parar);
         const herramientas = porId("ideMenuHerramientas") || porId("idePaleta"), code = porId("ideMenuAsistente");
         const control = herramientas.querySelector("summary") || herramientas;
         const dibujo = textoFaseIde("span", ""); dibujo.innerHTML = iconoLucide("settings");
@@ -8708,7 +8716,7 @@ SOFTWARE.
                 <button class="ide-mini" id="ideAtras" title="${t("Voltar")}" aria-label="${t("Voltar")}">←</button>
                 <button class="ide-mini" id="ideRecargar" title="${t("Recarregar")}" aria-label="${t("Recarregar")}">⟳</button>
                 <input class="ide-direccion" id="ideDireccion" spellcheck="false" aria-label="${t("Endereço")}">
-                ${htmlDispositivosIde()}
+                ${htmlDispositivosIde(editorPrograma)}
                 <button class="btn small ghost" id="ideParar">${t("■ Parar servidor")}</button>
               </div>
               <div class="ide-marco-previa" id="ideMarcoPrevia" hidden><div class="ide-carcasa-dispositivo"><iframe class="previa ide-previa" id="idePrevia" sandbox="allow-scripts allow-forms allow-modals" allow="clipboard-write" title="${t("Prévia")}" hidden></iframe></div></div>
@@ -8735,7 +8743,31 @@ SOFTWARE.
             }
           }, true);
         }
-        if (editorPrograma) $("#ideLateral summary .ide-carpeta-identidad").after($("#ideRecolher"));
+        if (editorPrograma) {
+          const acciones = textoFaseIde("span", "", "ide-lateral-acciones");
+          const plegar = $("#ideRecolher");
+          plegar.className = "ide-mini";
+          plegar.innerHTML = iconoLucide("square-minus");
+          acciones.append(plegar);
+          const botones = [
+            ["Novo arquivo", ico("archivo"), () => $("#ideNuevo").click()],
+            ["Nova pasta", iconoLucide("folder-plus"), () => $("#ideNuevaCarpeta").click()],
+            ["Renomear", iconoLucide("pencil"), () => renombrarArchivoIde(ide.activo)]
+          ];
+          for (const [rotulo, icono, accion] of botones) {
+            const boton = botonFaseIde("", evento => {
+              evento.preventDefault();
+              evento.stopPropagation();
+              accion();
+            });
+            boton.className = "ide-mini";
+            boton.title = t(rotulo);
+            boton.setAttribute("aria-label", t(rotulo));
+            boton.innerHTML = icono;
+            acciones.append(boton);
+          }
+          $("#ideLateral summary .ide-carpeta-identidad").after(acciones);
+        }
         agruparBarraIde();
         conectarFijadosIde();
         organizarBarraEditorIde();
@@ -8782,7 +8814,7 @@ SOFTWARE.
         $("#ideDetener").onclick = detenerEjecucionIde;
         // clic en el terminal: vuelve a la línea de respuesta (sin estorbar si estás seleccionando texto)
         $("#ideSalida").onclick = () => { const c = $(".ide-terminal-entrada"); if (c && (!getSelection() || getSelection().isCollapsed)) c.focus(); };
-        $("#ideGuardar").onclick = guardarIde;
+        $("#ideGuardar").onclick = editorPrograma ? guardarArchivoActivoIde : guardarIde;
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
@@ -9298,15 +9330,22 @@ SOFTWARE.
         }, 0);
       }
 
-      async function guardarIde() {
+      function guardarArchivoActivoIde() {
+        const ruta = rutaDelEditorIde(editorActivoLspIde());
+        if (ruta && ide.archivos.some(archivo => archivo.ruta === ruta)) return guardarIde(ruta);
+      }
+
+      async function guardarIde(rutaActiva) {
         const est = ide; if (!est || est.guardando) return;
         if (est.formateandoGuardado) return;
-        clearTimeout(est.relojAutoguardado);
+        const rutaPc = est.pc && typeof rutaActiva === "string" ? rutaActiva : null;
+        if (!rutaPc) clearTimeout(est.relojAutoguardado);
+        const pendientes = [...est.sucios].filter(ruta => !rutaPc || ruta === rutaPc);
         const opcionesFormato = preferenciasIde();
-        if ([...est.sucios].some(ruta => formatearAlGuardarIde(ruta, opcionesFormato))) {
+        if (pendientes.some(ruta => formatearAlGuardarIde(ruta, opcionesFormato))) {
           est.formateandoGuardado = true;
           try {
-            for (const ruta of [...est.sucios]) {
+            for (const ruta of pendientes) {
               if (ide !== est) break;
               if (formatearAlGuardarIde(ruta, opcionesFormato)) await formatearIde(null, ruta, true);
             }
@@ -9316,7 +9355,7 @@ SOFTWARE.
           if (ide && $("#ideEstado")) estadoIde(t("O salvamento de {nome} foi interrompido porque a pasta foi fechada.", { nome: est.ej.titulo }));
           return;
         }
-        if (est.pc) return guardarEspacioPcIde(est);
+        if (est.pc) return guardarEspacioPcIde(est, rutaPc);
         if (est.ej.local) return guardarLocalIde(est);   // carpeta del computador: se graba en el disco
         sincronizarDocs(est);
         // foto de lo que se envía: si sigues editando durante el guardado, eso sigue marcado como "no guardado"
@@ -10825,13 +10864,14 @@ SOFTWARE.
 
       function mostrarPanelBarraIde(panel) {
         if (!ide || !window.codestudioNativo) return;
-        if (ide.panel === panel && (ide.panelAbierto || ide.panelMaximizado)) {
+        const maximizarPrevia = panel === "previa" && !!$(".es-programa #editor #ide");
+        if (ide.panel === panel && (ide.panelAbierto || ide.panelMaximizado) && (!maximizarPrevia || ide.panelMaximizado)) {
           alternarPanelInferiorIde(false);
           return;
         }
         ide.previaAmpliada = false;
         ide.ampliarPanelEjecucion = false;
-        ide.panelMaximizado = panel === "salida";
+        ide.panelMaximizado = panel === "salida" || maximizarPrevia;
         ide.panelAbierto = true;
         mostrarPanelIde(panel);
       }
@@ -14067,12 +14107,18 @@ SOFTWARE.
         ["tableta", 768, 1024],
         ["computadora"]
       ];
-      function htmlDispositivosIde() {
+      function htmlDispositivosIde(editorPrograma) {
         const opciones = [t("Celular"), t("Celular"), t("Tablet"), t("Computador")];
-        return '<div class="ide-dispositivos" role="group" aria-label="' + t("Tamanho da prévia") + '">' +
-          dispositivosActivosIde().map(([modo, ancho, alto, rotulo], indice) => `<button type="button" class="ide-mini" data-dispositivo-ide="${modo}" aria-pressed="false">
-            ${rotulo ? escaparHtml(t(rotulo)) : opciones[indice] + (ancho ? " " + ancho + "×" + alto : "")}</button>`).join("") +
-          `<button type="button" class="ide-mini" id="ideGirarPrevia" aria-pressed="false" disabled>${t("Girar")}</button></div>`;
+        const clase = editorPrograma ? "btn small ghost" : "ide-mini";
+        const botones = dispositivosActivosIde().map(([modo, ancho, alto, rotulo], indice) => `<button type="button" class="${clase}" data-dispositivo-ide="${modo}" aria-pressed="false">
+            ${rotulo ? escaparHtml(t(rotulo)) : opciones[indice] + (ancho ? " " + ancho + "×" + alto : "")}</button>`).join("");
+        const girar = `<button type="button" class="${clase}" id="ideGirarPrevia" aria-pressed="false" disabled>${t("Girar")}</button>`;
+        if (editorPrograma) return `
+          <button type="button" class="btn small ghost" popovertarget="ideMenuDispositivos">${iconoLucide("maximize-2")}${t("Expandir/dispositivo")} ▾</button>
+          <div class="ide-menu-cortes" id="ideMenuDispositivos" popover="auto">
+            <div class="ide-regla-cortes" role="group" aria-label="${t("Tamanho da prévia")}">${botones}${girar}</div>
+          </div>`;
+        return `<div class="ide-dispositivos" role="group" aria-label="${t("Tamanho da prévia")}">${botones}${girar}</div>`;
       }
       const claveDispositivoIde = est => "codestudioDispositivo:" + est.ej.id;
       const claveGiroPreviaIde = est => claveDispositivoIde(est) + ":girado";
@@ -14120,7 +14166,15 @@ SOFTWARE.
           if (!guardarAjusteIde(clavePerfilesIde(ide) + ":activo", evento.target.value)) pintarPerfilesIde();
         };
         pintarPerfilesIde();
-        document.querySelectorAll("[data-dispositivo-ide]").forEach(boton => boton.onclick = () => elegirDispositivoIde(boton.dataset.dispositivoIde));
+        const menu = $("#ideMenuDispositivos");
+        const botonMenu = menu?.previousElementSibling;
+        document.querySelectorAll("[data-dispositivo-ide]").forEach(boton => boton.onclick = () => {
+          elegirDispositivoIde(boton.dataset.dispositivoIde);
+          if (menu) {
+            menu.hidePopover();
+            botonMenu.focus();
+          }
+        });
         $("#ideGirarPrevia").onclick = girarPreviaIde;
         conectarFaseIde.observador?.disconnect();
         conectarFaseIde.observador = new ResizeObserver(ajustarPreviaFaseIde);
@@ -14337,6 +14391,7 @@ SOFTWARE.
         regla.hidden = marco.hidden;
         if (regla.hidden || ide.panel !== "previa" || $("#idePanel").hidden) {
           regla.menu.hidePopover();
+          $("#ideMenuDispositivos")?.hidePopover();
           return;
         }
         regla.medida.textContent = ancho + " px";
@@ -14396,7 +14451,8 @@ SOFTWARE.
         };
         const acciones = nodoDisenoIde("div", "ide-diseno-fila", botonCortes, regla.menu, estado);
         regla.append(acciones);
-        marco.before(regla);
+        if (marco.closest("#editor") && document.body.classList.contains("es-programa")) $("#ideNav").append(regla);
+        else marco.before(regla);
         const tirador = nodoDisenoIde("button", "ide-tirador-previa");
         tirador.type = "button";
         tirador.hidden = true;
@@ -19880,7 +19936,7 @@ self.addEventListener("fetch", evento => {
         }
       }
 
-      async function guardarEspacioPcIde(est) {
+      async function guardarEspacioPcIde(est, rutaActiva = null) {
         if (est.guardando) return;
         est.guardando = true; if (ide === est) estadoIde(t("Salvando…"));
         try {
@@ -19888,7 +19944,7 @@ self.addEventListener("fetch", evento => {
             if (!espacioPcVivo(est)) return;
             let conflicto;
             for (const a of est.archivos) {
-              if (!est.sucios.has(a.ruta)) continue;
+              if ((rutaActiva && a.ruta !== rutaActiva) || !est.sucios.has(a.ruta)) continue;
               if (!a.faltaPc && !est.pc.conflictos.has(a.ruta)) await escribirArchivoPcIde(est, a);
               if (est.pc.conflictos.has(a.ruta) && (!conflicto || a.ruta === est.activo)) conflicto = a;
             }
@@ -32897,9 +32953,19 @@ self.addEventListener("fetch", evento => {
         void comprobarPuenteEscritorio();
         setInterval(comprobarPuenteEscritorio, 30000);
         document.addEventListener("keydown", evento => {
-          if ($("dialog[open]") || evento.repeat) return;
           const tecla = teclaIde(evento);
           const editor = $("#editor.active #ide");
+          if (editor && tecla === "Ctrl+S") {
+            evento.preventDefault();
+            evento.stopPropagation();
+            if (!evento.repeat && !$("dialog[open]")) void guardarArchivoActivoIde();
+            return;
+          }
+          if ($("dialog[open]") || evento.repeat) return;
+          if (tecla === "Escape" && editor?.querySelector(".ide-menu-cortes:popover-open")) {
+            evento.stopPropagation();
+            return;
+          }
           if (tecla === "Escape" && editor && ide?.panelMaximizado) {
             evento.preventDefault(); evento.stopPropagation(); alternarMaximoPanelIde();
             return;
