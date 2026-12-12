@@ -30524,7 +30524,7 @@ self.addEventListener("fetch", evento => {
       function elegirAgenteOrquestacion(prompt, estados = []) {
         const texto = prompt.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
         const reglas = [
-          [/\b(tela|pantalla|interface|interfaz|css|html|layout|botao|boton)\b/, "codex", "O pedido envolve tela ou interface."],
+          [/\b(tela|pantalla|interface|interfaz|css|html|layout|visual|design|botao|boton)\b/, "codex", "O pedido envolve tela ou interface."],
           [/\b(revisar|revisao|revision|segunda opini(?:ao|on))\b/, "gemini", "O pedido envolve revisão ou segunda opinião."],
           [/\b(rapido|explica|explicar|resumo|resumen|local|privado)\b/, "ollama", "O pedido indica uma resposta rápida, explicação, resumo ou trabalho local."]
         ];
@@ -30540,6 +30540,27 @@ self.addEventListener("fetch", evento => {
           if (agente) return { agente, motivo: "O agente preferido está indisponível ou sem cota." };
         }
         return { agente: "", motivo: "Nenhum agente adequado está disponível para esta tarefa." };
+      }
+
+      function planoLocalOrquestacion(pedido, estados = []) {
+        const linhas = pedido.split(/\r?\n/).filter(linha => linha.trim());
+        const itens = linhas.map(linha => linha.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+?)\s*$/)?.[1]);
+        const partes = itens.length > 1 && itens.length <= 6 && itens.every(Boolean) ? itens : [pedido];
+        const usados = new Set();
+        const pasos = partes.map((instruccion, i) => {
+          const disponiveis = estados.filter(estado => !usados.has(estado.id));
+          const bloqueados = [...usados].map(id => ({ id, estado: "inactivo" }));
+          const ocupados = [...disponiveis, ...bloqueados];
+          const primero = elegirAgenteOrquestacion(instruccion, ocupados);
+          const { agente } = primero.agente ? primero : elegirAgenteOrquestacion(instruccion, estados);
+          if (agente) usados.add(agente);
+          return { agente, instruccion: instruccion.length <= 4000 ? instruccion
+            : partes.length > 1 ? `Execute integralmente o item ${i + 1} da lista do pedido.`
+              : "Execute integralmente a tarefa descrita no pedido." };
+        });
+        if (pasos.some(paso => !paso.agente)) return null;
+        return { resumen: pedido.trim().slice(0, 120), pasos, local: true,
+          requiereContexto: partes.some(parte => parte.length > 4000) };
       }
 
       // El puente es la fuente de las tareas, la actividad y las posiciones del flujo.
@@ -31342,6 +31363,8 @@ self.addEventListener("fetch", evento => {
           if (error.rutaAusente) return t("Esta função ainda não está disponível na ponte.");
           if (codigo === "proyecto" || codigo === "no_encontrado" || error.estado === 404)
             return t("A pasta desse projeto não existe mais. Escolha outro ou crie um novo.");
+          if (codigo === "agente_sin_cuota") return t("O agente selecionado está sem cota. Escolha um agente disponível.");
+          if (codigo === "paralelo") return t("Para executar em paralelo, escolha agentes diferentes.");
           if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
           if (codigo === "sin_cli") {
             const nombre = detalle.replace(/\s+não instalado$/i, "").trim() || nombreAgente(agente);
@@ -31395,6 +31418,14 @@ self.addEventListener("fetch", evento => {
           resumen.value = plan.resumen;
           resumen.required = true;
           const confirmar = botonEnviar("Confirmar e executar");
+          const paralelo = nodo("input", "");
+          paralelo.type = "checkbox";
+          const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto;
+          paralelo.checked = permiteParalelo && plan.paralelo === true && plan.pasos.length > 1
+            && new Set(plan.pasos.map(p => p.agente)).size === plan.pasos.length;
+          const campoParalelo = campo("Executar tarefas independentes em paralelo", paralelo);
+          campoParalelo.hidden = !permiteParalelo || plan.pasos.length < 2;
+          campoParalelo.title = t("Cada agente trabalha em sua própria branch. Os resultados aparecem no histórico.");
           const volver = botonPanel(t("Voltar ao pedido"), () => {
             bloqueo.abort();
             editor.remove();
@@ -31418,6 +31449,7 @@ self.addEventListener("fetch", evento => {
               campos.delete(fila);
               fila.remove();
               confirmar.disabled = !campos.size;
+              if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; }
               (campos.values().next().value?.agente || volver).focus();
             });
             campos.set(fila, { agente, instruccion });
@@ -31425,7 +31457,7 @@ self.addEventListener("fetch", evento => {
             fila.append(controles);
             pasos.append(fila);
           }
-          editor.append(nodo("h3", t("Plano do Muse")));
+          editor.append(nodo("h3", t(plan.local ? "Plano de delegação" : "Plano do Muse")));
           if (destino) editor.append(nodo("p", destino, "orq-detalle"));
           editor.append(campo("Resumo", resumen));
           for (const cambio of comoLista(cambios)) {
@@ -31433,7 +31465,7 @@ self.addEventListener("fetch", evento => {
               paso: cambio.paso, agente: nombreAgente(cambio.agente), anterior: nombreAgente(cambio.anterior),
             }), "orq-estado"));
           }
-          editor.append(pasos, aviso, volver, confirmar);
+          editor.append(pasos, campoParalelo, aviso, volver, confirmar);
           formulario.hidden = true;
           dialogo.append(editor);
           resumen.focus();
@@ -31447,18 +31479,36 @@ self.addEventListener("fetch", evento => {
               aviso.textContent = t("Preencha o resumo e a instrução de cada passo.");
               return;
             }
+            if (paralelo.checked && new Set(definicion.map(p => p.agente)).size !== definicion.length) {
+              aviso.textContent = t("Para executar em paralelo, escolha agentes diferentes.");
+              return;
+            }
             const nombre = (titulo || resumen.value.trim()).slice(0, 80);
             const controles = [...editor.elements, dialogo.querySelector("button")];
             enviando = true;
             controles.forEach(control => { control.disabled = true; });
             aviso.textContent = t("Iniciando…");
             try {
+              if (paralelo.checked) {
+                const { resultados } = await pedirPuente("/delegar", { espera: 75000, datos: {
+                  pasos: definicion, proyecto, tarea: pedido,
+                } });
+                const iniciados = comoLista(resultados).filter(r => r.id);
+                const erros = comoLista(resultados).filter(r => r.error)
+                  .map(r => `${nombreAgente(r.agente)}: ${errorOrquestacion(new Error(r.error), r.agente)}`);
+                if (!iniciados.length) throw Object.assign(new Error("delegar"), { mensaje: erros.join(" · ") });
+                dialogo.close();
+                abrirHistorial(origen);
+                await consultarEjecuciones(true);
+                indicar(erros.length ? erros.join(" · ") : t("{total} tarefas iniciadas em paralelo.", { total: iniciados.length }));
+                return;
+              }
               const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto } });
               if (!respuesta.flujo?.id) throw new Error("flujo");
               guardado = respuesta.flujo.id;
-              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto);
+              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true);
             } catch (error) {
-              aviso.textContent = errorOrquestacion(error);
+              aviso.textContent = error.mensaje || errorOrquestacion(error);
             } finally {
               controles.forEach(control => { control.disabled = false; });
               enviando = false;
@@ -31466,9 +31516,10 @@ self.addEventListener("fetch", evento => {
           };
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
-            id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {})
+            id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
+            ...(evitarSinCuota ? { evitar_sin_cuota: true } : {})
           } });
           ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
             inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
@@ -31610,12 +31661,9 @@ self.addEventListener("fetch", evento => {
             formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
           }
           if (campoNombre) formulario.append(campoNombre);
-          const bruto = nodo("pre", "", "orq-detalle"), usarCode = botonPanel(t("Usar o Code"), () => {
-            selectorAgente.value = "";
-            aviso.textContent = bruto.textContent = "";
-            bruto.hidden = usarCode.hidden = true;
-            actualizarAgente();
-            enviar.focus();
+          const bruto = nodo("pre", "", "orq-detalle"), usarCode = botonPanel(t("Planejar com agentes disponíveis"), () => {
+            if (!proyecto.value || !prompt.value.trim()) { enviar.focus(); return; }
+            void mostrarPlanAlternativo(prompt.value.trim());
           });
           bruto.hidden = usarCode.hidden = true;
           formulario.append(confirmacion, aviso, bruto, usarCode, enviar);
@@ -31667,6 +31715,32 @@ self.addEventListener("fetch", evento => {
             }).catch(() => {});
           }
           proyecto.onchange = actualizarProyecto;
+          const estadoAtual = () => solicitarPuenteIde("/orquestacion").then(v => {
+            guardarRespuesta(v);
+            pintar();
+            return v.agentes;
+          }).catch(() => datos?.agentes || []);
+          const textoDestino = () => [proyecto.value === "nuevo" ? nombreProyecto.value.trim() : proyecto.selectedOptions[0]?.textContent,
+            ubicacionProyecto.textContent].filter(Boolean).join(" · ");
+          const esInstalacion = () => {
+            const ruta = listaProyectos.find(p => p.id === proyecto.value)?.ruta;
+            return typeof ruta === "string" && /(?:^|[/\\])codestudio-app[/\\]?$/.test(ruta);
+          };
+          async function mostrarPlanAlternativo(pedido) {
+            if (!pedido || formulario.hidden || (proyecto.value === "nuevo" && !nombreProyecto.value.trim())) return false;
+            if (esInstalacion()) {
+              aviso.textContent = t("Escolha a pasta do código-fonte. A pasta codestudio-app é a instalação.");
+              return false;
+            }
+            const estados = await estadoAtual();
+            if (!dialogo.open) return false;
+            const plan = planoLocalOrquestacion(pedido, estados);
+            if (!plan) return false;
+            bruto.hidden = usarCode.hidden = true;
+            mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen,
+              nombreProyecto.value.trim(), [], textoDestino());
+            return true;
+          }
           function actualizarAgente() {
             const automatico = (desdeInicio || permiteMuse) && !selectorAgente.value;
             const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value, datos?.agentes) : null;
@@ -31693,6 +31767,10 @@ self.addEventListener("fetch", evento => {
             evento.preventDefault();
             if (formulario.hidden || enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
             const pedido = prompt.value.trim();
+            if (esInstalacion()) {
+              aviso.textContent = t("Escolha a pasta do código-fonte. A pasta codestudio-app é a instalação.");
+              return;
+            }
             if (!flujo && !agente) {
               aviso.textContent = t("Nenhum agente adequado está disponível para esta tarefa.");
               return;
@@ -31732,10 +31810,8 @@ self.addEventListener("fetch", evento => {
                   throw Object.assign(new Error("respuesta_invalida"), { bruto });
                 }
                 aviso.textContent = "";
-                const destino = [nuevo ? nombreProyecto.value.trim() : proyecto.selectedOptions[0]?.textContent,
-                  ubicacionProyecto.textContent].filter(Boolean).join(" · ");
                 mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto.value, titulo.value.trim(), origen,
-                  nombreProyecto.value.trim(), cambios, destino);
+                  nombreProyecto.value.trim(), cambios, textoDestino());
                 return;
               }
               if (flujo) {
@@ -31744,7 +31820,7 @@ self.addEventListener("fetch", evento => {
                 return;
               } else {
                 const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
-                  agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(),
+                  agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(), evitar_sin_cuota: true,
                   ...(nuevo ? { nombre_proyecto: nombreProyecto.value.trim() } : {}),
                   ...(configuracion.tarea_id ? { tarea_id: configuracion.tarea_id } : {}),
                   ...(agente === "muse" && configuracion.canal_muse ? { canal_muse: configuracion.canal_muse } : {})
@@ -31760,7 +31836,9 @@ self.addEventListener("fetch", evento => {
               void consultarEjecuciones();
             } catch (error) {
               aviso.textContent = planear || agente === "muse" ? errorMuse(error) : errorOrquestacion(error, agente);
+              if (error.message === "agente_sin_cuota" && await mostrarPlanAlternativo(pedido)) return;
               if (planear) {
+                if (["sin_muse", "ocupado", "agentes_indisponibles"].includes(error.message) && await mostrarPlanAlternativo(pedido)) return;
                 usarCode.hidden = false;
                 bruto.textContent = error.bruto || "";
                 bruto.hidden = !bruto.textContent;

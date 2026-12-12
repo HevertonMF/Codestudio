@@ -1,4 +1,12 @@
 window.INTERFAZ_ES = {
+ "Planejar com agentes disponíveis": "Planificar con agentes disponibles",
+ "Plano de delegação": "Plan de delegación",
+ "O agente selecionado está sem cota. Escolha um agente disponível.": "El agente seleccionado ha agotado su cuota. Elige un agente disponible.",
+ "Para executar em paralelo, escolha agentes diferentes.": "Para ejecutar en paralelo, elige agentes distintos.",
+ "Executar tarefas independentes em paralelo": "Ejecutar tareas independientes en paralelo",
+ "{total} tarefas iniciadas em paralelo.": "{total} tareas iniciadas en paralelo.",
+ "Cada agente trabalha em sua própria branch. Os resultados aparecem no histórico.": "Cada agente trabaja en su propia rama. Los resultados aparecen en el historial.",
+ "Escolha a pasta do código-fonte. A pasta codestudio-app é a instalação.": "Elige la carpeta del código fuente. La carpeta codestudio-app corresponde a la instalación.",
  "Projeto aberto": "Proyecto abierto",
  "Projetos vinculados": "Proyectos vinculados",
  "Branch atual: {rama}": "Rama actual: {rama}",

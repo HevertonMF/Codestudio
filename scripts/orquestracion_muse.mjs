@@ -185,6 +185,7 @@ function mensajePlan(pedido, proyecto, agentes) {
     "Elige por aptitud para cada paso y evita agentes no disponibles o con cuota agotada. No supongas que una cuota desconocida está disponible ni reemplaces un agente que modifica archivos con uno de solo texto.",
     `Estado observado de los agentes: ${agentes.map(a => `${a.id}: ${a.estado}, ${a.restante === null ? "cuota desconocida" : `${a.restante}% restante`}`).join("; ") || "desconocido"}`,
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
+    "Incluye paralelo: true solo si cada paso es independiente, en una parte distinta, y usa un agente diferente. Si un paso consume el resultado de otro, paralelo: false.",
     "Responde SOLO con un bloque ```json, sin nada más, con esta forma exacta:",
     '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',
     "",
@@ -212,7 +213,7 @@ export function validarPlan(d) {
     if (!AGENTES_EJECUTAN.includes(agente) || !instruccion || instruccion.length > MAX_INSTRUCCION) return null;
     pasos.push({ agente, instruccion });
   }
-  return { resumen, pasos };
+  return { resumen, pasos, ...(d.paralelo === true ? { paralelo: true } : {}) };
 }
 function nombreProyecto(proyecto, proyectos) {
   if (proyecto === "nuevo") return "un proyecto nuevo (carpeta vacía con git)";

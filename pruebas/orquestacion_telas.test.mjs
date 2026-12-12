@@ -238,3 +238,19 @@ test("conectar un nodo Muse conserva las conexiones de los demás agentes", () =
   assert.equal(conCodex.codex.hidden, true, "la línea manual ya dibuja esa conexión");
   assert.equal(conCodex.claude.hidden, false);
 });
+
+test("el plan alternativo evita Codex bloqueado y distribuye una lista entre agentes distintos", () => {
+  const [elegir] = html.match(/^      function elegirAgenteOrquestacion\([\s\S]*?^      }/m);
+  const [plan] = html.match(/^      function planoLocalOrquestacion\([\s\S]*?^      }/m);
+  const planear = runInNewContext(`${elegir}\n${plan}\nplanoLocalOrquestacion`);
+  const estados = [
+    { id: "codex", cuotas: [{ restante: 0 }] },
+    { id: "claude", cuotas: [{ restante: 42 }] },
+    { id: "gemini", cuotas: [{ restante: 80 }] },
+  ];
+  const resultado = planear("- Melhorar o visual\n- Revisar acessibilidade", estados);
+  assert.equal(resultado.pasos[0].agente, "claude");
+  assert.equal(resultado.pasos[1].agente, "gemini");
+  assert.match(panel, /"sin_muse", "ocupado", "agentes_indisponibles"[^]*?await mostrarPlanAlternativo\(pedido\)/);
+  assert.match(panel, /if \(paralelo.checked\) \{\s*const \{ resultados \} = await pedirPuente\("\/delegar"/);
+});

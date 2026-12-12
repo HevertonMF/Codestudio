@@ -1045,3 +1045,33 @@ test("flujo: crea y vincula un proyecto nuevo antes de ejecutar sus pasos", asyn
   assert.equal(paso.ruta, proyecto.ruta);
   await post("/pc/orquestacion/cancelar", { id: respuesta.cuerpo.ejecucion_flujo });
 });
+
+test("delegación paralela distribuye instrucciones y crea ramas independientes", async () => {
+  const rota = "/pc/orquestacion/delegar";
+  const pasos = [{ agente: "gemini", instruccion: "Ajustar estilos" }, { agente: "claude", instruccion: "Documentar ajustes" }];
+  assert.equal((await post(rota, { proyecto: PROYECTO, tarea: "x", pasos: [pasos[0], pasos[0]] })).cuerpo.error, "paralelo");
+  const lanzado = await post(rota, { proyecto: PROYECTO, tarea: "Dos partes independientes", pasos });
+  assert.equal(lanzado.status, 200, JSON.stringify(lanzado.cuerpo));
+  assert.deepEqual(lanzado.cuerpo.resultados.map(x => x.agente), ["gemini", "claude"]);
+  const ids = lanzado.cuerpo.resultados.map(x => x.id);
+  assert.ok(ids.every(Boolean), JSON.stringify(lanzado.cuerpo));
+  const [a, b] = await Promise.all(ids.map(id => esperar(async () => {
+    const x = await ejecucion(id);
+    return x.estado === "trabajando" && x;
+  })));
+  assert.notEqual(a.rama, b.rama);
+  const pedidos = llamadasOrca().filter(a => a[0] === "worktree").map(a => a[a.indexOf("--prompt") + 1]);
+  assert.ok(pedidos.some(p => p.includes("Ajustar estilos") && !p.includes("Documentar ajustes")));
+  assert.ok(pedidos.some(p => p.includes("Documentar ajustes") && !p.includes("Ajustar estilos")));
+});
+
+test("el aviso del proveedor bloquea el despacho protegido antes de crear una rama", async () => {
+  const cuotas = await import("../scripts/orquestracion_cuotas.mjs");
+  cuotas.registrarBloqueoCuota("codex", "You've hit your usage limit.");
+  const bloqueado = await post("/pc/orquestacion/ejecutar", {
+    agente: "codex", prompt: "x", proyecto: PROYECTO, evitar_sin_cuota: true,
+  });
+  assert.equal(bloqueado.status, 429);
+  assert.equal(bloqueado.cuerpo.error, "agente_sin_cuota");
+  assert.ok(!llamadasOrca().some(a => a[0] === "worktree"));
+});

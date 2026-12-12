@@ -38,7 +38,7 @@
 // El estado se guarda en ~/.config/codestudio/orquestacion.json (el mismo archivo del panel; escritura atómica 0600):
 // «ejecuciones», «flujos» y «flujos_ejec». Mientras haya algo activo, cada ~5 s se consulta el Orca.
 import { execFile, spawn } from "node:child_process";
-import { registrarCuotaClaude } from "./orquestracion_cuotas.mjs";
+import { bloqueoCuota, cuotasAgentes, pareceErrorDeCuota, registrarBloqueoCuota, registrarCuotaClaude } from "./orquestracion_cuotas.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -654,7 +654,10 @@ function terminar(id, estado, extra = {}) {
     Object.assign(x, extra, { estado, fin: Date.now() });
     x.duracion_ms = x.fin - x.inicio;
     delete x.atencion;
-    if (estado === "error") x.error = corto(texto(x.error || "error", 1000), MAX_ERROR);
+    if (estado === "error") {
+      registrarBloqueoCuota(x.agente, x.error);
+      x.error = corto(texto(x.error || "error", 1000), MAX_ERROR);
+    }
     if (!x.ejecucion_flujo) moverTarea(e, x.tarea_id, estado === "terminado" ? "resuelto" : "fila");
     const palabra = { terminado: "terminada", error: "com erro", cancelado: "cancelada" }[estado];
     anotarOrquestacion(e, `Execução ${palabra} (${nombreAgente(x.agente)}): ${x.titulo}`);
@@ -751,6 +754,7 @@ async function revisarUna(ej) {
     else if (agente.state === "done" && (ej.visto_trabajando || ahora - ej.inicio > DONE_MINIMO_MS)) {
       const leido = await leerAgente(cambios.sesion);
       const resumen = leido?.resumen || corto(texto(agente.lastAssistantMessage, 2000), MAX_RESUMEN) || "(sem resposta)";
+      if (pareceErrorDeCuota(resumen)) return terminar(ej.id, "error", { ...cambios, error: resumen });
       return terminar(ej.id, "terminado", { ...cambios, resumen });
     }
     actualizarEj(ej.id, cambios);
@@ -759,6 +763,7 @@ async function revisarUna(ej) {
   if (ej.visto && ej.sesion) {
     // ya no aparece (pestaña cerrada o worktree dormido): lo último que dijo
     const leido = await leerAgente(ej.sesion);
+    if (pareceErrorDeCuota(leido?.resumen)) return terminar(ej.id, "error", { error: leido.resumen });
     if (leido?.resumen) return terminar(ej.id, "terminado", { resumen: leido.resumen });
     return terminar(ej.id, "error", { error: "agente_cerrado" });
   }
@@ -982,8 +987,15 @@ async function prepararCarpetaNueva(destino, nombre, tarea, conOrca) {   // conO
   }
 }
 
+function tieneCupo(agente, cuotas) {
+  return !bloqueoCuota(agente) && !(cuotas[agente] || []).some(v => v.restante === 0);
+}
+
 async function ejecutar(c, proyectos, vincular) {
   if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
+  if (c.evitar_sin_cuota === true && !tieneCupo(c.agente, cuotasAgentes(buscarEjecutable("codex")))) {
+    throw falla("agente_sin_cuota", 429, c.agente);
+  }
   if (typeof c.prompt !== "string" || !c.prompt.trim()) throw falla("prompt");
   if (c.prompt.length > MAX_PROMPT) throw falla("prompt_grande");
   const prompt = c.prompt.trim();
@@ -1041,6 +1053,11 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
   const agentes = flujo.pasos.map(p => p.agente);
+  if (c.evitar_sin_cuota === true) {
+    const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+    const bloqueado = agentes.find(a => !tieneCupo(a, cuotas));
+    if (bloqueado) throw falla("agente_sin_cuota", 429, bloqueado);
+  }
   const conRama = agentes.some(usaRama);
   let proyecto;
   if (c.proyecto === "nuevo") {
@@ -1082,6 +1099,28 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   catch (err) { cerrarFlujo(fe.id, "error", err.message); throw err; }
   const actual = leerGuardado().flujos_ejec.find(f => f.id === fe.id);
   return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), ...(fe.modo ? { modo: fe.modo } : {}), ...(proyecto ? { proyecto } : {}) };
+}
+
+// Cada tarea paralela corre en una rama propia y aparece como ejecución individual.
+async function delegarEnParalelo(c, proyectos, vincular) {
+  const pasos = pasosValidos(c?.pasos);
+  if (!pasos || pasos.length < 2 || new Set(pasos.map(p => p.agente)).size !== pasos.length) throw falla("paralelo");
+  const tarea = texto(c.tarea, MAX_TAREA);
+  if (!tarea) throw falla("tarea");
+  if (contarActivas(leerGuardado()) + pasos.length > MAX_ACTIVAS) throw falla("ocupado", 429);
+  if (c.proyecto === "nuevo" || c.proyecto === "ninguno") throw falla("proyecto", 400);
+  const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+  const bloqueado = pasos.find(p => !tieneCupo(p.agente, cuotas));
+  if (bloqueado) throw falla("agente_sin_cuota", 429, bloqueado.agente);
+  const preparadas = pasos.map(p => ({
+    agente: p.agente, proyecto: c.proyecto, canal_muse: p.canal_muse, evitar_sin_cuota: true,
+    titulo: corto(p.instruccion.split("\n")[0], MAX_TITULO),
+    prompt: `Sua parte da tarefa:\n${p.instruccion}\n\nTrabalhe só na sua parte. Outras IAs cuidam das demais partes em paralelo. Não publique nem faça merge.`,
+  }));
+  const resultados = await Promise.allSettled(preparadas.map(p => ejecutar(p, proyectos, vincular)));
+  return { resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
+    agente: pasos[i].agente, error: r.reason.message, ...(r.reason.detalle ? { detalle: r.reason.detalle } : {}),
+  }) };
 }
 
 // ---- lo que el Muse revisa de un flujo: resumen y diff --stat de cada paso (POST /pc/orquestacion/muse/revisar) ----
@@ -1257,7 +1296,7 @@ export function ejecucionesParaPanel(e) {
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
-    "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones"];
+    "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar"];
   if (!rutas.includes(ruta)) return false;
   const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
@@ -1274,6 +1313,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/ejecucion": responder(200, await detalle(url?.searchParams?.get("id") || "")); break;
       case "/pc/orquestacion/cancelar": { const c = await leerCuerpo(req); responder(200, await cancelar(typeof c?.id === "string" ? c.id : "")); break; }
       case "/pc/orquestacion/chat": responder(200, await chat(await leerCuerpo(req))); break;
+      case "/pc/orquestacion/delegar": responder(200, await delegarEnParalelo(await leerCuerpo(req), proyectos, vincular)); break;
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));

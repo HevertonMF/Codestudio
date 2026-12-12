@@ -4,6 +4,20 @@ import { createInterface } from "node:readline";
 
 const INTERVALO = 5 * 60_000;
 const cuotasClaude = new Map();
+const bloqueos = new Map();
+
+export function pareceErrorDeCuota(error) {
+  return /\b(?:usage_limit_reached|rate_limit_exceeded|resource_exhausted|quota_exceeded)\b|(?:you(?:'ve| have) (?:hit|reached)|you(?:'re| are) out of) (?:your )?(?:usage limit|quota|tokens|credits)|(?:quota|usage limit|rate limit) (?:exceeded|reached|exhausted)|limite de uso atingido/i.test(error || "");
+}
+
+export function registrarBloqueoCuota(agente, error) {
+  if (pareceErrorDeCuota(error)) bloqueos.set(agente, Date.now() + INTERVALO);
+}
+
+export function bloqueoCuota(agente) {
+  const renueva = bloqueos.get(agente);
+  return renueva > Date.now() ? { restante: 0, minutos: null, renueva: null } : null;
+}
 let cuadroCodex = { ventanas: [], proximaConsulta: 0 };
 
 function ventana(usado, minutos, renueva) {

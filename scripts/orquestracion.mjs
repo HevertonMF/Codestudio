@@ -24,7 +24,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
 
-import { cuotasAgentes } from "./orquestracion_cuotas.mjs";
+import { bloqueoCuota, cuotasAgentes } from "./orquestracion_cuotas.mjs";
 
 export const AGENTES = ["code", "claude", "codex", "gemini", "ollama", "muse"];
 export const FASES = ["fila", "delegando", "ejecutando", "resuelto"];
@@ -249,7 +249,7 @@ export async function vistaOrquestacion() {
       detalle = ocupadas.length === 1 ? ocupadas[0].titulo : `${plural(ocupadas.length, "tarefa", "tarefas")} em execução`;
     }
     if (fila && estado !== "inactivo") detalle += ` · ${fila} na fila`;
-    return { id, nombre: NOMBRES_AGENTES[id], estado, detalle: corto(detalle, 200), ...(cuotas[id]?.length ? { cuotas: cuotas[id] } : {}) };
+    return { id, nombre: NOMBRES_AGENTES[id], estado, detalle: corto(detalle, 200), ...(bloqueoCuota(id) ? { cuotas: [bloqueoCuota(id)] } : cuotas[id]?.length ? { cuotas: cuotas[id] } : {}) };
   });
   // el Code, en el centro, coordina: trabaja si algún otro trabaja
   const quienes = agentes.filter(a => a.estado === "trabajando").map(a => a.nombre);
