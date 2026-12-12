@@ -180,9 +180,38 @@ test("La elección por palabras clave respeta los acentos, los límites y la pri
   }
 });
 
-test("la paleta encuentra a Muse y abre su planificación al elegirlo o soltarlo", () => {
+test("la paleta permite colocar un nodo Muse desde el clic o al arrastrar", () => {
   assert.match(panel, /const muse = esMuse\("code"\);[^]*?muse \? \["code", \.\.\.trabajadores\] : trabajadores/);
   assert.match(panel, /\${nombre} \${papel}.*includes\(filtro\)/);
-  assert.match(panel, /if \(esOrquestador\) void pedirEjecucion\(\{ desdeInicio: true \}, boton\)/);
-  assert.match(panel, /escena.ondrop[^]*?if \(esMuse\(id\)\) void pedirEjecucion\(\{ desdeInicio: true \}/);
+  assert.match(panel, /if \(esOrquestador\) agregarNodoMuse\(\)/);
+  assert.match(panel, /escena.ondrop[^]*?if \(esMuse\(id\)\) agregarNodoMuse\(puntoPlano\(evento\)\)/);
+  assert.match(panel, /montarNodo\("muse", agentes.muse\)/);
+  assert.match(panel, /museGuardado[^]*?montarMuse\(museGuardado.x, museGuardado.y\)/);
+});
+
+test("el enlace de Muse se conserva fuera de la cadena de agentes", () => {
+  const [conectar] = panel.match(/^        function conectar\(origen, destino, informar = true\) \{[\s\S]*?^        \}/m);
+  const ejecutar = runInNewContext(`
+    let enlaceMuse, editandoFlujo = false, guardadas = 0, aviso = "";
+    const agentes = { muse: { tipo: "muse" }, code: { tipo: "code" }, codex: { tipo: "codex" } };
+    const trabajadores = ["codex"], enlaces = new Map();
+    const limpiarPuerto = () => {}, dibujar = () => {}, actualizarEditorFlujo = () => {};
+    const indicar = texto => { aviso = texto; }, t = texto => texto;
+    const crearEnlace = (origen, destino) => ({ origen, destino });
+    const quitarEnlace = () => { enlaceMuse = null; };
+    const guardarNodoMuse = () => { guardadas++; };
+    ${conectar}
+    (origen, destino) => {
+      conectar(origen, destino);
+      return { muse: enlaceMuse?.origen, guardadas, aviso, pasos: enlaces.size };
+    }
+  `);
+  assert.equal(ejecutar("muse", "codex").aviso, "Conecte o Muse ao Orquestrador.");
+  assert.equal(ejecutar("code", "codex").pasos, 1);
+  assert.equal(ejecutar("code", "muse").muse, "code");
+  const invertido = ejecutar("muse", "code");
+  assert.equal(invertido.muse, "muse");
+  assert.equal(invertido.pasos, 1);
+  assert.equal(invertido.guardadas, 2);
+  assert.match(panel, /if \(id === "muse"\) \{\s*if \(enlaceMuse\) void pedirEjecucion/);
 });

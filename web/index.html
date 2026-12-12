@@ -2456,7 +2456,8 @@
     #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:182px; }
     #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
     .es-programa #orquestacion .orq-nodo[data-orq-nodo="code"] .orq-icono,
-    .es-programa #orquestacion [data-orq-muse-paleta] .orq-icono {
+    .es-programa #orquestacion [data-orq-muse-paleta] .orq-icono,
+    .es-programa #orquestacion .orq-nodo[data-orq-nodo="muse"] .orq-icono {
       background:linear-gradient(135deg,#91baff,#b69aff,#eca9ef);
     }
     #orquestacion .orq-plan { margin:0; padding-inline-start:24px; }
@@ -30555,6 +30556,9 @@ self.addEventListener("fetch", evento => {
         const limitar = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
         const claveEstadoMuse = "codestudioEstadoMuse";
         let estadoMuse = leerAjusteIde(claveEstadoMuse, "");
+        const claveNodoMuse = "codestudioNodoMuseOrquestacion";
+        let enlaceMuse;
+        const nombreMuse = "Muse";
         let datos = null, reloj, consulta = null, operando = false, arrastre = null;
         let revisionTareas = "", revisionRegistro = "", revisionNodos = "", revisionPaleta = "";
         let filtro = "", filtroFase = "", bloqueado = false, ajustado = true, tituloPersonalizado = "";
@@ -30653,7 +30657,7 @@ self.addEventListener("fetch", evento => {
         const listaTareas = control("tareas"), selectorFase = buscar("#orq-fase"), aviso = control("aviso");
         const porAgente = id => datos?.agentes.find(agente => agente.id === id);
         const esMuse = id => id === "code" && document.body.classList.contains("es-programa");
-        const nombreAgente = id => esMuse(id) ? "Muse" : t(Object.hasOwn(agentes, id) ? agentes[id].nombre : "Code");
+        const nombreAgente = id => esMuse(id) && !agentes.muse ? nombreMuse : t(Object.hasOwn(agentes, id) ? agentes[id].nombre : "Code");
         const fecha = valor => {
           if (!valor) return "";
           const instante = new Date(valor);
@@ -30685,6 +30689,10 @@ self.addEventListener("fetch", evento => {
           marca.setAttribute("aria-hidden", "true");
           boton.append(principal);
           if (trabajadores.includes(agente.tipo)) boton.append(accion, marca);
+          if (id === "muse") {
+            const quitar = botonPanel(t("Remover nó"), quitarNodoMuse, "orq-ejecutar");
+            boton.append(quitar);
+          }
           const puerto = (lado, rotulo) => {
             const control = botonPanel("", () => elegirPuerto(id, lado), `orq-puerto orq-${lado}`);
             control.setAttribute("aria-label", t(rotulo, { agente: nombreAgente(id) }));
@@ -30781,6 +30789,7 @@ self.addEventListener("fetch", evento => {
             trazarEnlace(curva, inicio, fin);
             curva.toggleAttribute("data-activa", pasosActuales.has(destino) || agenteActivo(agentes[destino].tipo));
           }
+          if (enlaceMuse) trazarEnlace(enlaceMuse.curva, extremo(enlaceMuse.origen, true), extremo(enlaceMuse.destino, false));
           if (conexion) {
             trazarEnlace(conexion.curva, extremo(conexion.origen, true), conexion.fin);
           }
@@ -30928,6 +30937,13 @@ self.addEventListener("fetch", evento => {
         for (const tipo of ["pointerup", "pointercancel", "lostpointercapture"]) escena.addEventListener(tipo, terminarPuntero);
 
         function guardarPosicion(id, nueva) {
+          if (id === "muse") {
+            Object.assign(agentes.muse, nueva);
+            situar(id, nueva);
+            guardarNodoMuse();
+            dibujar();
+            return;
+          }
           if (agentes[id].extra) { situar(id, nueva); dibujar(); return; }
           nueva = { x: limitar(nueva.x, -1e6, 1e6), y: limitar(nueva.y, -1e6, 1e6) };
           // Evita confundir un punto nuevo del origen con una posición orbital antigua.
@@ -31002,9 +31018,10 @@ self.addEventListener("fetch", evento => {
             const titulo = id === "code" ? `${nombreAgente(id)} · ${t("Orquestrador")}` : nombreAgente(id);
             const modelo = id === "inicio" ? t("Clique para pedir uma tarefa") : id === "code"
               ? t("{total} tarefas", { total: datos?.tareas.length || 0 })
+              : id === "muse" ? t("Planeja e revisa")
               : (agente.tipo === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || agente.tipo;
             agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
-            if (esMuse(id)) agente.principal.append(nodo("span", t(estadoMuse === "abierto" ? "Muse aberto" :
+            if (id === "muse" || (esMuse(id) && !agentes.muse)) agente.principal.append(nodo("span", t(estadoMuse === "abierto" ? "Muse aberto" :
               estadoMuse === "cerrado" ? "Muse fechado" : "Estado desconhecido"), "orq-estado"));
             if (document.body.classList.contains("es-programa") && id !== "inicio") {
               const cuotas = (porAgente(agente.tipo)?.cuotas || []).filter(cuota => Number.isFinite(cuota.restante));
@@ -31030,7 +31047,7 @@ self.addEventListener("fetch", evento => {
         function pintarPaleta() {
           const filtro = busqueda.value.trim().toLocaleLowerCase();
           const muse = esMuse("code");
-          const revision = JSON.stringify([idiomaActual, filtro, Boolean(datos), muse]);
+          const revision = JSON.stringify([idiomaActual, filtro, Boolean(datos), muse, Boolean(agentes.muse)]);
           if (revisionPaleta === revision) return;
           revisionPaleta = revision;
           busqueda.placeholder = t("Buscar nós");
@@ -31038,17 +31055,18 @@ self.addEventListener("fetch", evento => {
           for (const id of muse ? ["code", ...trabajadores] : trabajadores) {
             const esOrquestador = id === "code";
             const agente = agentes[id];
-            const nombre = nombreAgente(id), papel = t(esOrquestador ? "Orquestrador" : agente.papel);
+            const nombre = esOrquestador ? nombreMuse : nombreAgente(id);
+            const papel = t(esOrquestador ? "Planeja e revisa" : agente.papel);
             if (!`${nombre} ${papel}`.toLocaleLowerCase().includes(filtro)) continue;
             const boton = botonPanel("", () => {
-              if (esOrquestador) void pedirEjecucion({ desdeInicio: true }, boton);
+              if (esOrquestador) agregarNodoMuse();
               else abrirCreacion(id, control("agregar"));
             }, "");
             boton.toggleAttribute("data-orq-muse-paleta", esOrquestador);
             boton.style.setProperty("--acento", agente.color);
             boton.append(identidad(id, nombre, papel));
-            boton.disabled = !datos;
-            boton.draggable = Boolean(datos);
+            boton.disabled = !datos || (esOrquestador && Boolean(agentes.muse));
+            boton.draggable = !boton.disabled;
             boton.ondragstart = evento => {
               evento.dataTransfer.setData("application/x-codestudio-agente", id);
               evento.dataTransfer.effectAllowed = "copy";
@@ -31113,7 +31131,7 @@ self.addEventListener("fetch", evento => {
           const id = evento.dataTransfer.getData("application/x-codestudio-agente");
           if (!datos || (!trabajadores.includes(id) && !esMuse(id))) return;
           evento.preventDefault();
-          if (esMuse(id)) void pedirEjecucion({ desdeInicio: true }, control("agregar"));
+          if (esMuse(id)) agregarNodoMuse(puntoPlano(evento));
           else abrirCreacion(id, control("agregar"));
         };
 
@@ -31192,7 +31210,7 @@ self.addEventListener("fetch", evento => {
 
         function pintar() {
           if (!tituloPersonalizado) control("titulo").textContent = t("Orquestração");
-          const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas, esMuse("code"), estadoMuse]);
+          const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas, esMuse("code"), estadoMuse, Boolean(agentes.muse)]);
           if (revisionNodos !== revision) {
             revisionNodos = revision;
             for (const boton of seccion.querySelectorAll("button[data-i18n-aria][title]"))
@@ -31732,6 +31750,11 @@ self.addEventListener("fetch", evento => {
             void pedirEjecucion({ desdeInicio: true }, origen);
             return;
           }
+          if (id === "muse") {
+            if (enlaceMuse) void pedirEjecucion({ desdeInicio: true }, origen);
+            else indicar(t("Conecte o Muse ao Orquestrador."));
+            return;
+          }
           if (editandoFlujo && trabajadores.includes(agentes[id].tipo) && cadena().includes(id)) {
             editarInstruccion(id, origen);
             return;
@@ -32157,6 +32180,20 @@ self.addEventListener("fetch", evento => {
 
         function conectar(origen, destino, informar = true) {
           limpiarPuerto();
+          if (origen === "muse" || destino === "muse") {
+            if (origen !== "code" && destino !== "code") {
+              indicar(t("Conecte o Muse ao Orquestrador."));
+              return;
+            }
+            if (enlaceMuse?.origen !== origen) {
+              if (enlaceMuse) quitarEnlace(enlaceMuse, false);
+              enlaceMuse = crearEnlace(origen, destino);
+              guardarNodoMuse();
+              indicar("");
+              dibujar();
+            }
+            return;
+          }
           if (!trabajadores.includes(agentes[destino]?.tipo) || origen === destino ||
               enlaces.has(origen) || [...enlaces.values()].some(e => e.destino === destino)) {
             indicar(t("Cada passo aceita uma entrada e uma saída."));
@@ -32168,11 +32205,20 @@ self.addEventListener("fetch", evento => {
             return;
           }
           if (enlaces.size >= 6) { indicar(t("Um fluxo pode ter até seis passos.")); return; }
+          enlaces.set(origen, crearEnlace(origen, destino));
+          editandoFlujo = true;
+          if (informar) {
+            indicar("");
+            actualizarEditorFlujo();
+            dibujar();
+          }
+        }
+
+        function crearEnlace(origen, destino) {
           const curva = svg("path", { class: "orq-curva orq-enlace", stroke: agentes[origen].color,
             tabindex: 0, role: "button", "aria-pressed": "false",
             "aria-label": t("Conexão de {origem} para {destino}", { origem: nombreAgente(origen), destino: nombreAgente(destino) }) });
           const enlace = { origen, destino, curva };
-          enlaces.set(origen, enlace);
           conexiones.append(curva);
           curva.addEventListener("click", () => seleccionarEnlace(enlace));
           curva.addEventListener("keydown", evento => {
@@ -32184,22 +32230,55 @@ self.addEventListener("fetch", evento => {
               seleccionarEnlace(enlace);
             }
           });
-          editandoFlujo = true;
-          if (informar) {
-            indicar("");
-            actualizarEditorFlujo();
-            dibujar();
-          }
+          return enlace;
         }
 
-        function quitarEnlace(enlace) {
+        function quitarEnlace(enlace, enfocar = true) {
           if (!enlace) return;
-          enlaces.delete(enlace.origen);
+          if (enlace === enlaceMuse) {
+            enlaceMuse = null;
+            guardarNodoMuse();
+          } else {
+            enlaces.delete(enlace.origen);
+            actualizarEditorFlujo();
+          }
           enlace.curva.remove();
-          enlaceSeleccionado = null;
-          agentes[enlace.origen].boton.querySelector('[data-puerto="salida"]').focus();
-          actualizarEditorFlujo();
+          if (enlaceSeleccionado === enlace) enlaceSeleccionado = null;
+          if (enfocar) agentes[enlace.origen].boton.querySelector('[data-puerto="salida"]').focus();
           dibujar();
+        }
+
+        function guardarNodoMuse() {
+          const muse = agentes.muse;
+          guardarAjusteIde(claveNodoMuse, muse ? { x: muse.x, y: muse.y, origen: enlaceMuse?.origen } : null, true);
+        }
+
+        function montarMuse(x, y) {
+          agentes.muse = { nombre: nombreMuse, tipo: "muse", trazo: agentes.code.trazo, color: "#b69aff", x, y };
+          montarNodo("muse", agentes.muse);
+        }
+
+        function agregarNodoMuse(posicion) {
+          if (!datos || !esMuse("code") || agentes.muse) return;
+          const { x, y } = posicion || { x: agentes.code.actual.x, y: agentes.code.actual.y - 145 };
+          montarMuse(x, y);
+          guardarNodoMuse();
+          cerrarIzquierda(false);
+          pintar();
+          agentes.muse.principal.focus();
+          indicar(t("Conecte o Muse ao Orquestrador."));
+        }
+
+        function quitarNodoMuse() {
+          if (origenPuerto === "muse") limpiarPuerto();
+          if (enlaceMuse) quitarEnlace(enlaceMuse, false);
+          agentes.muse.boton.remove();
+          regionesMapa.muse.remove();
+          delete regionesMapa.muse;
+          delete agentes.muse;
+          guardarNodoMuse();
+          pintar();
+          control("agregar").focus();
         }
 
         function duplicarAgente(tipo) {
@@ -32217,6 +32296,7 @@ self.addEventListener("fetch", evento => {
           limpiarPuerto();
           for (const { curva } of enlaces.values()) curva.remove();
           enlaces.clear();
+          enlaceSeleccionado?.curva.setAttribute("aria-pressed", "false");
           enlaceSeleccionado = null;
           instrucciones.clear();
           for (const [id, agente] of Object.entries(agentes)) {
@@ -32471,6 +32551,14 @@ self.addEventListener("fetch", evento => {
           else dibujar();
         }).observe(escena);
         document.addEventListener("visibilitychange", sincronizar);
+        const museGuardado = leerAjusteIde(claveNodoMuse, null, true);
+        if (esMuse("code") && Number.isFinite(museGuardado?.x) && Number.isFinite(museGuardado?.y)) {
+          montarMuse(museGuardado.x, museGuardado.y);
+          if (["muse", "code"].includes(museGuardado.origen)) {
+            const origen = museGuardado.origen;
+            enlaceMuse = crearEnlace(origen, origen === "muse" ? "code" : "muse");
+          }
+        }
         return sincronizar;
       }
 
