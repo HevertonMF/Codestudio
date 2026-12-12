@@ -201,7 +201,7 @@ function mensajePlan(pedido, proyecto, agentes, contexto) {
     pedido,
   ].join("\n");
 }
-function sacarJson(bruto) {
+export function sacarJson(bruto) {
   const bloques = [...bruto.matchAll(/```(?:json)?\s*\n?([\s\S]*?)```/gi)].map(m => m[1].trim());
   const inicio = bruto.indexOf("{"), fin = bruto.lastIndexOf("}");
   if (inicio >= 0 && fin > inicio) bloques.push(bruto.slice(inicio, fin + 1));

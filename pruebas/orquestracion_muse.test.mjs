@@ -475,3 +475,70 @@ test("una solicitud de edición recibe un responsable de implementar en el proye
   assert.match(respuesta.cuerpo.plan.pasos[1].instruccion, /Implemente no projeto/);
   assert.ok(["codex", "claude", "gemini"].includes(respuesta.cuerpo.plan.pasos[1].agente));
 });
+
+test("Muse encamina el conflicto, verifica la corrección y permite aprobar el commit probado", async () => {
+  const antesPath = process.env.PATH;
+  const bin = fs.mkdtempSync(path.join(casa, "agente-revision-"));
+  fs.writeFileSync(path.join(bin, "codex"), `#!/bin/sh
+cat >/dev/null
+printf 'unido\\n' > LEEME.md
+echo 'Resolvi as duas entregas'
+`, { mode: 0o700 });
+  process.env.PATH = bin + path.delimiter + antesPath;
+  try {
+    const grupo = "pa-revision-muse";
+    const dirPruebas = path.join(repo, "tests");
+    fs.mkdirSync(dirPruebas, { recursive: true });
+    fs.writeFileSync(path.join(dirPruebas, "revision.test.mjs"), `
+      import assert from "node:assert/strict";
+      import { readFileSync } from "node:fs";
+      assert.equal(readFileSync("LEEME.md", "utf8").trim(), "unido");
+    `);
+    git(repo, "add", "tests/revision.test.mjs");
+    git(repo, "commit", "-qm", "Prueba de integración");
+    const base = git(repo, "rev-parse", "HEAD");
+    const ejecuciones = ["claude", "gemini", "codex"].map((agente, paso) => {
+      const rama = "orq-fac00" + paso, worktree = path.join(casa, rama);
+      git(repo, "worktree", "add", "-qb", rama, worktree, base);
+      const arquivo = paso === 2 ? "tercera.txt" : "LEEME.md";
+      fs.writeFileSync(path.join(worktree, arquivo), agente + "\n");
+      git(worktree, "add", arquivo);
+      git(worktree, "commit", "-qm", agente);
+      return { id: "ej-00000000a" + paso, agente, paso, repo, rama, worktree, proyecto: PROYECTO, base_sha: base, inicio: Date.now(),
+        titulo: "Integrar as entregas", pedido_equipo: "Integrar as entregas", grupo_equipo: grupo, total_equipo: 3, estado: "terminado" };
+    });
+    orq.guardarOrquestacion({ ...orq.leerGuardado(), ejecuciones });
+    muse.responder = () => JSON.stringify({ parecer: "As entregas conflitam no LEEME.md.", agente: "codex",
+      instruccion: "Combine as entregas no LEEME.md." });
+    const rota = "/pc/orquestacion/equipo";
+    const post = accion => llamar({ rota: rota + "/" + accion, corpo: { id: grupo } });
+    async function esperarRevision(condicion) {
+      for (let i = 0; i < 160; i++) {
+        const { cuerpo } = await llamar({ metodo: "GET", rota: rota + "?id=" + grupo });
+        if (condicion(cuerpo.conversa)) return cuerpo.conversa;
+        await dormir(50);
+      }
+      assert.fail("La revisión no llegó al estado esperado");
+    }
+    assert.equal((await post("reunir")).status, 200);
+    await esperarRevision(c => c?.revision?.estado === "conflicto");
+    assert.equal((await post("aprobar-revision")).status, 409);
+    assert.equal((await post("revision-muse")).status, 200);
+    const conversa = await esperarRevision(c => ["concluida", "interrumpida"].includes(c?.revision?.revision_estado));
+    assert.equal(conversa.revision.revision_estado, "concluida", JSON.stringify(conversa.revision));
+    assert.equal(conversa.revision.pruebas, "aprobadas", conversa.revision.salida);
+    assert.equal(conversa.correccion.agente, "codex");
+    assert.match(conversa.correccion.instruccion, /Combine/);
+    assert.match(conversa.correccion.entrega, /Resolvi/);
+    assert.match(muse.enviados[0], /LEEME.md/);
+    assert.equal(fs.readFileSync(path.join(conversa.revision.worktree, "tercera.txt"), "utf8"), "codex\n");
+    assert.equal(git(repo, "rev-parse", "HEAD"), base);
+    const ajuste = path.join(conversa.revision.worktree, "pendiente.txt");
+    fs.writeFileSync(ajuste, "sin revisión");
+    assert.equal((await post("aprobar-revision")).cuerpo.error, "revision_sin_commit");
+    fs.unlinkSync(ajuste);
+    const aprovada = await post("aprobar-revision");
+    assert.equal(aprovada.status, 200, JSON.stringify(aprovada.cuerpo));
+    assert.ok(aprovada.cuerpo.aprobada);
+  } finally { process.env.PATH = antesPath; }
+});

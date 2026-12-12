@@ -32329,6 +32329,7 @@ self.addEventListener("fetch", evento => {
                 entregas_no_listas: "Aguarde a conclusão das entregas em paralelo.",
                 revision_base: "As entregas precisam partir da mesma versão do projeto.",
                 revision_sin_commit: "Uma entrega ainda tem alterações fora do commit.",
+                revision_no_lista: "A revisão precisa ter testes aprovados.",
                 revision_rama: "Uma das branches de entrega está indisponível.",
               };
               aviso.textContent = mensajes[error.message] ? t(mensajes[error.message]) : errorOrquestacion(error);
@@ -32361,6 +32362,7 @@ self.addEventListener("fetch", evento => {
               panel.append(arquivos);
             }
             if (revision.salida) panel.append(nodo("pre", revision.salida, "orq-equipe-texto"));
+            pintarParecerEquipe(panel, conversa, acao);
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
               const vinculo = await pedirPuente("/equipo/abrir-revision", { datos: { id: conversa.id } });
               await abrirEspacioPcIde(vinculo);
@@ -32368,6 +32370,47 @@ self.addEventListener("fetch", evento => {
           }
           panel.append(aviso);
           return panel;
+        }
+
+        function pintarParecerEquipe(panel, conversa, acao) {
+          const { revision, correccion } = conversa;
+          if (!["conflicto", "terminado"].includes(revision.estado)) return;
+          const solicitar = (rota, rotulo) => acao(rotulo, async () => {
+            await pedirPuente(rota, { datos: { id: conversa.id } });
+            await consultarEquipe(true);
+          });
+          const estado = revision.revision_estado;
+          const estados = {
+            consultando: "Muse está revisando as entregas…",
+            corrigiendo: "A equipe está corrigindo a entrega…",
+            verificando: "Verificando a correção…",
+          };
+          if (estados[estado]) panel.append(nodo("p", t(estados[estado])));
+          if (revision.parecer) panel.append(nodo("strong", t("Parecer do Muse")),
+            nodo("p", revision.parecer, "orq-equipe-texto"));
+          if (correccion) {
+            const agente = nombreAgente(correccion.agente);
+            panel.append(nodo("strong", t("Correção encaminhada a {agente}", { agente })),
+              nodo("p", correccion.instruccion, "orq-equipe-texto"));
+            if (correccion.entrega) panel.append(nodo("p", correccion.entrega, "orq-equipe-texto"));
+            panel.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(correccion.id, false, evento.currentTarget, conversa.id)));
+          }
+          if (revision.correccion_error) {
+            const fallas = {
+              revision_sin_commit: "A correção deixou alterações pendentes na branch de revisão.",
+              revision_merge: "A correção precisa preservar as duas entregas do conflito.",
+              interrumpido: "A revisão foi interrompida.",
+            };
+            const erro = revision.correccion_error;
+            panel.append(nodo("p", fallas[erro] ? t(fallas[erro]) : errorMuse(new Error(erro))));
+          }
+          if (!correccion && (!estado || estado === "interrumpida" || (estado === "parecer" && revision.correccion_error))) {
+            panel.append(solicitar("/equipo/revision-muse", "Pedir revisão ao Muse"));
+          }
+          if (revision.aprobada) panel.append(nodo("p", t("Entrega aprovada")));
+          else if (revision.pruebas === "aprobadas" && ["parecer", "concluida"].includes(estado)) {
+            panel.append(solicitar("/equipo/aprobar-revision", "Aprovar entrega"));
+          }
         }
 
         function pintarEquipe(contenido, conversa) {
