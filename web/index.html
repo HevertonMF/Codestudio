@@ -32314,6 +32314,62 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        function pintarRevisionEquipe(conversa) {
+          const revision = conversa.revision;
+          const panel = nodo("section", "", "orq-equipe-texto");
+          const aviso = estadoLocal();
+          const acao = (rotulo, executar) => botonPanel(t(rotulo), async evento => {
+            const boton = evento.currentTarget;
+            boton.disabled = true;
+            aviso.textContent = "";
+            try {
+              await executar();
+            } catch (error) {
+              const mensajes = {
+                entregas_no_listas: "Aguarde a conclusão das entregas em paralelo.",
+                revision_base: "As entregas precisam partir da mesma versão do projeto.",
+                revision_sin_commit: "Uma entrega ainda tem alterações fora do commit.",
+                revision_rama: "Uma das branches de entrega está indisponível.",
+              };
+              aviso.textContent = mensajes[error.message] ? t(mensajes[error.message]) : errorOrquestacion(error);
+            } finally { boton.disabled = false; }
+          });
+          if (!revision) {
+            panel.append(acao("Reunir e testar", async () => {
+              await pedirPuente("/equipo/reunir", { datos: { id: conversa.id } });
+              await consultarEquipe(true);
+            }));
+          } else {
+            const estados = {
+              reuniendo: "Reunindo entregas e verificando o resultado…",
+              error: "A revisão encontrou um erro.",
+              conflicto: "Conflitos na entrega de {agente}",
+            };
+            const pruebas = {
+              aprobadas: "Testes passaram.",
+              fallaron: "A verificação falhou.",
+              sin_pruebas: "Nenhuma suíte de testes reconhecida.",
+              modificadas: "O comando de testes mudou durante o trabalho da equipe.",
+              tiempo: "Os testes atingiram o tempo limite.",
+            };
+            panel.append(nodo("strong", t("Branch de revisão {rama}", { rama: revision.rama })));
+            const estado = estados[revision.estado] || pruebas[revision.pruebas];
+            if (estado) panel.append(nodo("p", t(estado, { agente: nombreAgente(revision.agente) })));
+            if (revision.conflictos?.length) {
+              const arquivos = nodo("ul", "");
+              arquivos.append(...revision.conflictos.map(arquivo => nodo("li", arquivo)));
+              panel.append(arquivos);
+            }
+            if (revision.salida) panel.append(nodo("pre", revision.salida, "orq-equipe-texto"));
+            if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
+              const vinculo = await pedirPuente("/equipo/abrir-revision", { datos: { id: conversa.id } });
+              await abrirEspacioPcIde(vinculo);
+            }));
+          }
+          panel.append(aviso);
+          return panel;
+        }
+
         function pintarEquipe(contenido, conversa) {
           contenido.replaceChildren();
           if (!conversa) return;
@@ -32330,6 +32386,7 @@ self.addEventListener("fetch", evento => {
           }));
           if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
           if (!conversa.paralelo) contenido.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
+          if (conversa.puede_reunir || conversa.revision) contenido.append(pintarRevisionEquipe(conversa));
           const pasos = nodo("ol", "", "orq-equipe-pasos");
           for (const paso of comoLista(conversa.pasos)) {
             const fila = nodo("li", "");

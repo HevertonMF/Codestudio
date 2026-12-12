@@ -26,7 +26,7 @@ const ENTORNO_FIJO = { GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_P
 // variables del entorno que cambiarían lo que se ejecuta: se quitan siempre
 const VARIABLES_QUITADAS = ["GIT_EXTERNAL_DIFF", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_CONFIG", "GIT_CONFIG_SYSTEM"];
 const SUBORDENES_DIFF = new Set(["diff", "log", "show", "blame", "diff-tree", "diff-files", "diff-index", "whatchanged", "format-patch"]);
-const DRIVER = /^(filter\..+\.(clean|smudge|process)|diff\..+\.(textconv|command)|diff\.external)$/;
+const DRIVER = /^(filter\..+\.(clean|smudge|process)|diff\..+\.(textconv|command)|diff\.external|merge\..+\.driver)$/;
 // claves con varios valores que ejecutan comandos: se vacía la lista y se repiten los valores de confianza
 const AYUDANTE_CREDENCIAL = /^credential\.(.+\.)?helper$/;
 // claves de un solo valor que ejecutan comandos -> valor de serie cuando la persona no tiene uno propio
@@ -55,7 +55,7 @@ function entornoBase(extra) {
 function configuracionAnulada(cwd, entorno) {
   const env = entornoBase(entorno); delete env.GIT_CONFIG_NOSYSTEM;
   return new Promise(ok => {
-    execFile("git", [...OPCIONES_GIT_SEGURAS, "config", "--show-scope", "-z", "--get-regexp", "^(filter|diff|credential|core|remote|gpg)\\."],
+    execFile("git", [...OPCIONES_GIT_SEGURAS, "config", "--show-scope", "-z", "--get-regexp", "^(filter|diff|credential|core|remote|gpg|merge)\\."],
       { cwd, timeout: 10_000, maxBuffer: 2_000_000, env }, (error, stdout) => {
         const entradas = [];
         // con -z cada entrada es «ámbito\0clave\nvalor\0» (sin valor: «ámbito\0clave\0»)
@@ -69,7 +69,7 @@ function configuracionAnulada(cwd, entorno) {
         // drivers de filtro/diff que no vengan de ~/.gitconfig (los de /etc/gitconfig tampoco se leen al ejecutar)
         const drivers = new Set(entradas.filter(e => !e.global && DRIVER.test(e.clave)).map(e => e.clave));
         for (const clave of drivers) {
-          pares.push([clave, ""]);
+          pares.push([clave, clave.startsWith("merge.") ? "/bin/false" : ""]);
           if (clave.startsWith("filter.")) pares.push([clave.replace(/\.(clean|smudge|process)$/, ".required"), "false"]);
         }
         // claves que ejecutan comandos y que el proyecto define

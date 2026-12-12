@@ -1157,3 +1157,51 @@ test("una edición pasa a otro agente si Muse se cierra, conservando el mismo fl
     await new Promise(ok => servidor.close(ok));
   }
 });
+
+test("reúne entregas en otra rama, verifica el resultado y muestra conflictos", async () => {
+  const tests = path.join(repo, "tests");
+  fs.mkdirSync(tests, { recursive: true });
+  fs.writeFileSync(path.join(tests, "revision.test.mjs"), `
+    import { existsSync } from "node:fs";
+    import assert from "node:assert/strict";
+    assert.ok(existsSync("claude.txt") && existsSync("gemini.txt"));
+  `);
+  fs.writeFileSync(path.join(repo, "compartido.txt"), "base\n");
+  git(repo, "add", "tests/revision.test.mjs", "compartido.txt");
+  git(repo, "commit", "-qm", "Base de la revisión");
+  const base = git(repo, "rev-parse", "HEAD").trim();
+  const ruta = "/pc/orquestacion/equipo";
+  for (const [sufijo, conflicto] of [["a", false], ["b", true]]) {
+    const grupo = "pa-revision-" + sufijo;
+    const ejecuciones = ["claude", "gemini"].map((agente, paso) => {
+      const rama = "orq-" + sufijo.repeat(5) + paso;
+      const worktree = path.join(casa, rama);
+      git(repo, "worktree", "add", "-qb", rama, worktree, base);
+      const archivo = conflicto ? "compartido.txt" : agente + ".txt";
+      fs.writeFileSync(path.join(worktree, archivo), agente + "\n");
+      git(worktree, "add", archivo);
+      git(worktree, "commit", "-qm", agente);
+      return { id: "ej-" + sufijo.repeat(9) + paso, grupo_equipo: grupo, total_equipo: 2, paso, agente,
+        estado: "terminado", inicio: Date.now(), rama, worktree, repo, proyecto: PROYECTO, base_sha: base, titulo: "Revisar" };
+    });
+    const guardado = orq.leerGuardado();
+    guardado.ejecuciones.push(...ejecuciones);
+    fs.writeFileSync(orq.rutaOrquestacion(), JSON.stringify(guardado));
+    const consulta = async () => (await llamar(ruta + "?id=" + grupo)).cuerpo.conversa;
+    assert.equal((await consulta()).puede_reunir, true);
+    assert.equal((await llamar(ruta + "/reunir", { metodo: "POST", tk: null, corpo: { id: grupo } })).status, 401);
+    const inicio = await post(ruta + "/reunir", { id: grupo });
+    assert.equal(inicio.status, 200, JSON.stringify(inicio.cuerpo));
+    const revision = await esperar(async () => {
+      const r = (await consulta()).revision;
+      return r?.estado !== "reuniendo" && r;
+    });
+    assert.equal(revision.estado, conflicto ? "conflicto" : "terminado", JSON.stringify(revision));
+    assert.equal(revision.pruebas, conflicto ? "no_ejecutadas" : "aprobadas", JSON.stringify(revision));
+    if (conflicto) assert.deepEqual(revision.conflictos, ["compartido.txt"]);
+    assert.equal((await post(ruta + "/reunir", { id: grupo })).cuerpo.rama, revision.rama);
+    assert.equal((await post(ruta + "/abrir-revision", { id: grupo })).cuerpo.ruta, revision.worktree);
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), base);
+    assert.equal(fs.existsSync(path.join(repo, "claude.txt")), false);
+  }
+});
