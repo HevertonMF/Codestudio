@@ -179,3 +179,10 @@ test("La elección por palabras clave respeta los acentos, los límites y la pri
     assert.ok(resultado.motivo, prompt);
   }
 });
+
+test("la paleta encuentra a Muse y abre su planificación al elegirlo o soltarlo", () => {
+  assert.match(panel, /const muse = esMuse\("code"\);[^]*?muse \? \["code", \.\.\.trabajadores\] : trabajadores/);
+  assert.match(panel, /\${nombre} \${papel}.*includes\(filtro\)/);
+  assert.match(panel, /if \(esOrquestador\) void pedirEjecucion\(\{ desdeInicio: true \}, boton\)/);
+  assert.match(panel, /escena.ondrop[^]*?if \(esMuse\(id\)\) void pedirEjecucion\(\{ desdeInicio: true \}/);
+});

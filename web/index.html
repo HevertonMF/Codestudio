@@ -2455,7 +2455,8 @@
     }
     #orquestacion .orq-nodo[data-orq-nodo="inicio"] { width:182px; }
     #orquestacion .orq-nodo[data-orq-nodo="code"] { width:228px; }
-    .es-programa #orquestacion .orq-nodo[data-orq-nodo="code"] .orq-icono {
+    .es-programa #orquestacion .orq-nodo[data-orq-nodo="code"] .orq-icono,
+    .es-programa #orquestacion [data-orq-muse-paleta] .orq-icono {
       background:linear-gradient(135deg,#91baff,#b69aff,#eca9ef);
     }
     #orquestacion .orq-plan { margin:0; padding-inline-start:24px; }
@@ -31028,17 +31029,24 @@ self.addEventListener("fetch", evento => {
 
         function pintarPaleta() {
           const filtro = busqueda.value.trim().toLocaleLowerCase();
-          const revision = JSON.stringify([idiomaActual, filtro, Boolean(datos)]);
+          const muse = esMuse("code");
+          const revision = JSON.stringify([idiomaActual, filtro, Boolean(datos), muse]);
           if (revisionPaleta === revision) return;
           revisionPaleta = revision;
           busqueda.placeholder = t("Buscar nós");
           paleta.replaceChildren();
-          for (const id of trabajadores) {
-            const agente = agentes[id], papel = t(agente.papel);
-            if (!`${agente.nombre} ${papel}`.toLocaleLowerCase().includes(filtro)) continue;
-            const boton = botonPanel("", () => abrirCreacion(id, control("agregar")), "");
+          for (const id of muse ? ["code", ...trabajadores] : trabajadores) {
+            const esOrquestador = id === "code";
+            const agente = agentes[id];
+            const nombre = nombreAgente(id), papel = t(esOrquestador ? "Orquestrador" : agente.papel);
+            if (!`${nombre} ${papel}`.toLocaleLowerCase().includes(filtro)) continue;
+            const boton = botonPanel("", () => {
+              if (esOrquestador) void pedirEjecucion({ desdeInicio: true }, boton);
+              else abrirCreacion(id, control("agregar"));
+            }, "");
+            boton.toggleAttribute("data-orq-muse-paleta", esOrquestador);
             boton.style.setProperty("--acento", agente.color);
-            boton.append(identidad(id, agente.nombre, papel));
+            boton.append(identidad(id, nombre, papel));
             boton.disabled = !datos;
             boton.draggable = Boolean(datos);
             boton.ondragstart = evento => {
@@ -31103,9 +31111,10 @@ self.addEventListener("fetch", evento => {
         };
         escena.ondrop = evento => {
           const id = evento.dataTransfer.getData("application/x-codestudio-agente");
-          if (!trabajadores.includes(id) || !datos) return;
+          if (!datos || (!trabajadores.includes(id) && !esMuse(id))) return;
           evento.preventDefault();
-          abrirCreacion(id, control("agregar"));
+          if (esMuse(id)) void pedirEjecucion({ desdeInicio: true }, control("agregar"));
+          else abrirCreacion(id, control("agregar"));
         };
 
         function pintarTareas() {
