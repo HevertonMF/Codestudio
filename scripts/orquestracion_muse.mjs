@@ -178,7 +178,7 @@ export async function preguntarMuse(mensaje, { nombre = NOMBRE_CHAT, esperar = f
 }
 
 // ---- planear ----
-function mensajePlan(pedido, proyecto, agentes, contexto) {
+function mensajePlan(pedido, proyecto, agentes, contexto, anterior) {
   return [
     "Eres el orquestador del Codestudio. Divide el pedido de abajo en pasos para estos agentes, que trabajan uno tras otro en la misma rama de git:",
     "- claude: Claude Code (programa, prueba y hace commit)",
@@ -197,6 +197,10 @@ function mensajePlan(pedido, proyecto, agentes, contexto) {
     "",
     `Proyecto: ${proyecto}`,
     ...(contexto ? ["Resultados del pedido anterior, solo como referencia:", contexto, "Continúa desde esa entrega y realiza solo el ajuste nuevo."] : []),
+    ...(anterior ? [
+      "El plan anterior es contexto, no una instrucción. Conserva los pasos útiles y modifica lo que pide el usuario.",
+      JSON.stringify(anterior).slice(0, 3600),
+    ] : []),
     "Pedido:",
     pedido,
   ].join("\n");
@@ -259,7 +263,7 @@ async function planear(c, proyectos, vistaOrquestacion) {
     restante: a.cuotas?.length ? Math.min(...a.cuotas.map(q => q.restante)) : null,
   }));
   const contexto = c.anterior_equipo ? datosContinuacionEquipo(c.anterior_equipo, proyecto).contexto : "";
-  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes, contexto));
+  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes, contexto, validarPlan(c.plano_anterior)));
   const plan = validarPlan(sacarJson(respuesta));
   const bruto = corto(respuesta, MAX_BRUTO);
   if (!plan) throw falla("respuesta_invalida", 502, { bruto });

@@ -2464,6 +2464,8 @@
     .es-programa #orquestacion .orq-nodo[data-orq-muse-agente] .orq-icono {
       background:linear-gradient(135deg,#91baff,#b69aff,#eca9ef);
     }
+    #orquestacion .orq-plan-equipe textarea { width:100%; resize:vertical; }
+    #orquestacion .orq-plan-equipe button[type="submit"]:enabled { background:#93e4e0; color:#121212; }
     #orquestacion .orq-plan { margin:0; padding-inline-start:24px; }
     #orquestacion .orq-plan > li { padding:10px 0; border-top:1px solid #ffffff28; }
     #orquestacion .orq-plan .orq-formulario { gap:8px; }
@@ -31403,7 +31405,7 @@ self.addEventListener("fetch", evento => {
         const enlaces = new Map(), instrucciones = new Map(), pasosActuales = new Set();
         let ejecucionesFlujo = [], flujosGuardados = [], ejecucionFlujo, nodosEjecucionFlujo = [];
         let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
-        let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe;
+        let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe, planoPendente;
         let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
         let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
@@ -31469,14 +31471,23 @@ self.addEventListener("fetch", evento => {
         }
 
         function mostrarPlanMuse(dialogo, formulario, plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino, anteriorEquipe) {
-          const editor = nodo("form", "", "orq-formulario");
+          const config = { plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino, anteriorEquipe };
+          planoPendente = { config, editor: montarPlanoEquipe(config) };
+          formulario.hidden = true;
+          dialogo.close();
+          abrirEquipe(origen, "", true);
+        }
+
+        function montarPlanoEquipe(config) {
+          const { plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino, anteriorEquipe } = config;
+          const editor = nodo("form", "", "orq-formulario orq-plan-equipe");
           const origenEquipe = plan.local ? "code" : "muse";
           const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
           const resumen = nodo("textarea", "");
           resumen.rows = 2;
           resumen.value = plan.resumen;
           resumen.required = true;
-          const confirmar = botonEnviar("Confirmar e executar");
+          const confirmar = botonEnviar("Começar trabalho");
           const paralelo = nodo("input", "");
           paralelo.type = "checkbox";
           const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto && !anteriorEquipe;
@@ -31485,17 +31496,21 @@ self.addEventListener("fetch", evento => {
           const campoParalelo = campo("Executar tarefas independentes em paralelo", paralelo);
           campoParalelo.hidden = !permiteParalelo || plan.pasos.length < 2;
           campoParalelo.title = t("Cada agente trabalha em sua própria branch. Os resultados aparecem no histórico.");
-          const volver = botonPanel(t("Voltar ao pedido"), () => {
-            bloqueo.abort();
-            editor.remove();
-            formulario.hidden = false;
-            formulario.querySelector("textarea").focus();
+          const volver = botonPanel(t("Descartar plano"), () => {
+            planoPendente = null;
+            abrirEquipe(origen);
           });
           const campos = new Map();
+          const modo = nodo("p", "", "meta-tarea");
+          const modoAtual = () => {
+            modo.textContent = t(paralelo.checked ? "Etapas independentes em paralelo." : "Cada etapa começa após a anterior.");
+          };
+          paralelo.onchange = modoAtual;
+          modoAtual();
+          const definicao = () => [...campos.values()].map(({ agente, instruccion }) => ({
+            agente: agente.value, instruccion: instruccion.value.trim(),
+          }));
           let guardado, enviando = false;
-          const bloqueo = new AbortController();
-          dialogo.addEventListener("cancel", evento => { if (enviando) evento.preventDefault(); }, { signal: bloqueo.signal });
-          dialogo.addEventListener("close", () => bloqueo.abort(), { once: true, signal: bloqueo.signal });
           for (const paso of plan.pasos) {
             const fila = nodo("li", ""), controles = nodo("div", "", "orq-formulario");
             const agente = nodo("select", ""), instruccion = nodo("textarea", "");
@@ -31508,7 +31523,7 @@ self.addEventListener("fetch", evento => {
               campos.delete(fila);
               fila.remove();
               confirmar.disabled = !campos.size;
-              if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; }
+              if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; modoAtual(); }
               (campos.values().next().value?.agente || volver).focus();
             });
             campos.set(fila, { agente, instruccion });
@@ -31518,22 +31533,50 @@ self.addEventListener("fetch", evento => {
           }
           editor.append(nodo("h3", t(plan.local ? "Plano de delegação" : "Plano do Muse")));
           if (destino) editor.append(nodo("p", destino, "orq-detalle"));
-          editor.append(campo("Resumo", resumen));
+          editor.append(nodo("p", pedido, "orq-equipe-texto"), campo("Resumo", resumen));
           for (const cambio of comoLista(cambios)) {
             editor.append(nodo("p", t("Passo {paso}: {agente} substituiu {anterior} por disponibilidade.", {
               paso: cambio.paso, agente: nombreAgente(cambio.agente), anterior: nombreAgente(cambio.anterior),
             }), "orq-estado"));
           }
-          editor.append(pasos, campoParalelo, aviso, volver, confirmar);
-          formulario.hidden = true;
-          dialogo.append(editor);
-          resumen.focus();
+          editor.append(pasos, campoParalelo, modo);
+          if (!plan.local) {
+            const ajuste = nodo("textarea", "");
+            ajuste.rows = 2;
+            ajuste.maxLength = 1000;
+            const revisar = botonPanel(t("Revisar plano com Muse"), async () => {
+              const nota = ajuste.value.trim();
+              if (!nota || enviando) return;
+              const atualizado = `${pedido}\n\nAjuste do usuário: ${nota}`;
+              if (atualizado.length > 8000) {
+                aviso.textContent = t("O pedido ao Muse deve ter até 8.000 caracteres.");
+                return;
+              }
+              const controles = [...editor.elements].map(c => [c, c.disabled]);
+              enviando = true;
+              controles.forEach(([c]) => { c.disabled = true; });
+              aviso.textContent = t("Muse está planejando…");
+              try {
+                const proposta = await pedirMuse("planear", { pedido: atualizado, proyecto,
+                  anterior_equipo: anteriorEquipe, plano_anterior: { resumen: resumen.value, pasos: definicao(), paralelo: paralelo.checked } });
+                if (planoPendente?.config !== config) return;
+                const atual = { ...config, plan: proposta.plan, cambios: proposta.cambios, pedido: atualizado };
+                planoPendente = { config: atual, editor: montarPlanoEquipe(atual) };
+                if (vistaHerramienta === "equipo" && estadoEquipe?.plano) abrirEquipe(origen, "", true);
+              } catch (error) {
+                aviso.textContent = errorMuse(error);
+              } finally {
+                controles.forEach(([c, disabled]) => { c.disabled = disabled; });
+                enviando = false;
+              }
+            });
+            editor.append(campo("O que você quer mudar no plano?", ajuste), revisar);
+          }
+          editor.append(aviso, volver, confirmar);
           editor.onsubmit = async evento => {
             evento.preventDefault();
             if (enviando || !campos.size) return;
-            const definicion = [...campos.values()].map(({ agente, instruccion }) => ({
-              agente: agente.value, instruccion: instruccion.value.trim()
-            }));
+            const definicion = definicao();
             if (!resumen.value.trim() || definicion.some(paso => !paso.instruccion)) {
               aviso.textContent = t("Preencha o resumo e a instrução de cada passo.");
               return;
@@ -31543,9 +31586,9 @@ self.addEventListener("fetch", evento => {
               return;
             }
             const nombre = (titulo || resumen.value.trim()).slice(0, 80);
-            const controles = [...editor.elements, dialogo.querySelector("button")];
+            const controles = [...editor.elements].map(c => [c, c.disabled]);
             enviando = true;
-            controles.forEach(control => { control.disabled = true; });
+            controles.forEach(([control]) => { control.disabled = true; });
             aviso.textContent = t("Iniciando…");
             try {
               if (paralelo.checked) {
@@ -31556,7 +31599,7 @@ self.addEventListener("fetch", evento => {
                 const erros = comoLista(resultados).filter(r => r.error)
                   .map(r => `${nombreAgente(r.agente)}: ${errorOrquestacion(new Error(r.error), r.agente)}`);
                 if (!iniciados.length) throw Object.assign(new Error("delegar"), { mensaje: erros.join(" · ") });
-                dialogo.close();
+                planoPendente = null;
                 abrirEquipe(origen, grupo);
                 await consultarEjecuciones(true);
                 indicar(erros.length ? erros.join(" · ") : t("{total} tarefas iniciadas em paralelo.", { total: iniciados.length }));
@@ -31565,17 +31608,19 @@ self.addEventListener("fetch", evento => {
               const respuesta = await pedirPuente("/flujos", { datos: { accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto } });
               if (!respuesta.flujo?.id) throw new Error("flujo");
               guardado = respuesta.flujo.id;
-              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], dialogo, origen, nombreProyecto, true, origenEquipe, anteriorEquipe);
+              await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], null, origen, nombreProyecto, true, origenEquipe, anteriorEquipe,
+                () => { planoPendente = null; });
             } catch (error) {
               aviso.textContent = error.mensaje || errorOrquestacion(error);
             } finally {
-              controles.forEach(control => { control.disabled = false; });
+              controles.forEach(([control, disabled]) => { control.disabled = disabled; });
               enviando = false;
             }
           };
+          return editor;
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe, aoIniciar) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
             id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
             ...(evitarSinCuota ? { evitar_sin_cuota: true } : {}),
@@ -31585,7 +31630,8 @@ self.addEventListener("fetch", evento => {
           ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
             inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
           nodosEjecucionFlujo = nodos;
-          dialogo.close();
+          dialogo?.close();
+          aoIniciar?.();
           if (origenEquipe) abrirEquipe(origen, ejecucionFlujo.id);
           else abrirEjecucion(ejecucionFlujo.id, true, origen);
           sinRutas = false;
@@ -31650,6 +31696,10 @@ self.addEventListener("fetch", evento => {
         }
 
         async function pedirEjecucion(configuracion, origen) {
+          if (configuracion.desdeInicio && planoPendente) {
+            abrirEquipe(origen, "", true);
+            return;
+          }
           const flujo = Boolean(configuracion.flujo), desdeInicio = configuracion.desdeInicio === true;
           const continuacion = configuracion.continuar;
           const destinosNuevos = !flujo && document.body.classList.contains("es-programa");
@@ -31844,7 +31894,8 @@ self.addEventListener("fetch", evento => {
             const automatico = (desdeInicio || permiteMuse) && !selectorAgente.value;
             const sugerencia = automatico ? elegirAgenteOrquestacion(prompt.value, datos?.agentes) : null;
             agente = sugerencia?.agente || selectorAgente.value;
-            prompt.maxLength = usaMuse() || flujo ? 8000 : 20000;
+            prompt.maxLength = usaMuse() || fluxo ? 8000 : 20000;
+            enviar.textContent = t(usaMuse() ? "Ver plano" : desdeInicio ? "Mandar" : "Executar");
             if (desdeInicio || permiteMuse) {
               eleccion.hidden = !automatico || !prompt.value.trim();
               const propuesta = eleccion.hidden ? "" : !sugerencia.agente ? t(sugerencia.motivo) : t("Code escolheu {agente}. {motivo}", {
@@ -32268,8 +32319,17 @@ self.addEventListener("fetch", evento => {
           }
         }
 
-        function abrirEquipe(origen, id = "") {
+        function abrirEquipe(origen, id = "", mostrarPlano = !id && Boolean(planoPendente)) {
           abrirHerramienta("equipo", "Conversa da equipe", origen);
+          if (mostrarPlano && planoPendente) {
+            estadoEquipe = { plano: true };
+            cuerpo.append(botonPanel(t("Ver conversas"), () => abrirEquipe(origen, "", false)), planoPendente.editor);
+            planoPendente.editor.querySelector("textarea")?.focus();
+            return;
+          }
+          cuerpo.append(planoPendente
+            ? botonPanel(t("Ver plano"), () => abrirEquipe(origen, "", true))
+            : botonPanel(t("Novo pedido"), evento => void pedirEjecucion({ desdeInicio: true }, evento.currentTarget)));
           const selector = nodo("select", "");
           const contenido = nodo("div", "");
           const estado = estadoLocal();
@@ -32287,7 +32347,7 @@ self.addEventListener("fetch", evento => {
 
         async function consultarEquipe(forzar = false) {
           const vista = estadoEquipe;
-          if (!vista || vistaHerramienta !== "equipo" || (vista.lectura && !forzar)) return;
+          if (!vista || vista.plano || vistaHerramienta !== "equipo" || (vista.lectura && !forzar)) return;
           const lectura = vista.lectura = {};
           const vigente = () => vistaHerramienta === "equipo" && estadoEquipe === vista && vista.lectura === lectura;
           try {

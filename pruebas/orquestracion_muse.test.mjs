@@ -567,3 +567,19 @@ echo 'Resolvi as duas entregas'
     assert.equal(git(repo, "rev-parse", "HEAD"), base);
   } finally { process.env.PATH = antesPath; }
 });
+
+test("replanificar conserva el plan previo como referencia y devuelve pasos sin iniciar una ejecución", async () => {
+  muse.responder = () => JSON.stringify({ resumen: "Ajustar somente no celular", pasos: [
+    { agente: "codex", instruccion: "Ajuste o layout no celular e preserve as cores." },
+  ] });
+  const antes = orq.leerGuardado().ejecuciones.map(e => e.id);
+  const propuesta = await planear({
+    pedido: "Melhorar o visual.\n\nAjuste do usuário: mantenha as cores e mexa só no celular.", proyecto: PROYECTO,
+    plano_anterior: { resumen: "Revisar o visual inteiro", pasos: [{ agente: "codex", instruccion: "Revise layout e paleta." }] },
+  });
+  assert.equal(propuesta.status, 200, JSON.stringify(propuesta.cuerpo));
+  assert.match(muse.enviados[0], /Revisar o visual inteiro/);
+  assert.match(muse.enviados[0], /mantenha as cores e mexa só no celular/);
+  assert.match(propuesta.cuerpo.plan.pasos[0].instruccion, /preserve as cores/);
+  assert.deepEqual(orq.leerGuardado().ejecuciones.map(e => e.id), antes);
+});

@@ -323,3 +323,10 @@ test("la conversación mantiene el proyecto y la rama al pedir un ajuste", () =>
   assert.match(panel, /anterior_equipo: anteriorEquipe/);
   assert.match(panel, /Ver pedido anterior/);
 });
+
+test("La conversación muestra el plan editable antes del botón que inicia la ejecución", () => {
+  assert.match(panel, /planoPendente = \{ config, editor: montarPlanoEquipe\(config\) \};[^]*?abrirEquipe\(origen, "", true\)/);
+  assert.match(panel, /if \(mostrarPlano && planoPendente\) \{[^]*?cuerpo.append\([^]*?planoPendente.editor\)/);
+  assert.match(panel, /botonEnviar\("Começar trabalho"\)/);
+  assert.match(panel, /pedirMuse\("planear", \{ pedido: atualizado, proyecto,[^]*?plano_anterior:[^]*?editor.onsubmit/);
+});
