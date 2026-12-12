@@ -480,7 +480,10 @@ test("Muse encamina el conflicto, verifica la corrección y permite aprobar el c
   const antesPath = process.env.PATH;
   const bin = fs.mkdtempSync(path.join(casa, "agente-revision-"));
   fs.writeFileSync(path.join(bin, "codex"), `#!/bin/sh
-cat >/dev/null
+pedido=$(cat)
+case "$pedido" in
+  *"Aumente o botão"*) printf '<button>Botão maior</button>\\n' > index.html ;;
+esac
 printf 'unido\\n' > LEEME.md
 echo 'Resolvi as duas entregas'
 `, { mode: 0o700 });
@@ -494,7 +497,8 @@ echo 'Resolvi as duas entregas'
       import { readFileSync } from "node:fs";
       assert.equal(readFileSync("LEEME.md", "utf8").trim(), "unido");
     `);
-    git(repo, "add", "tests/revision.test.mjs");
+    fs.writeFileSync(path.join(repo, "index.html"), "<button>Original</button>");
+    git(repo, "add", "tests/revision.test.mjs", "index.html");
     git(repo, "commit", "-qm", "Prueba de integración");
     const base = git(repo, "rev-parse", "HEAD");
     const ejecuciones = ["claude", "gemini", "codex"].map((agente, paso) => {
@@ -511,7 +515,7 @@ echo 'Resolvi as duas entregas'
     muse.responder = () => JSON.stringify({ parecer: "As entregas conflitam no LEEME.md.", agente: "codex",
       instruccion: "Combine as entregas no LEEME.md." });
     const rota = "/pc/orquestacion/equipo";
-    const post = accion => llamar({ rota: rota + "/" + accion, corpo: { id: grupo } });
+    const post = (accion, extras) => llamar({ rota: rota + "/" + accion, corpo: { id: grupo, ...extras } });
     async function esperarRevision(condicion) {
       for (let i = 0; i < 160; i++) {
         const { cuerpo } = await llamar({ metodo: "GET", rota: rota + "?id=" + grupo });
@@ -540,5 +544,26 @@ echo 'Resolvi as duas entregas'
     const aprovada = await post("aprobar-revision");
     assert.equal(aprovada.status, 200, JSON.stringify(aprovada.cuerpo));
     assert.ok(aprovada.cuerpo.aprobada);
+    muse.responder = () => JSON.stringify({ parecer: "Vou aumentar o botão.", agente: "codex",
+      instruccion: "Aumente o botão em index.html." });
+    const novo = await post("ajuste-revision", { pedido: "Aumente o botão no celular" });
+    assert.equal(novo.status, 200, JSON.stringify(novo.cuerpo));
+    assert.equal(novo.cuerpo.aprobada, 0);
+    assert.equal((await post("ajuste-revision", { pedido: "Outro ajuste" })).status, 409);
+    assert.equal((await post("aprobar-revision")).status, 409);
+    const rodada = await esperarRevision(c => ["concluida", "interrumpida"].includes(c?.revision?.revision_estado));
+    assert.equal(rodada.revision.revision_estado, "concluida", JSON.stringify(rodada.revision));
+    assert.equal(rodada.revision.rama, conversa.revision.rama);
+    assert.equal(rodada.revision.pruebas, "aprobadas");
+    assert.equal(rodada.anteriores[0].id, conversa.correccion.id);
+    assert.match(muse.enviados.at(-1), /Aumente o botão no celular/);
+    const resultado = await llamar({ metodo: "GET", rota: rota + "/resultado?id=" + grupo + "&previa=1" });
+    assert.equal(resultado.status, 200, JSON.stringify(resultado.cuerpo));
+    assert.ok(resultado.cuerpo.verificada);
+    assert.ok(resultado.cuerpo.arquivos.includes("index.html"));
+    assert.match(resultado.cuerpo.previa.antes[0].contenido, /Original/);
+    assert.match(resultado.cuerpo.previa.depois[0].contenido, /Botão maior/);
+    assert.ok((await post("aprobar-revision")).cuerpo.aprobada);
+    assert.equal(git(repo, "rev-parse", "HEAD"), base);
   } finally { process.env.PATH = antesPath; }
 });

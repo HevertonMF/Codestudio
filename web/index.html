@@ -2585,6 +2585,9 @@
     #orquestacion [data-orq-nodo="inicio"] .orq-modelo {
       width:auto; background:none; color:#b5edcb; white-space:normal; overflow:visible;
     }
+    #orquestacion .orq-dialogo-resultado { width: min(1050px, calc(100vw - 32px)); max-width: none; }
+    #orquestacion .orq-comparacao { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
+    #orquestacion .orq-comparacao iframe { display:block; width:100%; height:330px; border:1px solid var(--borde,#737373); background:white; pointer-events:none; }
     #orquestacion .orq-dialogo.orq-dialogo-tarea { width:620px; max-width:calc(100% - 32px); }
     #orquestacion .orq-dialogo-tarea .orq-panel-cabecera { margin-bottom:12px; }
     #orquestacion .orq-dialogo-tarea button[type="submit"]:enabled { background:#93e4e0; color:#121212; }
@@ -32314,6 +32317,83 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        async function verResultadoEquipe(conversa, origen) {
+          const dialogo = dialogoOrquestacion("Resultado da entrega", origen);
+          dialogo.classList.add("orq-dialogo-resultado");
+          const aviso = estadoLocal(), conteudo = nodo("section", "", "orq-equipe-texto");
+          dialogo.append(aviso, conteudo);
+          aviso.textContent = t("Carregando…");
+          dialogo.showModal();
+          try {
+            const id = encodeURIComponent(conversa.id);
+            const resultado = await pedirPuente(`/equipo/resultado?id=${id}&previa=1`, { espera: 30000 });
+            if (!dialogo.open) return;
+            aviso.textContent = "";
+            conteudo.append(nodo("p", t("Versão {versao} · {total} arquivos alterados", resultado), "meta-tarea"));
+            const pruebas = {
+              aprobadas: "Testes passaram.", fallaron: "A verificação falhou.",
+              sin_pruebas: "Nenhuma suíte de testes reconhecida.", tiempo: "Os testes atingiram o tempo limite.",
+              modificadas: "O comando de testes mudou durante o trabalho da equipe.",
+            };
+            const verificacao = resultado.verificada ? pruebas[conversa.revision.pruebas] : "Esta versão ainda precisa ser verificada.";
+            if (verificacao) conteudo.append(nodo("p", t(verificacao)));
+            if (resultado.previa) {
+              const comparacao = nodo("div", "", "orq-comparacao");
+              for (const [versao, nome] of [["antes", "Antes"], ["depois", "Depois"]]) {
+                const lado = nodo("section", "");
+                lado.append(nodo("h3", t(nome)));
+                const arquivos = resultado.previa[versao];
+                if (arquivos.length) {
+                  const quadro = nodo("iframe", "");
+                  quadro.title = t(nome);
+                  quadro.setAttribute("sandbox", "");
+                  quadro.tabIndex = -1;
+                  quadro.srcdoc = CSP_PREVIA + armarHtml({ arquivos }, resultado.previa.entrada);
+                  lado.append(quadro);
+                } else lado.append(nodo("p", t("Sem prévia desta versão.")));
+                comparacao.append(lado);
+              }
+              conteudo.append(comparacao);
+            } else conteudo.append(nodo("p", t("Prévia estática indisponível para este projeto.")));
+            if (resultado.arquivos.length) {
+              const arquivos = nodo("ul", "");
+              arquivos.append(...resultado.arquivos.map(ruta => nodo("li", ruta)));
+              conteudo.append(nodo("h3", t("Arquivos alterados")), arquivos);
+            }
+          } catch (error) {
+            if (dialogo.open) aviso.textContent = errorOrquestacion(error);
+          }
+        }
+
+        function pedirAjusteEntrega(conversa, origen) {
+          const dialogo = dialogoOrquestacion("Pedir ajuste", origen);
+          const formulario = nodo("form", "", "orq-formulario");
+          const prompt = nodo("textarea", ""), aviso = estadoLocal();
+          prompt.required = true;
+          prompt.maxLength = 2000;
+          prompt.rows = 6;
+          if (conversa.revision.correccion_error) prompt.value = conversa.revision.ajuste || "";
+          const enviar = nodo("button", t("Enviar ao Muse"), "acc prim");
+          enviar.type = "submit";
+          formulario.append(campo("O que a equipe deve ajustar?", prompt), aviso, enviar);
+          formulario.onsubmit = async evento => {
+            evento.preventDefault();
+            if (!prompt.value.trim() || enviar.disabled) return;
+            enviar.disabled = true;
+            aviso.textContent = "";
+            try {
+              await pedirPuente("/equipo/ajuste-revision", { datos: { id: conversa.id, pedido: prompt.value } });
+              dialogo.close();
+              await consultarEquipe(true);
+            } catch (error) {
+              aviso.textContent = error.message === "revision_ocupada" ? t("Aguarde a rodada em andamento.") : errorOrquestacion(error);
+            } finally { enviar.disabled = false; }
+          };
+          dialogo.append(formulario);
+          dialogo.showModal();
+          prompt.focus();
+        }
+
         function pintarRevisionEquipe(conversa) {
           const revision = conversa.revision;
           const panel = nodo("section", "", "orq-equipe-texto");
@@ -32363,6 +32443,11 @@ self.addEventListener("fetch", evento => {
             }
             if (revision.salida) panel.append(nodo("pre", revision.salida, "orq-equipe-texto"));
             pintarParecerEquipe(panel, conversa, acao);
+            const ocupada = ["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado);
+            if (!ocupada && revision.estado === "terminado")
+              panel.append(botonPanel(t("Ver resultado"), evento => void verResultadoEquipe(conversa, evento.currentTarget)));
+            if (!ocupada && ["conflicto", "terminado"].includes(revision.estado))
+              panel.append(botonPanel(t("Pedir ajuste"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
               const vinculo = await pedirPuente("/equipo/abrir-revision", { datos: { id: conversa.id } });
               await abrirEspacioPcIde(vinculo);
@@ -32386,6 +32471,18 @@ self.addEventListener("fetch", evento => {
             verificando: "Verificando a correção…",
           };
           if (estados[estado]) panel.append(nodo("p", t(estados[estado])));
+          if (revision.ajuste) panel.append(nodo("strong", t("Ajuste solicitado")),
+            nodo("p", revision.ajuste, "orq-equipe-texto"));
+          if (conversa.anteriores?.length) {
+            const historial = nodo("details", "");
+            historial.append(nodo("summary", t("Rodadas anteriores")));
+            for (const anterior of conversa.anteriores) {
+              historial.append(nodo("p", nombreAgente(anterior.agente)), nodo("p", anterior.instruccion));
+              if (anterior.entrega) historial.append(nodo("p", anterior.entrega));
+              historial.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(anterior.id, false, evento.currentTarget, conversa.id)));
+            }
+            panel.append(historial);
+          }
           if (revision.parecer) panel.append(nodo("strong", t("Parecer do Muse")),
             nodo("p", revision.parecer, "orq-equipe-texto"));
           if (correccion) {
@@ -32398,6 +32495,7 @@ self.addEventListener("fetch", evento => {
           if (revision.correccion_error) {
             const fallas = {
               revision_sin_commit: "A correção deixou alterações pendentes na branch de revisão.",
+              revision_sin_cambios: "O agente não registrou mudanças neste ajuste.",
               revision_merge: "A correção precisa preservar as duas entregas do conflito.",
               interrumpido: "A revisão foi interrompida.",
             };
@@ -32408,7 +32506,7 @@ self.addEventListener("fetch", evento => {
             panel.append(solicitar("/equipo/revision-muse", "Pedir revisão ao Muse"));
           }
           if (revision.aprobada) panel.append(nodo("p", t("Entrega aprovada")));
-          else if (revision.pruebas === "aprobadas" && ["parecer", "concluida"].includes(estado)) {
+          else if (revision.pruebas === "aprobadas" && (estado === "concluida" || (estado === "parecer" && !revision.ajuste))) {
             panel.append(solicitar("/equipo/aprobar-revision", "Aprovar entrega"));
           }
         }
