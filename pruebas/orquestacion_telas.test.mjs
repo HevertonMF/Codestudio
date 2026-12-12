@@ -16,8 +16,8 @@ test("Orquestación se instala en la barra y la paleta del programa", () => {
 
 test("El editor usa un plano SVG con los seis nodos y cinco conexiones", () => {
   assert.match(panel, /<svg class="orq-conexiones"/);
-  assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.map\(id => \["code", id\]\)\]/);
-  assert.match(panel, /const trabajadores = \["claude", "codex", "gemini", "ollama"\]/);
+  assert.match(panel, /\[\["inicio", "code"\], \.\.\.trabajadores.filter\(id => id !== "muse"\).map\(id => \["code", id\]\)\]/);
+  assert.match(panel, /const trabajadores = \["claude", "codex", "gemini", "ollama", .*\["muse"\]/);
   assert.match(panel, /M \$\{x1\} \$\{y1\} C /);
   assert.match(panel, /toggleAttribute\("data-activa", activa\)/);
   assert.doesNotMatch(panel, /marco-orbita|orq-esfera|<canvas|React/);
@@ -105,7 +105,7 @@ test("El chat conserva conversaciones por agente y limita el contexto enviado", 
   assert.match(panel, /evento.key === "Enter" && !evento.shiftKey && !evento.isComposing/);
   assert.match(panel, /sesion.mensajes, nuevo\]\.slice\(-20\)/);
   assert.match(panel, /m.content.length, 0\) > 40000/);
-  assert.match(panel, /pedirPuente\("\/chat", \{ datos: \{ agente: id, mensajes \}, espera: 125000 \}\)/);
+  assert.match(panel, /pedirPuente\("\/chat", \{ datos: \{ agente: id, mensajes \}, espera: id === "muse" \? 255000 : 125000 \}\)/);
   assert.match(panel, /nodo\("div", m.content, "orq-burbuja"\)/);
   assert.match(panel, /sesion.error = errorOrquestacion\(error, id\)/);
   assert.match(panel, /codigo === "tiempo" \|\| error.estado === 504.*O agente demorou demais/);
@@ -154,7 +154,7 @@ test("Inicio y Ejecutar usan Muse por defecto y conservan la elección manual de
   assert.match(panel, /id === "inicio"\) \{\s*void pedirEjecucion\(\{ desdeInicio: true \}, origen\)/);
   assert.match(panel, /t\("Clique para pedir uma tarefa"\)/);
   assert.match(panel, /"O que você quer fazer\?"/);
-  assert.match(panel, /\["muse", t\("Deixar o Muse orquestrar"\)\][^]*?\["", t\("Deixar o Code escolher"\)\][^]*?permiteMuse \? "muse" : ""/);
+  assert.match(panel, /\["muse-plan", t\("Deixar o Muse orquestrar"\)\][^]*?\["", t\("Deixar o Code escolher"\)\][^]*?permiteMuse \? "muse-plan" : ""/);
   assert.match(panel, /if \(desdeInicio \|\| permiteMuse\) prompt.oninput = actualizarAgente/);
   assert.match(panel, /pedirMuse\("planear", \{ pedido, proyecto: proyecto.value \}\)[^]*?mostrarPlanMuse\(dialogo, formulario, plan, pedido, proyecto.value/);
   assert.match(panel, /editor.onsubmit = async evento => \{[^]*?pedirPuente\("\/flujos", \{ datos: \{ accion: "guardar", id: guardado, nombre, pasos: definicion, proyecto \} \}\)[^]*?ejecutarFlujoDialogo\(guardado, nombre, proyecto, pedido,/);
@@ -180,38 +180,11 @@ test("La elección por palabras clave respeta los acentos, los límites y la pri
   }
 });
 
-test("la paleta permite colocar un nodo Muse desde el clic o al arrastrar", () => {
-  assert.match(panel, /const muse = esMuse\("code"\);[^]*?muse \? \["code", \.\.\.trabajadores\] : trabajadores/);
-  assert.match(panel, /\${nombre} \${papel}.*includes\(filtro\)/);
-  assert.match(panel, /if \(esOrquestador\) agregarNodoMuse\(\)/);
-  assert.match(panel, /escena.ondrop[^]*?if \(esMuse\(id\)\) agregarNodoMuse\(puntoPlano\(evento\)\)/);
-  assert.match(panel, /montarNodo\("muse", agentes.muse\)/);
-  assert.match(panel, /museGuardado[^]*?montarMuse\(museGuardado.x, museGuardado.y\)/);
-});
-
-test("el enlace de Muse se conserva fuera de la cadena de agentes", () => {
-  const [conectar] = panel.match(/^        function conectar\(origen, destino, informar = true\) \{[\s\S]*?^        \}/m);
-  const ejecutar = runInNewContext(`
-    let enlaceMuse, editandoFlujo = false, guardadas = 0, aviso = "";
-    const agentes = { muse: { tipo: "muse" }, code: { tipo: "code" }, codex: { tipo: "codex" } };
-    const trabajadores = ["codex"], enlaces = new Map();
-    const limpiarPuerto = () => {}, dibujar = () => {}, actualizarEditorFlujo = () => {};
-    const indicar = texto => { aviso = texto; }, t = texto => texto;
-    const crearEnlace = (origen, destino) => ({ origen, destino });
-    const quitarEnlace = () => { enlaceMuse = null; };
-    const guardarNodoMuse = () => { guardadas++; };
-    ${conectar}
-    (origen, destino) => {
-      conectar(origen, destino);
-      return { muse: enlaceMuse?.origen, guardadas, aviso, pasos: enlaces.size };
-    }
-  `);
-  assert.equal(ejecutar("muse", "codex").aviso, "Conecte o Muse ao Orquestrador.");
-  assert.equal(ejecutar("code", "codex").pasos, 1);
-  assert.equal(ejecutar("code", "muse").muse, "code");
-  const invertido = ejecutar("muse", "code");
-  assert.equal(invertido.muse, "muse");
-  assert.equal(invertido.pasos, 1);
-  assert.equal(invertido.guardadas, 2);
-  assert.match(panel, /if \(id === "muse"\) \{\s*if \(enlaceMuse\) void pedirEjecucion/);
+test("Muse se puede añadir varias veces y participa como agente en el flujo", () => {
+  assert.match(panel, /if \(esAgenteMuse\) agregarNodoMuse\(\)/);
+  assert.match(panel, /escena.ondrop[^]*?if \(id === "muse"\) agregarNodoMuse\(puntoPlano\(evento\)\)/);
+  assert.match(panel, /function montarMuse\(x, y, canal = .+crypto.randomUUID\(\)/);
+  assert.match(panel, /guardarAjusteIde\(claveNodosMuse, nodos, true\)/);
+  assert.match(panel, /const pasosParaGuardar = \(\) => cadena\(\).map[^]*?canal_muse: agentes\[id\].canal/);
+  assert.match(panel, /const ejecucionAgente = \(agente, canal\)[^]*?e.canal_muse === canal/);
 });

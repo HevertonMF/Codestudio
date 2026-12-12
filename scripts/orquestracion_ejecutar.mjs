@@ -49,7 +49,12 @@ import { claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./clau
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
-export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama"];
+import { preguntarMuse } from "./orquestracion_muse.mjs";
+
+export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
+const usaRama = agente => agente !== "ollama" && agente !== "muse";
+const canalMuse = valor => typeof valor === "string" && /^muse-[0-9a-f]{12}$/.test(valor) ? valor : undefined;
+const museVivos = new Map();
 export const ESTADOS = ["iniciando", "trabajando", "terminado", "error", "cancelado"];
 const ACTIVOS = new Set(["iniciando", "trabajando"]);
 const MAX_PROMPT = 20_000, MAX_TITULO = 140, MAX_RESUMEN = 600, MAX_ERROR = 300, MAX_TAREA = 8000, MAX_INSTRUCCION = 4000;
@@ -95,7 +100,7 @@ const CAMPOS_EJ = {
   id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
-  en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s",
+  en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -115,7 +120,8 @@ function pasosValidos(pasos) {
     if (!p || !AGENTES_EJECUTAN.includes(p.agente) || typeof p.instruccion !== "string") return null;
     const instruccion = p.instruccion.trim();
     if (!instruccion || instruccion.length > MAX_INSTRUCCION) return null;
-    r.push({ agente: p.agente, instruccion });
+    const canal = p.agente === "muse" ? canalMuse(p.canal_muse) : undefined;
+    r.push({ agente: p.agente, instruccion, ...(canal ? { canal_muse: canal } : {}) });
   }
   return r;
 }
@@ -152,7 +158,8 @@ function actualizarEj(id, cambios) {
 function publica(ej) {
   const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
   for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
-  if (ej.agente !== "ollama") r.modo = ej.modo === "directo" ? "directo" : "orca";
+  if (ej.canal_muse) r.canal_muse = ej.canal_muse;
+  if (usaRama(ej.agente)) r.modo = ej.modo === "directo" ? "directo" : "orca";
   // la carpeta del proyecto usado (las guardadas antes de este campo: la raíz git)
   if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
@@ -292,9 +299,9 @@ function agregarEjecucion(e, ej) {
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
   const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
-  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha"]) if (o[k]) ej[k] = o[k];
+  for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
-  if (o.agente !== "ollama") {
+  if (usaRama(o.agente)) {
     ej.modo = o.modo === "directo" ? "directo" : "orca";
     if (o.rama) { ej.rama = o.rama; ej.en_worktree = true; }
     else ej.rama = "orq-" + crypto.randomBytes(3).toString("hex");
@@ -307,6 +314,7 @@ function iniciarEjecucion(o) {
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
   if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
+  else if (o.agente === "muse") void correrMuse(ej.id, o.prompt, o.canal_muse);
   else if (ej.modo === "directo") lanzarDirecto(ej.id, o.prompt);
   else lanzarOrca(ej.id, o.prompt);
   vigilar();
@@ -432,6 +440,23 @@ async function correrOllama(id, prompt, modeloElegido) {
   } finally {
     ollamaVivos.delete(id);
   }
+}
+
+async function correrMuse(id, prompt, canal) {
+  const controlador = new AbortController();
+  museVivos.set(id, controlador);
+  try {
+    actualizarEj(id, { estado: "trabajando", modelo: "Muse" });
+    const respuesta = await preguntarMuse(
+      "Execute a tarefa abaixo e entregue o resultado em texto. Você só tem o contexto recebido aqui. Não declare que alterou arquivos do PC.\n\n" + prompt,
+      { nombre: `Codestudio · Agente Muse ${canal || id}`, esperar: true, senal: controlador.signal },
+    );
+    if (!controlador.signal.aborted) terminar(id, "terminado", {
+      texto: respuesta.slice(0, MAX_OLLAMA_GUARDADO), resumen: corto(respuesta.trim(), MAX_RESUMEN) || "(sem resposta)",
+    });
+  } catch (error) {
+    if (!controlador.signal.aborted) terminar(id, "error", { error: error.message });
+  } finally { museVivos.delete(id); }
 }
 
 // ---- Modo directo: sin el Orca, la puente crea el worktree y lanza la CLI del agente ----
@@ -678,7 +703,7 @@ export function reanudar(forzar = false) {
   if (reanudado && !forzar) return;
   reanudado = true;
   const huerfanas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) &&
-    ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
+    ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
   for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
   if (hayActivas()) vigilar();
 }
@@ -686,7 +711,7 @@ export function revisarEjecuciones() {
   if (revisando) return revisando;
   revisando = (async () => {
     // las directas las sigue su propio proceso (lanzarDirecto): aquí solo las del Orca
-    const activas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) && x.agente !== "ollama" && x.modo !== "directo");
+    const activas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) && usaRama(x.agente) && x.modo !== "directo");
     // las que todavía se están lanzando (sin «trabajando») se miran solo para el tiempo máximo
     for (const ej of activas) {
       try { await revisarUna(ej); } catch {}
@@ -759,6 +784,9 @@ async function cancelar(id) {
     const vivo = ollamaVivos.get(id);
     terminar(id, "cancelado", vivo ? { texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) } : {});
     if (vivo) { vivo.controlador.abort(); detenido = true; }
+  } else if (ej.agente === "muse") {
+    terminar(id, "cancelado");
+    museVivos.get(id)?.abort();
   } else if (ej.modo === "directo") {
     const vivo = directosVivos.get(id);
     terminar(id, "cancelado");
@@ -811,20 +839,20 @@ function promptDePaso(fe, i, resumenAnterior, diff) {
   const paso = fe.definicion[i];
   let p = `${paso.instruccion}\n\nTarefa: ${fe.tarea}`;
   if (i > 0) p += `\n\nResultado do passo anterior: ${resumenAnterior || "(sem resumo)"}`;
-  if (paso.agente === "ollama" && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
+  if (!usaRama(paso.agente) && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
   return p.slice(0, MAX_PROMPT);
 }
 async function lanzarPaso(feId, i, resumenAnterior) {
   const fe = leerGuardado().flujos_ejec.find(f => f.id === feId);
   if (!fe || fe.estado !== "ejecutando") return null;
   const paso = fe.definicion[i];
-  const diff = paso.agente === "ollama" && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
+  const diff = !usaRama(paso.agente) && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
   const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
-    proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i };
+    proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i, canal_muse: paso.canal_muse };
   // dónde estaba la rama al empezar el paso: el diff de cada paso va de aquí al inicio del siguiente (lo usa la revisión del Muse)
   if (fe.repo) o.inicio_sha = i > 0 && ramaValida(fe.rama) ? await punta(fe.repo, fe.rama) || fe.base_sha : fe.base_sha;
   if (i > 0 && leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
-  if (paso.agente !== "ollama") Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
+  if (usaRama(paso.agente)) Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
     modo: fe.modo });
   // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
   const ej = iniciarEjecucion(o);
@@ -882,7 +910,7 @@ async function comprobarProyecto(proyectoId, proyectos) {
 // "orca" si el Orca está listo; si no, "directo" (y entonces la CLI de cada agente tiene que estar instalada)
 async function elegirModo(agentes) {
   if (await asegurarOrca()) return "orca";
-  for (const a of new Set(agentes)) if (a !== "ollama" && !comandoDirecto(a, "", "")) throw falla("sin_cli", 503, `${nombreAgente(a)} não instalado`);
+  for (const a of new Set(agentes)) if (usaRama(a) && !comandoDirecto(a, "", "")) throw falla("sin_cli", 503, `${nombreAgente(a)} não instalado`);
   return "directo";
 }
 async function comprobarModo(repo, agentes) {
@@ -963,11 +991,12 @@ async function ejecutar(c, proyectos, vincular) {
   const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
   const o = { agente: c.agente, prompt, titulo, tarea_id: tareaId };
-  const conRama = c.agente !== "ollama";   // claude/codex/gemini: worktree propio (por el Orca o directo)
+  if (c.agente === "muse") o.canal_muse = canalMuse(c.canal_muse);
+  const conRama = usaRama(c.agente);   // claude/codex/gemini: worktree propio (por el Orca o directo)
   // el modo (Orca o CLI directa) y el modelo se miran ANTES de crear carpetas: un 503 no deja nada a medias
   const prepararAgente = async () => {
     if (conRama) o.modo = await elegirModo([c.agente]);
-    else o.modelo = await elegirModelo();
+    else if (c.agente === "ollama") o.modelo = await elegirModelo();
   };
   let proyecto;
   if (c.proyecto === "nuevo") {
@@ -991,10 +1020,10 @@ async function ejecutar(c, proyectos, vincular) {
       Object.assign(o, listo);
       proyecto.ruta = listo.ruta;
     }
-  } else if (c.agente === "ollama") {
+  } else if (!conRama) {
     const p = c.proyecto ? proyectos?.()?.[c.proyecto] : null;
     if (p) { o.proyecto = c.proyecto; if (typeof p.ruta === "string") o.ruta = p.ruta; }
-    o.modelo = await elegirModelo();
+    if (c.agente === "ollama") o.modelo = await elegirModelo();
   } else {
     Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
     o.modo = await comprobarModo(o.repo, [c.agente]);
@@ -1012,7 +1041,7 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   const fe = { id: idNuevo("fe-"), flujo_id: flujo.id, nombre: flujo.nombre, estado: "ejecutando", paso_actual: 0, pasos: [], inicio: Date.now(),
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })) };
   const agentes = flujo.pasos.map(p => p.agente);
-  const conRama = agentes.some(a => a !== "ollama");
+  const conRama = agentes.some(usaRama);
   let proyecto;
   if (c.proyecto === "nuevo") {
     const { nombre, slug: s } = nombreProyectoNuevo(c.nombre_proyecto);
@@ -1097,7 +1126,8 @@ async function detalle(id) {
   const ej = leerGuardado().ejecuciones.find(x => x.id === id);
   if (!ej) throw falla("no_existe", 404);
   const r = publica(ej);
-  if (ej.agente === "ollama") {
+  if (ej.agente === "muse") r.salida = ej.texto ? [{ t: ej.inicio, texto: ej.texto }] : [];
+  else if (ej.agente === "ollama") {
     const vivo = ollamaVivos.get(id);
     const t = vivo ? vivo.texto : ej.texto || "";
     r.salida = t ? [{ t: ej.inicio, texto: t }] : [];
@@ -1161,6 +1191,11 @@ async function chat(c) {
   const inicio = Date.now();
   let respuesta, modelo;
   switch (c.agente) {
+    case "muse": {
+      respuesta = await preguntarMuse(conversacionTexto(lista), { nombre: "Codestudio · Chat Muse" });
+      modelo = "Muse";
+      break;
+    }
     case "ollama": {
       try { modelo = await elegirModelo(); } catch (err) { throw falla("no_disponible", 503, err.message); }
       try {

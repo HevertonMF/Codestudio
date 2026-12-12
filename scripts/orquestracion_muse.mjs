@@ -135,17 +135,20 @@ const tecla = tipo => ({ type: tipo, key: "Enter", code: "Enter", windowsVirtual
 
 // manda un mensaje al chat de la Orquestación y devuelve la respuesta nueva cuando queda quieta
 let ocupado = false;
-export async function preguntarMuse(mensaje) {
+export async function preguntarMuse(mensaje, { nombre = NOMBRE_CHAT, esperar = false, senal } = {}) {
+  const esperaHasta = Date.now() + 10 * 60_000;
+  while (ocupado && esperar && !senal?.aborted && Date.now() < esperaHasta) await dormir(250);
+  if (senal?.aborted) throw falla("cancelado", 499);
   if (ocupado) throw falla("ocupado", 429);
   ocupado = true;
   const limite = Date.now() + tiempoTotal();
   let cdp = null;
   try {
     cdp = await conectar(await paginaMuse(limite), limite);
-    const chat = await evaluar(cdp, abrirChatEnPagina, { selector: SELECTOR, nombre: NOMBRE_CHAT });
+    const chat = await evaluar(cdp, abrirChatEnPagina, { selector: SELECTOR, nombre });
     if (chat === "sin_boton") throw falla("sin_muse", 503, { detalle: "sin_chat" });
     // un chat nuevo lo nombra el Muse por el primer mensaje: el nombre va al principio para encontrarlo la próxima vez
-    if (chat === "nuevo") mensaje = `${NOMBRE_CHAT}\n\n${mensaje}`;
+    if (chat === "nuevo") mensaje = `${nombre}\n\n${mensaje}`;
     await dormir(chat === "nuevo" ? pausa() * 5 : pausa() * 3);
     const antes = new Set(((await evaluar(cdp, respuestasEnPagina, { selector: SELECTOR })) || []).map(m => m.id));
     if (!(await evaluar(cdp, enfocarEnPagina, { selector: SELECTOR }))) throw falla("sin_muse", 503, { detalle: "sin_texto" });
@@ -178,6 +181,7 @@ function mensajePlan(pedido, proyecto) {
     "- codex: Codex de OpenAI (programa o revisa código)",
     "- gemini: Gemini CLI (investiga o revisa)",
     "- ollama: modelo local pequeño (borradores y revisiones cortas; no cambia archivos)",
+    "- muse: ejecuta tareas de análisis, investigación y revisión en su chat propio, sin acceso a los archivos del PC",
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
     "Responde SOLO con un bloque ```json, sin nada más, con esta forma exacta:",
     '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',

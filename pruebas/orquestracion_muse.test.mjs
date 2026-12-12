@@ -391,3 +391,55 @@ test("planear: un comando sin respuesta vence y libera la siguiente petición", 
   delete muse.comandoSinRespuesta;
   assert.equal((await planear({ pedido: "Segunda petición" })).status, 200);
 });
+
+test("Muse como agente procesa dos canales independientes y guarda ambas respuestas", async () => {
+  muse.responder = mensaje => mensaje.includes("Primera tarea") ? "Primer resultado" : "Segundo resultado";
+  const lanzar = (prompt, canal_muse) => llamar({ rota: "/pc/orquestacion/ejecutar",
+    corpo: { agente: "muse", prompt, proyecto: "ninguno", canal_muse } });
+  const a = await lanzar("Primera tarea", "muse-abcdef123456");
+  const b = await lanzar("Segunda tarea", "muse-abcdef123457");
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  const detalle = id => llamar({ metodo: "GET", rota: `/pc/orquestacion/ejecucion?id=${id}` });
+  const vence = Date.now() + 5000;
+  let primero, segundo;
+  do {
+    primero = (await detalle(a.cuerpo.id)).cuerpo;
+    segundo = (await detalle(b.cuerpo.id)).cuerpo;
+    if (primero.estado === "terminado" && segundo.estado === "terminado") break;
+    await dormir(50);
+  } while (Date.now() < vence);
+  assert.equal(primero.estado, "terminado", JSON.stringify(primero));
+  assert.equal(segundo.estado, "terminado", JSON.stringify(segundo));
+  assert.equal(primero.salida[0].texto, "Primer resultado");
+  assert.equal(segundo.salida[0].texto, "Segundo resultado");
+  assert.match(muse.enviados[0], /^Codestudio · Agente Muse muse-abcdef123456/);
+  assert.match(muse.enviados[1], /^Codestudio · Agente Muse muse-abcdef123457/);
+});
+
+test("un flujo conserva el canal de cada nodo Muse y pasa el resultado al siguiente", async () => {
+  muse.responder = mensaje => mensaje.includes("Resultado do passo anterior") ? "Conclusión" : "Primer hallazgo";
+  const creado = await llamar({ rota: "/pc/orquestacion/flujos", corpo: {
+    accion: "guardar", nombre: "Dos ventanas Muse", pasos: [
+      { agente: "muse", instruccion: "Buscar", canal_muse: "muse-abcdef123458" },
+      { agente: "muse", instruccion: "Concluir", canal_muse: "muse-abcdef123459" },
+    ],
+  } });
+  assert.equal(creado.status, 200);
+  assert.equal(creado.cuerpo.flujo.pasos[1].canal_muse, "muse-abcdef123459");
+  const lanzado = await llamar({ rota: "/pc/orquestacion/flujos/ejecutar",
+    corpo: { id: creado.cuerpo.flujo.id, proyecto: "ninguno", tarea: "Revisar el diseño" } });
+  assert.equal(lanzado.status, 200);
+  const vence = Date.now() + 5000;
+  let actual;
+  do {
+    const { cuerpo } = await llamar({ metodo: "GET", rota: "/pc/orquestacion/flujos/ejecuciones" });
+    actual = cuerpo.find(f => f.id === lanzado.cuerpo.ejecucion_flujo);
+    if (actual.estado !== "ejecutando") break;
+    await dormir(50);
+  } while (Date.now() < vence);
+  assert.equal(actual.estado, "terminado", JSON.stringify(actual));
+  assert.equal(actual.pasos.length, 2);
+  assert.match(muse.enviados[1], /^Codestudio · Agente Muse muse-abcdef123459/);
+  assert.match(muse.enviados[1], /Resultado do passo anterior: Primer hallazgo/);
+});

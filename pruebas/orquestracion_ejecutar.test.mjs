@@ -318,7 +318,7 @@ test("todas las rutas nuevas piden token", async () => {
 
 test("ejecutar: validaciones, sin_git; Orca no listo → modo directo (nunca se abre el Orca)", async () => {
   const casos = [
-    [{ agente: "muse", prompt: "x", proyecto: PROYECTO }, 400, "agente"],
+    [{ agente: "agente-inexistente", prompt: "x", proyecto: PROYECTO }, 400, "agente"],
     [{ agente: "codex", prompt: "  ", proyecto: PROYECTO }, 400, "prompt"],
     [{ agente: "codex", prompt: "x".repeat(20001), proyecto: PROYECTO }, 400, "prompt_grande"],
     [{ agente: "codex", prompt: "x" }, 400, "proyecto"],
@@ -528,7 +528,7 @@ test("chat: ollama, claude, codex y gemini (carpeta temporal vacía, historial p
 test("chat: validaciones, 503 no_disponible y 504 tiempo", async () => {
   const m = (n, largo = 5) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x".repeat(largo) }));
   const casos = [
-    { agente: "muse", mensajes: m(1) },
+    { agente: "agente-inexistente", mensajes: m(1) },
     { agente: "codex", mensajes: [] },
     { agente: "codex", mensajes: m(21) },
     { agente: "codex", mensajes: [{ role: "system", content: "x" }] },
@@ -571,7 +571,7 @@ test("flujos: guardar, editar, validar y borrar", async () => {
     { accion: "guardar", nombre: "", pasos },
     { accion: "guardar", nombre: "x", pasos: [] },
     { accion: "guardar", nombre: "x", pasos: Array(7).fill(pasos[0]) },
-    { accion: "guardar", nombre: "x", pasos: [{ agente: "muse", instruccion: "x" }] },
+    { accion: "guardar", nombre: "x", pasos: [{ agente: "agente-inexistente", instruccion: "x" }] },
     { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: "x".repeat(4001) }] },
     { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: " " }] },
     { accion: "otra" },

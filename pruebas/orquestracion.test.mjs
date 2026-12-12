@@ -115,14 +115,14 @@ test("GET: forma del contrato", async () => {
   assert.equal(r.status, 200);
   const v = r.cuerpo;
   assert.deepEqual(Object.keys(v).sort(), ["actualizado", "agentes", "posiciones", "registro", "tareas"]);
-  assert.deepEqual(v.agentes.map((a) => a.id), ["code", "claude", "codex", "gemini", "ollama"]);
+  assert.deepEqual(v.agentes.map((a) => a.id), ["code", "claude", "codex", "gemini", "ollama", "muse"]);
   for (const a of v.agentes) {
     assert.ok(["espera", "trabajando", "inactivo"].includes(a.estado), a.id);
     assert.equal(typeof a.nombre, "string"); assert.equal(typeof a.detalle, "string");
   }
   for (const t of v.tareas) {
     assert.equal(typeof t.id, "string"); assert.ok(t.titulo.length > 0 && t.titulo.length <= 140);
-    assert.ok(["code", "claude", "codex", "gemini", "ollama"].includes(t.agente), t.titulo);
+    assert.ok(["code", "claude", "codex", "gemini", "ollama", "muse"].includes(t.agente), t.titulo);
     assert.ok(["fila", "delegando", "ejecutando", "resuelto"].includes(t.fase));
     assert.ok(["tareas_md", "orca", "manual"].includes(t.origen));
   }
@@ -264,7 +264,7 @@ test("POST posiciones y reponer", async () => {
 test("POST inválidos: 400 sin escribir nada", async () => {
   const casos = [
     { accion: "crear", titulo: "", agente: "claude" },
-    { accion: "crear", titulo: "x", agente: "muse" },
+    { accion: "crear", titulo: "x", agente: "agente-inexistente" },
     { accion: "mover", id: "man-x", fase: "hecho" },
     { accion: "posiciones", posiciones: [1, 2] },
     { accion: "otra" },

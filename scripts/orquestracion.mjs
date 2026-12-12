@@ -26,9 +26,9 @@ import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar 
 
 import { cuotasAgentes } from "./orquestracion_cuotas.mjs";
 
-export const AGENTES = ["code", "claude", "codex", "gemini", "ollama"];
+export const AGENTES = ["code", "claude", "codex", "gemini", "ollama", "muse"];
 export const FASES = ["fila", "delegando", "ejecutando", "resuelto"];
-export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama" };
+export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama", muse: "Muse" };
 const MAX_TITULO = 140, MAX_DETALLE = 300, MAX_REGISTRO = 50, MAX_MANUALES = 100, MAX_MOVIDAS = 300;
 const MAX_RESUELTAS_MD = 15, MAX_PENDIENTES_MD = 150, MAX_ORCA_HECHAS = 10, MAX_TAREAS_MD_BYTES = 4_000_000;
 const ESPERA_ORCA = 4000, ESPERA_OLLAMA = 1500, CACHE_MS = 2000;
@@ -233,7 +233,10 @@ export async function vistaOrquestacion() {
   const agentes = AGENTES.filter(id => id !== "code").map(id => {
     const ocupadas = activas(id), fila = enFila(id);
     let estado, detalle;
-    if (id === "ollama") {
+    if (id === "muse") {
+      estado = "espera";
+      detalle = "Muse";
+    } else if (id === "ollama") {
       estado = ollama ? "espera" : "inactivo";
       detalle = ollama ? `${plural(ollama.modelos, "modelo local", "modelos locais")}` : "Ollama não responde em 127.0.0.1:11434";
     } else {
