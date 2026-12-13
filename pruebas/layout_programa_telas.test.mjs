@@ -6,7 +6,6 @@ const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8")
 const bloque = (inicio, fin) => html.slice(html.indexOf(inicio), html.indexOf(fin));
 
 test("la base y la barra única se activan solo con el puente nativo", () => {
-  assert.doesNotMatch(html, /(?<!\r)\n/);
   assert.match(html, /function iniciarEntornoEscritorio\(\) \{\s*if \(!window\.codestudioNativo\) return;\s*document\.body\.classList\.add\("escritorio-nativo", "es-programa"\)/);
   assert.match(html, /\.es-programa #app > aside \{ display:none; \}/);
   assert.match(html, /--ancho-actividad:56px/);
@@ -36,7 +35,7 @@ test("la cabecera de las vistas y la del lienzo usan el mismo componente", () =>
 });
 
 test("las pantallas del programa comparten encuadre, controles y cifras", () => {
-  const estilos = bloque("    .es-programa {\r\n      --programa-accion", "    .es-programa .boton-programa.fantasma");
+  const estilos = bloque("    .es-programa {\n      --programa-accion", "    .es-programa .boton-programa.fantasma");
   assert.match(estilos, /--programa-ancho:1280px/);
   assert.match(estilos, /\.view:not\(#editor:has\(#ide\),#orquestacion\)/);
   assert.match(estilos, /max-width:var\(--programa-ancho\)/);

@@ -3560,6 +3560,36 @@
     @media (max-width:560px) {
       .es-programa #orquestacion .orq-equipe-filtro { grid-template-columns:1fr; gap:4px; }
     }
+    .es-programa #orquestacion .orq-nodo.orq-vidrio {
+      background:color-mix(in srgb,var(--programa-panel) 92%,var(--acento));
+      border-color:color-mix(in srgb,var(--programa-borde) 65%,var(--acento));
+      padding:10px 12px;
+    }
+    .es-programa #orquestacion .orq-nodo .orq-icono {
+      width:38px; height:38px; border-radius:9px;
+      background:color-mix(in srgb,var(--programa-panel) 68%,var(--acento));
+      color:var(--programa-texto);
+    }
+    .es-programa #orquestacion .orq-nodo .orq-identidad strong { font-size:14px; }
+    .es-programa #orquestacion .orq-nodo .orq-ejecutar { background:var(--programa-panel); border-color:var(--programa-borde-control); }
+    .es-programa #orquestacion .orq-nodo .orq-inspeccionar {
+      margin-top:7px; padding:2px 6px; background:transparent; border:0;
+      color:var(--programa-texto); font-size:12px; text-decoration:underline;
+      text-underline-offset:3px; text-decoration-color:var(--programa-borde-control);
+    }
+    .es-programa #orquestacion .orq-ficha-agente {
+      display:grid; gap:8px; padding:12px; margin-block-end:12px;
+      border:1px solid var(--programa-borde); border-radius:var(--programa-radio-tarjeta);
+      background:var(--programa-superficie);
+    }
+    .es-programa #orquestacion .orq-ficha-agente .orq-identidad > span:nth-child(2) { display:grid; gap:3px; }
+    .es-programa #orquestacion .orq-ficha-agente .orq-icono { background:var(--programa-elevado); color:var(--programa-texto); }
+    .es-programa #orquestacion .orq-ficha-agente dl {
+      display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px; margin:0;
+    }
+    .es-programa #orquestacion .orq-ficha-agente dt { color:var(--programa-secundario); }
+    .es-programa #orquestacion .orq-ficha-agente dd { margin:0; }
+    .es-programa #orquestacion :is(.orq-ficha-agente[hidden],.orq-inspeccionar[hidden]) { display:none; }
     /* Componentes para las vistas del programa. */
     .es-programa :is(.vidrio-programa,.tarjeta-programa,#app > main > .cabecera-programa,#orquestacion .cabecera-programa,.boton-actividad[aria-current]) {
       background:var(--programa-superficie); box-shadow:var(--programa-reflejo),var(--programa-sombra);
@@ -3793,6 +3823,27 @@
     .es-programa #app:has(#inicio.active) #accionesInicioPrograma {
       display:flex; flex-wrap:wrap; gap:var(--programa-paso);
     }
+    .es-programa #inicio .inicio-painel-destino {
+      grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; gap:12px; padding:16px 0 12px; border-bottom:1px solid var(--programa-borde);
+    }
+    .es-programa #inicio .inicio-painel-destino h2 { font-size:clamp(23px,3vw,34px); letter-spacing:-.03em; }
+    .es-programa #inicio .inicio-atalhos { display:flex; flex-wrap:wrap; gap:8px; }
+    .es-programa #inicio .inicio-atalhos button { display:flex; align-items:center; gap:8px; }
+    .es-programa #inicio .inicio-atalhos svg { flex:none; }
+    .es-programa #inicio .inicio-programa > section { padding:18px; border-radius:var(--programa-radio-tarjeta); }
+    .es-programa #inicio :is(.inicio-proyectos,.inicio-equipe) h2 { font-size:17px; }
+    .es-programa #inicio .inicio-proyecto-destacado {
+      background:var(--programa-panel); border:1px solid var(--programa-borde);
+      border-inline-start:3px solid var(--programa-editor);
+      border-radius:var(--programa-radio); padding:16px; margin-block:4px;
+    }
+    .es-programa #inicio .inicio-proyecto-destacado strong { display:block; font-size:clamp(17px,2.1vw,24px); margin-block-end:4px; }
+    .es-programa #inicio .inicio-agente { min-height:36px; border-bottom:1px solid var(--programa-borde); }
+    .es-programa #inicio .inicio-agente [data-estado="trabajando"] {
+      background:color-mix(in srgb,var(--programa-editor) 18%,var(--programa-panel)); color:var(--programa-texto);
+    }
+    .es-programa #inicio .inicio-secundario h2 { color:var(--programa-secundario); font-size:14px; }
     .es-programa .inicio-programa {
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
       gap:calc(3 * var(--programa-paso)); align-items:start;
@@ -6931,6 +6982,20 @@ SOFTWARE.
         const inicio = $("#inicio"), entrenamiento = inicio.firstElementChild;
         const panel = textoFaseIde("div", "", "inicio-programa");
         inicio.prepend(panel);
+        const cabecera = textoFaseIde("header", "", "inicio-painel-destino");
+        const accesos = textoFaseIde("nav", "", "inicio-atalhos");
+        accesos.setAttribute("aria-label", t("Acessos do espaço de trabalho"));
+        for (const [titulo, icono, accion] of [
+          ["Abrir projeto", "folder-input", abrirCarpetasPcIde],
+          ["Editor", "code-xml", () => cambiarVista("editor")],
+          ["Equipe", "orquestacion", () => cambiarVista("orquestacion")],
+        ]) {
+          const acceso = botonInicioPrograma(titulo, accion);
+          acceso.insertAdjacentHTML("afterbegin", iconoLucide(icono));
+          accesos.append(acceso);
+        }
+        cabecera.append(textoFaseIde("h2", t("Espaço de trabalho")), accesos);
+        panel.append(cabecera);
         const tarjeta = (clase, titulo) => {
           const seccion = textoFaseIde("section", "", "tarjeta-programa " + clase);
           if (titulo) seccion.append(textoFaseIde("h2", t(titulo)));
@@ -6944,16 +7009,16 @@ SOFTWARE.
         proyectos.append(estado);
         void pintarOficinaInicio(proyectos, estado);
 
-        const agentes = tarjeta("", "Orquestração");
+        const agentes = tarjeta("inicio-equipe", "Orquestração");
         const actividad = textoFaseIde("div", t("Carregando…"));
         agentes.append(actividad, botonInicioPrograma("Abrir Orquestração", () => cambiarVista("orquestacion"), "inicio-acceso"));
         void pintarAgentesInicio(actividad);
 
-        const agenda = tarjeta("", "");
+        const agenda = tarjeta("inicio-secundario", "");
         agenda.id = "diaPlazosCrm";
         queueMicrotask(refrescarDiaCrm);
 
-        const publicaciones = tarjeta("", "Publicações planejadas");
+        const publicaciones = tarjeta("inicio-secundario", "Publicações planejadas");
         const hoy = fechaLocalAdmin();
         const proximas = leerPlanAdmin().agenda.filter(item => item && !item.publicada && item.fecha >= hoy
           && typeof item.proyecto === "string")
@@ -6973,7 +7038,7 @@ SOFTWARE.
         publicaciones.append(lista.childElementCount ? lista : textoFaseIde("p", t("Nenhuma publicação planejada."), "muted"),
           botonInicioPrograma("Ver calendário", () => { adm.calendarioDesdeInicio = true; cambiarVista("admin"); }, "inicio-acceso"));
 
-        const estudio = tarjeta("", "");
+        const estudio = tarjeta("inicio-secundario", "");
         estudio.id = "metroInicio";
         estudio.innerHTML = htmlEstudioPrograma();
         const detalles = textoFaseIde("details", "", "inicio-programa-treino");
@@ -30869,6 +30934,7 @@ self.addEventListener("fetch", evento => {
               </fieldset>
             </form>
             <div data-orq-detalles-panel hidden>
+              <section class="orq-ficha-agente" data-orq-ficha hidden></section>
               <ul data-orq-cuotas hidden></ul>
               <label for="orq-fase" data-i18n="Filtrar por fase">${t("Filtrar por fase")}</label>
               <select id="orq-fase"></select>
@@ -30929,6 +30995,11 @@ self.addEventListener("fetch", evento => {
           if (agente.tipo === "muse") {
             boton.dataset.orqMuseAgente = "";
             if (!agente.fijo) boton.append(botonPanel(t("Remover nó"), () => quitarNodoMuse(id), "orq-quitar-muse"));
+          }
+          if (escritorioMuse && id !== "inicio") {
+            const inspeccionar = botonPanel(t("Detalhes"), () => abrirDetalles(agente.tipo, inspeccionar), "orq-inspeccionar");
+            inspeccionar.setAttribute("aria-label", t("Detalhes de {agente}", { agente: nombreAgente(id) }));
+            boton.append(inspeccionar);
           }
           const puerto = (lado, rotulo) => {
             const control = botonPanel("", () => elegirPuerto(id, lado), `orq-puerto orq-${lado}`);
@@ -31250,6 +31321,35 @@ self.addEventListener("fetch", evento => {
           }));
         }
 
+        function modeloInformado(vivo) {
+          if (typeof vivo?.modelo === "string" && vivo.modelo.trim()) return vivo.modelo.trim();
+          const modelos = [...new Set((vivo?.cuotas || []).map(cuota => cuota.modelo).filter(Boolean))];
+          return modelos.length === 1 ? modelos[0] : "";
+        }
+
+        function papelNodo(id) {
+          if (esMuse(id)) return "Planeja e coordena";
+          return agentes[id]?.papel || (id === "muse" ? "Agente" : "");
+        }
+
+        function pintarFichaAgente(id) {
+          const ficha = control("ficha");
+          ficha.hidden = !escritorioMuse || !id || !agentes[id];
+          if (ficha.hidden) return;
+          const vivo = porAgente(id), muse = id === "muse" || esMuse(id);
+          const estado = muse ? t(estadoMuse === "aberto" ? "Muse aberto" : estadoMuse === "cerrado" ? "Muse fechado" : "Estado desconhecido")
+            : t(estados[vivo?.estado] || "Estado desconhecido");
+          const campos = nodo("dl", "");
+          const modelo = modeloInformado(vivo);
+          const tarefas = datos?.tareas.filter(t => t.agente === id) || [];
+          for (const [titulo, valor] of [
+            ["Estado", estado],
+            ["Modelo", modelo || t("Modelo não informado")],
+            ["Tarefas", t("{total} tarefas · {activas} em ação", contarTareas(tarefas))],
+          ]) campos.append(nodo("dt", t(titulo)), nodo("dd", valor));
+          ficha.replaceChildren(identidad(id, nombreAgente(id), t(papelNodo(id))), campos);
+        }
+
         function pintarNodos() {
           for (const [id, agente] of Object.entries(agentes)) {
             const vivo = porAgente(agente.tipo), tareas = datos?.tareas.filter(tarea => tarea.agente === agente.tipo) || [];
@@ -31259,7 +31359,8 @@ self.addEventListener("fetch", evento => {
               ? t("{total} tarefas", { total: datos?.tareas.length || 0 })
               : agente.tipo === "muse" ? t("Agente")
               : (agente.tipo === "ollama" && typeof vivo?.modelo === "string" && vivo.modelo.trim()) || agente.tipo;
-            agente.principal.replaceChildren(identidad(id, titulo, modelo, "orq-sello orq-modelo"));
+            const subtitulo = escritorioMuse && id !== "inicio" ? modeloInformado(vivo) || t(papelNodo(id === "code" ? id : agente.tipo)) : modelo;
+            agente.principal.replaceChildren(identidad(id, titulo, subtitulo, "orq-sello orq-modelo"));
             if (agente.tipo === "muse" || esMuse(id)) agente.principal.append(nodo("span", t(estadoMuse === "abierto" ? "Muse aberto" :
               estadoMuse === "cerrado" ? "Muse fechado" : "Estado desconhecido"), "orq-estado"));
             if (document.body.classList.contains("es-programa") && id !== "inicio") {
@@ -31378,9 +31479,10 @@ self.addEventListener("fetch", evento => {
             (!filtro || tarea.agente === filtro) && (!filtroFase || tarea.fase === filtroFase));
           buscar("#orq-titulo-tareas").textContent = filtro
             ? t("Tarefas de {agente}", { agente: nombreAgente(filtro) }) : t("Todas as tarefas");
-          const revision = JSON.stringify([idiomaActual, filtro, filtroFase, coincidencias, datos?.agentes.map(a => a.id), porAgente(filtro)?.cuotas]);
+          const revision = JSON.stringify([idiomaActual, filtro, filtroFase, coincidencias, datos?.agentes.map(a => a.id), porAgente(filtro), estadoMuse]);
           if (revisionTareas === revision) return;
           revisionTareas = revision;
+          pintarFichaAgente(filtro);
           pintarCuotas(filtro);
           const vacio = control("vacio");
           vacio.hidden = coincidencias.length > 0;

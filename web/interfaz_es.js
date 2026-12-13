@@ -1,4 +1,9 @@
 window.INTERFAZ_ES = {
+ "Acessos do espaço de trabalho": "Accesos del espacio de trabajo",
+ "Espaço de trabalho": "Espacio de trabajo",
+ "Detalhes de {agente}": "Detalles de {agente}",
+ "Modelo não informado": "Modelo no informado",
+ "Planeja e coordena": "Planifica y coordina",
  "Equipe": "Equipo",
  "Mapa de agentes": "Mapa de agentes",
  "Entregas": "Entregas",
