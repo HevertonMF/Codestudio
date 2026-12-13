@@ -1,6 +1,7 @@
 // Codestudio para Linux: una ventana propia con las telas del sitio y el ayudante del PC (vídeos, terminal, Git, IAs) incluido.
-// Las telas son la copia de web/ que va dentro del programa, servida en 127.0.0.1 (telas_locales.mjs); /api/* sigue
-// yendo al sitio publicado (cuenta, progreso, ejercicios, IA). Lo que necesita el PC corre aquí dentro.
+// Las telas son la copia de web/ que va dentro del programa, servida en 127.0.0.1 (telas_locales.mjs); /api/* no va a
+// internet: lo atiende el ayudante del PC con el propio worker.js, una base SQLite local, el usuario local y la IA del PC
+// (scripts/api_local.mjs). Lo que necesita el PC corre aquí dentro.
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, webContents } from "electron";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
@@ -326,12 +327,12 @@ app.whenReady().then(async () => {
   await s.clearStorageData({ storages: ["serviceworkers"] }).catch(() => {});
   activarSinRed(SITIO, process.env.CODESTUDIO_PRUEBA_SIN_RED === "1" ? ["https", "http"] : ["https"],
     (req, pasar) => atenderIaLocal(req, pasar, ORIGEN_SITIO));   // http solo en la prueba del modo sin internet con el servidor local
-  // las telas del programa (siempre); con CODESTUDIO_URL aceptada, esa dirección como antes. /api/* va al sitio, y la IA del
-  // programa (Claude del PC) responde antes, como con el sitio
+  // las telas del programa (siempre); con CODESTUDIO_URL aceptada, esa dirección como antes. /api/* va al ayudante local
+  // (worker.js con SQLite, usuario local e IA del PC): nada va a internet
   telas = await elegirTelas({ sitio: SITIO, carpeta: carpetaTelas(AQUI), urlPrueba: SITIO !== SITIO_PREDETERMINADO ? SITIO : null,
-    antes: (req, pasar) => atenderIaLocal(req, pasar, ORIGEN_SITIO) });
-  // la puente del PC (aquí dentro o el servicio aparte) acepta esa origen exacta mientras este programa viva
-  anotarTelasLocales(ARCHIVO_TELAS, telas.origenLocal);
+    api: AYUDANTE });
+  // la puente del PC (aquí dentro o el servicio aparte) acepta esa origen exacta, con su clave, mientras este programa viva
+  anotarTelasLocales(ARCHIVO_TELAS, telas.origenLocal, process.pid, telas.clave);
   const modo = await asegurarAyudante();
   console.log("IA:", iniciarIaLocal() ? "Claude do PC" : "a da web (Claude não encontrado)");
   console.log("ayudante:", modo || "no disponible");
