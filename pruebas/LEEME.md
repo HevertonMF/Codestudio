@@ -31,8 +31,9 @@ python3 pruebas/sqlite_puente.test.py
 
 ## Reglas
 
-- Solo archivos `*.test.mjs` se ejecutan; `ayuda.mjs` y
-  `d1_falso.mjs` son utilidades compartidas, no pruebas.
+- Solo archivos `*.test.mjs` se ejecutan; `ayuda.mjs`,
+  `ayuda_editor_pc.mjs` y `d1_falso.mjs` son utilidades compartidas,
+  no pruebas; `medir_*.mjs` son medidas que se corren a mano.
 - Las pruebas nunca tocan el HOME real: crean un HOME y un
   `XDG_CONFIG_HOME` temporales por prueba y los borran al terminar.
 - Nunca abren red fuera de `127.0.0.1` y nunca llaman a
@@ -53,6 +54,22 @@ python3 pruebas/sqlite_puente.test.py
 - `d1_falso.mjs` — D1 falso en memoria para `worker.js` (tablas
   usuarios, sesiones, progreso, ejercicios) y ayuda para pedir al
   Worker. Lanza si llega una consulta no soportada.
+- `ayuda_editor_pc.mjs` — saca de `web/index.html` el código real de
+  la carga de archivos del PC del Editor (`leerArchivoPcIde`, la carga
+  en masa, los lotes) y lo corre en `node:vm` con la pantalla imitada.
+- `editor_carga_pc.test.mjs` — esa carga contra `puente_disco.mjs`: el
+  archivo activo antes de la carga en masa, lotes de 40, como mucho 2
+  pedidos a la vez entre proyectos, pausa con lecturas de la persona,
+  prisa de quien espera, ayudante antiguo sin `/pc/fs/leer-varios`,
+  `limite` y lecturas viejas que no pisan cambios.
+- `medir_editor.mjs` — medida a mano (no es de la suite):
+  `node pruebas/medir_editor.mjs antes|despues`. HOME y proyectos
+  temporales (3 × 200 archivos), puente en otro proceso con puerta
+  libre, disco lento imitado (`MEDIR_LENTO_MS`, 3 ms por operación),
+  agente HTTP de 6 conexiones como el Chromium; mide el archivo activo
+  y los clics durante la carga en masa. «antes» usa el `web/index.html`
+  de `MEDIR_COMMIT_ANTES` (a77e499); para el puente antiguo también,
+  correrlo en un `git worktree` de ese commit.
 - `worker.test.mjs` — cuentas, sesiones, progreso y ejercicios del
   Worker; las rutas de IA solo por su camino de error sin clave.
 - `puente_pc.test.mjs` — Host estrito, token, bilhete SSE (30 s,
