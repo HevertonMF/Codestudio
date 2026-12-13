@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Preparar una variante visual Estúdio noturno para el escritorio — GPT — Vista local validada y aprobada por el usuario.
 - [x] Preparar una revisión visual local del programa — GPT — Superficies, navegación, editor y conversación del equipo. Vista local validada y aprobada por el usuario.
 - [x] Continuar un pedido desde la conversación del equipo — GPT — El ajuste conserva el proyecto, recibe las entregas previas y abre una rama a partir de la entrega anterior.
 - [x] Mostrar la conversación del equipo en Orquestación — GPT — Pedido, asignaciones, entregas, relevos y acceso a la salida de cada ejecución, en secuencia o en paralelo.

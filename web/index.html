@@ -3983,6 +3983,75 @@
       .es-programa :is(.controles-anotacion,.capa-anotacion,.panel-anotaciones *) { animation:none; transition:none; scroll-behavior:auto; }
     }
 
+    /* Estudio nocturno: el contenido ocupa la mesa, la navegación mantiene su propio carril. */
+    .es-programa {
+      --estudio-barra:#111723; --estudio-mesa:#202e44; --estudio-linea:#394861;
+      --programa-fondo:#171f2e; --programa-panel:#1c2739; --programa-superficie:#24334a;
+      --programa-elevado:#2d3f5b; --programa-borde:var(--estudio-linea);
+      --programa-borde-control:#657798; --programa-texto:#eff4ff; --programa-secundario:#b4c3dd;
+      --programa-orquestacion:#adccff; --programa-editor:#adccff; --programa-fuente:Geist,system-ui,sans-serif;
+    }
+    [data-theme="light"] .es-programa { --estudio-barra:#e1e8f4; --estudio-mesa:#f5f8ff; }
+    [data-theme="contrast"] .es-programa { --estudio-barra:#000; --estudio-mesa:#111; }
+    .es-programa #app.con-actividad-ampliada { --ancho-actividad:212px; }
+    .es-programa .barra-actividad {
+      background:var(--estudio-barra); padding:12px 10px 8px; gap:12px;
+    }
+    .es-programa .marca-programa { display:flex; align-items:center; gap:10px; min-height:40px; margin:0 0 2px; padding:0 4px; }
+    .es-programa .marca-programa img { width:32px; height:32px; object-fit:contain; }
+    .es-programa .marca-programa span { font-size:17px; font-weight:650; letter-spacing:-.04em; }
+    .es-programa #app:not(.con-actividad-ampliada) .marca-programa span { display:none; }
+    .es-programa #app:not(.con-actividad-ampliada) .marca-programa { padding:0; justify-content:center; }
+    .es-programa .barra-actividad .boton-actividad { min-height:34px; }
+    .es-programa .barra-actividad .boton-actividad[aria-current] {
+      background:var(--programa-elevado); color:var(--programa-texto);
+    }
+    .es-programa .barra-actividad .boton-actividad[aria-current]::after { background:var(--programa-orquestacion); }
+    .es-programa .barra-actividad #actividadContexto { order:1; }
+    .es-programa .barra-actividad .pie-actividad { border-top:1px solid var(--programa-borde); padding-top:8px; }
+    .es-programa #app > main > .cabecera-programa,
+    .es-programa #orquestacion .orq-barra.cabecera-programa {
+      background:var(--estudio-barra); border-color:var(--programa-borde);
+    }
+    .es-programa #inicio .inicio-painel-destino { padding:24px 0 16px; }
+    .es-programa #inicio .inicio-painel-destino h2 { font-size:clamp(26px,4vw,40px); font-weight:600; }
+    .es-programa #inicio .inicio-programa { column-gap:20px; row-gap:18px; }
+    .es-programa #inicio .inicio-programa > :is(.inicio-proyectos,.inicio-equipe) {
+      background:var(--estudio-mesa); border-color:var(--programa-borde); padding:20px;
+    }
+    .es-programa #inicio .inicio-proyecto-destacado {
+      background:var(--estudio-barra); padding:clamp(16px,2.4vw,30px); border-inline-start-width:3px;
+    }
+    .es-programa #inicio .inicio-proyecto-destacado strong { font-size:clamp(21px,3vw,34px); font-weight:600; letter-spacing:-.045em; }
+    .es-programa #inicio .inicio-programa > .inicio-secundario {
+      border:0; border-top:1px solid var(--programa-borde); background:transparent;
+      border-radius:0; padding:14px 0;
+    }
+    .es-programa #orquestacion .orq-escena { background-color:var(--programa-fondo); }
+    .es-programa #orquestacion.orq-vista-equipo .orq-cuerpo { width:min(100%,1120px); }
+    .es-programa #orquestacion .orq-equipe-contenido {
+      background:var(--estudio-mesa); border-color:var(--programa-borde);
+    }
+    .es-programa #orquestacion .orq-equipe-pasos > li { border-top:0; border-inline-start:1px solid var(--programa-borde); margin-inline-start:9px; }
+    .es-programa #orquestacion .orq-equipe-pasos > li::before { left:-5px; box-shadow:0 0 0 4px var(--estudio-mesa); }
+    .es-programa #orquestacion .orq-equipe-pasos > li + li { padding-top:12px; }
+    .es-programa #orquestacion .orq-equipe-contenido .orq-equipe-revision {
+      background:var(--estudio-barra); border-inline-start:3px solid var(--programa-orquestacion);
+    }
+    .es-programa #editor :is(.ide-lateral,.ide-actividad,.ide-pestanas,.ide-panel-barra,.ide-rodape-datos) { background:var(--estudio-barra); }
+    .es-programa #editor .ide-pestana.active { background:var(--estudio-mesa); box-shadow:inset 0 2px var(--programa-editor); }
+    .es-programa #editor .CodeMirror.cm-s-codestudio { background:var(--programa-fondo); color:var(--programa-texto); }
+    .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-gutters { background:var(--programa-fondo); }
+    .es-programa #editor .ide-arbol :is(button,[role="treeitem"]) { border-radius:4px; }
+    @media (max-width:980px) {
+      .es-programa #app.con-actividad-ampliada { --ancho-actividad:168px; }
+    }
+    @media (max-width:760px) {
+      .es-programa #app.con-actividad-ampliada { --ancho-actividad:56px; }
+      .es-programa #app.con-actividad-ampliada .barra-actividad .boton-actividad { justify-content:center; padding-inline:0; }
+      .es-programa #app.con-actividad-ampliada .barra-actividad :is(.rotulo-actividad,.marca-programa span) { display:none; }
+    }
+    .es-programa #app.en-foco { --ancho-actividad:0px; }
   </style>
 </head>
 <body>
@@ -34163,7 +34232,12 @@ self.addEventListener("fetch", evento => {
         };
         const expansion = boton("actividadContexto", iconoLucide("panel-left"), "Expandir navegação", alternarContextoEscritorio, "Ctrl+B");
         expansion.setAttribute("aria-controls", "actividadTrabajo actividadEstudio");
-        barra.append(expansion);
+        const marca = textoFaseIde("div", "", "marca-programa");
+        const marcaIcono = textoFaseIde("img", "");
+        marcaIcono.src = "logo.svg";
+        marcaIcono.alt = "";
+        marca.append(marcaIcono, textoFaseIde("span", "CodeStudio"));
+        barra.append(marca, expansion);
         for (const [grupo, id, nombre] of [[0, "actividadTrabajo", "Trabalho"], [1, "actividadEstudio", "Estudo"]]) {
           const bloque = textoFaseIde("div", "", "grupo-actividad");
           bloque.id = id;
@@ -34258,7 +34332,13 @@ self.addEventListener("fetch", evento => {
         estado.append(campanaEscritorio);
         $("#app").append(barra, estado);
         actualizarCuenta();
-        actualizarExpansionPrograma(leerAjusteIde("codestudioActividadAmpliada", false));
+        const ampliadaAnterior = leerAjusteIde("codestudioActividadAmpliada", null);
+        const vistaEstudio = leerAjusteIde("codestudioEstudioVisto", false);
+        actualizarExpansionPrograma(vistaEstudio ? ampliadaAnterior !== false : true);
+        if (!vistaEstudio) {
+          guardarAjusteIde("codestudioEstudioVisto", true, true);
+          guardarAjusteIde("codestudioActividadAmpliada", true, true);
+        }
         actualizarTituloSeccion();
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))
           .filter(aviso => typeof aviso?.texto === "string" && Number.isFinite(aviso.fecha)

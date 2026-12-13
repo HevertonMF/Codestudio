@@ -11,7 +11,7 @@ test("la base y la barra única se activan solo con el puente nativo", () => {
   assert.match(html, /--ancho-actividad:56px/);
   assert.match(html, /grid-template:minmax\(0,1fr\) auto \/ var\(--ancho-actividad\) minmax\(0,1fr\)/);
   assert.match(html, /guardarAjusteIde\("codestudioActividadAmpliada", ampliada/);
-  assert.match(html, /leerAjusteIde\("codestudioActividadAmpliada", false\)/);
+  assert.match(html, /leerAjusteIde\("codestudioActividadAmpliada", null\)/);
 });
 
 test("todas las vistas tienen acceso y comparten destinos con la paleta", () => {
