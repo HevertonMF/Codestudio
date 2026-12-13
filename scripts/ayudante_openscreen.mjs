@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { atenderPuente, tokenValido } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
+import { atenderPuente, precalentarEscritorio, tokenValido } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
 import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
 import { fileURLToPath } from "node:url";
 import { hayAgentesTrabajando } from "./puente_claude.mjs";
@@ -307,4 +307,7 @@ http.createServer(async (req, res) => {
 }).on("error", e => {   // puerto ocupado (otro ayudante ya corre) u otro fallo: avisar sin tumbar el programa que lo importó
   console.error("ayudante:", e.code === "EADDRINUSE" ? `el puerto ${PUERTO} ya está en uso` : e.message);
   if (!process.versions.electron) process.exit(1);
-}).listen(PUERTO, "127.0.0.1", () => console.log(`Ayudante de OpenScreen en http://127.0.0.1:${PUERTO} (OpenScreen: ${version ? "sí" : "no"})`));
+}).listen(PUERTO, "127.0.0.1", () => {
+  console.log(`Ayudante de OpenScreen en http://127.0.0.1:${PUERTO} (OpenScreen: ${version ? "sí" : "no"})`);
+  void precalentarEscritorio();   // el resumen del Inicio, hecho antes de que el programa lo pida
+});

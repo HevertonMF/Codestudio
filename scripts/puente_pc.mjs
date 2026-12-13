@@ -711,17 +711,97 @@ async function semanaEscritorio() {
   return { desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(),
     proyectos: await Promise.all(lista.map(([id, p]) => semanaProyecto(id, p, desde).catch(() => ({ id, nombre: p.nombre, commits: [], tareasHechas: [], notas: 0 })))) };
 }
-async function resumenEscritorio() {
-  const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
-  const proyectos = await Promise.all(lista.map(([id, p]) => turnoProyecto(() => resumenProyecto(id, p)).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false }))));
-  const [desde, hasta] = rangoAyer(), ayer = [];
-  for (const r of proyectos) {
-    if (!r.pendiente) continue;
-    const archivos = r.pendiente._todos.filter(a => a.mtime >= desde && a.mtime < hasta);
-    if (archivos.length) ayer.push({ proyecto: r.id, nombre: r.nombre, archivos: archivos.slice(0, 50) });
-    delete r.pendiente._todos;
+// ---- caché del resumen del Inicio ----
+// El resumen completo tarda segundos con muchas carpetas en NTFS. Por eso cada proyecto se guarda con su hora y la pantalla
+// recibe al momento lo último calculado (stale-while-revalidate): lo que tiene más de TTL_ESCRITORIO, o fue tocado
+// (guardar/crear/renombrar/borrar archivos, Git), se recalcula en segundo plano para la siguiente apertura.
+// Solo se espera por las carpetas que nunca se calcularon (recién vinculadas). Un mismo proyecto nunca se calcula dos veces a la vez.
+// El ayudante lo precalcula al arrancar (precalentarEscritorio) y lo último queda también en ~/.local/share/codestudio/escritorio.json
+// (0600) para que tras reiniciar el servicio la primera apertura ya tenga datos.
+const TTL_ESCRITORIO = 60_000, ESPERA_GUARDAR_ESCRITORIO = 1000;
+const archivoEscritorio = () => path.join(os.homedir(), ".local", "share", "codestudio", "escritorio.json");
+const cacheEscritorio = new Map();      // id → { datos (con pendiente._todos), hora, version, ruta }
+const versionesEscritorio = new Map();  // id → nº de cambios conocidos; si no coincide con el de la caché, está sucio
+const calculosEscritorio = new Map();   // id → promesa del cálculo en marcha
+let escritorioDelDisco = false, relojGuardarEscritorio = null;
+export function marcarEscritorioSucio(id) {
+  if (typeof id === "string" && id) versionesEscritorio.set(id, (versionesEscritorio.get(id) || 0) + 1);
+}
+function escritorioFresco(id, p, ahora = Date.now()) {
+  const e = cacheEscritorio.get(id);
+  return !!e && e.ruta === p.ruta && e.version === (versionesEscritorio.get(id) || 0) && ahora - e.hora < TTL_ESCRITORIO;
+}
+function calcularProyectoEscritorio(id, p) {
+  const enMarcha = calculosEscritorio.get(id);
+  if (enMarcha) return enMarcha;
+  const version = versionesEscritorio.get(id) || 0;
+  const promesa = turnoProyecto(() => resumenProyecto(id, p))
+    .catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false }))
+    .then(datos => {
+      // para «ayer» basta lo cambiado desde el inicio de ayer: lo de antes nunca vuelve a entrar en el rango
+      if (datos.pendiente?._todos) datos.pendiente._todos = datos.pendiente._todos.filter(a => a.mtime >= rangoAyer()[0]);
+      cacheEscritorio.set(id, { datos, hora: Date.now(), version, ruta: p.ruta });
+      programarGuardarEscritorio();
+      return datos;
+    })
+    .finally(() => calculosEscritorio.delete(id));
+  calculosEscritorio.set(id, promesa);
+  return promesa;
+}
+function cargarEscritorioDelDisco() {
+  if (escritorioDelDisco) return;
+  escritorioDelDisco = true;
+  let guardado; try { guardado = JSON.parse(fs.readFileSync(archivoEscritorio(), "utf8")); } catch { return; }   // una vez, un archivo pequeño
+  for (const [id, e] of Object.entries(guardado?.proyectos || {})) {
+    if (cacheEscritorio.has(id) || !e || typeof e.ruta !== "string" || !Number.isFinite(e.hora) || e.datos?.id !== id) continue;
+    cacheEscritorio.set(id, { datos: e.datos, hora: Math.min(e.hora, Date.now()), version: -1, ruta: e.ruta });   // version -1: se sirve, pero se recalcula
   }
-  return { ayer, proyectos };
+}
+function programarGuardarEscritorio() {
+  if (relojGuardarEscritorio) return;
+  relojGuardarEscritorio = setTimeout(() => { relojGuardarEscritorio = null; guardarEscritorioEnDisco().catch(() => {}); }, ESPERA_GUARDAR_ESCRITORIO);
+  relojGuardarEscritorio.unref?.();
+}
+async function guardarEscritorioEnDisco() {
+  const vinculados = leerConfig().proyectos, proyectos = {};
+  for (const [id, e] of cacheEscritorio) if (vinculados[id]) proyectos[id] = { datos: e.datos, hora: e.hora, ruta: e.ruta };
+  const destino = archivoEscritorio(), tmp = `${destino}.${process.pid}.tmp`;
+  await fsp.mkdir(path.dirname(destino), { recursive: true, mode: 0o700 });
+  await fsp.writeFile(tmp, JSON.stringify({ version: 1, proyectos }), { mode: 0o600 });
+  await fsp.rename(tmp, destino);
+}
+// copia para responder: sin el campo interno _todos y con el nombre/ruta actuales de la configuración
+function respuestaEscritorio(lista) {
+  const [desde, hasta] = rangoAyer(), ayer = [], proyectos = [];
+  let calculado = Infinity;
+  for (const [id, p] of lista) {
+    const e = cacheEscritorio.get(id);
+    if (!e) { proyectos.push({ id, nombre: p.nombre, ruta: p.ruta, existe: false }); continue; }
+    calculado = Math.min(calculado, e.hora);
+    const r = { ...e.datos, id, nombre: p.nombre, ruta: p.ruta };
+    if (r.pendiente) {
+      const { _todos = [], ...pendiente } = r.pendiente;
+      r.pendiente = pendiente;
+      const archivos = _todos.filter(a => a.mtime >= desde && a.mtime < hasta);
+      if (archivos.length) ayer.push({ proyecto: id, nombre: p.nombre, archivos: archivos.slice(0, 50) });
+    }
+    proyectos.push(r);
+  }
+  return { ayer, proyectos, calculado: Number.isFinite(calculado) ? calculado : Date.now(), actualizando: calculosEscritorio.size > 0 };
+}
+// esperar: true → espera a que todo esté al día (precálculo); si no, solo por lo que nunca se calculó
+async function resumenEscritorio({ esperar = false } = {}) {
+  cargarEscritorioDelDisco();
+  const lista = Object.entries(leerConfig().proyectos).slice(0, 30), ahora = Date.now();
+  const viejos = lista.filter(([id, p]) => !escritorioFresco(id, p, ahora));
+  const faltan = viejos.filter(([id, p]) => cacheEscritorio.get(id)?.ruta !== p.ruta);
+  const calculos = viejos.map(([id, p]) => calcularProyectoEscritorio(id, p));
+  await Promise.all(esperar ? calculos : faltan.map(([id]) => calculosEscritorio.get(id) || cacheEscritorio.get(id)?.datos));
+  return respuestaEscritorio(lista);
+}
+// lo llama el ayudante al arrancar: la primera apertura del programa ya encuentra el resumen hecho
+export function precalentarEscritorio() {
+  return resumenEscritorio({ esperar: true }).then(() => undefined, () => undefined);
 }
 
 // ---- tareas del proyecto (detectadas) ----
@@ -922,6 +1002,7 @@ function ejecutarSqlitePy(pedido, limite = 20_000) {
 iniciarCopias(() => leerConfig().proyectos);   // un punto de restauración por hora en cada carpeta vinculada
 
 // ---- rutas ----
+const RUTAS_QUE_CAMBIAN_DISCO = new Set(["/pc/fs/escribir", "/pc/fs/crear", "/pc/fs/renombrar", "/pc/fs/borrar"]);
 export async function atenderPuente(req, res, cabeceras) {
   const url = new URL(req.url, "http://127.0.0.1");
   const responder = (codigo, cuerpo) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "application/json" }); res.end(JSON.stringify(cuerpo)); };
@@ -1031,7 +1112,8 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (req.method === "POST" && ruta === "/pc/git") {
       const c = await leerCuerpo(req);
-      return responder(200, await accionGit(carpetaDe(c.proyecto), c));
+      try { return responder(200, await accionGit(carpetaDe(c.proyecto), c)); }
+      finally { marcarEscritorioSucio(c.proyecto); }   // commit, checkout, descartar…: el Inicio lo recalcula
     }
     if (await atenderVoz({ req, ruta, responder })) return;
     if (await atenderVideo({ req, res, ruta, url, responder, carpetaDe, cabeceras })) return;
@@ -1043,7 +1125,12 @@ export async function atenderPuente(req, res, cabeceras) {
       return responder(r.error ? 400 : 200, r);
     }
     if (await atenderClaude({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, proyectos: () => leerConfig().proyectos })) return;
-    if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    {
+      let tocado = null;   // el proyecto de un guardar/crear/renombrar/borrar: su resumen del Inicio queda sucio
+      const leerCuerpoDisco = async r => { const c = await leerCuerpo(r); tocado = c?.proyecto; return c; };
+      try { if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo: leerCuerpoDisco, carpetaDe, cabeceras })) return; }
+      finally { if (RUTAS_QUE_CAMBIAN_DISCO.has(ruta)) marcarEscritorioSucio(tocado); }
+    }
     if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
     if (req.method === "GET" && ruta === "/pc/escritorio") return responder(200, await resumenEscritorio());
     if (req.method === "GET" && ruta === "/pc/escritorio/semana") return responder(200, await semanaEscritorio());

@@ -37,13 +37,13 @@ fs.writeFileSync(path.join(casa, ".config", "codestudio", "puente.json"),
   JSON.stringify({ tokens: [{ h: crypto.createHash("sha256").update(token).digest("hex"), creado: Date.now() }], proyectos }), { mode: 0o600 });
 
 const puente = await import("../scripts/puente_pc.mjs");
-function llamar(ruta, { metodo = "GET", cuerpo } = {}) {
+function llamar(ruta, { metodo = "GET", cuerpo, modulo = puente } = {}) {
   const req = { method: metodo, url: ruta, headers: { host: "127.0.0.1:8790", "x-codestudio-token": token }, on() {},
     async *[Symbol.asyncIterator]() { if (cuerpo !== undefined) yield Buffer.from(JSON.stringify(cuerpo)); } };
   let texto = "", estado = 0;
   const res = { writeHead(c) { estado = c; }, write(d) { texto += d; }, end(d) { if (d) texto += d; } };
   const inicio = performance.now();
-  return puente.atenderPuente(req, res, {}).then(() => ({ estado, ms: performance.now() - inicio, cuerpo: texto ? JSON.parse(texto) : null }));
+  return modulo.atenderPuente(req, res, {}).then(() => ({ estado, ms: performance.now() - inicio, cuerpo: texto ? JSON.parse(texto) : null }));
 }
 const ms = x => x.toFixed(0).padStart(6) + " ms";
 const retraso = monitorEventLoopDelay({ resolution: 5 });
@@ -70,6 +70,12 @@ try {
   console.log(`abrir el Inicio            ${ms(a.ms)}  (estado ${a.estado}, ${a.cuerpo.proyectos.length} proyectos, ${a.cuerpo.proyectos.filter(p => p.existe).length} existen)`);
   const t1 = performance.now(), dos = await Promise.all([llamar("/pc/escritorio"), llamar("/pc/escritorio")]);
   console.log(`dos llamadas a la vez      ${ms(performance.now() - t1)}  (estados ${dos.map(x => x.estado).join(", ")})`);
+  // 3) servicio reiniciado: una instancia nueva del módulo, sin precálculo, con lo guardado en disco (si existe)
+  await new Promise(ok => setTimeout(ok, 1300));
+  const reiniciado = await import("../scripts/puente_pc.mjs?reiniciado");
+  const c = await llamar("/pc/escritorio", { modulo: reiniciado });
+  console.log(`abrir tras reiniciar       ${ms(c.ms)}  (${c.cuerpo.proyectos.filter(p => p.existe).length} proyectos con datos)`);
+  if (reiniciado.precalentarEscritorio) await reiniciado.precalentarEscritorio();   // que acabe antes de borrar las carpetas
 } finally {
   await new Promise(ok => setTimeout(ok, 300));
   fs.rmSync(base, { recursive: true, force: true });
