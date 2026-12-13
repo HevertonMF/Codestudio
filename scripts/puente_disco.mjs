@@ -5,6 +5,7 @@ import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { Worker } from "node:worker_threads";
 
 export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)(\/|$)/;
 const MAX_ENTRADAS = 50_000, MAX_LEER = 50_000_000;
@@ -135,6 +136,14 @@ const borrar = (raiz, c) => new Promise((ok, mal) => {
 });
 
 // ---- vigilar cambios del disco (SSE) ----
+// hilo del vigía: solo fs.watch recursivo y reenvío de los eventos
+const CODIGO_VIGIA = `
+const { parentPort, workerData } = require("node:worker_threads");
+const fs = require("node:fs");
+try {
+  fs.watch(workerData.raiz, { recursive: true }, (tipo, nombre) => { if (nombre) parentPort.postMessage({ tipo, nombre: String(nombre) }); });
+} catch (e) { parentPort.postMessage({ error: e.message }); }
+`;
 function vigilar(raiz, req, res, cabeceras) {
   res.writeHead(200, { ...cabeceras, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
   const pendientes = new Map(); let reloj = null, cerrado = false;
@@ -146,18 +155,23 @@ function vigilar(raiz, req, res, cabeceras) {
       res.write(`data: ${JSON.stringify({ t: "cambio", ruta, tipo: mtime == null ? "borrado" : tipo, mtime })}\n\n`);
     }
   };
-  let vigia;
-  try {
-    vigia = fs.watch(raiz, { recursive: true }, (tipo, nombre) => {
-      if (!nombre) return;
-      const ruta = String(nombre).split(path.sep).join("/");
-      if (IGNORAR.test(ruta)) return;
-      pendientes.set(ruta, tipo === "rename" ? "creado" : "modificado");
-      reloj ||= setTimeout(enviar, 150);
-    });
-  } catch (e) { res.write(`data: ${JSON.stringify({ t: "error", d: e.message })}\n\n`); return res.end(); }
-  const latido = setInterval(() => res.write(": vivo\n\n"), 25_000);
-  req.on("close", () => { cerrado = true; clearInterval(latido); clearTimeout(reloj); vigia.close(); });
+  // fs.watch recursivo en Linux recorre todas las carpetas de forma síncrona (en NTFS, segundos): va en un hilo aparte
+  // para que el ayudante siga atendiendo mientras tanto
+  const vigia = new Worker(CODIGO_VIGIA, { eval: true, workerData: { raiz } });
+  let latido = null;
+  const terminar = () => { cerrado = true; clearInterval(latido); clearTimeout(reloj); void vigia.terminate(); };
+  vigia.on("message", m => {
+    if (cerrado) return;
+    if (m.error) { res.write(`data: ${JSON.stringify({ t: "error", d: m.error })}\n\n`); terminar(); return res.end(); }
+    if (!m.nombre) return;
+    const ruta = m.nombre.split(path.sep).join("/");
+    if (IGNORAR.test(ruta)) return;
+    pendientes.set(ruta, m.tipo === "rename" ? "creado" : "modificado");
+    reloj ||= setTimeout(enviar, 150);
+  });
+  vigia.on("error", e => { if (cerrado) return; res.write(`data: ${JSON.stringify({ t: "error", d: e.message })}\n\n`); terminar(); res.end(); });
+  latido = setInterval(() => res.write(": vivo\n\n"), 25_000);
+  req.on("close", terminar);
 }
 
 // ---- terminal completa: bash interactivo dentro de una pseudo-terminal (el programa «script» de util-linux) ----
