@@ -8,6 +8,7 @@
 //        /pc/…  puente del editor con el PC (terminal, Git, tareas, IAs): ver scripts/puente_pc.mjs
 import http from "node:http";
 import { spawn, execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +17,7 @@ import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de l
 import { fileURLToPath } from "node:url";
 import { hayAgentesTrabajando } from "./puente_claude.mjs";
 import { asegurarDuracion } from "./arreglar_video.mjs";   // los .webm de MediaRecorder no traen duración y OpenScreen no los abre
+import { apiLocal } from "./api_local.mjs";   // /api/* de las telas del programa: el worker.js del sitio corriendo aquí, sin internet
 
 // Se actualiza solo: como servicio (node, no dentro del programa), cuando cambia algún archivo de scripts/
 // sale con un código de error y systemd lo vuelve a arrancar con el código nuevo (Restart=on-failure)
@@ -42,21 +44,24 @@ const ORIGENES = new Set(["https://treino-entrevista.hmfapps.workers.dev", "http
 // ~/.config/codestudio/telas_locales.json (escritorio/telas_locales.mjs). Se acepta solo esa forma exacta, solo mientras
 // el programa que la anotó (pid) sigue vivo, y nunca la puerta del propio ayudante. Vale también para el servicio aparte.
 const ARCHIVO_TELAS = path.join(os.homedir(), ".config", "codestudio", "telas_locales.json");
-let telasCache = { marca: null, origen: null, pid: 0 };
+let telasCache = { marca: null, origen: null, pid: 0, clave: null };
 function origenTelasLocales(archivo = ARCHIVO_TELAS) {
   let st; try { st = fs.statSync(archivo); } catch { return null; }
   const marca = `${st.mtimeMs}:${st.size}`;
   if (telasCache.marca !== marca) {
-    telasCache = { marca, origen: null, pid: 0 };
+    telasCache = { marca, origen: null, pid: 0, clave: null };
     try {
       const d = JSON.parse(fs.readFileSync(archivo, "utf8")), m = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(String(d.origen || ""));
-      if (m && Number(m[1]) > 0 && Number(m[1]) < 65536 && Number(m[1]) !== PUERTO && Number.isInteger(d.pid) && d.pid > 0) telasCache = { marca, origen: d.origen, pid: d.pid };
+      if (m && Number(m[1]) > 0 && Number(m[1]) < 65536 && Number(m[1]) !== PUERTO && Number.isInteger(d.pid) && d.pid > 0)
+        telasCache = { marca, origen: d.origen, pid: d.pid, clave: /^[A-Za-z0-9_-]{32,100}$/.test(String(d.clave || "")) ? d.clave : null };
     } catch {}
   }
   if (!telasCache.origen) return null;
   try { process.kill(telasCache.pid, 0); } catch (e) { if (e.code !== "EPERM") return null; }
   return telasCache.origen;
 }
+// la clave que las telas mandan en X-Codestudio-Telas al pasar /api/* (solo con la origen anotada y el programa vivo)
+function claveTelasLocales(archivo = ARCHIVO_TELAS) { return origenTelasLocales(archivo) ? telasCache.clave : null; }
 const origenAceptado = o => !!o && (ORIGENES.has(o) || o === origenTelasLocales());
 const MAX_VIDEO = 600_000_000;
 const CARPETA = path.join(os.homedir(), "Vídeos", "codestudio");
@@ -231,12 +236,30 @@ function cabeceras(req) {
   return h;
 }
 
+// /api/* de las telas del programa (escritorio/telas_locales.mjs): solo con Host exacto, la origen anotada en
+// telas_locales.json (programa vivo) y su clave en X-Codestudio-Telas. Lo atiende el worker.js local (api_local.mjs).
+function igualesSeguro(a, b) {
+  const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || ""));
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+async function atenderApi(req, res) {
+  const no = (codigo, error) => { res.writeHead(codigo, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ error })); };
+  const origen = origenTelasLocales();
+  if (req.headers.host !== `127.0.0.1:${PUERTO}`) return no(403, "host");
+  if (!origen || req.headers.origin !== origen || !igualesSeguro(req.headers["x-codestudio-telas"], claveTelasLocales())) return no(403, "origen");
+  let api;
+  try { api = await apiLocal(); }
+  catch (e) { console.error("api local:", e.message); return no(503, "sin_api_local"); }
+  return api.atenderNode(req, res, origen);
+}
+
 http.createServer(async (req, res) => {
   const h = cabeceras(req), origenOk = !req.headers.origin || origenAceptado(req.headers.origin);
   const responder = (codigo, cuerpo, tipo = "application/json") => { res.writeHead(codigo, { ...h, "Content-Type": tipo }); res.end(tipo === "application/json" ? JSON.stringify(cuerpo) : cuerpo); };
   if (req.method === "OPTIONS") return responder(origenOk ? 204 : 403, origenOk ? "" : { error: "origen" }, origenOk ? "text/plain" : "application/json");
   if (!origenOk || !req.headers.origin) return responder(403, { error: "origen" });   // solo el propio Codestudio, desde el navegador
   if (req.url.startsWith("/pc/")) return atenderPuente(req, res, h);
+  if (req.url.startsWith("/api/")) return atenderApi(req, res);
   if (req.method === "GET" && req.url === "/estado") return responder(200, { ok: true, openscreen: !!version, ocupado, formatos: ["16:9", "9:16"] });
   // /pulir y /archivo: el Origin solo frena a los navegadores; además piden el token de la puente (R7-5)
   const conToken = () => tokenValido(req.headers["x-codestudio-token"]);

@@ -3,9 +3,12 @@
 // una puerta fija (8793; si está ocupada, la siguiente libre), para que la origen no cambie entre aperturas (lo que la
 // página guarda en localStorage y la cookie de la sesión siguen ahí). No es file://: así la página sigue aislada con
 // COOP/COEP (las cabeceras de web/_headers), que el input() interactivo de Python necesita.
-// /api/* se reenvía al sitio publicado (cuenta, progreso, ejercicios, IA): método, cuerpo y cookies; las Set-Cookie
-// vuelven sin Domain ni Secure para valer en http://127.0.0.1. Sin red, error claro (502/504 sin_conexion).
+// /api/* NO va a internet: se reenvía al ayudante del PC (127.0.0.1:8790), que corre el propio worker.js del sitio con
+// una base SQLite local, el usuario local y la IA del PC (scripts/api_local.mjs). Método, cuerpo y cookies; Origin = la de
+// las telas y la clave de este servidor en X-Codestudio-Telas (el ayudante la lee en telas_locales.json); las Set-Cookie
+// vuelven sin Domain ni Secure para valer en http://127.0.0.1. Sin ayudante, error claro (502/504 sin_servicio_local).
 // Con CODESTUDIO_URL (pruebas y desarrollo) se carga esa dirección como antes. Sin Electron aquí: se prueba con node:test.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -13,8 +16,9 @@ import { Readable } from "node:stream";
 
 export const PUERTO_TELAS = 8793;
 export const INTENTOS_PUERTO = 20;            // 8793…8812
-export const ESPERA_API = 120_000;            // hasta las cabeceras de la respuesta del sitio (la IA tarda)
-export const MENSAJE_SIN_CONEXION = "Sem acesso ao site: esta função precisa de internet. Tente de novo em instantes.";
+export const API_LOCAL = "http://127.0.0.1:8790";   // el ayudante del PC (servicio codestudio-openscreen o dentro del programa)
+export const ESPERA_API = 300_000;            // hasta las cabeceras de la respuesta (la IA del PC: Claude hasta 240 s)
+export const MENSAJE_SIN_SERVICIO = "O serviço local do Codestudio não respondeu. Feche e abra o programa de novo.";
 
 // Las cabeceras de la regla «/*» de web/_headers (formato de Cloudflare): las mismas que el sitio publicado
 export function leerCabecerasSitio(texto) {
@@ -62,67 +66,64 @@ const NO_REENVIAR = new Set(["host", "connection", "keep-alive", "proxy-connecti
 const NO_DEVOLVER = new Set(["connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length", "set-cookie",
   "strict-transport-security", "alt-svc", "upgrade", "trailer", "te"]);
 
-// pedido de la página (node) → Request al sitio: misma ruta y consulta, Origin y Referer del sitio (el Worker exige su
-// propia origen en lo que no es GET), cookies tal cual, cuerpo en stream
-export function pedidoAlSitio(req, origenSitio, origenLocal) {
-  const u = new URL(req.url, origenSitio);
-  const destino = new URL(u.pathname + u.search, origenSitio);
+// pedido de la página (node) → Request al ayudante: misma ruta y consulta, Origin = la de las telas (el worker local exige
+// esa origen en lo que no es GET; el ayudante, en todo), la clave de este servidor, cookies tal cual, cuerpo en stream
+export function pedidoAlAyudante(req, destinoApi, origenLocal, clave) {
+  const u = new URL(req.url, destinoApi);
+  const destino = new URL(u.pathname + u.search, destinoApi);
   const cab = new Headers();
   for (const [n, v] of Object.entries(req.headers)) {
     const k = n.toLowerCase();
-    if (NO_REENVIAR.has(k) || k.startsWith("sec-") || k.startsWith(":")) continue;
+    if (NO_REENVIAR.has(k) || k.startsWith("sec-") || k.startsWith(":") || k === "referer" || k === "x-codestudio-telas") continue;
     for (const valor of Array.isArray(v) ? v : [v]) cab.append(k, valor);
   }
-  if (req.headers.origin) cab.set("Origin", origenSitio);
-  if (req.headers.referer) {
-    try { const r = new URL(req.headers.referer); cab.set("Referer", r.origin === origenLocal ? origenSitio + r.pathname + r.search : origenSitio + "/"); }
-    catch { cab.delete("Referer"); }
-  }
+  cab.set("Origin", origenLocal);
+  cab.set("X-Codestudio-Telas", clave);
   const conCuerpo = req.method !== "GET" && req.method !== "HEAD";
   return new Request(destino, { method: req.method, headers: cab, redirect: "manual",
     ...(conCuerpo ? { body: Readable.toWeb(req), duplex: "half" } : {}) });
 }
 
-// Servidor de las telas: solo 127.0.0.1, puerta fija o la siguiente libre → { origen, puerto, cerrar() }
-//  - sitio: la origen del sitio publicado (destino de /api/*); null → /api/* responde 503 sin_conexion
-//  - antes(request, pasar): primera oportunidad de responder un /api/* (la IA del PC, ia_local.mjs); null = al sitio
+// Servidor de las telas: solo 127.0.0.1, puerta fija o la siguiente libre → { origen, puerto, clave, cerrar() }
+//  - api: el ayudante local (destino de /api/*); null → /api/* responde 503 sin_servicio_local
+//  - clave: la que va en X-Codestudio-Telas (al azar si no se da); se anota con la origen para el ayudante
 //  - pedir: fetch (otro en las pruebas)
-export async function servirTelas(carpeta, { sitio = null, puerto = PUERTO_TELAS, intentos = INTENTOS_PUERTO, anfitrion = "127.0.0.1",
-  antes = null, pedir = fetch, esperaApi = ESPERA_API, registrar = console.log } = {}) {
+export async function servirTelas(carpeta, { api = null, clave = crypto.randomBytes(32).toString("base64url"), puerto = PUERTO_TELAS,
+  intentos = INTENTOS_PUERTO, anfitrion = "127.0.0.1", pedir = fetch, esperaApi = ESPERA_API, registrar = console.log } = {}) {
   const raiz = path.resolve(carpeta);
-  const origenSitio = sitio ? new URL(sitio).origin : null;
+  const origenApi = api ? new URL(api).origin : null;
   let extra = CABECERAS_AISLADA;
   try { const leidas = leerCabecerasSitio(fs.readFileSync(path.join(raiz, "_headers"), "utf8")); if (Object.keys(leidas).length) extra = leidas; } catch {}
   let puertoUsado = 0, origen = "";
   const base = () => ({ ...extra, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache" });
 
-  // /api/* → sitio (o la IA del PC); la página nunca queda esperando: sin red o sin respuesta, un JSON con el error
+  // /api/* → el ayudante local; la página nunca queda esperando: sin ayudante o sin respuesta, un JSON con el error
   async function reenviar(req, res, json) {
-    if (!origenSitio) return json(503, { error: "sin_conexion", mensaje: MENSAJE_SIN_CONEXION });
+    // la sesión local entra sola: solo la propia página (otra web abierta en el navegador no escribe aquí por CSRF).
+    // Lo que no es GET/HEAD trae Origin y tiene que ser la de las telas; Sec-Fetch-Site, si viene, de la misma origen.
+    const o = req.headers.origin, sitio = req.headers["sec-fetch-site"];
+    if ((o ? o !== origen : req.method !== "GET" && req.method !== "HEAD") || (sitio && sitio !== "same-origin" && sitio !== "none"))
+      return json(403, { error: "origen" });
+    if (!origenApi) return json(503, { error: "sin_servicio_local", mensaje: MENSAJE_SIN_SERVICIO });
     const corte = new AbortController();
-    res.on("close", () => { if (!res.writableFinished) corte.abort(); });   // la página desistió: se corta también al sitio
-    const pasar = (pedido, senal) => {
-      const espera = new AbortController();
-      const plazo = setTimeout(() => espera.abort(new DOMException("plazo", "TimeoutError")), esperaApi);
-      const senales = [corte.signal, espera.signal, senal].filter(Boolean);
-      return pedir(pedido, { redirect: "manual", signal: AbortSignal.any(senales) }).finally(() => clearTimeout(plazo));
-    };
+    res.on("close", () => { if (!res.writableFinished) corte.abort(); });   // la página desistió: se corta también al ayudante
+    const espera = new AbortController();
+    const plazo = setTimeout(() => espera.abort(new DOMException("plazo", "TimeoutError")), esperaApi);
     let r;
     try {
-      const pedido = pedidoAlSitio(req, origenSitio, origen);
-      r = (antes && await antes(pedido, pasar)) || await pasar(pedido);
+      r = await pedir(pedidoAlAyudante(req, origenApi, origen, clave), { redirect: "manual", signal: AbortSignal.any([corte.signal, espera.signal]) });
     } catch (e) {
       if (corte.signal.aborted) return res.destroy();
       const agotado = e?.name === "TimeoutError" || e?.cause?.name === "TimeoutError";
-      registrar(`telas: /api sin respuesta del sitio (${agotado ? "plazo agotado" : e?.cause?.code || e?.message || e})`);
-      return json(agotado ? 504 : 502, { error: "sin_conexion", mensaje: MENSAJE_SIN_CONEXION });
-    }
+      registrar(`telas: /api sin respuesta del ayudante (${agotado ? "plazo agotado" : e?.cause?.code || e?.message || e})`);
+      return json(agotado ? 504 : 502, { error: "sin_servicio_local", mensaje: MENSAJE_SIN_SERVICIO });
+    } finally { clearTimeout(plazo); }
     const cab = {};
     r.headers.forEach((v, n) => { if (!NO_DEVOLVER.has(n.toLowerCase())) cab[n] = v; });
     const cookies = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
     if (cookies.length) cab["Set-Cookie"] = cookies.map(reescribirCookie);
-    // una redirección del sitio a sí mismo sigue en las telas locales
-    if (cab.location) { try { const l = new URL(cab.location, origenSitio); if (l.origin === origenSitio) cab.location = origen + l.pathname + l.search + l.hash; } catch {} }
+    // una redirección del ayudante a sí mismo sigue en las telas locales
+    if (cab.location) { try { const l = new URL(cab.location, origenApi); if (l.origin === origenApi) cab.location = origen + l.pathname + l.search + l.hash; } catch {} }
     res.writeHead(r.status, cab);
     if (!r.body || req.method === "HEAD") { try { await r.body?.cancel(); } catch {} return res.end(); }
     Readable.fromWeb(r.body).on("error", () => res.destroy()).pipe(res);
@@ -168,7 +169,7 @@ export async function servirTelas(carpeta, { sitio = null, puerto = PUERTO_TELAS
       origen = `http://${anfitrion}:${puertoUsado}`;
       if (puerto && puertoUsado !== puerto) registrar(`telas: la puerta ${puerto} está ocupada; se usa ${puertoUsado}`);
       return {
-        origen, puerto: puertoUsado,
+        origen, puerto: puertoUsado, clave,
         cerrar: () => new Promise(c => { servidor.closeAllConnections?.(); servidor.close(() => c()); }),
       };
     } catch (e) {
@@ -179,17 +180,18 @@ export async function servirTelas(carpeta, { sitio = null, puerto = PUERTO_TELAS
   throw ultimoError || new Error("sin puerta libre");
 }
 
-// Qué abrir → { modo: "sitio" | "local", url, origenLocal, cerrar }
+// Qué abrir → { modo: "sitio" | "local", url, origenLocal, clave, cerrar }
 //  - con CODESTUDIO_URL (urlPrueba): esa dirección, como antes (sin servidor local)
-//  - si no: las telas del programa en 127.0.0.1 (siempre); solo si no hay copia o no se puede abrir el servidor, el sitio
-export async function elegirTelas({ sitio, carpeta, urlPrueba = null, registrar = console.log, ...opciones }) {
-  const enSitio = url => ({ modo: "sitio", url, origenLocal: null, cerrar: async () => {} });
+//  - si no: las telas del programa en 127.0.0.1 (siempre), con /api/* en el ayudante local (api);
+//    solo si no hay copia o no se puede abrir el servidor, el sitio
+export async function elegirTelas({ sitio, carpeta, api = API_LOCAL, urlPrueba = null, registrar = console.log, ...opciones }) {
+  const enSitio = url => ({ modo: "sitio", url, origenLocal: null, clave: null, cerrar: async () => {} });
   if (urlPrueba) return enSitio(sitio);
   if (!carpeta) { registrar("telas: no hay copia de las telas en el programa; se abre el sitio"); return enSitio(sitio); }
   try {
-    const s = await servirTelas(carpeta, { sitio, registrar, ...opciones });
-    registrar(`telas: las del programa en ${s.origen} (/api → ${new URL(sitio).origin})`);
-    return { modo: "local", url: s.origen + "/", origenLocal: s.origen, cerrar: s.cerrar };
+    const s = await servirTelas(carpeta, { api, registrar, ...opciones });
+    registrar(`telas: las del programa en ${s.origen} (/api → ${new URL(api).origin}, sin internet)`);
+    return { modo: "local", url: s.origen + "/", origenLocal: s.origen, clave: s.clave, cerrar: s.cerrar };
   } catch (e) { registrar("telas: no se pudo abrir el servidor de las telas: " + e.message + "; se abre el sitio"); return enSitio(sitio); }
 }
 
@@ -204,13 +206,14 @@ export function crearDelSitio(origenSitio, origenLocal = () => null) {
 }
 
 // Anota (o borra, con null) la origen local para la puente del PC: ~/.config/codestudio/telas_locales.json, 0600, atómico,
-// con el pid de este programa (la puente deja de aceptarla cuando el programa se cierra, aunque el archivo quede).
-export function anotarTelasLocales(archivo, origen, pid = process.pid) {
+// con el pid de este programa (la puente deja de aceptarla cuando el programa se cierra, aunque el archivo quede) y la
+// clave con la que las telas le pasan /api/* (X-Codestudio-Telas).
+export function anotarTelasLocales(archivo, origen, pid = process.pid, clave = null) {
   try {
     if (!origen) { fs.rmSync(archivo, { force: true }); return; }
     fs.mkdirSync(path.dirname(archivo), { recursive: true });
     const tmp = `${archivo}.tmp-${pid}-${Date.now()}`;
-    fs.writeFileSync(tmp, JSON.stringify({ origen, pid }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(clave ? { origen, pid, clave } : { origen, pid }), { mode: 0o600 });
     fs.renameSync(tmp, archivo);
   } catch (e) { console.error("telas_locales.json:", e.message); }
 }
