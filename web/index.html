@@ -3743,7 +3743,7 @@
     .es-programa .inicio-programa :is(.inicio-oficina,.inicio-oficina-ayer,.inicio-oficina-lista) {
       max-width:none; padding:0; margin:0; background:none; border:0; box-shadow:none;
     }
-    /* La superficie opaca mantiene el aviso legible durante toda la animación. */
+    /* El aviso comparte el ancho de la columna de entrenamiento. */
     .es-programa .inicio-programa .inicio-oficina-ayer {
       padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--gris-06);
     }
@@ -6904,7 +6904,6 @@ SOFTWARE.
         const estado = textoFaseIde("div", t("Carregando…"), "muted");
         estado.setAttribute("role", "status");
         proyectos.append(estado);
-        void pintarOficinaInicio(proyectos, estado);
 
         const agentes = tarjeta(lateral, "card", "Orquestração");
         const actividad = textoFaseIde("div", t("Carregando…"));
@@ -6942,6 +6941,7 @@ SOFTWARE.
         const detalles = textoFaseIde("details", "", "card inicio-programa-treino");
         detalles.append(textoFaseIde("summary", t("Modos de treino")), entrenamiento);
         principal.append(detalles);
+        void pintarOficinaInicio(proyectos, estado, detalles);
       }
 
       async function pintarAgentesInicio(contenido) {
@@ -7067,7 +7067,7 @@ SOFTWARE.
         }
       }
 
-      async function pintarOficinaInicio(seccion, carga) {
+      async function pintarOficinaInicio(seccion, carga, entrenamiento) {
         try {
           await accesoNativoIde;
           if (!seccion.isConnected || !$("#inicio.active")) return;
@@ -7078,7 +7078,7 @@ SOFTWARE.
           const recientes = comoLista(proyectos).filter(p => !/(?:^|[/\\])codestudio-app[/\\]?$/.test(p?.ruta || ""));
           const actualizado = ayer !== undefined || recientes.some(proyecto => proyecto.pendiente);
           const abrir = abrirProyectoInicioPrograma;
-          pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
+          pintarAyerOficinaIde(entrenamiento, ayer, recientes, abrir);
           const lista = textoFaseIde("div", "", "inicio-oficina-lista");
           const actividad = proyecto => Math.max(Number(proyecto.pendiente?.ultimoTrabajo) || 0,
             Number(proyecto.git?.ultimo?.fecha || proyecto.modificado) || 0);
@@ -7171,7 +7171,7 @@ SOFTWARE.
         }
       }
 
-      function pintarAyerOficinaIde(seccion, ayer, proyectos, abrir) {
+      function pintarAyerOficinaIde(entrenamiento, ayer, proyectos, abrir) {
         const bloque = textoFaseIde("div", "", "inicio-oficina-ayer");
         const archivos = textoFaseIde("div", "", "inicio-oficina-tareas");
         for (const entrada of comoLista(ayer)) {
@@ -7193,7 +7193,7 @@ SOFTWARE.
           bloque.append(textoFaseIde("h3", t("Ficou a meio ontem")),
             textoFaseIde("p", t("Nenhum arquivo pendente de ontem."), "muted"));
         }
-        seccion.append(bloque);
+        entrenamiento.before(bloque);
       }
       // en pantallas anchas el Inicio cabe sin desplazarse: si sobra altura, se ocultan los últimos proyectos de la lista
       function encajarInicio() {
