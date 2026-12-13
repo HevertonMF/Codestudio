@@ -3467,7 +3467,7 @@
     .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog) {
       font-family:var(--programa-fuente); color:var(--programa-texto);
     }
-    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,.ide-vacia) :is(h1,h2,h3) {
+    .es-programa :is(.view:not(#editor,#orquestacion),.ide-fase-dialogo,#cuentaDialog,.ide-vacia) :is(h1,h2,h3):where(:not(.metro-titulo)) {
       font:600 var(--programa-titulo)/1.35 var(--programa-fuente);
       color:var(--programa-texto); letter-spacing:0; text-transform:none;
     }
@@ -3671,7 +3671,56 @@
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
       gap:calc(3 * var(--programa-paso)); align-items:start;
     }
-    .es-programa .inicio-programa > section { min-width:0; display:grid; gap:8px; }
+    .es-programa .inicio-programa > section { min-width:0; display:grid; gap:12px; }
+    .es-programa #inicio .inicio-programa .card {
+      background:var(--surface); border-color:var(--line);
+      border-radius:var(--radio-tarjeta); box-shadow:var(--sombra-tarjeta);
+    }
+    :root:not([data-theme="light"]) .es-programa #inicio .inicio-programa .card {
+      background:var(--gris-10); border-color:rgba(250,250,250,.08);
+      box-shadow:inset 0 1px 0 rgba(250,250,250,.04);
+    }
+    .es-programa #inicio .inicio-programa .inicio-oficina-proyecto {
+      border-inline-start-color:var(--linea-e);
+    }
+    .es-programa #inicio .inicio-programa .inicio-oficina-proyecto[data-ausente] {
+      border-inline-start-color:var(--line);
+    }
+    .es-programa #inicio .inicio-programa .metro { padding:20px 24px 16px; }
+    [data-theme="light"] .es-programa #inicio .inicio-programa .metro::before {
+      background-image:linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    }
+    .es-programa #inicio .inicio-programa .metro-titulo { overflow-wrap:anywhere; }
+    .es-programa #inicio .inicio-programa .stat-value {
+      display:inline-block; margin:0; color:var(--primary-2);
+      font:500 26px/1.12 var(--mono); letter-spacing:-.045em;
+    }
+    .es-programa #inicio .inicio-ritmo .easy + .bar i { background:var(--green); }
+    .es-programa #inicio .inicio-ritmo .medium + .bar i { background:var(--yellow); }
+    .es-programa #inicio .inicio-ritmo .hard + .bar i { background:var(--red); }
+    .es-programa #inicio .inicio-programa .metro-linea {
+      grid-auto-flow:row; grid-auto-columns:auto; gap:8px; margin:4px 0 4px 4px;
+    }
+    .es-programa #inicio .inicio-programa .metro-linea::before,
+    .es-programa #inicio .inicio-programa .metro-linea::after {
+      left:11px; right:auto; top:14px; width:8px;
+    }
+    .es-programa #inicio .inicio-programa .metro-linea::before { bottom:14px; height:auto; }
+    .es-programa #inicio .inicio-programa .metro-linea::after {
+      height:calc((100% - 28px) * var(--avance,0));
+    }
+    .es-programa #inicio .inicio-programa .metro-estacion {
+      display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:12px;
+      min-height:38px; text-align:start;
+    }
+    .es-programa #inicio .inicio-programa .metro-estacion i {
+      justify-self:center; width:26px; height:26px; border-width:5px;
+    }
+    .es-programa #inicio .inicio-programa .metro-estacion.actual i {
+      width:32px; height:32px; margin:0;
+      box-shadow:0 0 0 3px var(--linea), 0 0 16px color-mix(in srgb,var(--linea) 50%,transparent);
+    }
     .es-programa .inicio-programa :is(h2,h3,p) { margin:0; }
     .es-programa .inicio-programa :is(.inicio-proyectos,.inicio-programa-treino) { grid-column:span 2; }
     .es-programa .inicio-programa-treino { align-self:start; }
@@ -3690,9 +3739,9 @@
     .es-programa .inicio-programa .inicio-oficina-lista { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
     .es-programa .inicio-programa .inicio-oficina-proyecto { margin:0; }
     .es-programa .inicio-programa .metro-proxima { margin-top:8px; }
-    .es-programa .inicio-programa .metro-parada { grid-template-columns:minmax(0,1fr) auto; }
-    .es-programa .inicio-programa .metro-parada i { display:none; }
-    .es-programa .inicio-programa h2 { margin:0; }
+    .es-programa #inicio .inicio-programa .metro-parada:not([hidden]) {
+      display:grid; grid-template-columns:20px minmax(0,1fr) auto;
+    }
     .es-programa .inicio-programa .inicio-lista > li { overflow-wrap:anywhere; }
     .es-programa .inicio-ejecuciones > li {
       overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
@@ -3720,6 +3769,7 @@
     @media (max-width:640px) {
       .es-programa .inicio-programa { grid-template-columns:minmax(0,1fr); }
       .es-programa .inicio-programa .inicio-proyectos { grid-column:auto; }
+      .es-programa #inicio .inicio-programa .inicio-modos { display:block; }
       .es-programa #app:has(#inicio.active) > main > .cabecera-programa {
         height:auto; min-height:56px; padding-block:8px; flex-wrap:wrap;
       }
@@ -6703,12 +6753,7 @@ SOFTWARE.
         const lineas = lineasMetro();
         const porDefecto = [...lineas].sort((a, b) => b.ultima - a.ultima)[0];
         const linea = lineas.find(x => x.id === lineaMetroElegida) || (porDefecto && porDefecto.ultima ? porDefecto : lineas[0]);
-        const proxima = linea.proxima, iProx = proxima ? linea.est.indexOf(proxima) : linea.est.length - 1;
-        const avance = linea.est.length > 1 ? Math.round(Math.max(0, iProx) / (linea.est.length - 1) * 100) : 0;
-        const estaciones = linea.est.map((x, i) => {
-          const clase = x === proxima ? "actual" : x.hecha ? "hecha" : "pendiente";
-          return `<li class="metro-estacion ${clase}"><i aria-hidden="true"></i><b>${escaparHtml(x.titulo)}</b><small>${escaparHtml(x.detalle)}</small></li>`;
-        }).join("");
+        const proxima = linea.proxima;
         const otras = lineas.filter(x => x !== linea).map(x => {
           const hechas = x.est.filter(y => y.hecha).length;
           return `<button class="metro-fila" type="button" data-metro-linea="${x.id}" style="--linea:${x.color}"><span class="metro-sigla${x.amarilla ? " amarilla" : ""}">${x.sigla}</span>
@@ -6718,7 +6763,7 @@ SOFTWARE.
         const sinCuenta = !cuenta ? `<p class="muted" style="margin:14px 0 0">${t("Entre na sua conta para ver as linhas dos seus projetos de aula.")}</p>` : !proyectosMetro ? `<p class="muted" style="margin:14px 0 0">${t("Carregando as suas linhas…")}</p>` : "";
         return `<p class="metro-sentido">${escaparHtml(t("Linha {nome}, sentido exame", { nome: t(linea.nombre) }))}</p>
           <h1 class="metro-titulo">${proxima ? escaparHtml(t("Próxima estação: {est}", { est: proxima.titulo })) : escaparHtml(t("Linha {nome} completa", { nome: t(linea.nombre) }))}</h1>
-          <ol class="metro-linea" style="--linea:${linea.color};--avance:${avance / 100}" aria-label="${escaparHtml(t("Estações da linha"))}">${estaciones}</ol>
+          ${htmlEstacionesMetro(linea)}
           <div class="metro-acciones" style="--linea-actual:${linea.color}">
             <button class="btn primary${linea.amarilla ? " amarilla" : ""}" type="button" data-metro-entrar="${linea.id}">${escaparHtml(textoEntrarMetro(linea))}</button>
             <button class="btn" type="button" data-metro-ver="${linea.id}">${escaparHtml(textoVerMetro(linea))}</button>
@@ -6726,6 +6771,15 @@ SOFTWARE.
           ${sinCuenta}
           ${htmlParadasMetro(linea)}
           ${otras ? `<div class="metro-panel"><h2>${t("Outras linhas")}</h2>${otras}</div>` : ""}`;
+      }
+      function htmlEstacionesMetro(linea) {
+        const proxima = linea.proxima, iProx = proxima ? linea.est.indexOf(proxima) : linea.est.length - 1;
+        const avance = linea.est.length > 1 ? Math.round(Math.max(0, iProx) / (linea.est.length - 1) * 100) : 0;
+        const estaciones = linea.est.map(x => {
+          const clase = x === proxima ? "actual" : x.hecha ? "hecha" : "pendiente";
+          return `<li class="metro-estacion ${clase}"><i aria-hidden="true"></i><b>${escaparHtml(x.titulo)}</b><small>${escaparHtml(x.detalle)}</small></li>`;
+        }).join("");
+        return `<ol class="metro-linea" style="--linea:${linea.color};--avance:${avance / 100}" aria-label="${escaparHtml(t("Estações da linha"))}">${estaciones}</ol>`;
       }
       // lo que hay en la próxima estación: proyectos reales de esa unidad (o los problemas pendientes del nivel)
       function htmlParadasMetro(linea) {
@@ -6785,7 +6839,8 @@ SOFTWARE.
         const etapa = linea.proxima;
         return `<h2>${t("Estudo")}</h2>
           <p>${escaparHtml(etapa ? etapa.titulo : t("Linha {nome} completa", { nome: t(linea.nombre) }))}</p>
-          ${etapa ? `<p class="muted">${escaparHtml(t(linea.nombre))} · ${escaparHtml(etapa.detalle)}</p>` : ""}
+          ${etapa ? `<p class="muted">${escaparHtml(t(linea.nombre))} · <strong class="stat-value">${escaparHtml(etapa.detalle)}</strong></p>` : ""}
+          ${htmlEstacionesMetro(linea)}
           <div class="inicio-oficina-acciones">
             <button type="button" class="boton-programa" data-metro-entrar="${linea.id}">${escaparHtml(textoEntrarMetro(linea))}</button>
           </div>
@@ -6805,28 +6860,29 @@ SOFTWARE.
         const panel = textoFaseIde("div", "", "inicio-programa");
         inicio.prepend(panel);
         const tarjeta = (clase, titulo) => {
-          const seccion = textoFaseIde("section", "", "tarjeta-programa " + clase);
+          const seccion = textoFaseIde("section", "", clase);
           if (titulo) seccion.append(textoFaseIde("h2", t(titulo)));
           panel.append(seccion);
           return seccion;
         };
 
-        const proyectos = tarjeta("inicio-proyectos", "Projetos");
+        const proyectos = tarjeta("metro inicio-proyectos", "Projetos");
+        proyectos.firstElementChild.classList.add("metro-titulo");
         const estado = textoFaseIde("div", t("Carregando…"), "muted");
         estado.setAttribute("role", "status");
         proyectos.append(estado);
         void pintarOficinaInicio(proyectos, estado);
 
-        const agentes = tarjeta("", "Orquestração");
+        const agentes = tarjeta("card", "Orquestração");
         const actividad = textoFaseIde("div", t("Carregando…"));
         agentes.append(actividad, botonInicioPrograma("Abrir Orquestração", () => cambiarVista("orquestacion"), "inicio-acceso"));
         void pintarAgentesInicio(actividad);
 
-        const agenda = tarjeta("", "");
+        const agenda = tarjeta("card", "");
         agenda.id = "diaPlazosCrm";
         queueMicrotask(refrescarDiaCrm);
 
-        const publicaciones = tarjeta("", "Publicações planejadas");
+        const publicaciones = tarjeta("card", "Publicações planejadas");
         const hoy = fechaLocalAdmin();
         const proximas = leerPlanAdmin().agenda.filter(item => item && !item.publicada && item.fecha >= hoy
           && typeof item.proyecto === "string")
@@ -6846,10 +6902,10 @@ SOFTWARE.
         publicaciones.append(lista.childElementCount ? lista : textoFaseIde("p", t("Nenhuma publicação planejada."), "muted"),
           botonInicioPrograma("Ver calendário", () => { adm.calendarioDesdeInicio = true; cambiarVista("admin"); }, "inicio-acceso"));
 
-        const estudio = tarjeta("", "");
+        const estudio = tarjeta("card", "");
         estudio.id = "metroInicio";
         estudio.innerHTML = htmlEstudioPrograma();
-        const detalles = textoFaseIde("details", "", "inicio-programa-treino");
+        const detalles = textoFaseIde("details", "", "card inicio-programa-treino");
         detalles.append(textoFaseIde("summary", t("Modos de treino")), entrenamiento);
         panel.append(detalles);
       }
@@ -6875,8 +6931,13 @@ SOFTWARE.
               fila.append(textoFaseIde("span", agente.nombre || agente.id), sello);
               lista.append(fila);
             }
-            const resumen = textoFaseIde("p", actividad.status === "fulfilled"
-              ? t("Execuções ativas: {n}", { n: ejecuciones.length }) : t("Execuções indisponíveis"), "muted");
+            const resumen = textoFaseIde("p", "", "muted");
+            if (actividad.status === "fulfilled") {
+              const [antes, despues] = t("Execuções ativas: {n}").split("{n}");
+              resumen.append(antes, textoFaseIde("strong", String(ejecuciones.length), "stat-value"), despues || "");
+            } else {
+              resumen.textContent = t("Execuções indisponíveis");
+            }
             contenido.replaceChildren(lista.childElementCount ? lista : textoFaseIde("p", t("Status dos agentes indisponível"), "muted"), resumen);
             if (ejecuciones.length) {
               const tareas = textoFaseIde("ul", "", "inicio-lista inicio-ejecuciones");
@@ -6991,7 +7052,8 @@ SOFTWARE.
           if (primero) {
             const destacado = textoFaseIde("div", "", "inicio-proyecto-destacado");
             const datos = textoFaseIde("div", "");
-            datos.append(textoFaseIde("strong", primero.nombre),
+            seccion.firstElementChild.classList.remove("metro-titulo");
+            datos.append(textoFaseIde("h3", primero.nombre, "metro-titulo"),
               textoFaseIde("p", resumenTiempoProyectoIde(primero.id), "muted"));
             const cambios = primero.git?.cambios ?? primero.pendiente?.archivos?.length;
             if (typeof cambios === "number") datos.append(textoFaseIde("p", cambios
