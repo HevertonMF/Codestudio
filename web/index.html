@@ -13871,9 +13871,11 @@ SOFTWARE.
           ...comandosEditor,
           ...(window.codestudioNativo ? [
             ...destinosPrograma().flat().map(([vista, rotulo]) => [t(rotulo), "", () => abrirDestinoPrograma(vista)]),
-            [t("Anotar tela"), "Ctrl+Shift+A", () => anotacionesPantalla?.alternar()],
+            ...(ANOTACIONES_ACTIVAS ? [
+              [t("Anotar tela"), "Ctrl+Shift+A", () => anotacionesPantalla?.alternar()],
+              ...($("#editor.active") ? [[t("Anotações"), "", () => anotacionesPantalla?.abrirPanel()]] : [])
+            ] : []),
             ...($("#editor.active") ? [
-              [t("Anotações"), "", () => anotacionesPantalla?.abrirPanel()],
               [t("Recentes"), "", () => abrirCarpetasRecientesIde()],
               ...($("#editor button.ide-nombre-carpeta") ?
                 [[t("Copiar caminho da pasta"), "", pulsar("#editor button.ide-nombre-carpeta")]] : [])
@@ -33480,6 +33482,7 @@ self.addEventListener("fetch", evento => {
         sincronizarOrquestacion?.();
       }
 
+      const ANOTACIONES_ACTIVAS = false;
       let anotacionesPantalla;
 
       function selectorAnotacion(elemento) {
@@ -33521,7 +33524,7 @@ self.addEventListener("fetch", evento => {
       }
 
       function montarAnotacionesPantalla(cabecera) {
-        if (!window.codestudioNativo) return;
+        if (!window.codestudioNativo || !ANOTACIONES_ACTIVAS) return;
         const nodo = textoFaseIde;
         const control = (rotulo, accion, icono) => {
           const boton = nodo("button", "", "boton-programa fantasma");
