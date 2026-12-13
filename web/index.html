@@ -3330,18 +3330,10 @@
     .es-programa #editor #ideHerramientasActividad[popover]:not(:popover-open) { display:none; }
     .es-programa #editor #ideHerramientasActividad:popover-open {
       display:grid; position:fixed; inset:auto; margin:0; padding:4px;
-      max-height:calc(100dvh - 8px); max-width:calc(100vw - 106px); overflow:auto;
+      width:50px; max-height:calc(100dvh - 8px); overflow:auto;
       border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
     }
     .es-programa #editor #ideHerramientasActividad > span { display:grid; width:100%; gap:0; }
-    .es-programa #editor #ideHerramientasActividad:popover-open button:not([hidden]) {
-      display:flex; gap:8px; align-items:center; padding-inline:8px; text-align:start;
-      color:var(--programa-texto); font:inherit;
-    }
-    .es-programa #editor #ideHerramientasActividad:popover-open button::after { content:attr(aria-label) / ""; }
-    .es-programa #editor #ideHerramientasActividad:popover-open .controles-anotacion button > span {
-      position:static; order:1;
-    }
     .es-programa #editor .ide-herramientas-programa:empty,
     .es-programa #editor .ide-herramientas-programa .acciones-programa:not(:has(button:not([hidden]))) { display:none; }
     .es-programa :is(#iconoSeccionPrograma,.icono-orquestacion-programa) { display:flex; color:var(--programa-acento); }
@@ -3405,7 +3397,6 @@
     .es-programa [data-area-programa="estudio"] { --programa-acento:var(--programa-estudio); }
 
     /* El escritorio usa las mismas superficies y estados en navegación, equipo y editor. */
-    .es-programa .barra-actividad { padding:8px 6px; gap:8px; }
     .es-programa .barra-actividad .boton-actividad[aria-current] {
       background:var(--acento-suave); border-color:transparent; color:var(--programa-acento);
     }
@@ -3975,19 +3966,12 @@
     /* Acabado de la barra y de la superficie de trabajo del programa. */
     .es-programa #app.con-actividad-ampliada { --ancho-actividad:212px; }
     .es-programa .barra-actividad {
-      background:var(--programa-panel); padding:12px 10px 8px; gap:12px;
+      background:var(--programa-panel);
     }
-    .es-programa .marca-programa { display:flex; align-items:center; gap:10px; min-height:40px; margin:0 0 2px; padding:0 4px; }
-    .es-programa .marca-programa img { width:32px; height:32px; object-fit:contain; }
-    .es-programa .marca-programa span { font-size:17px; font-weight:650; letter-spacing:-.04em; }
-    .es-programa #app:not(.con-actividad-ampliada) .marca-programa span { display:none; }
-    .es-programa #app:not(.con-actividad-ampliada) .marca-programa { padding:0; justify-content:center; }
-    .es-programa .barra-actividad .boton-actividad { min-height:34px; }
     .es-programa .barra-actividad .boton-actividad[aria-current] {
       background:var(--acento-suave); color:var(--primary);
     }
     .es-programa .barra-actividad .boton-actividad[aria-current]::after { background:var(--acento); }
-    .es-programa .barra-actividad #actividadContexto { order:1; }
     .es-programa .barra-actividad .pie-actividad { border-top:1px solid var(--programa-borde); padding-top:8px; }
     .es-programa #app > main > .cabecera-programa,
     .es-programa #orquestacion .orq-barra.cabecera-programa {
@@ -4031,7 +4015,7 @@
     @media (max-width:760px) {
       .es-programa #app.con-actividad-ampliada { --ancho-actividad:56px; }
       .es-programa #app.con-actividad-ampliada .barra-actividad .boton-actividad { justify-content:center; padding-inline:0; }
-      .es-programa #app.con-actividad-ampliada .barra-actividad :is(.rotulo-actividad,.marca-programa span) { display:none; }
+      .es-programa #app.con-actividad-ampliada .barra-actividad .rotulo-actividad { display:none; }
     }
     .es-programa #app.en-foco { --ancho-actividad:0px; }
   </style>
@@ -23531,8 +23515,9 @@ self.addEventListener("fetch", evento => {
         const raiz = $("#ide");
         if (!raiz?.closest("#editor") || !ide.modo || ide.restaurandoModo) return;
         const modos = leerAjusteIde(CLAVE_MODOS_IDE, {});
+        const campoLateral = window.codestudioNativo && ide.modo === "editor" ? "lateralPrograma" : "lateral";
         guardarAjusteIde(CLAVE_MODOS_IDE, { ...modos, activo: ide.modo, [ide.modo]: {
-          lateral: $("#ideLateral").open, panelAbierto: ide.panelAbierto,
+          ...modos[ide.modo], [campoLateral]: $("#ideLateral").open, panelAbierto: ide.panelAbierto,
           panel: ide.panel, chat: ide.chatAbierto === true
         } }, true);
       }
@@ -23550,7 +23535,9 @@ self.addEventListener("fetch", evento => {
         }
         est.restaurandoModo = true;
         try {
-          lateral.open = guardado?.lateral ?? (modo === "editor" && est.lateralAbiertaInicial);
+          lateral.open = window.codestudioNativo && raiz.closest("#editor") && modo === "editor"
+            ? guardado?.lateralPrograma ?? true
+            : guardado?.lateral ?? (modo === "editor" && est.lateralAbiertaInicial);
           if ($("#ideActividad")) pintarLateralEditorIde();
           const panel = guardado?.panel ?? (modo === "editor" ? est.panel : "terminal");
           mostrarPanelIde(panelValidoIde(panel) ? panel : "terminal", false);
@@ -34214,12 +34201,7 @@ self.addEventListener("fetch", evento => {
         };
         const expansion = boton("actividadContexto", iconoLucide("panel-left"), "Expandir navegação", alternarContextoEscritorio, "Ctrl+B");
         expansion.setAttribute("aria-controls", "actividadTrabajo actividadEstudio");
-        const marca = textoFaseIde("div", "", "marca-programa");
-        const marcaIcono = textoFaseIde("img", "");
-        marcaIcono.src = "logo.svg";
-        marcaIcono.alt = "";
-        marca.append(marcaIcono, textoFaseIde("span", "CodeStudio"));
-        barra.append(marca, expansion);
+        barra.append(expansion);
         for (const [grupo, id, nombre] of [[0, "actividadTrabajo", "Trabalho"], [1, "actividadEstudio", "Estudo"]]) {
           const bloque = textoFaseIde("div", "", "grupo-actividad");
           bloque.id = id;
@@ -34315,11 +34297,11 @@ self.addEventListener("fetch", evento => {
         $("#app").append(barra, estado);
         actualizarCuenta();
         const ampliadaAnterior = leerAjusteIde("codestudioActividadAmpliada", null);
-        const vistaEstudio = leerAjusteIde("codestudioEstudioVisto", false);
-        actualizarExpansionPrograma(vistaEstudio ? ampliadaAnterior !== false : true);
-        if (!vistaEstudio) {
-          guardarAjusteIde("codestudioEstudioVisto", true, true);
-          guardarAjusteIde("codestudioActividadAmpliada", true, true);
+        // El Estudio nocturno guardaba la barra ampliada incluso sin intervención del usuario.
+        const navegacionCompacta = leerAjusteIde("codestudioNavegacionCompacta", false);
+        actualizarExpansionPrograma(navegacionCompacta && ampliadaAnterior === true);
+        if (!navegacionCompacta && guardarAjusteIde("codestudioActividadAmpliada", false, true)) {
+          guardarAjusteIde("codestudioNavegacionCompacta", true, true);
         }
         actualizarTituloSeccion();
         historialAvisosEscritorio = comoLista(leerAjusteIde("codestudioAvisos", []))

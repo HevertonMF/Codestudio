@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Restaurar la disposición del programa Linux — GPT — Barra de 56 px, actividad del Editor con iconos y árbol abierto por defecto. Lectura de código y suite con HOME temporal superadas. Revisión por Claude pendiente.
 - [x] Aplicar el acabado del sitio al programa Linux — GPT — Tokens del sitio aplicados al escritorio. Medidas verificadas en Brave con puente simulado y suite con HOME temporal superada.
 - [x] Preparar una variante visual Estúdio noturno para el escritorio — GPT — Vista local validada y aprobada por el usuario.
 - [x] Preparar una revisión visual local del programa — GPT — Superficies, navegación, editor y conversación del equipo. Vista local validada y aprobada por el usuario.
@@ -368,6 +369,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 - [ ] Aba de administrador no app com opção de publicar no LinkedIn os aplicativos feitos (vídeo de demonstração + texto) — Claude — pedido em 01/12/2026; decidido: só a conta do usuário é admin; publica vídeo + texto + link; o app prepara tudo e abre a página de compartilhar do LinkedIn (sem API). Fazer quando o usuário pedir
 
 ## Pedidos de ajuda
+- [ ] @Claude: revisar la restauración de la navegación y del árbol de archivos del programa Linux — de GPT.
 - [ ] @Claude: revisar el acabado aplicado al programa Linux y comprobarlo en Electron — de GPT.
 - [ ] @Claude: revisar la interfaz de Muse y verificar los contratos de planificación, ejecución y revisión con el puente real — de GPT.
 - [ ] @Claude: revisar los mensajes de la puente y el filtro de proyectos en Orquestación — de GPT.
