@@ -11,7 +11,6 @@ import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin 
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
 import { elegirSitio } from "./sitio.mjs";
-import { AVISO_LOCAL, anotarTelasLocales, carpetaTelas, crearDelSitio, elegirTelas } from "./telas_locales.mjs";   // sin acceso al sitio: la copia del PC
 import { MAX_AREA, MAX_PNG_DATA_URL, rectArea } from "./area_captura.mjs";   // «modo anotação»: el recorte pedido por la página   // CODESTUDIO_URL: solo https: (o http local en las pruebas)
 
 const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
@@ -19,7 +18,6 @@ const SITIO = elegirSitio(process.env.CODESTUDIO_URL, { prueba: PRUEBA });
 const ORIGEN_SITIO = new URL(SITIO).origin;
 const AYUDANTE = "http://127.0.0.1:8790";
 const CONFIG_PUENTE = path.join(os.homedir(), ".config", "codestudio", "puente.json");
-const ARCHIVO_TELAS = path.join(os.homedir(), ".config", "codestudio", "telas_locales.json");
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 
 app.setName("codestudio");
@@ -64,17 +62,8 @@ function crearTokenPuente() {
   guardarConfigPuente(c);
   return token;
 }
-// qué se abrió: el sitio o la copia guardada en el PC (servidor propio en 127.0.0.1; ver telas_locales.mjs)
-let telas = { modo: "sitio", url: SITIO, origenLocal: null, cerrar: async () => {} };
-// el sitio y, solo en modo local, el servidor que abrió este programa (misma puerta exacta); nada más
-const delSitio = crearDelSitio(ORIGEN_SITIO, () => telas.origenLocal);
+const delSitio = url => { try { return new URL(url).origin === ORIGEN_SITIO; } catch { return false; } };
 ipcMain.handle("codestudio:token", evento => (delSitio(evento.senderFrame?.url) ? (tokenPuente ||= crearTokenPuente()) : null));
-
-// ---- aviso en la página cuando se usan las telas guardadas (lo pone la precarga) ----
-ipcMain.handle("codestudio:modoTelas", evento => {
-  if (!delSitio(evento.senderFrame?.url)) return null;
-  return telas.modo === "local" ? { modo: "local", aviso: AVISO_LOCAL } : { modo: "sitio", aviso: null };
-});
 
 // ---- «Preparar para o exame»: qué hay guardado para funcionar sin internet ----
 ipcMain.handle("codestudio:sinRed", evento => (delSitio(evento.senderFrame?.url) ? resumenSinRed() : null));
@@ -283,7 +272,7 @@ function crearVentana() {
     });
     if (eleccion === 1) evento.preventDefault();
   });
-  ventana.loadURL(telas.url);
+  ventana.loadURL(SITIO);
   return ventana;
 }
 
@@ -331,11 +320,6 @@ app.whenReady().then(async () => {
   await s.clearStorageData({ storages: ["serviceworkers"] }).catch(() => {});
   activarSinRed(SITIO, process.env.CODESTUDIO_PRUEBA_SIN_RED === "1" ? ["https", "http"] : ["https"],
     (req, pasar) => atenderIaLocal(req, pasar, ORIGEN_SITIO));   // http solo en la prueba del modo sin internet con el servidor local
-  // ¿responde el sitio? (≈4 s como mucho); si no, o con CODESTUDIO_LOCAL=1, la copia de web/ que va dentro del programa.
-  // En cada apertura se vuelve a probar: cuando el sitio vuelve, se usa el sitio.
-  telas = await elegirTelas({ sitio: SITIO, carpeta: carpetaTelas(AQUI), forzarLocal: process.env.CODESTUDIO_LOCAL === "1" });
-  // la puente del PC (aquí dentro o el servicio aparte) acepta esa origen exacta mientras este programa viva
-  anotarTelasLocales(ARCHIVO_TELAS, telas.origenLocal);
   const modo = await asegurarAyudante();
   console.log("IA:", iniciarIaLocal() ? "Claude do PC" : "a da web (Claude não encontrado)");
   console.log("ayudante:", modo || "no disponible");
@@ -348,4 +332,3 @@ app.on("second-instance", (_e, argv, desde) => {
   if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
 });
 app.on("window-all-closed", () => app.quit());
-app.on("will-quit", () => { if (telas.origenLocal) anotarTelasLocales(ARCHIVO_TELAS, null); void telas.cerrar(); });

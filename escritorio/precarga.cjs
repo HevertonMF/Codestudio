@@ -28,34 +28,3 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   // queda vinculada a la puente (mismo id que /pc/vincular) → { id, nombre, ruta }, o null si se cancela
   abrirCarpeta: () => ipcRenderer.invoke("codestudio:abrirCarpeta"),
 });
-
-// Sin acceso al sitio, el programa abre las telas guardadas en el PC: un aviso discreto (abajo a la derecha, se puede cerrar).
-// Lo pone la precarga (mundo aislado) con lo que dice el proceso principal; la página no cambia.
-window.addEventListener("DOMContentLoaded", () => {
-  ipcRenderer.invoke("codestudio:modoTelas").then(estado => {
-    if (estado?.modo !== "local" || !estado.aviso || document.getElementById("codestudio-aviso-telas")) return;
-    const aviso = document.createElement("div");
-    aviso.id = "codestudio-aviso-telas";
-    aviso.setAttribute("role", "status");
-    aviso.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:10px;"
-      + "max-width:min(420px,calc(100vw - 32px));padding:8px 8px 8px 14px;border-radius:999px;background:#1a1c2b;color:#e8e6f0;"
-      + "border:1px solid rgba(224,168,74,.35);box-shadow:0 6px 24px rgba(0,0,0,.35);font:13px/1.35 system-ui,sans-serif;";
-    const punto = document.createElement("span");
-    punto.setAttribute("aria-hidden", "true");
-    punto.style.cssText = "flex:none;width:8px;height:8px;border-radius:50%;background:#e0a84a;";
-    const texto = document.createElement("span");
-    texto.textContent = estado.aviso;
-    const cerrar = document.createElement("button");
-    cerrar.type = "button";
-    cerrar.textContent = "×";
-    cerrar.setAttribute("aria-label", "Fechar aviso");
-    cerrar.title = "Fechar aviso";
-    cerrar.style.cssText = "flex:none;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:inherit;"
-      + "font:18px/1 system-ui,sans-serif;cursor:pointer;";
-    cerrar.addEventListener("focus", () => { cerrar.style.outline = "2px solid #e0a84a"; cerrar.style.outlineOffset = "1px"; });
-    cerrar.addEventListener("blur", () => { cerrar.style.outline = "none"; });
-    cerrar.addEventListener("click", () => aviso.remove());
-    aviso.append(punto, texto, cerrar);
-    document.body.append(aviso);
-  }, () => {});
-});

@@ -22,5 +22,3 @@ importar/
 # Programa de Linux (Electron): lo generado y la copia del ayudante
 escritorio/dist/
 escritorio/ayudante/
-# la copia de web/ para cuando el sitio no responde (la pone copiar_scripts.mjs)
-escritorio/web_local/

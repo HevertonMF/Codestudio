@@ -22,12 +22,10 @@
       "ia_local.mjs",
       "sitio.mjs",
       "area_captura.mjs",
-      "telas_locales.mjs",
       "actualizar.mjs",
       "firmas.mjs",
       "origen_actualizacion.json",
       "ayudante/**",
-      "web_local/**",
       "build/icon.png"
     ],
     "linux": {

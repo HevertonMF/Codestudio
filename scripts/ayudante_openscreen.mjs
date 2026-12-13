@@ -38,26 +38,6 @@ if (!process.versions.electron) {
 const PUERTO = 8790;
 const OPENSCREEN = process.env.OPENSCREEN_EXE || "/usr/bin/openscreen";
 const ORIGENES = new Set(["https://treino-entrevista.hmfapps.workers.dev", "http://127.0.0.1:8787", "http://localhost:8787"]);
-// el programa de Linux sin acceso al sitio sirve las telas guardadas en http://127.0.0.1:<puerta libre> y lo anota en
-// ~/.config/codestudio/telas_locales.json (escritorio/telas_locales.mjs). Se acepta solo esa forma exacta, solo mientras
-// el programa que la anotó (pid) sigue vivo, y nunca la puerta del propio ayudante. Vale también para el servicio aparte.
-const ARCHIVO_TELAS = path.join(os.homedir(), ".config", "codestudio", "telas_locales.json");
-let telasCache = { marca: null, origen: null, pid: 0 };
-function origenTelasLocales(archivo = ARCHIVO_TELAS) {
-  let st; try { st = fs.statSync(archivo); } catch { return null; }
-  const marca = `${st.mtimeMs}:${st.size}`;
-  if (telasCache.marca !== marca) {
-    telasCache = { marca, origen: null, pid: 0 };
-    try {
-      const d = JSON.parse(fs.readFileSync(archivo, "utf8")), m = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(String(d.origen || ""));
-      if (m && Number(m[1]) > 0 && Number(m[1]) < 65536 && Number(m[1]) !== PUERTO && Number.isInteger(d.pid) && d.pid > 0) telasCache = { marca, origen: d.origen, pid: d.pid };
-    } catch {}
-  }
-  if (!telasCache.origen) return null;
-  try { process.kill(telasCache.pid, 0); } catch (e) { if (e.code !== "EPERM") return null; }
-  return telasCache.origen;
-}
-const origenAceptado = o => !!o && (ORIGENES.has(o) || o === origenTelasLocales());
 const MAX_VIDEO = 600_000_000;
 const CARPETA = path.join(os.homedir(), "Vídeos", "codestudio");
 fs.mkdirSync(CARPETA, { recursive: true });
@@ -227,12 +207,12 @@ async function pulirArchivo(rutaCrudo, datos, base) {
 function cabeceras(req) {
   const origen = req.headers.origin;
   const h = { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Codestudio-Token", "Access-Control-Expose-Headers": "X-Archivo", "Access-Control-Allow-Private-Network": "true", "Vary": "Origin" };
-  if (origenAceptado(origen)) h["Access-Control-Allow-Origin"] = origen;
+  if (origen && ORIGENES.has(origen)) h["Access-Control-Allow-Origin"] = origen;
   return h;
 }
 
 http.createServer(async (req, res) => {
-  const h = cabeceras(req), origenOk = !req.headers.origin || origenAceptado(req.headers.origin);
+  const h = cabeceras(req), origenOk = !req.headers.origin || ORIGENES.has(req.headers.origin);
   const responder = (codigo, cuerpo, tipo = "application/json") => { res.writeHead(codigo, { ...h, "Content-Type": tipo }); res.end(tipo === "application/json" ? JSON.stringify(cuerpo) : cuerpo); };
   if (req.method === "OPTIONS") return responder(origenOk ? 204 : 403, origenOk ? "" : { error: "origen" }, origenOk ? "text/plain" : "application/json");
   if (!origenOk || !req.headers.origin) return responder(403, { error: "origen" });   // solo el propio Codestudio, desde el navegador
