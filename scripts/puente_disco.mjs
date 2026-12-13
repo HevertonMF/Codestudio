@@ -32,38 +32,10 @@ const relativa = (raiz, absoluta) => path.relative(fs.realpathSync(raiz), absolu
 function esBinario(ruta, primeros) { return EXT_BINARIAS.test(ruta) || (primeros && primeros.includes(0)); }
 
 // ---- árbol, leer, escribir, crear, renombrar, borrar ----
-function arbol(raiz) {
-  const archivos = [], carpetas = [], pila = [""]; let omitidos = 0;
-  while (pila.length) {
-    const rel = pila.pop();
-    let entradas; try { entradas = fs.readdirSync(path.join(raiz, rel), { withFileTypes: true }); } catch { continue; }
-    for (const e of entradas) {
-      const r = rel ? rel + "/" + e.name : e.name;
-      if (IGNORAR.test(r)) { omitidos++; continue; }
-      if (archivos.length + carpetas.length >= MAX_ENTRADAS) { omitidos++; continue; }
-      if (e.isDirectory()) { carpetas.push(r); pila.push(r); }
-      else if (e.isFile() || e.isSymbolicLink()) {
-        try { const st = fs.statSync(path.join(raiz, r)); if (st.isFile()) archivos.push({ ruta: r, tam: st.size, mtime: st.mtimeMs, binario: EXT_BINARIAS.test(r) }); } catch {}
-      }
-    }
-  }
-  return { archivos: archivos.sort((a, b) => a.ruta.localeCompare(b.ruta)), carpetas: carpetas.sort(), omitidos };
-}
-function leer(raiz, ruta) {
-  const abs = dentroReal(raiz, ruta, { debeExistir: true }), st = fs.statSync(abs);
-  if (!st.isFile()) throw error("no_es_archivo", 400);
-  if (st.size > MAX_LEER) throw error("grande", 413);
-  const buf = fs.readFileSync(abs);
-  return esBinario(ruta, buf.subarray(0, 8000)) ? { b64: buf.toString("base64"), mtime: st.mtimeMs, tam: st.size } : { texto: buf.toString("utf8"), mtime: st.mtimeMs, tam: st.size };
-}
-
-// ---- leer varios archivos en un solo pedido (la carga en masa del Editor: POST /pc/fs/leer-varios) ----
-// Los mismos controles que /pc/fs/leer (dentro de la carpeta también por enlaces simbólicos, MAX_LEER, binario en base64),
-// como mucho MAX_LOTE rutas y MAX_LOTE_BYTES por pedido: el primer archivo siempre entra; los que ya no caben vuelven con
-// { error: "limite" } y la pantalla los pide aparte. Todo asíncrono y, entre todos los lotes, solo LECTURAS_LOTE_A_LA_VEZ
-// lecturas a la vez: el pool de libuv tiene 4 hilos y deben quedar libres para el archivo que la persona abre.
-const MAX_LOTE = 100, MAX_LOTE_BYTES = 16_000_000, LECTURAS_LOTE_A_LA_VEZ = 2;
-const CODIGOS_LECTURA = new Set(["ruta", "no_existe", "no_es_archivo", "grande", "limite"]);
+// El árbol y las lecturas no bloquean el event loop: en NTFS por FUSE (~/SSD) un árbol síncrono tardaba 0,6–1,2 s
+// y en ese tiempo el ayudante no atendía nada. El trabajo en masa (árbol y lotes) va por turnoDisco: como mucho
+// 2 operaciones a la vez, para que el pool de libuv (4 hilos) tenga sitio para el archivo que la persona abre;
+// /pc/fs/leer (un archivo, el que se ve) no espera turno.
 function limitador(maximo) {
   let activos = 0;
   const cola = [];
@@ -72,7 +44,38 @@ function limitador(maximo) {
     try { return await tarea(); } finally { const siguiente = cola.shift(); if (siguiente) siguiente(); else activos--; }
   };
 }
-const turnoLote = limitador(LECTURAS_LOTE_A_LA_VEZ);
+const OPERACIONES_EN_MASA_A_LA_VEZ = 2, turnoDisco = limitador(OPERACIONES_EN_MASA_A_LA_VEZ);
+async function arbol(raiz) {
+  const archivos = [], carpetas = []; let omitidos = 0, contadas = 0;
+  async function recorrer(rel) {
+    let entradas; try { entradas = await turnoDisco(() => fsp.readdir(path.join(raiz, rel), { withFileTypes: true })); } catch { return; }
+    const tareas = [];
+    for (const e of entradas) {
+      const r = rel ? rel + "/" + e.name : e.name;
+      if (IGNORAR.test(r)) { omitidos++; continue; }
+      if (contadas >= MAX_ENTRADAS) { omitidos++; continue; }
+      if (e.isDirectory()) { contadas++; carpetas.push(r); tareas.push(recorrer(r)); }
+      else if (e.isFile() || e.isSymbolicLink()) {
+        contadas++;
+        tareas.push(turnoDisco(() => fsp.stat(path.join(raiz, r))).then(st => {
+          if (st.isFile()) archivos.push({ ruta: r, tam: st.size, mtime: st.mtimeMs, binario: EXT_BINARIAS.test(r) }); else contadas--;
+        }, () => { contadas--; }));
+      }
+    }
+    await Promise.all(tareas);
+  }
+  await recorrer("");
+  return { archivos: archivos.sort((a, b) => a.ruta.localeCompare(b.ruta)), carpetas: carpetas.sort(), omitidos };
+}
+
+// ---- leer varios archivos en un solo pedido (la carga en masa del Editor: POST /pc/fs/leer-varios) ----
+// Los mismos controles que /pc/fs/leer (dentro de la carpeta también por enlaces simbólicos, MAX_LEER, binario en base64),
+// como mucho MAX_LOTE rutas y MAX_LOTE_BYTES por pedido: el primer archivo siempre entra; los que ya no caben vuelven con
+// { error: "limite" } y la pantalla los pide aparte. Todo asíncrono y, entre todos los lotes, solo OPERACIONES_EN_MASA_A_LA_VEZ
+// lecturas a la vez (turnoDisco, el mismo del árbol): el pool de libuv tiene 4 hilos y deben quedar libres para el archivo
+// que la persona abre.
+const MAX_LOTE = 100, MAX_LOTE_BYTES = 16_000_000;
+const CODIGOS_LECTURA = new Set(["ruta", "no_existe", "no_es_archivo", "grande", "limite"]);
 // como dentroReal(…, { debeExistir: true }), pero sin bloquear; base ya es la ruta real de la carpeta
 async function dentroRealExistente(base, relativa) {
   const destino = path.resolve(base, String(relativa || ""));
@@ -99,12 +102,13 @@ async function leerVarios(raiz, rutas) {
     if (alguno && total + tam > MAX_LOTE_BYTES) return false;
     alguno = true; total += tam; return true;
   };
-  await Promise.all([...new Set(rutas)].map(ruta => turnoLote(async () => {
+  await Promise.all([...new Set(rutas)].map(ruta => turnoDisco(async () => {
     try { archivos[ruta] = await leerAsinc(base, ruta, reservar); }
     catch (e) { archivos[ruta] = { error: CODIGOS_LECTURA.has(e.message) ? e.message : "lectura" }; }
   })));
   return { archivos };
 }
+const leer = async (raiz, ruta) => leerAsinc(await fsp.realpath(raiz), ruta);
 function escribir(raiz, c) {
   const abs = dentroReal(raiz, c.ruta);
   if (c.mtimeEsperado != null && fs.existsSync(abs) && Math.abs(fs.statSync(abs).mtimeMs - Number(c.mtimeEsperado)) > 1) throw error("cambiado", 409);   // otro programa lo cambió
@@ -133,13 +137,14 @@ const borrar = (raiz, c) => new Promise((ok, mal) => {
 // ---- vigilar cambios del disco (SSE) ----
 function vigilar(raiz, req, res, cabeceras) {
   res.writeHead(200, { ...cabeceras, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-  const pendientes = new Map(); let reloj = null;
-  const enviar = () => {
-    for (const [ruta, tipo] of pendientes) {
-      let mtime = null; try { mtime = fs.statSync(path.join(raiz, ruta)).mtimeMs; } catch {}
+  const pendientes = new Map(); let reloj = null, cerrado = false;
+  const enviar = async () => {   // stat asíncrono: en NTFS cada uno cuesta y el ayudante sigue atendiendo mientras tanto
+    const cambios = [...pendientes]; pendientes.clear(); reloj = null;
+    for (const [ruta, tipo] of cambios) {
+      const mtime = await fsp.stat(path.join(raiz, ruta)).then(st => st.mtimeMs, () => null);
+      if (cerrado) return;
       res.write(`data: ${JSON.stringify({ t: "cambio", ruta, tipo: mtime == null ? "borrado" : tipo, mtime })}\n\n`);
     }
-    pendientes.clear(); reloj = null;
   };
   let vigia;
   try {
@@ -152,7 +157,7 @@ function vigilar(raiz, req, res, cabeceras) {
     });
   } catch (e) { res.write(`data: ${JSON.stringify({ t: "error", d: e.message })}\n\n`); return res.end(); }
   const latido = setInterval(() => res.write(": vivo\n\n"), 25_000);
-  req.on("close", () => { clearInterval(latido); clearTimeout(reloj); vigia.close(); });
+  req.on("close", () => { cerrado = true; clearInterval(latido); clearTimeout(reloj); vigia.close(); });
 }
 
 // ---- terminal completa: bash interactivo dentro de una pseudo-terminal (el programa «script» de util-linux) ----
@@ -193,7 +198,7 @@ function cambiarTamano(t, c) {
 export async function atenderDisco({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras }) {
   if (!ruta.startsWith("/pc/fs/") && !ruta.startsWith("/pc/pty/")) return false;
   const get = req.method === "GET", post = req.method === "POST";
-  if (get && ruta === "/pc/fs/arbol") return responder(200, arbol(carpetaDe(url.searchParams.get("proyecto")))), true;
+  if (get && ruta === "/pc/fs/arbol") return responder(200, await arbol(carpetaDe(url.searchParams.get("proyecto")))), true;
   if (get && ruta === "/pc/fs/vigilar") return vigilar(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))), req, res, cabeceras), true;
   if (get && ruta === "/pc/pty/salida") {
     const t = terminal(url.searchParams.get("id"));
@@ -208,7 +213,7 @@ export async function atenderDisco({ req, res, ruta, url, responder, leerCuerpo,
   if (!post) return false;
   const c = await leerCuerpo(req);
   switch (ruta) {
-    case "/pc/fs/leer": return responder(200, leer(carpetaDe(c.proyecto), c.ruta)), true;
+    case "/pc/fs/leer": return responder(200, await leer(carpetaDe(c.proyecto), c.ruta)), true;
     case "/pc/fs/leer-varios": return responder(200, await leerVarios(carpetaDe(c.proyecto), c.rutas)), true;
     case "/pc/fs/escribir": return responder(200, escribir(carpetaDe(c.proyecto), c)), true;
     case "/pc/fs/crear": return responder(200, crear(carpetaDe(c.proyecto), c)), true;

@@ -121,6 +121,32 @@ test("arbol: lista archivos y carpetas, e ignora node_modules/.git/.venv", async
   assert.equal(png.binario, true, "foto.png debe marcarse binaria");
 });
 
+test("arbol: no bloquea el event loop y mantiene el formato (orden, tamaño, mtime, enlaces)", async (t) => {
+  const raiz = proyecto(t);
+  for (let i = 0; i < 40; i++) {
+    fs.mkdirSync(path.join(raiz, "m", "c" + i), { recursive: true });
+    for (let j = 0; j < 25; j++) fs.writeFileSync(path.join(raiz, "m", "c" + i, `a${j}.txt`), "x".repeat(j));
+  }
+  fs.symlinkSync(path.join(raiz, "hola.txt"), path.join(raiz, "enlace.txt"));
+  fs.symlinkSync(path.join(raiz, "no-existe"), path.join(raiz, "roto.txt"));
+  let vueltas = 0, sigue = true;
+  const contar = () => { if (sigue) { vueltas++; setImmediate(contar); } };
+  setImmediate(contar);
+  const r = await llamar(raiz, { rota: "/pc/fs/arbol", query: { proyecto: "p" } });
+  sigue = false;
+  assert.ok(vueltas > 5, `el event loop debe seguir girando mientras se recorre el árbol (giró ${vueltas} veces)`);
+  const rutas = r.cuerpo.archivos.map(a => a.ruta);
+  assert.equal(rutas.length, 3 + 1000 + 1, "1000 archivos de m/, los 3 del proyecto y el enlace (el roto no)");
+  assert.deepEqual(rutas, [...rutas].sort((a, b) => a.localeCompare(b)), "archivos en orden");
+  assert.deepEqual(r.cuerpo.carpetas, [...r.cuerpo.carpetas].sort());
+  assert.equal(r.cuerpo.carpetas.length, 1 + 1 + 40, "src, m y m/c0…c39");
+  const a = r.cuerpo.archivos.find(x => x.ruta === "m/c3/a7.txt");
+  assert.deepEqual(Object.keys(a), ["ruta", "tam", "mtime", "binario"]);
+  assert.equal(a.tam, 7);
+  assert.ok(Math.abs(a.mtime - fs.statSync(path.join(raiz, "m/c3/a7.txt")).mtimeMs) < 1);
+  assert.equal(r.cuerpo.archivos.find(x => x.ruta === "enlace.txt")?.tam, 5, "un enlace a un archivo se lista con el tamaño del destino");
+});
+
 test("leer: texto y binario (base64), con tamaño y mtime", async (t) => {
   const raiz = proyecto(t);
   const txt = await llamar(raiz, { rota: "/pc/fs/leer", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
