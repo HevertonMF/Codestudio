@@ -3,6 +3,7 @@
 // también siguiendo enlaces simbólicos, y borrar manda a la papelera (gio trash), nunca borra para siempre.
 import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 
 export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)(\/|$)/;
@@ -54,6 +55,55 @@ function leer(raiz, ruta) {
   if (st.size > MAX_LEER) throw error("grande", 413);
   const buf = fs.readFileSync(abs);
   return esBinario(ruta, buf.subarray(0, 8000)) ? { b64: buf.toString("base64"), mtime: st.mtimeMs, tam: st.size } : { texto: buf.toString("utf8"), mtime: st.mtimeMs, tam: st.size };
+}
+
+// ---- leer varios archivos en un solo pedido (la carga en masa del Editor: POST /pc/fs/leer-varios) ----
+// Los mismos controles que /pc/fs/leer (dentro de la carpeta también por enlaces simbólicos, MAX_LEER, binario en base64),
+// como mucho MAX_LOTE rutas y MAX_LOTE_BYTES por pedido: el primer archivo siempre entra; los que ya no caben vuelven con
+// { error: "limite" } y la pantalla los pide aparte. Todo asíncrono y, entre todos los lotes, solo LECTURAS_LOTE_A_LA_VEZ
+// lecturas a la vez: el pool de libuv tiene 4 hilos y deben quedar libres para el archivo que la persona abre.
+const MAX_LOTE = 100, MAX_LOTE_BYTES = 16_000_000, LECTURAS_LOTE_A_LA_VEZ = 2;
+const CODIGOS_LECTURA = new Set(["ruta", "no_existe", "no_es_archivo", "grande", "limite"]);
+function limitador(maximo) {
+  let activos = 0;
+  const cola = [];
+  return async tarea => {
+    if (activos < maximo) activos++; else await new Promise(ok => cola.push(ok));
+    try { return await tarea(); } finally { const siguiente = cola.shift(); if (siguiente) siguiente(); else activos--; }
+  };
+}
+const turnoLote = limitador(LECTURAS_LOTE_A_LA_VEZ);
+// como dentroReal(…, { debeExistir: true }), pero sin bloquear; base ya es la ruta real de la carpeta
+async function dentroRealExistente(base, relativa) {
+  const destino = path.resolve(base, String(relativa || ""));
+  if (destino !== base && !destino.startsWith(base + path.sep)) throw error("ruta", 400);
+  let real; try { real = await fsp.realpath(destino); } catch { throw error("no_existe", 404); }
+  if (real !== base && !real.startsWith(base + path.sep)) throw error("ruta", 400);
+  return real;
+}
+// reservar(tam) dice si todavía cabe en el pedido; sin él (un archivo solo) no hay límite de lote
+async function leerAsinc(base, ruta, reservar = () => true) {
+  const abs = await dentroRealExistente(base, ruta), st = await fsp.stat(abs);
+  if (!st.isFile()) throw error("no_es_archivo", 400);   // antes de abrir: ni carpetas ni FIFOs, que dejarían un hilo esperando
+  if (st.size > MAX_LEER) throw error("grande", 413);
+  if (!reservar(st.size)) throw error("limite", 413);
+  const buf = await fsp.readFile(abs);
+  return esBinario(ruta, buf.subarray(0, 8000)) ? { b64: buf.toString("base64"), mtime: st.mtimeMs, tam: st.size } : { texto: buf.toString("utf8"), mtime: st.mtimeMs, tam: st.size };
+}
+async function leerVarios(raiz, rutas) {
+  if (!Array.isArray(rutas) || rutas.length > MAX_LOTE || !rutas.every(r => typeof r === "string" && r.length <= 4096))
+    throw Object.assign(error("datos", 400), { detalle: "rutas" });
+  const base = await fsp.realpath(raiz), archivos = Object.create(null);   // sin prototipo: una ruta «__proto__» es una ruta más
+  let total = 0, alguno = false;
+  const reservar = tam => {
+    if (alguno && total + tam > MAX_LOTE_BYTES) return false;
+    alguno = true; total += tam; return true;
+  };
+  await Promise.all([...new Set(rutas)].map(ruta => turnoLote(async () => {
+    try { archivos[ruta] = await leerAsinc(base, ruta, reservar); }
+    catch (e) { archivos[ruta] = { error: CODIGOS_LECTURA.has(e.message) ? e.message : "lectura" }; }
+  })));
+  return { archivos };
 }
 function escribir(raiz, c) {
   const abs = dentroReal(raiz, c.ruta);
@@ -159,6 +209,7 @@ export async function atenderDisco({ req, res, ruta, url, responder, leerCuerpo,
   const c = await leerCuerpo(req);
   switch (ruta) {
     case "/pc/fs/leer": return responder(200, leer(carpetaDe(c.proyecto), c.ruta)), true;
+    case "/pc/fs/leer-varios": return responder(200, await leerVarios(carpetaDe(c.proyecto), c.rutas)), true;
     case "/pc/fs/escribir": return responder(200, escribir(carpetaDe(c.proyecto), c)), true;
     case "/pc/fs/crear": return responder(200, crear(carpetaDe(c.proyecto), c)), true;
     case "/pc/fs/renombrar": return responder(200, renombrar(carpetaDe(c.proyecto), c)), true;

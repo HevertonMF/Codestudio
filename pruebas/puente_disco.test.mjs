@@ -215,6 +215,52 @@ test("borrar: la raíz del proyecto y lo inexistente se rechazan", async (t) => 
     e => e.message === "no_existe" && e.status === 404, "borrar lo inexistente debe dar 404");
 });
 
+test("leer-varios: textos y binarios en un pedido, igual que /pc/fs/leer", async (t) => {
+  const raiz = proyecto(t);
+  const r = await llamar(raiz, { rota: "/pc/fs/leer-varios", metodo: "POST", corpo: { proyecto: "p", rutas: ["hola.txt", "src/app.js", "foto.png"] } });
+  assert.equal(r.status, 200);
+  const { archivos } = r.cuerpo;
+  assert.deepEqual(Object.keys(archivos).sort(), ["foto.png", "hola.txt", "src/app.js"]);
+  for (const ruta of ["hola.txt", "foto.png"]) {
+    const uno = await llamar(raiz, { rota: "/pc/fs/leer", metodo: "POST", corpo: { proyecto: "p", ruta } });
+    assert.deepEqual(archivos[ruta], uno.cuerpo, `${ruta} debe venir igual que en /pc/fs/leer`);
+  }
+  assert.equal(archivos["src/app.js"].texto, "console.log(1);\n");
+});
+
+test("leer-varios: cada ruta con su error (fuera, enlace fuera, carpeta, inexistente) sin tumbar el lote", async (t) => {
+  const raiz = proyecto(t);
+  const fuera = dirTemporal(t, "codestudio-disco-fuera-");
+  fs.writeFileSync(path.join(fuera, "secreto.txt"), "no\n");
+  fs.symlinkSync(path.join(fuera, "secreto.txt"), path.join(raiz, "enlace.txt"));
+  const r = await llamar(raiz, { rota: "/pc/fs/leer-varios", metodo: "POST",
+    corpo: { proyecto: "p", rutas: ["../fora.txt", "enlace.txt", "src", "no-existe.txt", "__proto__", "hola.txt"] } });
+  assert.equal(r.status, 200);
+  const { archivos } = r.cuerpo;
+  assert.deepEqual(archivos["../fora.txt"], { error: "ruta" });
+  assert.deepEqual(archivos["enlace.txt"], { error: "ruta" }, "un enlace que apunta fuera no se lee");
+  assert.deepEqual(archivos.src, { error: "no_es_archivo" });
+  assert.deepEqual(archivos["no-existe.txt"], { error: "no_existe" });
+  assert.deepEqual(Object.getOwnPropertyDescriptor(archivos, "__proto__")?.value, { error: "no_existe" }, "«__proto__» es una ruta más");
+  assert.equal(archivos["hola.txt"].texto, "hola\n");
+});
+
+test("leer-varios: límite de rutas, rutas mal formadas y tamaño total por pedido", async (t) => {
+  const raiz = proyecto(t);
+  for (const rutas of [undefined, "hola.txt", [1], Array.from({ length: 101 }, (_, i) => `a${i}.txt`)])
+    await assert.rejects(llamar(raiz, { rota: "/pc/fs/leer-varios", metodo: "POST", corpo: { proyecto: "p", rutas } }),
+      e => e.message === "datos" && e.status === 400, `rutas ${JSON.stringify(rutas)?.slice(0, 40)} deben dar 400 datos`);
+  // 3 archivos de 7 MB: el total pasa de 16 MB, así que uno vuelve con «limite» (la pantalla lo pide aparte)
+  for (const n of ["g1.txt", "g2.txt", "g3.txt"]) fs.writeFileSync(path.join(raiz, n), Buffer.alloc(7_000_000, 0x61));
+  const r = await llamar(raiz, { rota: "/pc/fs/leer-varios", metodo: "POST", corpo: { proyecto: "p", rutas: ["g1.txt", "g2.txt", "g3.txt"] } });
+  const resultados = Object.values(r.cuerpo.archivos);
+  assert.equal(resultados.filter(x => x.texto?.length === 7_000_000).length, 2);
+  assert.deepEqual(resultados.filter(x => x.error), [{ error: "limite" }]);
+  // un archivo solo entra aunque sea grande (hasta el MAX_LEER de /pc/fs/leer)
+  const solo = await llamar(raiz, { rota: "/pc/fs/leer-varios", metodo: "POST", corpo: { proyecto: "p", rutas: ["g1.txt"] } });
+  assert.equal(solo.cuerpo.archivos["g1.txt"].tam, 7_000_000);
+});
+
 test("ruta desconocida en /pc/fs/ devuelve false", async (t) => {
   const raiz = proyecto(t);
   const url = new URL("http://127.0.0.1/pc/fs/no-existe");

@@ -19865,33 +19865,39 @@ self.addEventListener("fetch", evento => {
         else if (doc && !doc.puntosIde && (PYTHON_IDE(a) || esDapPcIde(est, a.ruta))) cargarPuntosIde(est, a.ruta, doc);
       }
 
+      // la lectura llega del disco: se aplica solo si el archivo sigue siendo el mismo (ruta y revisión) y sin cambios sin guardar
+      function recibirLecturaPcIde(est, a, ruta, revision, lectura) {
+        if (!espacioPcVivo(est) || a.ruta !== ruta || a.revisionPc !== revision) return;
+        if (est.sucios.has(ruta)) {
+          if (a.mtime !== lectura.mtime) est.pc.conflictos.add(ruta);
+          if (espacioPcVisible(est)) pintarPestanasIde();
+          return;
+        }
+        if (typeof lectura.texto === "string" && lectura.tam > LIMITE_TEXTO_PC) {
+          a.tamano = lectura.tam; a.pendientePc = true; return;
+        }
+        aplicarLecturaPcIde(est, a, lectura);
+      }
+      function repintarLecturaPcIde(est, a) {
+        if (espacioPcVisible(est) && est.archivos.includes(a) && !est.sucios.has(a.ruta)) {
+          if (est.activo === a.ruta) {
+            const enfocar = !a.pendientePc && !!a.enfocarPc && est.panel !== "pc";
+            a.enfocarPc = false;
+            mostrarArchivoIde(enfocar);
+          } else if (est.derecha === a.ruta) pintarDivisionIde();
+        }
+      }
+
       // masiva: la pide la carga en masa; las demás son de la persona (abrir, mostrar) y pausan esa carga
       function leerArchivoPcIde(est, a, { masiva = false } = {}) {
         if (lecturasPcIde.has(a)) return lecturasPcIde.get(a);
         if (!a.binario && a.tamano > LIMITE_TEXTO_PC) return Promise.resolve();
         const ruta = a.ruta, revision = a.revisionPc;
-        const solicitud = discoPcIde(est, "leer", { ruta }).then(lectura => {
-          if (!espacioPcVivo(est) || a.ruta !== ruta || a.revisionPc !== revision) return;
-          if (est.sucios.has(ruta)) {
-            if (a.mtime !== lectura.mtime) est.pc.conflictos.add(ruta);
-            if (espacioPcVisible(est)) pintarPestanasIde();
-            return;
-          }
-          if (typeof lectura.texto === "string" && lectura.tam > LIMITE_TEXTO_PC) {
-            a.tamano = lectura.tam; a.pendientePc = true; return;
-          }
-          aplicarLecturaPcIde(est, a, lectura);
-        }).catch(error => {
+        const solicitud = discoPcIde(est, "leer", { ruta }).then(lectura => recibirLecturaPcIde(est, a, ruta, revision, lectura)).catch(error => {
           if (a.ruta === ruta && a.revisionPc === revision) a.errorPc = mensajePuenteIde(error);
         }).finally(() => {
           lecturasPcIde.delete(a);
-          if (espacioPcVisible(est) && est.archivos.includes(a) && !est.sucios.has(a.ruta)) {
-            if (est.activo === a.ruta) {
-              const enfocar = !a.pendientePc && !!a.enfocarPc && est.panel !== "pc";
-              a.enfocarPc = false;
-              mostrarArchivoIde(enfocar);
-            } else if (est.derecha === a.ruta) pintarDivisionIde();
-          }
+          repintarLecturaPcIde(est, a);
         });
         lecturasPcIde.set(a, solicitud);
         if (!masiva) {
@@ -19926,18 +19932,52 @@ self.addEventListener("fetch", evento => {
         await Promise.allSettled(visibles.map(a => leerArchivoPcIde(est, a)));
         await esperarInteractivasPcIde();
       }
+      // Lotes de POST /pc/fs/leer-varios: hasta LOTE_PC archivos y LOTE_BYTES_PC por pedido (el ayudante acepta 100 y 16 MB).
+      // Si el ayudante es antiguo (sin la ruta) o el lote falla entero, se lee uno a uno como antes.
+      const LOTE_PC = 40, LOTE_BYTES_PC = 8_000_000;
+      let loteSinSoportePcIde = false;
+      async function leerLotePcIde(est, lote) {
+        lote = lote.filter(a => (a.pendientePc || a.actualizarPc) && !lecturasPcIde.has(a));
+        if (!lote.length || !espacioPcVivo(est)) return;
+        const unoAUno = async archivos => { for (const a of archivos) if (espacioPcVivo(est)) await leerArchivoPcIde(est, a, { masiva: true }); };
+        if (lote.length === 1 || loteSinSoportePcIde) return unoAUno(lote);
+        const fichas = lote.map(a => ({ a, ruta: a.ruta, revision: a.revisionPc }));
+        let archivos;
+        try {
+          ({ archivos } = await solicitarPuenteIde("/fs/leer-varios", { datos: { proyecto: est.ej.pc.id, rutas: fichas.map(f => f.ruta) }, espera: 30000 }));
+        } catch (error) {
+          if (error.rutaAusente) loteSinSoportePcIde = true;
+          return unoAUno(lote);
+        }
+        const sueltos = [];
+        for (const { a, ruta, revision } of fichas) {
+          if (lecturasPcIde.has(a)) continue;   // la persona lo abrió mientras tanto: vale su lectura
+          const lectura = archivos && Object.hasOwn(archivos, ruta) ? archivos[ruta] : null;
+          if (!lectura || lectura.error === "limite") { sueltos.push(a); continue; }   // no cupo en el pedido: aparte
+          if (lectura.error) { if (a.ruta === ruta && a.revisionPc === revision) a.errorPc = mensajePuenteIde(new Error(lectura.error)); }
+          else recibirLecturaPcIde(est, a, ruta, revision, lectura);
+          repintarLecturaPcIde(est, a);
+        }
+        await unoAUno(sueltos);
+      }
       // fondo: sin prisa (espera al navegador ocioso) mientras nadie espere el resultado (est.pc.prisa)
       async function cargarEnMasaPcIde(est, cola, { fondo = false, alAvanzar = () => {} } = {}) {
+        const lotes = [];
+        for (const a of cola) {
+          const ultimo = lotes.at(-1), tam = a.tamano || 0;
+          if (ultimo && ultimo.length < LOTE_PC && ultimo.bytes + tam <= LOTE_BYTES_PC) { ultimo.push(a); ultimo.bytes += tam; }
+          else lotes.push(Object.assign([a], { bytes: tam }));
+        }
         let indice = 0, hechos = 0;
-        await Promise.all(Array.from({ length: Math.min(2, cola.length) }, async () => {
-          while (espacioPcVivo(est) && indice < cola.length) {
-            const a = cola[indice++];
+        await Promise.all(Array.from({ length: Math.min(2, lotes.length) }, async () => {
+          while (espacioPcVivo(est) && indice < lotes.length) {
+            const lote = lotes[indice++];
             await turnoMasivoPcIde(async () => {
               await esperarInteractivasPcIde();
               if (fondo && !est.pc.prisa) await ociosoPcIde();
-              if (espacioPcVivo(est) && (a.pendientePc || a.actualizarPc)) await leerArchivoPcIde(est, a, { masiva: true });
+              await leerLotePcIde(est, lote);
             });
-            alAvanzar(++hechos, cola.length);
+            alAvanzar(hechos += lote.length, cola.length);
           }
         }));
       }
