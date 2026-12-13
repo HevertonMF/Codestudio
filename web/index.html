@@ -19923,8 +19923,11 @@ self.addEventListener("fetch", evento => {
       async function esperarInteractivasPcIde() {
         while (lecturasInteractivasPcIde.size) await Promise.allSettled([...lecturasInteractivasPcIde]);
       }
-      const ociosoPcIde = () => new Promise(ok => typeof requestIdleCallback === "function"
-        ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 30));
+      // la espera termina antes si alguien pasa a esperar la carga (est.pc.despertar, ver cargarTextosPcIde)
+      const ociosoPcIde = est => new Promise(ok => {
+        est.pc.despertar = ok;
+        if (typeof requestIdleCallback === "function") requestIdleCallback(() => ok(), { timeout: 1500 }); else setTimeout(ok, 30);
+      });
       // lo que se ve (el archivo activo y el de la derecha) se lee antes que la carga en masa
       async function primeroLoVisiblePcIde(est) {
         const visibles = [est.activo, est.derecha].map(ruta => ruta && est.archivos.find(a => a.ruta === ruta))
@@ -19973,8 +19976,8 @@ self.addEventListener("fetch", evento => {
           while (espacioPcVivo(est) && indice < lotes.length) {
             const lote = lotes[indice++];
             await turnoMasivoPcIde(async () => {
-              await esperarInteractivasPcIde();
-              if (fondo && !est.pc.prisa) await ociosoPcIde();
+              if (fondo && !est.pc.prisa) await ociosoPcIde(est);
+              await esperarInteractivasPcIde();   // después de la espera de ocioso: un clic durante ella también pausa
               await leerLotePcIde(est, lote);
             });
             alAvanzar(hechos += lote.length, cola.length);
@@ -19997,7 +20000,7 @@ self.addEventListener("fetch", evento => {
       // fondo: la llaman al abrir el espacio o al cambiar el árbol y nadie espera el resultado; las demás (ejecutar, buscar,
       // el profesor…) esperan y le quitan las pausas de ocioso también a la carga que ya estaba en marcha
       async function cargarTextosPcIde(est, repetir = false, { fondo = false } = {}) {
-        if (!fondo) est.pc.prisa = true;
+        if (!fondo) { est.pc.prisa = true; est.pc.despertar?.(); }
         if (est.pc.cargando) {
           if (repetir) est.pc.repetirCarga = true;
           return est.pc.carga;
@@ -20008,7 +20011,7 @@ self.addEventListener("fetch", evento => {
         try {
           await (est.pc.carga = (async () => {
             if (fondo) await primeroLoVisiblePcIde(est);
-            if (fondo && !est.pc.prisa) await ociosoPcIde();
+            if (fondo && !est.pc.prisa) await ociosoPcIde(est);
             cola = est.archivos.filter(a => (a.pendientePc || a.actualizarPc) && !a.binario && a.tamano <= LIMITE_TEXTO_PC && !est.sucios.has(a.ruta));
             await cargarEnMasaPcIde(est, cola, { fondo, alAvanzar: (hechos, total) => {
               if (espacioPcVisible(est) && performance.now() - ultimo > 120) {
