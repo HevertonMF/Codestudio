@@ -1,4 +1,9 @@
 window.INTERFAZ_ES = {
+ "Equipe": "Equipo",
+ "Mapa de agentes": "Mapa de agentes",
+ "Entregas": "Entregas",
+ "Plano do pedido": "Plan de la petición",
+ "Nenhuma entrega concluída.": "No hay entregas finalizadas.",
  "Verificação final do Muse": "Verificación final de Muse",
  "O Muse aguarda as entregas, reúne as branches e revisa o resultado dos testes.": "Muse espera las entregas, integra las ramas y revisa el resultado de las pruebas.",
  "Etapa {numero} · {agente} ({estado})": "Etapa {numero} · {agente} ({estado})",

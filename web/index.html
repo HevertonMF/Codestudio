@@ -3223,16 +3223,17 @@
     }
     /* Base del programa, derivada del lienzo de Orquestación. */
     .es-programa {
-      --programa-fondo:#121212; --programa-panel:#1a1a1a; --programa-superficie:#242424;
-      --programa-elevado:#303030; --programa-texto:#f2f2f2; --programa-secundario:#bdbdbd;
-      --programa-borde:#3b3b3b; --programa-borde-control:#858585;
-      --programa-inicio:#e7c780; --programa-editor:#9ec5ff; --programa-orquestacion:#93e4e0;
+      --programa-fondo:#17191e; --programa-panel:#1d2027; --programa-superficie:#242830;
+      --programa-elevado:#2c313b; --programa-texto:#eff1f5; --programa-secundario:#b0b8c6;
+      --programa-borde:#343a46; --programa-borde-control:#697486;
+      --programa-inicio:#e7c780; --programa-editor:#9bbaff; --programa-orquestacion:#9bbaff;
       --programa-clientes:#a8ddae; --programa-publicaciones:#f3b2cc; --programa-estudio:#d4beff;
-      --programa-acento:var(--programa-orquestacion); --programa-tinta:#121212;
-      --programa-cristal:#242424ed; --programa-reflejo:inset 0 1px 0 #ffffff17;
-      --programa-desenfoque:blur(12px) saturate(120%);
-      --programa-sombra:0 2px 7px #0003; --programa-sombra-flotante:0 10px 24px #0006;
-      --programa-radio:6px; --programa-radio-tarjeta:10px; --programa-radio-pildora:999px;
+      --programa-acento:var(--programa-orquestacion); --programa-tinta:#151922;
+      --primary:var(--programa-acento); --acento-suave:color-mix(in srgb,var(--programa-acento) 13%,var(--programa-panel));
+      --programa-cristal:var(--programa-superficie); --programa-reflejo:none;
+      --programa-desenfoque:none;
+      --programa-sombra:none; --programa-sombra-flotante:0 12px 32px #0005;
+      --programa-radio:7px; --programa-radio-tarjeta:12px; --programa-radio-pildora:999px;
       --programa-paso:4px; --programa-fuente:system-ui,sans-serif;
       --programa-mono:"JetBrains Mono",ui-monospace,monospace;
       --programa-tamano:14px; --programa-titulo:16px;
@@ -3248,10 +3249,11 @@
     [data-theme="light"] .es-programa {
       --programa-fondo:#f4f4f4; --programa-panel:#eaeaea; --programa-superficie:#fff;
       --programa-elevado:#e2e2e2; --programa-texto:#1a1a1a; --programa-secundario:#494949;
-      --programa-borde:#ccc; --programa-borde-control:#707070; --programa-cristal:#ffffffed;
+      --programa-borde:#c8ced8; --programa-borde-control:#707987; --programa-cristal:var(--programa-superficie);
       --programa-inicio:#73510e; --programa-editor:#245595; --programa-orquestacion:#0f6563;
       --programa-clientes:#286338; --programa-publicaciones:#8a3156; --programa-estudio:#624197;
       --programa-tinta:#fff;
+      --programa-orquestacion:#245595;
     }
     [data-theme="contrast"] .es-programa {
       --programa-fondo:#000; --programa-panel:#000; --programa-superficie:#111;
@@ -3414,6 +3416,150 @@
     .es-programa [data-area-programa="admin"] { --programa-acento:var(--programa-publicaciones); }
     .es-programa [data-area-programa="estudio"] { --programa-acento:var(--programa-estudio); }
 
+    /* El escritorio usa las mismas superficies y estados en navegación, equipo y editor. */
+    .es-programa .barra-actividad { padding:8px 6px; gap:8px; }
+    .es-programa .barra-actividad .boton-actividad[aria-current] {
+      background:var(--acento-suave); border-color:transparent; color:var(--programa-acento);
+    }
+    .es-programa .barra-actividad .boton-actividad[aria-current]::after { width:2px; }
+    .es-programa #editor :is(.ide-lateral,.ide-actividad,.ide-pestanas,.ide-panel-barra) { background:var(--programa-panel); }
+    .es-programa #editor :is(.ide-pestana,.ide-rodape-datos) { border-color:var(--programa-borde); }
+    .es-programa #editor .CodeMirror { background:var(--programa-fondo); color:var(--programa-texto); }
+    .es-programa #editor .CodeMirror-gutters { background:var(--programa-panel); border-color:var(--programa-borde); }
+    .es-programa #editor .CodeMirror-linenumber { color:var(--programa-secundario); }
+    .es-programa #orquestacion {
+      --orq-fondo:var(--programa-fondo); --orq-superficie:var(--programa-superficie);
+      --orq-texto:var(--programa-texto); --orq-secundario:var(--programa-secundario);
+      --orq-borde:var(--programa-borde); background:var(--orq-fondo);
+    }
+    .es-programa #orquestacion .orq-escena {
+      background-image:radial-gradient(circle,color-mix(in srgb,var(--programa-texto) 19%,transparent) .8px,transparent 1.1px);
+    }
+    .es-programa #orquestacion :is(.orq-nodo,.orq-panel,.orq-zoom,.orq-resumen,.orq-mapa) {
+      --cristal:var(--programa-panel); box-shadow:none; backdrop-filter:none;
+    }
+    .es-programa #orquestacion .orq-nodo { border-color:var(--programa-borde); border-radius:var(--programa-radio-tarjeta); }
+    .es-programa #orquestacion .orq-nodo[data-activo] { outline:1px solid var(--programa-acento); animation:none; }
+    .es-programa #orquestacion :is([data-orq-nodo="code"],[data-orq-muse-paleta],[data-orq-muse-agente]) .orq-icono {
+      background:#b6c4ff;
+    }
+    .es-programa #orquestacion .orq-barra.cabecera-programa {
+      z-index:5; height:56px; padding-inline:16px; gap:12px;
+      background:var(--programa-panel); box-shadow:none;
+    }
+    .es-programa #orquestacion .orq-barra :is(h1,.orq-barra-acciones) { min-width:0; }
+    .es-programa #orquestacion .orq-barra h1 {
+      font-size:15px; flex:none; margin:0; max-width:clamp(7rem,20vw,18rem);
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .es-programa #orquestacion :is(.orq-barra,.orq-panel) button.orq-redondo {
+      border-radius:var(--programa-radio); border-color:transparent; box-shadow:none;
+      background:transparent; color:var(--programa-secundario);
+    }
+    .es-programa #orquestacion .orq-navegacion {
+      display:flex; align-items:center; gap:4px; align-self:stretch; min-width:0;
+    }
+    .es-programa #orquestacion .orq-navegacion button {
+      background:transparent; border:0; border-radius:0; box-shadow:none;
+      color:var(--programa-secundario); white-space:nowrap; padding:0 10px;
+      border-bottom:2px solid transparent; font-weight:600;
+    }
+    .es-programa #orquestacion .orq-navegacion button[aria-pressed="true"] {
+      color:var(--programa-texto); border-bottom-color:var(--programa-acento);
+    }
+    .es-programa #orquestacion .orq-navegacion button:hover { color:var(--programa-texto); background:var(--programa-elevado); }
+    .es-programa #orquestacion .orq-proyecto {
+      display:flex; gap:8px; align-items:center; min-width:0; max-width:210px;
+      color:var(--programa-texto); background:transparent; border-color:var(--programa-borde); box-shadow:none;
+    }
+    .es-programa #orquestacion .orq-proyecto svg { flex:none; }
+    .es-programa #orquestacion .orq-proyecto span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .es-programa #orquestacion.orq-vista-equipo :is(.orq-atajos,.orq-mapa,.orq-zoom,.orq-resumen,
+      [data-orq-ajustar],[data-orq-detalles],[data-orq-renombrar]) { visibility:hidden; }
+    .es-programa #orquestacion.orq-vista-equipo [data-orq-herramienta] {
+      inset:56px 0 0; width:auto; padding:0; gap:0; border:0; border-radius:0;
+      background:var(--programa-fondo); overflow:auto;
+    }
+    .es-programa #orquestacion.orq-vista-equipo [data-orq-herramienta] > .orq-panel-cabecera { display:none; }
+    .es-programa #orquestacion.orq-vista-equipo .orq-cuerpo {
+      width:min(100%,1040px); margin-inline:auto; padding:clamp(16px,3vw,40px); gap:16px;
+      min-height:auto; align-content:start;
+    }
+    .es-programa #orquestacion .orq-equipe-barra {
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .es-programa #orquestacion .orq-equipe-barra h2 { font-size:clamp(24px,3vw,32px); line-height:1.2; margin:0; letter-spacing:-.035em; }
+    .es-programa #orquestacion .orq-equipe-barra button {
+      background:var(--programa-accion); color:var(--programa-accion-tinta); border:0; font-weight:650;
+      padding:8px 14px; min-height:36px; border-radius:var(--programa-radio);
+    }
+    .es-programa #orquestacion .orq-equipe-filtro {
+      display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px;
+      color:var(--programa-secundario); max-width:540px;
+    }
+    .es-programa #orquestacion .orq-equipe-contenido {
+      background:var(--programa-panel); padding:clamp(16px,3vw,28px);
+      border:1px solid var(--programa-borde); border-radius:var(--programa-radio-tarjeta); min-width:0;
+    }
+    .es-programa #orquestacion .orq-equipe-contenido:empty,
+    .es-programa #orquestacion .orq-cuerpo > .orq-estado:empty { display:none; }
+    .es-programa #orquestacion .orq-equipe-barra h2:focus { outline:none !important; }
+    .es-programa #orquestacion .orq-equipe-contenido.orq-com-revision {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(210px,28%); gap:28px; align-items:start;
+    }
+    .es-programa #orquestacion .orq-equipe-contenido .orq-equipe-revision {
+      padding:14px; min-width:0; border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
+      background:var(--programa-superficie);
+    }
+    .es-programa #orquestacion .orq-equipe-revision h3 { display:block; font-size:14px; margin:0 0 8px; }
+    .es-programa #orquestacion .orq-equipe-revision p { display:block; margin:8px 0; }
+    .es-programa #orquestacion .orq-equipe-revision button { margin:4px 4px 0 0; }
+    .es-programa #orquestacion.orq-vista-equipo .orq-barra :is([data-orq-ajustar],[data-orq-detalles],[data-orq-renombrar]) { display:none; }
+    @media (max-width:760px) {
+      .es-programa #orquestacion .orq-equipe-contenido.orq-com-revision { grid-template-columns:1fr; gap:16px; }
+      .es-programa #orquestacion .orq-equipe-revision { grid-row:1; }
+    }
+    .es-programa #orquestacion .orq-equipe-pedido > :is(h3,p) { margin:0 0 12px; }
+    .es-programa #orquestacion .orq-equipe-pedido > h3 { font-size:21px; line-height:1.3; }
+    .es-programa #orquestacion .orq-equipe-pedido > button { margin:0 6px 12px 0; }
+    .es-programa #orquestacion .orq-equipe-pasos { margin-top:14px; }
+    .es-programa #orquestacion .orq-equipe-pasos > li {
+      position:relative; border-color:var(--programa-borde); padding:16px 0 16px 32px;
+    }
+    .es-programa #orquestacion .orq-equipe-pasos > li::before {
+      content:""; position:absolute; top:21px; left:5px; width:8px; height:8px; border-radius:50%;
+      background:var(--programa-secundario);
+    }
+    .es-programa #orquestacion .orq-equipe-pasos > li[data-estado="terminado"]::before { background:var(--green); }
+    .es-programa #orquestacion .orq-equipe-pasos > li[data-estado="trabajando"]::before { background:var(--programa-acento); }
+    .es-programa #orquestacion .orq-equipe-pasos > li[data-estado="error"]::before { background:var(--red); }
+    .es-programa #orquestacion .orq-equipe-pasos p { margin:6px 0; }
+    .es-programa #orquestacion .orq-equipe-pasos button { margin-top:6px; }
+    .es-programa #orquestacion :is(.orq-navegacion,.orq-equipe-barra,.orq-equipe-contenido) button:focus-visible {
+      outline:2px solid var(--programa-acento); outline-offset:-2px;
+    }
+    .es-programa #editor .CodeMirror.cm-s-codestudio.CodeMirror-focused {
+      outline:1px solid var(--programa-editor); outline-offset:-1px;
+    }
+    @media (max-width:800px) {
+      .es-programa #orquestacion .orq-barra.cabecera-programa {
+        display:grid; grid-template-rows:40px 40px; grid-template-columns:minmax(0,1fr);
+        height:88px; gap:0; align-content:center; padding-inline:12px;
+      }
+      .es-programa #orquestacion .orq-barra :is(h1,[data-orq-volver],.icono-orquestacion-programa,[data-orq-renombrar]) { display:none; }
+      .es-programa #orquestacion .orq-navegacion { overflow:auto; }
+      .es-programa #orquestacion .orq-navegacion button { padding-inline:8px; }
+      .es-programa #orquestacion .orq-barra .orq-barra-acciones {
+        margin:0; min-width:0; width:100%; overflow:auto; scrollbar-width:thin;
+      }
+      .es-programa #orquestacion .orq-barra .orq-barra-acciones > * { flex:none; }
+      .es-programa #orquestacion .orq-barra .orq-proyecto { max-width:142px; order:-1; }
+      .es-programa #orquestacion :is(.orq-atajos,.orq-resumen,.orq-panel) { top:100px; }
+      .es-programa #orquestacion.orq-vista-equipo [data-orq-herramienta] { top:88px; }
+    }
+    @media (max-width:560px) {
+      .es-programa #orquestacion .orq-equipe-filtro { grid-template-columns:1fr; gap:4px; }
+    }
     /* Componentes para las vistas del programa. */
     .es-programa :is(.vidrio-programa,.tarjeta-programa,#app > main > .cabecera-programa,#orquestacion .cabecera-programa,.boton-actividad[aria-current]) {
       background:var(--programa-superficie); box-shadow:var(--programa-reflejo),var(--programa-sombra);
@@ -3616,14 +3762,12 @@
     .es-programa .boton-programa:hover:not(:disabled) { border-color:currentColor; }
     .es-programa .boton-programa:disabled { opacity:.55; cursor:default; }
     .es-programa :is(.acciones-programa .boton-programa,#orquestacion .orq-barra button.orq-redondo,.sello-programa) {
-      border-radius:var(--programa-radio-pildora);
+      border-radius:var(--programa-radio);
     }
-    .es-programa #orquestacion .orq-barra button.orq-redondo {
-      background:#303030; box-shadow:inset 0 1px 0 #ffffff17;
+    .es-programa #orquestacion .orq-barra button.orq-redondo:hover {
+      background:var(--programa-elevado);
     }
-    .es-programa #orquestacion .orq-barra,
-    [data-theme="light"] .es-programa #orquestacion .orq-barra { color:#f2f2f2; background:#242424ed; border-color:#3b3b3b; }
-    .es-programa #orquestacion .icono-orquestacion-programa { color:#93e4e0; }
+    .es-programa #orquestacion .icono-orquestacion-programa { color:var(--programa-acento); }
     .es-programa .campo-programa::placeholder { color:var(--programa-secundario); }
     .es-programa textarea.campo-programa { resize:vertical; }
     .es-programa .tarjeta-programa,
@@ -30675,6 +30819,11 @@ self.addEventListener("fetch", evento => {
             <h1 data-orq-titulo>${t("Orquestração")}</h1>
             ${botonIcono("renombrar", "lapiz", "Editar título")}
             <form data-orq-renombre hidden><input required maxlength="80" data-i18n-aria="Editar título" aria-label="${t("Editar título")}"></form>
+            <nav class="orq-navegacion" aria-label="${t("Orquestração")}">
+              <button type="button" data-orq-modo-equipo data-i18n="Equipe">${t("Equipe")}</button>
+              <button type="button" data-orq-modo-mapa data-i18n="Mapa de agentes">${t("Mapa de agentes")}</button>
+              <button type="button" data-orq-modo-entregas data-i18n="Entregas">${t("Entregas")}</button>
+            </nav>
             <div class="orq-barra-acciones acciones-programa">
               ${botonIcono("actualizar", "actualizar", "Atualizar")}
               ${botonIcono("ajustar", "ajustar", "Ajustar à tela")}
@@ -30683,6 +30832,7 @@ self.addEventListener("fetch", evento => {
               ${botonIcono("historial", "reloj", "Histórico")}
               ${botonIcono("equipo", "equipo", "Conversa da equipe")}
               ${botonIcono("chat", "chat", "Chat de teste")}
+              <button type="button" class="orq-proyecto" data-orq-proyecto>${ico("carpeta")}<span></span></button>
             </div>
           </header>
           <div class="orq-atajos">
@@ -31677,6 +31827,7 @@ self.addEventListener("fetch", evento => {
           cerrarIzquierda(false);
           if (origen && !herramienta.contains(origen)) retornoHerramienta = origen;
           vistaHerramienta = vista;
+          pintarModoOrquestacion();
           herramienta.hidden = false;
           buscar("#orq-titulo-herramienta").textContent = t(titulo);
           cuerpo.replaceChildren();
@@ -31688,6 +31839,7 @@ self.addEventListener("fetch", evento => {
           if (herramienta.hidden) return;
           herramienta.hidden = true;
           vistaHerramienta = "";
+          pintarModoOrquestacion();
           if (ajustado) ajustar();
           if (devolver) (retornoHerramienta?.isConnected ? retornoHerramienta : control("flujos")).focus();
         }
@@ -32332,29 +32484,49 @@ self.addEventListener("fetch", evento => {
           }
         }
 
-        function abrirEquipe(origen, id = "", mostrarPlano = !id && Boolean(planoPendente)) {
-          abrirHerramienta("equipo", "Conversa da equipe", origen);
-          if (mostrarPlano && planoPendente) {
+        function pintarModoOrquestacion() {
+          const entregas = vistaHerramienta === "equipo" && Boolean(estadoEquipe?.entregas);
+          const equipe = vistaHerramienta === "equipo";
+          seccion.classList.toggle("orq-vista-equipo", equipe);
+          for (const [modo, ativo] of [["equipo", equipe && !entregas], ["mapa", !equipe], ["entregas", entregas]]) {
+            control(`modo-${modo}`).setAttribute("aria-pressed", String(ativo));
+          }
+        }
+
+        function abrirEquipe(origen, id = "", mostrarPlano = !id && Boolean(planoPendente), entregas = false) {
+          abrirHerramienta("equipo", entregas ? "Entregas" : "Conversa da equipe", origen);
+          const barra = nodo("header", "", "orq-equipe-barra");
+          const titulo = nodo("h2", t(entregas ? "Entregas" : mostrarPlano ? "Plano do pedido" : "Conversa da equipe"));
+          titulo.tabIndex = -1;
+          barra.append(titulo);
+          cuerpo.append(barra);
+          if (mostrarPlano && planoPendente && !entregas) {
             estadoEquipe = { plano: true };
-            cuerpo.append(botonPanel(t("Ver conversas"), () => abrirEquipe(origen, "", false)), planoPendente.editor);
+            barra.append(botonPanel(t("Ver conversas"), () => abrirEquipe(origen, "", false)));
+            cuerpo.append(planoPendente.editor);
             planoPendente.editor.querySelector("textarea")?.focus();
+            pintarModoOrquestacion();
             return;
           }
-          cuerpo.append(planoPendente
+          if (!entregas) barra.append(planoPendente
             ? botonPanel(t("Ver plano"), () => abrirEquipe(origen, "", true))
             : botonPanel(t("Novo pedido"), evento => void pedirEjecucion({ desdeInicio: true }, evento.currentTarget)));
           const selector = nodo("select", "");
-          const contenido = nodo("div", "");
+          const contenido = nodo("div", "", "orq-equipe-contenido");
           const estado = estadoLocal();
           estado.textContent = t("Carregando…");
-          estadoEquipe = { id, selector, contenido, estado };
+          estadoEquipe = { id, selector, contenido, estado, entregas };
+          pintarModoOrquestacion();
+          titulo.focus();
           selector.onchange = () => {
             estadoEquipe.id = selector.value;
             estado.textContent = t("Carregando…");
             contenido.replaceChildren();
             void consultarEquipe(true);
           };
-          cuerpo.append(campo("Pedido", selector), estado, contenido);
+          const filtro = campo("Pedido", selector);
+          filtro.classList.add("orq-equipe-filtro");
+          cuerpo.append(filtro, estado, contenido);
           void consultarEquipe(true);
         }
 
@@ -32367,21 +32539,27 @@ self.addEventListener("fetch", evento => {
             const query = vista.id ? "?" + new URLSearchParams({ id: vista.id }) : "";
             const { conversas, conversa } = await pedirPuente("/equipo" + query);
             if (!vigente()) return;
-            const lista = comoLista(conversas);
-            if (conversa && !lista.some(c => c.id === conversa.id)) lista.push(conversa);
+            const lista = comoLista(conversas).filter(c => !vista.entregas || c.estado === "terminado");
+            if (vista.entregas && (!conversa || conversa.estado !== "terminado") && lista.length) {
+              vista.id = lista[0].id;
+              void consultarEquipe(true);
+              return;
+            }
+            const atual = !vista.entregas || conversa?.estado === "terminado" ? conversa : null;
+            if (atual && !lista.some(c => c.id === atual.id)) lista.push(atual);
             const entradas = lista.map(c => [c.id, [c.nombre, fecha(c.inicio)].filter(Boolean).join(" · ")]);
             const revisionSelector = JSON.stringify(entradas);
             if (vista.revisionSelector !== revisionSelector) {
               vista.revisionSelector = revisionSelector;
-              opciones(vista.selector, entradas, conversa?.id);
+              opciones(vista.selector, entradas, atual?.id);
             }
             vista.selector.disabled = !entradas.length;
-            if (conversa) vista.id = vista.selector.value = conversa.id;
-            vista.estado.textContent = conversa ? "" : t("Nenhuma conversa de equipe registrada.");
-            const revision = JSON.stringify([idiomaActual, conversa]);
+            if (atual) vista.id = vista.selector.value = atual.id;
+            vista.estado.textContent = atual ? "" : t(vista.entregas ? "Nenhuma entrega concluída." : "Nenhuma conversa de equipe registrada.");
+            const revision = JSON.stringify([idiomaActual, atual]);
             if (vista.revision !== revision) {
               vista.revision = revision;
-              pintarEquipe(vista.contenido, conversa);
+              pintarEquipe(vista.contenido, atual);
             }
           } catch (error) {
             if (vigente()) vista.estado.textContent = errorOrquestacion(error);
@@ -32614,36 +32792,43 @@ self.addEventListener("fetch", evento => {
         function pintarEquipe(contenido, conversa) {
           contenido.replaceChildren();
           if (!conversa) return;
+          const conversacion = nodo("article", "", "orq-equipe-pedido");
+          const revision = nodo("aside", "", "orq-equipe-revision");
+          const tieneRevision = Boolean(conversa.dependencias || conversa.puede_reunir || conversa.revision);
+          contenido.classList.toggle("orq-com-revision", tieneRevision);
+          contenido.append(conversacion);
+          if (tieneRevision) contenido.append(revision);
           const autores = { muse: "Plano do Muse", code: "Plano de delegação" };
           const origen = autores[conversa.origen];
           const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
-          contenido.append(nodo("strong", conversa.nombre));
-          contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
-          if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
+          conversacion.append(nodo("h3", conversa.nombre));
+          conversacion.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
+          if (conversa.pedido) conversacion.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
           const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
-          if (ativos.length) contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
-          if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
+          if (ativos.length) conversacion.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
+          if (conversa.continuar) conversacion.append(botonPanel(t("Pedir ajuste"), evento => {
             void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
           }));
-          if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
-          if (!conversa.paralelo) contenido.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
+          if (conversa.anterior) conversacion.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
+          if (!conversa.paralelo) conversacion.append(botonPanel(t("Ver fluxo"), evento => abrirEjecucion(conversa.id, true, evento.currentTarget)));
           if (conversa.dependencias) {
             const { faltan, no_iniciadas, instruccion, error } = conversa.dependencias;
             const falta = faltan.map(e => t("Etapa {numero} · {agente} ({estado})",
               { numero: e.numero, agente: nombreAgente(e.agente), estado: estadoEjecucion(e) }));
-            contenido.append(nodo("strong", t("Verificação final do Muse")),
+            revision.append(nodo("h3", t("Verificação final do Muse")),
               nodo("p", instruccion, "orq-equipe-texto"));
-            if (falta.length) contenido.append(nodo("p", t("Aguardando {etapas}", { etapas: falta.join(", ") }), "orq-equipe-repasse"));
-            if (no_iniciadas) contenido.append(nodo("p", t("{total} etapas ainda não iniciaram.", { total: no_iniciadas }), "meta-tarea"));
+            if (falta.length) revision.append(nodo("p", t("Aguardando {etapas}", { etapas: falta.join(", ") }), "orq-equipe-repasse"));
+            if (no_iniciadas) revision.append(nodo("p", t("{total} etapas ainda não iniciaram.", { total: no_iniciadas }), "meta-tarea"));
             if (!falta.length && !no_iniciadas && !error && !conversa.revision)
-              contenido.append(nodo("p", t("Preparando a verificação final…"), "meta-tarea"));
+              revision.append(nodo("p", t("Preparando a verificação final…"), "meta-tarea"));
             if (error && !conversa.revision)
-              contenido.append(nodo("p", t("A integração automática precisa de atenção. Confira as entregas e use Reunir e testar.")));
+              revision.append(nodo("p", t("A integração automática precisa de atenção. Confira as entregas e use Reunir e testar.")));
           }
-          if (conversa.puede_reunir || conversa.revision) contenido.append(pintarRevisionEquipe(conversa));
+          if (conversa.puede_reunir || conversa.revision) revision.append(pintarRevisionEquipe(conversa));
           const pasos = nodo("ol", "", "orq-equipe-pasos");
           for (const paso of comoLista(conversa.pasos)) {
             const fila = nodo("li", "");
+            fila.dataset.estado = paso.estado;
             const agente = nombreAgente(paso.agente);
             fila.append(nodo("strong", t("Pedido para {agente}", { agente })),
               nodo("p", [estadoEjecucion(paso), fecha(paso.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
@@ -32666,7 +32851,7 @@ self.addEventListener("fetch", evento => {
             fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
             pasos.append(fila);
           }
-          contenido.append(pasos);
+          conversacion.append(pasos);
         }
 
         function abrirHistorial(origen) {
@@ -33155,6 +33340,10 @@ self.addEventListener("fetch", evento => {
 
         activar("chat", evento => abrirChat(evento.currentTarget));
         activar("equipo", evento => abrirEquipe(evento.currentTarget));
+        activar("modo-equipo", evento => abrirEquipe(evento.currentTarget));
+        activar("modo-mapa", () => { cerrarHerramienta(false); ajustar(); });
+        activar("modo-entregas", evento => abrirEquipe(evento.currentTarget, "", false, true));
+        activar("proyecto", abrirCarpetasPcIde);
         activar("flujos", evento => abrirFlujos(evento.currentTarget));
         activar("historial", evento => abrirHistorial(evento.currentTarget));
         activar("cerrar-herramienta", () => cerrarHerramienta());
@@ -33224,6 +33413,10 @@ self.addEventListener("fetch", evento => {
           clearInterval(reloj);
           clearInterval(relojEjecuciones);
           if (!visible()) return;
+          const proyecto = espacioLocal?.e.pc;
+          const accesoProyecto = control("proyecto");
+          accesoProyecto.querySelector("span").textContent = proyecto?.nombre || t("Abrir projeto");
+          accesoProyecto.title = proyecto?.ruta || t("Abrir projeto");
           if (!datos && !aviso.textContent) indicar(t("Consultando a ponte local…"));
           pintar();
           void consultar();
@@ -33245,6 +33438,7 @@ self.addEventListener("fetch", evento => {
           }
           guardarNodosMuse();
         }
+        if (escritorioMuse) abrirEquipe(control("modo-equipo"));
         return sincronizar;
       }
 
