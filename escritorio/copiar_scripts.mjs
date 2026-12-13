@@ -11,6 +11,11 @@ const ARCHIVOS = ["ayudante_openscreen.mjs", "puente_pc.mjs", "puente_disco.mjs"
 if (!process.argv.includes("--registrar")) {
   for (const nombre of ARCHIVOS) fs.copyFileSync(path.join(aqui, "..", "scripts", nombre), path.join(destino, nombre));
   console.log("copiado en", destino);
+  // las telas de web/ para cuando el sitio no responde (telas_locales.mjs): copia nueva cada vez, sin restos de la anterior
+  const telas = path.join(aqui, "web_local");
+  fs.rmSync(telas, { recursive: true, force: true });
+  fs.cpSync(path.join(aqui, "..", "web"), telas, { recursive: true });
+  console.log("telas copiadas en", telas);
 }
 // el programa instalado se actualiza solo desde esta compilación (ver actualizar.mjs)
 const compilacion = path.join(fs.realpathSync(aqui), "dist", "linux-unpacked");

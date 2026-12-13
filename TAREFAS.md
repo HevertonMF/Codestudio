@@ -4,6 +4,7 @@ Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claud
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.
 
 ## Em andamento
+- [x] Telas guardadas en el PC cuando el sitio no responde (programa Linux) — Claude — escritorio/telas_locales.mjs: HEAD al sitio con 4 s; si falla (o CODESTUDIO_LOCAL=1) abre la copia web_local/ (copiar_scripts.mjs, en package.json, fuera de git) con servidor propio en 127.0.0.1 y puerta libre, cabeceras de web/_headers (COOP/COEP), Host exacto, /api/* → 503 `sin_conexion`, sin proxy. delSitio acepta solo esa origen exacta; aviso discreto por la precarga (IPC `codestudio:modoTelas`). La puente acepta la origen anotada en ~/.config/codestudio/telas_locales.json (0600, con pid vivo), también el servicio aparte tras reiniciarlo. Pruebas: pruebas/telas_locales.test.mjs (10); Electron real en Xvfb en los dos modos; suite con HOME temporal pasando.
 - [x] Restaurar la disposición del programa Linux — GPT — Barra de 56 px, actividad del Editor con iconos y árbol abierto por defecto. Lectura de código y suite con HOME temporal superadas. Revisión por Claude pendiente.
 - [x] Aplicar el acabado del sitio al programa Linux — GPT — Tokens del sitio aplicados al escritorio. Medidas verificadas en Brave con puente simulado y suite con HOME temporal superada.
 - [x] Preparar una variante visual Estúdio noturno para el escritorio — GPT — Vista local validada y aprobada por el usuario.
