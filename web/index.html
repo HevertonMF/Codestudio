@@ -18046,7 +18046,7 @@ SOFTWARE.
         espacioLocal = espacio;
         guardarAjusteIde(CLAVE_ESPACIO_PC, espacio.e.pc);
         cambiarVista("editor");
-        void cargarTextosPcIde(espacio.est);
+        void cargarTextosPcIde(espacio.est, false, { fondo: true });
       }
 
       function recorrerProyectosAbiertosIde(paso) {
@@ -18142,7 +18142,7 @@ SOFTWARE.
           if (window.codestudioNativo) pintarEntornoEscritorio();
         }
         for (const { est } of espaciosPcIde.values()) void vigilarEspacioPcIde(est);
-        if (espacioLocal) void cargarTextosPcIde(espacioLocal.est);
+        if (espacioLocal) void cargarTextosPcIde(espacioLocal.est, false, { fondo: true });
       }
 
       async function operarConjuntoIde(operar, { silencioso = false } = {}) {
@@ -19865,7 +19865,8 @@ self.addEventListener("fetch", evento => {
         else if (doc && !doc.puntosIde && (PYTHON_IDE(a) || esDapPcIde(est, a.ruta))) cargarPuntosIde(est, a.ruta, doc);
       }
 
-      function leerArchivoPcIde(est, a) {
+      // masiva: la pide la carga en masa; las demás son de la persona (abrir, mostrar) y pausan esa carga
+      function leerArchivoPcIde(est, a, { masiva = false } = {}) {
         if (lecturasPcIde.has(a)) return lecturasPcIde.get(a);
         if (!a.binario && a.tamano > LIMITE_TEXTO_PC) return Promise.resolve();
         const ruta = a.ruta, revision = a.revisionPc;
@@ -19893,7 +19894,52 @@ self.addEventListener("fetch", evento => {
           }
         });
         lecturasPcIde.set(a, solicitud);
+        if (!masiva) {
+          lecturasInteractivasPcIde.add(solicitud);
+          solicitud.finally(() => lecturasInteractivasPcIde.delete(solicitud));
+        }
         return solicitud;
+      }
+
+      // Carga en masa (todos los textos para la búsqueda, ejecutar, el profesor…): nunca delante de lo que la persona abre.
+      // El Chromium solo abre 6 conexiones con el ayudante y los flujos de vigilar ya ocupan algunas: como mucho
+      // 2 pedidos de la carga a la vez entre todos los proyectos, en pausa mientras haya una lectura de la persona
+      // pendiente y, en segundo plano, solo cuando el navegador está ocioso.
+      const lecturasInteractivasPcIde = new Set();
+      const turnoMasivoPcIde = (() => {
+        let libres = 2;
+        const espera = [];
+        return async tarea => {
+          if (libres > 0) libres--; else await new Promise(ok => espera.push(ok));
+          try { return await tarea(); } finally { const siguiente = espera.shift(); if (siguiente) siguiente(); else libres++; }
+        };
+      })();
+      async function esperarInteractivasPcIde() {
+        while (lecturasInteractivasPcIde.size) await Promise.allSettled([...lecturasInteractivasPcIde]);
+      }
+      const ociosoPcIde = () => new Promise(ok => typeof requestIdleCallback === "function"
+        ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 30));
+      // lo que se ve (el archivo activo y el de la derecha) se lee antes que la carga en masa
+      async function primeroLoVisiblePcIde(est) {
+        const visibles = [est.activo, est.derecha].map(ruta => ruta && est.archivos.find(a => a.ruta === ruta))
+          .filter(a => a && (a.pendientePc || a.actualizarPc) && !a.binario && a.tamano <= LIMITE_TEXTO_PC && !est.sucios.has(a.ruta));
+        await Promise.allSettled(visibles.map(a => leerArchivoPcIde(est, a)));
+        await esperarInteractivasPcIde();
+      }
+      // fondo: sin prisa (espera al navegador ocioso) mientras nadie espere el resultado (est.pc.prisa)
+      async function cargarEnMasaPcIde(est, cola, { fondo = false, alAvanzar = () => {} } = {}) {
+        let indice = 0, hechos = 0;
+        await Promise.all(Array.from({ length: Math.min(2, cola.length) }, async () => {
+          while (espacioPcVivo(est) && indice < cola.length) {
+            const a = cola[indice++];
+            await turnoMasivoPcIde(async () => {
+              await esperarInteractivasPcIde();
+              if (fondo && !est.pc.prisa) await ociosoPcIde();
+              if (espacioPcVivo(est) && (a.pendientePc || a.actualizarPc)) await leerArchivoPcIde(est, a, { masiva: true });
+            });
+            alAvanzar(++hechos, cola.length);
+          }
+        }));
       }
 
       // para ejecutar en el navegador hacen falta también los binarios del proyecto (bases .db, imágenes de static/…),
@@ -19904,41 +19950,43 @@ self.addEventListener("fetch", evento => {
         const cola = est.archivos.filter(a => a.pendientePc && a.binario && !est.sucios.has(a.ruta) && (a.tamano || 0) <= LIMITE_BINARIO_EJECUCION_PC)
           .sort((a, b) => (/\.(db|sqlite3?)$/i.test(b.ruta) - /\.(db|sqlite3?)$/i.test(a.ruta)) || (a.tamano || 0) - (b.tamano || 0))   // las bases primero
           .filter(a => (total += a.tamano || 0) <= LIMITE_TOTAL_EJECUCION_PC);
-        let indice = 0, hechos = 0;
-        await Promise.all(Array.from({ length: Math.min(4, cola.length) }, async () => {
-          while (espacioPcVivo(est) && indice < cola.length) {
-            if (espacioPcVisible(est)) $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n: hechos, total: cola.length });
-            await leerArchivoPcIde(est, cola[indice++]); hechos++;
-          }
-        }));
+        const avisar = n => { if (espacioPcVisible(est)) $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n, total: cola.length }); };
+        avisar(0);
+        await cargarEnMasaPcIde(est, cola, { alAvanzar: avisar });
       }
-      async function cargarTextosPcIde(est, repetir = false) {
+      // fondo: la llaman al abrir el espacio o al cambiar el árbol y nadie espera el resultado; las demás (ejecutar, buscar,
+      // el profesor…) esperan y le quitan las pausas de ocioso también a la carga que ya estaba en marcha
+      async function cargarTextosPcIde(est, repetir = false, { fondo = false } = {}) {
+        if (!fondo) est.pc.prisa = true;
         if (est.pc.cargando) {
           if (repetir) est.pc.repetirCarga = true;
           return est.pc.carga;
         }
         est.pc.cargando = true;
-        const cola = est.archivos.filter(a => (a.pendientePc || a.actualizarPc) && !a.binario && a.tamano <= LIMITE_TEXTO_PC && !est.sucios.has(a.ruta));
-        let indice = 0, hechos = 0, ultimo = -Infinity;
+        est.pc.prisa = !fondo;
+        let cola = [], ultimo = -Infinity;
         try {
-          await (est.pc.carga = Promise.all(Array.from({ length: Math.min(6, cola.length) }, async () => {
-            while (espacioPcVivo(est) && indice < cola.length) {
+          await (est.pc.carga = (async () => {
+            if (fondo) await primeroLoVisiblePcIde(est);
+            if (fondo && !est.pc.prisa) await ociosoPcIde();
+            cola = est.archivos.filter(a => (a.pendientePc || a.actualizarPc) && !a.binario && a.tamano <= LIMITE_TEXTO_PC && !est.sucios.has(a.ruta));
+            await cargarEnMasaPcIde(est, cola, { fondo, alAvanzar: (hechos, total) => {
               if (espacioPcVisible(est) && performance.now() - ultimo > 120) {
                 ultimo = performance.now();
-                $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n: hechos, total: cola.length });
+                $("#ideEstado").textContent = t("Carregando arquivos: {n}/{total}", { n: hechos, total });
               }
-              await leerArchivoPcIde(est, cola[indice++]); hechos++;
-            }
-          })));
+            } });
+          })());
         } finally {
           est.pc.cargando = false;
+          const otraVez = est.pc.repetirCarga, sinPrisa = !est.pc.prisa;
           if (espacioPcVisible(est) && cola.length) {
             estadoIde();
             if (est.filtro) pintarBusquedaContenidoIde();
           }
-          if (espacioPcVivo(est) && est.pc.repetirCarga) {
+          if (espacioPcVivo(est) && otraVez) {
             est.pc.repetirCarga = false;
-            await cargarTextosPcIde(est);
+            await cargarTextosPcIde(est, false, { fondo: fondo && sinPrisa });
           }
         }
       }
@@ -19997,7 +20045,7 @@ self.addEventListener("fetch", evento => {
           est.ej.archivo_principal = siguientes.find(a => !a.binario)?.ruta || "";
         }
         repintarDiscoPcIde(est);
-        cargarTextosPcIde(est, true);
+        cargarTextosPcIde(est, true, { fondo: true });
       }
 
       function marcarLecturaPcIde(est, a, ficha) {
