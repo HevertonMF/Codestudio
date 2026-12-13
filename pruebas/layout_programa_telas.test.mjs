@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const bloque = (inicio, fin) => html.slice(html.indexOf(inicio), html.indexOf(fin));
 
 test("la base y la barra única se activan solo con el puente nativo", () => {
@@ -31,7 +31,7 @@ test("la cabecera de las vistas y la del lienzo usan el mismo componente", () =>
   assert.match(html, /cabecera\.classList\.add\("cabecera-programa"\)/);
   assert.match(html, /<header class="orq-barra cabecera-programa">/);
   assert.match(html, /\.es-programa #app:has\(#orquestacion\.active\) > main > \.barra-seccion \{ display:none; \}/);
-  assert.match(html, /\.es-programa :focus-visible \{ outline:2px solid var\(--programa-acento\)/);
+  assert.match(html, /\.es-programa :focus-visible \{ outline:2px solid var\(--programa-foco\)/);
 });
 
 test("las pantallas del programa comparten encuadre, controles y cifras", () => {
@@ -39,7 +39,7 @@ test("las pantallas del programa comparten encuadre, controles y cifras", () => 
   assert.match(estilos, /--programa-ancho:1280px/);
   assert.match(estilos, /\.view:not\(#editor:has\(#ide\),#orquestacion\)/);
   assert.match(estilos, /max-width:var\(--programa-ancho\)/);
-  assert.match(estilos, /--programa-accion:var\(--programa-texto\)/);
+  assert.match(estilos, /--programa-accion:var\(--primary\)/);
   assert.match(estilos, /\.stat-value,\.adm-indicador strong,\.crm-cifras strong,\.progreso-numeros dd/);
   assert.match(estilos, /\.ide-fase-dialogo,#cuentaDialog/);
   assert.match(estilos, /#admin .adm-navegacion/);
