@@ -7054,7 +7054,7 @@ SOFTWARE.
         dialogo.showModal();
         try {
           await accesoNativoIde;
-          const { proyectos } = await solicitarPuenteIde("/escritorio", { espera:60000 });
+          const { proyectos } = await resumenEscritorioIde();
           if (!dialogo.open) return;
           const carpetas = comoLista(proyectos).filter(proyecto => proyecto.existe);
           lista.replaceChildren(...carpetas.map(proyecto => botonFaseIde(proyecto.nombre, () => {
@@ -7071,7 +7071,7 @@ SOFTWARE.
         try {
           await accesoNativoIde;
           if (!seccion.isConnected || !$("#inicio.active")) return;
-          const { proyectos, ayer } = await solicitarPuenteIde("/escritorio", { espera:60000 });
+          const { proyectos, ayer } = await resumenEscritorioIde();
           if (!seccion.isConnected || !$("#inicio.active")) return;
           carga.remove();
           // la carpeta de instalación (codestudio-app) no es un proyecto del usuario
@@ -17636,6 +17636,14 @@ SOFTWARE.
         if (ide?.panel === "pruebas" && $("#idePruebas")) pintarPruebasIde();
       }
 
+      // resumen de las carpetas del PC (Inicio, Publicar, Administración, selector de proyecto): los pedidos que coinciden
+      // comparten la misma promesa, así el ayudante no lo calcula dos veces a la vez
+      function resumenEscritorioIde() {
+        resumenEscritorioIde.enCurso ||= solicitarPuenteIde("/escritorio", { espera:60000 })
+          .finally(() => { resumenEscritorioIde.enCurso = null; });
+        return resumenEscritorioIde.enCurso;
+      }
+
       async function solicitarPuenteIde(ruta, { datos, publico = false, espera = 10000, token = tokenPuenteIde() } = {}) {
         if (!publico && !token) throw new Error("token");
         const cabeceras = {};
@@ -26428,7 +26436,7 @@ self.addEventListener("fetch", evento => {
         if (window.codestudioNativo) {
           await accesoNativoIde;
           if (!adm.cargandoPc && (!adm.proyectosPc || Date.now() - adm.proyectosPcActualizado > 15000)) {
-            adm.cargandoPc = solicitarPuenteIde("/escritorio", { espera: 60000 })
+            adm.cargandoPc = resumenEscritorioIde()
               .then(({ proyectos }) => { adm.proyectosPc = comoLista(proyectos).filter(p => p.existe); })
               .catch(() => { adm.proyectosPc ||= []; })
               .finally(() => { adm.cargandoPc = null; adm.proyectosPcActualizado = Date.now(); });
@@ -32171,7 +32179,7 @@ self.addEventListener("fetch", evento => {
             const { proyectos, fuenteCodestudio } = await solicitarPuenteIde("/proyectos");
             let existencia = new Map();
             if (proyectos.some(p => typeof p.existe !== "boolean")) {
-              const resumen = await solicitarPuenteIde("/escritorio").catch(() => null);
+              const resumen = await resumenEscritorioIde().catch(() => null);
               existencia = new Map(resumen?.proyectos?.map(p => [p.id, p.existe]));
             }
             if (!dialogo.open) return;

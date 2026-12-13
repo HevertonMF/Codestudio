@@ -134,3 +134,20 @@ test("limitador: nunca más de n tareas a la vez y todas terminan en orden de ll
   assert.equal(maximo, 2);
   assert.deepEqual(orden, [0, 1, 2, 3, 4, 5, 6, 7]);
 });
+
+test("pantalla: pedidos de /escritorio a la vez comparten una sola llamada a la puente", async () => {
+  const html = fs.readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const fuente = html.match(/function resumenEscritorioIde\(\) \{[\s\S]*?\n {6}\}/)?.[0];
+  assert.ok(fuente, "resumenEscritorioIde existe");
+  assert.equal((html.match(/solicitarPuenteIde\("\/escritorio"/g) || []).length, 1, "nadie más pide /escritorio por su cuenta");
+  const pedidos = [];
+  const solicitarPuenteIde = (ruta, opciones) => new Promise(ok => pedidos.push({ ruta, opciones, ok }));
+  const resumenEscritorioIde = new Function("solicitarPuenteIde", fuente + "; return resumenEscritorioIde;")(solicitarPuenteIde);
+  const a = resumenEscritorioIde(), b = resumenEscritorioIde();
+  assert.equal(a, b);
+  assert.equal(pedidos.length, 1);
+  pedidos[0].ok({ proyectos: [] });
+  assert.deepEqual(await b, { proyectos: [] });
+  resumenEscritorioIde();   // terminado: el siguiente vuelve a preguntar (la puente ya responde de su caché)
+  assert.equal(pedidos.length, 2);
+});
