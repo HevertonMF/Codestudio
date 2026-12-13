@@ -1,6 +1,6 @@
 // Pruebas de scripts/puente_disco.mjs (dentroReal y rutas /pc/fs/…).
 // Todo en carpetas temporales; el HOME se cambia a uno falso
-// porque «borrar» usa `gio trash` (la papelera vive en el HOME).
+// porque vaciar la papelera del proyecto usa `gio trash` (la papelera del sistema vive en el HOME).
 // Sin red fuera de 127.0.0.1, sin zenity/Electron. La terminal
 // (PTY) y la vigilancia SSE no se prueban aquí: necesitan un
 // proceso interactivo y un flujo abierto.
@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { dentroReal, atenderDisco } from "../scripts/puente_disco.mjs";
+import { execFileSync } from "node:child_process";
+import { dentroReal, atenderDisco, IGNORAR } from "../scripts/puente_disco.mjs";
 import { dirTemporal } from "./ayuda.mjs";
 
 let casa;
@@ -223,14 +224,156 @@ test("renombrar: origen inexistente -> 404 no_existe", async (t) => {
     e => e.message === "no_existe" && e.status === 404);
 });
 
-test("borrar: manda a la papelera (gio trash), nunca borra para siempre", async (t) => {
+test("borrar: va a la papelera del proyecto (.codestudio/lixeira) con índice, y restaurar lo devuelve", async (t) => {
   const raiz = proyecto(t);
   const r = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.cuerpo, { ok: true });
-  assert.ok(!fs.existsSync(path.join(raiz, "hola.txt")), "el archivo debe salir del proyecto");
-  const papelera = path.join(casa, ".local", "share", "Trash", "files", "hola.txt");
-  assert.ok(fs.existsSync(papelera), "el archivo debe estar en la papelera del HOME falso");
+  assert.equal(r.cuerpo.ok, true);
+  assert.match(r.cuerpo.id, /^[a-z0-9]+-[a-f0-9]{6}$/);
+  assert.equal(r.cuerpo.ruta, "hola.txt"); assert.equal(r.cuerpo.tipo, "archivo"); assert.equal(r.cuerpo.tam, 5);
+  assert.ok(!fs.existsSync(path.join(raiz, "hola.txt")), "el archivo debe salir de su sitio");
+  assert.equal(fs.readFileSync(path.join(raiz, ".codestudio", "lixeira", r.cuerpo.id, "hola.txt"), "utf8"), "hola\n");
+  const indice = JSON.parse(fs.readFileSync(path.join(raiz, ".codestudio", "lixeira", "indice.json"), "utf8"));
+  assert.deepEqual(indice.map(x => [x.id, x.ruta, x.tipo]), [[r.cuerpo.id, "hola.txt", "archivo"]]);
+  assert.ok(!Number.isNaN(Date.parse(indice[0].fecha)));
+  assert.ok(!fs.existsSync(path.join(casa, ".local", "share", "Trash", "files", "hola.txt")), "no va a la papelera del sistema");
+  const lista = await llamar(raiz, { rota: "/pc/fs/lixeira" });
+  assert.deepEqual(lista.cuerpo.elementos.map(x => x.ruta), ["hola.txt"]);
+  const vuelta = await llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: r.cuerpo.id } });
+  assert.deepEqual(vuelta.cuerpo, { ok: true, ruta: "hola.txt", renombrado: false });
+  assert.equal(fs.readFileSync(path.join(raiz, "hola.txt"), "utf8"), "hola\n");
+  assert.deepEqual((await llamar(raiz, { rota: "/pc/fs/lixeira" })).cuerpo.elementos, []);
+  assert.ok(!fs.existsSync(path.join(raiz, ".codestudio", "lixeira", r.cuerpo.id)), "la carpeta del id se quita al restaurar");
+});
+
+test("borrar: una carpeta entera (con tamaño) y se restaura en su sitio, creando el padre si falta", async (t) => {
+  const raiz = proyecto(t);
+  fs.mkdirSync(path.join(raiz, "src", "sub"));
+  fs.writeFileSync(path.join(raiz, "src", "sub", "b.js"), "12345");
+  const r = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "src/sub" } });
+  assert.equal(r.cuerpo.tipo, "carpeta"); assert.equal(r.cuerpo.ruta, "src/sub"); assert.equal(r.cuerpo.nombre, "sub");
+  assert.ok(r.cuerpo.tam >= 5);
+  const otra = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "src" } });
+  assert.ok(!fs.existsSync(path.join(raiz, "src")));
+  // se restaura primero la subcarpeta: src/ ya no existe y se crea
+  await llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: r.cuerpo.id } });
+  assert.equal(fs.readFileSync(path.join(raiz, "src", "sub", "b.js"), "utf8"), "12345");
+  // y luego src: ya hay un src (el creado), así que vuelve como «src (restaurado)»
+  const v = await llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: otra.cuerpo.id } });
+  assert.deepEqual(v.cuerpo, { ok: true, ruta: "src (restaurado)", renombrado: true });
+  assert.equal(fs.readFileSync(path.join(raiz, "src (restaurado)", "app.js"), "utf8"), "console.log(1);\n");
+});
+
+test("restaurar: si ya existe algo en el sitio, vuelve con « (restaurado)» antes de la extensión", async (t) => {
+  const raiz = proyecto(t);
+  const a = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
+  fs.writeFileSync(path.join(raiz, "hola.txt"), "nuevo\n");
+  fs.writeFileSync(path.join(raiz, "hola (restaurado).txt"), "otro\n");
+  const v = await llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: a.cuerpo.id } });
+  assert.deepEqual(v.cuerpo, { ok: true, ruta: "hola (restaurado 2).txt", renombrado: true });
+  assert.equal(fs.readFileSync(path.join(raiz, "hola.txt"), "utf8"), "nuevo\n", "lo que había no se toca");
+  assert.equal(fs.readFileSync(path.join(raiz, "hola (restaurado 2).txt"), "utf8"), "hola\n");
+});
+
+test("lixeira: fuera del árbol, de la búsqueda y de git (info/exclude, sin tocar .gitignore)", async (t) => {
+  const raiz = proyecto(t);
+  execFileSync("git", ["init", "-q"], { cwd: raiz });
+  fs.writeFileSync(path.join(raiz, ".gitignore"), "*.log\n");
+  await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "src" } });
+  const arbol = (await llamar(raiz, { rota: "/pc/fs/arbol" })).cuerpo;
+  assert.ok(!arbol.archivos.some(a => a.ruta.startsWith(".codestudio")), "nada de la papelera en el árbol");
+  assert.ok(!arbol.carpetas.some(c => c.startsWith(".codestudio")), ".codestudio con solo la papelera no aparece");
+  assert.equal(IGNORAR.test(".codestudio/lixeira/abc/app.js"), true, "la búsqueda usa IGNORAR");
+  assert.equal(IGNORAR.test(".codestudio/tareas.json"), false, "el resto de .codestudio sigue visible");
+  assert.equal(fs.readFileSync(path.join(raiz, ".gitignore"), "utf8"), "*.log\n");
+  assert.match(fs.readFileSync(path.join(raiz, ".git", "info", "exclude"), "utf8"), /^\.codestudio\/lixeira\/$/m);
+  const estado = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: raiz, encoding: "utf8" });
+  assert.ok(!estado.includes(".codestudio"), "git no ve la papelera: " + estado);
+});
+
+test("esvaziar: manda a la papelera del sistema (gio trash) uno o todos; nunca borra para siempre", async (t) => {
+  const raiz = proyecto(t);
+  const a = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
+  const b = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "foto.png" } });
+  await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "src" } });
+  const uno = await llamar(raiz, { rota: "/pc/fs/lixeira/esvaziar", metodo: "POST", corpo: { proyecto: "p", id: a.cuerpo.id } });
+  assert.deepEqual(uno.cuerpo, { ok: true, enviados: 1 });
+  const papelera = path.join(casa, ".local", "share", "Trash", "files");
+  assert.ok(fs.readdirSync(papelera).some(n => n.startsWith("hola")), "hola.txt en la papelera del HOME falso");
+  assert.deepEqual((await llamar(raiz, { rota: "/pc/fs/lixeira" })).cuerpo.elementos.map(x => x.nombre).sort(), ["foto.png", "src"]);
+  const todos = await llamar(raiz, { rota: "/pc/fs/lixeira/esvaziar", metodo: "POST", corpo: { proyecto: "p" } });
+  assert.deepEqual(todos.cuerpo, { ok: true, enviados: 2 });
+  assert.ok(fs.readdirSync(papelera).some(n => n.startsWith("foto")) && fs.readdirSync(papelera).some(n => n.startsWith("src")));
+  assert.deepEqual((await llamar(raiz, { rota: "/pc/fs/lixeira" })).cuerpo.elementos, []);
+  assert.deepEqual(fs.readdirSync(path.join(raiz, ".codestudio", "lixeira")), ["indice.json"]);
+  await assert.rejects(llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: b.cuerpo.id } }),
+    e => e.message === "no_existe" && e.status === 404);
+});
+
+test("esvaziar: si gio falla, el elemento sigue en la papelera del proyecto (gio simulado)", async (t) => {
+  const raiz = proyecto(t);
+  const a = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
+  const bin = dirTemporal(t, "codestudio-disco-gio-");
+  const registro = path.join(bin, "llamadas.txt");
+  fs.writeFileSync(path.join(bin, "gio"), `#!/bin/sh\necho "$@" >> '${registro}'\nexit 1\n`, { mode: 0o755 });
+  const antes = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + antes;
+  try {
+    await assert.rejects(llamar(raiz, { rota: "/pc/fs/lixeira/esvaziar", metodo: "POST", corpo: { proyecto: "p" } }),
+      e => e.message === "papelera" && e.status === 500);
+  } finally { process.env.PATH = antes; }
+  assert.match(fs.readFileSync(registro, "utf8"), /^trash -- .*\/\.codestudio\/lixeira\/[a-z0-9-]+\/hola\.txt$/m);
+  assert.ok(fs.existsSync(path.join(raiz, ".codestudio", "lixeira", a.cuerpo.id, "hola.txt")));
+  assert.deepEqual((await llamar(raiz, { rota: "/pc/fs/lixeira" })).cuerpo.elementos.map(x => x.id), [a.cuerpo.id]);
+});
+
+test("lixeira: ids y rutas maliciosas se rechazan; la papelera no se borra a sí misma", async (t) => {
+  const raiz = proyecto(t);
+  const fuera = dirTemporal(t, "codestudio-disco-fuera-");
+  for (const id of ["../..", "../fuera", "a/b", "", "x".repeat(60), "abc123-zzzzzz", 5])
+    for (const rota of ["/pc/fs/lixeira/restaurar", "/pc/fs/lixeira/esvaziar"])
+      await assert.rejects(llamar(raiz, { rota, metodo: "POST", corpo: { proyecto: "p", id } }),
+        e => e.message === "id" && e.status === 400, `${rota} con id ${JSON.stringify(id)} debe dar 400`);
+  await assert.rejects(llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: "abc123-abcdef" } }),
+    e => e.message === "no_existe" && e.status === 404);
+  for (const ruta of ["../fuera.txt", "/etc/passwd", "."])
+    await assert.rejects(llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta } }),
+      e => e.message === "ruta", `borrar ${ruta} debe dar ruta`);
+  const a = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } });
+  for (const ruta of [".codestudio/lixeira", `.codestudio/lixeira/${a.cuerpo.id}/hola.txt`, ".codestudio/lixeira/indice.json"])
+    await assert.rejects(llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta } }),
+      e => e.message === "ruta" && e.status === 400, `borrar ${ruta} debe dar 400`);
+  // un índice manipulado que apunta fuera del proyecto no restaura fuera
+  const indice = path.join(raiz, ".codestudio", "lixeira", "indice.json");
+  const lista = JSON.parse(fs.readFileSync(indice, "utf8"));
+  lista[0].ruta = path.relative(raiz, path.join(fuera, "robado.txt"));
+  fs.writeFileSync(indice, JSON.stringify(lista));
+  await assert.rejects(llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: a.cuerpo.id } }),
+    e => e.message === "ruta" && e.status === 400);
+  assert.ok(!fs.existsSync(path.join(fuera, "robado.txt")));
+  lista[0].nombre = "../../../fuera"; fs.writeFileSync(indice, JSON.stringify(lista));
+  await assert.rejects(llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: a.cuerpo.id } }),
+    e => e.message === "no_existe" && e.status === 404);
+});
+
+test("lixeira: .codestudio como enlace hacia fuera del proyecto se rechaza", async (t) => {
+  const raiz = proyecto(t);
+  const fuera = dirTemporal(t, "codestudio-disco-fuera-");
+  fs.symlinkSync(fuera, path.join(raiz, ".codestudio"));
+  await assert.rejects(llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "hola.txt" } }),
+    e => e.message === "ruta" && e.status === 400);
+  assert.ok(fs.existsSync(path.join(raiz, "hola.txt")), "el archivo no se movió");
+  assert.deepEqual(fs.readdirSync(fuera), []);
+});
+
+test("borrar: un enlace simbólico se mueve él, no el archivo al que apunta", async (t) => {
+  const raiz = proyecto(t);
+  fs.symlinkSync("hola.txt", path.join(raiz, "atajo.txt"));
+  const r = await llamar(raiz, { rota: "/pc/fs/borrar", metodo: "POST", corpo: { proyecto: "p", ruta: "atajo.txt" } });
+  assert.equal(r.cuerpo.ruta, "atajo.txt");
+  assert.ok(fs.existsSync(path.join(raiz, "hola.txt")), "el destino del enlace sigue en su sitio");
+  await llamar(raiz, { rota: "/pc/fs/lixeira/restaurar", metodo: "POST", corpo: { proyecto: "p", id: r.cuerpo.id } });
+  assert.equal(fs.readlinkSync(path.join(raiz, "atajo.txt")), "hola.txt");
 });
 
 test("borrar: la raíz del proyecto y lo inexistente se rechazan", async (t) => {

@@ -1,13 +1,15 @@
 // Puente con el PC, parte 2: el editor trabaja directo en las carpetas del disco (como el VS Code) y con una terminal completa.
 // Lo usa scripts/puente_pc.mjs, que ya comprobó el token; aquí todas las rutas se comprueban dentro de la carpeta vinculada,
-// también siguiendo enlaces simbólicos, y borrar manda a la papelera (gio trash), nunca borra para siempre.
+// también siguiendo enlaces simbólicos, y borrar manda a la papelera del proyecto (.codestudio/lixeira, se puede deshacer);
+// vaciarla la manda a la papelera del sistema (gio trash): nunca borra para siempre.
 import { spawn, execFile } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 
-export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache)(\/|$)/;
+export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache|\.codestudio\/lixeira)(\/|$)/;
 const MAX_ENTRADAS = 50_000, MAX_LEER = 50_000_000;
 // IGNORAR y EXT_BINARIAS también los usa la búsqueda en varias carpetas (puente_espacios.mjs)
 export const EXT_BINARIAS = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|rar|mp3|mp4|webm|wav|ogg|ttf|otf|woff2?|db|sqlite3?|exe|bin|class|jar|pyc|so|o)$/i;
@@ -66,6 +68,9 @@ async function arbol(raiz) {
     await Promise.all(tareas);
   }
   await recorrer("");
+  // .codestudio que solo guarda la papelera (ignorada) no se muestra como carpeta vacía
+  if (carpetas.includes(".codestudio") && !carpetas.some(c => c.startsWith(".codestudio/")) && !archivos.some(a => a.ruta.startsWith(".codestudio/")))
+    carpetas.splice(carpetas.indexOf(".codestudio"), 1);
   return { archivos: archivos.sort((a, b) => a.ruta.localeCompare(b.ruta)), carpetas: carpetas.sort(), omitidos };
 }
 
@@ -129,11 +134,167 @@ function renombrar(raiz, c) {
   fs.mkdirSync(path.dirname(a), { recursive: true }); fs.renameSync(de, a);
   return { ok: true };
 }
-const borrar = (raiz, c) => new Promise((ok, mal) => {
-  const abs = dentroReal(raiz, c.ruta, { debeExistir: true });
-  if (abs === fs.realpathSync(raiz)) return mal(error("ruta", 400));
-  execFile("gio", ["trash", "--", abs], e => (e ? mal(Object.assign(error("papelera", 500), { detalle: String(e.message).slice(0, 300) })) : ok({ ok: true })));
-});
+// ---- papelera del proyecto (Lixeira): borrar mueve a <proyecto>/.codestudio/lixeira/<id>/<nombre> ----
+// Así el programa puede deshacer el borrado. En el mismo disco es un rename (instantáneo, también en NTFS por FUSE).
+// indice.json guarda { id, ruta, nombre, tipo: "archivo"|"carpeta", tam, fecha } de cada elemento. Vaciar la manda a la
+// papelera del sistema (gio trash): nada se borra para siempre. La carpeta queda fuera del árbol, de la búsqueda y de
+// git (en .git/info/exclude, sin tocar el .gitignore de la persona).
+export const CARPETA_LIXEIRA = ".codestudio/lixeira";
+const ID_LIXEIRA = /^[a-z0-9]{6,20}-[a-f0-9]{6}$/, MAX_CONTAR = 20_000;
+const turnoLixeira = new Map();   // una operación de papelera a la vez por proyecto (el índice se reescribe entero)
+function enTurnoLixeira(base, tarea) {
+  if (!turnoLixeira.has(base)) turnoLixeira.set(base, limitador(1));
+  return turnoLixeira.get(base)(tarea);
+}
+const papeleraSistema = abs => new Promise((ok, mal) =>
+  execFile("gio", ["trash", "--", abs], e => (e ? mal(Object.assign(error("papelera", 500), { detalle: String(e.message).slice(0, 300) })) : ok())));
+function rutaLixeira(raiz) {
+  const dir = dentroReal(raiz, CARPETA_LIXEIRA);   // .codestudio no puede ser un enlace que salga del proyecto
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+const rutaIndice = dir => path.join(dir, "indice.json");
+function leerIndice(dir) {
+  try { const lista = JSON.parse(fs.readFileSync(rutaIndice(dir), "utf8")); return Array.isArray(lista) ? lista.filter(x => x && ID_LIXEIRA.test(x.id)) : []; }
+  catch { return []; }
+}
+function guardarIndice(dir, lista) {
+  const destino = rutaIndice(dir), temporal = destino + ".tmp";
+  fs.writeFileSync(temporal, JSON.stringify(lista, null, 1) + "\n"); fs.renameSync(temporal, destino);
+}
+const nombreSeguro = nombre => typeof nombre === "string" && nombre && nombre !== "." && nombre !== ".." && !/[\/\\\0]/.test(nombre);
+function idLixeira(c) {
+  const id = String(c.id ?? "");
+  if (!ID_LIXEIRA.test(id)) throw error("id", 400);
+  return id;
+}
+// tamaño de una carpeta (hasta MAX_CONTAR entradas: node_modules no debe colgar el borrado)
+async function tamanoTotal(abs) {
+  let total = 0, vistas = 0;
+  async function ir(ruta) {
+    if (vistas++ > MAX_CONTAR) return;
+    let st; try { st = await fsp.lstat(ruta); } catch { return; }
+    if (!st.isDirectory()) { total += st.size; return; }
+    let nombres; try { nombres = await fsp.readdir(ruta); } catch { return; }
+    for (const n of nombres) await ir(path.join(ruta, n));
+  }
+  await ir(abs);
+  return total;
+}
+// .codestudio/lixeira/ en .git/info/exclude del repositorio (una vez por carpeta y proceso)
+const excluidas = new Set();
+function excluirDeGit(base) {
+  if (excluidas.has(base)) return Promise.resolve();
+  excluidas.add(base);
+  return new Promise(ok => execFile("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: base }, (e, salida) => {
+    if (e) return ok();   // no es un repositorio
+    try {
+      const archivo = path.resolve(base, String(salida).trim());
+      const actual = fs.existsSync(archivo) ? fs.readFileSync(archivo, "utf8") : "";
+      if (!actual.split(/\r?\n/).includes(CARPETA_LIXEIRA + "/")) {
+        fs.mkdirSync(path.dirname(archivo), { recursive: true });
+        fs.appendFileSync(archivo, (actual && !actual.endsWith("\n") ? "\n" : "") + "# papelera del proyecto (Codestudio)\n" + CARPETA_LIXEIRA + "/\n");
+      }
+    } catch {}
+    ok();
+  }));
+}
+// la ruta que se mueve: la carpeta padre real + el nombre tal cual (un enlace simbólico se mueve él, no su destino)
+function origenSinSeguirEnlace(raiz, relativaPedida) {
+  const destinoReal = dentroReal(raiz, relativaPedida, { debeExistir: true }), base = fs.realpathSync(raiz);
+  const normal = path.normalize(String(relativaPedida || "")).replace(/[\/\\]+$/, "");
+  const nombre = path.basename(normal);
+  if (!normal || normal === "." || !nombreSeguro(nombre)) throw error("ruta", 400);
+  const padre = dentroReal(raiz, path.dirname(normal), { debeExistir: true });
+  const origen = path.join(padre, nombre);
+  if (origen === base || destinoReal === base) throw error("ruta", 400);
+  return { origen, nombre, base };
+}
+async function borrar(raiz, c) {
+  const { origen, nombre, base } = origenSinSeguirEnlace(raiz, c.ruta);
+  const lixeira = path.join(base, ...CARPETA_LIXEIRA.split("/"));
+  const codestudio = path.dirname(lixeira);
+  // dentro de la papelera no se borra; .codestudio entero (contiene la papelera) va a la papelera del sistema, como antes
+  if (origen === lixeira || origen.startsWith(lixeira + path.sep)) throw error("ruta", 400);
+  if (origen === codestudio) { await papeleraSistema(origen); return { ok: true, sistema: true }; }
+  return enTurnoLixeira(base, async () => {
+    const st = await fsp.lstat(origen).catch(() => { throw error("no_existe", 404); });
+    const dir = rutaLixeira(raiz);
+    await excluirDeGit(base);
+    const id = Date.now().toString(36) + "-" + crypto.randomBytes(3).toString("hex");
+    const carpetaId = path.join(dir, id);
+    fs.mkdirSync(carpetaId);
+    try { await fsp.rename(origen, path.join(carpetaId, nombre)); }
+    catch (e) {
+      fs.rmdirSync(carpetaId);
+      if (e.code === "EXDEV") { await papeleraSistema(origen); return { ok: true, sistema: true }; }   // otro disco (un montaje dentro del proyecto)
+      throw e;
+    }
+    const elemento = { id, ruta: relativa(raiz, origen), nombre, tipo: st.isDirectory() ? "carpeta" : "archivo",
+      tam: st.isDirectory() ? await tamanoTotal(path.join(carpetaId, nombre)) : st.size, fecha: new Date().toISOString() };
+    guardarIndice(dir, [...leerIndice(dir), elemento]);
+    return { ok: true, ...elemento };
+  });
+}
+function listarLixeira(raiz) {
+  const base = fs.realpathSync(raiz), dir = path.join(base, ...CARPETA_LIXEIRA.split("/"));
+  if (!fs.existsSync(dir)) return { elementos: [] };
+  dentroReal(raiz, CARPETA_LIXEIRA);
+  const elementos = leerIndice(dir).filter(x => nombreSeguro(x.nombre) && fs.existsSync(path.join(dir, x.id, x.nombre)))
+    .map(({ id, ruta, nombre, tipo, tam, fecha }) => ({ id, ruta, nombre, tipo, tam, fecha }))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  return { elementos };
+}
+// «nombre (restaurado).ext», y si también existe «nombre (restaurado 2).ext»…
+function rutaLibre(abs, carpeta) {
+  if (!fs.existsSync(abs) && !esEnlace(abs)) return abs;
+  const dir = path.dirname(abs), nombre = path.basename(abs);
+  const punto = carpeta ? -1 : nombre.lastIndexOf(".");
+  const [raizNombre, extension] = punto > 0 ? [nombre.slice(0, punto), nombre.slice(punto)] : [nombre, ""];
+  for (let n = 1; n < 1000; n++) {
+    const candidata = path.join(dir, `${raizNombre} (restaurado${n > 1 ? " " + n : ""})${extension}`);
+    if (!fs.existsSync(candidata) && !esEnlace(candidata)) return candidata;
+  }
+  throw error("existe", 409);
+}
+function esEnlace(abs) { try { return fs.lstatSync(abs).isSymbolicLink(); } catch { return false; } }
+function restaurar(raiz, c) {
+  const id = idLixeira(c), base = fs.realpathSync(raiz);
+  return enTurnoLixeira(base, async () => {
+    const dir = rutaLixeira(raiz), lista = leerIndice(dir), elemento = lista.find(x => x.id === id);
+    if (!elemento || !nombreSeguro(elemento.nombre)) throw error("no_existe", 404);
+    const guardado = path.join(dir, id, elemento.nombre);
+    if (!fs.existsSync(guardado) && !esEnlace(guardado)) throw error("no_existe", 404);
+    const pedido = dentroReal(raiz, elemento.ruta);   // la ruta del índice también se comprueba: nunca fuera del proyecto
+    const lixeira = path.join(base, ...CARPETA_LIXEIRA.split("/"));
+    if (pedido === base || pedido === lixeira || pedido.startsWith(lixeira + path.sep)) throw error("ruta", 400);
+    fs.mkdirSync(path.dirname(pedido), { recursive: true });
+    const destino = rutaLibre(pedido, elemento.tipo === "carpeta");
+    await fsp.rename(guardado, destino);
+    try { fs.rmdirSync(path.join(dir, id)); } catch {}
+    guardarIndice(dir, lista.filter(x => x.id !== id));
+    return { ok: true, ruta: relativa(raiz, destino), renombrado: destino !== pedido };
+  });
+}
+function vaciar(raiz, c) {
+  const base = fs.realpathSync(raiz), uno = c.id != null ? idLixeira(c) : null;
+  return enTurnoLixeira(base, async () => {
+    const dir = rutaLixeira(raiz), lista = leerIndice(dir), quedan = [];
+    let enviados = 0, fallo = null;
+    for (const elemento of lista) {
+      if (uno && elemento.id !== uno) { quedan.push(elemento); continue; }
+      const guardado = path.join(dir, elemento.id, String(elemento.nombre));
+      try {
+        if (nombreSeguro(elemento.nombre) && (fs.existsSync(guardado) || esEnlace(guardado))) { await papeleraSistema(guardado); enviados++; }
+        try { fs.rmdirSync(path.join(dir, elemento.id)); } catch {}   // la carpeta del id ya está vacía
+      } catch (e) { fallo ||= e; quedan.push(elemento); }
+    }
+    if (uno && !lista.some(x => x.id === uno)) throw error("no_existe", 404);
+    guardarIndice(dir, quedan);
+    if (fallo) throw fallo;
+    return { ok: true, enviados };
+  });
+}
 
 // ---- vigilar cambios del disco (SSE) ----
 // hilo del vigía: solo fs.watch recursivo y reenvío de los eventos
@@ -213,6 +374,7 @@ export async function atenderDisco({ req, res, ruta, url, responder, leerCuerpo,
   if (!ruta.startsWith("/pc/fs/") && !ruta.startsWith("/pc/pty/")) return false;
   const get = req.method === "GET", post = req.method === "POST";
   if (get && ruta === "/pc/fs/arbol") return responder(200, await arbol(carpetaDe(url.searchParams.get("proyecto")))), true;
+  if (get && ruta === "/pc/fs/lixeira") return responder(200, listarLixeira(carpetaDe(url.searchParams.get("proyecto")))), true;
   if (get && ruta === "/pc/fs/vigilar") return vigilar(fs.realpathSync(carpetaDe(url.searchParams.get("proyecto"))), req, res, cabeceras), true;
   if (get && ruta === "/pc/pty/salida") {
     const t = terminal(url.searchParams.get("id"));
@@ -233,6 +395,8 @@ export async function atenderDisco({ req, res, ruta, url, responder, leerCuerpo,
     case "/pc/fs/crear": return responder(200, crear(carpetaDe(c.proyecto), c)), true;
     case "/pc/fs/renombrar": return responder(200, renombrar(carpetaDe(c.proyecto), c)), true;
     case "/pc/fs/borrar": return responder(200, await borrar(carpetaDe(c.proyecto), c)), true;
+    case "/pc/fs/lixeira/restaurar": return responder(200, await restaurar(carpetaDe(c.proyecto), c)), true;
+    case "/pc/fs/lixeira/esvaziar": return responder(200, await vaciar(carpetaDe(c.proyecto), c)), true;
     case "/pc/pty/abrir": return responder(200, abrirTerminal(carpetaDe(c.proyecto), c)), true;
     case "/pc/pty/escribir": { const t = terminal(c.id); if (!t.fin) t.hijo.stdin.write(String(c.datos ?? "")); return responder(200, { ok: true }), true; }
     case "/pc/pty/tamano": return responder(200, await cambiarTamano(terminal(c.id), c)), true;
