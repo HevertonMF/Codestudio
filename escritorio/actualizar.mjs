@@ -39,8 +39,18 @@ function origenPermitida() {
 }
 
 // la carpeta de origen tal cual, sin enlaces simbólicos en el camino ni en lo que se va a ejecutar
+// el mismo disco puede estar montado dos veces (~/SSD y /run/media/...): misma carpeta si el ejecutable
+// tiene el mismo inodo, tamaño y fecha en los dos caminos. Lo que se copia y se verifica es siempre la permitida.
+function mismaCarpeta(origen, permitida) {
+  if (path.resolve(origen) === permitida) return true;
+  try {
+    const a = fs.lstatSync(path.join(origen, "codestudio")), b = fs.lstatSync(path.join(permitida, "codestudio"));
+    return a.isFile() && b.isFile() && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
+  } catch { return false; }
+}
+
 function origenSegura(origen, permitida) {
-  if (typeof origen !== "string" || !path.isAbsolute(origen) || path.resolve(origen) !== permitida) return false;
+  if (typeof origen !== "string" || !path.isAbsolute(origen) || !mismaCarpeta(origen, permitida)) return false;
   if (!permitida.endsWith(path.join("escritorio", "dist", "linux-unpacked"))) return false;
   try {
     if (fs.realpathSync(permitida) !== permitida || !fs.lstatSync(permitida).isDirectory()) return false;
