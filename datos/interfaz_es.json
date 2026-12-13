@@ -2915,5 +2915,20 @@
  "Já existe uma pasta para esse projeto. Escolha outro nome.": "Ya existe una carpeta para ese proyecto. Elige otro nombre.",
  "Sem projeto (tarefa avulsa)": "Sin proyecto (tarea independiente)",
  "Expandir editor": "Expandir editor",
- "Expandir/dispositivo": "Expandir/dispositivo"
+ "Expandir/dispositivo": "Expandir/dispositivo",
+ "Lixeira do projeto…": "Papelera del proyecto…",
+ "{nome} foi para a Lixeira": "{nome} se movió a la Papelera",
+ "Restaurado como \"{nome}\": já havia um item com o nome original.": "Restaurado como «{nome}»: ya había un elemento con el nombre original.",
+ "\"{nome}\" restaurado.": "«{nome}» restaurado.",
+ "Lixeira do projeto": "Papelera del proyecto",
+ "Arquivos e pastas apagados em {nome}. Esvaziar manda tudo para a lixeira do sistema.": "Archivos y carpetas eliminados en {nome}. Vaciar lo manda todo a la papelera del sistema.",
+ "Esvaziar lixeira": "Vaciar papelera",
+ "Esvaziar a lixeira do projeto?": "¿Vaciar la papelera del proyecto?",
+ "Os itens vão para a lixeira do sistema e saem desta lista.": "Los elementos van a la papelera del sistema y salen de esta lista.",
+ "Atualize o ajudante do Codestudio para usar a Lixeira.": "Actualiza el ayudante de Codestudio para usar la Papelera.",
+ "A lixeira está vazia.": "La papelera está vacía.",
+ "Em {caminho}, apagado {quando}": "En {caminho}, eliminado {quando}",
+ "Na raiz, apagado {quando}": "En la raíz, eliminado {quando}",
+ "Restaurar": "Restaurar",
+ "Restaurar {nome}": "Restaurar {nome}"
 }

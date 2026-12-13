@@ -16,7 +16,7 @@ import { esSensible } from "./secretos.mjs";   // la misma lista de archivos sen
 const BASE = path.join(os.homedir(), ".local", "share", "codestudio-copias");
 const CADA = 60 * 60_000, MAX_ARCHIVO = 20_000_000, MAX_TEXTO = 300_000;
 const EXCLUIR = [".git/", "venv/", ".venv/", "env/", "node_modules/", "__pycache__/", "*.pyc", ".mypy_cache/", ".pytest_cache/",
-  "dist/", "build/", "target/", ".gradle/", ".idea/", ".cache/", ".next/", "*.log",
+  "dist/", "build/", "target/", ".gradle/", ".idea/", ".cache/", ".next/", "*.log", ".codestudio/lixeira/",
   "*.mp4", "*.mov", "*.mkv", "*.avi", "*.webm", "*.zip", "*.rar", "*.7z", "*.iso", "*.tar", "*.gz"];   // vídeos y comprimidos: pesados y no son código
 const IGNORAR_DIR = new Set([".git", "venv", ".venv", "env", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build", "target", ".gradle", ".idea", ".cache", ".next"]);
 const BASES_DE_DATOS = /\.(db|sqlite|sqlite3)$/i;

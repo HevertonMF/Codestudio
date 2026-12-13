@@ -1002,7 +1002,7 @@ function ejecutarSqlitePy(pedido, limite = 20_000) {
 iniciarCopias(() => leerConfig().proyectos);   // un punto de restauración por hora en cada carpeta vinculada
 
 // ---- rutas ----
-const RUTAS_QUE_CAMBIAN_DISCO = new Set(["/pc/fs/escribir", "/pc/fs/crear", "/pc/fs/renombrar", "/pc/fs/borrar"]);
+const RUTAS_QUE_CAMBIAN_DISCO = new Set(["/pc/fs/escribir", "/pc/fs/crear", "/pc/fs/renombrar", "/pc/fs/borrar", "/pc/fs/lixeira/restaurar"]);
 export async function atenderPuente(req, res, cabeceras) {
   const url = new URL(req.url, "http://127.0.0.1");
   const responder = (codigo, cuerpo) => { res.writeHead(codigo, { ...cabeceras, "Content-Type": "application/json" }); res.end(JSON.stringify(cuerpo)); };

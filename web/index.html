@@ -233,6 +233,21 @@
     .ide-sql-explicacion { display:grid; justify-items:start; gap:6px; margin-block:8px; }
     .ide-sql-explicacion pre { white-space:pre-wrap; overflow-wrap:anywhere; }
     .ide-fase-dialogo::backdrop { background:rgb(0 0 0 / 38%); }
+    /* Lixeira do projeto (programa): aviso con «Desfazer» flotando sobre el pie del árbol y lista de lo apagado */
+    .ide-aviso-lixeira { position:fixed; z-index:40; inset-block-end:40px; inset-inline-start:calc(var(--ancho-actividad, 56px) + 12px);
+      display:flex; align-items:center; gap:12px; max-width:min(440px, calc(100vw - 32px)); padding:6px 6px 6px 14px;
+      border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--text); font-size:13px;
+      box-shadow:var(--sombra-tarjeta); animation:aparecerAvisoLixeira .14s ease-out; }
+    .ide-aviso-lixeira > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ide-aviso-lixeira .btn { min-height:32px; padding:4px 12px; color:var(--primary-2); flex:none; }
+    @keyframes aparecerAvisoLixeira { from { opacity:0; transform:translateY(6px); } }
+    @media (prefers-reduced-motion: reduce) { .ide-aviso-lixeira { animation:none; } }
+    .ide-lixeira-lista { list-style:none; margin:8px 0; padding:0; max-height:50dvh; overflow:auto; }
+    .ide-lixeira-lista li { display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
+    .ide-lixeira-lista li > div { flex:1; min-width:0; }
+    .ide-lixeira-lista strong, .ide-lixeira-lista small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ide-lixeira-lista small { color:var(--muted); font-size:12px; }
+    .ide-lixeira-lista .btn { flex:none; }
     .ide-fase-dialogo.ide-historial { margin:16px 16px 16px auto; max-height:calc(100dvh - 32px); height:100%; }
     .ide-fase-cabecera, .ide-fase-acciones { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .ide-fase-cabecera { margin-bottom:12px; }
@@ -8722,7 +8737,7 @@ SOFTWARE.
         c.innerHTML = `<div class="ide" id="ide" data-soltar="${t("Solte para adicionar ao projeto")}">
             ${c.id === "editor" && !editorPrograma ? htmlCarpetaTrabajoIde(e) : ""}
             <div class="ide-barra">
-              ${editorPrograma ? `<div id="ideAccionesArbolPrograma" hidden>${htmlAccionesArbolIde()}</div>` : ""}
+              ${editorPrograma ? `<div id="ideAccionesArbolPrograma" hidden>${htmlAccionesArbolIde()}${e.pc ? `<button class="ide-mini" id="ideLixeira" aria-label="${t("Lixeira do projeto…")}">${iconoLucide("trash")}</button>` : ""}</div>` : ""}
               ${e.local ? `<button class="btn small ghost ide-espacio" id="ideEspacios" title="${t("Fechar pasta de trabalho")}">${ico("carpeta")}${e.pc ? "" : escaparHtml(e.titulo)}</button>` : ""}
               <button class="btn small primary" id="ideEjecutar" title="F5 / Ctrl+Enter">${ico("ejecutar")}${t("Executar")}</button>
               <details class="ide-menu" id="ideEjecutarPcMenu"${puenteDisponibleIde() ? "" : " hidden"}>
@@ -8772,7 +8787,7 @@ SOFTWARE.
                 ${proyectoPrograma ? "" : botonGit}
                 ${c.id === "editor" ? '<div id="ideGitLateral" class="ide-dialogo-git" tabindex="-1"></div>' : ""}
                 <div class="ide-acciones-espacio" id="ideAccionesEspacio" ${e.pc ? "" : "hidden"}></div>
-                <nav class="ide-arbol" id="ideArbol" aria-label="${t("Arquivos")}"></nav>
+                <nav class="ide-arbol" id="ideArbol" tabindex="-1" aria-label="${t("Arquivos")}"></nav>
                 <div class="ide-busqueda" id="ideBusqueda" hidden></div>
                 <div class="ide-biblio">
                   <div class="ide-busqueda-titulo">${t("Meus projetos")}</div>
@@ -8997,6 +9012,7 @@ SOFTWARE.
         };
         $("#ideRecolher").onclick = plegarArbol(true);
         $("#ideExpandir").onclick = plegarArbol(false);
+        if ($("#ideLixeira")) $("#ideLixeira").onclick = () => abrirLixeiraIde();
         $("#ideBorrarTodo").onclick = ev => { ev.preventDefault(); if (ev.currentTarget.closest("summary")) ev.stopPropagation(); borrarTodoIde(); };
         if ($("#ideEspacios")) {
           $("#ideEspacios").onclick = cerrarEspacioLocal;
@@ -9084,6 +9100,7 @@ SOFTWARE.
           else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "p" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) { ev.preventDefault(); enfocarFiltroIde(); }
           else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ["f", "h"].includes(ev.key.toLowerCase()) && !$("#ideEditor").hidden && !ev.target.closest(".ide-terminal-linea")) { ev.preventDefault(); abrirBusquedaIde(ev.key.toLowerCase() === "h"); }
           else if (ev.key === "F2" && ev.target.closest && ev.target.closest("#ideArbol")) { ev.preventDefault(); renombrarArchivoIde(ide.activo); }
+          else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === "z" && ev.target.closest?.("#ideArbol, .ide-aviso-lixeira") && deshacerLixeiraIde?.est === ide) { ev.preventDefault(); deshacerBorradoIde(); }
           else if ((ev.ctrlKey || ev.metaKey) && ev.key === "\\") { ev.preventDefault(); alternarDivisionIde(); }
           else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === "m") { ev.preventDefault(); mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"); }
           else if (ev.key === "Escape" && !$("#ideAtajosPanel").hidden) { ev.preventDefault(); $("#ideAtajosCerrar").click(); }
@@ -12098,6 +12115,7 @@ SOFTWARE.
           ["renombrar", t("Renomear símbolo"), ["F2"], evento => evento?.target?.closest("#ideArbol") ? renombrarArchivoIde(ide.activo) : renombrarDesdeEditorIde(editorActivoLspIde())],
           ...(herramientasProyectoPcIde(ide) ? [
             ["refactorizar", t("Refatorar…"), ["Ctrl+Shift+R"], () => refactorizarLspIde(editorActivoLspIde())],
+            ...(window.codestudioNativo ? [["lixeira", t("Lixeira do projeto…"), [], () => abrirLixeiraIde()]] : []),
             ["proyectoAnterior", t("Projeto anterior"), ["Ctrl+Alt+ArrowLeft"], () => recorrerProyectosAbiertosIde(-1)],
             ["proyectoSiguiente", t("Próximo projeto"), ["Ctrl+Alt+ArrowRight"], () => recorrerProyectosAbiertosIde(1)]
           ] : []),
@@ -20290,7 +20308,7 @@ self.addEventListener("fetch", evento => {
 
       async function operarDiscoPcIde(est, accion, datos, abrirCreado = true) {
         if (!espacioPcVivo(est)) return;
-        await discoPcIde(est, accion, datos);
+        const respuesta = await discoPcIde(est, accion, datos);
         const historiales = new Map();
         if (accion === "borrar") {
           est.archivos = est.archivos.filter(a => {
@@ -20337,11 +20355,123 @@ self.addEventListener("fetch", evento => {
           partes.forEach((_, i) => est.cerradas.delete(partes.slice(0, i + 1).join("/")));
           if (datos.carpeta) pintarArbolIde(); else abrirArchivoIde(datos.ruta);
         }
+        return respuesta;
       }
 
       function borrarRutaPcIde(est, ruta, carpeta) {
         confirm(carpeta ? t("Apagar pasta?") : t("Apagar arquivo?"), t("\"{nome}\" vai para a lixeira.", { nome: ruta }),
-          () => cambiarDiscoPcIde(est, "borrar", { ruta }));
+          () => cambiarDiscoPcIde(est, "borrar", { ruta }).then(resultado => {
+            if (!resultado?.id || !window.codestudioNativo || !espacioPcVivo(est)) return;
+            avisoLixeiraIde(est, resultado);
+            // sin foco (el botón borrado salió de la árbol), la árbol lo recibe para que Ctrl+Z funcione
+            if (document.activeElement === document.body && ide === est) $("#ideArbol")?.focus({ preventScroll: true });
+          }));
+      }
+
+      // ---- Lixeira do projeto (solo el programa de Linux) ----
+      // El ayudante mueve lo apagado a <proyecto>/.codestudio/lixeira: «Desfazer» (o Ctrl+Z en la árbol) lo devuelve
+      // en el momento, y el diálogo del menú lo lista para restaurar o vaciar (vaciar = papelera del sistema).
+      let deshacerLixeiraIde = null;   // { est, id, aviso, reloj }
+      const SEGUNDOS_AVISO_LIXEIRA = 8;
+      function cerrarAvisoLixeiraIde() {
+        if (!deshacerLixeiraIde) return;
+        clearTimeout(deshacerLixeiraIde.reloj);
+        deshacerLixeiraIde.aviso.remove();
+        deshacerLixeiraIde = null;
+      }
+      function avisoLixeiraIde(est, elemento) {
+        cerrarAvisoLixeiraIde();
+        const aviso = textoFaseIde("div", "", "ide-aviso-lixeira");
+        aviso.setAttribute("role", "status");
+        const texto = textoFaseIde("span", t("{nome} foi para a Lixeira", { nome: elemento.nombre }));
+        texto.title = elemento.ruta;
+        aviso.append(texto, botonFaseIde(t("Desfazer"), () => deshacerBorradoIde()));
+        document.body.append(aviso);
+        const pendiente = { est, id: elemento.id, aviso, reloj: 0 };
+        const programar = () => { clearTimeout(pendiente.reloj); pendiente.reloj = setTimeout(cerrarAvisoLixeiraIde, SEGUNDOS_AVISO_LIXEIRA * 1000); };
+        // mientras el ratón o el foco están en el aviso, no desaparece
+        aviso.addEventListener("pointerenter", () => clearTimeout(pendiente.reloj));
+        aviso.addEventListener("pointerleave", programar);
+        aviso.addEventListener("focusin", () => clearTimeout(pendiente.reloj));
+        aviso.addEventListener("focusout", programar);
+        aviso.addEventListener("keydown", evento => {
+          if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "z") { evento.preventDefault(); deshacerBorradoIde(); }
+        });
+        deshacerLixeiraIde = pendiente;
+        programar();
+      }
+      function deshacerBorradoIde() {
+        const pendiente = deshacerLixeiraIde;
+        if (!pendiente) return;
+        cerrarAvisoLixeiraIde();
+        return restaurarLixeiraIde(pendiente.est, pendiente.id);
+      }
+      function restaurarLixeiraIde(est, id, propagar = false) {
+        if (!espacioPcVivo(est)) return Promise.resolve(null);
+        return encolarDiscoPcIde(est, async () => {
+          const resultado = await discoPcIde(est, "lixeira/restaurar", { id });
+          await actualizarArbolPcIde(est);
+          if (espacioPcVisible(est)) {
+            estadoIde(resultado.renombrado
+              ? t("Restaurado como \"{nome}\": já havia um item com o nome original.", { nome: resultado.ruta })
+              : t("\"{nome}\" restaurado.", { nome: resultado.ruta }));
+          }
+          return resultado;
+        }, propagar);
+      }
+      async function abrirLixeiraIde() {
+        const est = ide;
+        if (!est?.pc || !espacioPcVivo(est)) return estadoIde(t("Vincule uma pasta do PC para continuar."));
+        const dialogo = dialogoFaseIde(t("Lixeira do projeto"));
+        const explicacion = textoFaseIde("p", t("Arquivos e pastas apagados em {nome}. Esvaziar manda tudo para a lixeira do sistema.",
+          { nome: rotuloProyectoEspacioIde(est.ej.pc) }), "muted");
+        const lista = textoFaseIde("ul", "", "ide-lixeira-lista"), detalle = textoFaseIde("p", "", "muted");
+        detalle.setAttribute("role", "status");
+        const acciones = textoFaseIde("div", "", "ide-fase-acciones");
+        const vaciar = botonFaseIde(t("Esvaziar lixeira"), () => confirm(t("Esvaziar a lixeira do projeto?"),
+          t("Os itens vão para a lixeira do sistema e saem desta lista."), () => encolarDiscoPcIde(est, async () => {
+            try { await discoPcIde(est, "lixeira/esvaziar", {}); }
+            catch (error) { detalle.textContent = mensajePuenteIde(error); }
+            await pintar();
+          })));
+        vaciar.className = "btn small danger";
+        acciones.append(textoFaseIde("span", ""), vaciar);
+        dialogo.append(explicacion, lista, detalle, acciones);
+        async function pintar() {
+          let elementos;
+          try { ({ elementos } = await solicitarPuenteIde("/fs/lixeira?" + new URLSearchParams({ proyecto: est.ej.pc.id }))); }
+          catch (error) {
+            detalle.textContent = error.rutaAusente ? t("Atualize o ajudante do Codestudio para usar a Lixeira.") : mensajePuenteIde(error);
+            elementos = [];
+          }
+          if (!dialogo.isConnected) return;
+          vaciar.disabled = !elementos.length;
+          if (!elementos.length) { lista.replaceChildren(textoFaseIde("li", t("A lixeira está vazia."), "muted")); return; }
+          lista.replaceChildren(...elementos.map(elemento => {
+            const fila = document.createElement("li"), datos = document.createElement("div");
+            const carpeta = elemento.ruta.includes("/") ? elemento.ruta.slice(0, elemento.ruta.lastIndexOf("/") + 1) : "";
+            const nombre = textoFaseIde("strong", elemento.nombre + (elemento.tipo === "carpeta" ? "/" : ""));
+            const quando = fechaGitIde(elemento.fecha);
+            const ruta = textoFaseIde("small", carpeta ? t("Em {caminho}, apagado {quando}", { caminho: carpeta, quando }) : t("Na raiz, apagado {quando}", { quando }));
+            ruta.title = elemento.ruta;
+            datos.append(nombre, ruta);
+            const restaurar = botonFaseIde(t("Restaurar"), async () => {
+              restaurar.disabled = true;
+              if (deshacerLixeiraIde?.id === elemento.id) cerrarAvisoLixeiraIde();
+              let resultado = null;
+              try { resultado = await restaurarLixeiraIde(est, elemento.id, true); }
+              catch (error) { detalle.textContent = mensajePuenteIde(error); }
+              if (resultado?.renombrado) detalle.textContent = t("Restaurado como \"{nome}\": já havia um item com o nome original.", { nome: resultado.ruta });
+              await pintar();
+            });
+            restaurar.setAttribute("aria-label", t("Restaurar {nome}", { nome: elemento.ruta }));
+            fila.append(datos, restaurar);
+            return fila;
+          }));
+        }
+        lista.replaceChildren(textoFaseIde("li", t("Carregando…"), "muted"));
+        dialogo.showModal();
+        await pintar();
       }
 
       // --- Terminales interactivos del PC ---
