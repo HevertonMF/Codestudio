@@ -24,6 +24,7 @@
 import { spawn, execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { atenderDisco, dentroReal } from "./puente_disco.mjs";   // carpetas del disco y terminal completa
@@ -611,9 +612,23 @@ async function peticionLocal(c) {
 }
 
 // ---- resumen de las carpetas vinculadas para el Inicio del programa («Painel do escritório») ----
+// Todo asíncrono y con poco trabajo a la vez: varias carpetas están en NTFS (FUSE), donde cada git status y cada stat
+// cuestan, y el Editor lee del mismo disco al abrirse. Nada de stat/readdir síncronos aquí: no bloquean el event loop.
+// limitador(n): como mucho n tareas a la vez; las demás esperan en orden (la plaza pasa directa a la siguiente).
+export function limitador(maximo) {
+  let activos = 0;
+  const cola = [];
+  return async tarea => {
+    if (activos < maximo) activos++; else await new Promise(ok => cola.push(ok));
+    try { return await tarea(); } finally { const siguiente = cola.shift(); if (siguiente) siguiente(); else activos--; }
+  };
+}
+const PROYECTOS_A_LA_VEZ = 2, STATS_A_LA_VEZ = 2;   // el pool de libuv tiene 4 hilos: quedan 2 libres para el Editor
+const turnoProyecto = limitador(PROYECTOS_A_LA_VEZ), turnoStat = limitador(STATS_A_LA_VEZ);
 async function resumenProyecto(id, p) {
-  const r = { id, nombre: p.nombre, ruta: p.ruta, existe: fs.existsSync(p.ruta) };
-  if (!r.existe) return r;
+  const st = await fsp.stat(p.ruta).catch(() => null);   // carpeta borrada o disco sin montar: sin git ni nada más
+  const r = { id, nombre: p.nombre, ruta: p.ruta, existe: !!st };
+  if (!st) return r;
   const g = (args) => ejecutarGit(p.ruta, args, { timeout: 8000 });
   const rama = await g(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (rama.codigo === 0) {
@@ -625,15 +640,16 @@ async function resumenProyecto(id, p) {
   // notas del proyecto (notas/*.md): título, fecha y la primera tarea sin hacer
   const dirNotas = path.join(p.ruta, "notas"), notas = [];
   try {
-    for (const n of fs.readdirSync(dirNotas).filter(x => x.endsWith(".md")).sort().reverse().slice(0, 5)) {
-      const texto = fs.readFileSync(path.join(dirNotas, n), "utf8").slice(0, 50_000);
+    for (const n of (await fsp.readdir(dirNotas)).filter(x => x.endsWith(".md")).sort().reverse().slice(0, 5)) {
+      const abs = path.join(dirNotas, n);
+      const [completo, stNota] = await Promise.all([fsp.readFile(abs, "utf8"), fsp.stat(abs)]), texto = completo.slice(0, 50_000);
       const pendientes = [...texto.matchAll(/^\s*[-*] \[ \] (.+)$/gm)].map(m => m[1].trim()).filter(Boolean);
-      notas.push({ archivo: "notas/" + n, titulo: (texto.match(/^#\s+(.+)$/m) || [])[1]?.trim() || n, fecha: fs.statSync(path.join(dirNotas, n)).mtimeMs,
+      notas.push({ archivo: "notas/" + n, titulo: (texto.match(/^#\s+(.+)$/m) || [])[1]?.trim() || n, fecha: stNota.mtimeMs,
         pendientes: pendientes.length, primerPendiente: pendientes[0] || "" });
     }
   } catch {}
   r.notas = notas;
-  try { r.modificado = fs.statSync(p.ruta).mtimeMs; } catch {}
+  r.modificado = st.mtimeMs;
   return r;
 }
 // «O meu dia»: lo que quedó sin commit. Ligero: solo git status y stat de cada archivo, con tiempo corto por proyecto.
@@ -655,10 +671,10 @@ async function pendienteProyecto(raiz) {
     if (rutas.size >= MAX_ARCHIVOS_STAT) break;
   }
   const todos = [];
-  for (const rel of rutas) {
-    try { const st = fs.lstatSync(path.join(raiz, rel)); if (st.isFile() || st.isSymbolicLink()) todos.push({ ruta: rel, mtime: st.mtimeMs }); } catch {}
-  }
-  todos.sort((a, b) => b.mtime - a.mtime);
+  await Promise.all([...rutas].map(rel => turnoStat(async () => {
+    try { const st = await fsp.lstat(path.join(raiz, rel)); if (st.isFile() || st.isSymbolicLink()) todos.push({ ruta: rel, mtime: st.mtimeMs }); } catch {}
+  })));
+  todos.sort((a, b) => b.mtime - a.mtime || (a.ruta < b.ruta ? -1 : a.ruta > b.ruta ? 1 : 0));   // mismo orden aunque los stat acaben en otro orden
   const n = Number(adelante.stdout.trim());
   return { archivos: todos.slice(0, 10), ultimoTrabajo: todos[0]?.mtime ?? null,
     ramaSinPush: adelante.codigo === 0 && Number.isFinite(n) ? n : null, _todos: todos };
@@ -697,7 +713,7 @@ async function semanaEscritorio() {
 }
 async function resumenEscritorio() {
   const lista = Object.entries(leerConfig().proyectos).slice(0, 30);
-  const proyectos = await Promise.all(lista.map(([id, p]) => resumenProyecto(id, p).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false }))));
+  const proyectos = await Promise.all(lista.map(([id, p]) => turnoProyecto(() => resumenProyecto(id, p)).catch(() => ({ id, nombre: p.nombre, ruta: p.ruta, existe: false }))));
   const [desde, hasta] = rangoAyer(), ayer = [];
   for (const r of proyectos) {
     if (!r.pendiente) continue;
