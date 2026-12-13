@@ -7040,7 +7040,8 @@ SOFTWARE.
           const { proyectos, ayer } = await solicitarPuenteIde("/escritorio", { espera:60000 });
           if (!seccion.isConnected || !$("#inicio.active")) return;
           carga.remove();
-          const recientes = comoLista(proyectos);
+          // la carpeta de instalación (codestudio-app) no es un proyecto del usuario
+          const recientes = comoLista(proyectos).filter(p => !/(?:^|[/\\])codestudio-app[/\\]?$/.test(p?.ruta || ""));
           const actualizado = ayer !== undefined || recientes.some(proyecto => proyecto.pendiente);
           const abrir = abrirProyectoInicioPrograma;
           pintarAyerOficinaIde(seccion, ayer, recientes, abrir);
