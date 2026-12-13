@@ -84,7 +84,7 @@ function fuenteCodestudio() {
   try {
     const real = fs.realpathSync(ruta);
     const id = crypto.createHash("sha1").update(real).digest("hex").slice(0, 12);
-    return { id, nombre: "CodeStudio · Código-fonte", ruta: real };
+    return { id, nombre: "Codestudio", ruta: real };
   } catch { return null; }
 }
 const hash = t => crypto.createHash("sha256").update(String(t)).digest("hex");

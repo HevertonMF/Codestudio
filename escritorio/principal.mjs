@@ -269,7 +269,7 @@ function crearVentana() {
   ventana.webContents.on("will-prevent-unload", evento => {
     const eleccion = dialog.showMessageBoxSync(ventana, {
       type: "warning",
-      title: "CodeStudio",
+      title: "Codestudio",
       message: "Há alterações sem salvar.",
       detail: "Volte ao editor para salvar suas alterações ou continue sem salvar.",
       buttons: ["Voltar ao editor", "Continuar sem salvar"],
