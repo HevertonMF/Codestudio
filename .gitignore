@@ -22,3 +22,5 @@ importar/
 # Programa de Linux (Electron): lo generado y la copia del ayudante
 escritorio/dist/
 escritorio/ayudante/
+# la copia de web/ que el programa sirve siempre en 127.0.0.1 (la pone copiar_scripts.mjs)
+escritorio/web_local/
