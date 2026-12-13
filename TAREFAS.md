@@ -77,7 +77,8 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
-- [ ] Orquestração — pendências com ação clara: em cada entrega dizer o que falta (revisar o resultado, resolver conflito ou aprovar) e uma lista para decidir por onde começar — Codex — web/index.html (vista orquestacion); começa quando a Lixeira do projeto terminar (mesmo arquivo)
+- [ ] Orquestração — pendências com ação clara, revisar a entrega (diff, Juntar/Pedir ajuste/Descartar), avisos, histórico, testes antes de aprovar, repetir/continuar — Codex — web/index.html (orquestacion), scripts/orquestacion*.mjs; começa quando a Lixeira terminar
+- [ ] Editor — árvore/Git com cache, terminal como no VS Code, diff antes de commitar, buscar e substituir, Ctrl+P, faixa Abrir pasta e nome cortado — Claude — web/index.html (editor), scripts/puente_disco.mjs, scripts/puente_pc.mjs; começa quando a Orquestração terminar
 ### CRM da assessoria — leva 2 (10/12/2026)
 - [x] Localização do histórico do cliente — GPT worker — Títulos dos 37 eventos, detalhes de pagamento e tarefas de IA traduzidos em PT/ES, inclusive em registros antigos. Suite completa passou (110 Node, 11 Python). Revisão pelo Claude pendente.
 - [x] R6-9 — Exclusão de cópias do CRM — GPT worker — Permite apagar cada cópia após confirmação irreversível.
