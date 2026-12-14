@@ -38,11 +38,19 @@ button, select {
   font: inherit;
 }
 button { display: grid; place-items: center; width: 44px; height: 42px; padding: 0; }
+/* Reservar el ancho de la cuenta para que no se desplacen los controles de música. */
 #foco {
-  display:flex; align-items:center; justify-content:center; gap:8px; width:auto; min-width:62px;
-  padding-inline:8px; app-region:no-drag; font-variant-numeric:tabular-nums;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex: none; width: 112px; padding-inline: 8px; app-region: no-drag;
+  border: 1px solid var(--ds-linea); font-weight: 600;
 }
-#foco[data-activo] { color:var(--ds-palabra-clave); background:var(--ds-panel-elevado); }
+#focoTiempo { font-variant-numeric: tabular-nums; line-height: 1.25; }
+#foco[data-activo] {
+  background: var(--ds-panel-elevado); color: var(--ds-verde-agua);
+  border-color: currentColor;
+}
+#foco:hover { background: var(--ds-linea); }
+#foco:focus-visible { border-color: transparent; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
 button:not(:disabled):hover, select:not(:disabled):hover { background: var(--ds-linea); }
 button:disabled, select:disabled { color: var(--ds-texto-secundario); opacity: .85; }
