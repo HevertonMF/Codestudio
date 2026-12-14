@@ -4194,6 +4194,11 @@
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-activeline .CodeMirror-linenumber { color:var(--ed-texto); font-weight:700; }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-activeline-gutter { background:var(--ed-panel-elevado); }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-cursor { border-left:2px solid var(--ed-verde-agua); }
+    /* cursor en bloque verde agua (segunda ronda): ancho de un carácter, por debajo del texto para que la letra se siga leyendo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio div.CodeMirror-cursors { z-index:1; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-cursor {
+      border-left:0; width:.6em; background:color-mix(in srgb,var(--ed-verde-agua) 78%,transparent); border-radius:1px;
+    }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-keyword,.cm-tag) { color:var(--ed-palabra-clave); font-weight:600; }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-def,.cm-builtin,.cm-attribute,.cm-property) { color:var(--ed-funcion); }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-string,.cm-string-2) { color:var(--ed-verde-agua); }
@@ -12521,6 +12526,8 @@ SOFTWARE.
           : opciones.fuente === "monospace" ? "monospace" : "var(--mono)";
       }
 
+      const movimientoReducidoIde = matchMedia("(prefers-reduced-motion: reduce)");
+      let escuchaMovimientoIde = false;
       function aplicarPreferenciasIde(cm, opciones = preferenciasIde()) {
         const envoltura = cm.getWrapperElement();
         const fuente = fuenteCodigoIde(opciones);
@@ -12531,6 +12538,16 @@ SOFTWARE.
           tabSize: opciones.tabulacion, indentUnit: opciones.tabulacion, indentWithTabs: !opciones.usarEspacios,
           autoCloseBrackets: opciones.cerrarPares, lineWrapping: opciones.ajuste
         })) cm.setOption(clave, valor);
+        if (window.codestudioNativo && envoltura.closest("#editor")) {
+          // cursor en bloque del programa: parpadea como en el modelo, salvo con «reducir movimiento» (0 = fijo)
+          cm.setOption("cursorBlinkRate", movimientoReducidoIde.matches ? 0 : 530);
+          if (!escuchaMovimientoIde) {
+            escuchaMovimientoIde = true;
+            movimientoReducidoIde.addEventListener("change", () => {
+              for (const editor of [ide?.cm, ide?.cm2]) if (editor) editor.setOption("cursorBlinkRate", movimientoReducidoIde.matches ? 0 : 530);
+            });
+          }
+        }
         envoltura.classList.add("ide-preferencias-cm");
         if (cm.espaciosIde) cm.removeOverlay(cm.espaciosIde);
         cm.espaciosIde = null;
