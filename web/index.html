@@ -4558,8 +4558,8 @@
         font-weight:700; text-transform:uppercase; line-height:1.55;
         min-width:3em; padding-inline:0;
       }
-      & #ideArbol .ide-arch[data-selo-tipo]::before { font-size:calc(var(--ide-letra-arbol, 16.5px) * .85); }
-      & #ide .ide-pestana .ide-lenguaje-pestana { font-size:calc(var(--ide-letra-pestanas, 16.5px) * .85); padding-inline:4px; }
+      & #ideArbol .ide-arch[data-selo-tipo]::before { font-size:calc(var(--ide-letra-arbol, 16.5px) * .91); }
+      & #ide .ide-pestana .ide-lenguaje-pestana { font-size:calc(var(--ide-letra-pestanas, 16.5px) * .91); padding-inline:4px; }
       & #ideArbol .ide-arch[data-selo-tipo="PY"]::before,
       & #ide .ide-pestana [data-lenguaje="python"] { background:var(--ds-violeta); color:var(--ds-sobre-violeta); }
       & #ideArbol .ide-arch[data-selo-tipo="JS"]::before,
@@ -4573,8 +4573,11 @@
       & :is(.ide-filtro,.ide-buscar input) { font-size:var(--ed-letra-base); border-radius:8px; }
       & .ide-pestana.navweb-pestana.active { box-shadow:inset 0 4px var(--ds-verde-agua), inset 0 0 0 1px var(--ds-verde-agua); }
       & #idePestanas.navweb-encima > .ide-pestana.active:not(.navweb-pestana) { background:transparent; box-shadow:none; }
+      & #idePestanas.navweb-encima > .ide-pestana:not(.navweb-pestana) .ide-pestana-nombre { color:var(--ds-texto-secundario); font-weight:500; }
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel {
+      /* La vista actual debe heredar la visibilidad del navegador al volver al código. */
+      &[inert] .navweb-vista.navweb-actual { visibility:inherit; }
       & .navweb-barra { background:var(--ds-panel-elevado); gap:8px; padding:4px 8px; }
       & .navweb-barra button { background:var(--ds-panel); color:var(--ds-texto); border:1px solid var(--ds-linea); border-radius:6px; }
       & .navweb-barra button:hover:not(:disabled) { background:var(--ds-fondo); border-color:var(--ds-texto-secundario); }
@@ -4608,6 +4611,8 @@
       & #ideGuardadoRodape.con-cambios:not(:empty) { color:var(--ds-ambar); }
       & #ideGuardadoRodape.con-cambios:not(:empty)::before { content:"●" / ""; color:inherit; }
       & .ide-pestana-sucia { background:var(--ds-ambar); width:.55em; height:.55em; }
+      & .CodeMirror.cm-s-codestudio .CodeMirror-linenumber { color:var(--ds-texto-secundario); }
+      & .CodeMirror.cm-s-codestudio .CodeMirror-cursor { background:var(--ds-verde-agua); }
       & .CodeMirror.cm-s-codestudio .CodeMirror-activeline-gutter { box-shadow:inset 4px 0 var(--ds-violeta); }
       & #ideArbol .ide-abrir-acciones:is(:hover,[aria-expanded="true"]) {
         color:var(--ds-texto); background:var(--ds-linea);
