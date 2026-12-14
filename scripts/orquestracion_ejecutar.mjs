@@ -19,6 +19,11 @@
 //   GET  /pc/orquestacion/flujos → { flujos }   POST { accion: "guardar"|"borrar", ... } → { flujo?, flujos }
 //   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea } → { ejecucion_flujo, pasos: [ids] }
 //   GET  /pc/orquestacion/flujos/ejecuciones → [{ id, flujo_id, nombre, estado, paso_actual, pasos, inicio, fin? }]
+//   GET  /pc/orquestacion/entrega?id=&archivo=? → revisar la entrega (ej-/fe-/pa-): archivos +/− contra la base y,
+//        con «archivo», su diff (solo lectura) | POST /pc/orquestacion/entrega/juntar { id } → merge en la base solo
+//        si limpio (con conflicto: { conflicto: true, archivos } y la base intacta) | POST .../entrega/ajuste
+//        { id, pedido } → mismo agente/worktree (equipo: mecanismo de ajuste existente) | POST .../entrega/descartar
+//        { id, confirmado: true } → quita el worktree solo si limpio, nunca --force, la rama solo con «branch -d»
 //
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
@@ -106,7 +111,7 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s", juntada_en: "n", descartada_en: "n",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -135,7 +140,7 @@ export function normalizarEjecutar(d) {
   const lista = (v) => (Array.isArray(v) ? v : []);
   const ejecuciones = lista(d?.ejecuciones)
     .filter(x => x && typeof x.id === "string" && x.id.startsWith("ej-") && AGENTES_EJECUTAN.includes(x.agente) && ESTADOS.includes(x.estado))
-    .map(x => copiarCampos(x, CAMPOS_EJ)).slice(-MAX_GUARDADAS);
+    .map(x => ({ ...copiarCampos(x, CAMPOS_EJ), conflictos_juntar: lista(x.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100) })).slice(-MAX_GUARDADAS);
   const flujos = lista(d?.flujos)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fl-") && texto(f.nombre, MAX_NOMBRE) && pasosValidos(f.pasos))
     .map(f => ({ id: f.id.slice(0, 40), nombre: texto(f.nombre, MAX_NOMBRE), pasos: pasosValidos(f.pasos),
@@ -143,14 +148,16 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s" }),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s", juntada_en: "n", descartada_en: "n" }),
+      conflictos_juntar: lista(f.conflictos_juntar).filter(x => typeof x === "string").slice(0, 100),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   const revisiones_equipo = lista(d?.revisiones_equipo).filter(r => typeof r?.grupo === "string" && r.grupo.startsWith("pa-"))
     .map(r => ({
       ...copiarCampos(r, { grupo: "s", estado: "s", rama: "s", worktree: "s", repo: "s", inicio: "n", fin: "n",
         pruebas: "s", salida: "s", error: "s", agente: "s", base_sha: "s", conflicto_sha: "s",
-        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n" }),
+        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n", juntada_en: "n", descartada_en: "n" }),
+      conflictos_juntar: lista(r.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100),
       anteriores: lista(r.anteriores).filter(x => idValido(x)).slice(-20),
       pendientes: lista(r.pendientes).filter(x => /^[0-9a-f]{40,64}$/.test(x?.sha) && usaRama(x.agente)).slice(0, 12),
       conflictos: lista(r.conflictos).filter(f => typeof f === "string").slice(0, 100),
@@ -180,12 +187,18 @@ function publica(ej) {
   if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
   if (ej.atencion && ACTIVOS.has(ej.estado)) r.atencion = true;
+  if (ej.juntada_en) r.juntada_en = ej.juntada_en;
+  if (ej.descartada_en) r.descartada_en = ej.descartada_en;
+  if (ej.conflictos_juntar?.length) r.conflictos_juntar = ej.conflictos_juntar;
   return r;
 }
 const publicaFlujoEj = f => {
   const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
     total_pasos: f.definicion.length };
   for (const k of ["fin", "rama", "worktree", "error", "modo"]) if (f[k] !== undefined) r[k] = f[k];
+  if (f.juntada_en) r.juntada_en = f.juntada_en;
+  if (f.descartada_en) r.descartada_en = f.descartada_en;
+  if (f.conflictos_juntar?.length) r.conflictos_juntar = f.conflictos_juntar;
   return r;
 };
 
@@ -2089,6 +2102,229 @@ export function ejecucionesParaPanel(e) {
   };
 }
 
+// ---- revisar la entrega dentro del programa (diff, juntar, pedir ajuste, descartar) ----
+// Una «entrega» es la rama/worktree de un agente: una ejecución suelta (ej-), un flujo (fe-) o la
+// revisión del equipo (pa-, la rama integrada). El diff es contra la base de la que salió la rama
+// (base_sha) y es solo lectura. «Juntar» hace merge de la rama en la rama base SOLO si sale limpio:
+// primero se comprueba con «git merge-tree» (no toca el repositorio) y, si hay conflicto, no se
+// intenta el merge: se guardan los archivos en conflicto (la pendencia pasa a «Resolver conflito»)
+// y la base queda como estaba. «Descartar» quita el worktree solo si está limpio y nunca con
+// --force; la rama solo se borra con «git branch -d» (que se niega si hay trabajo sin juntar: en
+// ese caso la rama se conserva para poder recuperarla). «Pedir ajuste» manda el texto al mismo
+// agente en el mismo worktree (en el equipo, por el mecanismo de ajuste que ya existe).
+const MAX_DIFF_ARCHIVO = 60_000, MAX_ARCHIVOS_ENTREGA = 200;
+const ramaBaseValida = b => typeof b === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(b) && !b.includes("..") && !b.endsWith("/") && !shaValido(b);
+
+function entregaDe(e, id) {
+  if (typeof id !== "string") return null;
+  if (id.startsWith("pa-")) {
+    const revision = e.revisiones_equipo.find(r => r.grupo === id);
+    if (!revision) return null;
+    const delGrupo = e.ejecuciones.filter(x => x.grupo_equipo === id);
+    return { id, tipo: "equipo", registro: revision, rama: revision.rama, worktree: revision.worktree,
+      repo: revision.repo, base: delGrupo.find(x => x.base)?.base, base_sha: revision.base_sha || delGrupo.find(x => shaValido(x.base_sha))?.base_sha,
+      titulo: delGrupo[0]?.pedido_equipo || delGrupo[0]?.titulo || id, estado: revision.estado,
+      activa: revision.estado === "reuniendo" || revisionOcupada(revision) };
+  }
+  if (id.startsWith("fe-")) {
+    const fe = e.flujos_ejec.find(f => f.id === id);
+    if (!fe) return null;
+    const pasos = (fe.pasos || []).map(p => buscarEj(e, p)).filter(Boolean);
+    const agente = [...pasos].reverse().find(x => usaRama(x.agente))?.agente
+      || [...(fe.definicion || [])].reverse().find(p => usaRama(p.agente))?.agente;
+    return { id, tipo: "flujo", registro: fe, rama: fe.rama, worktree: fe.worktree, repo: fe.repo,
+      base: fe.base, base_sha: fe.base_sha, agente, titulo: fe.nombre || fe.tarea || id, estado: fe.estado,
+      activa: fe.estado === "ejecutando" };
+  }
+  const ej = buscarEj(e, id);
+  if (!ej) return null;
+  if (ej.ejecucion_flujo) return entregaDe(e, ej.ejecucion_flujo);
+  if (ej.revision_equipo) return entregaDe(e, ej.revision_equipo);
+  if (ej.grupo_equipo && e.revisiones_equipo.some(r => r.grupo === ej.grupo_equipo)) return entregaDe(e, ej.grupo_equipo);
+  return { id, tipo: "ejecucion", registro: ej, rama: ej.rama, worktree: ej.worktree, repo: ej.repo,
+    base: ej.base, base_sha: ej.base_sha, agente: ej.agente, titulo: ej.titulo || id, estado: ej.estado,
+    activa: ACTIVOS.has(ej.estado) };
+}
+function entregaComprobada(id) {
+  const entrega = entregaDe(leerGuardado(), id);
+  if (!entrega) throw falla("no_existe", 404);
+  if (!entrega.repo || !ramaValida(entrega.rama) || !shaValido(entrega.base_sha)) throw falla("entrega_sin_rama", 409);
+  return entrega;
+}
+function marcarEntrega(id, cambios, nota) {
+  cambiar(e => {
+    const entrega = entregaDe(e, id);
+    if (!entrega) return;
+    Object.assign(entrega.registro, cambios);
+    if (nota) anotarOrquestacion(e, nota);
+  });
+}
+// archivos con cambios sin commit en una carpeta (solo lectura); null si no se puede mirar
+async function suciosDe(carpeta) {
+  if (!carpeta || !fs.existsSync(carpeta)) return null;
+  const r = await ejecutarGit(carpeta, ["status", "--porcelain", "-z"], { timeout: 15_000 });
+  if (r.codigo !== 0) return null;
+  const partes = r.stdout.split("\0").filter(Boolean), archivos = [];
+  for (let i = 0; i < partes.length; i++) {
+    const estado = partes[i].slice(0, 2), ruta = partes[i].slice(3);
+    if (estado.includes("R") || estado.includes("C")) i++;   // con -z el origen va en la entrada siguiente
+    if (ruta) archivos.push(ruta);
+  }
+  return archivos;
+}
+async function archivosEntrega(entrega) {
+  const puntaRama = await punta(entrega.repo, entrega.rama);
+  if (!puntaRama) throw falla("entrega_rama", 409);
+  const rango = `${entrega.base_sha}...${puntaRama}`;
+  const num = await ejecutarGit(entrega.repo, ["-c", "core.quotepath=off", "diff", "--numstat", "-z", "--no-renames", rango],
+    { timeout: 30_000, maxBuffer: 4_000_000 });
+  if (num.codigo !== 0) throw falla("entrega_rama", 409);
+  const archivos = [];
+  for (const entrada of num.stdout.split("\0").filter(Boolean)) {
+    const m = entrada.match(/^(\d+|-)\t(\d+|-)\t([\s\S]+)$/);
+    if (!m) continue;
+    archivos.push({ ruta: m[3], adicoes: Number(m[1]) || 0, remocoes: Number(m[2]) || 0, ...(m[1] === "-" ? { binario: true } : {}) });
+  }
+  const cuenta = await ejecutarGit(entrega.repo, ["rev-list", "--count", `${entrega.base_sha}..${puntaRama}`], { timeout: 15_000 });
+  return { punta: puntaRama, archivos, commits: Number(cuenta.stdout.trim()) || 0 };
+}
+
+export async function revisarEntrega(id, archivo) {
+  const entrega = entregaComprobada(id);
+  const { punta: puntaRama, archivos, commits } = await archivosEntrega(entrega);
+  const r = { id: entrega.id, tipo: entrega.tipo, titulo: corto(entrega.titulo, MAX_TITULO), estado: entrega.estado,
+    ...(entrega.agente ? { agente: entrega.agente } : {}), rama: entrega.rama, base: entrega.base || null,
+    base_sha: entrega.base_sha, punta: puntaRama, commits, archivos: archivos.slice(0, MAX_ARCHIVOS_ENTREGA),
+    total_archivos: archivos.length,
+    adicoes: archivos.reduce((s, a) => s + a.adicoes, 0), remocoes: archivos.reduce((s, a) => s + a.remocoes, 0),
+    sucio: (await suciosDe(entrega.worktree)) || [], activa: entrega.activa,
+    conflictos: entrega.registro.conflictos_juntar || [],
+    ...(entrega.registro.juntada_en ? { juntada_en: entrega.registro.juntada_en } : {}),
+    ...(entrega.registro.descartada_en ? { descartada_en: entrega.registro.descartada_en } : {}) };
+  if (archivo) {
+    if (!archivos.some(a => a.ruta === archivo)) throw falla("no_existe", 404);
+    const diff = await ejecutarGit(entrega.repo,
+      ["-c", "core.quotepath=off", "diff", "--no-color", "--no-renames", "-U3", `${entrega.base_sha}...${puntaRama}`, "--", `:(literal)${archivo}`],
+      { timeout: 30_000, maxBuffer: 8_000_000 });
+    if (diff.codigo !== 0) throw falla("entrega_rama", 409);
+    r.archivo = archivo;
+    r.diff = diff.stdout.slice(0, MAX_DIFF_ARCHIVO);
+    r.diff_truncado = diff.stdout.length > MAX_DIFF_ARCHIVO;
+  }
+  return r;
+}
+
+export async function juntarEntrega(id) {
+  const entrega = entregaComprobada(id);
+  if (entrega.activa) throw falla("entrega_activa", 409);
+  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
+  if (entrega.tipo === "equipo" && entrega.estado === "conflicto") throw falla("entrega_conflicto", 409);
+  if (!ramaBaseValida(entrega.base)) throw falla("entrega_base", 409);
+  const { punta: puntaRama, commits } = await archivosEntrega(entrega);
+  const sucioWorktree = await suciosDe(entrega.worktree);
+  if (sucioWorktree?.length) throw falla("entrega_sucia", 409, sucioWorktree.slice(0, 20).join("\n"));
+  // la base es el worktree principal del proyecto: tiene que estar en la rama base y limpio
+  const ramaActual = await ejecutarGit(entrega.repo, ["symbolic-ref", "--quiet", "--short", "HEAD"], { timeout: 15_000 });
+  if (ramaActual.stdout.trim() !== entrega.base) throw falla("entrega_base", 409, ramaActual.stdout.trim());
+  if ((await ejecutarGit(entrega.repo, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], { timeout: 15_000 })).codigo === 0)
+    throw falla("base_en_merge", 409);
+  const sucioBase = await suciosDe(entrega.repo);
+  if (sucioBase === null) throw falla("entrega_base", 409);
+  if (sucioBase.length) throw falla("base_sucia", 409, sucioBase.slice(0, 20).join("\n"));
+  const yaJuntada = await ejecutarGit(entrega.repo, ["merge-base", "--is-ancestor", puntaRama, "HEAD"], { timeout: 15_000 });
+  if (yaJuntada.codigo === 0) {
+    marcarEntrega(entrega.id, { juntada_en: entrega.registro.juntada_en || Date.now(), conflictos_juntar: [] });
+    return { id: entrega.id, juntada: true, ya_estaba: true, rama: entrega.rama, base: entrega.base };
+  }
+  if (!commits) throw falla("entrega_sin_cambios", 409);
+  // comprobación en seco: merge-tree no toca ni el índice ni los archivos del proyecto
+  const seco = await ejecutarGit(entrega.repo,
+    ["merge-tree", "--write-tree", "--name-only", entrega.base, entrega.rama], { timeout: 60_000, maxBuffer: 4_000_000 });
+  if (seco.codigo === 1) {
+    const lineas = seco.stdout.split("\n").slice(1);
+    const fin = lineas.findIndex(l => !l.trim());
+    const conflictos = [...new Set(lineas.slice(0, fin < 0 ? undefined : fin).map(l => l.trim()).filter(Boolean))].slice(0, 100);
+    marcarEntrega(entrega.id, { conflictos_juntar: conflictos },
+      `Juntar a entrega ${entrega.rama} em ${entrega.base} tem conflito em ${conflictos.length} arquivo(s).`);
+    return { id: entrega.id, juntada: false, conflicto: true, archivos: conflictos, rama: entrega.rama, base: entrega.base };
+  }
+  if (seco.codigo !== 0) throw falla("entrega_merge", 409, corto(seco.stderr || seco.stdout, MAX_ERROR));
+  const mezcla = await ejecutarGit(entrega.repo, [...(await autorSiFalta(entrega.repo)),
+    "-c", "commit.gpgsign=false", "-c", "rerere.enabled=false",
+    "merge", "--no-ff", "--no-edit", "--no-gpg-sign", "--no-autostash",
+    "-m", `Junta la entrega ${entrega.rama} en ${entrega.base}`, entrega.rama], { timeout: 120_000 });
+  if (mezcla.codigo !== 0) {
+    // no debería pasar tras la comprobación en seco; si pasa, la base vuelve a como estaba
+    await ejecutarGit(entrega.repo, ["merge", "--abort"], { timeout: 30_000 }).catch(() => null);
+    throw falla("entrega_merge", 409, corto(mezcla.stderr || mezcla.stdout, MAX_ERROR));
+  }
+  const cabeza = await ejecutarGit(entrega.repo, ["rev-parse", "HEAD"], { timeout: 15_000 });
+  marcarEntrega(entrega.id, { juntada_en: Date.now(), conflictos_juntar: [] },
+    `Entrega ${entrega.rama} juntada em ${entrega.base}.`);
+  return { id: entrega.id, juntada: true, rama: entrega.rama, base: entrega.base, sha: cabeza.stdout.trim() };
+}
+
+export async function descartarEntrega(id, confirmado) {
+  if (confirmado !== true) throw falla("confirmacion", 400);
+  const entrega = entregaComprobada(id);
+  if (entrega.activa) throw falla("entrega_activa", 409);
+  let worktreeRemovido = false;
+  if (entrega.worktree && fs.existsSync(entrega.worktree)) {
+    // solo se quita un worktree registrado de este repositorio, y nunca el principal
+    const lista = await ejecutarGit(entrega.repo, ["worktree", "list", "--porcelain"], { timeout: 15_000 });
+    const registrados = lista.stdout.split("\n").filter(l => l.startsWith("worktree ")).map(l => l.slice(9).trim());
+    const real = rutaReal(entrega.worktree);
+    if (!registrados.some(r => rutaReal(r) === real) || real === rutaReal(entrega.repo))
+      throw falla("entrega_worktree", 409);
+    const sucio = await suciosDe(entrega.worktree);
+    if (sucio === null) throw falla("entrega_worktree", 409);
+    if (sucio.length) throw falla("entrega_sucia", 409, sucio.slice(0, 20).join("\n"));
+    const quitar = await ejecutarGit(entrega.repo, ["worktree", "remove", entrega.worktree], { timeout: 60_000 });
+    if (quitar.codigo !== 0) throw falla("entrega_worktree", 409, corto(quitar.stderr || quitar.stdout, MAX_ERROR));
+    worktreeRemovido = true;
+  } else {
+    await ejecutarGit(entrega.repo, ["worktree", "prune"], { timeout: 30_000 }).catch(() => null);
+  }
+  // la rama solo se borra si su trabajo ya está en la base («-d» se niega si no; nunca «-D»)
+  let ramaBorrada = false;
+  const borrar = await ejecutarGit(entrega.repo, ["branch", "-d", entrega.rama], { timeout: 30_000 });
+  ramaBorrada = borrar.codigo === 0;
+  marcarEntrega(entrega.id, { descartada_en: Date.now(), conflictos_juntar: [] },
+    `Entrega ${entrega.rama} descartada${ramaBorrada ? "" : " (branch mantida: trabalho ainda não juntado)"}.`);
+  return { id: entrega.id, descartada: true, worktree_removido: worktreeRemovido,
+    rama_borrada: ramaBorrada, rama_conservada: !ramaBorrada, rama: entrega.rama };
+}
+
+export async function pedirAjusteEntrega(id, pedido) {
+  const textoPedido = typeof pedido === "string" ? pedido.trim().slice(0, 2000) : "";
+  if (!textoPedido) throw falla("pedido", 400);
+  const entrega = entregaComprobada(id);
+  if (entrega.tipo === "equipo") return { id: entrega.id, equipo: true, revision: pedirAjusteRevision(entrega.id, textoPedido) };
+  if (entrega.activa) throw falla("entrega_activa", 409);
+  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
+  if (!entrega.agente || !usaRama(entrega.agente)) throw falla("entrega_agente", 409);
+  if (!entrega.worktree || !fs.existsSync(entrega.worktree)) throw falla("entrega_worktree", 409);
+  if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
+  if (!comandoDirecto(entrega.agente, entrega.worktree, "")) throw falla("sin_cli", 503, `${nombreAgente(entrega.agente)} não instalado`);
+  const sucio = await suciosDe(entrega.worktree);
+  if (sucio === null) throw falla("entrega_worktree", 409);
+  if (sucio.length) throw falla("entrega_sucia", 409, sucio.slice(0, 20).join("\n"));
+  const ref = await ejecutarGit(entrega.worktree, ["symbolic-ref", "--quiet", "--short", "HEAD"], { timeout: 15_000 });
+  if (ref.stdout.trim() !== entrega.rama) throw falla("entrega_rama", 409);
+  const registro = entrega.registro;
+  const prompt = [
+    "Ajuste pedido na revisão da entrega. Trabalhe apenas neste diretório, na branch atual.",
+    "Não publique alterações nem faça merge. Preserve o restante da entrega.",
+    `Pedido de ajuste: ${textoPedido}`,
+    COMMIT_AL_TERMINAR,
+  ].join("\n").slice(0, MAX_PROMPT);
+  const nueva = iniciarEjecucion({ agente: entrega.agente, titulo: "Ajuste da entrega", prompt, modo: "directo",
+    rama: entrega.rama, worktree: entrega.worktree, repo: entrega.repo, base: entrega.base, base_sha: entrega.base_sha,
+    proyecto: registro.proyecto, ruta: registro.ruta });
+  marcarEntrega(entrega.id, { conflictos_juntar: [], juntada_en: 0, descartada_en: 0 });
+  return { id: nueva.id, agente: entrega.agente, entrega: entrega.id };
+}
+
 // ---- pendientes con acción clara (para la vista del panel; solo se añade a la respuesta) ----
 // Cada entrega/ejecución se reduce a lo que falta hacer: "conflicto" (resolver conflicto), "error"
 // (falló: ver error), "revisar" (revisar el resultado), "aprobar" (aprobar) o "esperando" (aguardando
@@ -2097,7 +2333,8 @@ export function ejecucionesParaPanel(e) {
 // dentro de cada grupo, lo más antiguo primero.
 const ORDEN_PENDENCIA = { conflicto: 0, error: 1, revisar: 2, aprobar: 3, esperando: 4 };
 function accionDeRevision(revision) {
-  if (!revision || revision.aprobada) return null;
+  if (!revision || revision.aprobada || revision.juntada_en || revision.descartada_en) return null;
+  if (revision.conflictos_juntar?.length) return "conflicto";
   if (revision.estado === "conflicto") return "conflicto";
   if (revision.estado === "error") return "error";
   if (revision.estado === "reuniendo") return "esperando";
@@ -2111,6 +2348,8 @@ function accionDeRevision(revision) {
 function accionDeIntentos(intentos) {
   const ultimos = ultimosIntentos(intentos);
   if (!ultimos.length) return null;
+  if (ultimos.every(e => e.juntada_en || e.descartada_en)) return null;
+  if (ultimos.some(e => e.conflictos_juntar?.length)) return "conflicto";
   if (ultimos.some(e => ACTIVOS.has(e.estado))) return "esperando";
   if (ultimos.some(e => e.estado === "error")) return "error";
   if (ultimos.some(e => e.estado === "terminado")) return "revisar";
@@ -2137,7 +2376,9 @@ export function pendenciasOrquestacion(e) {
   }
   // flujos en secuencia
   for (const f of e.flujos_ejec) {
-    const accion = f.estado === "ejecutando" ? "esperando" : f.estado === "error" ? "error"
+    const accion = f.juntada_en || f.descartada_en ? null
+      : f.conflictos_juntar?.length ? "conflicto"
+      : f.estado === "ejecutando" ? "esperando" : f.estado === "error" ? "error"
       : f.estado === "terminado" ? "revisar" : null;
     anadir(f.id, "flujo", accion, f.nombre || f.tarea, f.inicio);
   }
@@ -2156,9 +2397,10 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
-    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar"];
+    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar",
+    "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar"];
   if (!rutas.includes(ruta)) return false;
-  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado"].includes(ruta) ? "GET"
+  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
   try {
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
@@ -2190,6 +2432,20 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/equipo/revision-muse": responder(200, pedirRevisionMuse((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/equipo/aprobar-revision": responder(200, await aprobarRevision((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/equipo/abrir-revision": responder(200, abrirRevision((await leerCuerpo(req)).id, vincular)); break;
+      case "/pc/orquestacion/entrega":
+        responder(200, await revisarEntrega(url?.searchParams?.get("id") || "", url?.searchParams?.get("archivo") || ""));
+        break;
+      case "/pc/orquestacion/entrega/juntar": responder(200, await juntarEntrega((await leerCuerpo(req)).id)); break;
+      case "/pc/orquestacion/entrega/ajuste": {
+        const c = await leerCuerpo(req);
+        responder(200, await pedirAjusteEntrega(c?.id, c?.pedido));
+        break;
+      }
+      case "/pc/orquestacion/entrega/descartar": {
+        const c = await leerCuerpo(req);
+        responder(200, await descartarEntrega(c?.id, c?.confirmado));
+        break;
+      }
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));

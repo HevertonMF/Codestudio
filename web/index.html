@@ -2554,6 +2554,29 @@
     .es-programa #orquestacion .orq-pendencia-sello[data-accion="error"] { color:#ffb1a1; }
     .es-programa #orquestacion .orq-pendencia-sello[data-accion="revisar"] { color:#ffe1a1; }
     .es-programa #orquestacion .orq-pendencia-sello[data-accion="aprobar"] { color:#a7e8bd; }
+    .es-programa #orquestacion .orq-entrega { display:grid; gap:10px; font-size:17px; }
+    .es-programa #orquestacion .orq-entrega-archivos { display:grid; gap:6px; list-style:none; margin:0; padding:0; }
+    .es-programa #orquestacion .orq-entrega-archivo {
+      width:100%; min-height:52px; text-align:left; display:flex; justify-content:space-between; gap:12px;
+      align-items:center; padding:8px 12px; border:1px solid #ffffff38; border-radius:8px;
+      background:#191919; font-size:17px; overflow-wrap:anywhere;
+    }
+    .es-programa #orquestacion .orq-entrega-archivo:hover { border-color:#a2a2a2; }
+    .es-programa #orquestacion .orq-entrega-archivo:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-entrega-archivo[aria-pressed="true"] { border-color:#93e4e0; }
+    .es-programa #orquestacion .orq-entrega-archivo small { font-size:15px; white-space:nowrap; }
+    .es-programa #orquestacion .orq-entrega-diff {
+      max-height:46vh; overflow:auto; margin:0; padding:10px; border:1px solid #ffffff25; border-radius:6px;
+      background:#171717; font-size:16px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
+    }
+    .es-programa #orquestacion .orq-entrega-diff:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-diff-mas { color:#a7e8bd; }
+    .es-programa #orquestacion .orq-diff-menos { color:#ffb1a1; }
+    .es-programa #orquestacion .orq-entrega-acciones { display:flex; flex-wrap:wrap; gap:10px; }
+    .es-programa #orquestacion .orq-entrega-acciones button { min-height:52px; font-size:17px; padding:8px 18px; }
+    .es-programa #orquestacion .orq-entrega-ajuste { display:grid; gap:10px; }
+    .es-programa #orquestacion .orq-entrega-ajuste[hidden] { display:none; }
+    .es-programa #orquestacion .orq-entrega-ajuste textarea { font-size:17px; }
     #orquestacion .orq-mapa { bottom:14px; right:14px; width:152px; height:87px; padding:0; }
     #orquestacion .orq-mapa svg { display:block; width:100%; height:100%; }
     #orquestacion .orq-panel {
@@ -33390,6 +33413,9 @@ self.addEventListener("fetch", evento => {
               fila.append(ver);
               contenidoEjecucion.append(fila);
             }
+            if (document.body.classList.contains("es-programa") && rama && !activa(item))
+              contenidoEjecucion.append(botonPanel(t("Revisar entrega"),
+                evento => revisarEntregaDialogo(item.id, evento.currentTarget)));
             if (!esDetalleFlujo && activa(item)) {
               const cancelar = botonPanel(t("Cancelar"), async () => {
                 const aviso = avisoHerramienta;
@@ -33523,6 +33549,163 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        // Revisar la entrega dentro del programa: diff por archivo contra la base (solo lectura) y
+        // «Juntar» (merge solo si limpio), «Pedir ajuste» (mismo agente/worktree) y «Descartar»
+        // (confirmación; la puente nunca usa --force). Solo en el programa de Linux.
+        function revisarEntregaDialogo(id, origen) {
+          const dialogo = dialogoOrquestacion("Revisar entrega", origen);
+          dialogo.classList.add("orq-dialogo-resultado", "orq-dialogo-entrega");
+          const aviso = estadoLocal(), conteudo = nodo("section", "", "orq-entrega");
+          dialogo.append(aviso, conteudo);
+          aviso.textContent = t("Carregando…");
+          dialogo.showModal();
+          const mensajes = {
+            entrega_sucia: "A entrega tem mudanças sem commit. Registre ou desfaça antes:",
+            base_sucia: "O projeto tem mudanças sem commit na branch base. Registre ou desfaça antes:",
+            entrega_base: "O projeto não está na branch base da entrega.",
+            base_en_merge: "O projeto já tem um merge em andamento. Resolva antes de juntar.",
+            entrega_sin_cambios: "A entrega não tem commits novos para juntar.",
+            entrega_activa: "A entrega ainda está em andamento.",
+            entrega_descartada: "Esta entrega já foi descartada.",
+            entrega_rama: "A branch da entrega não está disponível.",
+            entrega_sin_rama: "Esta entrega não tem branch para revisar.",
+            entrega_worktree: "O worktree da entrega não está disponível.",
+            entrega_conflicto: "A entrega tem conflito na integração. Resolva antes de juntar.",
+            entrega_agente: "Não há agente para pedir o ajuste desta entrega.",
+          };
+          const mostrarError = error => {
+            aviso.textContent = mensajes[error.message]
+              ? t(mensajes[error.message]) + (error.detalle ? "\n" + error.detalle : "")
+              : errorOrquestacion(error);
+          };
+          const refrescar = () => { void consultar(); void consultarEjecuciones(true); if (vistaHerramienta === "equipo") void consultarEquipe(true); };
+          let entrega = null, archivoActual = "";
+          async function cargar(archivo = "") {
+            try {
+              const query = new URLSearchParams({ id, ...(archivo ? { archivo } : {}) });
+              entrega = await pedirPuente(`/entrega?${query}`, { espera: 30000 });
+              if (!dialogo.open) return;
+              archivoActual = entrega.archivo || "";
+              pintar();
+            } catch (error) { if (dialogo.open) mostrarError(error); }
+          }
+          function pintar() {
+            aviso.textContent = "";
+            conteudo.replaceChildren();
+            conteudo.append(nodo("strong", entrega.titulo),
+              nodo("p", t("Branch {rama} → {base} · {commits} commits · {arquivos} arquivos · +{adicoes} −{remocoes}",
+                { rama: entrega.rama, base: entrega.base || "—", commits: entrega.commits,
+                  arquivos: entrega.total_archivos, adicoes: entrega.adicoes, remocoes: entrega.remocoes }), "meta-tarea"));
+            if (entrega.conflictos?.length) {
+              conteudo.append(nodo("strong", t("Resolver conflito")),
+                nodo("p", t("Juntar tem conflito nestes arquivos. A base não foi tocada:")));
+              const lista = nodo("ul", "");
+              lista.append(...entrega.conflictos.map(ruta => nodo("li", ruta)));
+              conteudo.append(lista);
+            }
+            if (entrega.sucio?.length) {
+              conteudo.append(nodo("p", t("Mudanças sem commit no worktree:")));
+              const lista = nodo("ul", "");
+              lista.append(...entrega.sucio.map(ruta => nodo("li", ruta)));
+              conteudo.append(lista);
+            }
+            if (entrega.juntada_en) conteudo.append(nodo("p", t("Entrega juntada em {base}.", entrega)));
+            if (entrega.descartada_en) conteudo.append(nodo("p", t("Entrega descartada.")));
+            conteudo.append(nodo("h3", t("Arquivos alterados")));
+            if (!entrega.archivos.length) conteudo.append(nodo("p", t("Sem arquivos alterados.")));
+            const lista = nodo("ul", "", "orq-entrega-archivos");
+            for (const archivo of entrega.archivos) {
+              const boton = nodo("button", "", "orq-entrega-archivo");
+              boton.type = "button";
+              boton.setAttribute("aria-pressed", String(archivo.ruta === archivoActual));
+              boton.append(nodo("span", archivo.ruta),
+                nodo("small", archivo.binario ? t("arquivo binário")
+                  : `+${archivo.adicoes} −${archivo.remocoes}`));
+              boton.onclick = () => void cargar(archivo.ruta);
+              const fila = nodo("li", "");
+              fila.append(boton);
+              lista.append(fila);
+            }
+            conteudo.append(lista);
+            if (entrega.diff !== undefined) {
+              conteudo.append(nodo("strong", entrega.archivo));
+              const pre = nodo("pre", "", "orq-entrega-diff");
+              pre.tabIndex = 0;
+              pre.setAttribute("aria-label", t("Diff de {arquivo}", { arquivo: entrega.archivo }));
+              for (const linea of entrega.diff.split("\n")) {
+                const clase = linea.startsWith("+") && !linea.startsWith("+++") ? "orq-diff-mas"
+                  : linea.startsWith("-") && !linea.startsWith("---") ? "orq-diff-menos" : "";
+                pre.append(nodo("span", linea + "\n", clase));
+              }
+              conteudo.append(pre);
+              if (entrega.diff_truncado) conteudo.append(nodo("p", t("Diff truncado: mostrando só o começo.")));
+            }
+            const acciones = nodo("div", "", "orq-entrega-acciones");
+            const ocupado = entrega.activa || entrega.descartada_en;
+            const juntar = botonPanel(t("Juntar"), async () => {
+              juntar.disabled = true;
+              aviso.textContent = "";
+              try {
+                const r = await pedirPuente("/entrega/juntar", { datos: { id }, espera: 120000 });
+                aviso.textContent = r.conflicto
+                  ? t("Juntar tem conflito em {arquivos} arquivo(s). A base não foi tocada.", { archivos: r.archivos.length })
+                  : t("Entrega juntada em {base}.", r);
+                refrescar();
+                await cargar(archivoActual);
+              } catch (error) { mostrarError(error); }
+              finally { juntar.disabled = false; }
+            });
+            juntar.disabled = Boolean(ocupado || entrega.juntada_en || !entrega.commits);
+            const ajuste = nodo("div", "", "orq-entrega-ajuste");
+            ajuste.hidden = true;
+            const textoAjuste = nodo("textarea", "");
+            textoAjuste.rows = 4;
+            textoAjuste.maxLength = 2000;
+            const enviarAjuste = botonPanel(t("Enviar ajuste"), async () => {
+              if (!textoAjuste.value.trim()) { textoAjuste.focus(); return; }
+              enviarAjuste.disabled = true;
+              aviso.textContent = "";
+              try {
+                const r = await pedirPuente("/entrega/ajuste", { datos: { id, pedido: textoAjuste.value } });
+                aviso.textContent = r.equipo ? t("Ajuste enviado à equipe.")
+                  : t("Ajuste enviado a {agente}.", { agente: nombreAgente(r.agente) });
+                ajuste.hidden = true;
+                textoAjuste.value = "";
+                refrescar();
+                await cargar(archivoActual);
+              } catch (error) { mostrarError(error); }
+              finally { enviarAjuste.disabled = false; }
+            });
+            ajuste.append(campo("O que deve ser ajustado?", textoAjuste), enviarAjuste);
+            const pedirAjuste = botonPanel(t("Pedir ajuste"), () => {
+              ajuste.hidden = !ajuste.hidden;
+              if (!ajuste.hidden) textoAjuste.focus();
+            });
+            pedirAjuste.disabled = Boolean(ocupado);
+            const descartar = botonPanel(t("Descartar"), () => {
+              confirm(t("Descartar esta entrega?"),
+                t("Remove o worktree da branch {rama}. Se o trabalho ainda não foi juntado, a branch fica guardada para recuperar.", entrega),
+                async () => {
+                  descartar.disabled = true;
+                  aviso.textContent = "";
+                  try {
+                    const r = await pedirPuente("/entrega/descartar", { datos: { id, confirmado: true }, espera: 120000 });
+                    aviso.textContent = r.rama_conservada
+                      ? t("Entrega descartada. Branch mantida: o trabalho ainda não foi juntado.")
+                      : t("Entrega descartada.");
+                    refrescar();
+                    await cargar(archivoActual);
+                  } catch (error) { mostrarError(error); }
+                  finally { descartar.disabled = false; }
+                });
+            });
+            descartar.disabled = Boolean(ocupado);
+            acciones.append(juntar, pedirAjuste, descartar);
+            conteudo.append(acciones, ajuste);
+          }
+          void cargar();
+        }
+
         function pedirAjusteEntrega(conversa, origen) {
           const dialogo = dialogoOrquestacion("Pedir ajuste", origen);
           const formulario = nodo("form", "", "orq-formulario");
@@ -33604,6 +33787,10 @@ self.addEventListener("fetch", evento => {
             const ocupada = ["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado);
             if (!ocupada && revision.estado === "terminado")
               panel.append(botonPanel(t("Ver resultado"), evento => void verResultadoEquipe(conversa, evento.currentTarget)));
+            if (!ocupada && ["conflicto", "terminado"].includes(revision.estado)
+              && document.body.classList.contains("es-programa"))
+              panel.append(botonPanel(t("Revisar entrega"),
+                evento => revisarEntregaDialogo(conversa.id, evento.currentTarget)));
             if (!ocupada && ["conflicto", "terminado"].includes(revision.estado))
               panel.append(botonPanel(t("Pedir ajuste"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
