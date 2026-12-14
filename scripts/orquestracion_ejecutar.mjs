@@ -2089,6 +2089,68 @@ export function ejecucionesParaPanel(e) {
   };
 }
 
+// ---- pendientes con acción clara (para la vista del panel; solo se añade a la respuesta) ----
+// Cada entrega/ejecución se reduce a lo que falta hacer: "conflicto" (resolver conflicto), "error"
+// (falló: ver error), "revisar" (revisar el resultado), "aprobar" (aprobar) o "esperando" (aguardando
+// agente). Lo concluido/aprobado/cancelado no es pendiente y no sale. Orden: lo que más desbloquea
+// primero (conflictos y fallos, después revisiones, después aprobaciones, por último esperando) y,
+// dentro de cada grupo, lo más antiguo primero.
+const ORDEN_PENDENCIA = { conflicto: 0, error: 1, revisar: 2, aprobar: 3, esperando: 4 };
+function accionDeRevision(revision) {
+  if (!revision || revision.aprobada) return null;
+  if (revision.estado === "conflicto") return "conflicto";
+  if (revision.estado === "error") return "error";
+  if (revision.estado === "reuniendo") return "esperando";
+  if (revision.estado !== "terminado") return null;
+  if (["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado)) return "esperando";
+  // el mismo criterio con el que la pantalla ofrece «Aprovar entrega»
+  if (revision.pruebas === "aprobadas" && (revision.revision_estado === "concluida"
+    || (revision.revision_estado === "parecer" && !revision.ajuste))) return "aprobar";
+  return "revisar";
+}
+function accionDeIntentos(intentos) {
+  const ultimos = ultimosIntentos(intentos);
+  if (!ultimos.length) return null;
+  if (ultimos.some(e => ACTIVOS.has(e.estado))) return "esperando";
+  if (ultimos.some(e => e.estado === "error")) return "error";
+  if (ultimos.some(e => e.estado === "terminado")) return "revisar";
+  return null;   // solo canceladas: nada que hacer
+}
+export function pendenciasOrquestacion(e) {
+  const pendientes = [];
+  const anadir = (id, tipo, accion, titulo, inicio, agente) => {
+    if (accion) pendientes.push({ id, tipo, accion, titulo: corto(texto(titulo, 400) || "(sem título)", MAX_TITULO),
+      inicio: Number(inicio) || 0, ...(agente ? { agente } : {}) });
+  };
+  // grupos en paralelo (la entrega del equipo): manda la revisión si existe
+  const grupos = new Map();
+  for (const x of e.ejecuciones) {
+    if (!x.grupo_equipo) continue;
+    if (!grupos.has(x.grupo_equipo)) grupos.set(x.grupo_equipo, []);
+    grupos.get(x.grupo_equipo).push(x);
+  }
+  for (const [grupo, intentos] of grupos) {
+    const revision = e.revisiones_equipo.find(r => r.grupo === grupo);
+    const accion = revision ? accionDeRevision(revision) : accionDeIntentos(intentos);
+    anadir(grupo, "equipo", accion, intentos[0].pedido_equipo || intentos[0].titulo,
+      Math.min(...intentos.map(x => x.inicio || 0)), revision?.agente);
+  }
+  // flujos en secuencia
+  for (const f of e.flujos_ejec) {
+    const accion = f.estado === "ejecutando" ? "esperando" : f.estado === "error" ? "error"
+      : f.estado === "terminado" ? "revisar" : null;
+    anadir(f.id, "flujo", accion, f.nombre || f.tarea, f.inicio);
+  }
+  // ejecuciones sueltas (las de un grupo/flujo y las correcciones ya salen por su entrega)
+  for (const x of e.ejecuciones) {
+    if (x.grupo_equipo || x.ejecucion_flujo || x.revision_equipo) continue;
+    anadir(x.id, "ejecucion", accionDeIntentos([x]), x.titulo, x.inicio, x.agente);
+  }
+  return pendientes
+    .sort((a, b) => ORDEN_PENDENCIA[a.accion] - ORDEN_PENDENCIA[b.accion] || a.inicio - b.inicio)
+    .slice(0, MAX_LISTA);
+}
+
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",

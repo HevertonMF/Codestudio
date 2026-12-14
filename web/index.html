@@ -2525,6 +2525,35 @@
       font-size:12px; font-variant-numeric:tabular-nums;
       pointer-events:none;
     }
+    .es-programa #orquestacion .orq-pendencias {
+      position:absolute; top:78px; left:50%; translate:-50% 0; z-index:2;
+      width:min(560px,calc(100% - 28px)); max-height:min(46vh,420px); overflow:auto;
+      display:grid; gap:6px; padding:10px 12px; --cristal:#202020f5;
+    }
+    .es-programa #orquestacion .orq-pendencias h2 { font-size:18px; }
+    .es-programa #orquestacion .orq-pendencias ul { display:grid; gap:6px; }
+    .es-programa #orquestacion .orq-pendencia {
+      width:100%; min-height:52px; text-align:left; display:grid; gap:2px;
+      padding:8px 12px; border:1px solid #ffffff38; border-radius:8px; background:#191919;
+      font-size:17px; line-height:1.3;
+    }
+    .es-programa #orquestacion .orq-pendencia:hover { border-color:#a2a2a2; }
+    .es-programa #orquestacion .orq-pendencia:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-pendencia small { font-size:15px; color:var(--orq-secundario); overflow-wrap:anywhere; }
+    .es-programa #orquestacion .orq-pendencia-accion { font-weight:700; }
+    .es-programa #orquestacion [data-accion="conflicto"] .orq-pendencia-accion,
+    .es-programa #orquestacion [data-accion="error"] .orq-pendencia-accion { color:#ffb1a1; }
+    .es-programa #orquestacion [data-accion="revisar"] .orq-pendencia-accion { color:#ffe1a1; }
+    .es-programa #orquestacion [data-accion="aprobar"] .orq-pendencia-accion { color:#a7e8bd; }
+    .es-programa #orquestacion .orq-pendencias-vacio { font-size:16px; color:var(--orq-secundario); }
+    .es-programa #orquestacion .orq-pendencia-sello {
+      display:inline-block; margin-top:4px; padding:3px 10px; border:1px solid currentColor;
+      border-radius:999px; font-size:15px; font-weight:700;
+    }
+    .es-programa #orquestacion .orq-pendencia-sello[data-accion="conflicto"],
+    .es-programa #orquestacion .orq-pendencia-sello[data-accion="error"] { color:#ffb1a1; }
+    .es-programa #orquestacion .orq-pendencia-sello[data-accion="revisar"] { color:#ffe1a1; }
+    .es-programa #orquestacion .orq-pendencia-sello[data-accion="aprobar"] { color:#a7e8bd; }
     #orquestacion .orq-mapa { bottom:14px; right:14px; width:152px; height:87px; padding:0; }
     #orquestacion .orq-mapa svg { display:block; width:100%; height:100%; }
     #orquestacion .orq-panel {
@@ -31685,6 +31714,11 @@ self.addEventListener("fetch", evento => {
               ${botonIcono("chat", "chat", "Chat de teste")}
             </div>
           </header>
+          <section class="orq-pendencias orq-vidrio" data-orq-pendencias hidden aria-labelledby="orq-titulo-pendencias">
+            <h2 id="orq-titulo-pendencias" data-i18n="Pendências">${t("Pendências")}</h2>
+            <ul data-orq-lista-pendencias></ul>
+            <p class="orq-pendencias-vacio" data-orq-pendencias-vacio hidden></p>
+          </section>
           <div class="orq-atajos">
             ${botonIcono("agregar", "agregar", "Adicionar nós")}
             ${botonIcono("actividad", "registro", "Registro de atividade")}
@@ -32296,8 +32330,39 @@ self.addEventListener("fetch", evento => {
           return boton;
         }
 
+        let revisionPendencias = "";
+        function pintarPendencias() {
+          const caja = control("pendencias");
+          if (!document.body.classList.contains("es-programa") || !datos) { caja.hidden = true; return; }
+          const lista = comoLista(datos.pendencias).filter(p => Object.hasOwn(accionesPendencia, p.accion));
+          const revision = JSON.stringify([idiomaActual, lista]);
+          caja.hidden = false;
+          if (revisionPendencias === revision) return;
+          revisionPendencias = revision;
+          const vacio = control("pendencias-vacio");
+          vacio.hidden = Boolean(lista.length);
+          vacio.textContent = t("Sem pendências. Tudo em dia.");
+          control("lista-pendencias").replaceChildren(...lista.map(p => {
+            const boton = nodo("button", "", "orq-pendencia");
+            boton.type = "button";
+            boton.dataset.accion = p.accion;
+            const detalle = [p.titulo, p.agente && nombreAgente(p.agente), fecha(p.inicio)].filter(Boolean).join(" · ");
+            boton.append(nodo("span", t(accionesPendencia[p.accion]), "orq-pendencia-accion"),
+              nodo("small", detalle));
+            boton.setAttribute("aria-label", `${t(accionesPendencia[p.accion])}: ${detalle}`);
+            boton.onclick = () => {
+              if (p.tipo === "equipo") abrirEquipe(boton, p.id);
+              else abrirEjecucion(p.id, p.tipo === "flujo", boton);
+            };
+            const fila = nodo("li", "");
+            fila.append(boton);
+            return fila;
+          }));
+        }
+
         function pintar() {
           if (!tituloPersonalizado) control("titulo").textContent = t("Orquestração");
+          pintarPendencias();
           const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas, esMuse("code"), estadoMuse, Object.keys(agentes)]);
           if (revisionNodos !== revision) {
             revisionNodos = revision;
@@ -32411,6 +32476,21 @@ self.addEventListener("fetch", evento => {
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
         const estadoEjecucion = entrada => t(Object.hasOwn(estadosEjecucion, entrada.estado)
           ? estadosEjecucion[entrada.estado] : "Estado desconhecido");
+        // Pendencias con acción clara: la lista ordenada viene de la puente (datos.pendencias);
+        // en cada entrega/ejecución el sello dice lo que falta, con texto y no solo color.
+        const accionesPendencia = {
+          conflicto: "Resolver conflito", error: "Falhou: ver erro", revisar: "Revisar o resultado",
+          aprobar: "Aprovar", esperando: "Aguardando agente"
+        };
+        const accionDeEstado = estado => estado === "error" ? "error" : estado === "terminado" ? "revisar"
+          : ["iniciando", "trabajando", "ejecutando"].includes(estado) ? "esperando" : null;
+        const pendenciaDe = id => comoLista(datos?.pendencias).find(p => p.id === id)?.accion || null;
+        function selloPendencia(accion) {
+          if (!document.body.classList.contains("es-programa") || !Object.hasOwn(accionesPendencia, accion || "")) return null;
+          const sello = nodo("span", t(accionesPendencia[accion]), "orq-pendencia-sello");
+          sello.dataset.accion = accion;
+          return sello;
+        }
         const ejecucionAgente = (agente, canal) => [...ejecuciones.values()].find(e => e.agente === agente && (!canal || e.canal_muse === canal) && activa(e));
         const agenteActivo = agente => Boolean(ejecucionAgente(agente)) || porAgente(agente)?.estado === "trabajando";
 
@@ -33291,6 +33371,8 @@ self.addEventListener("fetch", evento => {
             contenidoEjecucion.dataset.revision = revision;
             const titulo = nodo("strong", rotulo);
             contenidoEjecucion.replaceChildren(titulo, nodo("p", metadatos({ ...item, rama }), "meta-tarea"));
+            const sello = selloPendencia(pendenciaDe(item.id) || accionDeEstado(item.estado));
+            if (sello) contenidoEjecucion.append(sello);
             if (item.agente) contenidoEjecucion.append(nodo("p", nombreAgente(item.agente)));
             if (ruta) contenidoEjecucion.append(nodo("p", ruta, "meta-tarea orq-detalle"));
             if (item.resumen) contenidoEjecucion.append(nodo("p", item.resumen, "orq-detalle"));
@@ -33302,7 +33384,10 @@ self.addEventListener("fetch", evento => {
               const fila = nodo("div", "", "orq-fila");
               const ver = botonPanel(t("Ver"), () => abrirEjecucion(e.id, false, retornoHerramienta));
               ver.dataset.orqPaso = e.id;
-              fila.append(nodo("strong", nombreAgente(e.agente)), nodo("p", metadatos(e), "meta-tarea"), ver);
+              fila.append(nodo("strong", nombreAgente(e.agente)), nodo("p", metadatos(e), "meta-tarea"));
+              const selloPaso = selloPendencia(accionDeEstado(e.estado));
+              if (selloPaso) fila.append(selloPaso);
+              fila.append(ver);
               contenidoEjecucion.append(fila);
             }
             if (!esDetalleFlujo && activa(item)) {
@@ -33618,6 +33703,8 @@ self.addEventListener("fetch", evento => {
           const origen = autores[conversa.origen];
           const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
           contenido.append(nodo("strong", conversa.nombre));
+          const selloConversa = selloPendencia(pendenciaDe(conversa.id));
+          if (selloConversa) contenido.append(selloConversa);
           contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
           const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
@@ -33663,6 +33750,8 @@ self.addEventListener("fetch", evento => {
               if (paso.parcial) fila.append(nodo("p", paso.parcial, "orq-equipe-texto"));
               anexarRetomada(fila, conversa, paso);
             }
+            const selloPaso = selloPendencia(accionDeEstado(paso.estado));
+            if (selloPaso) fila.append(selloPaso);
             fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
             pasos.append(fila);
           }
@@ -33705,7 +33794,10 @@ self.addEventListener("fetch", evento => {
             const hijos = flujo ? (e.pasos || []).map(id => ejecuciones.get(id)).filter(Boolean) : [];
             const agentes = flujo ? [...new Set(hijos.map(h => nombreAgente(h.agente)))].join(", ") || t("Fluxo") : nombreAgente(e.agente);
             fila.append(nodo("strong", (flujo ? e.nombre : e.titulo) || agentes),
-              nodo("span", estadoEjecucion(e), "orq-sello"),
+              nodo("span", estadoEjecucion(e), "orq-sello"));
+            const selloHistorial = selloPendencia(pendenciaDe(e.id) || accionDeEstado(e.estado));
+            if (selloHistorial) fila.append(selloHistorial);
+            fila.append(
               nodo("p", [agentes, duracion(e), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
               botonPanel(t("Ver"), evento => abrirEjecucion(e.id, flujo, evento.currentTarget)));
             const ruta = rutaEjecucion(e);

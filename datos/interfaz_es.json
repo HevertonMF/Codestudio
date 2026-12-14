@@ -2970,5 +2970,11 @@
  "Estrutura não disponível para este tipo de arquivo.": "Estructura no disponible para este tipo de archivo.",
  "Nada encontrado na estrutura deste arquivo.": "Nada encontrado en la estructura de este archivo.",
  "Nenhum item encontrado na estrutura.": "Ningún elemento encontrado en la estructura.",
- "Arquivo grande: mostrando só o começo da estrutura.": "Archivo grande: mostrando solo el principio de la estructura."
+ "Arquivo grande: mostrando só o começo da estrutura.": "Archivo grande: mostrando solo el principio de la estructura.",
+ "Pendências": "Pendientes",
+ "Falhou: ver erro": "Falló: ver error",
+ "Revisar o resultado": "Revisar el resultado",
+ "Aprovar": "Aprobar",
+ "Aguardando agente": "Esperando al agente",
+ "Sem pendências. Tudo em dia.": "Sin pendientes. Todo al día."
 }
