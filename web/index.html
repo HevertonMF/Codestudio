@@ -4105,6 +4105,9 @@
       #ideHerramientasActividad:popover-open button,.ide-menu-archivo button,.ide-git-commit.btn) {
       font-size:var(--ed-letra-control);
     }
+    /* letra de las pestañas: la elige la persona en Configurações (--ide-letra-pestanas en #ide); la etiqueta del tipo acompaña */
+    .es-programa #editor #ide .ide-pestana :is(.ide-pestana-nombre, .ide-mini) { font-size:var(--ide-letra-pestanas, 16.5px); }
+    .es-programa #editor #ide .ide-pestana .ide-lenguaje-pestana { font-size:calc(var(--ide-letra-pestanas, 16.5px) * .73); }
     /* letra de la lista de archivos: la elige la persona en Configurações (--ide-letra-arbol en #ide) */
     .es-programa #editor #ide .ide-arbol :is(.ide-arch, details > summary, .ide-mini) { font-size:var(--ide-letra-arbol, var(--ed-letra-control, 16.5px)); }
     :root:not([data-theme="contrast"]) .es-programa #editor :where(.ide-estado,.ide-rodape,.ide-rodape button,.ide-migas-espacio,.ide-migas-espacio .btn,
@@ -12578,7 +12581,8 @@ SOFTWARE.
       const PREDETERMINADAS_IDE = {
         tamano: window.codestudioNativo ? 17 : 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
         regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false,
-        tamanoArbol: 16.5   // letra de la lista de archivos del programa (Configurações)
+        tamanoArbol: 16.5,   // letra de la lista de archivos del programa (Configurações)
+        tamanoPestanas: 16.5   // letra de las pestañas del editor del programa (Configurações)
       };
 
       const lenguajesFormatoIde = () => [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"],
@@ -12662,6 +12666,8 @@ SOFTWARE.
         if (raiz) raiz.dataset.densidad = opciones.densidad === "compacta" ? "compacta" : "comoda";
         const arbol = Number(opciones.tamanoArbol);
         if (raiz) raiz.style.setProperty("--ide-letra-arbol", (arbol >= 12 && arbol <= 26 ? arbol : 16.5) + "px");
+        const pestanas = Number(opciones.tamanoPestanas);
+        if (raiz) raiz.style.setProperty("--ide-letra-pestanas", (pestanas >= 11 && pestanas <= 24 ? pestanas : 16.5) + "px");
       }
 
       function pintarZoomIde() {
@@ -12834,6 +12840,7 @@ SOFTWARE.
         const apariencia = seccion(t("Aparência"));
         campo(apariencia, "tamano", t("Tamanho da fonte (px)"), "number", [14, 28, 1]);
         if (window.codestudioNativo) campo(apariencia, "tamanoArbol", t("Tamanho do texto da lista de arquivos (px)"), "number", [12, 26, 0.5]);
+        if (window.codestudioNativo) campo(apariencia, "tamanoPestanas", t("Tamanho do texto das abas (px)"), "number", [11, 24, 0.5]);
         campo(apariencia, "fuente", t("Fonte do editor"), "lista", FUENTES_IDE.map(f => [f, f === "actual" ? t("Fonte atual") : f]));
         campo(apariencia, "altura", t("Altura da linha"), "number", [1, 2.5, 0.05]);
         campo(apariencia, "tema", t("Tema da interface e do editor"), "lista", TEMAS_INTERFAZ.map(([valor, rotulo]) => [valor, t(rotulo)]));
