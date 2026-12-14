@@ -2956,5 +2956,16 @@
  "Alt+←/→ na aba": "Alt+←/→ en la pestaña",
  "Mover a aba": "Mover la pestaña",
  "Clique direito na aba": "Clic derecho en la pestaña",
- "Menu da aba (fechar, fechar as outras…)": "Menú de la pestaña (cerrar, cerrar las demás…)"
+ "Menu da aba (fechar, fechar as outras…)": "Menú de la pestaña (cerrar, cerrar las demás…)",
+ "Estrutura do arquivo": "Estructura del archivo",
+ "Buscar na estrutura do arquivo": "Buscar en la estructura del archivo",
+ "rota": "ruta",
+ "título": "título",
+ "seletor": "selector",
+ "linha {n}": "línea {n}",
+ "Abra um arquivo para ver a estrutura.": "Abre un archivo para ver la estructura.",
+ "Estrutura não disponível para este tipo de arquivo.": "Estructura no disponible para este tipo de archivo.",
+ "Nada encontrado na estrutura deste arquivo.": "Nada encontrado en la estructura de este archivo.",
+ "Nenhum item encontrado na estrutura.": "Ningún elemento encontrado en la estructura.",
+ "Arquivo grande: mostrando só o começo da estrutura.": "Archivo grande: mostrando solo el principio de la estructura."
 }

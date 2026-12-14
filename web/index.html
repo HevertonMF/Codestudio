@@ -3087,6 +3087,14 @@
     .es-programa .ide-menu-pestana button:hover:not(:disabled) { background:var(--acento-suave); }
     .es-programa .ide-menu-pestana button:focus-visible { outline:3px solid var(--primary); outline-offset:-3px; }
     .es-programa .ide-menu-pestana button:disabled { color:var(--muted); cursor:default; }
+    .es-programa .ide-estructura { width:min(720px, calc(100% - 32px)); }
+    .es-programa .ide-estructura input[type="search"] { font-size:19px; padding:12px 14px; }
+    .es-programa .ide-estructura-lista { max-height:60dvh; }
+    .es-programa .ide-estructura-lista > [role="option"] { min-height:54px; padding:10px 14px; font-size:18px; }
+    .es-programa .ide-estructura-lista .ide-estructura-nombre { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .es-programa .ide-estructura-lista .ide-estructura-tipo { color:var(--muted); font-size:15px; flex:none; }
+    .es-programa .ide-estructura-lista kbd { font-size:15px; }
+    .es-programa .ide-estructura-lista > [aria-selected="true"] { background:var(--acento-suave); outline:3px solid var(--primary); outline-offset:-3px; }
     #editor .ide[data-densidad="compacta"] .ide-rodape { font-size:12px; }
     .ide[data-densidad="compacta"] .ide-rodape-datos { gap:6px; }
     .ide .ide-divisor { flex:none; }
@@ -10514,7 +10522,7 @@ SOFTWARE.
       }
       const ATAJOS_IDE = [
         ["Ctrl+Shift+P", "Paleta de comandos"], ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
-        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Ctrl+Shift+L", "Selecionar todas as ocorrências"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
+        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ...(window.codestudioNativo ? [["Ctrl+Shift+O", "Estrutura do arquivo"]] : []), ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Ctrl+Shift+L", "Selecionar todas as ocorrências"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↑/↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
         ["Ctrl+/", "Comentar / descomentar"], ["Ctrl+Shift+Enter", "Inserir linha acima"], ["Ctrl+] · Ctrl+[", "Indentar / desindentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
@@ -12115,7 +12123,7 @@ SOFTWARE.
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
       const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+Shift+L", "Ctrl+Alt+ArrowUp", "Ctrl+Alt+ArrowDown", "Ctrl+/", "Ctrl+Shift+K",
-        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
+        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Ctrl+Shift+O", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
         ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K",
         "F12", "Shift+F12", "F2"];
 
@@ -12136,7 +12144,8 @@ SOFTWARE.
             ["fijarPestana", t("Fixar aba"), [], () => { if (ide.activo) fijarPestanaIde(ide, ide.activo); }],
             ["cerrarOtrasPestanas", t("Fechar as outras abas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "otras")); }],
             ["cerrarPestanasDerecha", t("Fechar abas à direita"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "derecha")); }],
-            ["cerrarPestanasGuardadas", t("Fechar as abas salvas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "guardadas")); }]
+            ["cerrarPestanasGuardadas", t("Fechar as abas salvas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "guardadas")); }],
+            ["estructura", t("Estrutura do arquivo"), ["Ctrl+Shift+O"], () => abrirEstructuraIde()]
           ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
@@ -14471,6 +14480,179 @@ SOFTWARE.
             moverPestanaIde(est, ruta, ev.key === "ArrowLeft" ? -1 : 1);
           }
         };
+      }
+      // ---- Estructura del archivo (Ctrl+Shift+O, solo el programa de Linux; la web no cambia) ----
+      // Lista de funciones, clases y rutas del archivo actual con búsqueda, como en VS Code: Enter
+      // o clic salta a la línea y Esc cierra devolviendo el foco al editor. Solo se lee el texto
+      // del editor, en el cliente: nunca se ejecuta código del proyecto. Para no trabar la pantalla
+      // con un archivo enorme se analizan como mucho 20.000 líneas y se enseñan como mucho 1.000
+      // símbolos, con aviso si se corta. Letra grande y filas altas, como el menú de la pestaña.
+      function lenguajeEstructuraIde(ruta) {
+        const extension = ext(ruta || "");
+        if (extension === "py") return "py";
+        if (["js", "mjs", "cjs", "jsx", "ts", "tsx"].includes(extension)) return "js";
+        if (["html", "htm"].includes(extension)) return "html";
+        if (["css", "scss"].includes(extension)) return "css";
+        return null;
+      }
+      function simbolosEstructuraIde(texto, lenguaje) {
+        const lineas = String(texto ?? "").split(/\r\n|\r|\n/);
+        const simbolos = [];
+        let truncado = lineas.length > 20000;
+        const total = Math.min(lineas.length, 20000);
+        let enBloque = null;   // comentario o cadena de varias líneas
+        let profundidad = 0;   // llaves abiertas (CSS)
+        const pilaPy = [];     // clases y funciones abiertas (Python), para saber si un def es método
+        const anadir = (nombre, tipo, linea, nivel) => {
+          if (simbolos.length >= 1000) { truncado = true; return; }
+          simbolos.push({ nombre, tipo, linea, nivel: Math.max(0, Math.min(nivel, 4)) });
+        };
+        for (let i = 0; i < total; i++) {
+          let linea = lineas[i];
+          const numero = i + 1;
+          const sangria = linea.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+          if (enBloque) {
+            if (linea.includes(enBloque)) enBloque = null;
+            continue;
+          }
+          if (lenguaje === "py") {
+            const ruta = linea.match(/^(\s*)@\s*[\w.]+\.(route|get|post|put|delete|patch)\s*\(\s*(['"])((?:(?!\3).)*)\3/);
+            const clase = linea.match(/^(\s*)class\s+([\p{L}_][\p{L}\p{N}_]*)/u);
+            const funcion = linea.match(/^(\s*)(?:async\s+)?def\s+([\p{L}_][\p{L}\p{N}_]*)/u);
+            if (linea.trim() && !ruta) while (pilaPy.length && sangria <= pilaPy[pilaPy.length - 1].sangria) pilaPy.pop();
+            if (ruta) anadir(ruta[2] === "route" ? ruta[4] : ruta[2].toUpperCase() + " " + ruta[4], "ruta", numero, Math.floor(sangria / 4));
+            else if (clase) { anadir(clase[2], "clase", numero, Math.floor(sangria / 4)); pilaPy.push({ tipo: "clase", sangria }); }
+            else if (funcion) {
+              const padre = pilaPy[pilaPy.length - 1];
+              anadir(funcion[2], padre && padre.tipo === "clase" ? "metodo" : "funcion", numero, Math.floor(sangria / 4));
+              pilaPy.push({ tipo: "funcion", sangria });
+            }
+            // docstring o cadena de varias líneas: lo de dentro no es estructura
+            for (const comillas of ['"'.repeat(3), "'".repeat(3)])
+              if (((linea.split(comillas).length - 1) % 2) === 1) enBloque = comillas;
+          } else if (lenguaje === "js" || lenguaje === "css") {
+            const sinComentario = linea.replace(/\/\*.*?\*\//g, "");
+            if (sinComentario.includes("/*")) { enBloque = "*/"; linea = sinComentario.slice(0, sinComentario.indexOf("/*")); }
+            else linea = sinComentario;
+            if (lenguaje === "js") {
+              const clase = linea.match(/^(\s*)(?:export\s+)?(?:default\s+)?class\s+([\p{L}_$][\p{L}\p{N}_$]*)/u);
+              const funcion = linea.match(/^(\s*)(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([\p{L}_$][\p{L}\p{N}_$]*)/u);
+              const flecha = linea.match(/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\p{L}_$][\p{L}\p{N}_$]*)\s*=>/u);
+              const asignada = linea.match(/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*(?:async\s+)?function\b/u);
+              const metodo = linea.match(/^(\s+)(?:(?:public|private|protected|static|async|get|set)\s+)*([\p{L}_$][\p{L}\p{N}_$]*)\s*\([^)]*\)\s*\{/u);
+              const nivel = sangriaJs => Math.floor(sangriaJs / 2);
+              if (clase) anadir(clase[2], "clase", numero, nivel(clase[1].length));
+              else if (funcion) anadir(funcion[2], "funcion", numero, nivel(funcion[1].length));
+              else if (flecha) anadir(flecha[2], "funcion", numero, nivel(flecha[1].length));
+              else if (asignada) anadir(asignada[2], "funcion", numero, nivel(asignada[1].length));
+              else if (metodo && !["if", "for", "while", "switch", "catch", "return", "function", "else", "do"].includes(metodo[2]))
+                anadir(metodo[2], "metodo", numero, nivel(metodo[1].length));
+            } else {
+              const sinCadenas = linea.replace(/'[^']*'|"[^"]*"/g, '""');
+              if (!sinCadenas.includes("{") && profundidad === 0 && /,\s*$/.test(sinCadenas.trim()) && !sinCadenas.includes(";"))
+                anadir(sinCadenas.trim().replace(/,\s*$/, ""), "selector", numero, 0);   // lista de selectores en varias líneas
+              for (const trozo of sinCadenas.matchAll(/([^{}]*)([{}])/g)) {
+                if (trozo[2] === "}") { profundidad = Math.max(0, profundidad - 1); continue; }
+                const selector = trozo[1].split(";").pop().trim().replace(/\s+/g, " ");
+                if (selector && !/^(from|to|\d+(?:\.\d+)?%)$/.test(selector)) anadir(selector, "selector", numero, profundidad);
+                profundidad++;
+              }
+            }
+          } else if (lenguaje === "html") {
+            const sinComentario = linea.replace(/<!--.*?-->/g, "");
+            if (sinComentario.includes("<!--")) { enBloque = "-->"; linea = sinComentario.slice(0, sinComentario.indexOf("<!--")); }
+            else linea = sinComentario;
+            for (const titulo of linea.matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/gi)) {
+              const textoTitulo = titulo[2].replace(/<[^>]*>/g, "").trim().slice(0, 80);
+              anadir(textoTitulo || "h" + titulo[1], "titulo", numero, Math.min(Number(titulo[1]) - 1, 3));
+            }
+            for (const id of linea.matchAll(/<[A-Za-z][\w-]*\b[^>]*\sid\s*=\s*(['"])(.*?)\1/g))
+              if (id[2]) anadir("#" + id[2], "id", numero, 0);
+          }
+        }
+        return { simbolos, truncado };
+      }
+      function filtrarEstructuraIde(simbolos, busqueda) {
+        const palabras = normalizarBusqueda(busqueda || "").split(/\s+/).filter(Boolean);
+        if (!palabras.length) return [...simbolos];
+        return simbolos.filter(s => palabras.every(p => normalizarBusqueda(s.nombre + " " + s.linea).includes(p)));
+      }
+      function saltarAEstructuraIde(cm, simbolo) {
+        if (!cm || !simbolo) return false;
+        const linea = Math.min(Math.max(simbolo.linea - 1, 0), cm.lineCount() - 1);
+        cm.setCursor({ line: linea, ch: cm.getLine(linea).search(/\S|$/) });
+        cm.scrollIntoView(null, 120);
+        cm.focus();
+        return true;
+      }
+      function abrirEstructuraIde(cm = editorActivoLspIde()) {
+        if (!window.codestudioNativo) return false;
+        const ruta = cm ? rutaDelEditorIde(cm) : null;
+        if (!cm || !ruta) { estadoIde(t("Abra um arquivo para ver a estrutura.")); return false; }
+        const lenguaje = lenguajeEstructuraIde(ruta);
+        if (!lenguaje) { estadoIde(t("Estrutura não disponível para este tipo de arquivo.")); return false; }
+        const { simbolos, truncado } = simbolosEstructuraIde(cm.getValue(), lenguaje);
+        if (!simbolos.length) { estadoIde(t("Nada encontrado na estrutura deste arquivo.")); return false; }
+        const dialogo = dialogoFaseIde(t("Estrutura do arquivo"), "ide-estructura");
+        const campo = document.createElement("input"), lista = document.createElement("div");
+        campo.type = "search"; campo.autocomplete = "off"; campo.spellcheck = false;
+        campo.placeholder = t("Buscar na estrutura do arquivo");
+        campo.setAttribute("aria-label", campo.placeholder);
+        campo.setAttribute("role", "combobox"); campo.setAttribute("aria-expanded", "true");
+        campo.setAttribute("aria-controls", "ideEstructura"); campo.setAttribute("aria-autocomplete", "list");
+        lista.id = "ideEstructura"; lista.className = "ide-fase-lista ide-estructura-lista";
+        lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", t("Estrutura do arquivo"));
+        const rotulos = { funcion: t("função"), metodo: t("método"), clase: t("classe"), ruta: t("rota"),
+          titulo: t("título"), id: "id", selector: t("seletor") };
+        let filtrados = simbolos;
+        let indice = Math.max(0, simbolos.findLastIndex(s => s.linea <= cm.getCursor().line + 1));   // el símbolo donde estás
+        function marcar(desplazar) {
+          const opciones = lista.querySelectorAll('[role="option"]');
+          for (const [i, opcion] of opciones.entries()) opcion.setAttribute("aria-selected", String(i === indice));
+          const opcion = opciones[indice];
+          if (filtrados.length && opcion) {
+            campo.setAttribute("aria-activedescendant", opcion.id);
+            if (desplazar) opcion.scrollIntoView({ block: "nearest" });
+          } else campo.removeAttribute("aria-activedescendant");
+        }
+        function pintar() {
+          lista.replaceChildren();
+          filtrados.forEach((simbolo, i) => {
+            const opcion = textoFaseIde("div", "");
+            opcion.id = "ideEstructura-" + i; opcion.setAttribute("role", "option");
+            opcion.setAttribute("aria-label", simbolo.nombre + " · " + rotulos[simbolo.tipo] + " · " + t("linha {n}", { n: simbolo.linea }));
+            const nombre = textoFaseIde("span", simbolo.nombre, "ide-estructura-nombre");
+            nombre.style.paddingLeft = simbolo.nivel * 22 + "px";
+            opcion.append(nombre, textoFaseIde("span", rotulos[simbolo.tipo], "ide-estructura-tipo"),
+              textoFaseIde("kbd", String(simbolo.linea)));
+            opcion.onmousedown = evento => evento.preventDefault();
+            opcion.onclick = () => elegir(i);
+            lista.append(opcion);
+          });
+          if (!filtrados.length) {
+            const aviso = document.createElement("div"); aviso.setAttribute("role", "status");
+            aviso.textContent = t("Nenhum item encontrado na estrutura."); lista.append(aviso);
+          }
+          marcar(false);
+        }
+        function elegir(i) {
+          const simbolo = filtrados[i];
+          if (!simbolo) return;
+          dialogo.close();
+          saltarAEstructuraIde(cm, simbolo);
+        }
+        campo.oninput = () => { filtrados = filtrarEstructuraIde(simbolos, campo.value); indice = 0; pintar(); };
+        campo.onkeydown = evento => {
+          if (["ArrowDown", "ArrowUp"].includes(evento.key)) {
+            evento.preventDefault();
+            if (filtrados.length) { indice = (indice + (evento.key === "ArrowDown" ? 1 : -1) + filtrados.length) % filtrados.length; marcar(true); }
+          } else if (evento.key === "Enter" && !evento.isComposing) { evento.preventDefault(); elegir(indice); }
+        };
+        dialogo.addEventListener("close", () => cm.focus());   // Esc devuelve el foco al editor
+        dialogo.append(campo, lista);
+        if (truncado) dialogo.append(textoFaseIde("p", t("Arquivo grande: mostrando só o começo da estrutura."), "muted"));
+        pintar(); dialogo.showModal(); campo.focus(); marcar(true);
+        return true;
       }
       function tabFragmentoIde(cm) {
         if (cm.getOption("readOnly")) return;
@@ -17973,7 +18155,7 @@ SOFTWARE.
 
       function necesitaConfirmarMysqlIde(sql) {
         // Conserva posiciones de sentencias y paréntesis, ignorando cadenas e identificadores citados.
-        const patron = /\/\*![0-9]*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|#[^\r\n]*|--(?=\s|$)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|\x60(?:\x60\x60|[^\x60])*\x60|[A-Za-z_$][\w$]*|[();]/g;
+        const patron = /\/\*![0-9]*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|#[^\r\n]*|--(?=\s|$)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|\x60(?:\x60\x60|[^\x60])*\x60|[\p{L}_$][\p{L}\p{N}_$]*|[();]/g;
         const tokens = texto => [...texto.matchAll(patron)].flatMap(m => m[1] !== undefined ? tokens(m[1]) : [m[0].toUpperCase()]);
         let nivel = 0, modifica = false, condicion = false;
         for (const token of tokens(sql)) {
