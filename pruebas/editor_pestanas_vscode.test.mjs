@@ -227,7 +227,7 @@ test("solo el programa: árbol, menú, arrastrar y paleta van con codestudioNati
   assert.match(HTML, /grupo\.oncontextmenu = ev => \{/);
   assert.match(HTML, /ev\.shiftKey && ev\.key === "F10"/);
   // vista previa en cursiva y pestañas con letra grande, solo en el programa
-  assert.match(HTML, /\.es-programa \.ide-pestana\.ide-previa \.ide-nombre-pestana \{ font-style:italic; \}/);
+  assert.match(HTML, /\.es-programa \.ide-pestana\.ide-pestana-previa \.ide-nombre-pestana \{ font-style:italic; \}/);
   assert.match(HTML, /\.es-programa \.ide-pestanas \.ide-pestana-nombre \{ font-size:15px;/);
   // arrastrar para reordenar, con indicador y solo dentro del mismo proyecto
   assert.match(HTML, /application\/x-ide-pestana/);

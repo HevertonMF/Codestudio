@@ -3162,7 +3162,7 @@
     /* Pestañas como en VS Code (solo el programa): vista previa en cursiva, el ● de «sin guardar»
        en el sitio de la × (la × sale al pasar el ratón o con el foco), menú grande y arrastrar */
     .es-programa .ide-pestanas .ide-pestana-nombre { font-size:15px; min-height:36px; }
-    .es-programa .ide-pestana.ide-previa .ide-nombre-pestana { font-style:italic; }
+    .es-programa .ide-pestana.ide-pestana-previa .ide-nombre-pestana { font-style:italic; }
     .es-programa .ide-pestana > .ide-mini { min-width:34px; min-height:34px; font-size:19px; line-height:1; }
     .es-programa .ide-pestana .ide-punto-sucia { font-size:17px; color:var(--aviso); }
     .es-programa .ide-pestana .ide-x-cerrar { display:none; }
@@ -14569,7 +14569,7 @@ SOFTWARE.
         grupo.dataset.idePestana = ruta;
         grupo.dataset.ideProyecto = String(est.ej.id);
         if (previaIde(est) === ruta) {
-          grupo.classList.add("ide-previa");
+          grupo.classList.add("ide-pestana-previa");
           abrir.title += " — " + t("prévia, duplo clique fixa a aba");
         }
         grupo.draggable = true;
