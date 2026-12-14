@@ -12479,7 +12479,8 @@ SOFTWARE.
         if (!sesion) return;
         const archivos = new Map(est.archivos.filter(a => a.ruta.split("/").at(-1) !== ".gitkeep").map(a => [a.ruta, a]));
         est.abiertos = [...new Set(comoLista(sesion.abiertos).filter(ruta => archivos.has(ruta)))];
-        if (est.ej.local && !est.abiertos.length && est.activo) est.abiertos.push(est.activo);
+        // en las carpetas del PC se respetan las pestañas que la persona dejó (también ninguna): no se reabre el archivo principal
+        if (est.ej.local && !est.ej.pc && !est.abiertos.length && est.activo) est.abiertos.push(est.activo);
         est.activo = est.abiertos.includes(sesion.activo) ? sesion.activo : est.abiertos.at(-1) || null;
         est.derecha = archivos.has(sesion.derecha) && !archivos.get(sesion.derecha).binario ? sesion.derecha : null;
         est.panelAbiertoInicial = sesion.vista === "normal" || sesion.vista === "panel";
