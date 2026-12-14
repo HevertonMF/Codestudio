@@ -4329,6 +4329,21 @@
     .es-programa #editor #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::after {
       -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E");
     }
+    /* lista de archivos proporcional: separaciones, sellos, flechas, punto y «…» siguen al tamaño elegido (--ide-letra-arbol);
+       con 16,5 px queda igual que antes */
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol details > summary { padding:calc(var(--ide-letra-arbol, 16.5px) * .36) calc(var(--ide-letra-arbol, 16.5px) * .48) calc(var(--ide-letra-arbol, 16.5px) * .36) calc(var(--ide-letra-arbol, 16.5px) * (.48 + var(--n, 0) * .73)); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch { padding:calc(var(--ide-letra-arbol, 16.5px) * .36) calc(var(--ide-letra-arbol, 16.5px) * .48); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-fila { padding-left:calc(var(--ide-letra-arbol, 16.5px) * var(--n, 0) * .73); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-tipo]::before { min-width:calc(var(--ide-letra-arbol, 16.5px) * 2.06); margin-inline-end:calc(var(--ide-letra-arbol, 16.5px) * .48); padding:0 calc(var(--ide-letra-arbol, 16.5px) * .18);
+      border-radius:calc(var(--ide-letra-arbol, 16.5px) * .24); font-size:calc(var(--ide-letra-arbol, 16.5px) * .76); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch:has(> .ide-arch-sucio) { padding-inline-end:calc(var(--ide-letra-arbol, 16.5px) * 1.6); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch-sucio { width:calc(var(--ide-letra-arbol, 16.5px) * .55); height:calc(var(--ide-letra-arbol, 16.5px) * .55); inset-inline-end:calc(var(--ide-letra-arbol, 16.5px) * .55); margin-top:calc(var(--ide-letra-arbol, 16.5px) * -.275); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::before,
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio > summary::before { width:calc(var(--ide-letra-arbol, 16.5px) * .48); height:calc(var(--ide-letra-arbol, 16.5px) * .48);
+      margin:0 calc(var(--ide-letra-arbol, 16.5px) * .42) calc(var(--ide-letra-arbol, 16.5px) * .18) calc(var(--ide-letra-arbol, 16.5px) * .18); border-inline-end-width:max(1.5px, calc(var(--ide-letra-arbol, 16.5px) * .12)); border-block-end-width:max(1.5px, calc(var(--ide-letra-arbol, 16.5px) * .12)); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::before,
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio[open] > summary::before { margin-block-end:calc(var(--ide-letra-arbol, 16.5px) * .3); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-abrir-acciones { width:calc(var(--ide-letra-arbol, 16.5px) * 1.82); min-height:calc(var(--ide-letra-arbol, 16.5px) * 1.82); }
     @media (prefers-reduced-motion: reduce) {
       :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol :is(.ide-carpeta-icono,.ide-raiz-espacio > summary)::before { transition:none; }
     }
