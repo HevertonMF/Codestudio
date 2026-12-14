@@ -4615,6 +4615,31 @@
       & .ide-grupo-ejecucion .btn:not(:disabled):hover { border-color:var(--ds-texto); }
       & .ide-grupo-ejecucion .btn:not(:disabled):active { box-shadow:inset 0 0 0 2px var(--ds-texto); }
     }
+
+    /* El mínimo se aplica a los controles del programa, nunca al contenido editable. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ide {
+      --alto-rodape-ide:46px;
+      & .ide-lateral > summary { padding-block:0; }
+      & .ide-actividad svg, & .ide-grupo-ejecucion svg { width:20px; height:20px; flex:none; }
+      & .ide-zoom #ideTamanoLetra { font-size:var(--ds-tamano-codigo); }
+      & :is(.ide-barra,.ide-actividad,.ide-zoom,.ide-pestanas,.ide-arbol,.ide-rodape,.ide-panel-pestanas,.ide-menu-lista,.ide-buscador,.ide-buscar,.ide-lateral > summary)
+        :is(button,summary,input[type="search"]), & .ide-barra .btn.small { min-height:44px; }
+      & #ideArbol details > summary { padding-block:0; }
+      & #ideArbol .ide-abrir-acciones {
+        width:max(44px,calc(var(--ide-letra-arbol,16.5px) * 1.82));
+        min-height:max(44px,calc(var(--ide-letra-arbol,16.5px) * 1.82));
+      }
+      & :is(.ide-arbol,.ide-pestanas,.ide-actividad,.ide-panel-pestanas,.ide-menu-lista,.ide-rodape,.ide-barra,.ide-zoom)
+        :is(button,summary):focus-visible { outline-offset:-5px; }
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel {
+      & :is(.navweb-barra button,.navweb-direccion,.navweb-quitar,.navweb-enlace,.navweb-menu input) { min-height:44px; }
+      & :is(.navweb-barra button,.navweb-quitar) { width:44px; }
+      & .navweb-direccion:focus-within { outline-offset:1px; }
+      & button:focus-visible { outline-offset:-5px; }
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa:has(#editor.view.active)
+      :is(#editor .ide-fase-dialogo,#ideDialogoTexto,#confirmDialog) :is(button,.btn,input[type="text"],select) { min-height:44px; }
   </style>
 </head>
 <body>
