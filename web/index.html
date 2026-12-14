@@ -4258,6 +4258,13 @@
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-arbol,.ide-pestanas,.ide-actividad,.ide-panel-pestanas,.ide-menu-lista,.ide-menu-archivo,.navweb-barra,.ide-rodape)
       :is(button,summary,a,input,[role="tab"],[tabindex]):focus-visible { outline-offset:-3px; }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror :is(textarea,[tabindex]):focus-visible { outline:0 !important; }
+
+    /* ===== Editor del programa, segunda ronda ===== */
+    /* camino: la función donde está el cursor, en azul y con la letra del código; el archivo sigue resaltado */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio .btn.ide-migas-funcion {
+      color:var(--ed-funcion); font-family:var(--ed-fuente-codigo); font-weight:400;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio .btn:has(+ span + .ide-migas-funcion) { color:var(--ed-texto); font-weight:600; }
   </style>
 </head>
 <body>
@@ -9857,10 +9864,14 @@ SOFTWARE.
           ...partes.map((nombre, i) => botonFaseIde(nombre, () => revelarEnArbolEditorIde(partes.slice(0, i + 1).join("/"), true))),
           botonFaseIde(archivo, () => revelarEnArbolEditorIde(ruta))
         ];
-        if (funcion) botones.push(botonFaseIde(funcion.nombre + "()", () => {
-          const pos = { line: funcion.inicio, ch: funcion.columna };
-          cm.focus(); cm.setCursor(pos); cm.scrollIntoView(pos, 32);
-        }));
+        if (funcion) {
+          const botonFuncion = botonFaseIde(funcion.nombre + "()", () => {
+            const pos = { line: funcion.inicio, ch: funcion.columna };
+            cm.focus(); cm.setCursor(pos); cm.scrollIntoView(pos, 32);
+          });
+          botonFuncion.classList.add("ide-migas-funcion");   // la función actual va en azul (--ed-funcion) en el programa
+          botones.push(botonFuncion);
+        }
         botones.at(-1).setAttribute("aria-current", "location");
         migas.replaceChildren(...botones.flatMap((boton, i) => {
           if (!i) return [boton];
