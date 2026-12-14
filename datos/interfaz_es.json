@@ -2941,5 +2941,20 @@
  "Voltar a um cursor / fechar a busca / sair da tela cheia": "Volver a un cursor / cerrar la búsqueda / salir de pantalla completa",
  "Sem servidor de linguagem para este arquivo.": "Sin servidor de lenguaje para este archivo.",
  "A definição está fora da pasta do projeto.": "La definición está fuera de la carpeta del proyecto.",
- "As referências estão fora da pasta do projeto.": "Las referencias están fuera de la carpeta del proyecto."
+ "As referências estão fora da pasta do projeto.": "Las referencias están fuera de la carpeta del proyecto.",
+ "Fixar aba": "Fijar pestaña",
+ "Fechar as outras": "Cerrar las demás",
+ "Fechar à direita": "Cerrar las de la derecha",
+ "Fechar as salvas": "Cerrar las guardadas",
+ "Fechar as outras abas": "Cerrar las demás pestañas",
+ "Fechar abas à direita": "Cerrar pestañas a la derecha",
+ "Fechar as abas salvas": "Cerrar las pestañas guardadas",
+ "Fechar sem salvar?": "¿Cerrar sin guardar?",
+ "\"{nome}\" tem alterações não salvas. Fechar a aba mesmo assim?": "\"{nome}\" tiene cambios sin guardar. ¿Cerrar la pestaña de todos modos?",
+ "Menu da aba": "Menú de la pestaña",
+ "prévia, duplo clique fixa a aba": "vista previa, doble clic fija la pestaña",
+ "Alt+←/→ na aba": "Alt+←/→ en la pestaña",
+ "Mover a aba": "Mover la pestaña",
+ "Clique direito na aba": "Clic derecho en la pestaña",
+ "Menu da aba (fechar, fechar as outras…)": "Menú de la pestaña (cerrar, cerrar las demás…)"
 }

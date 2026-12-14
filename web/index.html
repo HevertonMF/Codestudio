@@ -3069,6 +3069,24 @@
     .ide-lenguaje-pestana[data-lenguaje="sql"] { --color-lenguaje:var(--lenguaje-sql); }
     .ide-lenguaje-pestana[data-lenguaje="java"] { --color-lenguaje:var(--lenguaje-java); }
     .ide-pestana-sucia { flex:none; width:9px; height:9px; border-radius:50%; background:var(--aviso); }
+    /* Pestañas como en VS Code (solo el programa): vista previa en cursiva, el ● de «sin guardar»
+       en el sitio de la × (la × sale al pasar el ratón o con el foco), menú grande y arrastrar */
+    .es-programa .ide-pestanas .ide-pestana-nombre { font-size:15px; min-height:36px; }
+    .es-programa .ide-pestana.ide-previa .ide-nombre-pestana { font-style:italic; }
+    .es-programa .ide-pestana > .ide-mini { min-width:34px; min-height:34px; font-size:19px; line-height:1; }
+    .es-programa .ide-pestana .ide-punto-sucia { font-size:17px; color:var(--aviso); }
+    .es-programa .ide-pestana .ide-x-cerrar { display:none; }
+    .es-programa .ide-pestana:hover .ide-punto-sucia, .es-programa .ide-pestana:focus-within .ide-punto-sucia { display:none; }
+    .es-programa .ide-pestana:hover .ide-x-cerrar, .es-programa .ide-pestana:focus-within .ide-x-cerrar { display:inline; }
+    .es-programa .ide-pestana.ide-soltar-antes { box-shadow:inset 4px 0 var(--primary); }
+    .es-programa .ide-pestana.ide-soltar-despues { box-shadow:inset -4px 0 var(--primary); }
+    .es-programa .ide-menu-pestana { position:fixed; z-index:120; min-width:300px; padding:6px; display:grid; gap:2px;
+      background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 32px rgb(0 0 0 / .45); }
+    .es-programa .ide-menu-pestana button { min-height:50px; padding:10px 16px; font-size:17px; text-align:left;
+      background:transparent; color:var(--text); border:0; border-radius:7px; cursor:pointer; }
+    .es-programa .ide-menu-pestana button:hover:not(:disabled) { background:var(--acento-suave); }
+    .es-programa .ide-menu-pestana button:focus-visible { outline:3px solid var(--primary); outline-offset:-3px; }
+    .es-programa .ide-menu-pestana button:disabled { color:var(--muted); cursor:default; }
     #editor .ide[data-densidad="compacta"] .ide-rodape { font-size:12px; }
     .ide[data-densidad="compacta"] .ide-rodape-datos { gap:6px; }
     .ide .ide-divisor { flex:none; }
@@ -8443,6 +8461,7 @@ SOFTWARE.
             if (est.pc?.recargando) return;
             if (!est.sucios.has(ruta)) {
               est.sucios.add(ruta);
+              if (est.previa === ruta) est.previa = null;   // editar fija la vista previa: una sucia nunca se sustituye
               if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); }
             }
             if (ide === est) {
@@ -9162,8 +9181,9 @@ SOFTWARE.
           const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
           // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
           if (texto && (ev.ctrlKey || ev.metaKey || (ide.derecha && ide.ladoActivo === "derecha"))) { alternarDivisionIde(r); pintarArbolIde(); return; }
-          abrirArchivoIde(r);
+          abrirArchivoIde(r, true, { previa: true });   // un clic en el árbol: pestaña de vista previa (solo el programa)
         });
+        el.querySelectorAll("[data-ide-arch]").forEach(b => b.ondblclick = () => { activarRaiz(b); fijarPestanaIde(ide, b.dataset.ideArch); });
         el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => { activarRaiz(b); renombrarArchivoIde(b.dataset.ideRen); });
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => { activarRaiz(b); borrarArchivoIde(b.dataset.ideDel); });
         const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); activarRaiz(b); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
@@ -9197,24 +9217,28 @@ SOFTWARE.
         const el = $("#idePestanas"); if (!el) return;
         if (ide.pc) { pintarPestanasPcIde(el); return; }
         el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" ${window.codestudioNativo ? "" : `role="tab" aria-selected="${r === ide.activo}"`}>
-            <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
-            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
-        el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
+            <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), !window.codestudioNativo && ide.sucios.has(r))}</button>
+            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}${window.codestudioNativo && ide.sucios.has(r) ? " (" + t("Alterações não salvas") + ")" : ""}">${contenidoCerrarPestanaIde(ide.sucios.has(r)) ?? iconoLucide("x")}</button></div>`).join("");
+        el.querySelectorAll("[data-ide-tab]").forEach(b => {
+          b.onclick = () => abrirArchivoIde(b.dataset.ideTab);
+          conectarPestanaIde(b.parentElement, b, ide, b.dataset.ideTab);
+        });
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
+          if (window.codestudioNativo) { cerrarPestanasConConfirmacionIde(ide, [b.dataset.ideCerrar]); return; }
           if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
           if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
       }
-      function abrirArchivoIde(ruta, enfocar = true) {
+      function abrirArchivoIde(ruta, enfocar = true, opciones = {}) {
         if (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide) && ruta.startsWith("videos/") && videoDelProyectoIde(ruta)) {
           void abrirEditorVideoIde(ruta);
           return;
         }
         if (profesorIde?.est === ide && ruta !== ide.activo) limpiarMarcaProfesorIde(profesorIde);
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
-        if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
+        abrirEnPestanasIde(ide, ruta, !!opciones.previa);
         ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(enfocar);
       }
       // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
@@ -9721,6 +9745,7 @@ SOFTWARE.
         if (ide.textoAnalizado) ide.textoAnalizado.delete(ruta);
         if (ide.derecha === ruta) ide.derecha = nueva;
         ide.abiertos = ide.abiertos.map(x => x === ruta ? nueva : x); if (ide.activo === ruta) ide.activo = nueva;
+        if (ide.previa === ruta) ide.previa = null;   // renombrar deja cambios sin guardar: la pestaña queda fija
         if (repintar) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         return true;
       }
@@ -10493,7 +10518,8 @@ SOFTWARE.
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↑/↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
         ["Ctrl+/", "Comentar / descomentar"], ["Ctrl+Shift+Enter", "Inserir linha acima"], ["Ctrl+] · Ctrl+[", "Indentar / desindentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
-        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Voltar a um cursor / fechar a busca / sair da tela cheia"]
+        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"],
+        ["Alt+←/→ na aba", "Mover a aba"], ["Clique direito na aba", "Menu da aba (fechar, fechar as outras…)"], ["Esc", "Voltar a um cursor / fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
@@ -12106,7 +12132,11 @@ SOFTWARE.
             ["todasOcurrencias", t("Selecionar todas as ocorrências"), [], () => { const cm = editorActivoLspIde(); if (cm) seleccionarTodasOcurrenciasIde(cm); }],
             ["cursorArriba", t("Adicionar cursor acima"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, -1); }],
             ["cursorAbajo", t("Adicionar cursor abaixo"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, 1); }],
-            ["unSoloCursor", t("Voltar a um cursor só"), [], () => { const cm = editorActivoLspIde(); if (cm) unSoloCursorIde(cm); }]
+            ["unSoloCursor", t("Voltar a um cursor só"), [], () => { const cm = editorActivoLspIde(); if (cm) unSoloCursorIde(cm); }],
+            ["fijarPestana", t("Fixar aba"), [], () => { if (ide.activo) fijarPestanaIde(ide, ide.activo); }],
+            ["cerrarOtrasPestanas", t("Fechar as outras abas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "otras")); }],
+            ["cerrarPestanasDerecha", t("Fechar abas à direita"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "derecha")); }],
+            ["cerrarPestanasGuardadas", t("Fechar as abas salvas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "guardadas")); }]
           ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
@@ -14241,6 +14271,205 @@ SOFTWARE.
           "Ctrl-Shift-L": cm => seleccionarTodasOcurrenciasIde(cm),
           "Ctrl-Alt-Up": cm => anadirCursorLineaIde(cm, -1),
           "Ctrl-Alt-Down": cm => anadirCursorLineaIde(cm, 1)
+        };
+      }
+      // ---- Pestañas como en VS Code (solo el programa de Linux; la web no cambia) ----
+      // Un clic en el árbol abre pestaña de vista previa (título en cursiva, una por proyecto: la
+      // siguiente vista previa la sustituye en su sitio); doble clic en el árbol o en la pestaña,
+      // o editar el archivo, la fija. Abrir desde la paleta, la búsqueda, F12 o las referencias
+      // abre pestaña fija, como siempre. Una pestaña con cambios sin guardar nunca se sustituye
+      // ni se cierra sin confirmar (cada sucia pide confirmación, como en VS Code); «cerrar las
+      // guardadas» solo cierra las guardadas. El ● ocupa el sitio de la × y la × sale al pasar el
+      // ratón o con el foco. Menú con clic derecho (o Shift+F10) y arrastrar para reordenar dentro
+      // del mismo proyecto (Alt+←/→ con la pestaña enfocada también mueve).
+      function previaIde(est) {
+        if (est.previa && !est.abiertos.includes(est.previa)) est.previa = null;
+        return window.codestudioNativo ? est.previa || null : null;
+      }
+      function fijarPestanaIde(est, ruta) {
+        if (!window.codestudioNativo || est.previa !== ruta) return false;
+        est.previa = null;
+        if (ide === est) pintarPestanasIde();
+        return true;
+      }
+      function abrirEnPestanasIde(est, ruta, previa) {
+        if (!window.codestudioNativo) {
+          if (!est.abiertos.includes(ruta)) est.abiertos.push(ruta);
+          return;
+        }
+        const actual = previaIde(est);
+        if (est.abiertos.includes(ruta)) {
+          if (!previa && actual === ruta) est.previa = null;   // abrirla «en serio» la fija
+          return;
+        }
+        if (!previa) { est.abiertos.push(ruta); return; }
+        if (actual && actual !== est.derecha && !est.sucios.has(actual))
+          est.abiertos[est.abiertos.indexOf(actual)] = ruta;   // la vista previa nueva ocupa su sitio
+        else {
+          if (actual && est.sucios.has(actual)) est.previa = null;   // sucia: se fija, nunca se sustituye
+          est.abiertos.push(ruta);
+        }
+        est.previa = ruta;
+      }
+      function rutasCerrarPestanasIde(est, ruta, modo) {
+        const indice = est.abiertos.indexOf(ruta);
+        if (indice < 0) return [];
+        if (modo === "otras") return est.abiertos.filter(r => r !== ruta);
+        if (modo === "derecha") return est.abiertos.slice(indice + 1);
+        if (modo === "guardadas") return est.abiertos.filter(r => !est.sucios.has(r));
+        return [ruta];
+      }
+      function cerrarPestanasIde(est, rutas) {
+        const cerrar = new Set(rutas.filter(r => est.abiertos.includes(r)));
+        if (!cerrar.size) return false;
+        if (cerrar.has(est.activo)) programarAutoguardadoIde(est, true);
+        est.abiertos = est.abiertos.filter(r => !cerrar.has(r));
+        if (cerrar.has(est.derecha)) est.derecha = null;
+        if (cerrar.has(est.previa)) est.previa = null;
+        if (cerrar.has(est.activo)) est.activo = est.abiertos.at(-1) || null;
+        if (est.pc) guardarSesionIde(est);
+        pintarPestanasIde();
+        if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
+        return true;
+      }
+      function cerrarPestanasConConfirmacionIde(est, rutas) {
+        // las limpias cierran ya; cada sucia pide confirmación, una a una, y cancelar
+        // solo salva esa pestaña (las demás siguen cerrando, como en VS Code)
+        const sucias = rutas.filter(r => est.sucios.has(r));
+        const limpias = rutas.filter(r => !est.sucios.has(r));
+        const aceptadas = [];
+        const paso = indice => {
+          if (indice >= sucias.length) { cerrarPestanasIde(est, [...limpias, ...aceptadas]); return; }
+          const ruta = sucias[indice];
+          confirm(t("Fechar sem salvar?"),
+            t("\"{nome}\" tem alterações não salvas. Fechar a aba mesmo assim?", { nome: ruta.split("/").pop() }),
+            () => { aceptadas.push(ruta); paso(indice + 1); });
+          const dialogo = $("#confirmDialog");
+          if (dialogo) dialogo.addEventListener("close", function alCerrar() {
+            dialogo.removeEventListener("close", alCerrar);
+            if (!aceptadas.includes(ruta)) paso(indice + 1);   // canceló: esta se queda, se sigue con la siguiente
+          });
+        };
+        paso(0);
+      }
+      function reordenarPestanaIde(abiertos, ruta, destino, despues) {
+        if (ruta === destino || !abiertos.includes(ruta) || !abiertos.includes(destino)) return [...abiertos];
+        const sin = abiertos.filter(r => r !== ruta);
+        sin.splice(sin.indexOf(destino) + (despues ? 1 : 0), 0, ruta);
+        return sin;
+      }
+      function enfocarPestanaIde(est, ruta) {
+        const el = $("#idePestanas"); if (!el) return;
+        el.querySelectorAll("[data-ide-pestana]").forEach(grupo => {
+          if (grupo.dataset.idePestana === ruta && grupo.dataset.ideProyecto === String(est.ej.id))
+            grupo.querySelector(".ide-pestana-nombre")?.focus();
+        });
+      }
+      function moverPestanaIde(est, ruta, direccion) {
+        const indice = est.abiertos.indexOf(ruta), destino = est.abiertos[indice + direccion];
+        if (indice < 0 || !destino) return false;
+        est.abiertos = reordenarPestanaIde(est.abiertos, ruta, destino, direccion > 0);
+        if (est.pc) guardarSesionIde(est);
+        pintarPestanasIde();
+        enfocarPestanaIde(est, ruta);
+        return true;
+      }
+      let menuPestanaIde = null;
+      function cerrarMenuPestanaIde() {
+        if (!menuPestanaIde) return;
+        if (menuPestanaIde._fuera) document.removeEventListener("pointerdown", menuPestanaIde._fuera, true);
+        menuPestanaIde.remove(); menuPestanaIde = null;
+      }
+      function abrirMenuPestanaIde(est, ruta, x, y, volverA) {
+        cerrarMenuPestanaIde();
+        const menu = document.createElement("div");
+        menu.className = "ide-menu-pestana"; menu.setAttribute("role", "menu");
+        menu.setAttribute("aria-label", t("Menu da aba"));
+        const opciones = [
+          ...(previaIde(est) === ruta ? [[t("Fixar aba"), () => fijarPestanaIde(est, ruta), false]] : []),
+          [t("Fechar"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "una")), false],
+          [t("Fechar as outras"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "otras")), est.abiertos.length < 2],
+          [t("Fechar à direita"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "derecha")), est.abiertos.indexOf(ruta) >= est.abiertos.length - 1],
+          [t("Fechar as salvas"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "guardadas")), !rutasCerrarPestanasIde(est, ruta, "guardadas").length]
+        ];
+        for (const [rotulo, accion, desactivada] of opciones) {
+          const boton = document.createElement("button");
+          boton.type = "button"; boton.textContent = rotulo; boton.disabled = desactivada;
+          boton.setAttribute("role", "menuitem");
+          boton.onclick = () => { cerrarMenuPestanaIde(); accion(); };
+          menu.append(boton);
+        }
+        document.body.append(menu);
+        menuPestanaIde = menu;
+        menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + "px";
+        menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + "px";
+        menu.querySelector("button:not(:disabled)")?.focus();
+        menu.onkeydown = ev => {
+          const botones = [...menu.querySelectorAll("button:not(:disabled)")];
+          const indice = botones.indexOf(document.activeElement);
+          if (ev.key === "Escape") { ev.preventDefault(); cerrarMenuPestanaIde(); volverA?.focus(); }
+          else if (ev.key === "ArrowDown") { ev.preventDefault(); botones[(indice + 1) % botones.length]?.focus(); }
+          else if (ev.key === "ArrowUp") { ev.preventDefault(); botones[(indice - 1 + botones.length) % botones.length]?.focus(); }
+          else if (ev.key === "Tab") cerrarMenuPestanaIde();
+        };
+        menu._fuera = ev => { if (!menu.contains(ev.target)) cerrarMenuPestanaIde(); };
+        document.addEventListener("pointerdown", menu._fuera, true);
+      }
+      function contenidoCerrarPestanaIde(sucia) {
+        // en el programa, el ● de «sin guardar» ocupa el sitio de la × (la × sale al pasar el
+        // ratón o con el foco, por CSS); si no, null y cada sitio pone su × de siempre
+        if (window.codestudioNativo && sucia)
+          return `<span class="ide-punto-sucia" aria-hidden="true">●</span><span class="ide-x-cerrar" aria-hidden="true">×</span>`;
+        return null;
+      }
+      function conectarPestanaIde(grupo, abrir, est, ruta) {
+        // solo el programa: marca de vista previa, menú, arrastrar y mover con teclado
+        if (!window.codestudioNativo) return;
+        grupo.dataset.idePestana = ruta;
+        grupo.dataset.ideProyecto = String(est.ej.id);
+        if (previaIde(est) === ruta) {
+          grupo.classList.add("ide-previa");
+          abrir.title += " — " + t("prévia, duplo clique fixa a aba");
+        }
+        grupo.draggable = true;
+        grupo.ondragstart = ev => {
+          ev.dataTransfer.setData("application/x-ide-pestana", JSON.stringify({ proyecto: String(est.ej.id), ruta }));
+          ev.dataTransfer.effectAllowed = "move";
+        };
+        grupo.ondragover = ev => {
+          if (![...ev.dataTransfer.types].includes("application/x-ide-pestana")) return;
+          ev.preventDefault(); ev.dataTransfer.dropEffect = "move";
+          const caja = grupo.getBoundingClientRect(), despues = ev.clientX > caja.left + caja.width / 2;
+          grupo.classList.toggle("ide-soltar-antes", !despues);
+          grupo.classList.toggle("ide-soltar-despues", despues);
+        };
+        grupo.ondragleave = () => grupo.classList.remove("ide-soltar-antes", "ide-soltar-despues");
+        grupo.ondrop = ev => {
+          const datos = ev.dataTransfer.getData("application/x-ide-pestana");
+          grupo.classList.remove("ide-soltar-antes", "ide-soltar-despues");
+          if (!datos) return;
+          ev.preventDefault();
+          let origen; try { origen = JSON.parse(datos); } catch (_) { return; }
+          if (origen.proyecto !== String(est.ej.id)) return;   // solo dentro del mismo proyecto
+          const caja = grupo.getBoundingClientRect(), despues = ev.clientX > caja.left + caja.width / 2;
+          est.abiertos = reordenarPestanaIde(est.abiertos, origen.ruta, ruta, despues);
+          if (est.pc) guardarSesionIde(est);
+          pintarPestanasIde(); enfocarPestanaIde(est, origen.ruta);
+        };
+        grupo.oncontextmenu = ev => {
+          ev.preventDefault();
+          abrirMenuPestanaIde(est, ruta, ev.clientX, ev.clientY, abrir);
+        };
+        abrir.ondblclick = () => fijarPestanaIde(est, ruta);
+        abrir.onkeydown = ev => {
+          if (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10")) {
+            ev.preventDefault();
+            const caja = grupo.getBoundingClientRect();
+            abrirMenuPestanaIde(est, ruta, caja.left, caja.bottom, abrir);
+          } else if (ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+            ev.preventDefault();
+            moverPestanaIde(est, ruta, ev.key === "ArrowLeft" ? -1 : 1);
+          }
         };
       }
       function tabFragmentoIde(cm) {
@@ -18089,7 +18318,7 @@ SOFTWARE.
           }
           const proyecto = est.ej.pc;
           const abrir = textoFaseIde("button", "", "ide-pestana-nombre");
-          abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), est.sucios.has(ruta));
+          abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), !window.codestudioNativo && est.sucios.has(ruta));
           abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
           if (window.codestudioNativo) abrir.setAttribute("aria-pressed", String(activa));
           abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
@@ -18099,9 +18328,12 @@ SOFTWARE.
             const conflicto = botonFaseIde(t("Mudou no disco"), () => { activarProyectoEspacioIde(proyecto.id); abrirConflictoPcIde(est, a); });
             conflicto.className = "ide-mini ide-conflicto-pc"; grupo.append(conflicto);
           }
-          const cerrar = textoFaseIde("button", "×", "ide-mini");
-          cerrar.type = "button"; cerrar.setAttribute("aria-label", t("Fechar"));
+          const cerrar = textoFaseIde("button", "", "ide-mini");
+          cerrar.innerHTML = contenidoCerrarPestanaIde(est.sucios.has(ruta)) ?? "×";
+          cerrar.type = "button";
+          cerrar.setAttribute("aria-label", t("Fechar") + (window.codestudioNativo && est.sucios.has(ruta) ? " (" + t("Alterações não salvas") + ")" : ""));
           cerrar.onclick = () => {
+            if (window.codestudioNativo) { cerrarPestanasConConfirmacionIde(est, [ruta]); return; }
             if (activa) programarAutoguardadoIde(est, true);
             est.abiertos = est.abiertos.filter(r => r !== ruta);
             if (est.derecha === ruta) est.derecha = null;
@@ -18110,6 +18342,7 @@ SOFTWARE.
             pintarPestanasIde();
             if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
           };
+          conectarPestanaIde(grupo, abrir, est, ruta);
           grupo.append(cerrar); fragmento.append(grupo);
         }
         el.replaceChildren(fragmento);
@@ -20529,7 +20762,7 @@ self.addEventListener("fetch", evento => {
             }
             est.problemas?.delete(vieja); est.textoAnalizado?.delete(vieja);
           }
-          est.activo = mover(est.activo); est.derecha = mover(est.derecha);
+          est.activo = mover(est.activo); est.derecha = mover(est.derecha); est.previa = mover(est.previa);
           est.abiertos = est.abiertos.map(mover); est.cerradas = new Set([...est.cerradas].map(mover));
           est.ej.archivo_principal = mover(est.ej.archivo_principal);
           if (est.ej.ejecutar?.archivo) est.ej.ejecutar = { ...est.ej.ejecutar, archivo: mover(est.ej.ejecutar.archivo) };
