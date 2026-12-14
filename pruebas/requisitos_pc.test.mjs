@@ -42,7 +42,7 @@ async function ollamaSirviendo() {
 
 const LSP = path.join(CASA, ".local", "share", "codestudio-lsp");
 const IDS_ESPERADOS = ["python3", "python3-venv", "pip", "mysql", "sqlite3", "ffmpeg", "java", "javac", "node", "npm",
-  "wrangler", "git", "ollama", "adb", "debugpy", "pytest", "junit", "black", "google-java-format",
+  "wrangler", "prettier", "git", "ollama", "adb", "debugpy", "pytest", "junit", "black", "google-java-format",
   "cobertura-python", "jacoco", "jdtls"];
 
 function herramientaFalsa(nombre, salida, { codigo = 0, espera = 0 } = {}) {
@@ -91,7 +91,7 @@ test("requisitosPc: lo que no está instalado dice «não encontrado»", async (
   const items = porId((await requisitosPc()).items);
   // Solo se comprueban las que de verdad faltan en este PC: una real
   // en /usr/bin se detecta antes que la ausencia que prueba el test.
-  const ausentes = ["java", "javac", "mysql", "wrangler", "adb"].filter(id => !hayReal(id));
+  const ausentes = ["java", "javac", "mysql", "wrangler", "prettier", "adb"].filter(id => !hayReal(id));
   for (const id of ausentes) {
     assert.equal(items[id].ok, false, id);
     assert.equal(items[id].detalle, "não encontrado", id);

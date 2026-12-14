@@ -18,9 +18,9 @@ test("disponibilidad: en esta máquina no hay formateadores (sin tocar el HOME r
 test("formatear: texto demasiado grande o no texto da 400; extensión sin formateador da 404", async () => {
   await assert.rejects(formatear({ ruta: "x.py", texto: "x".repeat(2_000_001) }), (e) => e.status === 400);
   await assert.rejects(formatear({ ruta: "x.py", texto: 42 }), (e) => e.status === 400);
-  await assert.rejects(formatear({ ruta: "x.js", texto: "const a=1;\n" }), (e) => e.status === 404 && e.message === "lenguaje");
-  await assert.rejects(formatear({ ruta: "x.txt", texto: "hola\n" }), (e) => e.status === 404);
-  await assert.rejects(formatear({ ruta: "", texto: "hola\n" }), (e) => e.status === 404);
+  // .js ya tiene formateador (prettier del PC): lo cubre editor_formatear_vscode.test.mjs con uno falso
+  await assert.rejects(formatear({ ruta: "x.txt", texto: "hola\n" }), (e) => e.status === 404 && !e.detalle);
+  await assert.rejects(formatear({ ruta: "", texto: "hola\n" }), (e) => e.status === 400);   // ruta de fuera del proyecto
 });
 
 test("formatear .py: sin black da 404; con black formatea y no cambia código ya formateado", async () => {

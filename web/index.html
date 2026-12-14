@@ -10238,9 +10238,27 @@ SOFTWARE.
         estadoIde(`${i + 1}/${ps.length}: ${ps[i].message}`);
       }
 
-      // Formato: puente para Python y Java nativos, autopep8 para Python web, Prettier para JS/CSS/HTML.
+      // Formato: puente para Python y Java nativos y, en el programa, JS/CSS/HTML con el prettier del PC
+      // (si no está instalado, el Prettier de la pantalla por CDN, como antes); autopep8 para Python web.
       // sangría del archivo: 4 si hay líneas con 4 espacios y ninguna con 2 (así queda como lo guardó json.dump(indent=4)); si no, 2
       const sangriaDe = texto => /^\t/m.test(texto) ? "\t" : /^ {4}\S/m.test(texto) && !/^ {2}\S/m.test(texto) ? 4 : 2;
+      // qué decir cuando falta el formateador en el PC: cómo instalarlo, no solo que falta
+      function avisoInstalacionFormatoIde(herramienta) {
+        return herramienta === "prettier"
+          ? t("Prettier não instalado no PC: instale com «npm install -g prettier».")
+          : t("Formatador não instalado: rode «bash scripts/instalar_formateadores.sh» no terminal do projeto.");
+      }
+      // tras formatear, las selecciones vuelven a su sitio (recortadas a lo que hay ahora);
+      // el reemplazo es una sola operación («+formatear»): un Ctrl+Z deshace todo
+      function restaurarSeleccionesFormatoIde(doc, selecciones) {
+        if (!selecciones || !selecciones.length || !doc.setSelections) return false;
+        const segura = pos => {
+          const linea = Math.min(Math.max(pos.line, doc.firstLine()), doc.lastLine());
+          return { line: linea, ch: Math.min(Math.max(pos.ch, 0), doc.getLine(linea).length) };
+        };
+        doc.setSelections(selecciones.map(sel => ({ anchor: segura(sel.anchor), head: segura(sel.head) })));
+        return true;
+      }
       async function formatearIde(cm = editorActivoLspIde(), ruta = rutaDelEditorIde(cm), silencioso = false) {
         const est = ide; if (!est || !ruta) return;
         const a = est.archivos.find(x => x.ruta === ruta);
@@ -10250,15 +10268,27 @@ SOFTWARE.
         const nativo = window.codestudioNativo && est.pc && ["py", "java"].includes(e);
         const javascript = /^(js|jsx|mjs|cjs)$/.test(e);
         const web = javascript || ["html", "htm", "css"].includes(e);
+        const nativoWeb = window.codestudioNativo && est.pc && web;   // prettier del PC por la puente
         const conexion = !nativo && !web && e !== "py" && documentoLspIde(est, ruta);
         let nuevo;
         try {
-          if (nativo) {
+          if (nativo || nativoWeb) {
             avisar(t("Formatando…"));
-            const resultado = await solicitarPuenteIde("/formatear", { datos: { proyecto: est.ej.pc.id, ruta, texto: original }, espera: 30000 });
-            if (typeof resultado.texto !== "string") throw new Error(t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
-            nuevo = resultado.texto;
-          } else if (conexion) {
+            try {
+              const sangria = sangriaDe(original);
+              const resultado = await solicitarPuenteIde("/formatear", { datos: { proyecto: est.ej.pc.id, ruta, texto: original, tabulacion: sangria === "\t" ? "tab" : sangria }, espera: 30000 });
+              if (typeof resultado.texto !== "string") throw new Error(t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+              nuevo = resultado.texto;
+            } catch (err) {
+              // sin prettier en el PC (o con la puente caída) se sigue con el de la pantalla
+              // (CDN), como antes; un error de sintaxis (422) no se esconde detrás del otro
+              const sinPuente = (err.estado === 404 && err.message === "lenguaje") || err.rutaAusente
+                || ["conexion", "timeout", "token"].includes(err.message);
+              if (!(nativoWeb && sinPuente)) { err.dePuente = true; throw err; }
+            }
+          }
+          if (nuevo !== undefined) { /* ya formateado por la puente */ }
+          else if (conexion) {
             const [sesion, documento] = conexion;
             const seleccion = cm?.somethingSelected();
             const proveedor = seleccion ? "documentRangeFormattingProvider" : "documentFormattingProvider";
@@ -10284,24 +10314,28 @@ SOFTWARE.
           }
           else { avisar(t("Não sei formatar arquivos .{ext}.", { ext: e })); return; }
         } catch (err) {
-          if (nativo) {
+          if (err.dePuente) {
             if (ide === est) {
               const estado = $("#ideEstado");
               if (!silencioso && estado?.textContent === t("Formatando…")) estado.textContent = "";
               avisoFormatoIde(err.estado === 404 && err.message === "lenguaje"
-                ? t("Formatador não instalado") : err.detalle || mensajePuenteIde(err));
+                ? avisoInstalacionFormatoIde(err.detalle) : err.detalle || mensajePuenteIde(err));
             }
             return;
           }
           if (conexion) { avisar(t("O servidor de linguagem não respondeu.")); return; }
-          avisar(/SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message)) ? t("O formatador não carregou (sem conexão?).") : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+          const sinCargar = /SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message));
+          avisar(sinCargar
+            ? (window.codestudioNativo && web ? avisoInstalacionFormatoIde("prettier") : t("O formatador não carregou (sem conexão?)."))
+            : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
           return;
         }
         if (ide !== est || doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
         if (nuevo === original) { avisar(t("✓ Já estava formatado")); return; }
         const cursor = doc.getCursor();
+        const selecciones = doc.listSelections ? doc.listSelections().map(sel => ({ anchor: sel.anchor, head: sel.head })) : null;
         doc.replaceRange(nuevo, CodeMirror.Pos(doc.firstLine(), 0), CodeMirror.Pos(doc.lastLine()), "+formatear");   // Ctrl+Z deshace
-        doc.setCursor(Math.min(cursor.line, doc.lastLine()), cursor.ch);
+        if (!restaurarSeleccionesFormatoIde(doc, selecciones)) doc.setCursor(Math.min(cursor.line, doc.lastLine()), cursor.ch);
         avisar(t("✓ Formatado (Ctrl+Z desfaz)"));
       }
 
@@ -12123,7 +12157,7 @@ SOFTWARE.
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
       const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+Shift+L", "Ctrl+Alt+ArrowUp", "Ctrl+Alt+ArrowDown", "Ctrl+/", "Ctrl+Shift+K",
-        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Ctrl+Shift+O", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
+        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Ctrl+Shift+O", "Shift+Alt+F", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
         ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K",
         "F12", "Shift+F12", "F2"];
 
@@ -12149,7 +12183,7 @@ SOFTWARE.
           ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
-          ["formatear", t("Formatar"), ["Shift+Alt+F"], () => formatearIde()],
+          ["formatear", t("Formatar documento"), ["Shift+Alt+F"], () => formatearIde()],
           ["correccion", t("Correção rápida…"), ["Ctrl+."], () => editorActivoLspIde()?.accionesLspIde(true)],
           ["codigo", t("Editor"), [], () => ponerModoIde("editor")],
           ["ambos", t("Alternar painel inferior"), ["Ctrl+J"], () => alternarPanelInferiorIde()],
