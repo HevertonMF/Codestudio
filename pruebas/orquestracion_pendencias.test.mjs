@@ -117,7 +117,7 @@ test("cada entrega/ejecución muestra su sello, solo en el programa", () => {
   assert.match(panel, /selloPendencia\(pendenciaDe\(conversa\.id\)\)/);                                          // entrega del equipo
   assert.match(panel, /selloPendencia\(pendenciaDe\(e\.id\) \|\| accionDeEstado\(e\.estado\)\)/);                // historial
   assert.match(panel, /selloPendencia\(accionDeEstado\(paso\.estado\)\)/);                                      // paso del equipo
-  assert.match(panel, /function pintarPendencias\(\) \{\s+const caja = control\("pendencias"\), etiqueta = control\("pendencias-etiqueta"\);\s+if \(!document\.body\.classList\.contains\("es-programa"\) \|\| !datos\) \{\s+caja\.hidden = true; etiqueta\.hidden = true; return;\s+\}/);
+  assert.match(panel, /function pintarPendencias\(\) \{\s+const caja = control\("pendencias"\), etiqueta = etiquetaPendencias;\s+if \(!document\.body\.classList\.contains\("es-programa"\) \|\| !datos\) \{\s+caja\.hidden = true; etiqueta\.hidden = true; return;\s+\}/);
   for (const rotulo of ["Resolver conflito", "Falhou: ver erro", "Revisar o resultado", "Aprovar", "Aguardando agente"])
     assert.ok(panel.includes(`"${rotulo}"`), rotulo);
 });
@@ -135,7 +135,9 @@ test("textos nuevos con traducción al español", () => {
 test("sin pendencias no hay panel: solo la etiqueta junto a los contadores", () => {
   // la etiqueta vive dentro del resumen (Na fila/Delegando/...) y sobrevive a su repintado
   assert.match(panel, /<div class="orq-resumen orq-vidrio" data-orq-resumen hidden>\s+<button type="button" class="orq-pendencias-etiqueta" data-orq-pendencias-etiqueta/);
-  assert.match(panel, /resumen\.prepend\(control\("pendencias-etiqueta"\)\)/);
+  assert.match(panel, /resumen\.prepend\(etiquetaPendencias\)/);
+  // la referencia se toma una vez: después de resumen.replaceChildren buscarla da null
+  assert.match(panel, /const etiquetaPendencias = control\("pendencias-etiqueta"\);/);
   // solo en el programa: en la web ni se vuelve a poner tras el repintado
   assert.match(panel, /if \(document\.body\.classList\.contains\("es-programa"\)\)\s+resumen\.prepend/);
   // el panel solo se abre con pendencias y sin recoger; la etiqueta dice cuántas hay
