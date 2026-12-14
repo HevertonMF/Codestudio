@@ -28,6 +28,10 @@
 //        si limpio (con conflicto: { conflicto: true, archivos } y la base intacta) | POST .../entrega/ajuste
 //        { id, pedido } → mismo agente/worktree (equipo: mecanismo de ajuste existente) | POST .../entrega/descartar
 //        { id, confirmado: true } → quita el worktree solo si limpio, nunca --force, la rama solo con «branch -d»
+//   POST /pc/orquestacion/entrega/pruebas { id, tarea? } → corre UNA tarea de pruebas detectada del proyecto
+//        (pytest / npm test / make test|check, argumentos en lista, sin shell) dentro del worktree, solo con
+//        clique y solo si el proyecto es confiable (huella de tareas aprobada, el mecanismo de puente_pc.mjs);
+//        guarda el resultado junto a la entrega | POST .../entrega/pruebas/cancelar { id } → lo detiene
 //
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
@@ -131,6 +135,16 @@ function copiarCampos(o, campos) {
   }
   return r;
 }
+// resultado de «Rodar testes» guardado junto a la entrega (item 5): compacto, sin salida gigante
+function pruebaEntregaGuardada(x) {
+  if (!x || !["aprobadas", "fallaron", "tiempo", "cancelado"].includes(x.estado)) return undefined;
+  return { estado: x.estado, tarea: texto(x.tarea, 40), nombre: texto(x.nombre, 120),
+    comando: texto(x.comando, 200), origen: texto(x.origen, 80),
+    inicio: Number(x.inicio) || 0, fin: Number(x.fin) || 0,
+    duracion_ms: Number.isFinite(x.duracion_ms) ? x.duracion_ms : 0,
+    punta: shaValido(x.punta) ? x.punta : "",
+    salida: typeof x.salida === "string" ? x.salida.slice(-4000) : "" };
+}
 function pasosValidos(pasos) {
   if (!Array.isArray(pasos) || pasos.length < 1 || pasos.length > MAX_PASOS) return null;
   const r = [];
@@ -147,7 +161,8 @@ export function normalizarEjecutar(d) {
   const lista = (v) => (Array.isArray(v) ? v : []);
   const ejecuciones = lista(d?.ejecuciones)
     .filter(x => x && typeof x.id === "string" && x.id.startsWith("ej-") && AGENTES_EJECUTAN.includes(x.agente) && ESTADOS.includes(x.estado))
-    .map(x => ({ ...copiarCampos(x, CAMPOS_EJ), conflictos_juntar: lista(x.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100) })).slice(-MAX_GUARDADAS);
+    .map(x => ({ ...copiarCampos(x, CAMPOS_EJ), conflictos_juntar: lista(x.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100),
+      ...(pruebaEntregaGuardada(x.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(x.pruebas_entrega) } : {}) })).slice(-MAX_GUARDADAS);
   const flujos = lista(d?.flujos)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fl-") && texto(f.nombre, MAX_NOMBRE) && pasosValidos(f.pasos))
     .map(f => ({ id: f.id.slice(0, 40), nombre: texto(f.nombre, MAX_NOMBRE), pasos: pasosValidos(f.pasos),
@@ -157,6 +172,7 @@ export function normalizarEjecutar(d) {
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
       proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s", juntada_en: "n", descartada_en: "n" }),
       conflictos_juntar: lista(f.conflictos_juntar).filter(x => typeof x === "string").slice(0, 100),
+      ...(pruebaEntregaGuardada(f.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(f.pruebas_entrega) } : {}),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   const revisiones_equipo = lista(d?.revisiones_equipo).filter(r => typeof r?.grupo === "string" && r.grupo.startsWith("pa-"))
@@ -168,6 +184,7 @@ export function normalizarEjecutar(d) {
       anteriores: lista(r.anteriores).filter(x => idValido(x)).slice(-20),
       pendientes: lista(r.pendientes).filter(x => /^[0-9a-f]{40,64}$/.test(x?.sha) && usaRama(x.agente)).slice(0, 12),
       conflictos: lista(r.conflictos).filter(f => typeof f === "string").slice(0, 100),
+      ...(pruebaEntregaGuardada(r.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(r.pruebas_entrega) } : {}),
       salida: typeof r.salida === "string" ? r.salida.slice(-8000) : "",
     })).slice(-MAX_LISTA);
   const historial = lista(d?.historial)
@@ -2226,7 +2243,7 @@ async function archivosEntrega(entrega) {
   return { punta: puntaRama, archivos, commits: Number(cuenta.stdout.trim()) || 0 };
 }
 
-export async function revisarEntrega(id, archivo) {
+export async function revisarEntrega(id, archivo, proyectos) {
   const entrega = entregaComprobada(id);
   const { punta: puntaRama, archivos, commits } = await archivosEntrega(entrega);
   const r = { id: entrega.id, tipo: entrega.tipo, titulo: corto(entrega.titulo, MAX_TITULO), estado: entrega.estado,
@@ -2237,7 +2254,12 @@ export async function revisarEntrega(id, archivo) {
     sucio: (await suciosDe(entrega.worktree)) || [], activa: entrega.activa,
     conflictos: entrega.registro.conflictos_juntar || [],
     ...(entrega.registro.juntada_en ? { juntada_en: entrega.registro.juntada_en } : {}),
-    ...(entrega.registro.descartada_en ? { descartada_en: entrega.registro.descartada_en } : {}) };
+    ...(entrega.registro.descartada_en ? { descartada_en: entrega.registro.descartada_en } : {}),
+    pruebas_tareas: tareasPruebaDe(entrega.worktree).map(({ argv, ...t }) => t),
+    pruebas_confiable: proyectoConfiable(entrega, proyectos),
+    pruebas_en_marcha: pruebasEntregaVivas.has(entrega.id),
+    ...(entrega.registro.pruebas_entrega ? { pruebas_entrega: { ...entrega.registro.pruebas_entrega,
+      antigua: entrega.registro.pruebas_entrega.punta !== puntaRama } } : {}) };
   if (archivo) {
     if (!archivos.some(a => a.ruta === archivo)) throw falla("no_existe", 404);
     const diff = await ejecutarGit(entrega.repo,
@@ -2360,6 +2382,157 @@ export async function pedirAjusteEntrega(id, pedido) {
     proyecto: registro.proyecto, ruta: registro.ruta });
   marcarEntrega(entrega.id, { conflictos_juntar: [], juntada_en: 0, descartada_en: 0 });
   return { id: nueva.id, agente: entrega.agente, entrega: entrega.id };
+}
+
+// ---- «Rodar testes» antes de aprobar (item 5): tarea de pruebas detectada, en el worktree ----
+// Mecanismo de confianza existente (puente_pc.mjs): las tareas detectadas del proyecto solo se ejecutan
+// si la persona confió en esa lista exacta (huella sha256 de nombres+comandos y de los cuerpos que los
+// definen, guardada como «huellaTareas» en el proyecto vinculado). Aquí se replica la detección y la
+// huella (espejo de tareasDe/cuerposTareas/huellaTareas de puente_pc.mjs: si cambia allí, cambiar aquí)
+// y solo se corre una tarea DE PRUEBAS, con argumentos en lista y sin shell, dentro del worktree y solo
+// tras el clique. Además, como en la revisión del equipo (correrPruebasRevision), la definición de la
+// tarea no puede haber cambiado desde la base: si el agente cambió el script «test» o el Makefile, se
+// recusa («pruebas_modificadas») en vez de ejecutar un comando nuevo que nadie aprobó. Las tareas de
+// .codestudio/tareas.json no se ofrecen aquí: su comando es texto libre y exigiría shell.
+function tareasDetectadasDe(ruta) {
+  const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
+  const propio = leer(".codestudio/tareas.json");
+  if (propio) try { for (const t of JSON.parse(propio)) if (t && t.nombre && t.comando) tareas.push({ nombre: String(t.nombre), comando: String(t.comando), origen: ".codestudio/tareas.json" }); } catch {}
+  const pkg = leer("package.json");
+  if (pkg) try { for (const n of Object.keys(JSON.parse(pkg).scripts || {})) if (/^[\w:.-]{1,80}$/.test(n)) tareas.push({ nombre: `npm: ${n}`, comando: `npm run ${n}`, origen: "package.json" }); } catch {}
+  const make = leer("Makefile");
+  if (make) for (const m of make.matchAll(/^([A-Za-z0-9][\w.-]*):(?!=)/gm)) tareas.push({ nombre: `make: ${m[1]}`, comando: `make ${m[1]}`, origen: "Makefile" });
+  if (leer("requirements.txt") != null) tareas.push({ nombre: "pip: instalar dependências", comando: "python3 -m pip install -r requirements.txt", origen: "requirements.txt" });
+  let hayTests = false;
+  try { hayTests = fs.existsSync(path.join(ruta, "tests")) || fs.readdirSync(ruta).some(n => /^test_.*\.py$|_test\.py$/.test(n)); } catch {}
+  if (hayTests) tareas.push({ nombre: "pytest: rodar os testes", comando: "python3 -m pytest -q", origen: "testes" });
+  if (leer("wrangler.toml") != null) tareas.push({ nombre: "wrangler: testar local", comando: "npx wrangler dev", origen: "wrangler.toml" });
+  return tareas;
+}
+function cuerposTareasDe(ruta) {
+  const leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
+  let scripts = null;
+  const pkg = leer("package.json");
+  if (pkg != null) { try { scripts = JSON.parse(pkg).scripts ?? null; } catch { scripts = { "(package.json inválido)": pkg }; } }
+  return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json"),
+    requirements: leer("requirements.txt"), wrangler: leer("wrangler.toml") };
+}
+export function huellaTareasProyecto(ruta) {
+  return crypto.createHash("sha256")
+    .update(JSON.stringify({ tareas: tareasDetectadasDe(ruta).map(t => [t.nombre, t.comando]), ...cuerposTareasDe(ruta) }))
+    .digest("hex");
+}
+// ¿el proyecto de la entrega es confiable? La huella guardada tiene que ser la de las tareas actuales
+// de la carpeta principal del proyecto (la base), igual que en /pc/tareas.
+function proyectoConfiable(entrega, proyectos) {
+  const lista = typeof proyectos === "function" ? proyectos() : proyectos;
+  if (!lista || typeof lista !== "object" || !entrega.repo) return false;
+  for (const p of Object.values(lista)) {
+    if (!p?.ruta || rutaReal(p.ruta) !== rutaReal(entrega.repo)) continue;
+    return typeof p.huellaTareas === "string" && p.huellaTareas === huellaTareasProyecto(entrega.repo);
+  }
+  return false;
+}
+// tareas de pruebas detectadas en el worktree, cada una con su argv fijo (nunca shell)
+function tareasPruebaDe(ruta) {
+  if (!ruta || !fs.existsSync(ruta)) return [];
+  const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
+  const pkg = leer("package.json");
+  if (pkg) try {
+    const script = JSON.parse(pkg).scripts?.test;
+    if (typeof script === "string" && script.trim())
+      tareas.push({ id: "npm-test", nombre: "npm: test", comando: "npm test", origen: "package.json",
+        argv: ["npm", "--ignore-scripts", "test"] });
+  } catch {}
+  const make = leer("Makefile");
+  if (make) for (const objetivo of ["test", "check"])
+    if (new RegExp(`^${objetivo}:(?!=)`, "m").test(make))
+      tareas.push({ id: `make-${objetivo}`, nombre: `make: ${objetivo}`, comando: `make ${objetivo}`,
+        origen: "Makefile", argv: ["make", objetivo] });
+  let hayTests = false;
+  try { hayTests = fs.existsSync(path.join(ruta, "tests")) || fs.readdirSync(ruta).some(n => /^test_.*\.py$|_test\.py$/.test(n)); } catch {}
+  if (hayTests) tareas.push({ id: "pytest", nombre: "pytest: rodar os testes",
+    comando: "python3 -m pytest -q", origen: "testes", argv: ["python3", "-m", "pytest", "-q"] });
+  return tareas;
+}
+// la definición de la tarea no puede haber cambiado desde la base (mismo criterio de la revisión del equipo)
+async function definicionPruebaCambiada(entrega, tarea) {
+  if (tarea.id === "pytest") return false;   // comando fijo nuestro; los tests son el código del proyecto confiable
+  const archivo = tarea.id === "npm-test" ? "package.json" : "Makefile";
+  const enBase = await ejecutarGit(entrega.repo, ["show", `${entrega.base_sha}:${archivo}`], { timeout: 5000 });
+  let actual = null;
+  try { actual = fs.readFileSync(path.join(entrega.worktree, archivo), "utf8"); } catch {}
+  if (tarea.id === "npm-test") {
+    const script = json => { try { return JSON.parse(json).scripts?.test; } catch { return undefined; } };
+    return script(enBase.codigo === 0 ? enBase.stdout : "") !== script(actual || "");
+  }
+  return (enBase.codigo === 0 ? enBase.stdout : null) !== actual;
+}
+const pruebasEntregaVivas = new Map();   // id de entrega → { proc, cancelado }
+const tiempoPruebasEntrega = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_PRUEBAS) || 180_000;
+export async function probarEntrega(id, tareaId, proyectos) {
+  const entrega = entregaComprobada(id);
+  if (entrega.activa) throw falla("entrega_activa", 409);
+  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
+  if (!entrega.worktree || !fs.existsSync(entrega.worktree)) throw falla("entrega_worktree", 409);
+  if (pruebasEntregaVivas.has(entrega.id)) throw falla("pruebas_en_marcha", 409);
+  // se registra ya, antes de las comprobaciones con await: un segundo clique no cuela otra ejecución
+  const viva = { proc: null, cancelado: false };
+  pruebasEntregaVivas.set(entrega.id, viva);
+  try {
+  const tareas = tareasPruebaDe(entrega.worktree);
+  if (!tareas.length) throw falla("sin_pruebas", 409);
+  const tarea = tareaId ? tareas.find(t => t.id === tareaId)
+    : tareas.length === 1 ? tareas[0] : null;
+  if (!tarea) throw falla("elegir_prueba", 400, tareas.map(t => t.nombre).join("\n"));
+  if (!proyectoConfiable(entrega, proyectos)) throw falla("no_confiable", 409);
+  if (await definicionPruebaCambiada(entrega, tarea)) throw falla("pruebas_modificadas", 409);
+  const exe = buscarEjecutable(tarea.argv[0]);
+  if (!exe) throw falla("sin_herramienta", 503, tarea.argv[0]);
+  const { punta: puntaRama } = await archivosEntrega(entrega);
+  const inicio = Date.now();
+  const resultado = await new Promise(resolver => {
+    const env = { PATH: process.env.PATH || "/usr/bin:/bin", LANG: process.env.LANG || "C.UTF-8",
+      CI: "1", GIT_TERMINAL_PROMPT: "0" };
+    const proc = spawn(exe, tarea.argv.slice(1),
+      { cwd: entrega.worktree, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    viva.proc = proc;
+    if (viva.cancelado && proc.pid) { try { process.kill(-proc.pid, "SIGKILL"); } catch {} }
+    let salida = "", cerrado = false;
+    const agregar = datos => { salida = (salida + datos.toString()).slice(-8000); };
+    const terminar = estado => {
+      if (cerrado) return;
+      cerrado = true;
+      clearTimeout(reloj);
+      pruebasEntregaVivas.delete(entrega.id);
+      resolver({ estado: viva.cancelado ? "cancelado" : estado, salida });
+    };
+    proc.stdout.on("data", agregar);
+    proc.stderr.on("data", agregar);
+    proc.once("error", err => { agregar(err.message); terminar("fallaron"); });
+    proc.once("close", codigo => terminar(codigo === 0 ? "aprobadas" : "fallaron"));
+    const reloj = setTimeout(() => {
+      if (proc.pid) { try { process.kill(-proc.pid, "SIGKILL"); } catch {} }
+      terminar("tiempo");
+    }, tiempoPruebasEntrega());
+  });
+  const fin = Date.now();
+  const guardado = { estado: resultado.estado, tarea: tarea.id, nombre: tarea.nombre,
+    comando: tarea.comando, origen: tarea.origen, inicio, fin, duracion_ms: fin - inicio,
+    punta: puntaRama, salida: resultado.salida.slice(-4000) };
+  marcarEntrega(entrega.id, { pruebas_entrega: guardado });
+  return { id: entrega.id, ...guardado };
+  } catch (error) {
+    if (!viva.proc) pruebasEntregaVivas.delete(entrega.id);
+    throw error;
+  }
+}
+export function cancelarPruebasEntrega(id) {
+  const viva = pruebasEntregaVivas.get(id);
+  if (!viva) throw falla("sin_pruebas_en_marcha", 409);
+  viva.cancelado = true;
+  if (viva.proc?.pid) { try { process.kill(-viva.proc.pid, "SIGKILL"); } catch {} }
+  return { id, cancelando: true };
 }
 
 // ---- pendientes con acción clara (para la vista del panel; solo se añade a la respuesta) ----
@@ -2556,6 +2729,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
     "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar",
     "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar",
+    "/pc/orquestacion/entrega/pruebas", "/pc/orquestacion/entrega/pruebas/cancelar",
     "/pc/orquestacion/historial"];
   if (!rutas.includes(ruta)) return false;
   const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega", "/pc/orquestacion/historial"].includes(ruta) ? "GET"
@@ -2591,7 +2765,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/equipo/aprobar-revision": responder(200, await aprobarRevision((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/equipo/abrir-revision": responder(200, abrirRevision((await leerCuerpo(req)).id, vincular)); break;
       case "/pc/orquestacion/entrega":
-        responder(200, await revisarEntrega(url?.searchParams?.get("id") || "", url?.searchParams?.get("archivo") || ""));
+        responder(200, await revisarEntrega(url?.searchParams?.get("id") || "", url?.searchParams?.get("archivo") || "", proyectos));
         break;
       case "/pc/orquestacion/entrega/juntar": responder(200, await juntarEntrega((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/entrega/ajuste": {
@@ -2604,6 +2778,14 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
         responder(200, await descartarEntrega(c?.id, c?.confirmado));
         break;
       }
+      case "/pc/orquestacion/entrega/pruebas": {
+        const c = await leerCuerpo(req);
+        responder(200, await probarEntrega(c?.id, typeof c?.tarea === "string" ? c.tarea : "", proyectos));
+        break;
+      }
+      case "/pc/orquestacion/entrega/pruebas/cancelar":
+        responder(200, cancelarPruebasEntrega((await leerCuerpo(req)).id));
+        break;
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));

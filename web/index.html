@@ -2577,6 +2577,14 @@
     .es-programa #orquestacion .orq-entrega-ajuste { display:grid; gap:10px; }
     .es-programa #orquestacion .orq-entrega-ajuste[hidden] { display:none; }
     .es-programa #orquestacion .orq-entrega-ajuste textarea { font-size:17px; }
+    .es-programa #orquestacion .orq-entrega-pruebas { display:grid; gap:8px; font-size:17px; }
+    .es-programa #orquestacion .orq-entrega-pruebas select { min-height:52px; font-size:17px; padding:8px 12px; }
+    .es-programa #orquestacion .orq-entrega-pruebas select:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-entrega-pruebas-resultado { font-weight:700; overflow-wrap:anywhere; }
+    .es-programa #orquestacion .orq-entrega-pruebas-salida {
+      max-height:30vh; overflow:auto; margin:0; padding:10px; border:1px solid #ffffff25; border-radius:6px;
+      background:#171717; font-size:16px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
+    }
     .es-programa #orquestacion .orq-historial-resumen { display:grid; gap:6px; font-size:17px; line-height:1.35; }
     .es-programa #orquestacion .orq-historial-resumen h3 { margin:0; font-size:18px; }
     .es-programa #orquestacion .orq-historial-agente { padding:8px 12px; border:1px solid #ffffff38;
@@ -33710,6 +33718,11 @@ self.addEventListener("fetch", evento => {
             entrega_worktree: "O worktree da entrega não está disponível.",
             entrega_conflicto: "A entrega tem conflito na integração. Resolva antes de juntar.",
             entrega_agente: "Não há agente para pedir o ajuste desta entrega.",
+            no_confiable: "O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.",
+            sin_pruebas: "Nenhuma tarefa de testes detectada neste projeto.",
+            pruebas_modificadas: "O comando de testes mudou desde a base. Não rodei um comando novo sem aprovação.",
+            pruebas_en_marcha: "Os testes já estão rodando nesta entrega.",
+            sin_herramienta: "A ferramenta de testes não está instalada neste PC:",
           };
           const mostrarError = error => {
             aviso.textContent = mensajes[error.message]
@@ -33838,8 +33851,74 @@ self.addEventListener("fetch", evento => {
                 });
             });
             descartar.disabled = Boolean(ocupado);
-            acciones.append(juntar, pedirAjuste, descartar);
-            conteudo.append(acciones, ajuste);
+            // «Rodar testes» antes de aprovar: tarefa de testes detectada, no worktree, só com clique
+            // e só em projeto confiável (a ponte recusa sem confiança); o resultado fica ao lado de
+            // «Juntar» e falhar não bloqueia o Juntar — quem decide é o Heverton.
+            const pruebas = nodo("section", "", "orq-entrega-pruebas");
+            const tareasPrueba = Array.isArray(entrega.pruebas_tareas) ? entrega.pruebas_tareas : [];
+            if (entrega.pruebas_entrega) {
+              const r = entrega.pruebas_entrega;
+              const segundos = Math.max(1, Math.round((r.duracion_ms || 0) / 1000));
+              const textos = {
+                aprobadas: "Testes passaram em {segundos}s ({tarea}).",
+                fallaron: "Testes falharam em {segundos}s ({tarea}).",
+                tiempo: "Testes atingiram o tempo limite ({tarea}).",
+                cancelado: "Testes cancelados ({tarea}).",
+              };
+              pruebas.append(nodo("p", t(textos[r.estado] || textos.fallaron,
+                { segundos, tarea: r.nombre || r.comando || r.tarea }), "orq-entrega-pruebas-resultado"));
+              if (r.antigua) pruebas.append(nodo("p",
+                t("Resultado antigo: a branch mudou depois destes testes. Rode de novo para conferir.")));
+              if (r.salida) {
+                const salida = nodo("pre", r.salida, "orq-entrega-pruebas-salida");
+                salida.tabIndex = 0;
+                salida.setAttribute("aria-label", t("Saída dos testes"));
+                pruebas.append(salida);
+              }
+            }
+            let selectorPrueba = null;
+            if (tareasPrueba.length > 1) {
+              selectorPrueba = nodo("select", "");
+              selectorPrueba.setAttribute("aria-label", t("Tarefa de testes"));
+              for (const tarea of tareasPrueba) {
+                const opcion = nodo("option", `${tarea.nombre} — ${tarea.comando}`);
+                opcion.value = tarea.id;
+                if (entrega.pruebas_entrega?.tarea === tarea.id) opcion.selected = true;
+                selectorPrueba.append(opcion);
+              }
+              pruebas.append(selectorPrueba);
+            }
+            const cancelarPruebas = botonPanel(t("Cancelar testes"), async () => {
+              cancelarPruebas.disabled = true;
+              try { await pedirPuente("/entrega/pruebas/cancelar", { datos: { id } }); }
+              catch (error) { mostrarError(error); }
+            });
+            cancelarPruebas.hidden = true;
+            const rodarTestes = botonPanel(t("Rodar testes"), async () => {
+              rodarTestes.disabled = true;
+              cancelarPruebas.hidden = false;
+              cancelarPruebas.disabled = false;
+              aviso.textContent = t("Rodando testes no worktree…");
+              try {
+                const r = await pedirPuente("/entrega/pruebas",
+                  { datos: { id, tarea: selectorPrueba?.value || tareasPrueba[0]?.id || "" }, espera: 240000 });
+                aviso.textContent = r.estado === "aprobadas" ? t("Testes passaram.")
+                  : r.estado === "cancelado" ? t("Testes cancelados.")
+                  : r.estado === "tiempo" ? t("Os testes atingiram o tempo limite.")
+                  : t("A verificação falhou.");
+                refrescar();
+                await cargar(archivoActual);
+              } catch (error) { mostrarError(error); }
+              finally { rodarTestes.disabled = false; cancelarPruebas.hidden = true; }
+            });
+            rodarTestes.disabled = Boolean(ocupado || !tareasPrueba.length || !entrega.pruebas_confiable);
+            if (!tareasPrueba.length)
+              pruebas.append(nodo("p", t("Nenhuma tarefa de testes detectada neste projeto.")));
+            else if (!entrega.pruebas_confiable)
+              pruebas.append(nodo("p",
+                t("O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.")));
+            acciones.append(juntar, rodarTestes, cancelarPruebas, pedirAjuste, descartar);
+            conteudo.append(pruebas, acciones, ajuste);
           }
           void cargar();
         }

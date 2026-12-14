@@ -3033,5 +3033,20 @@
  "mediana {duracao}": "mediana {duracao}",
  "Ainda não há pedidos no histórico.": "Todavía no hay pedidos en el historial.",
  "Guardados os últimos {limite} pedidos.": "Se guardan los últimos {limite} pedidos.",
- "Nenhum pedido neste filtro.": "Ningún pedido con este filtro."
+ "Nenhum pedido neste filtro.": "Ningún pedido con este filtro.",
+ "O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.": "El proyecto aún no es confiable. Confía en las tareas del proyecto para ejecutar las pruebas aquí.",
+ "Nenhuma tarefa de testes detectada neste projeto.": "Ninguna tarea de pruebas detectada en este proyecto.",
+ "O comando de testes mudou desde a base. Não rodei um comando novo sem aprovação.": "El comando de pruebas cambió desde la base. No ejecuté un comando nuevo sin aprobación.",
+ "Os testes já estão rodando nesta entrega.": "Las pruebas ya se están ejecutando en esta entrega.",
+ "A ferramenta de testes não está instalada neste PC:": "La herramienta de pruebas no está instalada en este PC:",
+ "Testes passaram em {segundos}s ({tarea}).": "Las pruebas pasaron en {segundos}s ({tarea}).",
+ "Testes falharam em {segundos}s ({tarea}).": "Las pruebas fallaron en {segundos}s ({tarea}).",
+ "Testes atingiram o tempo limite ({tarea}).": "Las pruebas alcanzaron el tiempo límite ({tarea}).",
+ "Testes cancelados ({tarea}).": "Pruebas canceladas ({tarea}).",
+ "Resultado antigo: a branch mudou depois destes testes. Rode de novo para conferir.": "Resultado antiguo: la rama cambió después de estas pruebas. Ejecútalas de nuevo para comprobar.",
+ "Saída dos testes": "Salida de las pruebas",
+ "Tarefa de testes": "Tarea de pruebas",
+ "Cancelar testes": "Cancelar pruebas",
+ "Rodando testes no worktree…": "Ejecutando pruebas en el worktree…",
+ "Testes cancelados.": "Pruebas canceladas."
 }
