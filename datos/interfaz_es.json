@@ -3007,5 +3007,14 @@
  "Esta entrega não tem branch para revisar.": "Esta entrega no tiene rama para revisar.",
  "O worktree da entrega não está disponível.": "El worktree de la entrega no está disponible.",
  "A entrega tem conflito na integração. Resolva antes de juntar.": "La entrega tiene conflicto en la integración. Resuélvelo antes de unir.",
- "Não há agente para pedir o ajuste desta entrega.": "No hay agente para pedir el ajuste de esta entrega."
+ "Não há agente para pedir o ajuste desta entrega.": "No hay agente para pedir el ajuste de esta entrega.",
+ "{agente} terminou em {duracao}": "{agente} terminó en {duracao}",
+ "{agente} falhou após {duracao}": "{agente} falló después de {duracao}",
+ "{agente} está parado há {duracao}": "{agente} lleva parado {duracao}",
+ "pode estar esperando você": "puede estar esperándote",
+ "{n} s": "{n} s",
+ "{n} min": "{n} min",
+ "{h} h {m} min": "{h} h {m} min",
+ "Avisar quando um agente terminar, falhar ou ficar parado": "Avisar cuando un agente termine, falle o se quede parado",
+ "Avisar se ficar parado por (minutos)": "Avisar si se queda parado durante (minutos)"
 }

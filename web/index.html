@@ -12082,7 +12082,8 @@ SOFTWARE.
       const FUENTES_IDE = ["actual", "JetBrains Mono", "Fira Code", "Cascadia Code", "monospace"];
       const PREDETERMINADAS_IDE = {
         tamano: 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
-        regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false
+        regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3,
+        avisosOrquestacion: true, paradoOrquestacionMin: 10, formatear: false
       };
 
       const lenguajesFormatoIde = () => [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"],
@@ -12356,6 +12357,13 @@ SOFTWARE.
         demora.hidden = preferenciasIde().autoguardado !== "demora";
         const formato = seccion(t("Formatar ao salvar"));
         for (const [e, nombre] of lenguajesFormatoIde()) campo(formato, claveFormatoIde(e), nombre, "checkbox");
+        if (window.codestudioNativo) {
+          const orquestacion = seccion(t("Orquestração"));
+          campo(orquestacion, "avisosOrquestacion",
+            t("Avisar quando um agente terminar, falhar ou ficar parado"), "checkbox");
+          campo(orquestacion, "paradoOrquestacionMin",
+            t("Avisar se ficar parado por (minutos)"), "number", [1, 120, 1]);
+        }
 
         const atajos = seccion(t("Atalhos"), "ide-preferencias-atajos");
         const estado = textoFaseIde("p", "", "muted"), lista = document.createElement("div");
@@ -29855,6 +29863,116 @@ self.addEventListener("fetch", evento => {
         dialogo.showModal();
       }
 
+      // ---- Avisos de la Orquestación (solo programa): notificación del sistema cuando un agente termina,
+      // falla o se queda parado mucho tiempo, con lo que tardó. La vista del panel solo consulta con la pestaña
+      // abierta, así que aquí hay una vigilancia propia y ligera (cada 15 s) que mira las ejecuciones de la puente
+      // estés donde estés. Sin spam: un aviso por transición, nada del pasado al abrir, y el «parado» una sola vez
+      // hasta que el agente se mueva otra vez. Se puede apagar en Configurações → Orquestração.
+      function duracionAvisoOrquestacion(ms) {
+        const segundos = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        if (segundos < 60) return t("{n} s", { n: segundos });
+        const minutos = Math.round(segundos / 60);
+        if (minutos < 60) return t("{n} min", { n: minutos });
+        return t("{h} h {m} min", { h: Math.floor(minutos / 60), m: String(minutos % 60).padStart(2, "0") });
+      }
+
+      // cálculo puro: foto anterior (Map id → { estado, actividad, avisadoParado } o null en la primera) y
+      // ejecuciones de ahora → avisos nuevos y la foto para la próxima vez
+      function detectarAvisosOrquestacion(anteriores, ejecuciones, ahora, limiarMs, desde = 0) {
+        const estados = new Map(), avisos = [];
+        const activa = estado => estado === "iniciando" || estado === "trabajando";
+        for (const e of ejecuciones || []) {
+          if (!e || typeof e.id !== "string") continue;
+          const antes = anteriores?.get(e.id);
+          const actividad = Number.isFinite(e.ultima_actividad) ? e.ultima_actividad
+            : Number.isFinite(e.inicio) ? e.inicio : ahora;
+          let avisadoParado = antes?.avisadoParado === true;
+          if (actividad > (antes?.actividad ?? -Infinity)) avisadoParado = false;   // volvió a moverse
+          const base = { id: e.id, agente: e.agente, titulo: typeof e.titulo === "string" ? e.titulo : "",
+            duracionMs: Number.isFinite(e.duracion_ms) ? e.duracion_ms
+              : Number.isFinite(e.fin) && Number.isFinite(e.inicio) ? e.fin - e.inicio : null,
+            atencion: e.atencion === true };
+          if (!anteriores) {
+            // primera foto al abrir: nada del pasado; si ya lleva parado mucho, no se avisa hasta que se mueva
+            if (activa(e.estado) && ahora - actividad > limiarMs) avisadoParado = true;
+          } else if ((antes && activa(antes.estado)) ||
+              (!antes && Number.isFinite(e.fin) && e.fin >= desde)) {
+            // transición vista, o ejecución que nació y acabó entre dos consultas (fin después de arrancar)
+            if (e.estado === "terminado") avisos.push({ ...base, tipo: "terminado" });
+            else if (e.estado === "error") avisos.push({ ...base, tipo: "error" });
+            else if (activa(e.estado) && !avisadoParado && ahora - actividad > limiarMs) {
+              avisos.push({ ...base, tipo: "parado", paradoMs: ahora - actividad });
+              avisadoParado = true;
+            }
+          } else if (activa(e.estado) && !avisadoParado && ahora - actividad > limiarMs) {
+            avisos.push({ ...base, tipo: "parado", paradoMs: ahora - actividad });
+            avisadoParado = true;
+          }
+          estados.set(e.id, { estado: e.estado, actividad, avisadoParado });
+        }
+        return { avisos, estados };
+      }
+
+      function textoAvisoOrquestacion(aviso) {
+        const nombres = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama", muse: "Muse" };
+        const agente = nombres[aviso.agente] || aviso.agente || "Code";
+        if (aviso.tipo === "parado") return {
+          titulo: t("{agente} está parado há {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.paradoMs) }),
+          cuerpo: [aviso.titulo, aviso.atencion ? t("pode estar esperando você") : ""].filter(Boolean).join(" — "),
+        };
+        if (aviso.tipo === "error") return {
+          titulo: t("{agente} falhou após {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.duracionMs) }),
+          cuerpo: aviso.titulo,
+        };
+        return {
+          titulo: t("{agente} terminou em {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.duracionMs) }),
+          cuerpo: [aviso.titulo, t("Revisar o resultado")].filter(Boolean).join(" — "),
+        };
+      }
+
+      function emitirAvisoOrquestacion(aviso) {
+        const { titulo, cuerpo } = textoAvisoOrquestacion(aviso);
+        avisarEscritorio(cuerpo ? titulo + "\n" + cuerpo : titulo);   // campana + aviso en la ventana
+        if (typeof Notification !== "function" || Notification.permission === "denied") return;
+        const mostrar = () => {
+          try {
+            const notificacion = new Notification(titulo,
+              { body: cuerpo, tag: "orquestacion-" + aviso.id + "-" + aviso.tipo });
+            notificacion.onclick = () => { window.focus(); cambiarVista("orquestacion"); notificacion.close(); };
+          } catch (_) {}
+        };
+        if (Notification.permission === "granted") mostrar();
+        else void Notification.requestPermission().then(p => { if (p === "granted") mostrar(); }).catch(() => {});
+      }
+
+      let estadosAvisosOrquestacion = null, relojAvisosOrquestacion, desdeAvisosOrquestacion = 0;
+      let consultandoAvisosOrquestacion = false;
+
+      async function vigilarAvisosOrquestacion() {
+        if (!window.codestudioNativo || consultandoAvisosOrquestacion) return;
+        consultandoAvisosOrquestacion = true;
+        try {
+          await accesoNativoIde;
+          if (!tokenPuenteIde()) return;
+          const respuesta = await solicitarPuenteIde("/orquestacion/ejecuciones", { espera: 5000 });
+          const opciones = preferenciasIde();
+          const limiarMs = Math.min(120, Math.max(1, Number(opciones.paradoOrquestacionMin) || 10)) * 60_000;
+          const { avisos, estados } = detectarAvisosOrquestacion(estadosAvisosOrquestacion,
+            comoLista(respuesta?.ejecuciones), Date.now(), limiarMs, desdeAvisosOrquestacion);
+          estadosAvisosOrquestacion = estados;
+          // apagado en Configurações: la foto se sigue guardando, para no soltar avisos viejos al encenderlo
+          if (opciones.avisosOrquestacion !== false) for (const aviso of avisos) emitirAvisoOrquestacion(aviso);
+        } catch (_) { /* puente caída o sin rutas: se reintenta en la próxima vuelta, sin avisar de nada */ }
+        finally { consultandoAvisosOrquestacion = false; }
+      }
+
+      function iniciarAvisosOrquestacion() {
+        if (!window.codestudioNativo || relojAvisosOrquestacion) return;
+        desdeAvisosOrquestacion = Date.now();
+        void vigilarAvisosOrquestacion();
+        relojAvisosOrquestacion = setInterval(() => void vigilarAvisosOrquestacion(), 15_000);
+      }
+
       let estadoPuenteEscritorio = null;
 
       async function comprobarPuenteEscritorio() {
@@ -35259,6 +35377,7 @@ self.addEventListener("fetch", evento => {
         setInterval(pintarEntornoEscritorio, 2000);
         void comprobarPuenteEscritorio();
         setInterval(comprobarPuenteEscritorio, 30000);
+        iniciarAvisosOrquestacion();
         document.addEventListener("keydown", evento => {
           const tecla = teclaIde(evento);
           const editor = $("#editor.active #ide");

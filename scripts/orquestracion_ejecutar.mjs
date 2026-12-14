@@ -12,7 +12,8 @@
 //            queda vinculado como proyecto de la puente (lo mismo que /pc/vincular, sin zenity) y registrado en el Orca.
 //          · "ninguno" → tarea suelta: ~/.local/share/codestudio/tareas/<id corto>-<slug del título> con git y README, sin
 //            vincular (solo sale en el historial). Con ollama no se crea nada (solo responde).
-//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado)
+//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado
+//        y «ultima_actividad»: última señal del agente — salida, cambio de estado o updatedAt del Orca — para los avisos)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   POST /pc/orquestacion/cancelar { id } → { id, estado: "cancelado", detenido }
 //   POST /pc/orquestacion/chat { agente, mensajes } → { respuesta, agente, modelo, ms } | 504 tiempo | 503 no_disponible
@@ -107,7 +108,7 @@ function buscarEjecutable(nombre) {
 
 // ---- lo guardado (forma y límites; lo llama normalizar() de orquestracion.mjs) ----
 const CAMPOS_EJ = {
-  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
+  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", ultima_actividad: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
@@ -174,13 +175,23 @@ function cambiar(fn) {
 }
 const buscarEj = (e, id) => e.ejecuciones.find(x => x.id === id);
 function actualizarEj(id, cambios) {
-  return cambiar(e => { const ej = buscarEj(e, id); if (ej) Object.assign(ej, cambios); return ej ? { ...ej } : null; });
+  // «ultima_actividad» (avisos de la pantalla: terminó / falló / parado): cambiar de estado cuenta como actividad;
+  // la salida del agente la va moviendo donde llega (directo, Ollama, Orca). Nunca retrocede.
+  return cambiar(e => {
+    const ej = buscarEj(e, id);
+    if (ej) {
+      Object.assign(ej, cambios);
+      if (cambios.estado || Number.isFinite(cambios.ultima_actividad))
+        ej.ultima_actividad = Math.max(ej.ultima_actividad || 0, cambios.ultima_actividad || Date.now());
+    }
+    return ej ? { ...ej } : null;
+  });
 }
 
 // lo que ve la pantalla de una ejecución (sin los campos internos)
 function publica(ej) {
   const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
-  for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
+  for (const k of ["fin", "duracion_ms", "ultima_actividad", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
   if (ej.canal_muse) r.canal_muse = ej.canal_muse;
   if (usaRama(ej.agente)) r.modo = ej.modo === "directo" ? "directo" : "orca";
   // la carpeta del proyecto usado (las guardadas antes de este campo: la raíz git)
@@ -327,7 +338,8 @@ function agregarEjecucion(e, ej) {
 // opciones: { agente, prompt, titulo, proyecto, tarea_id, repo/base/base_sha (ya comprobados), rama/worktree (paso de flujo
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
-  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
+  const ahoraEj = Date.now();
+  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: ahoraEj, ultima_actividad: ahoraEj, prompt: o.prompt.slice(0, 4000) };
   for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo", "verificacion_equipo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
@@ -473,7 +485,7 @@ async function correrOllama(id, prompt, modeloElegido) {
       tiempo: TIEMPO_OLLAMA_EJEC, senal: controlador.signal,
       alTrozo: t => {
         vivo.texto = t;
-        if (Date.now() - ultimoGuardado > 2000) { ultimoGuardado = Date.now(); actualizarEj(id, { texto: t.slice(0, MAX_OLLAMA_GUARDADO) }); }
+        if (Date.now() - ultimoGuardado > 2000) { ultimoGuardado = Date.now(); actualizarEj(id, { texto: t.slice(0, MAX_OLLAMA_GUARDADO), ultima_actividad: ultimoGuardado }); }
       },
     });
     vivo.texto = respuesta;
@@ -571,6 +583,10 @@ function anotarSalida(id, vivo, linea, tipo) {
   vivo.salida.push({ t: Date.now(), texto: corto(linea.trimEnd(), MAX_TEXTO_SALIDA), tipo });
   if (vivo.salida.length > MAX_SALIDA) vivo.salida.splice(0, vivo.salida.length - MAX_SALIDA);
   if (Date.now() - (vivo.guardado || 0) > 2000) guardarSalidaDirecta(id, vivo);
+  if (Date.now() - (vivo.actividadGuardada || 0) > 30_000) {
+    vivo.actividadGuardada = Date.now();
+    actualizarEj(id, { ultima_actividad: vivo.actividadGuardada });
+  }
 }
 // una línea del stream-json de claude: el texto de los mensajes, el nombre de las herramientas y el resultado final
 function lineaClaude(id, vivo, linea) {
@@ -698,6 +714,7 @@ function terminar(id, estado, extra = {}) {
     const x = buscarEj(e, id);
     if (!x || !ACTIVOS.has(x.estado)) return null;
     Object.assign(x, extra, { estado, fin: Date.now() });
+    x.ultima_actividad = x.fin;
     x.duracion_ms = x.fin - x.inicio;
     delete x.atencion;
     if (estado === "error") {
@@ -807,6 +824,8 @@ async function revisarUna(ej) {
   }
   if (agente) {
     const cambios = { visto: true, sesion: sinPrefijoSesion(agente.orcaSessionId) };
+    const actividadOrca = Number(agente.updatedAt) || (agente.state === "working" ? ahora : 0);
+    if (actividadOrca > (ej.ultima_actividad || 0)) cambios.ultima_actividad = actividadOrca;
     if (!ej.worktree && typeof agente.worktreeId === "string" && agente.worktreeId.includes("::")) {
       const p = agente.worktreeId.split("::").slice(1).join("::");
       if (path.isAbsolute(p)) cambios.worktree = p;
