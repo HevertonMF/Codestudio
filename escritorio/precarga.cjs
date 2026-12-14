@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("codestudioNativo", {
   version: "1.0.0",
   plataforma: "linux",
+  contextoFoco: proyecto => ipcRenderer.send("codestudio:foco-contexto", proyecto),
+  registrarPruebasFoco: datos => ipcRenderer.send("codestudio:foco-pruebas", datos),
   obtenerToken: () => ipcRenderer.invoke("codestudio:token"),
   // captura de la ventana para mostrársela al Claude ({x, y, width, height} en píxeles de la página; sin rect, toda)
   capturar: rect => ipcRenderer.invoke("codestudio:capturar", rect),

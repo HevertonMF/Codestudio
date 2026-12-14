@@ -125,3 +125,27 @@ audio.onerror = () => mostrarEstado("Formato inválido ou incompatível.");
 for (const boton of document.querySelectorAll("[data-accion]")) {
   boton.onclick = () => window.marcoCodestudio.controlar(boton.dataset.accion);
 }
+
+
+const foco = porId("foco");
+const focoTiempo = porId("focoTiempo");
+let relojFoco;
+foco.onclick = () => window.marcoCodestudio.abrirMenuFoco();
+window.marcoCodestudio.alCambiarFoco(fin => {
+  clearInterval(relojFoco);
+  foco.toggleAttribute("data-activo", Boolean(fin));
+  const texto = fin ? "Modo Foco em andamento" : "Modo Foco";
+  foco.title = texto;
+  foco.setAttribute("aria-label", texto);
+  if (!fin) {
+    focoTiempo.textContent = "Foco";
+    return;
+  }
+  const pintar = () => {
+    const segundos = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+    focoTiempo.textContent = [Math.floor(segundos / 60), segundos % 60]
+      .map(parte => String(parte).padStart(2, "0")).join(":");
+  };
+  pintar();
+  relojFoco = setInterval(pintar, 250);
+});

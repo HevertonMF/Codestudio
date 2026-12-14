@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { conectarFoco } from "./foco.mjs";
 import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
@@ -306,6 +307,7 @@ function crearVentana() {
     cerrar: () => marco.close(),
   };
   const esBarra = evento => evento.sender === contenidoBarra && evento.senderFrame === contenidoBarra.mainFrame;
+  conectarFoco(marco, contenidoBarra, contenidoSitio, esBarra, delSitio);
   ipcMain.handle("codestudio:musica-de-foco", evento => esBarra(evento) ? leerMusicaDeFoco() : []);
   const controlarVentana = (evento, accion) => {
     if (esBarra(evento) && Object.hasOwn(acciones, accion)) acciones[accion]();
