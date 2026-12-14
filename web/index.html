@@ -4302,6 +4302,16 @@
     @media (prefers-reduced-motion: reduce) {
       :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol :is(.ide-carpeta-icono,.ide-raiz-espacio > summary)::before { transition:none; }
     }
+
+    /* «Entradas prontas…» en la esquina del área del terminal: fila de alto 0 (no empuja nada) y el botón flota arriba a la derecha */
+    .es-programa #editor .ide-esquina-terminal { flex:none; position:relative; z-index:3; height:0; overflow:visible; }
+    .es-programa #editor .ide-esquina-terminal > #ideEntradasListas { position:absolute; top:8px; inset-inline-end:10px; margin:0; }
+    .es-programa #editor .ide-esquina-terminal + #ideEntrada { padding-inline-end:200px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-esquina-terminal > #ideEntradasListas {
+      background:var(--ed-panel-elevado); color:var(--ed-texto); border:1px solid var(--ed-linea); box-shadow:0 0 0 4px var(--ed-fondo);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-esquina-terminal > #ideEntradasListas:hover { border-color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-esquina-terminal > #ideEntradasListas[aria-expanded="true"] { border-color:var(--ed-verde-agua); }
   </style>
 </head>
 <body>
@@ -24304,6 +24314,13 @@ self.addEventListener("fetch", evento => {
             alternarMaximoPanelIde();
           };
           const entradas = $("#ideEntrada"), boton = $("#ideEntradasListas");
+          if (raiz.closest("#editor")) {
+            // editor del programa: «Entradas prontas…» va en la esquina del área del terminal y no ocupa otra línea bajo las pestañas
+            // (la barra se vuelve a crear con el editor, así que el botón se mueve cada vez que se pinta)
+            const esquina = textoFaseIde("div", "", "ide-esquina-terminal");
+            esquina.append(boton);
+            entradas.before(esquina);
+          }
           entradas.oninput = () => { est.entradasListas = entradas.value; };
           boton.onclick = () => {
             entradas.hidden = !entradas.hidden;
