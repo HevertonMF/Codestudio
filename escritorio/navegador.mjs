@@ -59,12 +59,16 @@ export function prepararWebview(webPreferences, params, urlPermitida) {
   if (params && typeof params === "object") {
     params.partition = PARTICION_NAVEGADOR;
     delete params.preload;
-    params.allowpopups = undefined;
+    // ventanas nuevas: sin allowpopups el webview las tira antes del setWindowOpenHandler, que siempre las niega
+    // (y las abre como pestaña del navegador del editor); así nunca nace una ventana de Electron
+    params.allowpopups = true;
   }
   return urlPermitida(params?.src);
 }
 
 // ---- favoritos e historial ----
+const VENTANA_REDIRECCION = 5000;
+const mismaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.origin === y.origin && x.pathname === y.pathname; } catch { return false; } };
 const limpiarTexto = (v, largo) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, largo);
 
 export function crearAlmacenNavegador(archivo = archivoNavegador(), { limite = LIMITE_HISTORIAL, ahora = () => Date.now() } = {}) {
@@ -106,11 +110,15 @@ export function crearAlmacenNavegador(archivo = archivoNavegador(), { limite = L
       if (d.favoritos.length !== antes) guardar(d);
       return d.favoritos.length !== antes;
     },
-    // una visita: la misma dirección seguida solo actualiza la fecha (y el título si llega)
+    // una visita: la misma dirección seguida solo actualiza la fecha (y el título si llega); una redirección o un cambio
+    // de dirección dentro de la misma página (misma origen y ruta, menos de 5 s después) sustituye la entrada anterior
     visitar(url, titulo = "") {
       if (!valida(url)) return false;
       const d = leer(), primera = d.historial[0];
-      if (primera?.url === url) { primera.fecha = ahora(); if (titulo) primera.titulo = limpiarTexto(titulo, LARGO_TITULO); }
+      if (primera && (primera.url === url || (ahora() - primera.fecha < VENTANA_REDIRECCION && mismaPagina(primera.url, url)))) {
+        primera.url = url; primera.fecha = ahora();
+        if (titulo) primera.titulo = limpiarTexto(titulo, LARGO_TITULO);
+      }
       else d.historial.unshift({ url, titulo: limpiarTexto(titulo, LARGO_TITULO), fecha: ahora() });
       d.historial = d.historial.slice(0, limite);
       guardar(d); return true;

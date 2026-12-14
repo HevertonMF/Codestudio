@@ -66,7 +66,7 @@ test("will-attach-webview: borra la precarga, fuerza aislamiento, sandbox y part
   assert.equal(pref.webviewTag, false);
   assert.equal(pref.partition, PARTICION_NAVEGADOR);
   assert.equal(params.partition, PARTICION_NAVEGADOR);
-  assert.equal(params.allowpopups, undefined);
+  assert.equal(params.allowpopups, true, "las ventanas nuevas llegan al setWindowOpenHandler (que siempre niega)");
   for (const src of ["file:///etc/passwd", "javascript:alert(1)", "about:blank", "", undefined, "http://127.0.0.1:8790/"]) {
     const p = { preload: "/tmp/x.js" };
     assert.equal(prepararWebview(p, { src }, permitida), false, String(src));
@@ -123,6 +123,18 @@ test("historial: más nuevo primero, la misma dirección seguida no se repite, t
   assert.deepEqual(a.historial("duckduckgo").map(e => e.titulo), ["python at DuckDuckGo"]);
   assert.ok(a.limpiarHistorial());
   assert.deepEqual(a.historial(), []);
+});
+
+test("historial: redirecciones seguidas en la misma página (p. ej. la búsqueda de DuckDuckGo) quedan en una sola entrada", t => {
+  let reloj = 10_000;
+  const a = crearAlmacenNavegador(archivoNavegador(homeTemporal(t)), { ahora: () => reloj });
+  a.visitar("https://duckduckgo.com/?q=como%20usar%20map");
+  reloj += 300; a.visitar("https://duckduckgo.com/?q=como+usar+map");
+  reloj += 300; a.visitar("https://duckduckgo.com/?q=como+usar+map&ia=web", "como usar map at DuckDuckGo");
+  assert.deepEqual(a.historial().map(e => [e.url, e.titulo]), [["https://duckduckgo.com/?q=como+usar+map&ia=web", "como usar map at DuckDuckGo"]]);
+  reloj += 60_000; a.visitar("https://duckduckgo.com/?q=outra");   // mucho después: visita nueva
+  reloj += 300; a.visitar("https://duckduckgo.com/sobre");          // otra ruta: visita nueva
+  assert.deepEqual(a.historial().map(e => e.url), ["https://duckduckgo.com/sobre", "https://duckduckgo.com/?q=outra", "https://duckduckgo.com/?q=como+usar+map&ia=web"]);
 });
 
 test(`historial con límite (${LIMITE_HISTORIAL} entradas): las más viejas salen`, t => {
