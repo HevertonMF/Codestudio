@@ -3706,10 +3706,30 @@
       display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:16px;
     }
     .es-programa .inicio-programa { grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
-    .es-programa .inicio-programa .inicio-calendarios { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .es-programa .inicio-programa .inicio-calendarios > section { align-self:stretch; align-content:start; }
-    .es-programa .inicio-programa .inicio-columna > section,
-    .es-programa .inicio-programa .inicio-calendarios > section { min-width:0; display:grid; gap:12px; }
+    .es-programa .inicio-programa .inicio-calendarios { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .es-programa .inicio-calendarios > * { min-width:0; }
+    .es-programa .inicio-calendarios .inicio-atajo-calendario {
+      display:flex; align-items:center; justify-content:space-between; gap:4px;
+      width:100%; min-height:44px; padding:5px 8px; text-align:start; font-size:13px; line-height:1.2;
+    }
+    .es-programa .inicio-atajo-calendario::-webkit-details-marker { display:none; }
+    .es-programa summary.inicio-atajo-calendario::after {
+      content:""; flex:none; width:6px; height:6px; margin-inline-end:2px;
+      border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg);
+    }
+    .es-programa .inicio-calendario[open] summary.inicio-atajo-calendario::after { transform:rotate(225deg); }
+    .es-programa .inicio-calendario > section { margin-top:8px; padding:10px; }
+    .es-programa .inicio-programa .inicio-columna > section { min-width:0; display:grid; gap:12px; }
+    .es-programa #orquestacion .orq-seguimiento {
+      display:grid; gap:6px; margin:8px 0 12px; padding:8px 10px;
+      background:var(--programa-panel); border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
+    }
+    .es-programa #orquestacion .orq-seguimiento p { margin:0; }
+    .es-programa #orquestacion .orq-seguimiento-acciones { display:flex; flex-wrap:wrap; gap:6px; }
+    .es-programa #orquestacion .orq-paso-cabecera {
+      display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; justify-content:space-between;
+    }
+    .es-programa #orquestacion [data-paso-activo] > .orq-paso-cabecera .orq-sello { color:var(--primary); }
     .es-programa #inicio .inicio-programa .card {
       background:var(--surface); border-color:var(--line);
       border-radius:var(--radio-tarjeta); box-shadow:var(--sombra-tarjeta);
@@ -3812,9 +3832,6 @@
       .es-programa #inicio .inicio-programa .inicio-modos .mode-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .es-programa #inicio .inicio-programa .inicio-modos .mode:nth-child(3) { border-inline-start:0; }
       .es-programa #inicio .inicio-programa .inicio-modos .mode:nth-child(n+3) { border-top:1px solid var(--line); }
-    }
-    @media (max-width:1080px) {
-      .es-programa .inicio-programa .inicio-calendarios { grid-template-columns:minmax(0,1fr); }
     }
     @media (max-width:820px) {
       .es-programa .inicio-programa { grid-template-columns:minmax(0,1fr); }
@@ -6709,7 +6726,7 @@ SOFTWARE.
         return true;
       }
 
-      function cambiarVista(vista) {
+      function cambiarVista(vista, { retomarTrabajo = false } = {}) {
         if ((vista === "crm" || vista === "orquestacion") && !window.codestudioNativo) return;
         if (vista !== "crm" && $("#crm")?.childElementCount) vaciarCrm();
         if (vista !== "editor") {
@@ -6743,7 +6760,7 @@ SOFTWARE.
         if (vista === "quiz" && !quiz) iniciarQuiz();
         if (vista === "soft") mostrarHabilidades();
         if (vista === "ejercicios") mostrarEjercicios();
-        if (vista === "editor") mostrarEditorLocal();
+        if (vista === "editor") void mostrarEditorLocal(retomarTrabajo);
         if (vista === "cuenta") mostrarCuenta();
         if (vista === "admin") mostrarAdmin();
         // la pestaña Admin vive en la dirección (#admin): al recargar la página se vuelve a ella
@@ -6938,11 +6955,19 @@ SOFTWARE.
         void pintarAgentesInicio(actividad);
 
         principal.append(calendarios);
-        const agenda = tarjeta(calendarios, "card", "");
+        const desplegarCalendario = rotulo => {
+          const detalles = textoFaseIde("details", "", "inicio-calendario");
+          detalles.append(textoFaseIde("summary", t(rotulo), "boton-programa inicio-atajo-calendario"));
+          calendarios.append(detalles);
+          return tarjeta(detalles, "card", "");
+        };
+        const agenda = desplegarCalendario("Prazos da assessoria");
         agenda.id = "diaPlazosCrm";
         queueMicrotask(refrescarDiaCrm);
 
-        const publicaciones = tarjeta(calendarios, "card", "Publicações planejadas");
+        calendarios.append(botonInicioPrograma("Retomar trabalho",
+          () => cambiarVista("editor", { retomarTrabajo: true }), "inicio-atajo-calendario"));
+        const publicaciones = desplegarCalendario("Publicações planejadas");
         const hoy = fechaLocalAdmin();
         const proximas = leerPlanAdmin().agenda.filter(item => item && !item.publicada && item.fecha >= hoy
           && typeof item.proyecto === "string")
@@ -8102,8 +8127,13 @@ SOFTWARE.
       }
       function estadoEspacios(msg) { const s = $("#espaciosEstado"); if (s) s.textContent = msg || ""; }
 
-      function mostrarEditorLocal() {
+      async function mostrarEditorLocal(retomarTrabajo = false) {
         const caja = $("#editor"); if (!caja) return;
+        const mostrarArchivos = () => {
+          if (!retomarTrabajo || !espacioLocal || !$("#editor.active #ideLateral")) return;
+          ponerModoIde("editor");
+          mostrarLateralEditorIde("archivos");
+        };
         if (espacioLocal) {
           dibujarIde(caja, espacioLocal.e);
           espacioLocal.est = ide;
@@ -8113,6 +8143,7 @@ SOFTWARE.
             ajustarAlturasIde();
             if (!ide.pc) setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
+          mostrarArchivos();
           return;
         }
         ide = null;
@@ -8127,8 +8158,14 @@ SOFTWARE.
         </div>`;
         conectarCarpetaTrabajoIde();
         if (!programa) $("#ideAbrirCarpetaVacia").onclick = elegirCarpetaTrabajoIde;
-        reabrirUltimoPcIde();
-        void reabrirCarpetaNavegadorIde();
+        if (retomarTrabajo) {
+          if (leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null)) await reabrirCarpetaNavegadorIde(true);
+          else await reabrirUltimoPcIde(true);
+          mostrarArchivos();
+        } else {
+          void reabrirUltimoPcIde();
+          void reabrirCarpetaNavegadorIde();
+        }
       }
 
       function htmlCarpetaTrabajoIde(e) {
@@ -8307,9 +8344,9 @@ SOFTWARE.
       }
 
       let intentoReaperturaNavegadorIde = false;
-      async function reabrirCarpetaNavegadorIde() {
+      async function reabrirCarpetaNavegadorIde(forzar = false) {
         const clave = leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null);
-        if (!PUEDE_DISCO || !clave || intentoReaperturaNavegadorIde || reaperturaPcIde) return;
+        if (!PUEDE_DISCO || !clave || (!forzar && intentoReaperturaNavegadorIde) || reaperturaPcIde) return;
         intentoReaperturaNavegadorIde = true;
         const carpeta = (await espaciosRecientes()).find(carpeta => carpeta.clave === clave);
         if (!carpeta || espacioLocal || !$("#editor").classList.contains("active") || $("dialog[open]")) return;
@@ -12421,10 +12458,10 @@ SOFTWARE.
       }
 
       let reaperturaPcIde = null, intentoReaperturaPcIde = false;
-      async function reabrirUltimoPcIde() {
+      async function reabrirUltimoPcIde(forzar = false) {
         const aviso = $("#espaciosEstado"), vinculo = leerAjusteIde(CLAVE_ESPACIO_PC, null);
         if (!aviso || espacioLocal || !$("#editor").classList.contains("active") || !tokenPuenteIde() ||
-            intentoReaperturaPcIde || leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null)) return;
+            reaperturaPcIde || (!forzar && intentoReaperturaPcIde) || leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null)) return;
         intentoReaperturaPcIde = true;
         const reapertura = reaperturaPcIde = { aviso };
         aviso.append(textoFaseIde("span", t("Carregando…")), botonFaseIde(t("Cancelar"), cancelarReaperturaPcIde));
@@ -30561,7 +30598,7 @@ self.addEventListener("fetch", evento => {
         if (!agenda) return;
         const turno = ++turnoDiaCrm;
         const vigente = () => turno === turnoDiaCrm && agenda.isConnected && !!$("#inicio.active");
-        agenda.replaceChildren(textoFaseIde("h2", t("Prazos da assessoria")));
+        agenda.replaceChildren();
         const acceso = botonInicioPrograma("Abrir cofre", () => cambiarVista("crm"), "inicio-acceso");
         if (cofreCrm !== "abierto") {
           agenda.append(textoFaseIde("p", t("Abra o cofre para ver os prazos."), "muted"), acceso);
@@ -32824,7 +32861,13 @@ self.addEventListener("fetch", evento => {
           prompt.focus();
         }
 
-        function pintarRevisionEquipe(conversa) {
+        function revisionEsperaAprobacion(revision) {
+          const estado = revision?.revision_estado;
+          return ["conflicto", "terminado"].includes(revision?.estado) && !revision.aprobada
+            && revision.pruebas === "aprobadas" && (estado === "concluida" || (estado === "parecer" && !revision.ajuste));
+        }
+
+        function pintarRevisionEquipe(conversa, accionesPrincipales) {
           const revision = conversa.revision;
           const panel = nodo("section", "", "orq-equipe-texto");
           const aviso = estadoLocal();
@@ -32872,10 +32915,13 @@ self.addEventListener("fetch", evento => {
               panel.append(arquivos);
             }
             if (revision.salida) panel.append(nodo("pre", revision.salida, "orq-equipe-texto"));
-            pintarParecerEquipe(panel, conversa, acao);
+            pintarParecerEquipe(panel, conversa, acao, accionesPrincipales);
             const ocupada = ["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado);
-            if (!ocupada && revision.estado === "terminado")
-              panel.append(botonPanel(t("Ver resultado"), evento => void verResultadoEquipe(conversa, evento.currentTarget)));
+            if (!ocupada && revision.estado === "terminado") {
+              const ver = botonPanel(t("Ver resultado"), evento => void verResultadoEquipe(conversa, evento.currentTarget));
+              if (accionesPrincipales) accionesPrincipales.prepend(ver);
+              else panel.append(ver);
+            }
             if (!ocupada && ["conflicto", "terminado"].includes(revision.estado))
               panel.append(botonPanel(t("Pedir ajuste"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
@@ -32883,11 +32929,12 @@ self.addEventListener("fetch", evento => {
               await abrirEspacioPcIde(vinculo);
             }));
           }
-          panel.append(aviso);
+          if (accionesPrincipales?.childElementCount) accionesPrincipales.after(aviso);
+          else panel.append(aviso);
           return panel;
         }
 
-        function pintarParecerEquipe(panel, conversa, acao) {
+        function pintarParecerEquipe(panel, conversa, acao, accionesPrincipales) {
           const { revision, correccion } = conversa;
           if (!["conflicto", "terminado"].includes(revision.estado)) return;
           const solicitar = (rota, rotulo) => acao(rotulo, async () => {
@@ -32942,8 +32989,8 @@ self.addEventListener("fetch", evento => {
             panel.append(solicitar("/equipo/revision-muse", "Pedir revisão ao Muse"));
           }
           if (revision.aprobada) panel.append(nodo("p", t("Entrega aprovada")));
-          else if (revision.pruebas === "aprobadas" && (estado === "concluida" || (estado === "parecer" && !revision.ajuste))) {
-            panel.append(solicitar("/equipo/aprobar-revision", "Aprovar entrega"));
+          else if (revisionEsperaAprobacion(revision)) {
+            (accionesPrincipales || panel).append(solicitar("/equipo/aprobar-revision", "Aprovar entrega"));
           }
         }
 
@@ -32976,9 +33023,20 @@ self.addEventListener("fetch", evento => {
           const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
           contenido.append(nodo("strong", conversa.nombre));
           contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
+          const etapas = comoLista(conversa.pasos);
+          const ativos = [...new Set([...etapas, conversa.correccion].filter(activa).map(p => nombreAgente(p.agente)))];
+          const seguimiento = escritorioMuse ? nodo("div", "", "orq-seguimiento") : null;
+          const accionesPrincipales = seguimiento && nodo("div", "", "orq-seguimiento-acciones");
+          if (seguimiento) {
+            if (ativos.length) seguimiento.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") })));
+            if (revisionEsperaAprobacion(conversa.revision))
+              seguimiento.append(nodo("p", t("Aguardando sua aprovação")));
+            seguimiento.append(accionesPrincipales);
+            contenido.append(seguimiento);
+          } else if (ativos.length) {
+            contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
+          }
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
-          const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
-          if (ativos.length) contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
           if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
             void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
           }));
@@ -32997,14 +33055,23 @@ self.addEventListener("fetch", evento => {
             if (error && !conversa.revision)
               contenido.append(nodo("p", t("A integração automática precisa de atenção. Confira as entregas e use Reunir e testar.")));
           }
-          if (conversa.puede_reunir || conversa.revision) contenido.append(pintarRevisionEquipe(conversa));
+          if (conversa.puede_reunir || conversa.revision)
+            contenido.append(pintarRevisionEquipe(conversa, accionesPrincipales));
+          if (accionesPrincipales && !accionesPrincipales.childElementCount) accionesPrincipales.remove();
+          if (seguimiento && !seguimiento.childElementCount) seguimiento.remove();
           const pasos = nodo("ol", "", "orq-equipe-pasos");
-          for (const paso of comoLista(conversa.pasos)) {
+          for (const paso of etapas) {
             const fila = nodo("li", "");
             const agente = nombreAgente(paso.agente);
-            fila.append(nodo("strong", t("Pedido para {agente}", { agente })),
-              nodo("p", [estadoEjecucion(paso), fecha(paso.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
-              nodo("p", paso.instruccion, "orq-equipe-texto"));
+            const titulo = nodo("strong", t("Pedido para {agente}", { agente }));
+            if (escritorioMuse) {
+              const cabecera = nodo("div", "", "orq-paso-cabecera");
+              cabecera.append(titulo, nodo("span", estadoEjecucion(paso), "orq-sello"));
+              fila.toggleAttribute("data-paso-activo", activa(paso));
+              fila.append(cabecera);
+              if (paso.inicio) fila.append(nodo("p", fecha(paso.inicio), "meta-tarea"));
+            } else fila.append(titulo, nodo("p", [estadoEjecucion(paso), fecha(paso.inicio)].filter(Boolean).join(" · "), "meta-tarea"));
+            fila.append(nodo("p", paso.instruccion, "orq-equipe-texto"));
             if (paso.entrega) fila.append(nodo("strong", t("Entrega de {agente}", { agente })),
               nodo("p", paso.entrega, "orq-equipe-texto"));
             if (paso.error) fila.append(nodo("p", errorOrquestacion(new Error(paso.error), paso.agente), "orq-equipe-texto"));
@@ -33020,7 +33087,8 @@ self.addEventListener("fetch", evento => {
               if (paso.parcial) fila.append(nodo("p", paso.parcial, "orq-equipe-texto"));
               anexarRetomada(fila, conversa, paso);
             }
-            fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
+            fila.append(botonPanel(t(escritorioMuse && paso.entrega ? "Ver entrega" : "Ver execução"),
+              evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
             pasos.append(fila);
           }
           contenido.append(pasos);
