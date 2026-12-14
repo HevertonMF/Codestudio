@@ -1,34 +1,21 @@
 :root {
-  --ds-panel: #0D1628;
-  --ds-panel-elevado: #14213C;
-  --ds-linea: #26365A;
-  --ds-texto: #F4F7FC;
-  --ds-texto-secundario: #B9C6DD;
-  --ds-violeta: #6B5EFF;
-  --ds-verde-agua: #3DFFC0;
-  --ds-rojo: #FF7A7A;
-  --ds-palabra-clave: #B3A8FF;
-  --ds-sobre-violeta: #FFFFFF;
-  --ds-sobre-verde: #04241A;
-  --ds-fuente-titulo: "Space Grotesk", system-ui, sans-serif;
-  --ds-fuente-texto: system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
-  color: var(--ds-texto);
-  background: var(--ds-panel);
-  font: 19px var(--ds-fuente-texto);
+  color: #fafafa;
+  background: #111113;
+  font: 13px system-ui, sans-serif;
 }
 body { margin: 0; }
 header {
   box-sizing: border-box;
   height: 42px;
-  padding-inline-start: 16px;
+  padding-inline-start: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
-  box-shadow: inset 0 -1px var(--ds-linea);
+  border-bottom: 1px solid #27272a;
   app-region: drag;
 }
-strong { font: 700 22px var(--ds-fuente-titulo); margin-inline-end: auto; }
+strong { margin-inline-end: auto; }
 .reproductor, .ventana { display: flex; align-items: center; gap: 4px; app-region: no-drag; }
 button, select {
   color: inherit;
@@ -37,36 +24,23 @@ button, select {
   border-radius: 6px;
   font: inherit;
 }
-button { display: grid; place-items: center; width: 44px; height: 42px; padding: 0; }
-/* Reservar el ancho de la cuenta para que no se desplacen los controles de música. */
+button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 #foco {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  flex: none; width: 112px; padding-inline: 8px; app-region: no-drag;
-  border: 1px solid var(--ds-linea); font-weight: 600;
+  display:flex; align-items:center; justify-content:center; gap:5px; width:auto; min-width:62px;
+  padding-inline:6px; app-region:no-drag; font-variant-numeric:tabular-nums;
 }
-#focoTiempo { font-variant-numeric: tabular-nums; line-height: 1.25; }
-#foco[data-activo] {
-  background: var(--ds-panel-elevado); color: var(--ds-verde-agua);
-  border-color: currentColor;
-}
-#foco:hover { background: var(--ds-linea); }
-#foco:focus-visible { border-color: transparent; }
+#foco[data-activo] { color:#c4b5fd; background:#8b5cf629; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
-button:not(:disabled):hover, select:not(:disabled):hover { background: var(--ds-linea); }
-button:disabled, select:disabled { color: var(--ds-texto-secundario); opacity: .85; }
-:focus-visible { outline: 3px solid var(--ds-verde-agua); outline-offset: -5px; }
+button:not(:disabled):hover, select:not(:disabled):hover { background: #27272a; }
+button:disabled, select:disabled { color: #a1a1aa; opacity: .7; }
+:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
 svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-#agregar, #alternar:not(:disabled) { color: var(--ds-palabra-clave); }
-#alternar[aria-label="Pausar"], #aleatorio[aria-pressed="true"] { background: var(--ds-violeta); color: var(--ds-sobre-violeta); }
-#pistas { width: clamp(110px, 16vw, 220px); height: 42px; border-radius: 8px; padding-inline: 8px; text-overflow: ellipsis; }
-#pistas option { background: var(--ds-panel); }
-#volumen { margin: 0; width: 64px; height: 40px; accent-color: var(--ds-violeta); }
-.ventana { gap: 0; border-inline-start: 1px solid var(--ds-linea); }
-.ventana button { border-radius: 6px; width: 44px; height: 42px; }
-.ventana button[data-accion="cerrar"]:hover { background: var(--ds-rojo); color: var(--ds-sobre-verde); }
-/* La vista nativa reserva 42 px. El foco queda dentro para que no se recorte. */
-#estado { color: var(--ds-rojo); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (max-width: 1000px) {
-  header { gap: 8px; padding-inline-start: 8px; }
-  #pistas { width: 140px; }
-}
+#agregar, #alternar:not(:disabled) { color: #c4b5fd; }
+#alternar[aria-label="Pausar"], #aleatorio[aria-pressed="true"] { background: #8b5cf629; color: #c4b5fd; }
+#pistas { width: clamp(110px, 16vw, 220px); height: 30px; padding-inline: 5px; text-overflow: ellipsis; }
+#pistas option { background: #18181b; }
+#volumen { width: 64px; accent-color: #a78bfa; }
+#estado { color: #fca5a5; }
+.ventana { gap: 0; border-inline-start: 1px solid #27272a; }
+.ventana button { border-radius: 0; width: 42px; height: 40px; }
+.ventana button[data-accion="cerrar"]:hover { background: #991b1b; }
