@@ -157,6 +157,14 @@
     .ide-proyectos-abiertos select, .ide-proyectos-abiertos strong {
       min-width:0; max-width:32ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px;
     }
+    /* La fila de proyectos abiertos salió de encima de las pestañas (nota 3): abrir carpeta y
+       cambiar de proyecto viven en la cabecera de la lista de archivos, solo en el programa. */
+    .es-programa #editor .ide-selector-proyecto {
+      flex:none; min-width:0; max-width:18ch; min-height:36px; padding:2px 4px;
+      font-size:15px; font-weight:600; color:var(--programa-texto);
+      background:var(--programa-panel); border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
+    }
+    .es-programa #editor .ide-selector-proyecto:focus-visible { outline:3px solid var(--primary); outline-offset:1px; }
     .ide-trecho-git { min-width:0; margin:var(--espacio-2) 0; padding:var(--espacio-2); border:1px solid var(--line); border-radius:var(--radio-control); }
     .ide-lineas-git { overflow:auto; max-height:18rem; }
     .ide-trecho-git .ide-lineas-git label, .ide-trecho-git legend label { display:flex; align-items:center; gap:var(--espacio-2); white-space:pre; }
@@ -6703,6 +6711,7 @@ SOFTWARE.
         "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
         "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
         "folder-input": '<path d="M3 9V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2m0-4h10m-3-3 3 3-3 3"/>',
+        "folder-open": '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9L12 7h9a2 2 0 0 1 2 2v2"/>',
         "history": '<path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/>',
         "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
         "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3h12v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
@@ -9046,6 +9055,7 @@ SOFTWARE.
           plegar.innerHTML = iconoLucide("square-minus");
           acciones.append(plegar);
           const botones = [
+            ["Abrir pasta…", iconoLucide("folder-open"), () => elegirCarpetaTrabajoIde()],
             ["Novo arquivo", ico("archivo"), () => $("#ideNuevo").click()],
             ["Nova pasta", iconoLucide("folder-plus"), () => $("#ideNuevaCarpeta").click()],
             ["Renomear", iconoLucide("pencil"), () => renombrarArchivoIde(ide.activo)]
@@ -9062,6 +9072,11 @@ SOFTWARE.
             boton.innerHTML = icono;
             acciones.append(boton);
           }
+          // Hueco del selector de proyecto (multi-raíz): lo pinta pintarProyectosAbiertosIde()
+          // recreando el <select> en cada pintado, sin guardar referencias que queden fuera del DOM.
+          const huecoProyecto = textoFaseIde("span", "", "ide-hueco-proyecto");
+          huecoProyecto.id = "ideCambiarProyecto";
+          acciones.prepend(huecoProyecto);
           $("#ideLateral summary .ide-carpeta-identidad").after(acciones);
         }
         agruparBarraIde();
@@ -18780,28 +18795,31 @@ SOFTWARE.
         ? proyecto.ruta : proyecto.nombre;
 
       function pintarProyectosAbiertosIde() {
+        // Nota 3: la fila encima de las pestañas ya no se muestra en el programa (en la web
+        // siempre estuvo oculta, sin proyecto del PC). «Abrir pasta…» es un icono de la
+        // cabecera de #ideLateral y el cambio de proyecto, este selector en la misma cabecera;
+        // con una sola raíz el nombre ya se ve en la identidad de la carpeta.
         const barra = $("#ideProyectosAbiertos");
-        if (!barra) return;
+        if (barra) barra.hidden = true;
+        const hueco = $("#ideCambiarProyecto");
+        if (!hueco) return;
         const activo = ide?.pc ? ide.ej.pc : null;
-        barra.hidden = !activo;
-        if (!activo) return;
-        const abrir = botonFaseIde(t("Abrir pasta…"), elegirCarpetaTrabajoIde);
-        if (espaciosPcIde.size < 2) {
-          const nombre = textoFaseIde("strong", rotuloProyectoEspacioIde(activo));
-          nombre.title = activo.ruta;
-          barra.replaceChildren(abrir, nombre);
-          return;
-        }
+        if (!activo || espaciosPcIde.size < 2) { hueco.replaceChildren(); return; }
         const selector = document.createElement("select");
-        selector.setAttribute("aria-label", t("Projeto ativo"));
+        selector.className = "ide-selector-proyecto";
+        selector.setAttribute("aria-label", t("Trocar de projeto"));
+        selector.title = t("Projeto ativo") + ": " + rotuloProyectoEspacioIde(activo);
         for (const { e: { pc } } of espaciosPcIde.values()) {
           const opcion = new Option(rotuloProyectoEspacioIde(pc), pc.id);
           opcion.title = pc.ruta;
           selector.append(opcion);
         }
         selector.value = activo.id;
+        // Dentro del <summary>: el clic no debe plegar la lateral (sin preventDefault,
+        // para que el desplegable se abra igual).
+        selector.onclick = evento => evento.stopPropagation();
         selector.onchange = () => activarProyectoEspacioIde(selector.value);
-        barra.replaceChildren(abrir, selector);
+        hueco.replaceChildren(selector);
       }
 
       function activarProyectoEspacioIde(id) {
