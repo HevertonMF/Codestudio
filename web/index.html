@@ -4645,6 +4645,12 @@
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa:has(#editor.view.active)
       :is(#editor .ide-fase-dialogo,#ideDialogoTexto,#confirmDialog) :is(button,.btn,input[type="text"],select) { min-height:44px; }
+    /* como en el modelo del Muse (pedido del Heverton): Executar en verde agua y Publicar en violeta */
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) { background:var(--ed-verde-agua); color:var(--ed-sobre-verde); border-color:var(--ed-verde-agua); font-weight:700; }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled):hover { background:var(--ed-verde-agua); border-color:var(--ed-sobre-verde); outline:2px solid var(--ed-sobre-verde); outline-offset:-4px; }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) svg { color:var(--ed-sobre-verde); }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]) { background:var(--ed-violeta); color:var(--ed-sobre-violeta); border-color:var(--ed-violeta); font-weight:700; }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]):hover { outline:2px solid var(--ed-sobre-violeta); outline-offset:-4px; }
   </style>
 </head>
 <body>
