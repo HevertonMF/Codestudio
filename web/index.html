@@ -23,7 +23,7 @@
   <meta name="theme-color" content="#09090b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css" referrerpolicy="no-referrer" integrity="sha384-lENpJzDaUuHSHqXgx1AS0L3FWb6wmvqGlEMJQ7c/13RO5V/IB/rSu3R/o9Cdh+js" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/lint/lint.min.css" referrerpolicy="no-referrer" integrity="sha384-Ak5dQjcpdN50T45SVkgBKBDcZyJCOi+x6xhDyDAFaNbVK1ksLKnXjHInMFgpaEZh" crossorigin="anonymous">
@@ -4018,6 +4018,246 @@
       background:var(--editor); color:var(--text); font:13px var(--fuente);
     }
     .navweb-pie { display:flex; justify-content:flex-end; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
+    /* ===== Editor del programa: modelo visual de Heverton (solo tema oscuro; claro y alto contraste siguen igual) =====
+       Todo bajo «.es-programa #editor»: el sitio y las otras pantallas del programa no cambian.
+       Tokens propios --ed-*; las variables comunes (--bg, --text, --programa-*…) se reasignan solo dentro del editor
+       para que cada pieza que ya existe tome la paleta sin tocar su regla. Color solo como señal:
+       violeta = acción (Ejecutar, pestaña activa, vista elegida); verde agua = estado bueno y foco del teclado;
+       ámbar = aviso, archivo sin guardar, números; rojo = solo error. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa :is(#editor,#navwebPanel) {
+      --ed-fondo:#080e19; --ed-panel:#0d1628; --ed-panel-elevado:#14213c; --ed-linea:#26365a;
+      --ed-texto:#f4f7fc; --ed-texto-secundario:#b9c6dd;
+      --ed-violeta:#6b5eff; --ed-verde-agua:#3dffc0; --ed-ambar:#ffc24b; --ed-rojo:#ff7a7a;
+      --ed-palabra-clave:#b3a8ff; --ed-funcion:#8fd8ff; --ed-sobre-violeta:#fff; --ed-sobre-verde:#04241a;
+      --ed-linea-control:color-mix(in srgb,var(--ed-texto-secundario) 45%,var(--ed-linea));
+      --ed-violeta-suave:color-mix(in srgb,var(--ed-violeta) 24%,var(--ed-panel));
+      --ed-seleccion:color-mix(in srgb,var(--ed-violeta) 38%,var(--ed-fondo));
+      --ed-fuente-titulo:"Space Grotesk", system-ui, sans-serif;
+      --ed-fuente-texto:system-ui, -apple-system, "Segoe UI", sans-serif;
+      --ed-fuente-codigo:"JetBrains Mono", ui-monospace, monospace;
+      --ed-letra-base:19px; --ed-letra-control:16.5px; --ed-letra-menor:15px;
+      /* reasignación de las variables comunes, solo aquí dentro */
+      --bg:var(--ed-fondo); --panel:var(--ed-panel); --surface:var(--ed-panel); --surface-2:var(--ed-panel-elevado);
+      --elevado:var(--ed-panel-elevado); --text:var(--ed-texto); --muted:var(--ed-texto-secundario);
+      --line:var(--ed-linea); --control-line:var(--ed-linea-control);
+      --primary:var(--ed-palabra-clave); --primary-2:var(--ed-palabra-clave); --acento:var(--ed-violeta);
+      --acento-texto:var(--ed-palabra-clave); --acento-suave:var(--ed-violeta-suave);
+      --exito:var(--ed-verde-agua); --aviso:var(--ed-ambar); --error:var(--ed-rojo);
+      --green:var(--ed-verde-agua); --yellow:var(--ed-ambar); --red:var(--ed-rojo); --blue:var(--ed-funcion);
+      --editor:var(--ed-fondo); --editor-canal:var(--ed-fondo); --terminal:var(--ed-fondo); --editor-acento:var(--ed-verde-agua);
+      --editor-linea:var(--ed-panel-elevado); --editor-seleccion:var(--ed-seleccion); --editor-comentario:var(--ed-texto-secundario);
+      --editor-reservada:var(--ed-palabra-clave); --editor-cadena:var(--ed-verde-agua); --editor-numero:var(--ed-ambar);
+      --editor-definicion:var(--ed-funcion);
+      --lenguaje-python:var(--ed-ambar); --lenguaje-javascript:var(--ed-ambar); --lenguaje-typescript:var(--ed-funcion);
+      --lenguaje-html:var(--ed-rojo); --lenguaje-css:var(--ed-funcion); --lenguaje-sql:var(--ed-palabra-clave);
+      --lenguaje-java:var(--ed-ambar);
+      --fuente:var(--ed-fuente-texto); --mono:var(--ed-fuente-codigo);
+      --programa-fondo:var(--ed-fondo); --programa-panel:var(--ed-panel); --programa-superficie:var(--ed-panel);
+      --programa-elevado:var(--ed-panel-elevado); --programa-texto:var(--ed-texto); --programa-secundario:var(--ed-texto-secundario);
+      --programa-borde:var(--ed-linea); --programa-borde-control:var(--ed-linea-control);
+      --programa-editor:var(--ed-palabra-clave); --programa-acento:var(--ed-verde-agua);
+      --programa-fuente:var(--ed-fuente-texto); --programa-mono:var(--ed-fuente-codigo);
+      --programa-degradado:var(--ed-violeta); --programa-texto-primario:var(--ed-sobre-violeta); --programa-brillo:none;
+      --programa-tamano:var(--ed-letra-control);
+      --degradado-boton:var(--ed-violeta);
+      color-scheme:dark; background:var(--ed-fondo); color:var(--ed-texto);
+      font-family:var(--ed-fuente-texto);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ide { background:var(--ed-fondo); font-size:var(--ed-letra-control); }
+    /* paneles un tono arriba del fondo, separados por líneas finas */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-barra,.ide-zoom,.ide-actividad,.ide-lateral,.ide-panel,.ide-panel-barra,.ide-rodape,.ide-chat,.ide-pestanas) {
+      background:var(--ed-panel); border-color:var(--ed-linea);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-barra { border-bottom:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-zoom { border-bottom:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-actividad { border-inline-end:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-lateral { border-inline-end:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-divisor { background:var(--ed-linea); }
+
+    /* títulos: Space Grotesk */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-proyecto-barra,h2,h3,h4,.ide-carpeta-identidad,.ide-busqueda-titulo,.navweb-menu h2,.navweb-inicio h2) {
+      font-family:var(--ed-fuente-titulo); font-weight:600; letter-spacing:.01em; text-transform:none;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-proyecto-barra { font-size:18px; color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(h2,h3) { font-size:17px; color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor h4 { font-size:var(--ed-letra-control); color:var(--ed-texto); }
+
+    /* tamaño de lectura: controles 16,5 px, nada por debajo de 15 px */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :where(.btn,.btn.small,.ide-mini,.ide-modos button,.ide-panel-pestana,
+      .ide-pestana-nombre,.ide-arch,.ide-arbol details > summary,.ide-lateral > summary,.ide-carpeta-identidad,.ide-menu-lista button,
+      #ideTamanoLetra,.ide-resultado,.ide-prob,.navweb-enlace,.navweb-menu,.navweb-direccion,.ide-direccion,.ide-chat .msg,.ide-chat-form textarea,
+      #ideHerramientasActividad:popover-open button,.ide-menu-archivo button,.ide-git-commit.btn) {
+      font-size:var(--ed-letra-control);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :where(.ide-estado,.ide-rodape,.ide-rodape button,.ide-migas-espacio,.ide-migas-espacio .btn,
+      .ide-filtro,.ide-buscar input,.ide-buscar .ide-mini,.ide-buscar-cuenta,.ide-buscar .ide-texto-boton,.ide-busqueda-titulo,.ide-ia-busqueda-boton,.ide-ia-busqueda-nota,
+      .ide-panel-barra,.ide-problemas-cuenta,.ide-prob-num,.ide-menu-lista .ide-menu-campo,.ide-lixeira-lista small,.ide-fase-lista kbd,.ide-puente-ruta,
+      .ide-mysql-conexion label,.ide-mysql-lateral h4,.ide-mysql-arbol,.ide-mysql-estado,.ide-mysql-resultado table,.ide-depuracion-aviso,.ide-autoria-marca,
+      #ideDepuracion pre,.ide-biblio-nota,.ide-biblio-ej > summary,.ide-biblio-btn,.ide-externo-titulo,.ide-bd-tabla,.ide-bd-guardar,.ide-bd-tabla-res table,.ide-bd-nota,
+      .ide-copias-lista h4,.ide-sqlite-tablas h4,.ide-gen-form label,.ide-gen-form :is(input,textarea,select),.ide-gen-vista,.ide-hint-desc,.ide-chat-barra,
+      .ide-chat-acciones button,.ide-profesor-meta,.ide-profesor-opciones label,.ide-profesor-etiqueta,#ideClaudeModo,.ide-chat .ide-chat-claude-acciones .btn,
+      .ide-claude-paso,.ide-claude-paso pre,.ide-claude-permiso pre,.ide-claude-cambios,.ide-claude-cambios small,.ide-chat .ide-claude-ruta,.ide-chat-vacio,
+      .ide-claude-memoria,.ide-revision-gravedad,.ia-codigo-barra,.ide-derecho-barra select,.ide-atajos kbd,.ide-aviso-formato,.ide-entrada,.ide-bd-sql textarea,
+      .ide-lenguaje-pestana,.navweb-enlace > small,.navweb-enlace time,.ide-git-ref,.ide-git-lista,.ide-lixeira-lista,.muted,small,kbd,label) {
+      font-size:max(var(--ed-letra-menor),1em);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-rodape { font-size:var(--ed-letra-menor); }
+    /* lectura larga (profesor, chat, Markdown): texto base 19 px */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-profesor-contenido,.ide-markdown) { font-size:var(--ed-letra-base); line-height:1.55; }
+
+    /* botones */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .btn:not(.ghost,.primary) {
+      background:var(--ed-panel-elevado); color:var(--ed-texto); border:1px solid var(--ed-linea); border-radius:6px; box-shadow:none;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .btn:not(.ghost,.primary):hover:not(:disabled) { border-color:var(--ed-texto-secundario); background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.btn.ghost,.ide-mini):hover:not(:disabled) { background:var(--ed-panel-elevado); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .btn.ghost { color:var(--ed-texto-secundario); }
+    /* acción principal (Ejecutar y los demás .primary): violeta plano */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .btn.primary:not(:disabled) {
+      background:var(--ed-violeta); border:1px solid var(--ed-violeta); color:var(--ed-sobre-violeta); box-shadow:none; filter:none;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .btn.primary:not(:disabled):hover { border-color:var(--ed-sobre-violeta); background:var(--ed-violeta); }
+        /* Publicar (pie): verde agua = estado bueno; pulsado o en el modo Publicar sigue como antes (panel) */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]) {
+      background:var(--ed-verde-agua); color:var(--ed-sobre-verde); border-color:var(--ed-verde-agua); font-weight:700;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]):hover {
+      outline:2px solid var(--ed-sobre-verde); outline-offset:-4px;
+    }
+
+    /* campos (Git, búsqueda, formularios): fondo del código, borde visible, letra legible */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not(.CodeMirror *,.xterm *) {
+      background:var(--ed-fondo); color:var(--ed-texto); border:1px solid var(--ed-linea-control); border-radius:6px; font-size:max(var(--ed-letra-menor),1em);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :where(input,textarea)::placeholder { color:var(--ed-texto-secundario); opacity:1; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :where(input,select,textarea):disabled { background:var(--ed-panel); color:var(--ed-texto-secundario); border-color:var(--ed-linea); }
+
+    /* A− / A+ como en el modelo: grupo sobre el fondo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideTamanoLetra { font-family:var(--ed-fuente-codigo); color:var(--ed-texto-secundario); font-size:var(--ed-letra-menor); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(#ideReducirLetra,#ideAumentarLetra) { font-weight:700; color:var(--ed-texto); }
+
+    /* vista elegida (Editor, Ejecución, Terminal…): violeta */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-modos button { color:var(--ed-texto-secundario); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-modos button:hover { color:var(--ed-texto); background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-modos button[aria-pressed="true"] {
+      color:var(--ed-texto); background:var(--ed-panel-elevado); box-shadow:inset 0 -3px 0 var(--ed-violeta);
+    }
+
+    /* columna de iconos del editor */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-actividad button { color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-actividad button:hover { color:var(--ed-texto); background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-actividad button[aria-pressed="true"] {
+      color:var(--ed-texto); background:var(--ed-panel-elevado); box-shadow:inset 3px 0 0 var(--ed-violeta);
+    }
+
+    /* pestañas de archivo: la activa se funde con el código y lleva una línea violeta arriba */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestanas { border-bottom:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana { color:var(--ed-texto-secundario); background:transparent; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana .ide-pestana-nombre { color:var(--ed-texto-secundario); font-family:var(--ed-fuente-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana:hover .ide-pestana-nombre { color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana.active {
+      background:var(--ed-fondo); box-shadow:inset 0 3px 0 var(--ed-violeta), inset 1px 0 0 var(--ed-linea), inset -1px 0 0 var(--ed-linea);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana.active .ide-pestana-nombre { color:var(--ed-texto); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-lenguaje-pestana { font-family:var(--ed-fuente-codigo); font-weight:700; }
+
+    /* camino (migas) */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio { color:var(--ed-texto-secundario); border-bottom:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio .btn { color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio .btn:last-of-type { color:var(--ed-texto); font-weight:600; }
+
+    /* árbol de archivos */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-lateral > summary { color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-arbol details > summary { color:var(--ed-texto); font-weight:600; border-radius:5px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-arbol details > summary:hover,
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-fila:hover { background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-arch { color:var(--ed-texto); font-family:var(--ed-fuente-texto); min-height:36px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-fila { border-radius:5px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-fila.active { background:var(--ed-panel-elevado); box-shadow:inset 3px 0 0 var(--ed-violeta); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-fila.active .ide-arch { color:var(--ed-texto); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio > summary[aria-current="true"] { color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-carpeta-nombre { font-family:var(--ed-fuente-titulo); font-weight:700; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-abrir-acciones { width:30px; min-height:30px; }
+
+    /* menús «…» y listas emergentes */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo,#ideHerramientasActividad:popover-open,.navweb-menu) {
+      background:var(--ed-panel-elevado); border:1px solid var(--ed-linea); color:var(--ed-texto);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo) button { color:var(--ed-texto); min-height:36px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo) button:hover:not(:disabled) { background:var(--ed-panel); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-menu-archivo :is(button[data-ide-del],button[data-carp-del]) { color:var(--ed-rojo); }
+
+    /* código (CodeMirror): tema del modelo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio { background:var(--ed-fondo); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-gutters { background:var(--ed-fondo); border-color:var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-linenumber { color:color-mix(in srgb,var(--ed-texto-secundario) 80%,var(--ed-fondo)); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-activeline .CodeMirror-linenumber { color:var(--ed-texto); font-weight:700; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-activeline-gutter { background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-cursor { border-left:2px solid var(--ed-verde-agua); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-keyword,.cm-tag) { color:var(--ed-palabra-clave); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-def,.cm-builtin,.cm-attribute,.cm-property) { color:var(--ed-funcion); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-string,.cm-string-2) { color:var(--ed-verde-agua); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-number,.cm-atom) { color:var(--ed-ambar); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .cm-comment { color:var(--ed-texto-secundario); font-style:italic; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .cm-header { color:var(--ed-verde-agua); font-weight:700; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .cm-quote { color:var(--ed-ambar); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio .CodeMirror-matchingbracket { color:var(--ed-verde-agua); outline:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio :is(.cm-error,.CodeMirror-nonmatchingbracket) { color:var(--ed-rojo); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror.cm-s-codestudio.CodeMirror-focused { outline-color:color-mix(in srgb,var(--ed-verde-agua) 55%,var(--ed-linea)); }
+
+    /* panel inferior (Terminal, Salida, Problemas…): la pestaña activa se marca con verde agua abajo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-panel { border-top:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-panel-pestana {
+      color:var(--ed-texto-secundario); background:transparent; font-family:var(--ed-fuente-texto); font-weight:600; font-size:var(--ed-letra-menor); border-bottom:3px solid transparent; padding:5px 8px;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-panel-pestana:hover { color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-panel-barra .btn { font-size:var(--ed-letra-menor); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-panel-pestana:is(.active,[aria-pressed="true"],[aria-selected="true"]) {
+      color:var(--ed-texto); background:transparent; border-bottom-color:var(--ed-verde-agua);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(#ideSalida,.ide-salida,#ideTerminalPc,.ide-problemas) { background:var(--ed-fondo); border-color:var(--ed-linea); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-problemas-cuenta { background:var(--ed-ambar); color:var(--ed-sobre-verde); font-family:var(--ed-fuente-codigo); font-weight:700; }
+
+    /* barra de estado del editor */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-rodape { color:var(--ed-texto-secundario); font-family:var(--ed-fuente-texto); border-top:1px solid var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-rodape-datos :is(span,button) { color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-rodape-datos button:hover { color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-rodape-datos > span:first-child { color:var(--ed-texto); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(#ideRamaRodape,#ideRamaSuperior) { color:var(--ed-verde-agua); font-family:var(--ed-fuente-codigo); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideIrLinea { font-family:var(--ed-fuente-codigo); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-estado { color:var(--ed-texto-secundario); }
+
+    /* navegador del editor: el panel es fijo por encima del código y vive fuera de #editor (en body), por eso va aparte */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel { background:var(--ed-fondo); color:var(--ed-texto); font-size:var(--ed-letra-control); border-top-color:var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra { background:var(--ed-panel); border-bottom-color:var(--ed-linea); gap:4px; padding:6px 8px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra button { width:36px; height:36px; color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra button:hover:not(:disabled) { color:var(--ed-texto); background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion { height:38px; background:var(--ed-fondo); border-color:var(--ed-linea-control); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input { font-size:var(--ed-letra-menor); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input::placeholder { color:var(--ed-texto-secundario); opacity:1; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input:focus-visible { outline:0 !important; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion:focus-within { outline:3px solid var(--ed-verde-agua); outline-offset:-1px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel #navwebEstrella[aria-pressed="true"] { color:var(--ed-ambar); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-carga::after { background:var(--ed-verde-agua); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-aviso { background:var(--ed-panel-elevado); color:var(--ed-texto); font-size:var(--ed-letra-menor); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-inicio h2,.navweb-menu h2) { font:600 17px/1.35 var(--ed-fuente-titulo); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-inicio p,.navweb-menu > p) { color:var(--ed-texto-secundario); font-size:var(--ed-letra-control); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-enlace { font-size:var(--ed-letra-control); color:var(--ed-texto); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-enlace:hover { background:var(--ed-panel-elevado); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-enlace > small,.navweb-enlace time) { font-size:var(--ed-letra-menor); color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-quitar { width:36px; height:36px; color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-menu { background:var(--ed-panel-elevado); border-color:var(--ed-linea); color:var(--ed-texto); font-size:var(--ed-letra-control); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-menu input[type="search"] { font-size:var(--ed-letra-menor); background:var(--ed-fondo); border-color:var(--ed-linea-control); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel .navweb-pie { border-top-color:var(--ed-linea); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #navwebPanel :is(button,a,input,[tabindex]):focus-visible { outline:3px solid var(--ed-verde-agua) !important; outline-offset:-3px; }
+
+    /* foco del teclado: contorno verde agua de 3 px en botones, pestañas y filas del árbol */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(button,summary,a,select,input,textarea,[role="tab"],[tabindex]):focus-visible {
+      outline:3px solid var(--ed-verde-agua) !important; outline-offset:2px;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-arbol,.ide-pestanas,.ide-actividad,.ide-panel-pestanas,.ide-menu-lista,.ide-menu-archivo,.navweb-barra,.ide-rodape)
+      :is(button,summary,a,input,[role="tab"],[tabindex]):focus-visible { outline-offset:-3px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .CodeMirror :is(textarea,[tabindex]):focus-visible { outline:0 !important; }
   </style>
 </head>
 <body>
