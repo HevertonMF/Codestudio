@@ -26995,7 +26995,9 @@ self.addEventListener("fetch", evento => {
       async function importarEjercicios(archivo) {
         const st = $("#ejStatus"); if (!archivo) return;
         let elementos;
-        if (archivo.size > 10 * 1024 * 1024) { st.textContent = t("Arquivo grande demais para importar (máx. 10 MB)."); return; }
+        // en el programa se aceptan hasta 50 MB (pedido del Heverton); el sitio sigue con 10 MB
+        const maxMb = window.codestudioNativo ? 50 : 10;
+        if (archivo.size > maxMb * 1024 * 1024) { st.textContent = t("Arquivo grande demais para importar (máx. {mb} MB).", { mb: maxMb }); return; }
         try { const j = JSON.parse(await archivo.text()); elementos = Array.isArray(j) ? j : comoLista(j.ejercicios); } catch (_) { st.textContent = t("Arquivo inválido: escolha um .json exportado pelo app."); return; }
         if (!elementos.length) { st.textContent = t("Arquivo inválido: escolha um .json exportado pelo app."); return; }
         elementos = elementos.slice(0, 500).map(convertirEjercicioAntiguo);

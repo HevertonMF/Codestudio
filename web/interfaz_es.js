@@ -2960,5 +2960,6 @@ window.INTERFAZ_ES = {
  "Todas as páginas visitadas no navegador do editor serão apagadas. Os favoritos continuam.": "Se borrarán todas las páginas visitadas en el navegador del editor. Los favoritos se mantienen.",
  "Visitados recentemente": "Visitados recientemente",
  "Tamanho do texto da lista de arquivos (px)": "Tamaño del texto de la lista de archivos (px)",
- "Tamanho do texto das abas (px)": "Tamaño del texto de las pestañas (px)"
+ "Tamanho do texto das abas (px)": "Tamaño del texto de las pestañas (px)",
+ "Arquivo grande demais para importar (máx. {mb} MB).": "Archivo demasiado grande para importar (máx. {mb} MB)."
 };
