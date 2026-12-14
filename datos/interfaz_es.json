@@ -2933,5 +2933,10 @@
  "Restaurar {nome}": "Restaurar {nome}",
  "Inserir linha abaixo": "Insertar línea abajo",
  "Inserir linha acima": "Insertar línea arriba",
- "Indentar / desindentar": "Indentar / desindentar"
+ "Indentar / desindentar": "Indentar / desindentar",
+ "Selecionar todas as ocorrências": "Seleccionar todas las coincidencias",
+ "Adicionar cursor acima": "Añadir cursor arriba",
+ "Adicionar cursor abaixo": "Añadir cursor abajo",
+ "Voltar a um cursor só": "Volver a un solo cursor",
+ "Voltar a um cursor / fechar a busca / sair da tela cheia": "Volver a un cursor / cerrar la búsqueda / salir de pantalla completa"
 }

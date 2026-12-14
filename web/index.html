@@ -8968,7 +8968,7 @@ SOFTWARE.
             "Esc": cm => {
               if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma();
               else if (cm.fragmentoIde) limpiarFragmentoIde(cm);
-              else if (cm.listSelections().length > 1) return CodeMirror.Pass;   // vuelve a un solo cursor
+              else if (cm.listSelections().length > 1) { if (window.codestudioNativo) unSoloCursorIde(cm); else return CodeMirror.Pass; }   // vuelve a un solo cursor
               else if (!$("#ideAtajosPanel").hidden) $("#ideAtajosCerrar").click();
               else if (busqueda.abierta) cerrarBusquedaIde();
               else if (!salirVistaIde()) return CodeMirror.Pass;
@@ -10488,11 +10488,11 @@ SOFTWARE.
       }
       const ATAJOS_IDE = [
         ["Ctrl+Shift+P", "Paleta de comandos"], ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
-        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
+        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Ctrl+Shift+L", "Selecionar todas as ocorrências"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
         ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↑/↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
         ["Ctrl+/", "Comentar / descomentar"], ["Ctrl+Shift+Enter", "Inserir linha acima"], ["Ctrl+] · Ctrl+[", "Indentar / desindentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
-        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
+        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Voltar a um cursor / fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
@@ -10783,7 +10783,7 @@ SOFTWARE.
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
-          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
+          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : window.codestudioNativo && cm.listSelections().length > 1 ? unSoloCursorIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-D": "selectNextOccurrence", "Ctrl-Shift-L": "findAllUnder",
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
@@ -12087,7 +12087,7 @@ SOFTWARE.
       });
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
-      const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+/", "Ctrl+Shift+K",
+      const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+Shift+L", "Ctrl+Alt+ArrowUp", "Ctrl+Alt+ArrowDown", "Ctrl+/", "Ctrl+Shift+K",
         "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
         ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
 
@@ -12099,7 +12099,12 @@ SOFTWARE.
           ["ejecutar", t("Executar"), ["F5", "Ctrl+Enter"], () => ejecutarIde(ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : undefined)],
           ...(window.codestudioNativo ? [
             ["insertarLineaAbajo", t("Inserir linha abaixo"), [], () => editorActivoLspIde()?.execCommand("insertLineAfter")],
-            ["insertarLineaArriba", t("Inserir linha acima"), [], () => editorActivoLspIde()?.execCommand("insertLineBefore")]
+            ["insertarLineaArriba", t("Inserir linha acima"), [], () => editorActivoLspIde()?.execCommand("insertLineBefore")],
+            ["siguienteOcurrencia", t("Selecionar a próxima ocorrência"), [], () => { const cm = editorActivoLspIde(); if (cm) seleccionarSiguienteOcurrenciaIde(cm); }],
+            ["todasOcurrencias", t("Selecionar todas as ocorrências"), [], () => { const cm = editorActivoLspIde(); if (cm) seleccionarTodasOcurrenciasIde(cm); }],
+            ["cursorArriba", t("Adicionar cursor acima"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, -1); }],
+            ["cursorAbajo", t("Adicionar cursor abaixo"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, 1); }],
+            ["unSoloCursor", t("Voltar a um cursor só"), [], () => { const cm = editorActivoLspIde(); if (cm) unSoloCursorIde(cm); }]
           ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
@@ -14137,6 +14142,88 @@ SOFTWARE.
           cm.scrollIntoView();
         });
       }
+      // ---- Varios cursores como en VS Code (solo el programa de Linux; la web sigue con el keymap sublime) ----
+      // Alt+clic ya añade un cursor en los dos editores (configureMouse, con Shift+Alt+arrastrar en columna).
+      // Aquí van Ctrl+D, Ctrl+Shift+L, Ctrl+Alt+↑/↓ y el Esc que vuelve a un solo cursor.
+      function esCaracterPalabraIde(caracter) {
+        return /[\p{L}\p{N}_]/u.test(caracter || "");
+      }
+      function objetivoOcurrenciasIde(cm) {
+        // lo que Ctrl+D/Ctrl+Shift+L buscan: la selección principal, o la palabra bajo el cursor si no hay selección
+        const desde = cm.getCursor("from"), hasta = cm.getCursor("to"), linea = cm.getLine(desde.line);
+        if (desde.line === hasta.line && desde.ch === hasta.ch) {
+          let inicio = desde.ch, fin = desde.ch;
+          while (inicio > 0 && esCaracterPalabraIde(linea[inicio - 1])) inicio--;
+          while (fin < linea.length && esCaracterPalabraIde(linea[fin])) fin++;
+          if (inicio === fin) return null;   // cursor sobre un espacio o un signo: nada que seleccionar
+          return { desde: { line: desde.line, ch: inicio }, hasta: { line: desde.line, ch: fin },
+            texto: linea.slice(inicio, fin), palabraCompleta: true, sinSeleccion: true };
+        }
+        const texto = cm.getRange(desde, hasta);
+        if (!texto) return null;
+        // como en VS Code: si la selección es una palabra entera, solo cuentan las palabras enteras;
+        // si es un trozo de palabra o varias líneas, cuenta el texto tal cual
+        const palabraCompleta = desde.line === hasta.line &&
+          !esCaracterPalabraIde(linea[desde.ch - 1]) && !esCaracterPalabraIde(linea[hasta.ch]);
+        return { desde, hasta, texto, palabraCompleta, sinSeleccion: false };
+      }
+      function ocurrenciasIde(cm, objetivo) {
+        const todo = cm.getValue(), encontradas = [];
+        for (let indice = todo.indexOf(objetivo.texto); indice >= 0; indice = todo.indexOf(objetivo.texto, indice + 1)) {
+          if (objetivo.palabraCompleta &&
+              (esCaracterPalabraIde(todo[indice - 1]) || esCaracterPalabraIde(todo[indice + objetivo.texto.length]))) continue;
+          encontradas.push({ anchor: cm.posFromIndex(indice), head: cm.posFromIndex(indice + objetivo.texto.length) });
+        }
+        return encontradas;
+      }
+      function seleccionarSiguienteOcurrenciaIde(cm) {
+        const objetivo = objetivoOcurrenciasIde(cm);
+        if (!objetivo) return;
+        if (objetivo.sinSeleccion) { cm.setSelection(objetivo.desde, objetivo.hasta); return; }   // primer Ctrl+D: la palabra
+        const rangos = cm.listSelections();
+        const yaEsta = rango => rangos.some(r => r.from().line === rango.anchor.line && r.from().ch === rango.anchor.ch &&
+          r.to().line === rango.head.line && r.to().ch === rango.head.ch);
+        // se busca después de la última selección y se vuelve al principio, como en VS Code
+        const finUltima = Math.max(...rangos.map(r => cm.indexFromPos(r.to())));
+        const todas = ocurrenciasIde(cm, objetivo);
+        const siguiente = todas.find(r => cm.indexFromPos(r.anchor) >= finUltima && !yaEsta(r)) || todas.find(r => !yaEsta(r));
+        if (!siguiente) return;   // ya están todas seleccionadas
+        cm.addSelection(siguiente.anchor, siguiente.head);
+        cm.scrollIntoView({ from: siguiente.anchor, to: siguiente.head });
+      }
+      function seleccionarTodasOcurrenciasIde(cm) {
+        const objetivo = objetivoOcurrenciasIde(cm);
+        if (!objetivo) return;
+        const todas = ocurrenciasIde(cm, objetivo);
+        if (!todas.length) return;
+        // la principal queda en la ocurrencia donde estaba el cursor
+        let principal = todas.findIndex(r => r.anchor.line === objetivo.desde.line && r.anchor.ch === objetivo.desde.ch);
+        if (principal < 0) principal = 0;
+        cm.setSelections(todas, principal);
+        cm.scrollIntoView({ from: todas[principal].anchor, to: todas[principal].head });
+      }
+      function anadirCursorLineaIde(cm, direccion) {
+        // un cursor más en la línea de arriba/abajo por cada cursor que haya, en la misma columna;
+        // en la primera/última línea no hay a dónde ir y no pasa nada
+        const rangos = cm.listSelections(), nuevos = [...rangos];
+        const mover = pos => {
+          const linea = pos.line + direccion;
+          if (linea < cm.firstLine() || linea > cm.lastLine()) return null;
+          const columna = pos.goalColumn ?? pos.ch;   // la columna querida, aunque la línea sea corta
+          return { line: linea, ch: Math.min(columna, cm.getLine(linea).length), goalColumn: columna };
+        };
+        for (const rango of rangos) {
+          const anchor = mover(rango.anchor), head = mover(rango.head);
+          if (!anchor || !head) continue;
+          if (nuevos.some(r => r.anchor.line === anchor.line && r.anchor.ch === anchor.ch &&
+              r.head.line === head.line && r.head.ch === head.ch)) continue;   // ya hay un cursor ahí
+          nuevos.push({ anchor, head });
+        }
+        if (nuevos.length > rangos.length) cm.setSelections(nuevos);
+      }
+      function unSoloCursorIde(cm) {
+        if (cm.listSelections().length > 1) cm.setSelection(cm.getCursor("anchor"), cm.getCursor("head"));
+      }
       function atajosVsCodeIde() {
         if (!window.codestudioNativo) return {};
         return {
@@ -14145,7 +14232,13 @@ SOFTWARE.
           "Ctrl-]": "indentMore", "Ctrl-[": "indentLess",
           "Shift-Alt-Up": cm => duplicarLineasIde(cm, -1),
           "Shift-Alt-Down": cm => duplicarLineasIde(cm, 1),
-          "Ctrl-Shift-Enter": "insertLineBefore"
+          "Ctrl-Shift-Enter": "insertLineBefore",
+          // varios cursores: pisan los Ctrl+D/Ctrl+Shift+L de siempre solo en el programa
+          // (este objeto se extiende después en los dos editores); en la web no cambia nada
+          "Ctrl-D": cm => seleccionarSiguienteOcurrenciaIde(cm),
+          "Ctrl-Shift-L": cm => seleccionarTodasOcurrenciasIde(cm),
+          "Ctrl-Alt-Up": cm => anadirCursorLineaIde(cm, -1),
+          "Ctrl-Alt-Down": cm => anadirCursorLineaIde(cm, 1)
         };
       }
       function tabFragmentoIde(cm) {
