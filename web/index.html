@@ -4598,6 +4598,23 @@
       & .btn { border-radius:6px; }
       & input:not([type="checkbox"],[type="radio"],[type="range"]) { border-radius:8px; }
     }
+
+    /* Señales vinculadas al estado real, sin sustituir el texto traducido. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor {
+      & #ideGuardadoRodape:not(:empty) { align-items:center; font-weight:600; color:var(--ds-texto); }
+      & #ideGuardadoRodape:not(:empty)::before {
+        content:"✓" / ""; color:var(--ds-verde-agua); margin-inline-end:4px;
+      }
+      & #ideGuardadoRodape.con-cambios:not(:empty) { color:var(--ds-ambar); }
+      & #ideGuardadoRodape.con-cambios:not(:empty)::before { content:"●" / ""; color:inherit; }
+      & .ide-pestana-sucia { background:var(--ds-ambar); width:.55em; height:.55em; }
+      & .CodeMirror.cm-s-codestudio .CodeMirror-activeline-gutter { box-shadow:inset 4px 0 var(--ds-violeta); }
+      & #ideArbol .ide-abrir-acciones:is(:hover,[aria-expanded="true"]) {
+        color:var(--ds-texto); background:var(--ds-linea);
+      }
+      & .ide-grupo-ejecucion .btn:not(:disabled):hover { border-color:var(--ds-texto); }
+      & .ide-grupo-ejecucion .btn:not(:disabled):active { box-shadow:inset 0 0 0 2px var(--ds-texto); }
+    }
   </style>
 </head>
 <body>
