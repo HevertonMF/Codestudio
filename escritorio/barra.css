@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  color: #fafafa;
+  background: #111113;
+  font: 13px system-ui, sans-serif;
+}
+body { margin: 0; }
+header {
+  box-sizing: border-box;
+  height: 42px;
+  padding-inline-start: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #27272a;
+  app-region: drag;
+}
+strong { margin-inline-end: auto; }
+.reproductor, .ventana { display: flex; align-items: center; gap: 4px; app-region: no-drag; }
+button, select {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+}
+button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
+button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+button:not(:disabled):hover, select:not(:disabled):hover { background: #27272a; }
+button:disabled, select:disabled { color: #a1a1aa; opacity: .7; }
+:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
+svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#agregar, #alternar:not(:disabled) { color: #c4b5fd; }
+#alternar[aria-label="Pausar"] { background: #8b5cf629; }
+#pistas { width: clamp(110px, 16vw, 220px); height: 30px; padding-inline: 5px; text-overflow: ellipsis; }
+#pistas option { background: #18181b; }
+#volumen { width: 64px; accent-color: #a78bfa; }
+#estado { color: #fca5a5; }
+.ventana { gap: 0; border-inline-start: 1px solid #27272a; }
+.ventana button { border-radius: 0; width: 42px; height: 40px; }
+.ventana button[data-accion="cerrar"]:hover { background: #991b1b; }

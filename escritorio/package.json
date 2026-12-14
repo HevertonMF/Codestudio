@@ -18,6 +18,10 @@
     "files": [
       "principal.mjs",
       "precarga.cjs",
+      "barra.html",
+      "barra.css",
+      "barra.js",
+      "barra_precarga.cjs",
       "sin_red.mjs",
       "ia_local.mjs",
       "sitio.mjs",

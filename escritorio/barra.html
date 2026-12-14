@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'">
+  <title>Barra do CodeStudio</title>
+  <link rel="stylesheet" href="barra.css">
+  <script src="barra.js" defer></script>
+</head>
+<body>
+  <header>
+    <strong>CodeStudio</strong>
+    <div class="reproductor" role="group" aria-label="Música">
+      <input id="archivos" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus" multiple hidden>
+      <button id="agregar" type="button" aria-label="Adicionar músicas" title="Adicionar músicas">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <select id="pistas" aria-label="Fila de músicas" disabled><option>Escolha músicas</option></select>
+      <button id="alternar" type="button" aria-label="Reproduzir" title="Reproduzir" disabled>
+        <svg id="iconoPista" viewBox="0 0 24 24"><path d="m9 5 12 7-12 7z"/></svg>
+      </button>
+      <button id="siguiente" type="button" aria-label="Próxima faixa" title="Próxima faixa" disabled>
+        <svg viewBox="0 0 24 24"><path d="m5 5 11 7-11 7zM19 5v14"/></svg>
+      </button>
+      <input type="range" id="volumen" min="0" max="1" step=".05" value=".5" aria-label="Volume" title="Volume">
+      <output id="estado" aria-live="polite" hidden></output>
+      <audio id="audio" preload="metadata"></audio>
+    </div>
+    <div class="ventana" role="group" aria-label="Janela">
+      <button type="button" data-accion="minimizar" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+      <button type="button" data-accion="maximizar" aria-label="Maximizar ou restaurar" title="Maximizar ou restaurar"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+      <button type="button" data-accion="cerrar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+  </header>
+</body>
+</html>

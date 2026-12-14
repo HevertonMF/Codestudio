@@ -2,7 +2,7 @@
 // Las telas son la copia de web/ que va dentro del programa, servida en 127.0.0.1 (telas_locales.mjs); /api/* no va a
 // internet: lo atiende el ayudante del PC con el propio worker.js, una base SQLite local, el usuario local y la IA del PC
 // (scripts/api_local.mjs). Lo que necesita el PC corre aquí dentro.
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, webContents } from "electron";
+import { app, BaseWindow, WebContentsView, desktopCapturer, dialog, ipcMain, session, shell, webContents } from "electron";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -31,6 +31,8 @@ const argumentosUsuario = (argv, desde = process.cwd()) => argv.slice(1)
   .filter(a => a && !a.startsWith("-") && path.resolve(desde, a) !== app.getAppPath());
 if (!buscarActualizacion(app, argumentosUsuario(process.argv)) && !app.requestSingleInstanceLock()) app.quit();
 let ventana = null;
+let vistaSitio = null;
+const ALTO_BARRA = 42;
 
 // ---- el ayudante: si ya corre (servicio codestudio-openscreen), se usa ese; si no, arranca aquí dentro ----
 async function asegurarAyudante() {
@@ -92,9 +94,9 @@ ipcMain.handle("codestudio:capturar", async (evento, rect) => {
 ipcMain.handle("codestudio:capturarArea", async (evento, rect) => {
   try {
     if (!delSitio(evento.senderFrame?.url)) return null;
-    const wc = evento.sender, bw = BrowserWindow.fromWebContents(wc);
-    if (!bw) return null;
-    const [ancho, alto] = bw.getContentSize();
+    const wc = evento.sender;
+    if (wc !== vistaSitio?.webContents) return null;
+    const { width: ancho, height: alto } = vistaSitio.getBounds();
     const r = rectArea(rect, wc.getZoomFactor(), { width: ancho, height: alto });
     if (!r) return null;
     let img = await wc.capturePage(r);
@@ -257,16 +259,63 @@ async function confirmarPermisos(claves) {
 }
 
 function crearVentana() {
-  ventana = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !PRUEBA, autoHideMenuBar: true, backgroundColor: "#0d0e17",
-    title: "Codestudio", icon: path.join(AQUI, "build", "icon.png"),
+  const marco = new BaseWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !PRUEBA, frame: false,
+    backgroundColor: "#111113", title: "Codestudio", icon: path.join(AQUI, "build", "icon.png"),
+  });
+  const sitio = new WebContentsView({
     webPreferences: { preload: path.join(AQUI, "precarga.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
-  if (!PRUEBA) ventana.maximize();
+  const barra = new WebContentsView({
+    webPreferences: { preload: path.join(AQUI, "barra_precarga.cjs"), partition: "barra-codestudio",
+      contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+  });
+  ventana = marco;
+  vistaSitio = sitio;
+  marco.contentView.addChildView(sitio);
+  marco.contentView.addChildView(barra);
+  let pantallaCompletaHtml = false;
+  function repartirVentana() {
+    const [ancho, alto] = marco.getContentSize();
+    const cabecera = marco.isFullScreen() || pantallaCompletaHtml ? 0 : ALTO_BARRA;
+    barra.setVisible(cabecera > 0);
+    barra.setBounds({ x: 0, y: 0, width: ancho, height: ALTO_BARRA });
+    sitio.setBounds({ x: 0, y: cabecera, width: ancho, height: Math.max(0, alto - cabecera) });
+  }
+  for (const evento of ["resize", "enter-full-screen", "leave-full-screen"]) marco.on(evento, repartirVentana);
+  sitio.webContents.on("enter-html-full-screen", () => { pantallaCompletaHtml = true; repartirVentana(); });
+  sitio.webContents.on("leave-html-full-screen", () => { pantallaCompletaHtml = false; repartirVentana(); });
+  const acciones = {
+    minimizar: () => marco.minimize(),
+    maximizar: () => marco.isMaximized() ? marco.unmaximize() : marco.maximize(),
+    cerrar: () => marco.close(),
+  };
+  const controlarVentana = (evento, accion) => {
+    if (evento.sender === barra.webContents && evento.senderFrame === barra.webContents.mainFrame &&
+        Object.hasOwn(acciones, accion)) acciones[accion]();
+  };
+  ipcMain.on("codestudio:barra-ventana", controlarVentana);
+  barra.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  barra.webContents.on("will-navigate", evento => evento.preventDefault());
+  barra.webContents.on("will-attach-webview", evento => evento.preventDefault());
+  marco.on("close", evento => {
+    if (sitio.webContents.isDestroyed()) return;
+    evento.preventDefault();
+    sitio.webContents.close({ waitForBeforeUnload: true });
+  });
+  sitio.webContents.once("destroyed", () => { if (!marco.isDestroyed()) marco.close(); });
+  marco.once("closed", () => {
+    ipcMain.removeListener("codestudio:barra-ventana", controlarVentana);
+    if (!barra.webContents.isDestroyed()) barra.webContents.close();
+    ventana = vistaSitio = null;
+  });
+  if (!PRUEBA) marco.maximize();
+  repartirVentana();
+  void barra.webContents.loadFile(path.join(AQUI, "barra.html"));
   // enlaces de fuera del sitio (LinkedIn, GitHub, documentación…) se abren en el navegador
-  ventana.webContents.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
-  ventana.webContents.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
-  ventana.webContents.on("will-prevent-unload", evento => {
+  sitio.webContents.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
+  sitio.webContents.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  sitio.webContents.on("will-prevent-unload", evento => {
     const eleccion = dialog.showMessageBoxSync(ventana, {
       type: "warning",
       title: "Codestudio",
@@ -279,8 +328,8 @@ function crearVentana() {
     });
     if (eleccion === 1) evento.preventDefault();
   });
-  ventana.loadURL(telas.url);
-  return ventana;
+  void sitio.webContents.loadURL(telas.url);
+  return marco;
 }
 
 app.whenReady().then(async () => {
@@ -340,7 +389,7 @@ app.whenReady().then(async () => {
 });
 app.on("second-instance", (_e, argv, desde) => {
   const r = carpetaDeArgumentos(argv, desde);
-  if (r && ventana) ventana.webContents.send("codestudio:abrirCarpeta", vincularCarpeta(r));
+  if (r && vistaSitio && !vistaSitio.webContents.isDestroyed()) vistaSitio.webContents.send("codestudio:abrirCarpeta", vincularCarpeta(r));
   else if (r) carpetaPendiente = vincularCarpeta(r);
   if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
 });
