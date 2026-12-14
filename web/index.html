@@ -2477,7 +2477,7 @@
     .es-programa #orquestacion .orq-nodo[data-orq-nodo="code"] .orq-icono,
     .es-programa #orquestacion [data-orq-muse-paleta] .orq-icono,
     .es-programa #orquestacion .orq-nodo[data-orq-muse-agente] .orq-icono {
-      background:var(--surface-2);
+      background:linear-gradient(135deg,#91baff,#b69aff,#eca9ef);
     }
     #orquestacion .orq-plan-equipe textarea { width:100%; resize:vertical; }
     #orquestacion .orq-plan-equipe button[type="submit"]:enabled { background:#93e4e0; color:#121212; }
@@ -3930,7 +3930,7 @@
       width:min(416px,100vw); height:100dvh; max-width:none; max-height:none; overflow:auto;
       border-radius:0; background:var(--programa-panel); overscroll-behavior:contain;
     }
-    .es-programa .panel-anotaciones::backdrop { background:color-mix(in srgb,var(--bg) 60%,transparent); }
+    .es-programa .panel-anotaciones::backdrop { background:#0005; }
     .es-programa .panel-anotaciones header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
     .es-programa .panel-anotaciones h2 { font-size:var(--programa-titulo); margin:0; }
     .es-programa .filtros-anotacion { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px; }
@@ -4020,23 +4020,19 @@
       background:var(--editor); color:var(--text); font:13px var(--fuente);
     }
     .navweb-pie { display:flex; justify-content:flex-end; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
-    /* DESIGN.md: las variables comunes y las del editor comparten la paleta del programa. */
-    .es-programa {
-      --ds-codigo-tamano:17px;
-      --ds-fuente-titulo:"Space Grotesk", system-ui, sans-serif;
-      --ds-fuente-texto:system-ui, -apple-system, "Segoe UI", sans-serif;
-      --ds-fuente-codigo:"JetBrains Mono", ui-monospace, monospace;
-      --fuente:var(--ds-fuente-texto); --mono:var(--ds-fuente-codigo);
-      --radio-control:6px; --radio-tarjeta:10px;
-      --programa-tamano:19px; --programa-titulo:22px;
-      --sombra-tarjeta:none; --sombra-elevada:none; --programa-brillo:none;
-      font-size:19px;
-    }
-    :root:not([data-theme="contrast"]) .es-programa {
+    /* ===== Editor del programa: modelo visual de Heverton (tema oscuro y, desde la segunda ronda, su versión clara; alto contraste sigue igual) =====
+       Todo bajo «.es-programa #editor»: el sitio y las otras pantallas del programa no cambian.
+       Tokens propios --ed-*; las variables comunes (--bg, --text, --programa-*…) se reasignan solo dentro del editor
+       para que cada pieza que ya existe tome la paleta sin tocar su regla. Color solo como señal:
+       violeta = acción (Ejecutar, pestaña activa, vista elegida); verde agua = estado bueno y foco del teclado;
+       ámbar = aviso, archivo sin guardar, números; rojo = solo error. */
+    :root:not([data-theme="contrast"]) .es-programa :is(#editor,#navwebPanel),
+    :root:not([data-theme="contrast"]) .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) {
       --ds-fondo:#080e19; --ds-panel:#0d1628; --ds-panel-elevado:#14213c; --ds-linea:#26365a;
       --ds-texto:#f4f7fc; --ds-texto-secundario:#b9c6dd;
       --ds-violeta:#6b5eff; --ds-verde-agua:#3dffc0; --ds-ambar:#ffc24b; --ds-rojo:#ff7a7a;
-      --ds-palabra-clave:#b3a8ff; --ds-funcion:#8fd8ff; --ds-sobre-violeta:#FFFFFF; --ds-sobre-verde:#04241a; --ds-sobre-rojo:var(--ds-fondo);
+      --ds-palabra-clave:#b3a8ff; --ds-funcion:#8fd8ff; --ds-sobre-violeta:#fff; --ds-sobre-verde:#04241a; --ds-sobre-rojo:var(--ds-fondo);
+      --ds-codigo-tamano:17px;
       --ed-fondo:var(--ds-fondo);
       --ed-panel:var(--ds-panel);
       --ed-panel-elevado:var(--ds-panel-elevado);
@@ -4052,13 +4048,17 @@
       --ed-sobre-violeta:var(--ds-sobre-violeta);
       --ed-sobre-verde:var(--ds-sobre-verde);
       --ed-sobre-rojo:var(--ds-sobre-rojo);
-      --ed-fuente-titulo:var(--ds-fuente-titulo);
-      --ed-fuente-texto:var(--ds-fuente-texto);
-      --ed-fuente-codigo:var(--ds-fuente-codigo);
       --ed-linea-control:color-mix(in srgb,var(--ed-texto-secundario) 45%,var(--ed-linea));
       --ed-violeta-suave:color-mix(in srgb,var(--ed-violeta) 24%,var(--ed-panel));
       --ed-seleccion:color-mix(in srgb,var(--ed-violeta) 38%,var(--ed-fondo));
+      --ds-fuente-titulo:"Space Grotesk", system-ui, sans-serif;
+      --ds-fuente-texto:system-ui, -apple-system, "Segoe UI", sans-serif;
+      --ds-fuente-codigo:"JetBrains Mono", ui-monospace, monospace;
+      --ed-fuente-titulo:var(--ds-fuente-titulo);
+      --ed-fuente-texto:var(--ds-fuente-texto);
+      --ed-fuente-codigo:var(--ds-fuente-codigo);
       --ed-letra-base:19px; --ed-letra-control:16.5px; --ed-letra-menor:15px;
+      /* reasignación de las variables comunes, solo aquí dentro */
       --bg:var(--ed-fondo); --panel:var(--ed-panel); --surface:var(--ed-panel); --surface-2:var(--ed-panel-elevado);
       --elevado:var(--ed-panel-elevado); --text:var(--ed-texto); --muted:var(--ed-texto-secundario);
       --line:var(--ed-linea); --control-line:var(--ed-linea-control);
@@ -4080,12 +4080,15 @@
       --programa-editor:var(--ed-palabra-clave); --programa-acento:var(--ed-verde-agua);
       --programa-fuente:var(--ed-fuente-texto); --programa-mono:var(--ed-fuente-codigo);
       --programa-degradado:var(--ed-violeta); --programa-texto-primario:var(--ed-sobre-violeta); --programa-brillo:none;
-
+      --programa-tamano:var(--ed-letra-control);
       --degradado-boton:var(--ed-violeta);
       color-scheme:dark; background:var(--ed-fondo); color:var(--ed-texto);
       font-family:var(--ed-fuente-texto);
     }
-    :root[data-theme="light"] .es-programa {
+    /* tema claro: la misma paleta en claro (los mismos papeles; todo texto con contraste >= 4,5:1 sobre fondo, panel y panel elevado).
+       «Elevado» en claro es un tono más oscuro que el panel: marca filas al pasar, la línea actual y lo elegido. */
+    :root[data-theme="light"] .es-programa :is(#editor,#navwebPanel),
+    :root[data-theme="light"] .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) {
       --ds-fondo:#ffffff; --ds-panel:#f2f5fa; --ds-panel-elevado:#e5eaf4; --ds-linea:#cdd6e6;
       --ds-texto:#0d1628; --ds-texto-secundario:#44526b;
       --ds-violeta:#5a4bf0; --ds-verde-agua:#00704f; --ds-ambar:#8a5500; --ds-rojo:#b8303a;
@@ -4094,10 +4097,6 @@
       --ed-violeta-suave:color-mix(in srgb,var(--ed-violeta) 12%,var(--ed-fondo));
       --ed-seleccion:color-mix(in srgb,var(--ed-violeta) 22%,var(--ed-fondo));
       color-scheme:light;
-    }
-    :root:not([data-theme="contrast"]) .es-programa :is(#editor,#navwebPanel) {
-      --programa-tamano:var(--ed-letra-control);
-      background:var(--ds-fondo); color:var(--ds-texto);
     }
     :root:not([data-theme="contrast"]) .es-programa #editor #ide { background:var(--ed-fondo); font-size:var(--ed-letra-control); }
     /* paneles un tono arriba del fondo, separados por líneas finas */
