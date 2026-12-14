@@ -28,6 +28,7 @@
       "sitio.mjs",
       "area_captura.mjs",
       "telas_locales.mjs",
+      "navegador.mjs",
       "actualizar.mjs",
       "firmas.mjs",
       "origen_actualizacion.json",

@@ -29,4 +29,17 @@ contextBridge.exposeInMainWorld("codestudioNativo", {
   // «Abrir pasta de trabalho…»: selector de carpetas del propio sistema en la ventana del programa; la carpeta elegida
   // queda vinculada a la puente (mismo id que /pc/vincular) → { id, nombre, ruta }, o null si se cancela
   abrirCarpeta: () => ipcRenderer.invoke("codestudio:abrirCarpeta"),
+  // navegador del Editor: dirección escrita → URL (o búsqueda), favoritos e historial (~/.config/codestudio/navegador.json);
+  // alNuevaPestana recibe las ventanas nuevas (target=_blank, window.open) de las páginas abiertas en él
+  navegador: {
+    direccion: texto => ipcRenderer.invoke("codestudio:navegador", "direccion", String(texto ?? "")),
+    permitida: url => ipcRenderer.invoke("codestudio:navegador", "permitida", String(url ?? "")),
+    favoritos: () => ipcRenderer.invoke("codestudio:navegador", "favoritos"),
+    esFavorito: url => ipcRenderer.invoke("codestudio:navegador", "esFavorito", String(url ?? "")),
+    agregarFavorito: (url, titulo) => ipcRenderer.invoke("codestudio:navegador", "agregarFavorito", String(url ?? ""), String(titulo ?? "")),
+    quitarFavorito: url => ipcRenderer.invoke("codestudio:navegador", "quitarFavorito", String(url ?? "")),
+    historial: busqueda => ipcRenderer.invoke("codestudio:navegador", "historial", String(busqueda ?? "")),
+    limpiarHistorial: () => ipcRenderer.invoke("codestudio:navegador", "limpiarHistorial"),
+    alNuevaPestana: llamada => { ipcRenderer.on("codestudio:navegador-nueva", (_e, url) => llamada(String(url))); },
+  },
 });

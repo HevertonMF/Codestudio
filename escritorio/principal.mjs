@@ -15,6 +15,8 @@ import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del 
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
 import { SITIO_PREDETERMINADO, elegirSitio } from "./sitio.mjs";
 import { anotarTelasLocales, carpetaTelas, crearDelSitio, elegirTelas } from "./telas_locales.mjs";   // las telas que van en el programa
+import { PARTICION_NAVEGADOR, archivoNavegador, conectarNavegador, crearAlmacenNavegador, crearUrlPermitida, origenesProtegidos }
+  from "./navegador.mjs";   // el navegador dentro del Editor (pestañas con <webview>)
 import { MAX_AREA, MAX_PNG_DATA_URL, rectArea } from "./area_captura.mjs";   // «modo anotação»: el recorte pedido por la página   // CODESTUDIO_URL: solo https: (o http local en las pruebas)
 
 const PRUEBA = process.env.CODESTUDIO_PRUEBA === "1";   // pruebas sin pantalla: ventana oculta
@@ -278,7 +280,8 @@ function crearVentana() {
     backgroundColor: "#111113", title: "Codestudio", icon: path.join(AQUI, "build", "icon.png"),
   });
   const sitio = new WebContentsView({
-    webPreferences: { preload: path.join(AQUI, "precarga.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(AQUI, "precarga.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+      webviewTag: true },   // solo esta ventana: el navegador del Editor (navegador.mjs revisa cada webview antes de adjuntarlo)
   });
   const barra = new WebContentsView({
     webPreferences: { preload: path.join(AQUI, "barra_precarga.cjs"), partition: "persist:barra-codestudio",
@@ -333,6 +336,13 @@ function crearVentana() {
   if (!PRUEBA) marco.maximize();
   repartirVentana();
   void contenidoBarra.loadFile(path.join(AQUI, "barra.html"));
+  // navegador del Editor: webviews en su propia partición, sin precarga ni Node, solo http/https, nunca la puente ni las telas
+  const desconectarNavegador = conectarNavegador({
+    ipcMain, contenido: contenidoSitio, sesion: session.fromPartition(PARTICION_NAVEGADOR), esDelSitio: delSitio,
+    urlPermitida: crearUrlPermitida(() => origenesProtegidos(new URL(AYUDANTE).port, [telas.origenLocal])),
+    almacen: crearAlmacenNavegador(archivoNavegador()), descargas: app.getPath("downloads"),
+  });
+  marco.once("closed", desconectarNavegador);
   // enlaces de fuera del sitio (LinkedIn, GitHub, documentación…) se abren en el navegador
   contenidoSitio.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
   contenidoSitio.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
