@@ -14593,8 +14593,8 @@ SOFTWARE.
               }
             }
           } else if (lenguaje === "html") {
-            const sinComentario = linea.replace(/<!--.*?-->/g, "");
-            if (sinComentario.includes("<!--")) { enBloque = "-->"; linea = sinComentario.slice(0, sinComentario.indexOf("<!--")); }
+            const sinComentario = linea.replace(/\x3C!--.*?-->/g, "");
+            if (sinComentario.includes("\x3C!--")) { enBloque = "-->"; linea = sinComentario.slice(0, sinComentario.indexOf("\x3C!--")); }
             else linea = sinComentario;
             for (const titulo of linea.matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/gi)) {
               const textoTitulo = titulo[2].replace(/<[^>]*>/g, "").trim().slice(0, 80);
