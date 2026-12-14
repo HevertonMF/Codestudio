@@ -3949,6 +3949,75 @@
       .es-programa :is(.controles-anotacion,.capa-anotacion,.panel-anotaciones *) { animation:none; transition:none; scroll-behavior:auto; }
     }
 
+    /* Navegador do editor (programa Linux): painel fixo por cima da área de código; abas junto das de arquivo */
+    #idePestanas.navweb-encima > .ide-pestana.active:not(.navweb-pestana) { background:transparent; box-shadow:none; }
+    .ide-pestana.navweb-pestana .navweb-globo { display:inline-flex; color:var(--editor-acento); flex:none; }
+    .ide-pestana.navweb-pestana .ide-nombre-pestana { max-width:28ch; }
+    #navwebPanel {
+      position:fixed; z-index:4; display:flex; flex-direction:column; visibility:hidden; pointer-events:none;
+      background:var(--editor); color:var(--text); font:13px/1.4 var(--fuente); border-top:1px solid var(--line);
+    }
+    #navwebPanel.navweb-visible { visibility:visible; pointer-events:auto; }
+    .navweb-barra { position:relative; display:flex; align-items:center; gap:2px; padding:5px 6px; border-bottom:1px solid var(--line); background:var(--surface); }
+    .navweb-barra button {
+      display:inline-grid; place-items:center; width:28px; height:28px; padding:0; border-radius:6px;
+      background:transparent; color:var(--muted);
+    }
+    .navweb-barra button:hover:not(:disabled) { background:var(--surface-2); color:var(--text); }
+    .navweb-barra button:disabled { opacity:.35; cursor:default; }
+    .navweb-barra button:focus-visible, .navweb-direccion:focus-within { outline:2px solid var(--editor-acento); outline-offset:-2px; }
+    .navweb-direccion {
+      flex:1; min-width:0; display:flex; align-items:center; margin:0 4px; height:28px; padding:0 2px 0 10px;
+      border:1px solid var(--line); border-radius:6px; background:var(--editor);
+    }
+    .navweb-direccion input {
+      flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--text); font:13px/1 var(--mono); padding:0;
+    }
+    #navwebEstrella[aria-pressed="true"] { color:var(--editor-acento); }
+    #navwebEstrella[aria-pressed="true"] svg { fill:currentColor; }
+    .navweb-carga { position:absolute; left:0; right:0; bottom:-1px; height:2px; overflow:hidden; }
+    .navweb-carga::after {
+      content:""; position:absolute; inset:0 auto 0 0; width:30%; background:var(--editor-acento);
+      animation:navweb-cargando 1.1s ease-in-out infinite;
+    }
+    .navweb-carga[hidden] { display:none; }
+    @keyframes navweb-cargando { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+    @media (prefers-reduced-motion: reduce) { .navweb-carga::after { animation:none; width:100%; opacity:.6; } }
+    .navweb-aviso { padding:6px 12px; background:var(--surface-2); color:var(--text); font-size:12px; }
+    .navweb-aviso[hidden] { display:none; }
+    .navweb-vistas { position:relative; flex:1; min-height:0; }
+    .navweb-vista { position:absolute; inset:0; visibility:hidden; }
+    .navweb-vista.navweb-actual { visibility:visible; }
+    .navweb-vista > webview { position:absolute; inset:0; width:100%; height:100%; border:0; background:#fff; }
+    .navweb-inicio { max-width:72ch; padding:28px 32px; overflow:auto; height:100%; box-sizing:border-box; }
+    .navweb-inicio h2 { margin:0 0 8px; font:600 13px/1.4 var(--fuente); color:var(--muted); }
+    .navweb-inicio section + section { margin-top:24px; }
+    .navweb-inicio p { margin:0; color:var(--muted); }
+    .navweb-lista { list-style:none; margin:0; padding:0; }
+    .navweb-lista li { display:flex; align-items:center; gap:4px; }
+    .navweb-enlace {
+      flex:1; min-width:0; display:grid; gap:1px; padding:6px 8px; border-radius:6px; text-align:left;
+      background:transparent; color:var(--text); font:13px/1.35 var(--fuente);
+    }
+    .navweb-enlace:hover { background:var(--surface-2); }
+    .navweb-enlace:focus-visible { outline:2px solid var(--editor-acento); outline-offset:-2px; }
+    .navweb-enlace > span, .navweb-enlace > small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .navweb-enlace > small { color:var(--muted); font:12px/1.3 var(--mono); }
+    .navweb-enlace time { color:var(--muted); font-size:12px; }
+    .navweb-quitar { flex:none; width:28px; height:28px; display:inline-grid; place-items:center; border-radius:6px; background:transparent; color:var(--muted); }
+    .navweb-quitar:hover { background:var(--surface-2); color:var(--text); }
+    .navweb-menu {
+      position:fixed; inset:auto; margin:0; width:min(420px, 90vw); max-height:min(70vh, 560px); padding:8px;
+      border:1px solid var(--line); border-radius:8px; background:var(--elevado, var(--surface)); color:var(--text);
+      box-shadow:0 12px 32px rgba(0,0,0,.35); overflow:auto; font:13px/1.4 var(--fuente);
+    }
+    .navweb-menu h2 { margin:2px 6px 8px; font:600 13px/1.4 var(--fuente); }
+    .navweb-menu > p { margin:6px; color:var(--muted); }
+    .navweb-menu input[type="search"] {
+      width:100%; box-sizing:border-box; margin:0 0 6px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;
+      background:var(--editor); color:var(--text); font:13px var(--fuente);
+    }
+    .navweb-pie { display:flex; justify-content:flex-end; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
   </style>
 </head>
 <body>
@@ -29122,6 +29191,383 @@ self.addEventListener("fetch", evento => {
         }
       }
 
+      // ---- Navegador do editor (só no programa Linux): abas com <webview> junto das abas de arquivo ----
+      // As webviews ficam num painel fixo fora do editor (mover uma webview no DOM recarrega a página) e o painel é posto
+      // em cima da área de código quando uma aba do navegador está ativa; trocar de aba só esconde, nada recarrega.
+      // O processo principal (escritorio/navegador.mjs) revisa cada webview: sem precarga, isolada, partição própria,
+      // só http/https, nunca a ponte nem as telas do programa. Favoritos e histórico vêm pelo IPC da precarga.
+      Object.assign(ICONOS_LUCIDE, {
+        "globe": '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+        "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+        "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+        "star": '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+        "book-marked": '<path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+      });
+      const navweb = { pestanas: [], activa: null, encima: false, panel: null, reloj: null, observador: null, observado: null,
+        ideVisto: null, activoVisto: null, siguiente: 1, avisoReloj: null };
+      const apiNavweb = () => window.codestudioNativo?.navegador || null;
+      const pestanaNavweb = (id = navweb.activa) => navweb.pestanas.find(p => p.id === id) || null;
+
+      function tituloPestanaNavweb(p) {
+        let host = ""; try { host = p.url ? new URL(p.url).host : ""; } catch {}
+        return t("Navegador") + " · " + (p.titulo || host || t("Nova aba"));
+      }
+
+      // «Navegador» na coluna de ícones: mostra a última aba do navegador; se já está à vista, abre outra
+      function abrirNavegadorIde(url = null) {
+        if (!apiNavweb()) return;
+        const ultima = pestanaNavweb();
+        if (!url && ultima && !navweb.encima) { activarNavweb(ultima.id); return; }
+        crearPanelNavweb();
+        const p = { id: navweb.siguiente++, url: null, titulo: "", cargando: false, webview: null, vista: null, elemento: null };
+        p.vista = textoFaseIde("div", "", "navweb-vista");
+        navweb.panel.querySelector(".navweb-vistas").append(p.vista);
+        p.elemento = crearPestanaNavweb(p);
+        navweb.pestanas.push(p);
+        activarNavweb(p.id);
+        if (url) void irNavweb(p, url);
+        else { void pintarInicioNavweb(p); queueMicrotask(() => $("#navwebDireccion")?.focus()); }
+      }
+
+      function crearPestanaNavweb(p) {
+        const grupo = textoFaseIde("div", "", "ide-pestana navweb-pestana");
+        const abrir = textoFaseIde("button", "", "ide-pestana-nombre");
+        abrir.type = "button";
+        abrir.innerHTML = `<span class="navweb-globo">${iconoLucide("globe")}</span><span class="ide-nombre-pestana"></span>`;
+        abrir.onclick = () => activarNavweb(p.id);
+        const cerrar = textoFaseIde("button", "", "ide-mini");
+        cerrar.type = "button"; cerrar.innerHTML = iconoLucide("x");
+        cerrar.setAttribute("aria-label", t("Fechar aba do navegador")); cerrar.title = t("Fechar aba do navegador");
+        cerrar.onclick = () => cerrarNavweb(p.id);
+        grupo.append(abrir, cerrar);
+        return grupo;
+      }
+
+      function pintarPestanasNavweb() {
+        for (const p of navweb.pestanas) {
+          const activa = navweb.encima && p.id === navweb.activa, boton = p.elemento.firstElementChild;
+          p.elemento.classList.toggle("active", activa);
+          boton.setAttribute("aria-pressed", String(activa));
+          boton.lastElementChild.textContent = tituloPestanaNavweb(p);
+          boton.title = p.url || tituloPestanaNavweb(p);
+        }
+        engancharPestanasNavweb();
+      }
+
+      // as abas do navegador ficam no fim da fila de abas de arquivo; o editor redesenha a fila, então se recolocam
+      function engancharPestanasNavweb() {
+        const fila = $("#editor #idePestanas");
+        if (navweb.observado !== fila) {
+          navweb.observador?.disconnect();
+          navweb.observado = fila;
+          if (fila) {
+            navweb.observador ||= new MutationObserver(() => {
+              // outro arquivo ou projeto foi aberto (aba, árvore, Ctrl+P…): o editor volta para a frente
+              if (navweb.encima && (ide !== navweb.ideVisto || ide?.activo !== navweb.activoVisto)) mostrarEditorNavweb();
+              else engancharPestanasNavweb();
+            });
+            navweb.observador.observe(fila, { childList: true });
+          }
+        }
+        if (!fila) return;
+        const elementos = navweb.pestanas.map(p => p.elemento);
+        const sobra = [...fila.children].slice(-elementos.length);
+        if (elementos.length && !elementos.every((e, i) => sobra[i] === e)) fila.append(...elementos);
+        fila.classList.toggle("navweb-encima", navweb.encima && !!pestanaNavweb());
+      }
+
+      function activarNavweb(id) {
+        const p = pestanaNavweb(id); if (!p) return;
+        navweb.activa = id; navweb.encima = true;
+        navweb.ideVisto = ide; navweb.activoVisto = ide?.activo;
+        for (const otra of navweb.pestanas) otra.vista.classList.toggle("navweb-actual", otra === p);
+        pintarPestanasNavweb(); pintarBarraNavweb(true); vigilarNavweb(); colocarNavweb();
+      }
+
+      function mostrarEditorNavweb() {
+        if (!navweb.encima) return;
+        navweb.encima = false;
+        pintarPestanasNavweb(); colocarNavweb();
+      }
+
+      function cerrarNavweb(id) {
+        const i = navweb.pestanas.findIndex(p => p.id === id); if (i < 0) return;
+        const [p] = navweb.pestanas.splice(i, 1);
+        p.elemento.remove(); p.vista.remove();
+        if (navweb.activa === id) {
+          const vecina = navweb.pestanas[i] || navweb.pestanas[i - 1];
+          if (vecina && navweb.encima) { activarNavweb(vecina.id); return; }
+          navweb.activa = vecina?.id ?? null;
+          navweb.encima = false;
+        }
+        if (!navweb.pestanas.length) { clearInterval(navweb.reloj); navweb.reloj = null; }
+        pintarPestanasNavweb(); colocarNavweb();
+      }
+
+      function vigilarNavweb() {
+        if (navweb.reloj) return;
+        navweb.reloj = setInterval(colocarNavweb, 250);
+      }
+
+      // o painel cobre exatamente a área de código do editor visível; sem editor à vista, fica escondido (e carregado)
+      function colocarNavweb() {
+        if (!navweb.panel) return;
+        engancharPestanasNavweb();
+        const zona = $("#editor.active .ide-editores"), r = zona?.getBoundingClientRect();
+        const ver = navweb.encima && !!pestanaNavweb() && !!r && r.width > 40 && r.height > 40;
+        navweb.panel.classList.toggle("navweb-visible", ver);
+        navweb.panel.inert = !ver;
+        if (!ver) return;
+        // a trilha do arquivo (pasta › arquivo) logo acima do código também fica coberta: não é desta aba
+        const migas = $("#editor.active #ideMigasEspacio:not([hidden])")?.getBoundingClientRect();
+        const arriba = migas && migas.height && migas.bottom <= r.top + 1 && migas.bottom >= r.top - 2 ? migas.top : r.top;
+        Object.assign(navweb.panel.style, { left: r.left + "px", top: arriba + "px", width: r.width + "px", height: (r.bottom - arriba) + "px" });
+      }
+
+      function crearPanelNavweb() {
+        if (navweb.panel) return;
+        const panel = textoFaseIde("section", "");
+        panel.id = "navwebPanel";
+        panel.setAttribute("aria-label", t("Navegador"));
+        const boton = (id, icono, rotulo, accion) =>
+          `<button type="button" id="${id}" title="${escaparHtml(t(rotulo))}" aria-label="${escaparHtml(t(rotulo))}" data-navweb-accion="${accion}">${iconoLucide(icono)}</button>`;
+        panel.innerHTML = `<div class="navweb-barra" role="toolbar" aria-label="${escaparHtml(t("Navegação"))}">
+            ${boton("navwebAtras", "arrow-left", "Voltar", "atras")}
+            ${boton("navwebAdelante", "arrow-right", "Avançar", "adelante")}
+            ${boton("navwebRecargar", "rotate-cw", "Recarregar", "recargar")}
+            <form class="navweb-direccion" id="navwebFormulario" role="search">
+              <input id="navwebDireccion" type="text" spellcheck="false" autocomplete="off" enterkeyhint="go"
+                placeholder="${escaparHtml(t("Digite um endereço ou pesquise no DuckDuckGo"))}" aria-label="${escaparHtml(t("Endereço ou pesquisa"))}">
+              ${boton("navwebEstrella", "star", "Adicionar aos favoritos", "estrella")}
+            </form>
+            ${boton("navwebFavoritos", "book-marked", "Favoritos", "favoritos")}
+            ${boton("navwebHistorial", "history", "Histórico", "historial")}
+            ${boton("navwebNueva", "plus", "Nova aba do navegador", "nueva")}
+            <div class="navweb-carga" id="navwebCarga" hidden></div>
+          </div>
+          <p class="navweb-aviso" id="navwebAviso" role="status" hidden></p>
+          <div class="navweb-vistas"></div>
+          <div class="navweb-menu" id="navwebMenuFavoritos" popover="auto" role="dialog" aria-label="${escaparHtml(t("Favoritos"))}"></div>
+          <div class="navweb-menu" id="navwebMenuHistorial" popover="auto" role="dialog" aria-label="${escaparHtml(t("Histórico"))}"></div>`;
+        document.body.append(panel);
+        navweb.panel = panel;
+        panel.querySelector("#navwebEstrella").setAttribute("aria-pressed", "false");
+        panel.querySelector(".navweb-barra").addEventListener("click", evento => {
+          const accion = evento.target.closest("[data-navweb-accion]")?.dataset.navwebAccion;
+          const p = pestanaNavweb(), w = p?.webview;
+          if (accion === "atras") w?.goBack();
+          else if (accion === "adelante") w?.goForward();
+          else if (accion === "recargar") { if (p?.cargando) w?.stop(); else w?.reload(); }
+          else if (accion === "estrella") void alternarFavoritoNavweb(p);
+          else if (accion === "favoritos") abrirMenuNavweb("navwebMenuFavoritos", evento.target.closest("button"), pintarFavoritosNavweb);
+          else if (accion === "historial") abrirMenuNavweb("navwebMenuHistorial", evento.target.closest("button"), pintarHistorialNavweb);
+          else if (accion === "nueva") abrirNavegadorIde();
+        });
+        const direccion = panel.querySelector("#navwebDireccion");
+        panel.querySelector("#navwebFormulario").addEventListener("submit", async evento => {
+          evento.preventDefault();
+          const p = pestanaNavweb(); if (!p || !direccion.value.trim()) return;
+          const url = await apiNavweb().direccion(direccion.value);
+          if (!url) return;
+          direccion.blur();
+          void irNavweb(p, url);
+        });
+        direccion.addEventListener("keydown", evento => {
+          if (evento.key === "Escape") { direccion.value = pestanaNavweb()?.url || ""; direccion.select(); }
+        });
+        panel.addEventListener("keydown", evento => {
+          const p = pestanaNavweb();
+          if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "l") { evento.preventDefault(); direccion.focus(); direccion.select(); }
+          else if (evento.altKey && evento.key === "ArrowLeft" && evento.target !== direccion) p?.webview?.goBack();
+          else if (evento.altKey && evento.key === "ArrowRight" && evento.target !== direccion) p?.webview?.goForward();
+        });
+        addEventListener("resize", colocarNavweb);
+        // clicar numa aba de arquivo (mesmo a que já estava ativa) ou num arquivo da árvore traz o editor de volta
+        document.addEventListener("click", evento => {
+          if (!navweb.encima) return;
+          if (evento.target.closest?.("#editor #idePestanas .ide-pestana:not(.navweb-pestana), #editor .ide-arch")) mostrarEditorNavweb();
+        }, true);
+      }
+
+      async function irNavweb(p, url) {
+        const api = apiNavweb();
+        if (!api || !(await api.permitida(url))) { avisoNavweb(t("Este endereço não abre no navegador do editor.")); return; }
+        p.url = url;
+        p.vista.querySelector(".navweb-inicio")?.remove();
+        if (!p.webview) {
+          const w = document.createElement("webview");
+          w.setAttribute("partition", "persist:navegador-codestudio");
+          w.setAttribute("allowpopups", "");   // target=_blank y window.open → otra pestaña (el programa niega la ventana)
+          w.setAttribute("src", url);
+          p.webview = w; p.listo = false;
+          conectarWebviewNavweb(p, w);
+          p.vista.append(w);
+        } else if (p.listo) p.webview.loadURL(url).catch(() => {});
+        else p.webview.setAttribute("src", url);
+        pintarPestanasNavweb();
+        if (p.id === navweb.activa) pintarBarraNavweb();
+      }
+
+      function conectarWebviewNavweb(p, w) {
+        const actualizar = () => { pintarPestanasNavweb(); if (p.id === navweb.activa) pintarBarraNavweb(); };
+        w.addEventListener("dom-ready", () => { p.listo = true; actualizar(); });
+        w.addEventListener("did-start-loading", () => { p.cargando = true; actualizar(); });
+        w.addEventListener("did-stop-loading", () => { p.cargando = false; actualizar(); });
+        w.addEventListener("did-navigate", evento => { p.url = evento.url; actualizar(); });
+        w.addEventListener("did-navigate-in-page", evento => { if (evento.isMainFrame) { p.url = evento.url; actualizar(); } });
+        w.addEventListener("page-title-updated", evento => { p.titulo = evento.title; actualizar(); });
+        w.addEventListener("did-fail-load", evento => {
+          if (!evento.isMainFrame || evento.errorCode === -3) return;   // -3: carga interrompida (parar, outro endereço)
+          if (p.id === navweb.activa) avisoNavweb(t("Não foi possível abrir {url} ({erro}).", { url: evento.validatedURL || p.url, erro: evento.errorDescription }));
+        });
+      }
+
+      function avisoNavweb(texto) {
+        const aviso = $("#navwebAviso"); if (!aviso) return;
+        aviso.textContent = texto; aviso.hidden = false;
+        clearTimeout(navweb.avisoReloj);
+        navweb.avisoReloj = setTimeout(() => { aviso.hidden = true; }, 6000);
+      }
+
+      // cambiar = otra pestaña: el campo de dirección muestra la suya aunque tenga el foco
+      async function pintarBarraNavweb(cambiar = false) {
+        const p = pestanaNavweb(); if (!p || !navweb.panel) return;
+        const w = p.listo ? p.webview : null, direccion = $("#navwebDireccion");
+        const llamar = f => { try { return !!f(); } catch { return false; } };
+        $("#navwebAtras").disabled = !w || !llamar(() => w.canGoBack());
+        $("#navwebAdelante").disabled = !w || !llamar(() => w.canGoForward());
+        const recargar = $("#navwebRecargar"), rotulo = t(p.cargando ? "Parar" : "Recarregar");
+        recargar.disabled = !p.webview;
+        recargar.innerHTML = iconoLucide(p.cargando ? "x" : "rotate-cw");
+        recargar.title = rotulo; recargar.setAttribute("aria-label", rotulo);
+        $("#navwebCarga").hidden = !p.cargando;
+        if (cambiar || document.activeElement !== direccion) direccion.value = p.url || "";
+        const estrella = $("#navwebEstrella");
+        estrella.disabled = !p.url;
+        const favorito = !!p.url && await apiNavweb().esFavorito(p.url);
+        if (pestanaNavweb() !== p) return;
+        estrella.setAttribute("aria-pressed", String(favorito));
+        const rotuloEstrella = t(favorito ? "Remover dos favoritos" : "Adicionar aos favoritos");
+        estrella.title = rotuloEstrella; estrella.setAttribute("aria-label", rotuloEstrella);
+      }
+
+      async function alternarFavoritoNavweb(p) {
+        if (!p?.url) return;
+        const api = apiNavweb();
+        if (await api.esFavorito(p.url)) await api.quitarFavorito(p.url);
+        else await api.agregarFavorito(p.url, p.titulo);
+        await pintarBarraNavweb();
+      }
+
+      function abrirMenuNavweb(id, boton, pintar) {
+        const menu = $("#" + id);
+        if (menu.matches(":popover-open")) { menu.hidePopover(); return; }
+        void pintar(menu).then(() => {
+          menu.showPopover();
+          const r = boton.getBoundingClientRect(), ancho = menu.offsetWidth;
+          menu.style.left = Math.max(8, Math.min(r.right - ancho, innerWidth - ancho - 8)) + "px";
+          menu.style.top = (r.bottom + 4) + "px";
+          (menu.querySelector("input") || menu.querySelector("button"))?.focus();
+        });
+      }
+
+      function filaEnlaceNavweb(entrada, { fecha = false, quitar = null } = {}) {
+        const fila = textoFaseIde("li", "");
+        const enlace = textoFaseIde("button", "", "navweb-enlace");
+        enlace.type = "button"; enlace.title = entrada.url;
+        enlace.append(textoFaseIde("span", entrada.titulo || entrada.url));
+        const pie = textoFaseIde("small", entrada.url);
+        if (fecha && entrada.fecha) {
+          const cuando = textoFaseIde("time", formatoFechaNavweb(entrada.fecha));
+          cuando.dateTime = new Date(entrada.fecha).toISOString();
+          pie.prepend(cuando, " ");
+        }
+        enlace.append(pie);
+        enlace.onclick = () => {
+          enlace.closest("[popover]")?.hidePopover();
+          const p = pestanaNavweb();
+          if (p) void irNavweb(p, entrada.url); else abrirNavegadorIde(entrada.url);
+        };
+        fila.append(enlace);
+        if (quitar) {
+          const boton = textoFaseIde("button", "", "navweb-quitar");
+          boton.type = "button"; boton.innerHTML = iconoLucide("x");
+          const rotulo = t("Remover {nome} dos favoritos", { nome: entrada.titulo || entrada.url });
+          boton.title = rotulo; boton.setAttribute("aria-label", rotulo);
+          boton.onclick = quitar;
+          fila.append(boton);
+        }
+        return fila;
+      }
+
+      function formatoFechaNavweb(ms) {
+        return new Intl.DateTimeFormat(idiomaActual === "es" ? "es" : "pt-BR",
+          { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+      }
+
+      async function pintarFavoritosNavweb(menu) {
+        const favoritos = await apiNavweb().favoritos();
+        const lista = textoFaseIde("ul", "", "navweb-lista");
+        for (const f of favoritos) lista.append(filaEnlaceNavweb(f, { quitar: async () => {
+          await apiNavweb().quitarFavorito(f.url); await pintarFavoritosNavweb(menu); void pintarBarraNavweb();
+          menu.querySelector("button")?.focus();
+        } }));
+        menu.replaceChildren(textoFaseIde("h2", t("Favoritos")),
+          favoritos.length ? lista : textoFaseIde("p", t("Nenhum favorito ainda. Use a estrela ao lado do endereço para guardar a página aberta.")));
+      }
+
+      async function pintarHistorialNavweb(menu, busqueda = "") {
+        let campo = menu.querySelector("input[type=search]");
+        if (!campo) {
+          campo = document.createElement("input");
+          campo.type = "search"; campo.placeholder = t("Buscar no histórico"); campo.setAttribute("aria-label", t("Buscar no histórico"));
+          let espera;
+          campo.oninput = () => { clearTimeout(espera); espera = setTimeout(() => void pintarHistorialNavweb(menu, campo.value), 150); };
+          const lista = textoFaseIde("div", "");
+          lista.dataset.navwebLista = "";
+          const limpiar = botonFaseIde(t("Limpar histórico"), () => {
+            menu.hidePopover();
+            confirm(t("Limpar histórico?"), { aviso: t("Todas as páginas visitadas no navegador do editor serão apagadas. Os favoritos continuam."),
+              aceptar: t("Limpar histórico") }, async () => {
+              await apiNavweb().limpiarHistorial();
+              avisoNavweb(t("Histórico limpo."));
+            });
+          });
+          const pie = textoFaseIde("div", "", "navweb-pie"); pie.append(limpiar);
+          menu.replaceChildren(textoFaseIde("h2", t("Histórico")), campo, lista, pie);
+        }
+        const entradas = await apiNavweb().historial(busqueda);
+        const contenedor = menu.querySelector("[data-navweb-lista]");
+        const lista = textoFaseIde("ul", "", "navweb-lista");
+        for (const e of entradas) lista.append(filaEnlaceNavweb(e, { fecha: true }));
+        contenedor.replaceChildren(entradas.length ? lista : textoFaseIde("p", busqueda.trim()
+          ? t("Nada no histórico com “{busca}”.", { busca: busqueda.trim() }) : t("Nenhuma página no histórico."), "muted"));
+        menu.querySelector(".navweb-pie button").disabled = !entradas.length && !busqueda.trim();
+      }
+
+      // aba nova, ainda sem endereço: favoritos e as últimas páginas visitadas
+      async function pintarInicioNavweb(p) {
+        const api = apiNavweb();
+        const [favoritos, recientes] = await Promise.all([api.favoritos(), api.historial("")]);
+        if (p.webview || !p.vista.isConnected) return;
+        const inicio = textoFaseIde("div", "", "navweb-inicio");
+        const seccion = (titulo, entradas, vacio, fecha) => {
+          const s = textoFaseIde("section", "");
+          const lista = textoFaseIde("ul", "", "navweb-lista");
+          for (const e of entradas) lista.append(filaEnlaceNavweb(e, { fecha }));
+          s.append(textoFaseIde("h2", t(titulo)), entradas.length ? lista : textoFaseIde("p", t(vacio)));
+          return s;
+        };
+        inicio.append(seccion("Favoritos", favoritos.slice(0, 12), "Nenhum favorito ainda. Use a estrela ao lado do endereço para guardar a página aberta.", false),
+          seccion("Visitados recentemente", recientes.slice(0, 8), "As páginas que você abrir aqui aparecem nesta lista.", true));
+        p.vista.querySelector(".navweb-inicio")?.remove();
+        p.vista.append(inicio);
+      }
+
+      // ventanas nuevas de las páginas (target=_blank, window.open): otra pestaña del navegador del editor
+      apiNavweb()?.alNuevaPestana(url => abrirNavegadorIde(url));
+
       let accionesEditorPrograma, observadorActividadIde;
 
       function conectarHerramientasActividadIde() {
@@ -29192,6 +29638,8 @@ self.addEventListener("fetch", evento => {
         datos.hidden = !est || !tokenPuenteIde();
         video.hidden = !disco;
         notas.hidden = !herramientasProyectoPcIde(est);
+        accionesEditorPrograma.querySelector("#navwebAbrir").hidden = !est || !apiNavweb();   // navegador do editor: só no programa, com o editor aberto
+        if (navweb.panel) colocarNavweb();
         ajustarHerramientasActividadIde();
         const ruta = est?.ladoActivo === "derecha" ? est.derecha : est?.activo;
         const { errores, avisos } = est ? totalesProblemasIde() : {};
@@ -34477,7 +34925,8 @@ self.addEventListener("fetch", evento => {
         herramientas.append(
           accionEditor("database", "Bancos de dados", abrirDatosEscritorio),
           accionEditor("video", "Editor de vídeo…", () => abrirEditorVideoIde()),
-          accionEditor("notebook-pen", "Notas do projeto…", abrirNotasProyectoIde));
+          accionEditor("notebook-pen", "Notas do projeto…", abrirNotasProyectoIde),
+          Object.assign(accionEditor("globe", "Navegador", () => abrirNavegadorIde()), { id: "navwebAbrir" }));
         const accionesInicio = textoFaseIde("div", "");
         accionesInicio.id = "accionesInicioPrograma";
         for (const [rotulo, accion, clase] of [
