@@ -130,30 +130,30 @@ test("El programa conserva los modos guardados y coloca el panel en la columna d
   assert.match(html, /\.panel-en-columna \.ide-lateral \{ min-height:0; overflow:auto; \}/);
 });
 
-test("la fila de proyectos ya no se muestra: el selector vive en la cabecera de la lateral", () => {
+test("una sola carpeta muestra su nombre y varias carpetas usan un selector", () => {
   const uno = { id: "uno", ruta: "/proyectos/uno", nombre: "Uno" };
   const dos = { id: "dos", ruta: "/proyectos/dos", nombre: "Dos" };
   const espaciosPcIde = new Map([[uno.id, { e: { pc: uno } }]]);
-  const barra = { hidden: false };
-  const hueco = { replaceChildren: (...hijos) => { hueco.hijos = hijos; }, hijos: [] };
-  let elegido;
+  const barra = { replaceChildren: (...hijos) => { barra.hijos = hijos; } };
+  const selector = { setAttribute() {}, append: opcion => selector.opciones.push(opcion), opciones: [] };
+  let abierto = false, elegido;
   const pintar = funcion("pintarProyectosAbiertosIde", {
-    $: selector => selector === "#ideProyectosAbiertos" ? barra : hueco,
-    ide: { pc: {}, ej: { pc: uno } }, espaciosPcIde,
+    $: () => barra, ide: { pc: {}, ej: { pc: uno } }, espaciosPcIde,
+    textoFaseIde: (tag, texto) => ({ tag, texto }),
+    botonFaseIde: (texto, onclick) => ({ texto, onclick }),
+    elegirCarpetaTrabajoIde: () => { abierto = true; },
     activarProyectoEspacioIde: id => { elegido = id; },
     rotuloProyectoEspacioIde: pc => pc.nombre, t: texto => texto,
-    document: { createElement: () => ({ setAttribute() {}, append(opcion) { (this.opciones ??= []).push(opcion); } }) },
-    Option: function (texto, valor) { this.texto = texto; this.value = valor; },
+    document: { createElement: () => selector }, Option: function (texto, valor) { this.texto = texto; this.value = valor; },
   });
   pintar();
-  assert.equal(barra.hidden, true);            // la fila encima de las pestañas no vuelve
-  assert.deepEqual(hueco.hijos, []);           // una raíz: el nombre ya está en la identidad
+  assert.equal(barra.hijos[1].texto, "Uno");
+  barra.hijos[0].onclick();
+  assert.equal(abierto, true);
   espaciosPcIde.set(dos.id, { e: { pc: dos } });
   pintar();
-  const selector = hueco.hijos[0];
-  assert.equal(selector.className, "ide-selector-proyecto");
+  assert.equal(barra.hijos[1], selector);
   assert.deepEqual(selector.opciones.map(p => p.value), ["uno", "dos"]);
-  assert.equal(selector.value, "uno");
   selector.value = "dos";
   selector.onchange();
   assert.equal(elegido, "dos");

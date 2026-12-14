@@ -157,14 +157,6 @@
     .ide-proyectos-abiertos select, .ide-proyectos-abiertos strong {
       min-width:0; max-width:32ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px;
     }
-    /* La fila de proyectos abiertos salió de encima de las pestañas (nota 3): abrir carpeta y
-       cambiar de proyecto viven en la cabecera de la lista de archivos, solo en el programa. */
-    .es-programa #editor .ide-selector-proyecto {
-      flex:none; min-width:0; max-width:18ch; min-height:36px; padding:2px 4px;
-      font-size:15px; font-weight:600; color:var(--programa-texto);
-      background:var(--programa-panel); border:1px solid var(--programa-borde); border-radius:var(--programa-radio);
-    }
-    .es-programa #editor .ide-selector-proyecto:focus-visible { outline:3px solid var(--primary); outline-offset:1px; }
     .ide-trecho-git { min-width:0; margin:var(--espacio-2) 0; padding:var(--espacio-2); border:1px solid var(--line); border-radius:var(--radio-control); }
     .ide-lineas-git { overflow:auto; max-height:18rem; }
     .ide-trecho-git .ide-lineas-git label, .ide-trecho-git legend label { display:flex; align-items:center; gap:var(--espacio-2); white-space:pre; }
@@ -309,7 +301,6 @@
       max-height:min(230px, 42vh); padding:8px 10px; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere;
       font:12px/1.5 var(--mono); color:var(--text); background:var(--elevado); border:1px solid var(--control-line);
       border-radius:6px; box-shadow:var(--sombra-elevada); }
-    .es-programa .ide-lsp-globo { font-size:16px; line-height:1.55; }
     .ide-acciones-lsp { width:18px; }
     .ide-bombilla-lsp { display:grid; place-items:center; width:18px; height:16px; padding:0;
       border:0; background:transparent; color:var(--yellow); cursor:pointer; }
@@ -2533,96 +2524,6 @@
       font-size:12px; font-variant-numeric:tabular-nums;
       pointer-events:none;
     }
-    /* Pendencias (item 7): sin pendencias solo la etiqueta junto a los contadores; con pendencias,
-       el panel va a la izquierda, bajo los botones +/registro, sin tapar los nodos del dibujo. */
-    .es-programa #orquestacion .orq-pendencias {
-      position:absolute; top:166px; left:14px; z-index:2;
-      width:min(380px,calc(100% - 28px)); max-height:min(560px,calc(100% - 230px)); overflow:auto;
-      display:grid; gap:6px; padding:10px 12px; --cristal:#202020f5;
-    }
-    .es-programa #orquestacion .orq-pendencias-cabecera {
-      display:flex; align-items:center; justify-content:space-between; gap:10px;
-    }
-    .es-programa #orquestacion .orq-pendencias h2 { font-size:18px; }
-    .es-programa #orquestacion .orq-pendencias-recoger {
-      min-height:44px; padding:6px 14px; border:1px solid #ffffff38; border-radius:8px;
-      background:#191919; font-size:16px; font-weight:700;
-    }
-    .es-programa #orquestacion .orq-pendencias-recoger:hover { border-color:#a2a2a2; }
-    .es-programa #orquestacion .orq-pendencias-recoger:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-pendencias-etiqueta {
-      pointer-events:auto; min-height:36px; padding:4px 12px; border:1px solid #ffffff38;
-      border-radius:999px; background:#191919; color:var(--orq-texto);
-      font-size:15px; font-weight:700; line-height:1.2; white-space:nowrap;
-    }
-    .es-programa #orquestacion .orq-pendencias-etiqueta:hover { border-color:#a2a2a2; }
-    .es-programa #orquestacion .orq-pendencias-etiqueta:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-pendencias-etiqueta[data-hay="si"] { border-color:#ffe1a1; color:#ffe1a1; }
-    .es-programa #orquestacion .orq-pendencias ul { display:grid; gap:6px; }
-    .es-programa #orquestacion .orq-pendencia {
-      width:100%; min-height:52px; text-align:left; display:grid; gap:2px;
-      padding:8px 12px; border:1px solid #ffffff38; border-radius:8px; background:#191919;
-      font-size:17px; line-height:1.3;
-    }
-    .es-programa #orquestacion .orq-pendencia:hover { border-color:#a2a2a2; }
-    .es-programa #orquestacion .orq-pendencia:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-pendencia small { font-size:15px; color:var(--orq-secundario); overflow-wrap:anywhere; }
-    .es-programa #orquestacion .orq-pendencia-accion { font-weight:700; }
-    .es-programa #orquestacion [data-accion="conflicto"] .orq-pendencia-accion,
-    .es-programa #orquestacion [data-accion="error"] .orq-pendencia-accion { color:#ffb1a1; }
-    .es-programa #orquestacion [data-accion="revisar"] .orq-pendencia-accion { color:#ffe1a1; }
-    .es-programa #orquestacion [data-accion="aprobar"] .orq-pendencia-accion { color:#a7e8bd; }
-    .es-programa #orquestacion .orq-pendencia-sello {
-      display:inline-block; margin-top:4px; padding:3px 10px; border:1px solid currentColor;
-      border-radius:999px; font-size:15px; font-weight:700;
-    }
-    .es-programa #orquestacion .orq-pendencia-sello[data-accion="conflicto"],
-    .es-programa #orquestacion .orq-pendencia-sello[data-accion="error"] { color:#ffb1a1; }
-    .es-programa #orquestacion .orq-pendencia-sello[data-accion="revisar"] { color:#ffe1a1; }
-    .es-programa #orquestacion .orq-pendencia-sello[data-accion="aprobar"] { color:#a7e8bd; }
-    .es-programa #orquestacion .orq-entrega { display:grid; gap:10px; font-size:17px; }
-    .es-programa #orquestacion .orq-entrega-archivos { display:grid; gap:6px; list-style:none; margin:0; padding:0; }
-    .es-programa #orquestacion .orq-entrega-archivo {
-      width:100%; min-height:52px; text-align:left; display:flex; justify-content:space-between; gap:12px;
-      align-items:center; padding:8px 12px; border:1px solid #ffffff38; border-radius:8px;
-      background:#191919; font-size:17px; overflow-wrap:anywhere;
-    }
-    .es-programa #orquestacion .orq-entrega-archivo:hover { border-color:#a2a2a2; }
-    .es-programa #orquestacion .orq-entrega-archivo:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-entrega-archivo[aria-pressed="true"] { border-color:#93e4e0; }
-    .es-programa #orquestacion .orq-entrega-archivo small { font-size:15px; white-space:nowrap; }
-    .es-programa #orquestacion .orq-entrega-diff {
-      max-height:46vh; overflow:auto; margin:0; padding:10px; border:1px solid #ffffff25; border-radius:6px;
-      background:#171717; font-size:16px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
-    }
-    .es-programa #orquestacion .orq-entrega-diff:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-diff-mas { color:#a7e8bd; }
-    .es-programa #orquestacion .orq-diff-menos { color:#ffb1a1; }
-    .es-programa #orquestacion .orq-entrega-acciones { display:flex; flex-wrap:wrap; gap:10px; }
-    .es-programa #orquestacion .orq-entrega-acciones button { min-height:52px; font-size:17px; padding:8px 18px; }
-    .es-programa #orquestacion .orq-entrega-ajuste { display:grid; gap:10px; }
-    .es-programa #orquestacion .orq-entrega-ajuste[hidden] { display:none; }
-    .es-programa #orquestacion .orq-entrega-ajuste textarea { font-size:17px; }
-    .es-programa #orquestacion .orq-entrega-pruebas { display:grid; gap:8px; font-size:17px; }
-    .es-programa #orquestacion .orq-entrega-pruebas select { min-height:52px; font-size:17px; padding:8px 12px; }
-    .es-programa #orquestacion .orq-entrega-pruebas select:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
-    .es-programa #orquestacion .orq-entrega-pruebas-resultado { font-weight:700; overflow-wrap:anywhere; }
-    .es-programa #orquestacion .orq-entrega-pruebas-salida {
-      max-height:30vh; overflow:auto; margin:0; padding:10px; border:1px solid #ffffff25; border-radius:6px;
-      background:#171717; font-size:16px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
-    }
-    .es-programa #orquestacion .orq-historial-resumen { display:grid; gap:6px; font-size:17px; line-height:1.35; }
-    .es-programa #orquestacion .orq-historial-resumen h3 { margin:0; font-size:18px; }
-    .es-programa #orquestacion .orq-historial-agente { padding:8px 12px; border:1px solid #ffffff38;
-      border-radius:8px; background:#191919; overflow-wrap:anywhere; }
-    .es-programa #orquestacion .orq-historial-limite { font-size:15px; color:var(--orq-secundario); }
-    .es-programa #orquestacion .orq-historial-sello { display:inline-block; width:max-content; margin-top:4px;
-      padding:3px 10px; border:1px solid currentColor; border-radius:999px; font-size:15px; font-weight:700; }
-    .es-programa #orquestacion .orq-historial-sello[data-resultado="juntado"] { color:#a7e8bd; }
-    .es-programa #orquestacion .orq-historial-sello[data-resultado="fallo"],
-    .es-programa #orquestacion .orq-historial-sello[data-resultado="conflicto"] { color:#ffb1a1; }
-    .es-programa #orquestacion .orq-historial-sello[data-resultado="terminado"] { color:#ffe1a1; }
-    .es-programa #orquestacion .orq-historial-meta { font-size:16px; color:var(--orq-secundario); overflow-wrap:anywhere; }
     #orquestacion .orq-mapa { bottom:14px; right:14px; width:152px; height:87px; padding:0; }
     #orquestacion .orq-mapa svg { display:block; width:100%; height:100%; }
     #orquestacion .orq-panel {
@@ -3167,32 +3068,6 @@
     .ide-lenguaje-pestana[data-lenguaje="sql"] { --color-lenguaje:var(--lenguaje-sql); }
     .ide-lenguaje-pestana[data-lenguaje="java"] { --color-lenguaje:var(--lenguaje-java); }
     .ide-pestana-sucia { flex:none; width:9px; height:9px; border-radius:50%; background:var(--aviso); }
-    /* Pestañas como en VS Code (solo el programa): vista previa en cursiva, el ● de «sin guardar»
-       en el sitio de la × (la × sale al pasar el ratón o con el foco), menú grande y arrastrar */
-    .es-programa .ide-pestanas .ide-pestana-nombre { font-size:15px; min-height:36px; }
-    .es-programa .ide-pestana.ide-pestana-previa .ide-nombre-pestana { font-style:italic; }
-    .es-programa .ide-pestana > .ide-mini { min-width:34px; min-height:34px; font-size:19px; line-height:1; }
-    .es-programa .ide-pestana .ide-punto-sucia { font-size:17px; color:var(--aviso); }
-    .es-programa .ide-pestana .ide-x-cerrar { display:none; }
-    .es-programa .ide-pestana:hover .ide-punto-sucia, .es-programa .ide-pestana:focus-within .ide-punto-sucia { display:none; }
-    .es-programa .ide-pestana:hover .ide-x-cerrar, .es-programa .ide-pestana:focus-within .ide-x-cerrar { display:inline; }
-    .es-programa .ide-pestana.ide-soltar-antes { box-shadow:inset 4px 0 var(--primary); }
-    .es-programa .ide-pestana.ide-soltar-despues { box-shadow:inset -4px 0 var(--primary); }
-    .es-programa .ide-menu-pestana { position:fixed; z-index:120; min-width:300px; padding:6px; display:grid; gap:2px;
-      background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 32px rgb(0 0 0 / .45); }
-    .es-programa .ide-menu-pestana button { min-height:50px; padding:10px 16px; font-size:17px; text-align:left;
-      background:transparent; color:var(--text); border:0; border-radius:7px; cursor:pointer; }
-    .es-programa .ide-menu-pestana button:hover:not(:disabled) { background:var(--acento-suave); }
-    .es-programa .ide-menu-pestana button:focus-visible { outline:3px solid var(--primary); outline-offset:-3px; }
-    .es-programa .ide-menu-pestana button:disabled { color:var(--muted); cursor:default; }
-    .es-programa .ide-estructura { width:min(720px, calc(100% - 32px)); }
-    .es-programa .ide-estructura input[type="search"] { font-size:19px; padding:12px 14px; }
-    .es-programa .ide-estructura-lista { max-height:60dvh; }
-    .es-programa .ide-estructura-lista > [role="option"] { min-height:54px; padding:10px 14px; font-size:18px; }
-    .es-programa .ide-estructura-lista .ide-estructura-nombre { flex:1; min-width:0; overflow-wrap:anywhere; }
-    .es-programa .ide-estructura-lista .ide-estructura-tipo { color:var(--muted); font-size:15px; flex:none; }
-    .es-programa .ide-estructura-lista kbd { font-size:15px; }
-    .es-programa .ide-estructura-lista > [aria-selected="true"] { background:var(--acento-suave); outline:3px solid var(--primary); outline-offset:-3px; }
     #editor .ide[data-densidad="compacta"] .ide-rodape { font-size:12px; }
     .ide[data-densidad="compacta"] .ide-rodape-datos { gap:6px; }
     .ide .ide-divisor { flex:none; }
@@ -6711,7 +6586,6 @@ SOFTWARE.
         "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
         "folder-plus": "<path d=\"M12 10v6\" /><path d=\"M9 13h6\" /><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
         "folder-input": '<path d="M3 9V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2m0-4h10m-3-3 3 3-3 3"/>',
-        "folder-open": '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9L12 7h9a2 2 0 0 1 2 2v2"/>',
         "history": '<path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/>',
         "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
         "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3h12v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
@@ -8568,7 +8442,6 @@ SOFTWARE.
             if (est.pc?.recargando) return;
             if (!est.sucios.has(ruta)) {
               est.sucios.add(ruta);
-              if (est.previa === ruta) est.previa = null;   // editar fija la vista previa: una sucia nunca se sustituye
               if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); }
             }
             if (ide === est) {
@@ -9055,7 +8928,6 @@ SOFTWARE.
           plegar.innerHTML = iconoLucide("square-minus");
           acciones.append(plegar);
           const botones = [
-            ["Abrir pasta…", iconoLucide("folder-open"), () => elegirCarpetaTrabajoIde()],
             ["Novo arquivo", ico("archivo"), () => $("#ideNuevo").click()],
             ["Nova pasta", iconoLucide("folder-plus"), () => $("#ideNuevaCarpeta").click()],
             ["Renomear", iconoLucide("pencil"), () => renombrarArchivoIde(ide.activo)]
@@ -9072,11 +8944,6 @@ SOFTWARE.
             boton.innerHTML = icono;
             acciones.append(boton);
           }
-          // Hueco del selector de proyecto (multi-raíz): lo pinta pintarProyectosAbiertosIde()
-          // recreando el <select> en cada pintado, sin guardar referencias que queden fuera del DOM.
-          const huecoProyecto = textoFaseIde("span", "", "ide-hueco-proyecto");
-          huecoProyecto.id = "ideCambiarProyecto";
-          acciones.prepend(huecoProyecto);
           $("#ideLateral summary .ide-carpeta-identidad").after(acciones);
         }
         agruparBarraIde();
@@ -9101,7 +8968,7 @@ SOFTWARE.
             "Esc": cm => {
               if (fantasma.texto || fantasma.temporizador || fantasma.control) cancelarFantasma();
               else if (cm.fragmentoIde) limpiarFragmentoIde(cm);
-              else if (cm.listSelections().length > 1) { if (window.codestudioNativo) unSoloCursorIde(cm); else return CodeMirror.Pass; }   // vuelve a un solo cursor
+              else if (cm.listSelections().length > 1) return CodeMirror.Pass;   // vuelve a un solo cursor
               else if (!$("#ideAtajosPanel").hidden) $("#ideAtajosCerrar").click();
               else if (busqueda.abierta) cerrarBusquedaIde();
               else if (!salirVistaIde()) return CodeMirror.Pass;
@@ -9114,7 +8981,7 @@ SOFTWARE.
             "Ctrl-Shift-F": abrirReemplazoProyectoIde, "Ctrl-P": () => enfocarFiltroIde(),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
-            ...atajosVsCodeIde(), "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
+            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
         if (window.codestudioNativo) ide.cm.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm);
         conectarMinimapaIde(ide.cm);
@@ -9294,9 +9161,8 @@ SOFTWARE.
           const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
           // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
           if (texto && (ev.ctrlKey || ev.metaKey || (ide.derecha && ide.ladoActivo === "derecha"))) { alternarDivisionIde(r); pintarArbolIde(); return; }
-          abrirArchivoIde(r, true, { previa: true });   // un clic en el árbol: pestaña de vista previa (solo el programa)
+          abrirArchivoIde(r);
         });
-        el.querySelectorAll("[data-ide-arch]").forEach(b => b.ondblclick = () => { activarRaiz(b); fijarPestanaIde(ide, b.dataset.ideArch); });
         el.querySelectorAll("[data-ide-ren]").forEach(b => b.onclick = () => { activarRaiz(b); renombrarArchivoIde(b.dataset.ideRen); });
         el.querySelectorAll("[data-ide-del]").forEach(b => b.onclick = () => { activarRaiz(b); borrarArchivoIde(b.dataset.ideDel); });
         const boton = fn => b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); activarRaiz(b); fn(b); };   // dentro de <summary>: no abre/cierra la carpeta
@@ -9330,28 +9196,24 @@ SOFTWARE.
         const el = $("#idePestanas"); if (!el) return;
         if (ide.pc) { pintarPestanasPcIde(el); return; }
         el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" ${window.codestudioNativo ? "" : `role="tab" aria-selected="${r === ide.activo}"`}>
-            <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), !window.codestudioNativo && ide.sucios.has(r))}</button>
-            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}${window.codestudioNativo && ide.sucios.has(r) ? " (" + t("Alterações não salvas") + ")" : ""}">${contenidoCerrarPestanaIde(ide.sucios.has(r)) ?? iconoLucide("x")}</button></div>`).join("");
-        el.querySelectorAll("[data-ide-tab]").forEach(b => {
-          b.onclick = () => abrirArchivoIde(b.dataset.ideTab);
-          conectarPestanaIde(b.parentElement, b, ide, b.dataset.ideTab);
-        });
+            <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
+            <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
+        el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
-          if (window.codestudioNativo) { cerrarPestanasConConfirmacionIde(ide, [b.dataset.ideCerrar]); return; }
           if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
           if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
       }
-      function abrirArchivoIde(ruta, enfocar = true, opciones = {}) {
+      function abrirArchivoIde(ruta, enfocar = true) {
         if (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide) && ruta.startsWith("videos/") && videoDelProyectoIde(ruta)) {
           void abrirEditorVideoIde(ruta);
           return;
         }
         if (profesorIde?.est === ide && ruta !== ide.activo) limpiarMarcaProfesorIde(profesorIde);
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
-        abrirEnPestanasIde(ide, ruta, !!opciones.previa);
+        if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
         ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(enfocar);
       }
       // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
@@ -9858,7 +9720,6 @@ SOFTWARE.
         if (ide.textoAnalizado) ide.textoAnalizado.delete(ruta);
         if (ide.derecha === ruta) ide.derecha = nueva;
         ide.abiertos = ide.abiertos.map(x => x === ruta ? nueva : x); if (ide.activo === ruta) ide.activo = nueva;
-        if (ide.previa === ruta) ide.previa = null;   // renombrar deja cambios sin guardar: la pestaña queda fija
         if (repintar) { pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(); estadoIde(); }
         return true;
       }
@@ -10343,27 +10204,9 @@ SOFTWARE.
         estadoIde(`${i + 1}/${ps.length}: ${ps[i].message}`);
       }
 
-      // Formato: puente para Python y Java nativos y, en el programa, JS/CSS/HTML con el prettier del PC
-      // (si no está instalado, el Prettier de la pantalla por CDN, como antes); autopep8 para Python web.
+      // Formato: puente para Python y Java nativos, autopep8 para Python web, Prettier para JS/CSS/HTML.
       // sangría del archivo: 4 si hay líneas con 4 espacios y ninguna con 2 (así queda como lo guardó json.dump(indent=4)); si no, 2
       const sangriaDe = texto => /^\t/m.test(texto) ? "\t" : /^ {4}\S/m.test(texto) && !/^ {2}\S/m.test(texto) ? 4 : 2;
-      // qué decir cuando falta el formateador en el PC: cómo instalarlo, no solo que falta
-      function avisoInstalacionFormatoIde(herramienta) {
-        return herramienta === "prettier"
-          ? t("Prettier não instalado no PC: instale com «npm install -g prettier».")
-          : t("Formatador não instalado: rode «bash scripts/instalar_formateadores.sh» no terminal do projeto.");
-      }
-      // tras formatear, las selecciones vuelven a su sitio (recortadas a lo que hay ahora);
-      // el reemplazo es una sola operación («+formatear»): un Ctrl+Z deshace todo
-      function restaurarSeleccionesFormatoIde(doc, selecciones) {
-        if (!selecciones || !selecciones.length || !doc.setSelections) return false;
-        const segura = pos => {
-          const linea = Math.min(Math.max(pos.line, doc.firstLine()), doc.lastLine());
-          return { line: linea, ch: Math.min(Math.max(pos.ch, 0), doc.getLine(linea).length) };
-        };
-        doc.setSelections(selecciones.map(sel => ({ anchor: segura(sel.anchor), head: segura(sel.head) })));
-        return true;
-      }
       async function formatearIde(cm = editorActivoLspIde(), ruta = rutaDelEditorIde(cm), silencioso = false) {
         const est = ide; if (!est || !ruta) return;
         const a = est.archivos.find(x => x.ruta === ruta);
@@ -10373,27 +10216,15 @@ SOFTWARE.
         const nativo = window.codestudioNativo && est.pc && ["py", "java"].includes(e);
         const javascript = /^(js|jsx|mjs|cjs)$/.test(e);
         const web = javascript || ["html", "htm", "css"].includes(e);
-        const nativoWeb = window.codestudioNativo && est.pc && web;   // prettier del PC por la puente
         const conexion = !nativo && !web && e !== "py" && documentoLspIde(est, ruta);
         let nuevo;
         try {
-          if (nativo || nativoWeb) {
+          if (nativo) {
             avisar(t("Formatando…"));
-            try {
-              const sangria = sangriaDe(original);
-              const resultado = await solicitarPuenteIde("/formatear", { datos: { proyecto: est.ej.pc.id, ruta, texto: original, tabulacion: sangria === "\t" ? "tab" : sangria }, espera: 30000 });
-              if (typeof resultado.texto !== "string") throw new Error(t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
-              nuevo = resultado.texto;
-            } catch (err) {
-              // sin prettier en el PC (o con la puente caída) se sigue con el de la pantalla
-              // (CDN), como antes; un error de sintaxis (422) no se esconde detrás del otro
-              const sinPuente = (err.estado === 404 && err.message === "lenguaje") || err.rutaAusente
-                || ["conexion", "timeout", "token"].includes(err.message);
-              if (!(nativoWeb && sinPuente)) { err.dePuente = true; throw err; }
-            }
-          }
-          if (nuevo !== undefined) { /* ya formateado por la puente */ }
-          else if (conexion) {
+            const resultado = await solicitarPuenteIde("/formatear", { datos: { proyecto: est.ej.pc.id, ruta, texto: original }, espera: 30000 });
+            if (typeof resultado.texto !== "string") throw new Error(t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+            nuevo = resultado.texto;
+          } else if (conexion) {
             const [sesion, documento] = conexion;
             const seleccion = cm?.somethingSelected();
             const proveedor = seleccion ? "documentRangeFormattingProvider" : "documentFormattingProvider";
@@ -10419,28 +10250,24 @@ SOFTWARE.
           }
           else { avisar(t("Não sei formatar arquivos .{ext}.", { ext: e })); return; }
         } catch (err) {
-          if (err.dePuente) {
+          if (nativo) {
             if (ide === est) {
               const estado = $("#ideEstado");
               if (!silencioso && estado?.textContent === t("Formatando…")) estado.textContent = "";
               avisoFormatoIde(err.estado === 404 && err.message === "lenguaje"
-                ? avisoInstalacionFormatoIde(err.detalle) : err.detalle || mensajePuenteIde(err));
+                ? t("Formatador não instalado") : err.detalle || mensajePuenteIde(err));
             }
             return;
           }
           if (conexion) { avisar(t("O servidor de linguagem não respondeu.")); return; }
-          const sinCargar = /SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message));
-          avisar(sinCargar
-            ? (window.codestudioNativo && web ? avisoInstalacionFormatoIde("prettier") : t("O formatador não carregou (sem conexão?)."))
-            : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
+          avisar(/SIN_FORMATEADOR|worker|cdn/.test(String(err && err.message)) ? t("O formatador não carregou (sem conexão?).") : t("Não deu para formatar: corrija os erros de sintaxe primeiro."));
           return;
         }
         if (ide !== est || doc.getValue() !== original || est.docs.get(ruta) !== doc) { avisar(t("O arquivo mudou enquanto eu formatava; tente de novo.")); return; }
         if (nuevo === original) { avisar(t("✓ Já estava formatado")); return; }
         const cursor = doc.getCursor();
-        const selecciones = doc.listSelections ? doc.listSelections().map(sel => ({ anchor: sel.anchor, head: sel.head })) : null;
         doc.replaceRange(nuevo, CodeMirror.Pos(doc.firstLine(), 0), CodeMirror.Pos(doc.lastLine()), "+formatear");   // Ctrl+Z deshace
-        if (!restaurarSeleccionesFormatoIde(doc, selecciones)) doc.setCursor(Math.min(cursor.line, doc.lastLine()), cursor.ch);
+        doc.setCursor(Math.min(cursor.line, doc.lastLine()), cursor.ch);
         avisar(t("✓ Formatado (Ctrl+Z desfaz)"));
       }
 
@@ -10660,13 +10487,12 @@ SOFTWARE.
         return f(cm, pos);
       }
       const ATAJOS_IDE = [
-        ["Ctrl+Shift+P", "Paleta de comandos"], ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
-        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ...(window.codestudioNativo ? [["Ctrl+Shift+O", "Estrutura do arquivo"]] : []), ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Ctrl+Shift+L", "Selecionar todas as ocorrências"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
-        ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↑/↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
-        ["Ctrl+/", "Comentar / descomentar"], ["Ctrl+Shift+Enter", "Inserir linha acima"], ["Ctrl+] · Ctrl+[", "Indentar / desindentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
+        ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
+        ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
+        ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
+        ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
-        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"],
-        ["Alt+←/→ na aba", "Mover a aba"], ["Clique direito na aba", "Menu da aba (fechar, fechar as outras…)"], ["Esc", "Voltar a um cursor / fechar a busca / sair da tela cheia"]
+        ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
       const htmlAtajosIde = () => `<div class="ide-atajos" id="ideAtajosPanel" hidden role="dialog" aria-label="${t("Atalhos e configurações do editor")}">
           <div class="between"><strong>${t("Atalhos do editor")}</strong><button class="ide-mini" id="ideAtajosCerrar" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>
@@ -10957,13 +10783,13 @@ SOFTWARE.
           lint: { getAnnotations: revisarIde, async: true, delay: 700 },
           configureMouse: (cm, veces, ev) => ({ addNew: ev.altKey && !ev.shiftKey || ev.ctrlKey || ev.metaKey,
             unit: ev.altKey && ev.shiftKey ? "rectangle" : veces === "single" ? "char" : veces === "double" ? "word" : "line", extend: ev.shiftKey && !ev.altKey }),
-          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : window.codestudioNativo && cm.listSelections().length > 1 ? unSoloCursorIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
+          extraKeys: CodeMirror.normalizeKeyMap({ "Tab": tabFragmentoIde, "Esc": cm => cm.fragmentoIde ? limpiarFragmentoIde(cm) : CodeMirror.Pass, "Shift-Tab": cm => cm.indentSelection("subtract"),
             "Ctrl-D": "selectNextOccurrence", "Ctrl-Shift-L": "findAllUnder",
             "Alt-Up": "swapLineUp", "Alt-Down": "swapLineDown", "Shift-Alt-Down": "duplicateLine", "Shift-Alt-Up": "duplicateLine",
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
             "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
-            ...atajosVsCodeIde(), "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
+            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         if (window.codestudioNativo) ide.cm2.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm2, true);
         conectarMinimapaIde(ide.cm2);
@@ -12135,8 +11961,7 @@ SOFTWARE.
       const FUENTES_IDE = ["actual", "JetBrains Mono", "Fira Code", "Cascadia Code", "monospace"];
       const PREDETERMINADAS_IDE = {
         tamano: 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
-        regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3,
-        avisosOrquestacion: true, paradoOrquestacionMin: 10, formatear: false
+        regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false
       };
 
       const lenguajesFormatoIde = () => [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"],
@@ -12262,10 +12087,8 @@ SOFTWARE.
       });
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
-      const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+Shift+L", "Ctrl+Alt+ArrowUp", "Ctrl+Alt+ArrowDown", "Ctrl+/", "Ctrl+Shift+K",
-        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Ctrl+Shift+O", "Shift+Alt+F", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
-        ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K",
-        "F12", "Shift+F12", "F2"];
+      const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+/", "Ctrl+Shift+K",
+        ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
 
       function comandosConAtajoIde() {
         return [
@@ -12273,23 +12096,9 @@ SOFTWARE.
           ["paleta", t("Paleta de comandos"), ["Ctrl+Shift+P", "F1"], abrirPaletaIde],
           ["preferencias", t("Preferências: abrir configurações"), ["Ctrl+,"], abrirPreferenciasIde],
           ["ejecutar", t("Executar"), ["F5", "Ctrl+Enter"], () => ejecutarIde(ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : undefined)],
-          ...(window.codestudioNativo ? [
-            ["insertarLineaAbajo", t("Inserir linha abaixo"), [], () => editorActivoLspIde()?.execCommand("insertLineAfter")],
-            ["insertarLineaArriba", t("Inserir linha acima"), [], () => editorActivoLspIde()?.execCommand("insertLineBefore")],
-            ["siguienteOcurrencia", t("Selecionar a próxima ocorrência"), [], () => { const cm = editorActivoLspIde(); if (cm) seleccionarSiguienteOcurrenciaIde(cm); }],
-            ["todasOcurrencias", t("Selecionar todas as ocorrências"), [], () => { const cm = editorActivoLspIde(); if (cm) seleccionarTodasOcurrenciasIde(cm); }],
-            ["cursorArriba", t("Adicionar cursor acima"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, -1); }],
-            ["cursorAbajo", t("Adicionar cursor abaixo"), [], () => { const cm = editorActivoLspIde(); if (cm) anadirCursorLineaIde(cm, 1); }],
-            ["unSoloCursor", t("Voltar a um cursor só"), [], () => { const cm = editorActivoLspIde(); if (cm) unSoloCursorIde(cm); }],
-            ["fijarPestana", t("Fixar aba"), [], () => { if (ide.activo) fijarPestanaIde(ide, ide.activo); }],
-            ["cerrarOtrasPestanas", t("Fechar as outras abas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "otras")); }],
-            ["cerrarPestanasDerecha", t("Fechar abas à direita"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "derecha")); }],
-            ["cerrarPestanasGuardadas", t("Fechar as abas salvas"), [], () => { if (ide.activo) cerrarPestanasConConfirmacionIde(ide, rutasCerrarPestanasIde(ide, ide.activo, "guardadas")); }],
-            ["estructura", t("Estrutura do arquivo"), ["Ctrl+Shift+O"], () => abrirEstructuraIde()]
-          ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
-          ["formatear", t("Formatar documento"), ["Shift+Alt+F"], () => formatearIde()],
+          ["formatear", t("Formatar"), ["Shift+Alt+F"], () => formatearIde()],
           ["correccion", t("Correção rápida…"), ["Ctrl+."], () => editorActivoLspIde()?.accionesLspIde(true)],
           ["codigo", t("Editor"), [], () => ponerModoIde("editor")],
           ["ambos", t("Alternar painel inferior"), ["Ctrl+J"], () => alternarPanelInferiorIde()],
@@ -12410,13 +12219,6 @@ SOFTWARE.
         demora.hidden = preferenciasIde().autoguardado !== "demora";
         const formato = seccion(t("Formatar ao salvar"));
         for (const [e, nombre] of lenguajesFormatoIde()) campo(formato, claveFormatoIde(e), nombre, "checkbox");
-        if (window.codestudioNativo) {
-          const orquestacion = seccion(t("Orquestração"));
-          campo(orquestacion, "avisosOrquestacion",
-            t("Avisar quando um agente terminar, falhar ou ficar parado"), "checkbox");
-          campo(orquestacion, "paradoOrquestacionMin",
-            t("Avisar se ficar parado por (minutos)"), "number", [1, 120, 1]);
-        }
 
         const atajos = seccion(t("Atalhos"), "ide-preferencias-atajos");
         const estado = textoFaseIde("p", "", "muted"), lista = document.createElement("div");
@@ -14288,519 +14090,6 @@ SOFTWARE.
         insertarFragmentoIde(cm, fragmento[1], CodeMirror.Pos(cursor.line, cursor.ch - prefijo.length), cursor);
         return true;
       }
-      // ---- Atajos de edición como en VS Code (solo el programa de Linux; la web no cambia) ----
-      // Ctrl+Enter sigue siendo «Ejecutar», el atajo de siempre: insertar línea debajo va en la paleta
-      // de comandos (y se puede atar a una tecla en Preferencias si «Ejecutar» se mueve a otra).
-      function duplicarLineasIde(cm, direccion) {
-        if (cm.getOption("readOnly")) return;
-        cm.operation(() => {
-          const rangos = cm.listSelections().map(r => {
-            const desde = r.from(), hasta = r.to();
-            let ultima = hasta.line;
-            if (ultima > desde.line && hasta.ch === 0) ultima--;   // la selección acaba al principio de una línea: esa no entra
-            return { primera: desde.line, ultima, anchor: r.anchor, head: r.head };
-          }).sort((a, b) => a.primera - b.primera);
-          const bloques = [];
-          for (const r of rangos) {
-            const ultimo = bloques[bloques.length - 1];
-            if (ultimo && r.primera <= ultimo.ultima + 1) { ultimo.ultima = Math.max(ultimo.ultima, r.ultima); ultimo.rangos.push(r); }
-            else bloques.push({ primera: r.primera, ultima: r.ultima, rangos: [r] });
-          }
-          // como en VS Code: el cursor acaba en la copia (abajo) o sigue con el original (arriba);
-          // en los dos casos la selección baja tantas líneas como se insertan encima de ella
-          let insertadasArriba = 0;
-          const nuevas = [];
-          for (const bloque of bloques) {
-            const cantidad = bloque.ultima - bloque.primera + 1;
-            for (const r of bloque.rangos) nuevas.push({
-              anchor: { line: r.anchor.line + insertadasArriba + cantidad, ch: r.anchor.ch },
-              head: { line: r.head.line + insertadasArriba + cantidad, ch: r.head.ch }
-            });
-            insertadasArriba += cantidad;
-          }
-          for (let i = bloques.length - 1; i >= 0; i--) {
-            const bloque = bloques[i], texto = [];
-            for (let linea = bloque.primera; linea <= bloque.ultima; linea++) texto.push(cm.getLine(linea));
-            if (direccion > 0 && bloque.ultima >= cm.lastLine())
-              cm.replaceRange("\n" + texto.join("\n"), { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length }, null, "+duplicarLineas");
-            else
-              cm.replaceRange(texto.join("\n") + "\n", { line: direccion > 0 ? bloque.ultima + 1 : bloque.primera, ch: 0 }, null, "+duplicarLineas");
-          }
-          cm.setSelections(nuevas);
-          cm.scrollIntoView();
-        });
-      }
-      // ---- Varios cursores como en VS Code (solo el programa de Linux; la web sigue con el keymap sublime) ----
-      // Alt+clic ya añade un cursor en los dos editores (configureMouse, con Shift+Alt+arrastrar en columna).
-      // Aquí van Ctrl+D, Ctrl+Shift+L, Ctrl+Alt+↑/↓ y el Esc que vuelve a un solo cursor.
-      function esCaracterPalabraIde(caracter) {
-        return /[\p{L}\p{N}_]/u.test(caracter || "");
-      }
-      function objetivoOcurrenciasIde(cm) {
-        // lo que Ctrl+D/Ctrl+Shift+L buscan: la selección principal, o la palabra bajo el cursor si no hay selección
-        const desde = cm.getCursor("from"), hasta = cm.getCursor("to"), linea = cm.getLine(desde.line);
-        if (desde.line === hasta.line && desde.ch === hasta.ch) {
-          let inicio = desde.ch, fin = desde.ch;
-          while (inicio > 0 && esCaracterPalabraIde(linea[inicio - 1])) inicio--;
-          while (fin < linea.length && esCaracterPalabraIde(linea[fin])) fin++;
-          if (inicio === fin) return null;   // cursor sobre un espacio o un signo: nada que seleccionar
-          return { desde: { line: desde.line, ch: inicio }, hasta: { line: desde.line, ch: fin },
-            texto: linea.slice(inicio, fin), palabraCompleta: true, sinSeleccion: true };
-        }
-        const texto = cm.getRange(desde, hasta);
-        if (!texto) return null;
-        // como en VS Code: si la selección es una palabra entera, solo cuentan las palabras enteras;
-        // si es un trozo de palabra o varias líneas, cuenta el texto tal cual
-        const palabraCompleta = desde.line === hasta.line &&
-          !esCaracterPalabraIde(linea[desde.ch - 1]) && !esCaracterPalabraIde(linea[hasta.ch]);
-        return { desde, hasta, texto, palabraCompleta, sinSeleccion: false };
-      }
-      function ocurrenciasIde(cm, objetivo) {
-        const todo = cm.getValue(), encontradas = [];
-        for (let indice = todo.indexOf(objetivo.texto); indice >= 0; indice = todo.indexOf(objetivo.texto, indice + 1)) {
-          if (objetivo.palabraCompleta &&
-              (esCaracterPalabraIde(todo[indice - 1]) || esCaracterPalabraIde(todo[indice + objetivo.texto.length]))) continue;
-          encontradas.push({ anchor: cm.posFromIndex(indice), head: cm.posFromIndex(indice + objetivo.texto.length) });
-        }
-        return encontradas;
-      }
-      function seleccionarSiguienteOcurrenciaIde(cm) {
-        const objetivo = objetivoOcurrenciasIde(cm);
-        if (!objetivo) return;
-        if (objetivo.sinSeleccion) { cm.setSelection(objetivo.desde, objetivo.hasta); return; }   // primer Ctrl+D: la palabra
-        const rangos = cm.listSelections();
-        const yaEsta = rango => rangos.some(r => r.from().line === rango.anchor.line && r.from().ch === rango.anchor.ch &&
-          r.to().line === rango.head.line && r.to().ch === rango.head.ch);
-        // se busca después de la última selección y se vuelve al principio, como en VS Code
-        const finUltima = Math.max(...rangos.map(r => cm.indexFromPos(r.to())));
-        const todas = ocurrenciasIde(cm, objetivo);
-        const siguiente = todas.find(r => cm.indexFromPos(r.anchor) >= finUltima && !yaEsta(r)) || todas.find(r => !yaEsta(r));
-        if (!siguiente) return;   // ya están todas seleccionadas
-        cm.addSelection(siguiente.anchor, siguiente.head);
-        cm.scrollIntoView({ from: siguiente.anchor, to: siguiente.head });
-      }
-      function seleccionarTodasOcurrenciasIde(cm) {
-        const objetivo = objetivoOcurrenciasIde(cm);
-        if (!objetivo) return;
-        const todas = ocurrenciasIde(cm, objetivo);
-        if (!todas.length) return;
-        // la principal queda en la ocurrencia donde estaba el cursor
-        let principal = todas.findIndex(r => r.anchor.line === objetivo.desde.line && r.anchor.ch === objetivo.desde.ch);
-        if (principal < 0) principal = 0;
-        cm.setSelections(todas, principal);
-        cm.scrollIntoView({ from: todas[principal].anchor, to: todas[principal].head });
-      }
-      function anadirCursorLineaIde(cm, direccion) {
-        // un cursor más en la línea de arriba/abajo por cada cursor que haya, en la misma columna;
-        // en la primera/última línea no hay a dónde ir y no pasa nada
-        const rangos = cm.listSelections(), nuevos = [...rangos];
-        const mover = pos => {
-          const linea = pos.line + direccion;
-          if (linea < cm.firstLine() || linea > cm.lastLine()) return null;
-          const columna = pos.goalColumn ?? pos.ch;   // la columna querida, aunque la línea sea corta
-          return { line: linea, ch: Math.min(columna, cm.getLine(linea).length), goalColumn: columna };
-        };
-        for (const rango of rangos) {
-          const anchor = mover(rango.anchor), head = mover(rango.head);
-          if (!anchor || !head) continue;
-          if (nuevos.some(r => r.anchor.line === anchor.line && r.anchor.ch === anchor.ch &&
-              r.head.line === head.line && r.head.ch === head.ch)) continue;   // ya hay un cursor ahí
-          nuevos.push({ anchor, head });
-        }
-        if (nuevos.length > rangos.length) cm.setSelections(nuevos);
-      }
-      function unSoloCursorIde(cm) {
-        if (cm.listSelections().length > 1) cm.setSelection(cm.getCursor("anchor"), cm.getCursor("head"));
-      }
-      function atajosVsCodeIde() {
-        if (!window.codestudioNativo) return {};
-        return {
-          "Ctrl-/": "toggleCommentIndented",
-          "Ctrl-Shift-K": "deleteLine",
-          "Ctrl-]": "indentMore", "Ctrl-[": "indentLess",
-          "Shift-Alt-Up": cm => duplicarLineasIde(cm, -1),
-          "Shift-Alt-Down": cm => duplicarLineasIde(cm, 1),
-          "Ctrl-Shift-Enter": "insertLineBefore",
-          // varios cursores: pisan los Ctrl+D/Ctrl+Shift+L de siempre solo en el programa
-          // (este objeto se extiende después en los dos editores); en la web no cambia nada
-          "Ctrl-D": cm => seleccionarSiguienteOcurrenciaIde(cm),
-          "Ctrl-Shift-L": cm => seleccionarTodasOcurrenciasIde(cm),
-          "Ctrl-Alt-Up": cm => anadirCursorLineaIde(cm, -1),
-          "Ctrl-Alt-Down": cm => anadirCursorLineaIde(cm, 1)
-        };
-      }
-      // ---- Pestañas como en VS Code (solo el programa de Linux; la web no cambia) ----
-      // Un clic en el árbol abre pestaña de vista previa (título en cursiva, una por proyecto: la
-      // siguiente vista previa la sustituye en su sitio); doble clic en el árbol o en la pestaña,
-      // o editar el archivo, la fija. Abrir desde la paleta, la búsqueda, F12 o las referencias
-      // abre pestaña fija, como siempre. Una pestaña con cambios sin guardar nunca se sustituye
-      // ni se cierra sin confirmar (cada sucia pide confirmación, como en VS Code); «cerrar las
-      // guardadas» solo cierra las guardadas. El ● ocupa el sitio de la × y la × sale al pasar el
-      // ratón o con el foco. Menú con clic derecho (o Shift+F10) y arrastrar para reordenar dentro
-      // del mismo proyecto (Alt+←/→ con la pestaña enfocada también mueve).
-      function previaIde(est) {
-        if (est.previa && !est.abiertos.includes(est.previa)) est.previa = null;
-        return window.codestudioNativo ? est.previa || null : null;
-      }
-      function fijarPestanaIde(est, ruta) {
-        if (!window.codestudioNativo || est.previa !== ruta) return false;
-        est.previa = null;
-        if (ide === est) pintarPestanasIde();
-        return true;
-      }
-      function abrirEnPestanasIde(est, ruta, previa) {
-        if (!window.codestudioNativo) {
-          if (!est.abiertos.includes(ruta)) est.abiertos.push(ruta);
-          return;
-        }
-        const actual = previaIde(est);
-        if (est.abiertos.includes(ruta)) {
-          if (!previa && actual === ruta) est.previa = null;   // abrirla «en serio» la fija
-          return;
-        }
-        if (!previa) { est.abiertos.push(ruta); return; }
-        if (actual && actual !== est.derecha && !est.sucios.has(actual))
-          est.abiertos[est.abiertos.indexOf(actual)] = ruta;   // la vista previa nueva ocupa su sitio
-        else {
-          if (actual && est.sucios.has(actual)) est.previa = null;   // sucia: se fija, nunca se sustituye
-          est.abiertos.push(ruta);
-        }
-        est.previa = ruta;
-      }
-      function rutasCerrarPestanasIde(est, ruta, modo) {
-        const indice = est.abiertos.indexOf(ruta);
-        if (indice < 0) return [];
-        if (modo === "otras") return est.abiertos.filter(r => r !== ruta);
-        if (modo === "derecha") return est.abiertos.slice(indice + 1);
-        if (modo === "guardadas") return est.abiertos.filter(r => !est.sucios.has(r));
-        return [ruta];
-      }
-      function cerrarPestanasIde(est, rutas) {
-        const cerrar = new Set(rutas.filter(r => est.abiertos.includes(r)));
-        if (!cerrar.size) return false;
-        if (cerrar.has(est.activo)) programarAutoguardadoIde(est, true);
-        est.abiertos = est.abiertos.filter(r => !cerrar.has(r));
-        if (cerrar.has(est.derecha)) est.derecha = null;
-        if (cerrar.has(est.previa)) est.previa = null;
-        if (cerrar.has(est.activo)) est.activo = est.abiertos.at(-1) || null;
-        if (est.pc) guardarSesionIde(est);
-        pintarPestanasIde();
-        if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
-        return true;
-      }
-      function cerrarPestanasConConfirmacionIde(est, rutas) {
-        // las limpias cierran ya; cada sucia pide confirmación, una a una, y cancelar
-        // solo salva esa pestaña (las demás siguen cerrando, como en VS Code)
-        const sucias = rutas.filter(r => est.sucios.has(r));
-        const limpias = rutas.filter(r => !est.sucios.has(r));
-        const aceptadas = [];
-        const paso = indice => {
-          if (indice >= sucias.length) { cerrarPestanasIde(est, [...limpias, ...aceptadas]); return; }
-          const ruta = sucias[indice];
-          confirm(t("Fechar sem salvar?"),
-            t("\"{nome}\" tem alterações não salvas. Fechar a aba mesmo assim?", { nome: ruta.split("/").pop() }),
-            () => { aceptadas.push(ruta); paso(indice + 1); });
-          const dialogo = $("#confirmDialog");
-          if (dialogo) dialogo.addEventListener("close", function alCerrar() {
-            dialogo.removeEventListener("close", alCerrar);
-            if (!aceptadas.includes(ruta)) paso(indice + 1);   // canceló: esta se queda, se sigue con la siguiente
-          });
-        };
-        paso(0);
-      }
-      function reordenarPestanaIde(abiertos, ruta, destino, despues) {
-        if (ruta === destino || !abiertos.includes(ruta) || !abiertos.includes(destino)) return [...abiertos];
-        const sin = abiertos.filter(r => r !== ruta);
-        sin.splice(sin.indexOf(destino) + (despues ? 1 : 0), 0, ruta);
-        return sin;
-      }
-      function enfocarPestanaIde(est, ruta) {
-        const el = $("#idePestanas"); if (!el) return;
-        el.querySelectorAll("[data-ide-pestana]").forEach(grupo => {
-          if (grupo.dataset.idePestana === ruta && grupo.dataset.ideProyecto === String(est.ej.id))
-            grupo.querySelector(".ide-pestana-nombre")?.focus();
-        });
-      }
-      function moverPestanaIde(est, ruta, direccion) {
-        const indice = est.abiertos.indexOf(ruta), destino = est.abiertos[indice + direccion];
-        if (indice < 0 || !destino) return false;
-        est.abiertos = reordenarPestanaIde(est.abiertos, ruta, destino, direccion > 0);
-        if (est.pc) guardarSesionIde(est);
-        pintarPestanasIde();
-        enfocarPestanaIde(est, ruta);
-        return true;
-      }
-      let menuPestanaIde = null;
-      function cerrarMenuPestanaIde() {
-        if (!menuPestanaIde) return;
-        if (menuPestanaIde._fuera) document.removeEventListener("pointerdown", menuPestanaIde._fuera, true);
-        menuPestanaIde.remove(); menuPestanaIde = null;
-      }
-      function abrirMenuPestanaIde(est, ruta, x, y, volverA) {
-        cerrarMenuPestanaIde();
-        const menu = document.createElement("div");
-        menu.className = "ide-menu-pestana"; menu.setAttribute("role", "menu");
-        menu.setAttribute("aria-label", t("Menu da aba"));
-        const opciones = [
-          ...(previaIde(est) === ruta ? [[t("Fixar aba"), () => fijarPestanaIde(est, ruta), false]] : []),
-          [t("Fechar"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "una")), false],
-          [t("Fechar as outras"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "otras")), est.abiertos.length < 2],
-          [t("Fechar à direita"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "derecha")), est.abiertos.indexOf(ruta) >= est.abiertos.length - 1],
-          [t("Fechar as salvas"), () => cerrarPestanasConConfirmacionIde(est, rutasCerrarPestanasIde(est, ruta, "guardadas")), !rutasCerrarPestanasIde(est, ruta, "guardadas").length]
-        ];
-        for (const [rotulo, accion, desactivada] of opciones) {
-          const boton = document.createElement("button");
-          boton.type = "button"; boton.textContent = rotulo; boton.disabled = desactivada;
-          boton.setAttribute("role", "menuitem");
-          boton.onclick = () => { cerrarMenuPestanaIde(); accion(); };
-          menu.append(boton);
-        }
-        document.body.append(menu);
-        menuPestanaIde = menu;
-        menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + "px";
-        menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + "px";
-        menu.querySelector("button:not(:disabled)")?.focus();
-        menu.onkeydown = ev => {
-          const botones = [...menu.querySelectorAll("button:not(:disabled)")];
-          const indice = botones.indexOf(document.activeElement);
-          if (ev.key === "Escape") { ev.preventDefault(); cerrarMenuPestanaIde(); volverA?.focus(); }
-          else if (ev.key === "ArrowDown") { ev.preventDefault(); botones[(indice + 1) % botones.length]?.focus(); }
-          else if (ev.key === "ArrowUp") { ev.preventDefault(); botones[(indice - 1 + botones.length) % botones.length]?.focus(); }
-          else if (ev.key === "Tab") cerrarMenuPestanaIde();
-        };
-        menu._fuera = ev => { if (!menu.contains(ev.target)) cerrarMenuPestanaIde(); };
-        document.addEventListener("pointerdown", menu._fuera, true);
-      }
-      function contenidoCerrarPestanaIde(sucia) {
-        // en el programa, el ● de «sin guardar» ocupa el sitio de la × (la × sale al pasar el
-        // ratón o con el foco, por CSS); si no, null y cada sitio pone su × de siempre
-        if (window.codestudioNativo && sucia)
-          return `<span class="ide-punto-sucia" aria-hidden="true">●</span><span class="ide-x-cerrar" aria-hidden="true">×</span>`;
-        return null;
-      }
-      function conectarPestanaIde(grupo, abrir, est, ruta) {
-        // solo el programa: marca de vista previa, menú, arrastrar y mover con teclado
-        if (!window.codestudioNativo) return;
-        grupo.dataset.idePestana = ruta;
-        grupo.dataset.ideProyecto = String(est.ej.id);
-        if (previaIde(est) === ruta) {
-          grupo.classList.add("ide-pestana-previa");
-          abrir.title += " — " + t("prévia, duplo clique fixa a aba");
-        }
-        grupo.draggable = true;
-        grupo.ondragstart = ev => {
-          ev.dataTransfer.setData("application/x-ide-pestana", JSON.stringify({ proyecto: String(est.ej.id), ruta }));
-          ev.dataTransfer.effectAllowed = "move";
-        };
-        grupo.ondragover = ev => {
-          if (![...ev.dataTransfer.types].includes("application/x-ide-pestana")) return;
-          ev.preventDefault(); ev.dataTransfer.dropEffect = "move";
-          const caja = grupo.getBoundingClientRect(), despues = ev.clientX > caja.left + caja.width / 2;
-          grupo.classList.toggle("ide-soltar-antes", !despues);
-          grupo.classList.toggle("ide-soltar-despues", despues);
-        };
-        grupo.ondragleave = () => grupo.classList.remove("ide-soltar-antes", "ide-soltar-despues");
-        grupo.ondrop = ev => {
-          const datos = ev.dataTransfer.getData("application/x-ide-pestana");
-          grupo.classList.remove("ide-soltar-antes", "ide-soltar-despues");
-          if (!datos) return;
-          ev.preventDefault();
-          let origen; try { origen = JSON.parse(datos); } catch (_) { return; }
-          if (origen.proyecto !== String(est.ej.id)) return;   // solo dentro del mismo proyecto
-          const caja = grupo.getBoundingClientRect(), despues = ev.clientX > caja.left + caja.width / 2;
-          est.abiertos = reordenarPestanaIde(est.abiertos, origen.ruta, ruta, despues);
-          if (est.pc) guardarSesionIde(est);
-          pintarPestanasIde(); enfocarPestanaIde(est, origen.ruta);
-        };
-        grupo.oncontextmenu = ev => {
-          ev.preventDefault();
-          abrirMenuPestanaIde(est, ruta, ev.clientX, ev.clientY, abrir);
-        };
-        abrir.ondblclick = () => fijarPestanaIde(est, ruta);
-        abrir.onkeydown = ev => {
-          if (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10")) {
-            ev.preventDefault();
-            const caja = grupo.getBoundingClientRect();
-            abrirMenuPestanaIde(est, ruta, caja.left, caja.bottom, abrir);
-          } else if (ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
-            ev.preventDefault();
-            moverPestanaIde(est, ruta, ev.key === "ArrowLeft" ? -1 : 1);
-          }
-        };
-      }
-      // ---- Estructura del archivo (Ctrl+Shift+O, solo el programa de Linux; la web no cambia) ----
-      // Lista de funciones, clases y rutas del archivo actual con búsqueda, como en VS Code: Enter
-      // o clic salta a la línea y Esc cierra devolviendo el foco al editor. Solo se lee el texto
-      // del editor, en el cliente: nunca se ejecuta código del proyecto. Para no trabar la pantalla
-      // con un archivo enorme se analizan como mucho 20.000 líneas y se enseñan como mucho 1.000
-      // símbolos, con aviso si se corta. Letra grande y filas altas, como el menú de la pestaña.
-      function lenguajeEstructuraIde(ruta) {
-        const extension = ext(ruta || "");
-        if (extension === "py") return "py";
-        if (["js", "mjs", "cjs", "jsx", "ts", "tsx"].includes(extension)) return "js";
-        if (["html", "htm"].includes(extension)) return "html";
-        if (["css", "scss"].includes(extension)) return "css";
-        return null;
-      }
-      function simbolosEstructuraIde(texto, lenguaje) {
-        const lineas = String(texto ?? "").split(/\r\n|\r|\n/);
-        const simbolos = [];
-        let truncado = lineas.length > 20000;
-        const total = Math.min(lineas.length, 20000);
-        let enBloque = null;   // comentario o cadena de varias líneas
-        let profundidad = 0;   // llaves abiertas (CSS)
-        const pilaPy = [];     // clases y funciones abiertas (Python), para saber si un def es método
-        const anadir = (nombre, tipo, linea, nivel) => {
-          if (simbolos.length >= 1000) { truncado = true; return; }
-          simbolos.push({ nombre, tipo, linea, nivel: Math.max(0, Math.min(nivel, 4)) });
-        };
-        for (let i = 0; i < total; i++) {
-          let linea = lineas[i];
-          const numero = i + 1;
-          const sangria = linea.match(/^\s*/)[0].replace(/\t/g, "    ").length;
-          if (enBloque) {
-            if (linea.includes(enBloque)) enBloque = null;
-            continue;
-          }
-          if (lenguaje === "py") {
-            const ruta = linea.match(/^(\s*)@\s*[\w.]+\.(route|get|post|put|delete|patch)\s*\(\s*(['"])((?:(?!\3).)*)\3/);
-            const clase = linea.match(/^(\s*)class\s+([\p{L}_][\p{L}\p{N}_]*)/u);
-            const funcion = linea.match(/^(\s*)(?:async\s+)?def\s+([\p{L}_][\p{L}\p{N}_]*)/u);
-            if (linea.trim() && !ruta) while (pilaPy.length && sangria <= pilaPy[pilaPy.length - 1].sangria) pilaPy.pop();
-            if (ruta) anadir(ruta[2] === "route" ? ruta[4] : ruta[2].toUpperCase() + " " + ruta[4], "ruta", numero, Math.floor(sangria / 4));
-            else if (clase) { anadir(clase[2], "clase", numero, Math.floor(sangria / 4)); pilaPy.push({ tipo: "clase", sangria }); }
-            else if (funcion) {
-              const padre = pilaPy[pilaPy.length - 1];
-              anadir(funcion[2], padre && padre.tipo === "clase" ? "metodo" : "funcion", numero, Math.floor(sangria / 4));
-              pilaPy.push({ tipo: "funcion", sangria });
-            }
-            // docstring o cadena de varias líneas: lo de dentro no es estructura
-            for (const comillas of ['"'.repeat(3), "'".repeat(3)])
-              if (((linea.split(comillas).length - 1) % 2) === 1) enBloque = comillas;
-          } else if (lenguaje === "js" || lenguaje === "css") {
-            const sinComentario = linea.replace(/\/\*.*?\*\//g, "");
-            if (sinComentario.includes("/*")) { enBloque = "*/"; linea = sinComentario.slice(0, sinComentario.indexOf("/*")); }
-            else linea = sinComentario;
-            if (lenguaje === "js") {
-              const clase = linea.match(/^(\s*)(?:export\s+)?(?:default\s+)?class\s+([\p{L}_$][\p{L}\p{N}_$]*)/u);
-              const funcion = linea.match(/^(\s*)(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([\p{L}_$][\p{L}\p{N}_$]*)/u);
-              const flecha = linea.match(/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\p{L}_$][\p{L}\p{N}_$]*)\s*=>/u);
-              const asignada = linea.match(/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*(?:async\s+)?function\b/u);
-              const metodo = linea.match(/^(\s+)(?:(?:public|private|protected|static|async|get|set)\s+)*([\p{L}_$][\p{L}\p{N}_$]*)\s*\([^)]*\)\s*\{/u);
-              const nivel = sangriaJs => Math.floor(sangriaJs / 2);
-              if (clase) anadir(clase[2], "clase", numero, nivel(clase[1].length));
-              else if (funcion) anadir(funcion[2], "funcion", numero, nivel(funcion[1].length));
-              else if (flecha) anadir(flecha[2], "funcion", numero, nivel(flecha[1].length));
-              else if (asignada) anadir(asignada[2], "funcion", numero, nivel(asignada[1].length));
-              else if (metodo && !["if", "for", "while", "switch", "catch", "return", "function", "else", "do"].includes(metodo[2]))
-                anadir(metodo[2], "metodo", numero, nivel(metodo[1].length));
-            } else {
-              const sinCadenas = linea.replace(/'[^']*'|"[^"]*"/g, '""');
-              if (!sinCadenas.includes("{") && profundidad === 0 && /,\s*$/.test(sinCadenas.trim()) && !sinCadenas.includes(";"))
-                anadir(sinCadenas.trim().replace(/,\s*$/, ""), "selector", numero, 0);   // lista de selectores en varias líneas
-              for (const trozo of sinCadenas.matchAll(/([^{}]*)([{}])/g)) {
-                if (trozo[2] === "}") { profundidad = Math.max(0, profundidad - 1); continue; }
-                const selector = trozo[1].split(";").pop().trim().replace(/\s+/g, " ");
-                if (selector && !/^(from|to|\d+(?:\.\d+)?%)$/.test(selector)) anadir(selector, "selector", numero, profundidad);
-                profundidad++;
-              }
-            }
-          } else if (lenguaje === "html") {
-            const sinComentario = linea.replace(/\x3C!--.*?-->/g, "");
-            if (sinComentario.includes("\x3C!--")) { enBloque = "-->"; linea = sinComentario.slice(0, sinComentario.indexOf("\x3C!--")); }
-            else linea = sinComentario;
-            for (const titulo of linea.matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/gi)) {
-              const textoTitulo = titulo[2].replace(/<[^>]*>/g, "").trim().slice(0, 80);
-              anadir(textoTitulo || "h" + titulo[1], "titulo", numero, Math.min(Number(titulo[1]) - 1, 3));
-            }
-            for (const id of linea.matchAll(/<[A-Za-z][\w-]*\b[^>]*\sid\s*=\s*(['"])(.*?)\1/g))
-              if (id[2]) anadir("#" + id[2], "id", numero, 0);
-          }
-        }
-        return { simbolos, truncado };
-      }
-      function filtrarEstructuraIde(simbolos, busqueda) {
-        const palabras = normalizarBusqueda(busqueda || "").split(/\s+/).filter(Boolean);
-        if (!palabras.length) return [...simbolos];
-        return simbolos.filter(s => palabras.every(p => normalizarBusqueda(s.nombre + " " + s.linea).includes(p)));
-      }
-      function saltarAEstructuraIde(cm, simbolo) {
-        if (!cm || !simbolo) return false;
-        const linea = Math.min(Math.max(simbolo.linea - 1, 0), cm.lineCount() - 1);
-        cm.setCursor({ line: linea, ch: cm.getLine(linea).search(/\S|$/) });
-        cm.scrollIntoView(null, 120);
-        cm.focus();
-        return true;
-      }
-      function abrirEstructuraIde(cm = editorActivoLspIde()) {
-        if (!window.codestudioNativo) return false;
-        const ruta = cm ? rutaDelEditorIde(cm) : null;
-        if (!cm || !ruta) { estadoIde(t("Abra um arquivo para ver a estrutura.")); return false; }
-        const lenguaje = lenguajeEstructuraIde(ruta);
-        if (!lenguaje) { estadoIde(t("Estrutura não disponível para este tipo de arquivo.")); return false; }
-        const { simbolos, truncado } = simbolosEstructuraIde(cm.getValue(), lenguaje);
-        if (!simbolos.length) { estadoIde(t("Nada encontrado na estrutura deste arquivo.")); return false; }
-        const dialogo = dialogoFaseIde(t("Estrutura do arquivo"), "ide-estructura");
-        const campo = document.createElement("input"), lista = document.createElement("div");
-        campo.type = "search"; campo.autocomplete = "off"; campo.spellcheck = false;
-        campo.placeholder = t("Buscar na estrutura do arquivo");
-        campo.setAttribute("aria-label", campo.placeholder);
-        campo.setAttribute("role", "combobox"); campo.setAttribute("aria-expanded", "true");
-        campo.setAttribute("aria-controls", "ideEstructura"); campo.setAttribute("aria-autocomplete", "list");
-        lista.id = "ideEstructura"; lista.className = "ide-fase-lista ide-estructura-lista";
-        lista.setAttribute("role", "listbox"); lista.setAttribute("aria-label", t("Estrutura do arquivo"));
-        const rotulos = { funcion: t("função"), metodo: t("método"), clase: t("classe"), ruta: t("rota"),
-          titulo: t("título"), id: "id", selector: t("seletor") };
-        let filtrados = simbolos;
-        let indice = Math.max(0, simbolos.findLastIndex(s => s.linea <= cm.getCursor().line + 1));   // el símbolo donde estás
-        function marcar(desplazar) {
-          const opciones = lista.querySelectorAll('[role="option"]');
-          for (const [i, opcion] of opciones.entries()) opcion.setAttribute("aria-selected", String(i === indice));
-          const opcion = opciones[indice];
-          if (filtrados.length && opcion) {
-            campo.setAttribute("aria-activedescendant", opcion.id);
-            if (desplazar) opcion.scrollIntoView({ block: "nearest" });
-          } else campo.removeAttribute("aria-activedescendant");
-        }
-        function pintar() {
-          lista.replaceChildren();
-          filtrados.forEach((simbolo, i) => {
-            const opcion = textoFaseIde("div", "");
-            opcion.id = "ideEstructura-" + i; opcion.setAttribute("role", "option");
-            opcion.setAttribute("aria-label", simbolo.nombre + " · " + rotulos[simbolo.tipo] + " · " + t("linha {n}", { n: simbolo.linea }));
-            const nombre = textoFaseIde("span", simbolo.nombre, "ide-estructura-nombre");
-            nombre.style.paddingLeft = simbolo.nivel * 22 + "px";
-            opcion.append(nombre, textoFaseIde("span", rotulos[simbolo.tipo], "ide-estructura-tipo"),
-              textoFaseIde("kbd", String(simbolo.linea)));
-            opcion.onmousedown = evento => evento.preventDefault();
-            opcion.onclick = () => elegir(i);
-            lista.append(opcion);
-          });
-          if (!filtrados.length) {
-            const aviso = document.createElement("div"); aviso.setAttribute("role", "status");
-            aviso.textContent = t("Nenhum item encontrado na estrutura."); lista.append(aviso);
-          }
-          marcar(false);
-        }
-        function elegir(i) {
-          const simbolo = filtrados[i];
-          if (!simbolo) return;
-          dialogo.close();
-          saltarAEstructuraIde(cm, simbolo);
-        }
-        campo.oninput = () => { filtrados = filtrarEstructuraIde(simbolos, campo.value); indice = 0; pintar(); };
-        campo.onkeydown = evento => {
-          if (["ArrowDown", "ArrowUp"].includes(evento.key)) {
-            evento.preventDefault();
-            if (filtrados.length) { indice = (indice + (evento.key === "ArrowDown" ? 1 : -1) + filtrados.length) % filtrados.length; marcar(true); }
-          } else if (evento.key === "Enter" && !evento.isComposing) { evento.preventDefault(); elegir(indice); }
-        };
-        dialogo.addEventListener("close", () => cm.focus());   // Esc devuelve el foco al editor
-        dialogo.append(campo, lista);
-        if (truncado) dialogo.append(textoFaseIde("p", t("Arquivo grande: mostrando só o começo da estrutura."), "muted"));
-        pintar(); dialogo.showModal(); campo.focus(); marcar(true);
-        return true;
-      }
       function tabFragmentoIde(cm) {
         if (cm.getOption("readOnly")) return;
         if (cm === ide.cm && fantasma.texto) return aceptarFantasma(cm);
@@ -16317,19 +15606,9 @@ SOFTWARE.
       async function buscarSimboloIde(accion, cm = editorActivoLspIde(), posicion = cm?.getCursor()) {
         const est = ide, ruta = rutaDelEditorIde(cm);
         const consultaLsp = consultaLspIde(cm, posicion);
-        if (consultaLsp && accion === "renombrar") return renombrarLspIde(consultaLsp, cm, posicion, ruta);
-        if (consultaLsp) {
-          const hecho = await navegarLspIde(consultaLsp, accion);
-          if (hecho === 1) return;
-          if (!ruta?.endsWith(".py")) {
-            estadoIde(t(hecho === 0 ? "Nenhum resultado na pasta do PC." : "O servidor de linguagem não respondeu."));
-            return;
-          }
-          // sin resultado o sin respuesta del LSP: sigue con el análisis Python local de abajo
-        }
+        if (consultaLsp) return accion === "renombrar" ? renombrarLspIde(consultaLsp, cm, posicion) : navegarLspIde(consultaLsp, accion);
         if (!est || !ruta?.endsWith(".py") || !posicion) {
-          estadoIde(t(ruta && posicion ? "Sem servidor de linguagem para este arquivo."
-            : "Posicione o cursor sobre um símbolo Python."));
+          estadoIde(t("Posicione o cursor sobre um símbolo Python."));
           return;
         }
         const archivos = archivosSimbolosIde(est);
@@ -16355,7 +15634,6 @@ SOFTWARE.
             }
             dialogo.append(lista);
             dialogo.showModal();
-            lista.firstElementChild?.focus();
             return;
           }
           renombrarSimboloIde(resultado.nombre, est, consulta, analizar, vigente);
@@ -17534,7 +16812,7 @@ SOFTWARE.
         cm.on("scroll", cerrar);
       }
 
-      async function renombrarLspIde(consulta, cm, posicion, ruta) {
+      async function renombrarLspIde(consulta, cm, posicion) {
         const proveedor = consulta.sesion.capacidades.renameProvider;
         if (!proveedor) return estadoIde(t("O servidor não permite renomear este símbolo."));
         try {
@@ -17545,7 +16823,6 @@ SOFTWARE.
           const palabra = rango ? { anchor: posicionCmLspIde(rango.start), head: posicionCmLspIde(rango.end) } : cm.findWordAt(posicion);
           const nombre = listo.placeholder ?? cm.getRange(palabra.anchor, palabra.head);
           const analizar = async ({ nuevo }) => {
-            if (ruta?.endsWith(".py") && !/^[^\d\W]\w*$/u.test(nuevo)) return { invalido: true };
             const edicion = await consulta.pedir("rename", { newName: nuevo });
             if (!edicion || !consulta.vigente()) return {};
             const plan = await planWorkspaceLspIde(consulta.sesion, edicion);
@@ -17601,59 +16878,30 @@ SOFTWARE.
         }, () => listo(consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), cur) ? locales : null));
       }
 
-      // trecho de la línea para la lista de referencias/definiciones (solo lectura, del documento abierto)
-      function trechoLugarLspIde(est, ruta, linea) {
-        const archivo = est.archivos.find(a => a.ruta === ruta);
-        const texto = est.docs.get(ruta)?.getValue() ?? archivo?.contenido ?? "";
-        const trecho = (texto.replace(/\r\n?/g, "\n").split("\n")[linea] || "").trim().replace(/\s+/g, " ");
-        return trecho.length > 90 ? trecho.slice(0, 90) + "…" : trecho;
-      }
-
-      // devuelve 1 si navegó o avisó, 0 si no hubo resultados y -1 si el servidor no ofrece o no responde
       async function navegarLspIde(consulta, accion) {
         const referencia = accion === "referencias";
-        if (!consulta.sesion.capacidades[referencia ? "referencesProvider" : "definitionProvider"]) return -1;
         try {
           const resultado = await consulta.pedir(referencia ? "references" : "definition",
             referencia ? { context: { includeDeclaration: true } } : undefined);
-          if (!consulta.vigente()) return 1;
-          const todos = (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).map(lugar => ({
+          if (!consulta.vigente()) return;
+          const lugares = (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).map(lugar => ({
             ruta: rutaLspIde(consulta.sesion, lugar.targetUri || lugar.uri),
             rango: lugar.targetSelectionRange || lugar.range
-          })).filter(lugar => lugar.rango);
-          const lugares = todos.filter(lugar =>
-            consulta.est.archivos.some(a => a.ruta === lugar.ruta && !a.binario));
-          if (!lugares.length) {
-            if (!todos.length) return 0;
-            estadoIde(t(referencia ? "As referências estão fora da pasta do projeto."
-              : "A definição está fora da pasta do projeto."));
-            return 1;
-          }
+          })).filter(lugar => lugar.rango && consulta.est.archivos.some(a => a.ruta === lugar.ruta && !a.binario));
+          if (!lugares.length) { estadoIde(t("Nenhum resultado na pasta do PC.")); return; }
           const ir = ({ ruta, rango }) => irALineaIde(ruta, rango.start.line + 1, rango.start.character);
-          if (!referencia && lugares.length === 1) { ir(lugares[0]); return 1; }
+          if (!referencia && lugares.length === 1) { ir(lugares[0]); return; }
           const dialogo = dialogoFaseIde(t(referencia ? "Referências do símbolo" : "Ir para definição"));
           const lista = textoFaseIde("div", "", "ide-fase-lista");
-          for (const lugar of lugares) {
-            const trecho = trechoLugarLspIde(consulta.est, lugar.ruta, lugar.rango.start.line);
-            lista.append(botonFaseIde(lugar.ruta + ":" + (lugar.rango.start.line + 1) + (trecho ? "  " + trecho : ""), () => {
-              dialogo.close(); if (consulta.vigente()) ir(lugar);
-            }));
-          }
+          for (const lugar of lugares) lista.append(botonFaseIde(lugar.ruta + ":" + (lugar.rango.start.line + 1), () => {
+            dialogo.close(); if (consulta.vigente()) ir(lugar);
+          }));
           dialogo.append(lista); dialogo.showModal();
-          lista.firstElementChild?.focus();
-          return 1;
-        } catch (_) { return consulta.vigente() ? -1 : 1; }
+        } catch (_) { if (consulta.vigente()) estadoIde(t("O servidor de linguagem não respondeu.")); }
       }
 
       const textoLspIde = valor => Array.isArray(valor) ? valor.map(textoLspIde).filter(Boolean).join("\n\n")
         : typeof valor === "string" ? valor : valor?.value || "";
-      // el hover llega en markdown (```python, **negrita**, enlaces): se muestra como texto limpio
-      function limpiarHoverLspIde(texto) {
-        return texto.replace(/^```\w*\s*$/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1")
-          .replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-          .split("\n").map(linea => linea.trimEnd()).filter((linea, i, lineas) => linea || lineas[i - 1])
-          .slice(0, 14).join("\n").trim();
-      }
       function conectarAyudasLspIde(cm) {
         const caja = cm.getWrapperElement();
         let turno = 0, reloj, globo, palabra;
@@ -17684,7 +16932,7 @@ SOFTWARE.
             if (!consulta?.sesion.capacidades.hoverProvider) return;
             try {
               const datos = await consulta.pedir("hover");
-              if (turno === actual && consulta.vigente()) mostrar(limpiarHoverLspIde(textoLspIde(datos?.contents)), inicio);
+              if (turno === actual && consulta.vigente()) mostrar(textoLspIde(datos?.contents), inicio);
             } catch (_) {}
           }, 500);
         });
@@ -17700,7 +16948,7 @@ SOFTWARE.
               const datos = await consulta.pedir("signatureHelp");
               const firma = datos?.signatures?.[datos.activeSignature || 0];
               if (firma && actual === turno && consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), posicion))
-                mostrar([firma.label, limpiarHoverLspIde(textoLspIde(firma.documentation))].filter(Boolean).join("\n"), posicion);
+                mostrar([firma.label, textoLspIde(firma.documentation)].filter(Boolean).join("\n"), posicion);
             } catch (_) {}
           }, 0);
         });
@@ -18302,7 +17550,7 @@ SOFTWARE.
 
       function necesitaConfirmarMysqlIde(sql) {
         // Conserva posiciones de sentencias y paréntesis, ignorando cadenas e identificadores citados.
-        const patron = /\/\*![0-9]*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|#[^\r\n]*|--(?=\s|$)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|\x60(?:\x60\x60|[^\x60])*\x60|[\p{L}_$][\p{L}\p{N}_$]*|[();]/g;
+        const patron = /\/\*![0-9]*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|#[^\r\n]*|--(?=\s|$)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|\x60(?:\x60\x60|[^\x60])*\x60|[A-Za-z_$][\w$]*|[();]/g;
         const tokens = texto => [...texto.matchAll(patron)].flatMap(m => m[1] !== undefined ? tokens(m[1]) : [m[0].toUpperCase()]);
         let nivel = 0, modifica = false, condicion = false;
         for (const token of tokens(sql)) {
@@ -18647,7 +17895,7 @@ SOFTWARE.
           }
           const proyecto = est.ej.pc;
           const abrir = textoFaseIde("button", "", "ide-pestana-nombre");
-          abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), !window.codestudioNativo && est.sucios.has(ruta));
+          abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), est.sucios.has(ruta));
           abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
           if (window.codestudioNativo) abrir.setAttribute("aria-pressed", String(activa));
           abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
@@ -18657,12 +17905,9 @@ SOFTWARE.
             const conflicto = botonFaseIde(t("Mudou no disco"), () => { activarProyectoEspacioIde(proyecto.id); abrirConflictoPcIde(est, a); });
             conflicto.className = "ide-mini ide-conflicto-pc"; grupo.append(conflicto);
           }
-          const cerrar = textoFaseIde("button", "", "ide-mini");
-          cerrar.innerHTML = contenidoCerrarPestanaIde(est.sucios.has(ruta)) ?? "×";
-          cerrar.type = "button";
-          cerrar.setAttribute("aria-label", t("Fechar") + (window.codestudioNativo && est.sucios.has(ruta) ? " (" + t("Alterações não salvas") + ")" : ""));
+          const cerrar = textoFaseIde("button", "×", "ide-mini");
+          cerrar.type = "button"; cerrar.setAttribute("aria-label", t("Fechar"));
           cerrar.onclick = () => {
-            if (window.codestudioNativo) { cerrarPestanasConConfirmacionIde(est, [ruta]); return; }
             if (activa) programarAutoguardadoIde(est, true);
             est.abiertos = est.abiertos.filter(r => r !== ruta);
             if (est.derecha === ruta) est.derecha = null;
@@ -18671,7 +17916,6 @@ SOFTWARE.
             pintarPestanasIde();
             if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
           };
-          conectarPestanaIde(grupo, abrir, est, ruta);
           grupo.append(cerrar); fragmento.append(grupo);
         }
         el.replaceChildren(fragmento);
@@ -18795,31 +18039,28 @@ SOFTWARE.
         ? proyecto.ruta : proyecto.nombre;
 
       function pintarProyectosAbiertosIde() {
-        // Nota 3: la fila encima de las pestañas ya no se muestra en el programa (en la web
-        // siempre estuvo oculta, sin proyecto del PC). «Abrir pasta…» es un icono de la
-        // cabecera de #ideLateral y el cambio de proyecto, este selector en la misma cabecera;
-        // con una sola raíz el nombre ya se ve en la identidad de la carpeta.
         const barra = $("#ideProyectosAbiertos");
-        if (barra) barra.hidden = true;
-        const hueco = $("#ideCambiarProyecto");
-        if (!hueco) return;
+        if (!barra) return;
         const activo = ide?.pc ? ide.ej.pc : null;
-        if (!activo || espaciosPcIde.size < 2) { hueco.replaceChildren(); return; }
+        barra.hidden = !activo;
+        if (!activo) return;
+        const abrir = botonFaseIde(t("Abrir pasta…"), elegirCarpetaTrabajoIde);
+        if (espaciosPcIde.size < 2) {
+          const nombre = textoFaseIde("strong", rotuloProyectoEspacioIde(activo));
+          nombre.title = activo.ruta;
+          barra.replaceChildren(abrir, nombre);
+          return;
+        }
         const selector = document.createElement("select");
-        selector.className = "ide-selector-proyecto";
-        selector.setAttribute("aria-label", t("Trocar de projeto"));
-        selector.title = t("Projeto ativo") + ": " + rotuloProyectoEspacioIde(activo);
+        selector.setAttribute("aria-label", t("Projeto ativo"));
         for (const { e: { pc } } of espaciosPcIde.values()) {
           const opcion = new Option(rotuloProyectoEspacioIde(pc), pc.id);
           opcion.title = pc.ruta;
           selector.append(opcion);
         }
         selector.value = activo.id;
-        // Dentro del <summary>: el clic no debe plegar la lateral (sin preventDefault,
-        // para que el desplegable se abra igual).
-        selector.onclick = evento => evento.stopPropagation();
         selector.onchange = () => activarProyectoEspacioIde(selector.value);
-        hueco.replaceChildren(selector);
+        barra.replaceChildren(abrir, selector);
       }
 
       function activarProyectoEspacioIde(id) {
@@ -21094,7 +20335,7 @@ self.addEventListener("fetch", evento => {
             }
             est.problemas?.delete(vieja); est.textoAnalizado?.delete(vieja);
           }
-          est.activo = mover(est.activo); est.derecha = mover(est.derecha); est.previa = mover(est.previa);
+          est.activo = mover(est.activo); est.derecha = mover(est.derecha);
           est.abiertos = est.abiertos.map(mover); est.cerradas = new Set([...est.cerradas].map(mover));
           est.ej.archivo_principal = mover(est.ej.archivo_principal);
           if (est.ej.ejecutar?.archivo) est.ej.ejecutar = { ...est.ej.ejecutar, archivo: mover(est.ej.ejecutar.archivo) };
@@ -29919,116 +29160,6 @@ self.addEventListener("fetch", evento => {
         dialogo.showModal();
       }
 
-      // ---- Avisos de la Orquestación (solo programa): notificación del sistema cuando un agente termina,
-      // falla o se queda parado mucho tiempo, con lo que tardó. La vista del panel solo consulta con la pestaña
-      // abierta, así que aquí hay una vigilancia propia y ligera (cada 15 s) que mira las ejecuciones de la puente
-      // estés donde estés. Sin spam: un aviso por transición, nada del pasado al abrir, y el «parado» una sola vez
-      // hasta que el agente se mueva otra vez. Se puede apagar en Configurações → Orquestração.
-      function duracionAvisoOrquestacion(ms) {
-        const segundos = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-        if (segundos < 60) return t("{n} s", { n: segundos });
-        const minutos = Math.round(segundos / 60);
-        if (minutos < 60) return t("{n} min", { n: minutos });
-        return t("{h} h {m} min", { h: Math.floor(minutos / 60), m: String(minutos % 60).padStart(2, "0") });
-      }
-
-      // cálculo puro: foto anterior (Map id → { estado, actividad, avisadoParado } o null en la primera) y
-      // ejecuciones de ahora → avisos nuevos y la foto para la próxima vez
-      function detectarAvisosOrquestacion(anteriores, ejecuciones, ahora, limiarMs, desde = 0) {
-        const estados = new Map(), avisos = [];
-        const activa = estado => estado === "iniciando" || estado === "trabajando";
-        for (const e of ejecuciones || []) {
-          if (!e || typeof e.id !== "string") continue;
-          const antes = anteriores?.get(e.id);
-          const actividad = Number.isFinite(e.ultima_actividad) ? e.ultima_actividad
-            : Number.isFinite(e.inicio) ? e.inicio : ahora;
-          let avisadoParado = antes?.avisadoParado === true;
-          if (actividad > (antes?.actividad ?? -Infinity)) avisadoParado = false;   // volvió a moverse
-          const base = { id: e.id, agente: e.agente, titulo: typeof e.titulo === "string" ? e.titulo : "",
-            duracionMs: Number.isFinite(e.duracion_ms) ? e.duracion_ms
-              : Number.isFinite(e.fin) && Number.isFinite(e.inicio) ? e.fin - e.inicio : null,
-            atencion: e.atencion === true };
-          if (!anteriores) {
-            // primera foto al abrir: nada del pasado; si ya lleva parado mucho, no se avisa hasta que se mueva
-            if (activa(e.estado) && ahora - actividad > limiarMs) avisadoParado = true;
-          } else if ((antes && activa(antes.estado)) ||
-              (!antes && Number.isFinite(e.fin) && e.fin >= desde)) {
-            // transición vista, o ejecución que nació y acabó entre dos consultas (fin después de arrancar)
-            if (e.estado === "terminado") avisos.push({ ...base, tipo: "terminado" });
-            else if (e.estado === "error") avisos.push({ ...base, tipo: "error" });
-            else if (activa(e.estado) && !avisadoParado && ahora - actividad > limiarMs) {
-              avisos.push({ ...base, tipo: "parado", paradoMs: ahora - actividad });
-              avisadoParado = true;
-            }
-          } else if (activa(e.estado) && !avisadoParado && ahora - actividad > limiarMs) {
-            avisos.push({ ...base, tipo: "parado", paradoMs: ahora - actividad });
-            avisadoParado = true;
-          }
-          estados.set(e.id, { estado: e.estado, actividad, avisadoParado });
-        }
-        return { avisos, estados };
-      }
-
-      function textoAvisoOrquestacion(aviso) {
-        const nombres = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama", muse: "Muse" };
-        const agente = nombres[aviso.agente] || aviso.agente || "Code";
-        if (aviso.tipo === "parado") return {
-          titulo: t("{agente} está parado há {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.paradoMs) }),
-          cuerpo: [aviso.titulo, aviso.atencion ? t("pode estar esperando você") : ""].filter(Boolean).join(" — "),
-        };
-        if (aviso.tipo === "error") return {
-          titulo: t("{agente} falhou após {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.duracionMs) }),
-          cuerpo: aviso.titulo,
-        };
-        return {
-          titulo: t("{agente} terminou em {duracao}", { agente, duracao: duracionAvisoOrquestacion(aviso.duracionMs) }),
-          cuerpo: [aviso.titulo, t("Revisar o resultado")].filter(Boolean).join(" — "),
-        };
-      }
-
-      function emitirAvisoOrquestacion(aviso) {
-        const { titulo, cuerpo } = textoAvisoOrquestacion(aviso);
-        avisarEscritorio(cuerpo ? titulo + "\n" + cuerpo : titulo);   // campana + aviso en la ventana
-        if (typeof Notification !== "function" || Notification.permission === "denied") return;
-        const mostrar = () => {
-          try {
-            const notificacion = new Notification(titulo,
-              { body: cuerpo, tag: "orquestacion-" + aviso.id + "-" + aviso.tipo });
-            notificacion.onclick = () => { window.focus(); cambiarVista("orquestacion"); notificacion.close(); };
-          } catch (_) {}
-        };
-        if (Notification.permission === "granted") mostrar();
-        else void Notification.requestPermission().then(p => { if (p === "granted") mostrar(); }).catch(() => {});
-      }
-
-      let estadosAvisosOrquestacion = null, relojAvisosOrquestacion, desdeAvisosOrquestacion = 0;
-      let consultandoAvisosOrquestacion = false;
-
-      async function vigilarAvisosOrquestacion() {
-        if (!window.codestudioNativo || consultandoAvisosOrquestacion) return;
-        consultandoAvisosOrquestacion = true;
-        try {
-          await accesoNativoIde;
-          if (!tokenPuenteIde()) return;
-          const respuesta = await solicitarPuenteIde("/orquestacion/ejecuciones", { espera: 5000 });
-          const opciones = preferenciasIde();
-          const limiarMs = Math.min(120, Math.max(1, Number(opciones.paradoOrquestacionMin) || 10)) * 60_000;
-          const { avisos, estados } = detectarAvisosOrquestacion(estadosAvisosOrquestacion,
-            comoLista(respuesta?.ejecuciones), Date.now(), limiarMs, desdeAvisosOrquestacion);
-          estadosAvisosOrquestacion = estados;
-          // apagado en Configurações: la foto se sigue guardando, para no soltar avisos viejos al encenderlo
-          if (opciones.avisosOrquestacion !== false) for (const aviso of avisos) emitirAvisoOrquestacion(aviso);
-        } catch (_) { /* puente caída o sin rutas: se reintenta en la próxima vuelta, sin avisar de nada */ }
-        finally { consultandoAvisosOrquestacion = false; }
-      }
-
-      function iniciarAvisosOrquestacion() {
-        if (!window.codestudioNativo || relojAvisosOrquestacion) return;
-        desdeAvisosOrquestacion = Date.now();
-        void vigilarAvisosOrquestacion();
-        relojAvisosOrquestacion = setInterval(() => void vigilarAvisosOrquestacion(), 15_000);
-      }
-
       let estadoPuenteEscritorio = null;
 
       async function comprobarPuenteEscritorio() {
@@ -31911,22 +31042,11 @@ self.addEventListener("fetch", evento => {
               ${botonIcono("chat", "chat", "Chat de teste")}
             </div>
           </header>
-          <section class="orq-pendencias orq-vidrio" data-orq-pendencias hidden aria-labelledby="orq-titulo-pendencias">
-            <div class="orq-pendencias-cabecera">
-              <h2 id="orq-titulo-pendencias" data-i18n="Pendências">${t("Pendências")}</h2>
-              <button type="button" class="orq-pendencias-recoger" data-orq-pendencias-recoger
-                aria-expanded="true" data-i18n="Recolher">${t("Recolher")}</button>
-            </div>
-            <ul data-orq-lista-pendencias></ul>
-          </section>
           <div class="orq-atajos">
             ${botonIcono("agregar", "agregar", "Adicionar nós")}
             ${botonIcono("actividad", "registro", "Registro de atividade")}
           </div>
-          <div class="orq-resumen orq-vidrio" data-orq-resumen hidden>
-            <button type="button" class="orq-pendencias-etiqueta" data-orq-pendencias-etiqueta
-              aria-expanded="false" hidden></button>
-          </div>
+          <div class="orq-resumen orq-vidrio" data-orq-resumen hidden></div>
           <div class="orq-zoom orq-vidrio">
             ${botonIcono("acercar", "agregar", "Aumentar zoom")}
             ${botonIcono("alejar", "menos", "Diminuir zoom")}
@@ -31970,9 +31090,6 @@ self.addEventListener("fetch", evento => {
           <p class="orq-aviso" role="status" data-orq-aviso></p>`;
 
         const control = id => buscar(`[data-orq-${id}]`);
-        // la etiqueta de pendencias vive dentro de «resumen», que se redibuja con replaceChildren:
-        // se guarda aquí una vez para volver a ponerla (buscarla después de redibujar da null)
-        const etiquetaPendencias = control("pendencias-etiqueta");
         const activar = (id, accion) => { control(id).onclick = accion; };
         const escena = buscar(".orq-escena"), plano = buscar(".orq-plano"), conexiones = buscar(".orq-conexiones");
         const mapa = control("mapa"), mapaSvg = mapa.querySelector("svg"), resumen = control("resumen");
@@ -32536,63 +31653,8 @@ self.addEventListener("fetch", evento => {
           return boton;
         }
 
-        let revisionPendencias = "", pendenciasRecogidas = false, idsAlRecoger = new Set();
-        // Item 7: sin pendencias no hay panel, solo la etiqueta «Pendências: 0» junto a los
-        // contadores; con pendencias el panel abre a la izquierda (bajo +/registro) y se puede
-        // recoger con su botón o con la etiqueta. Recogido, una pendencia nueva lo reabre.
-        function pintarPendencias() {
-          const caja = control("pendencias"), etiqueta = etiquetaPendencias;
-          if (!document.body.classList.contains("es-programa") || !datos) {
-            caja.hidden = true; etiqueta.hidden = true; return;
-          }
-          const lista = comoLista(datos.pendencias).filter(p => Object.hasOwn(accionesPendencia, p.accion));
-          if (pendenciasRecogidas && lista.some(p => !idsAlRecoger.has(p.id))) pendenciasRecogidas = false;
-          const abierta = lista.length > 0 && !pendenciasRecogidas;
-          caja.hidden = !abierta;
-          etiqueta.hidden = false;
-          etiqueta.dataset.hay = lista.length ? "si" : "no";
-          etiqueta.textContent = t("Pendências: {cuantas}", { cuantas: lista.length });
-          etiqueta.setAttribute("aria-expanded", String(abierta));
-          etiqueta.title = lista.length
-            ? t(abierta ? "Recolher pendências" : "Mostrar pendências")
-            : t("Sem pendências. Tudo em dia.");
-          etiqueta.setAttribute("aria-label", etiqueta.title);
-          etiqueta.onclick = () => {
-            if (!lista.length) { indicar(t("Sem pendências. Tudo em dia.")); return; }
-            pendenciasRecogidas = !pendenciasRecogidas;
-            if (pendenciasRecogidas) idsAlRecoger = new Set(lista.map(p => p.id));
-            pintarPendencias();
-          };
-          control("pendencias-recoger").onclick = () => {
-            pendenciasRecogidas = true;
-            idsAlRecoger = new Set(lista.map(p => p.id));
-            pintarPendencias();
-            etiqueta.focus();
-          };
-          const revision = JSON.stringify([idiomaActual, lista]);
-          if (revisionPendencias === revision) return;
-          revisionPendencias = revision;
-          control("lista-pendencias").replaceChildren(...lista.map(p => {
-            const boton = nodo("button", "", "orq-pendencia");
-            boton.type = "button";
-            boton.dataset.accion = p.accion;
-            const detalle = [p.titulo, p.agente && nombreAgente(p.agente), fecha(p.inicio)].filter(Boolean).join(" · ");
-            boton.append(nodo("span", t(accionesPendencia[p.accion]), "orq-pendencia-accion"),
-              nodo("small", detalle));
-            boton.setAttribute("aria-label", `${t(accionesPendencia[p.accion])}: ${detalle}`);
-            boton.onclick = () => {
-              if (p.tipo === "equipo") abrirEquipe(boton, p.id);
-              else abrirEjecucion(p.id, p.tipo === "flujo", boton);
-            };
-            const fila = nodo("li", "");
-            fila.append(boton);
-            return fila;
-          }));
-        }
-
         function pintar() {
           if (!tituloPersonalizado) control("titulo").textContent = t("Orquestração");
-          pintarPendencias();
           const revision = JSON.stringify([idiomaActual, datos?.agentes, datos?.tareas, esMuse("code"), estadoMuse, Object.keys(agentes)]);
           if (revisionNodos !== revision) {
             revisionNodos = revision;
@@ -32607,9 +31669,6 @@ self.addEventListener("fetch", evento => {
             resumen.replaceChildren(...Object.entries(fases).map(([id, fase]) =>
               nodo("span", `${t(fase)} ${tareas.filter(tarea => tarea.fase === id).length}`)),
               nodo("strong", t("{porcentaje}% geral", { porcentaje: Math.round(progreso / (tareas.length || 1)) })));
-            // La etiqueta de pendencias va junto a los contadores, solo en el programa (item 7).
-            if (document.body.classList.contains("es-programa"))
-              resumen.prepend(etiquetaPendencias);
           }
           pintarEstadoNodos();
           for (const id of Object.keys(agentes)) situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
@@ -32705,32 +31764,10 @@ self.addEventListener("fetch", evento => {
         let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
         let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe, planoPendente;
         let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
-        let resumenHistorial, datosHistorial = null, cargandoHistorial = false;
         let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
         const estadoEjecucion = entrada => t(Object.hasOwn(estadosEjecucion, entrada.estado)
           ? estadosEjecucion[entrada.estado] : "Estado desconhecido");
-        // Pendencias con acción clara: la lista ordenada viene de la puente (datos.pendencias);
-        // en cada entrega/ejecución el sello dice lo que falta, con texto y no solo color.
-        const accionesPendencia = {
-          conflicto: "Resolver conflito", error: "Falhou: ver erro", revisar: "Revisar o resultado",
-          aprobar: "Aprovar", esperando: "Aguardando agente"
-        };
-        const accionDeEstado = estado => estado === "error" ? "error" : estado === "terminado" ? "revisar"
-          : ["iniciando", "trabajando", "ejecutando"].includes(estado) ? "esperando" : null;
-        const pendenciaDe = id => comoLista(datos?.pendencias).find(p => p.id === id)?.accion || null;
-        // Historial de pedidos (solo programa): el resultado va en texto, no solo en color.
-        const resultadosHistorial = {
-          juntado: "Juntado", descartado: "Descartado", conflicto: "Conflito ao juntar", fallo: "Falhou",
-          cancelado: "Cancelado", terminado: "Concluído, por juntar", en_curso: "Em curso"
-        };
-        const tiposHistorial = { ejecucion: "Pedido", flujo: "Fluxo", equipo: "Equipe" };
-        function selloPendencia(accion) {
-          if (!document.body.classList.contains("es-programa") || !Object.hasOwn(accionesPendencia, accion || "")) return null;
-          const sello = nodo("span", t(accionesPendencia[accion]), "orq-pendencia-sello");
-          sello.dataset.accion = accion;
-          return sello;
-        }
         const ejecucionAgente = (agente, canal) => [...ejecuciones.values()].find(e => e.agente === agente && (!canal || e.canal_muse === canal) && activa(e));
         const agenteActivo = agente => Boolean(ejecucionAgente(agente)) || porAgente(agente)?.estado === "trabajando";
 
@@ -32744,11 +31781,6 @@ self.addEventListener("fetch", evento => {
           if (codigo === "conversa_rama") return t("A branch da entrega anterior não está disponível. O ajuste não foi iniciado.");
           if (codigo === "conversa_sin_commit") return t("A entrega anterior tem arquivos fora do commit. Registre essas mudanças antes do ajuste.");
           if (codigo === "agente_sin_cuota") return t("O agente selecionado está sem cota. Escolha um agente disponível.");
-          if (codigo === "lanzamiento_en_curso") return t("Já há um lançamento em andamento para esta entrega. Aguarde.");
-          if (codigo === "pedido_no_guardado") return t("O texto deste pedido não está mais guardado.");
-          if (codigo === "proyecto_indisponible") return t("O projeto deste pedido não está mais vinculado. Vincule de novo para repetir.");
-          if (codigo === "entrega_descartada") return t("Esta entrega já foi descartada.");
-          if (codigo === "entrega_activa") return t("A entrega ainda está em andamento.");
           if (codigo === "paralelo") return t("Para executar em paralelo, escolha agentes diferentes.");
           if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
           if (codigo === "sin_cli") {
@@ -33527,7 +32559,6 @@ self.addEventListener("fetch", evento => {
               const parcial = lecturas.find(r => r.status === "rejected");
               avisoHerramienta.textContent = parcial ? errorOrquestacion(parcial.reason) : "";
               pintarHistorial();
-              if (document.body.classList.contains("es-programa")) void cargarHistorial();
             }
           } catch (error) {
             if (["ejecucion", "historial"].includes(vistaHerramienta)) avisoHerramienta.textContent = errorOrquestacion(error);
@@ -33617,8 +32648,6 @@ self.addEventListener("fetch", evento => {
             contenidoEjecucion.dataset.revision = revision;
             const titulo = nodo("strong", rotulo);
             contenidoEjecucion.replaceChildren(titulo, nodo("p", metadatos({ ...item, rama }), "meta-tarea"));
-            const sello = selloPendencia(pendenciaDe(item.id) || accionDeEstado(item.estado));
-            if (sello) contenidoEjecucion.append(sello);
             if (item.agente) contenidoEjecucion.append(nodo("p", nombreAgente(item.agente)));
             if (ruta) contenidoEjecucion.append(nodo("p", ruta, "meta-tarea orq-detalle"));
             if (item.resumen) contenidoEjecucion.append(nodo("p", item.resumen, "orq-detalle"));
@@ -33630,15 +32659,9 @@ self.addEventListener("fetch", evento => {
               const fila = nodo("div", "", "orq-fila");
               const ver = botonPanel(t("Ver"), () => abrirEjecucion(e.id, false, retornoHerramienta));
               ver.dataset.orqPaso = e.id;
-              fila.append(nodo("strong", nombreAgente(e.agente)), nodo("p", metadatos(e), "meta-tarea"));
-              const selloPaso = selloPendencia(accionDeEstado(e.estado));
-              if (selloPaso) fila.append(selloPaso);
-              fila.append(ver);
+              fila.append(nodo("strong", nombreAgente(e.agente)), nodo("p", metadatos(e), "meta-tarea"), ver);
               contenidoEjecucion.append(fila);
             }
-            if (document.body.classList.contains("es-programa") && rama && !activa(item))
-              contenidoEjecucion.append(botonPanel(t("Revisar entrega"),
-                evento => revisarEntregaDialogo(item.id, evento.currentTarget)));
             if (!esDetalleFlujo && activa(item)) {
               const cancelar = botonPanel(t("Cancelar"), async () => {
                 const aviso = avisoHerramienta;
@@ -33772,290 +32795,8 @@ self.addEventListener("fetch", evento => {
           }
         }
 
-        // «Repetir pedido» (item 6): vista previa en la puente (agentes y texto guardado), confirmación
-        // mostrando lo que se va a gastar y lanzamiento como pedido nuevo (worktree/rama nuevos). El
-        // botón se desactiva mientras tanto y la puente bloquea el segundo lanzamiento de la misma
-        // entrega: doble clic no duplica. Solo en el programa de Linux.
-        async function repetirPedido(id, boton, aviso, alTerminar) {
-          if (boton.disabled) return;
-          boton.disabled = true;
-          aviso.textContent = "";
-          try {
-            const previa = await pedirPuente(`/entrega/repetir?id=${encodeURIComponent(id)}`);
-            if (!previa.puede_repetir) {
-              aviso.textContent = t(previa.motivo === "entrega_activa"
-                ? "A entrega ainda está em andamento."
-                : previa.motivo === "proyecto_indisponible"
-                  ? "O projeto deste pedido não está mais vinculado. Vincule de novo para repetir."
-                  : "O texto deste pedido não está mais guardado.");
-              return;
-            }
-            const agentes = comoLista(previa.agentes).map(nombreAgente).join(", ");
-            confirm(t("Repetir pedido?"), {
-              aviso: t("Pedido novo igual, para {agentes}{proyecto}. Worktree e branch novos; a entrega original fica como está. Gasta cota do agente.",
-                { agentes, proyecto: previa.proyecto_nombre ? t(" no projeto {proyecto}", { proyecto: previa.proyecto_nombre }) : "" }),
-              lista: previa.texto.length > 1200 ? previa.texto.slice(0, 1200) + "…" : previa.texto,
-              aceptar: t("Repetir pedido"),
-            }, async () => {
-              boton.disabled = true;
-              aviso.textContent = t("Repetindo o pedido…");
-              try {
-                await pedirPuente("/entrega/repetir", { datos: { id, confirmado: true }, espera: 120000 });
-                aviso.textContent = t("Pedido repetido para {agentes}.", { agentes });
-                if (alTerminar) alTerminar();
-              } catch (error) { aviso.textContent = errorOrquestacion(error); }
-              finally { boton.disabled = false; }
-            });
-          } catch (error) { aviso.textContent = errorOrquestacion(error); }
-          finally { boton.disabled = false; }
-        }
-
-        // Revisar la entrega dentro del programa: diff por archivo contra la base (solo lectura) y
-        // «Juntar» (merge solo si limpio), «Pedir ajuste» (mismo agente/worktree) y «Descartar»
-        // (confirmación; la puente nunca usa --force). Solo en el programa de Linux.
-        function revisarEntregaDialogo(id, origen) {
-          const dialogo = dialogoOrquestacion("Revisar entrega", origen);
-          dialogo.classList.add("orq-dialogo-resultado", "orq-dialogo-entrega");
-          const aviso = estadoLocal(), conteudo = nodo("section", "", "orq-entrega");
-          dialogo.append(aviso, conteudo);
-          aviso.textContent = t("Carregando…");
-          dialogo.showModal();
-          const mensajes = {
-            entrega_sucia: "A entrega tem mudanças sem commit. Registre ou desfaça antes:",
-            base_sucia: "O projeto tem mudanças sem commit na branch base. Registre ou desfaça antes:",
-            entrega_base: "O projeto não está na branch base da entrega.",
-            base_en_merge: "O projeto já tem um merge em andamento. Resolva antes de juntar.",
-            entrega_sin_cambios: "A entrega não tem commits novos para juntar.",
-            entrega_activa: "A entrega ainda está em andamento.",
-            entrega_descartada: "Esta entrega já foi descartada.",
-            entrega_rama: "A branch da entrega não está disponível.",
-            entrega_sin_rama: "Esta entrega não tem branch para revisar.",
-            entrega_worktree: "O worktree da entrega não está disponível.",
-            entrega_conflicto: "A entrega tem conflito na integração. Resolva antes de juntar.",
-            entrega_agente: "Não há agente para pedir o ajuste desta entrega.",
-            no_confiable: "O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.",
-            sin_pruebas: "Nenhuma tarefa de testes detectada neste projeto.",
-            pruebas_modificadas: "O comando de testes mudou desde a base. Não rodei um comando novo sem aprovação.",
-            pruebas_en_marcha: "Os testes já estão rodando nesta entrega.",
-            sin_herramienta: "A ferramenta de testes não está instalada neste PC:",
-            lanzamiento_en_curso: "Já há um lançamento em andamento para esta entrega. Aguarde.",
-            pedido_no_guardado: "O texto deste pedido não está mais guardado.",
-            proyecto_indisponible: "O projeto deste pedido não está mais vinculado. Vincule de novo para repetir.",
-          };
-          const mostrarError = error => {
-            aviso.textContent = mensajes[error.message]
-              ? t(mensajes[error.message]) + (error.detalle ? "\n" + error.detalle : "")
-              : errorOrquestacion(error);
-          };
-          const refrescar = () => { void consultar(); void consultarEjecuciones(true); if (vistaHerramienta === "equipo") void consultarEquipe(true); };
-          let entrega = null, archivoActual = "";
-          async function cargar(archivo = "") {
-            try {
-              const query = new URLSearchParams({ id, ...(archivo ? { archivo } : {}) });
-              entrega = await pedirPuente(`/entrega?${query}`, { espera: 30000 });
-              if (!dialogo.open) return;
-              archivoActual = entrega.archivo || "";
-              pintar();
-            } catch (error) { if (dialogo.open) mostrarError(error); }
-          }
-          function pintar() {
-            aviso.textContent = "";
-            conteudo.replaceChildren();
-            conteudo.append(nodo("strong", entrega.titulo),
-              nodo("p", t("Branch {rama} → {base} · {commits} commits · {arquivos} arquivos · +{adicoes} −{remocoes}",
-                { rama: entrega.rama, base: entrega.base || "—", commits: entrega.commits,
-                  arquivos: entrega.total_archivos, adicoes: entrega.adicoes, remocoes: entrega.remocoes }), "meta-tarea"));
-            if (entrega.conflictos?.length) {
-              conteudo.append(nodo("strong", t("Resolver conflito")),
-                nodo("p", t("Juntar tem conflito nestes arquivos. A base não foi tocada:")));
-              const lista = nodo("ul", "");
-              lista.append(...entrega.conflictos.map(ruta => nodo("li", ruta)));
-              conteudo.append(lista);
-            }
-            if (entrega.sucio?.length) {
-              conteudo.append(nodo("p", t("Mudanças sem commit no worktree:")));
-              const lista = nodo("ul", "");
-              lista.append(...entrega.sucio.map(ruta => nodo("li", ruta)));
-              conteudo.append(lista);
-            }
-            if (entrega.juntada_en) conteudo.append(nodo("p", t("Entrega juntada em {base}.", entrega)));
-            if (entrega.descartada_en) conteudo.append(nodo("p", t("Entrega descartada.")));
-            conteudo.append(nodo("h3", t("Arquivos alterados")));
-            if (!entrega.archivos.length) conteudo.append(nodo("p", t("Sem arquivos alterados.")));
-            const lista = nodo("ul", "", "orq-entrega-archivos");
-            for (const archivo of entrega.archivos) {
-              const boton = nodo("button", "", "orq-entrega-archivo");
-              boton.type = "button";
-              boton.setAttribute("aria-pressed", String(archivo.ruta === archivoActual));
-              boton.append(nodo("span", archivo.ruta),
-                nodo("small", archivo.binario ? t("arquivo binário")
-                  : `+${archivo.adicoes} −${archivo.remocoes}`));
-              boton.onclick = () => void cargar(archivo.ruta);
-              const fila = nodo("li", "");
-              fila.append(boton);
-              lista.append(fila);
-            }
-            conteudo.append(lista);
-            if (entrega.diff !== undefined) {
-              conteudo.append(nodo("strong", entrega.archivo));
-              const pre = nodo("pre", "", "orq-entrega-diff");
-              pre.tabIndex = 0;
-              pre.setAttribute("aria-label", t("Diff de {arquivo}", { arquivo: entrega.archivo }));
-              for (const linea of entrega.diff.split("\n")) {
-                const clase = linea.startsWith("+") && !linea.startsWith("+++") ? "orq-diff-mas"
-                  : linea.startsWith("-") && !linea.startsWith("---") ? "orq-diff-menos" : "";
-                pre.append(nodo("span", linea + "\n", clase));
-              }
-              conteudo.append(pre);
-              if (entrega.diff_truncado) conteudo.append(nodo("p", t("Diff truncado: mostrando só o começo.")));
-            }
-            const acciones = nodo("div", "", "orq-entrega-acciones");
-            const ocupado = entrega.activa || entrega.descartada_en;
-            const juntar = botonPanel(t("Juntar"), async () => {
-              juntar.disabled = true;
-              aviso.textContent = "";
-              try {
-                const r = await pedirPuente("/entrega/juntar", { datos: { id }, espera: 120000 });
-                aviso.textContent = r.conflicto
-                  ? t("Juntar tem conflito em {arquivos} arquivo(s). A base não foi tocada.", { archivos: r.archivos.length })
-                  : t("Entrega juntada em {base}.", r);
-                refrescar();
-                await cargar(archivoActual);
-              } catch (error) { mostrarError(error); }
-              finally { juntar.disabled = false; }
-            });
-            juntar.disabled = Boolean(ocupado || entrega.juntada_en || !entrega.commits);
-            const ajuste = nodo("div", "", "orq-entrega-ajuste");
-            ajuste.hidden = true;
-            const textoAjuste = nodo("textarea", "");
-            textoAjuste.rows = 4;
-            textoAjuste.maxLength = 2000;
-            const enviarAjuste = botonPanel(t("Enviar ajuste"), () => {
-              const mensaje = textoAjuste.value.trim();
-              if (!mensaje) { textoAjuste.focus(); return; }
-              confirm(t("Continuar esta entrega?"), {
-                aviso: t("A mensagem vai para o mesmo agente, no mesmo worktree. Gasta cota do agente."),
-                lista: mensaje.length > 1200 ? mensaje.slice(0, 1200) + "…" : mensaje,
-                aceptar: t("Continuar"),
-              }, async () => {
-                enviarAjuste.disabled = true;
-                aviso.textContent = "";
-                try {
-                  const r = await pedirPuente("/entrega/continuar",
-                    { datos: { id, pedido: mensaje, confirmado: true } });
-                  aviso.textContent = r.equipo ? t("Ajuste enviado à equipe.")
-                    : t("Ajuste enviado a {agente}.", { agente: nombreAgente(r.agente) });
-                  ajuste.hidden = true;
-                  textoAjuste.value = "";
-                  refrescar();
-                  await cargar(archivoActual);
-                } catch (error) { mostrarError(error); }
-                finally { enviarAjuste.disabled = false; }
-              });
-            });
-            ajuste.append(nodo("p",
-              t("Continuar manda uma mensagem de ajuste ao mesmo agente, no mesmo worktree.")),
-              campo("O que deve ser ajustado?", textoAjuste), enviarAjuste);
-            const pedirAjuste = botonPanel(t("Continuar"), () => {
-              ajuste.hidden = !ajuste.hidden;
-              if (!ajuste.hidden) textoAjuste.focus();
-            });
-            pedirAjuste.disabled = Boolean(ocupado);
-            const descartar = botonPanel(t("Descartar"), () => {
-              confirm(t("Descartar esta entrega?"),
-                t("Remove o worktree da branch {rama}. Se o trabalho ainda não foi juntado, a branch fica guardada para recuperar.", entrega),
-                async () => {
-                  descartar.disabled = true;
-                  aviso.textContent = "";
-                  try {
-                    const r = await pedirPuente("/entrega/descartar", { datos: { id, confirmado: true }, espera: 120000 });
-                    aviso.textContent = r.rama_conservada
-                      ? t("Entrega descartada. Branch mantida: o trabalho ainda não foi juntado.")
-                      : t("Entrega descartada.");
-                    refrescar();
-                    await cargar(archivoActual);
-                  } catch (error) { mostrarError(error); }
-                  finally { descartar.disabled = false; }
-                });
-            });
-            descartar.disabled = Boolean(ocupado);
-            // «Rodar testes» antes de aprovar: tarefa de testes detectada, no worktree, só com clique
-            // e só em projeto confiável (a ponte recusa sem confiança); o resultado fica ao lado de
-            // «Juntar» e falhar não bloqueia o Juntar — quem decide é o Heverton.
-            const pruebas = nodo("section", "", "orq-entrega-pruebas");
-            const tareasPrueba = Array.isArray(entrega.pruebas_tareas) ? entrega.pruebas_tareas : [];
-            if (entrega.pruebas_entrega) {
-              const r = entrega.pruebas_entrega;
-              const segundos = Math.max(1, Math.round((r.duracion_ms || 0) / 1000));
-              const textos = {
-                aprobadas: "Testes passaram em {segundos}s ({tarea}).",
-                fallaron: "Testes falharam em {segundos}s ({tarea}).",
-                tiempo: "Testes atingiram o tempo limite ({tarea}).",
-                cancelado: "Testes cancelados ({tarea}).",
-              };
-              pruebas.append(nodo("p", t(textos[r.estado] || textos.fallaron,
-                { segundos, tarea: r.nombre || r.comando || r.tarea }), "orq-entrega-pruebas-resultado"));
-              if (r.antigua) pruebas.append(nodo("p",
-                t("Resultado antigo: a branch mudou depois destes testes. Rode de novo para conferir.")));
-              if (r.salida) {
-                const salida = nodo("pre", r.salida, "orq-entrega-pruebas-salida");
-                salida.tabIndex = 0;
-                salida.setAttribute("aria-label", t("Saída dos testes"));
-                pruebas.append(salida);
-              }
-            }
-            let selectorPrueba = null;
-            if (tareasPrueba.length > 1) {
-              selectorPrueba = nodo("select", "");
-              selectorPrueba.setAttribute("aria-label", t("Tarefa de testes"));
-              for (const tarea of tareasPrueba) {
-                const opcion = nodo("option", `${tarea.nombre} — ${tarea.comando}`);
-                opcion.value = tarea.id;
-                if (entrega.pruebas_entrega?.tarea === tarea.id) opcion.selected = true;
-                selectorPrueba.append(opcion);
-              }
-              pruebas.append(selectorPrueba);
-            }
-            const cancelarPruebas = botonPanel(t("Cancelar testes"), async () => {
-              cancelarPruebas.disabled = true;
-              try { await pedirPuente("/entrega/pruebas/cancelar", { datos: { id } }); }
-              catch (error) { mostrarError(error); }
-            });
-            cancelarPruebas.hidden = true;
-            const rodarTestes = botonPanel(t("Rodar testes"), async () => {
-              rodarTestes.disabled = true;
-              cancelarPruebas.hidden = false;
-              cancelarPruebas.disabled = false;
-              aviso.textContent = t("Rodando testes no worktree…");
-              try {
-                const r = await pedirPuente("/entrega/pruebas",
-                  { datos: { id, tarea: selectorPrueba?.value || tareasPrueba[0]?.id || "" }, espera: 240000 });
-                aviso.textContent = r.estado === "aprobadas" ? t("Testes passaram.")
-                  : r.estado === "cancelado" ? t("Testes cancelados.")
-                  : r.estado === "tiempo" ? t("Os testes atingiram o tempo limite.")
-                  : t("A verificação falhou.");
-                refrescar();
-                await cargar(archivoActual);
-              } catch (error) { mostrarError(error); }
-              finally { rodarTestes.disabled = false; cancelarPruebas.hidden = true; }
-            });
-            rodarTestes.disabled = Boolean(ocupado || !tareasPrueba.length || !entrega.pruebas_confiable);
-            if (!tareasPrueba.length)
-              pruebas.append(nodo("p", t("Nenhuma tarefa de testes detectada neste projeto.")));
-            else if (!entrega.pruebas_confiable)
-              pruebas.append(nodo("p",
-                t("O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.")));
-            const repetir = botonPanel(t("Repetir pedido"),
-              evento => void repetirPedido(id, evento.currentTarget, aviso, refrescar));
-            repetir.disabled = Boolean(entrega.activa);
-            acciones.append(juntar, rodarTestes, cancelarPruebas, pedirAjuste, repetir, descartar);
-            conteudo.append(pruebas, acciones, ajuste);
-          }
-          void cargar();
-        }
-
         function pedirAjusteEntrega(conversa, origen) {
-          const dialogo = dialogoOrquestacion("Continuar", origen);
+          const dialogo = dialogoOrquestacion("Pedir ajuste", origen);
           const formulario = nodo("form", "", "orq-formulario");
           const prompt = nodo("textarea", ""), aviso = estadoLocal();
           prompt.required = true;
@@ -34065,26 +32806,18 @@ self.addEventListener("fetch", evento => {
           const enviar = nodo("button", t("Enviar ao Muse"), "acc prim");
           enviar.type = "submit";
           formulario.append(campo("O que a equipe deve ajustar?", prompt), aviso, enviar);
-          formulario.onsubmit = evento => {
+          formulario.onsubmit = async evento => {
             evento.preventDefault();
-            const mensaje = prompt.value.trim();
-            if (!mensaje || enviar.disabled) return;
-            confirm(t("Continuar com a equipe?"), {
-              aviso: t("A mensagem vai para a mesma equipe, na mesma branch de revisão. Gasta cota dos agentes."),
-              lista: mensaje.length > 1200 ? mensaje.slice(0, 1200) + "…" : mensaje,
-              aceptar: t("Continuar"),
-            }, async () => {
-              enviar.disabled = true;
-              aviso.textContent = "";
-              try {
-                await pedirPuente("/entrega/continuar",
-                  { datos: { id: conversa.id, pedido: mensaje, confirmado: true } });
-                dialogo.close();
-                await consultarEquipe(true);
-              } catch (error) {
-                aviso.textContent = error.message === "revision_ocupada" ? t("Aguarde a rodada em andamento.") : errorOrquestacion(error);
-              } finally { enviar.disabled = false; }
-            });
+            if (!prompt.value.trim() || enviar.disabled) return;
+            enviar.disabled = true;
+            aviso.textContent = "";
+            try {
+              await pedirPuente("/equipo/ajuste-revision", { datos: { id: conversa.id, pedido: prompt.value } });
+              dialogo.close();
+              await consultarEquipe(true);
+            } catch (error) {
+              aviso.textContent = error.message === "revision_ocupada" ? t("Aguarde a rodada em andamento.") : errorOrquestacion(error);
+            } finally { enviar.disabled = false; }
           };
           dialogo.append(formulario);
           dialogo.showModal();
@@ -34143,12 +32876,8 @@ self.addEventListener("fetch", evento => {
             const ocupada = ["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado);
             if (!ocupada && revision.estado === "terminado")
               panel.append(botonPanel(t("Ver resultado"), evento => void verResultadoEquipe(conversa, evento.currentTarget)));
-            if (!ocupada && ["conflicto", "terminado"].includes(revision.estado)
-              && document.body.classList.contains("es-programa"))
-              panel.append(botonPanel(t("Revisar entrega"),
-                evento => revisarEntregaDialogo(conversa.id, evento.currentTarget)));
             if (!ocupada && ["conflicto", "terminado"].includes(revision.estado))
-              panel.append(botonPanel(t("Continuar"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
+              panel.append(botonPanel(t("Pedir ajuste"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
               const vinculo = await pedirPuente("/equipo/abrir-revision", { datos: { id: conversa.id } });
               await abrirEspacioPcIde(vinculo);
@@ -34246,13 +32975,11 @@ self.addEventListener("fetch", evento => {
           const origen = autores[conversa.origen];
           const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
           contenido.append(nodo("strong", conversa.nombre));
-          const selloConversa = selloPendencia(pendenciaDe(conversa.id));
-          if (selloConversa) contenido.append(selloConversa);
           contenido.append(nodo("p", [origen && t(origen), estado, conversa.paralelo && t("Em paralelo")].filter(Boolean).join(" · "), "meta-tarea"));
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
           const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
           if (ativos.length) contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
-          if (conversa.continuar) contenido.append(botonPanel(t("Continuar"), evento => {
+          if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
             void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
           }));
           if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
@@ -34293,8 +33020,6 @@ self.addEventListener("fetch", evento => {
               if (paso.parcial) fila.append(nodo("p", paso.parcial, "orq-equipe-texto"));
               anexarRetomada(fila, conversa, paso);
             }
-            const selloPaso = selloPendencia(accionDeEstado(paso.estado));
-            if (selloPaso) fila.append(selloPaso);
             fila.append(botonPanel(t("Ver execução"), evento => abrirEjecucion(paso.id, false, evento.currentTarget, conversa.id)));
             pasos.append(fila);
           }
@@ -34303,100 +33028,23 @@ self.addEventListener("fetch", evento => {
 
         function abrirHistorial(origen) {
           abrirHerramienta("historial", "Histórico", origen);
-          const programa = document.body.classList.contains("es-programa");
           filtroAgente = nodo("select", "");
           filtroEstado = nodo("select", "");
           opciones(filtroAgente, [["", t("Todos")], ...trabajadores.map(id => [id, nombreAgente(id)])]);
-          opciones(filtroEstado, [["", t("Todos")], ...(programa
-            ? Object.entries(resultadosHistorial).map(([id, resultado]) => [id, t(resultado)])
-            : Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)]))]);
+          opciones(filtroEstado, [["", t("Todos")], ...Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)])]);
           filtroAgente.onchange = filtroEstado.onchange = pintarHistorial;
           listaHistorial = nodo("ul", "");
           avisoHerramienta = estadoLocal();
-          resumenHistorial = programa ? nodo("section", "", "orq-historial-resumen") : null;
-          if (resumenHistorial) resumenHistorial.setAttribute("aria-label", t("Resumo por agente"));
-          cuerpo.append(...(resumenHistorial ? [resumenHistorial] : []),
-            campo("Agente", filtroAgente), campo(programa ? "Resultado" : "Estado", filtroEstado),
-            avisoHerramienta, listaHistorial);
+          cuerpo.append(campo("Agente", filtroAgente), campo("Estado", filtroEstado), avisoHerramienta, listaHistorial);
           revisionHistorial = "";
           pintarHistorial();
-          if (programa) void cargarHistorial();
           void consultarEjecuciones(true);
           void cargarGuardados().then(() => {
             if (vistaHerramienta === "historial") pintarHistorial();
           }).catch(() => {});
         }
 
-        async function cargarHistorial() {
-          if (cargandoHistorial || !document.body.classList.contains("es-programa")) return;
-          cargandoHistorial = true;
-          try {
-            const r = await pedirPuente("/historial");
-            datosHistorial = { historial: comoLista(r.historial), resumen: comoLista(r.resumen), limite: r.limite };
-            if (vistaHerramienta === "historial") { pintarResumenHistorial(); pintarHistorial(); }
-          } catch (error) {
-            if (vistaHerramienta === "historial") avisoHerramienta.textContent = errorOrquestacion(error);
-          } finally { cargandoHistorial = false; }
-        }
-
-        const duracionMs = ms => {
-          if (!Number.isFinite(ms)) return "—";
-          const segundos = Math.max(0, Math.floor(ms / 1000));
-          return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
-        };
-
-        function pintarResumenHistorial() {
-          if (!resumenHistorial || !datosHistorial) return;
-          const filas = datosHistorial.resumen.map(r => {
-            const partes = [t("{pedidos} pedidos", { pedidos: r.pedidos }),
-              t("{n} juntados", { n: r.juntados || 0 }), t("{n} descartados", { n: r.descartados || 0 }),
-              t("{n} falhados", { n: r.fallos || 0 })];
-            if (r.duracion_media_ms != null) partes.push(t("duração média {duracao}", { duracao: duracionMs(r.duracion_media_ms) }));
-            if (r.duracion_mediana_ms != null) partes.push(t("mediana {duracao}", { duracao: duracionMs(r.duracion_mediana_ms) }));
-            const fila = nodo("p", "", "orq-historial-agente");
-            fila.append(nodo("strong", nombreAgente(r.agente)), document.createTextNode(" — " + partes.join(" · ")));
-            return fila;
-          });
-          resumenHistorial.replaceChildren(nodo("h3", t("Resumo por agente")),
-            ...(filas.length ? filas : [nodo("p", t("Ainda não há pedidos no histórico."))]),
-            ...(datosHistorial.limite ? [nodo("p",
-              t("Guardados os últimos {limite} pedidos.", { limite: datosHistorial.limite }), "orq-historial-limite")] : []));
-        }
-
-        function pintarHistorialPedidos() {
-          const pedidos = (datosHistorial?.historial || []).filter(p =>
-            (!filtroAgente.value || comoLista(p.agentes).some(a => a.agente === filtroAgente.value)) &&
-            (!filtroEstado.value || p.resultado === filtroEstado.value));
-          const revision = JSON.stringify([idiomaActual, filtroAgente.value, filtroEstado.value,
-            pedidos.map(p => [p.id, p.resultado, p.duracion_ms, p.repetivel]), datosHistorial?.resumen,
-            [...ejecuciones.keys()], ejecucionesFlujo.map(e => e.id), comoLista(datos?.pendencias).map(p => p.id)]);
-          if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
-          revisionHistorial = revision;
-          listaHistorial.replaceChildren(...(pedidos.length ? pedidos.map(p => {
-            const fila = nodo("li", "", "orq-fila");
-            const sello = nodo("span", t(resultadosHistorial[p.resultado] || "Estado desconhecido"), "orq-historial-sello");
-            sello.dataset.resultado = p.resultado;
-            const agentes = comoLista(p.agentes).map(a => nombreAgente(a.agente)).join(", ");
-            fila.append(nodo("strong", p.titulo || agentes), sello,
-              nodo("p", [t(tiposHistorial[p.tipo] || "Pedido"), agentes, duracion(p), fecha(p.inicio)]
-                .filter(Boolean).join(" · "), "orq-historial-meta"));
-            // «Ver» solo si el pedido sigue en las listas actuales; el historial guardado no lo resucita
-            if (p.tipo === "ejecucion" && ejecuciones.has(p.id))
-              fila.append(botonPanel(t("Ver"), evento => abrirEjecucion(p.id, false, evento.currentTarget)));
-            else if (p.tipo === "flujo" && ejecucionesFlujo.some(e => e.id === p.id))
-              fila.append(botonPanel(t("Ver"), evento => abrirEjecucion(p.id, true, evento.currentTarget)));
-            else if (p.tipo === "equipo" && pendenciaDe(p.id))
-              fila.append(botonPanel(t("Ver"), evento => abrirEquipe(evento.currentTarget, p.id)));
-            if (p.repetivel && p.resultado !== "en_curso")
-              fila.append(botonPanel(t("Repetir pedido"), evento => void repetirPedido(p.id,
-                evento.currentTarget, avisoHerramienta, () => { void cargarHistorial(); void consultarEjecuciones(true); })));
-            return fila;
-          }) : [nodo("li", t(datosHistorial?.historial?.length
-            ? "Nenhum pedido neste filtro." : "Ainda não há pedidos no histórico."))]));
-        }
-
         function pintarHistorial() {
-          if (document.body.classList.contains("es-programa") && datosHistorial) return pintarHistorialPedidos();
           const grupos = ejecucionesFlujo.some(e => e.id === ejecucionFlujo?.id) || !ejecucionFlujo
             ? ejecucionesFlujo : [ejecucionFlujo, ...ejecucionesFlujo];
           const filas = [...ejecuciones.values(), ...grupos].filter(e => {
@@ -34414,10 +33062,7 @@ self.addEventListener("fetch", evento => {
             const hijos = flujo ? (e.pasos || []).map(id => ejecuciones.get(id)).filter(Boolean) : [];
             const agentes = flujo ? [...new Set(hijos.map(h => nombreAgente(h.agente)))].join(", ") || t("Fluxo") : nombreAgente(e.agente);
             fila.append(nodo("strong", (flujo ? e.nombre : e.titulo) || agentes),
-              nodo("span", estadoEjecucion(e), "orq-sello"));
-            const selloHistorial = selloPendencia(pendenciaDe(e.id) || accionDeEstado(e.estado));
-            if (selloHistorial) fila.append(selloHistorial);
-            fila.append(
+              nodo("span", estadoEjecucion(e), "orq-sello"),
               nodo("p", [agentes, duracion(e), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
               botonPanel(t("Ver"), evento => abrirEjecucion(e.id, flujo, evento.currentTarget)));
             const ruta = rutaEjecucion(e);
@@ -35692,7 +34337,6 @@ self.addEventListener("fetch", evento => {
         setInterval(pintarEntornoEscritorio, 2000);
         void comprobarPuenteEscritorio();
         setInterval(comprobarPuenteEscritorio, 30000);
-        iniciarAvisosOrquestacion();
         document.addEventListener("keydown", evento => {
           const tecla = teclaIde(evento);
           const editor = $("#editor.active #ide");

@@ -12,30 +12,13 @@
 //            queda vinculado como proyecto de la puente (lo mismo que /pc/vincular, sin zenity) y registrado en el Orca.
 //          · "ninguno" → tarea suelta: ~/.local/share/codestudio/tareas/<id corto>-<slug del título> con git y README, sin
 //            vincular (solo sale en el historial). Con ollama no se crea nada (solo responde).
-//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado
-//        y «ultima_actividad»: última señal del agente — salida, cambio de estado o updatedAt del Orca — para los avisos)
+//   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   POST /pc/orquestacion/cancelar { id } → { id, estado: "cancelado", detenido }
 //   POST /pc/orquestacion/chat { agente, mensajes } → { respuesta, agente, modelo, ms } | 504 tiempo | 503 no_disponible
 //   GET  /pc/orquestacion/flujos → { flujos }   POST { accion: "guardar"|"borrar", ... } → { flujo?, flujos }
 //   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea } → { ejecucion_flujo, pasos: [ids] }
 //   GET  /pc/orquestacion/flujos/ejecuciones → [{ id, flujo_id, nombre, estado, paso_actual, pasos, inicio, fin? }]
-//   GET  /pc/orquestacion/historial → { historial, resumen, limite }: pedidos anteriores (ejecución suelta, flujo o
-//        equipo) con agentes, duración y resultado (juntado/descartado/conflicto/fallo/cancelado/terminado/en_curso)
-//        y el resumen por agente para compararlos; el registro vive en «historial» del mismo orquestacion.json
-//   GET  /pc/orquestacion/entrega?id=&archivo=? → revisar la entrega (ej-/fe-/pa-): archivos +/− contra la base y,
-//        con «archivo», su diff (solo lectura) | POST /pc/orquestacion/entrega/juntar { id } → merge en la base solo
-//        si limpio (con conflicto: { conflicto: true, archivos } y la base intacta) | POST .../entrega/ajuste
-//        { id, pedido } → mismo agente/worktree (equipo: mecanismo de ajuste existente) | POST .../entrega/descartar
-//        { id, confirmado: true } → quita el worktree solo si limpio, nunca --force, la rama solo con «branch -d»
-//   POST /pc/orquestacion/entrega/pruebas { id, tarea? } → corre UNA tarea de pruebas detectada del proyecto
-//        (pytest / npm test / make test|check, argumentos en lista, sin shell) dentro del worktree, solo con
-//        clique y solo si el proyecto es confiable (huella de tareas aprobada, el mecanismo de puente_pc.mjs);
-//        guarda el resultado junto a la entrega | POST .../entrega/pruebas/cancelar { id } → lo detiene
-//   GET  /pc/orquestacion/entrega/repetir?id= → vista previa del pedido original (agentes, texto, si se puede
-//        repetir/continuar) | POST .../entrega/repetir { id, confirmado: true } → pedido nuevo igual (mismo
-//        texto/agentes, worktree y rama nuevos) | POST .../entrega/continuar { id, pedido, confirmado: true } →
-//        mensaje de ajuste al mismo agente/worktree (el «Pedir ajuste» del item 2, con confirmación)
 //
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
@@ -81,9 +64,6 @@ export const ESTADOS = ["iniciando", "trabajando", "terminado", "error", "cancel
 const ACTIVOS = new Set(["iniciando", "trabajando"]);
 const MAX_PROMPT = 20_000, MAX_TITULO = 140, MAX_RESUMEN = 600, MAX_ERROR = 300, MAX_TAREA = 8000, MAX_INSTRUCCION = 4000;
 const MAX_GUARDADAS = 100, MAX_LISTA = 50, MAX_ACTIVAS = 6, MAX_SALIDA = 100, MAX_TEXTO_SALIDA = 4000;
-// historial de pedidos: registro compacto y duradero (las ejecuciones guardadas se podan a MAX_GUARDADAS y los
-// flujos a MAX_FLUJOS_EJEC, así que sin esto los pedidos viejos desaparecerían). Se quedan los 500 más recientes.
-const MAX_HISTORIAL = 500;
 const MAX_OLLAMA_MEMORIA = 256 * 1024, MAX_OLLAMA_GUARDADO = 32 * 1024, MAX_STAT = 20_000, MAX_DIFF_PARA_OLLAMA = 12_000;
 const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
 const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
@@ -122,11 +102,11 @@ function buscarEjecutable(nombre) {
 
 // ---- lo guardado (forma y límites; lo llama normalizar() de orquestracion.mjs) ----
 const CAMPOS_EJ = {
-  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", ultima_actividad: "n", rama: "s", worktree: "s",
+  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s", juntada_en: "n", descartada_en: "n",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -138,16 +118,6 @@ function copiarCampos(o, campos) {
     else if (tipo === "a" && Array.isArray(v)) r[k] = v.filter(x => typeof x === "string").slice(0, MAX_PASOS);
   }
   return r;
-}
-// resultado de «Rodar testes» guardado junto a la entrega (item 5): compacto, sin salida gigante
-function pruebaEntregaGuardada(x) {
-  if (!x || !["aprobadas", "fallaron", "tiempo", "cancelado"].includes(x.estado)) return undefined;
-  return { estado: x.estado, tarea: texto(x.tarea, 40), nombre: texto(x.nombre, 120),
-    comando: texto(x.comando, 200), origen: texto(x.origen, 80),
-    inicio: Number(x.inicio) || 0, fin: Number(x.fin) || 0,
-    duracion_ms: Number.isFinite(x.duracion_ms) ? x.duracion_ms : 0,
-    punta: shaValido(x.punta) ? x.punta : "",
-    salida: typeof x.salida === "string" ? x.salida.slice(-4000) : "" };
 }
 function pasosValidos(pasos) {
   if (!Array.isArray(pasos) || pasos.length < 1 || pasos.length > MAX_PASOS) return null;
@@ -165,8 +135,7 @@ export function normalizarEjecutar(d) {
   const lista = (v) => (Array.isArray(v) ? v : []);
   const ejecuciones = lista(d?.ejecuciones)
     .filter(x => x && typeof x.id === "string" && x.id.startsWith("ej-") && AGENTES_EJECUTAN.includes(x.agente) && ESTADOS.includes(x.estado))
-    .map(x => ({ ...copiarCampos(x, CAMPOS_EJ), conflictos_juntar: lista(x.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100),
-      ...(pruebaEntregaGuardada(x.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(x.pruebas_entrega) } : {}) })).slice(-MAX_GUARDADAS);
+    .map(x => copiarCampos(x, CAMPOS_EJ)).slice(-MAX_GUARDADAS);
   const flujos = lista(d?.flujos)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fl-") && texto(f.nombre, MAX_NOMBRE) && pasosValidos(f.pasos))
     .map(f => ({ id: f.id.slice(0, 40), nombre: texto(f.nombre, MAX_NOMBRE), pasos: pasosValidos(f.pasos),
@@ -174,81 +143,49 @@ export function normalizarEjecutar(d) {
   const flujos_ejec = lista(d?.flujos_ejec)
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
-      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s", juntada_en: "n", descartada_en: "n" }),
-      conflictos_juntar: lista(f.conflictos_juntar).filter(x => typeof x === "string").slice(0, 100),
-      ...(pruebaEntregaGuardada(f.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(f.pruebas_entrega) } : {}),
+      proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s" }),
       definicion: pasosValidos(f.definicion) }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   const revisiones_equipo = lista(d?.revisiones_equipo).filter(r => typeof r?.grupo === "string" && r.grupo.startsWith("pa-"))
     .map(r => ({
       ...copiarCampos(r, { grupo: "s", estado: "s", rama: "s", worktree: "s", repo: "s", inicio: "n", fin: "n",
         pruebas: "s", salida: "s", error: "s", agente: "s", base_sha: "s", conflicto_sha: "s",
-        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n", juntada_en: "n", descartada_en: "n" }),
-      conflictos_juntar: lista(r.conflictos_juntar).filter(f => typeof f === "string").slice(0, 100),
+        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n" }),
       anteriores: lista(r.anteriores).filter(x => idValido(x)).slice(-20),
       pendientes: lista(r.pendientes).filter(x => /^[0-9a-f]{40,64}$/.test(x?.sha) && usaRama(x.agente)).slice(0, 12),
       conflictos: lista(r.conflictos).filter(f => typeof f === "string").slice(0, 100),
-      ...(pruebaEntregaGuardada(r.pruebas_entrega) ? { pruebas_entrega: pruebaEntregaGuardada(r.pruebas_entrega) } : {}),
       salida: typeof r.salida === "string" ? r.salida.slice(-8000) : "",
     })).slice(-MAX_LISTA);
-  const historial = lista(d?.historial)
-    .filter(h => h && typeof h.id === "string" && /^(ej|fe|pa)-/.test(h.id) && ["ejecucion", "flujo", "equipo"].includes(h.tipo)
-      && RESULTADOS_HISTORIAL.includes(h.resultado))
-    .map(h => ({ id: h.id.slice(0, 40), tipo: h.tipo, titulo: texto(h.titulo, MAX_TITULO) || "(sem título)",
-      agentes: lista(h.agentes).filter(a => a && AGENTES_EJECUTAN.includes(a.agente)).slice(0, 12)
-        .map(a => ({ agente: a.agente, ...(Number.isFinite(a.duracion_ms) ? { duracion_ms: a.duracion_ms } : {}) })),
-      inicio: Number(h.inicio) || 0,
-      ...(Number.isFinite(h.fin) ? { fin: h.fin } : {}),
-      ...(Number.isFinite(h.duracion_ms) ? { duracion_ms: h.duracion_ms } : {}),
-      resultado: h.resultado }))
-    .sort((a, b) => a.inicio - b.inicio).slice(-MAX_HISTORIAL);
-  return { ejecuciones, flujos, flujos_ejec, revisiones_equipo, historial };
+  return { ejecuciones, flujos, flujos_ejec, revisiones_equipo };
 }
 // leer → cambiar → guardar, sin «await» en medio (todo en el mismo proceso: nadie escribe entre medias)
 function cambiar(fn) {
   const e = leerGuardado();
   const r = fn(e);
-  registrarHistorial(e);   // el historial se funde en cada escritura: nada se pierde al podar lo demás
   guardarOrquestacion(e);
   return r;
 }
 const buscarEj = (e, id) => e.ejecuciones.find(x => x.id === id);
 function actualizarEj(id, cambios) {
-  // «ultima_actividad» (avisos de la pantalla: terminó / falló / parado): cambiar de estado cuenta como actividad;
-  // la salida del agente la va moviendo donde llega (directo, Ollama, Orca). Nunca retrocede.
-  return cambiar(e => {
-    const ej = buscarEj(e, id);
-    if (ej) {
-      Object.assign(ej, cambios);
-      if (cambios.estado || Number.isFinite(cambios.ultima_actividad))
-        ej.ultima_actividad = Math.max(ej.ultima_actividad || 0, cambios.ultima_actividad || Date.now());
-    }
-    return ej ? { ...ej } : null;
-  });
+  return cambiar(e => { const ej = buscarEj(e, id); if (ej) Object.assign(ej, cambios); return ej ? { ...ej } : null; });
 }
 
 // lo que ve la pantalla de una ejecución (sin los campos internos)
 function publica(ej) {
   const r = { id: ej.id, agente: ej.agente, titulo: ej.titulo, estado: ej.estado, inicio: ej.inicio };
-  for (const k of ["fin", "duracion_ms", "ultima_actividad", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
+  for (const k of ["fin", "duracion_ms", "rama", "worktree", "resumen", "error", "proyecto", "tarea_id", "ejecucion_flujo", "modelo"]) if (ej[k] !== undefined) r[k] = ej[k];
   if (ej.canal_muse) r.canal_muse = ej.canal_muse;
   if (usaRama(ej.agente)) r.modo = ej.modo === "directo" ? "directo" : "orca";
   // la carpeta del proyecto usado (las guardadas antes de este campo: la raíz git)
   if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
   if (ej.atencion && ACTIVOS.has(ej.estado)) r.atencion = true;
-  if (ej.juntada_en) r.juntada_en = ej.juntada_en;
-  if (ej.descartada_en) r.descartada_en = ej.descartada_en;
-  if (ej.conflictos_juntar?.length) r.conflictos_juntar = ej.conflictos_juntar;
   return r;
 }
 const publicaFlujoEj = f => {
   const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
     total_pasos: f.definicion.length };
   for (const k of ["fin", "rama", "worktree", "error", "modo"]) if (f[k] !== undefined) r[k] = f[k];
-  if (f.juntada_en) r.juntada_en = f.juntada_en;
-  if (f.descartada_en) r.descartada_en = f.descartada_en;
-  if (f.conflictos_juntar?.length) r.conflictos_juntar = f.conflictos_juntar;
   return r;
 };
 
@@ -377,8 +314,7 @@ function agregarEjecucion(e, ej) {
 // opciones: { agente, prompt, titulo, proyecto, tarea_id, repo/base/base_sha (ya comprobados), rama/worktree (paso de flujo
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
-  const ahoraEj = Date.now();
-  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: ahoraEj, ultima_actividad: ahoraEj, prompt: o.prompt.slice(0, 4000) };
+  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
   for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo", "verificacion_equipo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
@@ -524,7 +460,7 @@ async function correrOllama(id, prompt, modeloElegido) {
       tiempo: TIEMPO_OLLAMA_EJEC, senal: controlador.signal,
       alTrozo: t => {
         vivo.texto = t;
-        if (Date.now() - ultimoGuardado > 2000) { ultimoGuardado = Date.now(); actualizarEj(id, { texto: t.slice(0, MAX_OLLAMA_GUARDADO), ultima_actividad: ultimoGuardado }); }
+        if (Date.now() - ultimoGuardado > 2000) { ultimoGuardado = Date.now(); actualizarEj(id, { texto: t.slice(0, MAX_OLLAMA_GUARDADO) }); }
       },
     });
     vivo.texto = respuesta;
@@ -622,10 +558,6 @@ function anotarSalida(id, vivo, linea, tipo) {
   vivo.salida.push({ t: Date.now(), texto: corto(linea.trimEnd(), MAX_TEXTO_SALIDA), tipo });
   if (vivo.salida.length > MAX_SALIDA) vivo.salida.splice(0, vivo.salida.length - MAX_SALIDA);
   if (Date.now() - (vivo.guardado || 0) > 2000) guardarSalidaDirecta(id, vivo);
-  if (Date.now() - (vivo.actividadGuardada || 0) > 30_000) {
-    vivo.actividadGuardada = Date.now();
-    actualizarEj(id, { ultima_actividad: vivo.actividadGuardada });
-  }
 }
 // una línea del stream-json de claude: el texto de los mensajes, el nombre de las herramientas y el resultado final
 function lineaClaude(id, vivo, linea) {
@@ -753,7 +685,6 @@ function terminar(id, estado, extra = {}) {
     const x = buscarEj(e, id);
     if (!x || !ACTIVOS.has(x.estado)) return null;
     Object.assign(x, extra, { estado, fin: Date.now() });
-    x.ultima_actividad = x.fin;
     x.duracion_ms = x.fin - x.inicio;
     delete x.atencion;
     if (estado === "error") {
@@ -863,8 +794,6 @@ async function revisarUna(ej) {
   }
   if (agente) {
     const cambios = { visto: true, sesion: sinPrefijoSesion(agente.orcaSessionId) };
-    const actividadOrca = Number(agente.updatedAt) || (agente.state === "working" ? ahora : 0);
-    if (actividadOrca > (ej.ultima_actividad || 0)) cambios.ultima_actividad = actividadOrca;
     if (!ej.worktree && typeof agente.worktreeId === "string" && agente.worktreeId.includes("::")) {
       const p = agente.worktreeId.split("::").slice(1).join("::");
       if (path.isAbsolute(p)) cambios.worktree = p;
@@ -1397,11 +1326,8 @@ async function prepararContinuacion(fe, previo, proyectos, agentes) {
   if (conRama) fe.modo = await comprobarModo(fe.repo, agentes);
 }
 
-async function ejecutarFlujo(c, proyectos, vincular, forzado) {
-  // «forzado» (repetir pedido): la definición tal cual se ejecutó, aunque la guardada haya cambiado o ya no esté
-  const flujo = forzado && pasosValidos(forzado.definicion)
-    ? { id: c?.id, nombre: forzado.nombre, pasos: pasosValidos(forzado.definicion) }
-    : leerGuardado().flujos.find(f => f.id === c?.id);
+async function ejecutarFlujo(c, proyectos, vincular) {
+  const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
   if (typeof c.tarea !== "string" || !c.tarea.trim()) throw falla("tarea");
   if (c.tarea.length > MAX_TAREA) throw falla("tarea_grande");
@@ -2163,705 +2089,15 @@ export function ejecucionesParaPanel(e) {
   };
 }
 
-// ---- revisar la entrega dentro del programa (diff, juntar, pedir ajuste, descartar) ----
-// Una «entrega» es la rama/worktree de un agente: una ejecución suelta (ej-), un flujo (fe-) o la
-// revisión del equipo (pa-, la rama integrada). El diff es contra la base de la que salió la rama
-// (base_sha) y es solo lectura. «Juntar» hace merge de la rama en la rama base SOLO si sale limpio:
-// primero se comprueba con «git merge-tree» (no toca el repositorio) y, si hay conflicto, no se
-// intenta el merge: se guardan los archivos en conflicto (la pendencia pasa a «Resolver conflito»)
-// y la base queda como estaba. «Descartar» quita el worktree solo si está limpio y nunca con
-// --force; la rama solo se borra con «git branch -d» (que se niega si hay trabajo sin juntar: en
-// ese caso la rama se conserva para poder recuperarla). «Pedir ajuste» manda el texto al mismo
-// agente en el mismo worktree (en el equipo, por el mecanismo de ajuste que ya existe).
-const MAX_DIFF_ARCHIVO = 60_000, MAX_ARCHIVOS_ENTREGA = 200;
-const ramaBaseValida = b => typeof b === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(b) && !b.includes("..") && !b.endsWith("/") && !shaValido(b);
-
-function entregaDe(e, id) {
-  if (typeof id !== "string") return null;
-  if (id.startsWith("pa-")) {
-    const revision = e.revisiones_equipo.find(r => r.grupo === id);
-    if (!revision) return null;
-    const delGrupo = e.ejecuciones.filter(x => x.grupo_equipo === id);
-    return { id, tipo: "equipo", registro: revision, rama: revision.rama, worktree: revision.worktree,
-      repo: revision.repo, base: delGrupo.find(x => x.base)?.base, base_sha: revision.base_sha || delGrupo.find(x => shaValido(x.base_sha))?.base_sha,
-      titulo: delGrupo[0]?.pedido_equipo || delGrupo[0]?.titulo || id, estado: revision.estado,
-      activa: revision.estado === "reuniendo" || revisionOcupada(revision) };
-  }
-  if (id.startsWith("fe-")) {
-    const fe = e.flujos_ejec.find(f => f.id === id);
-    if (!fe) return null;
-    const pasos = (fe.pasos || []).map(p => buscarEj(e, p)).filter(Boolean);
-    const agente = [...pasos].reverse().find(x => usaRama(x.agente))?.agente
-      || [...(fe.definicion || [])].reverse().find(p => usaRama(p.agente))?.agente;
-    return { id, tipo: "flujo", registro: fe, rama: fe.rama, worktree: fe.worktree, repo: fe.repo,
-      base: fe.base, base_sha: fe.base_sha, agente, titulo: fe.nombre || fe.tarea || id, estado: fe.estado,
-      activa: fe.estado === "ejecutando" };
-  }
-  const ej = buscarEj(e, id);
-  if (!ej) return null;
-  if (ej.ejecucion_flujo) return entregaDe(e, ej.ejecucion_flujo);
-  if (ej.revision_equipo) return entregaDe(e, ej.revision_equipo);
-  if (ej.grupo_equipo && e.revisiones_equipo.some(r => r.grupo === ej.grupo_equipo)) return entregaDe(e, ej.grupo_equipo);
-  return { id, tipo: "ejecucion", registro: ej, rama: ej.rama, worktree: ej.worktree, repo: ej.repo,
-    base: ej.base, base_sha: ej.base_sha, agente: ej.agente, titulo: ej.titulo || id, estado: ej.estado,
-    activa: ACTIVOS.has(ej.estado) };
-}
-function entregaComprobada(id) {
-  const entrega = entregaDe(leerGuardado(), id);
-  if (!entrega) throw falla("no_existe", 404);
-  if (!entrega.repo || !ramaValida(entrega.rama) || !shaValido(entrega.base_sha)) throw falla("entrega_sin_rama", 409);
-  return entrega;
-}
-function marcarEntrega(id, cambios, nota) {
-  cambiar(e => {
-    const entrega = entregaDe(e, id);
-    if (!entrega) return;
-    Object.assign(entrega.registro, cambios);
-    if (nota) anotarOrquestacion(e, nota);
-  });
-}
-// archivos con cambios sin commit en una carpeta (solo lectura); null si no se puede mirar
-async function suciosDe(carpeta) {
-  if (!carpeta || !fs.existsSync(carpeta)) return null;
-  const r = await ejecutarGit(carpeta, ["status", "--porcelain", "-z"], { timeout: 15_000 });
-  if (r.codigo !== 0) return null;
-  const partes = r.stdout.split("\0").filter(Boolean), archivos = [];
-  for (let i = 0; i < partes.length; i++) {
-    const estado = partes[i].slice(0, 2), ruta = partes[i].slice(3);
-    if (estado.includes("R") || estado.includes("C")) i++;   // con -z el origen va en la entrada siguiente
-    if (ruta) archivos.push(ruta);
-  }
-  return archivos;
-}
-async function archivosEntrega(entrega) {
-  const puntaRama = await punta(entrega.repo, entrega.rama);
-  if (!puntaRama) throw falla("entrega_rama", 409);
-  const rango = `${entrega.base_sha}...${puntaRama}`;
-  const num = await ejecutarGit(entrega.repo, ["-c", "core.quotepath=off", "diff", "--numstat", "-z", "--no-renames", rango],
-    { timeout: 30_000, maxBuffer: 4_000_000 });
-  if (num.codigo !== 0) throw falla("entrega_rama", 409);
-  const archivos = [];
-  for (const entrada of num.stdout.split("\0").filter(Boolean)) {
-    const m = entrada.match(/^(\d+|-)\t(\d+|-)\t([\s\S]+)$/);
-    if (!m) continue;
-    archivos.push({ ruta: m[3], adicoes: Number(m[1]) || 0, remocoes: Number(m[2]) || 0, ...(m[1] === "-" ? { binario: true } : {}) });
-  }
-  const cuenta = await ejecutarGit(entrega.repo, ["rev-list", "--count", `${entrega.base_sha}..${puntaRama}`], { timeout: 15_000 });
-  return { punta: puntaRama, archivos, commits: Number(cuenta.stdout.trim()) || 0 };
-}
-
-export async function revisarEntrega(id, archivo, proyectos) {
-  const entrega = entregaComprobada(id);
-  const { punta: puntaRama, archivos, commits } = await archivosEntrega(entrega);
-  const r = { id: entrega.id, tipo: entrega.tipo, titulo: corto(entrega.titulo, MAX_TITULO), estado: entrega.estado,
-    ...(entrega.agente ? { agente: entrega.agente } : {}), rama: entrega.rama, base: entrega.base || null,
-    base_sha: entrega.base_sha, punta: puntaRama, commits, archivos: archivos.slice(0, MAX_ARCHIVOS_ENTREGA),
-    total_archivos: archivos.length,
-    adicoes: archivos.reduce((s, a) => s + a.adicoes, 0), remocoes: archivos.reduce((s, a) => s + a.remocoes, 0),
-    sucio: (await suciosDe(entrega.worktree)) || [], activa: entrega.activa,
-    conflictos: entrega.registro.conflictos_juntar || [],
-    ...(entrega.registro.juntada_en ? { juntada_en: entrega.registro.juntada_en } : {}),
-    ...(entrega.registro.descartada_en ? { descartada_en: entrega.registro.descartada_en } : {}),
-    pruebas_tareas: tareasPruebaDe(entrega.worktree).map(({ argv, ...t }) => t),
-    pruebas_confiable: proyectoConfiable(entrega, proyectos),
-    pruebas_en_marcha: pruebasEntregaVivas.has(entrega.id),
-    ...(entrega.registro.pruebas_entrega ? { pruebas_entrega: { ...entrega.registro.pruebas_entrega,
-      antigua: entrega.registro.pruebas_entrega.punta !== puntaRama } } : {}) };
-  if (archivo) {
-    if (!archivos.some(a => a.ruta === archivo)) throw falla("no_existe", 404);
-    const diff = await ejecutarGit(entrega.repo,
-      ["-c", "core.quotepath=off", "diff", "--no-color", "--no-renames", "-U3", `${entrega.base_sha}...${puntaRama}`, "--", `:(literal)${archivo}`],
-      { timeout: 30_000, maxBuffer: 8_000_000 });
-    if (diff.codigo !== 0) throw falla("entrega_rama", 409);
-    r.archivo = archivo;
-    r.diff = diff.stdout.slice(0, MAX_DIFF_ARCHIVO);
-    r.diff_truncado = diff.stdout.length > MAX_DIFF_ARCHIVO;
-  }
-  return r;
-}
-
-export async function juntarEntrega(id) {
-  const entrega = entregaComprobada(id);
-  if (entrega.activa) throw falla("entrega_activa", 409);
-  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
-  if (entrega.tipo === "equipo" && entrega.estado === "conflicto") throw falla("entrega_conflicto", 409);
-  if (!ramaBaseValida(entrega.base)) throw falla("entrega_base", 409);
-  const { punta: puntaRama, commits } = await archivosEntrega(entrega);
-  const sucioWorktree = await suciosDe(entrega.worktree);
-  if (sucioWorktree?.length) throw falla("entrega_sucia", 409, sucioWorktree.slice(0, 20).join("\n"));
-  // la base es el worktree principal del proyecto: tiene que estar en la rama base y limpio
-  const ramaActual = await ejecutarGit(entrega.repo, ["symbolic-ref", "--quiet", "--short", "HEAD"], { timeout: 15_000 });
-  if (ramaActual.stdout.trim() !== entrega.base) throw falla("entrega_base", 409, ramaActual.stdout.trim());
-  if ((await ejecutarGit(entrega.repo, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], { timeout: 15_000 })).codigo === 0)
-    throw falla("base_en_merge", 409);
-  const sucioBase = await suciosDe(entrega.repo);
-  if (sucioBase === null) throw falla("entrega_base", 409);
-  if (sucioBase.length) throw falla("base_sucia", 409, sucioBase.slice(0, 20).join("\n"));
-  const yaJuntada = await ejecutarGit(entrega.repo, ["merge-base", "--is-ancestor", puntaRama, "HEAD"], { timeout: 15_000 });
-  if (yaJuntada.codigo === 0) {
-    marcarEntrega(entrega.id, { juntada_en: entrega.registro.juntada_en || Date.now(), conflictos_juntar: [] });
-    return { id: entrega.id, juntada: true, ya_estaba: true, rama: entrega.rama, base: entrega.base };
-  }
-  if (!commits) throw falla("entrega_sin_cambios", 409);
-  // comprobación en seco: merge-tree no toca ni el índice ni los archivos del proyecto
-  const seco = await ejecutarGit(entrega.repo,
-    ["merge-tree", "--write-tree", "--name-only", entrega.base, entrega.rama], { timeout: 60_000, maxBuffer: 4_000_000 });
-  if (seco.codigo === 1) {
-    const lineas = seco.stdout.split("\n").slice(1);
-    const fin = lineas.findIndex(l => !l.trim());
-    const conflictos = [...new Set(lineas.slice(0, fin < 0 ? undefined : fin).map(l => l.trim()).filter(Boolean))].slice(0, 100);
-    marcarEntrega(entrega.id, { conflictos_juntar: conflictos },
-      `Juntar a entrega ${entrega.rama} em ${entrega.base} tem conflito em ${conflictos.length} arquivo(s).`);
-    return { id: entrega.id, juntada: false, conflicto: true, archivos: conflictos, rama: entrega.rama, base: entrega.base };
-  }
-  if (seco.codigo !== 0) throw falla("entrega_merge", 409, corto(seco.stderr || seco.stdout, MAX_ERROR));
-  const mezcla = await ejecutarGit(entrega.repo, [...(await autorSiFalta(entrega.repo)),
-    "-c", "commit.gpgsign=false", "-c", "rerere.enabled=false",
-    "merge", "--no-ff", "--no-edit", "--no-gpg-sign", "--no-autostash",
-    "-m", `Junta la entrega ${entrega.rama} en ${entrega.base}`, entrega.rama], { timeout: 120_000 });
-  if (mezcla.codigo !== 0) {
-    // no debería pasar tras la comprobación en seco; si pasa, la base vuelve a como estaba
-    await ejecutarGit(entrega.repo, ["merge", "--abort"], { timeout: 30_000 }).catch(() => null);
-    throw falla("entrega_merge", 409, corto(mezcla.stderr || mezcla.stdout, MAX_ERROR));
-  }
-  const cabeza = await ejecutarGit(entrega.repo, ["rev-parse", "HEAD"], { timeout: 15_000 });
-  marcarEntrega(entrega.id, { juntada_en: Date.now(), conflictos_juntar: [] },
-    `Entrega ${entrega.rama} juntada em ${entrega.base}.`);
-  return { id: entrega.id, juntada: true, rama: entrega.rama, base: entrega.base, sha: cabeza.stdout.trim() };
-}
-
-export async function descartarEntrega(id, confirmado) {
-  if (confirmado !== true) throw falla("confirmacion", 400);
-  const entrega = entregaComprobada(id);
-  if (entrega.activa) throw falla("entrega_activa", 409);
-  let worktreeRemovido = false;
-  if (entrega.worktree && fs.existsSync(entrega.worktree)) {
-    // solo se quita un worktree registrado de este repositorio, y nunca el principal
-    const lista = await ejecutarGit(entrega.repo, ["worktree", "list", "--porcelain"], { timeout: 15_000 });
-    const registrados = lista.stdout.split("\n").filter(l => l.startsWith("worktree ")).map(l => l.slice(9).trim());
-    const real = rutaReal(entrega.worktree);
-    if (!registrados.some(r => rutaReal(r) === real) || real === rutaReal(entrega.repo))
-      throw falla("entrega_worktree", 409);
-    const sucio = await suciosDe(entrega.worktree);
-    if (sucio === null) throw falla("entrega_worktree", 409);
-    if (sucio.length) throw falla("entrega_sucia", 409, sucio.slice(0, 20).join("\n"));
-    const quitar = await ejecutarGit(entrega.repo, ["worktree", "remove", entrega.worktree], { timeout: 60_000 });
-    if (quitar.codigo !== 0) throw falla("entrega_worktree", 409, corto(quitar.stderr || quitar.stdout, MAX_ERROR));
-    worktreeRemovido = true;
-  } else {
-    await ejecutarGit(entrega.repo, ["worktree", "prune"], { timeout: 30_000 }).catch(() => null);
-  }
-  // la rama solo se borra si su trabajo ya está en la base («-d» se niega si no; nunca «-D»)
-  let ramaBorrada = false;
-  const borrar = await ejecutarGit(entrega.repo, ["branch", "-d", entrega.rama], { timeout: 30_000 });
-  ramaBorrada = borrar.codigo === 0;
-  marcarEntrega(entrega.id, { descartada_en: Date.now(), conflictos_juntar: [] },
-    `Entrega ${entrega.rama} descartada${ramaBorrada ? "" : " (branch mantida: trabalho ainda não juntado)"}.`);
-  return { id: entrega.id, descartada: true, worktree_removido: worktreeRemovido,
-    rama_borrada: ramaBorrada, rama_conservada: !ramaBorrada, rama: entrega.rama };
-}
-
-export async function pedirAjusteEntrega(id, pedido) {
-  const textoPedido = typeof pedido === "string" ? pedido.trim().slice(0, 2000) : "";
-  if (!textoPedido) throw falla("pedido", 400);
-  const entrega = entregaComprobada(id);
-  if (entrega.tipo === "equipo") return { id: entrega.id, equipo: true, revision: pedirAjusteRevision(entrega.id, textoPedido) };
-  if (entrega.activa) throw falla("entrega_activa", 409);
-  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
-  if (!entrega.agente || !usaRama(entrega.agente)) throw falla("entrega_agente", 409);
-  if (!entrega.worktree || !fs.existsSync(entrega.worktree)) throw falla("entrega_worktree", 409);
-  if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
-  if (!comandoDirecto(entrega.agente, entrega.worktree, "")) throw falla("sin_cli", 503, `${nombreAgente(entrega.agente)} não instalado`);
-  const sucio = await suciosDe(entrega.worktree);
-  if (sucio === null) throw falla("entrega_worktree", 409);
-  if (sucio.length) throw falla("entrega_sucia", 409, sucio.slice(0, 20).join("\n"));
-  const ref = await ejecutarGit(entrega.worktree, ["symbolic-ref", "--quiet", "--short", "HEAD"], { timeout: 15_000 });
-  if (ref.stdout.trim() !== entrega.rama) throw falla("entrega_rama", 409);
-  const registro = entrega.registro;
-  const prompt = [
-    "Ajuste pedido na revisão da entrega. Trabalhe apenas neste diretório, na branch atual.",
-    "Não publique alterações nem faça merge. Preserve o restante da entrega.",
-    `Pedido de ajuste: ${textoPedido}`,
-    COMMIT_AL_TERMINAR,
-  ].join("\n").slice(0, MAX_PROMPT);
-  const nueva = iniciarEjecucion({ agente: entrega.agente, titulo: "Ajuste da entrega", prompt, modo: "directo",
-    rama: entrega.rama, worktree: entrega.worktree, repo: entrega.repo, base: entrega.base, base_sha: entrega.base_sha,
-    proyecto: registro.proyecto, ruta: registro.ruta });
-  marcarEntrega(entrega.id, { conflictos_juntar: [], juntada_en: 0, descartada_en: 0 });
-  return { id: nueva.id, agente: entrega.agente, entrega: entrega.id };
-}
-
-
-// ---- «Repetir pedido» y «Continuar» (item 6): relanzar el mismo pedido o seguir la entrega ----
-// «Repetir» lanza un pedido NUEVO igual (mismo texto guardado, mismo agente o agentes) por el camino
-// normal de lanzamiento (ejecutar / ejecutarFlujo / delegarEnParalelo): worktree y rama nuevos, sin
-// pisar la entrega original, y vale aunque esté juntada o descartada. El texto es el que quedó
-// guardado (en una ejecución suelta, el prompt guardado, ≤ 4000 caracteres: la vista previa lo muestra
-// tal cual para confirmar). «Continuar» es el «Pedir ajuste» del item 2 con ese nombre: mensaje de
-// ajuste al mismo agente en el mismo worktree/rama (en el equipo, por el mecanismo de ajuste que ya
-// existe vía Muse; ningún agente tiene sesión retomable en el modo directo, así que es el mismo
-// agente en el mismo worktree, como en el item 2). Los dos gastan cuota: exigen «confirmado: true»
-// (la pantalla confirma mostrando agente y texto) y un lanzamiento en marcha por entrega bloquea el
-// segundo clic (409 «lanzamiento_en_curso»). Continuar una entrega descartada, activa o sin worktree
-// se recusa con aviso claro; nunca --force ni borrar trabajo.
-const lanzamientosEntrega = new Set();
-async function conLanzamientoEntrega(clave, fn) {
-  if (lanzamientosEntrega.has(clave)) throw falla("lanzamiento_en_curso", 409);
-  lanzamientosEntrega.add(clave);
-  try { return await fn(); } finally { lanzamientosEntrega.delete(clave); }
-}
-// el pedido original detrás de una entrega (ej-/fe-/pa-), o null si ya no está guardado
-function pedidoDeEntrega(e, id) {
-  if (typeof id !== "string") return null;
-  if (id.startsWith("pa-")) {
-    const intentos = ultimosIntentos(e.ejecuciones.filter(x => x.grupo_equipo === id))
-      .sort((a, b) => (a.paso || 0) - (b.paso || 0));
-    const textoPedido = intentos.find(x => x.pedido_equipo)?.pedido_equipo || "";
-    if (!intentos.length || !textoPedido.trim()) return null;
-    const revision = e.revisiones_equipo.find(r => r.grupo === id);
-    return { id, tipo: "equipo", titulo: corto(textoPedido.split("\n")[0], MAX_TITULO), texto: textoPedido,
-      agentes: intentos.map(x => x.agente),
-      pasos: intentos.map(x => ({ agente: x.agente, instruccion: x.instruccion_equipo || "",
-        ...(x.canal_muse ? { canal_muse: x.canal_muse } : {}) })),
-      proyecto: intentos.find(x => x.proyecto)?.proyecto,
-      verificacion: intentos.find(x => x.verificacion_equipo)?.verificacion_equipo || "",
-      origen_equipo: intentos.find(x => x.origen_equipo)?.origen_equipo,
-      activa: intentos.some(x => ACTIVOS.has(x.estado)) || revision?.estado === "reuniendo" || Boolean(revision && revisionOcupada(revision)),
-      descartada: Boolean(revision?.descartada_en) };
-  }
-  if (id.startsWith("fe-")) {
-    const fe = e.flujos_ejec.find(f => f.id === id);
-    if (!fe || !fe.tarea?.trim() || !pasosValidos(fe.definicion)) return null;
-    return { id, tipo: "flujo", titulo: fe.nombre || corto(fe.tarea.split("\n")[0], MAX_TITULO), texto: fe.tarea,
-      agentes: fe.definicion.map(p => p.agente), definicion: fe.definicion.map(p => ({ ...p })),
-      flujo_id: fe.flujo_id, nombre: fe.nombre,
-      proyecto: fe.proyecto || "ninguno", origen_equipo: fe.origen_equipo,
-      activa: fe.estado === "ejecutando", descartada: Boolean(fe.descartada_en) };
-  }
-  const ej = buscarEj(e, id);
-  if (!ej) return null;
-  if (ej.ejecucion_flujo) return pedidoDeEntrega(e, ej.ejecucion_flujo);
-  if (ej.revision_equipo) return pedidoDeEntrega(e, ej.revision_equipo);
-  if (ej.grupo_equipo && e.ejecuciones.some(x => x.grupo_equipo === ej.grupo_equipo))
-    return pedidoDeEntrega(e, ej.grupo_equipo);
-  if (!ej.prompt?.trim()) return null;
-  return { id, tipo: "ejecucion", titulo: ej.titulo || corto(ej.prompt.split("\n")[0], MAX_TITULO),
-    texto: ej.prompt, agentes: [ej.agente], agente: ej.agente,
-    proyecto: ej.proyecto || (usaRama(ej.agente) ? "ninguno" : undefined),
-    activa: ACTIVOS.has(ej.estado), descartada: Boolean(ej.descartada_en) };
-}
-// ¿se puede repetir? el proyecto tiene que seguir vinculado (o ser tarea suelta / sin rama)
-function motivoNoRepetir(pedido, proyectos) {
-  if (!pedido) return "pedido_no_guardado";
-  if (pedido.activa) return "entrega_activa";
-  if (pedido.tipo === "equipo" && (!pedido.proyecto || pedido.pasos.length < 2
-    || new Set(pedido.pasos.map(p => p.agente)).size !== pedido.pasos.length
-    || pedido.pasos.some(p => !p.instruccion.trim()))) return "pedido_no_guardado";
-  if (pedido.proyecto && pedido.proyecto !== "ninguno") {
-    const lista = typeof proyectos === "function" ? proyectos() : proyectos;
-    if (!lista?.[pedido.proyecto]?.ruta) return "proyecto_indisponible";
-  }
-  return null;
-}
-export function vistaRepetirEntrega(id, proyectos) {
-  const e = leerGuardado();
-  const pedido = pedidoDeEntrega(e, id);
-  if (!pedido) throw falla("pedido_no_guardado", 404);
-  const entrega = entregaDe(e, pedido.id);
-  const motivo = motivoNoRepetir(pedido, proyectos);
-  const lista = typeof proyectos === "function" ? proyectos() : proyectos;
-  return { id: pedido.id, tipo: pedido.tipo, titulo: pedido.titulo, texto: pedido.texto.slice(0, MAX_TAREA),
-    agentes: pedido.agentes, puede_repetir: !motivo, ...(motivo ? { motivo } : {}),
-    ...(pedido.proyecto && pedido.proyecto !== "ninguno" && lista?.[pedido.proyecto]?.nombre
-      ? { proyecto_nombre: lista[pedido.proyecto].nombre } : {}),
-    puede_continuar: Boolean(entrega && entrega.rama && !entrega.activa && !pedido.descartada
-      && entrega.worktree && fs.existsSync(entrega.worktree)) };
-}
-export async function repetirEntrega(id, confirmado, proyectos, vincular) {
-  if (confirmado !== true) throw falla("confirmacion", 400);
-  const pedido = pedidoDeEntrega(leerGuardado(), id);
-  if (!pedido) throw falla("pedido_no_guardado", 404);
-  const motivo = motivoNoRepetir(pedido, proyectos);
-  if (motivo) throw falla(motivo, motivo === "proyecto_indisponible" ? 409 : 409);
-  return conLanzamientoEntrega(`repetir:${pedido.id}`, async () => {
-    let nuevo;
-    if (pedido.tipo === "equipo") {
-      nuevo = await delegarEnParalelo({ pasos: pedido.pasos, proyecto: pedido.proyecto, tarea: pedido.texto,
-        verificacion: pedido.verificacion, origen_equipo: pedido.origen_equipo }, proyectos, vincular);
-    } else if (pedido.tipo === "flujo") {
-      nuevo = await ejecutarFlujo({ id: pedido.flujo_id, proyecto: pedido.proyecto, tarea: pedido.texto,
-        evitar_sin_cuota: true, origen_equipo: pedido.origen_equipo }, proyectos, vincular,
-        { definicion: pedido.definicion, nombre: pedido.nombre });
-    } else {
-      // sin tarea_id ni canal_muse: es un pedido nuevo, no mueve la tarea del panel ni sigue la conversa
-      nuevo = await ejecutar({ agente: pedido.agente, prompt: pedido.texto, titulo: pedido.titulo,
-        proyecto: pedido.proyecto, evitar_sin_cuota: true }, proyectos, vincular);
-    }
-    cambiar(e => anotarOrquestacion(e, `Pedido repetido: ${pedido.titulo}`));
-    return { id: pedido.id, tipo: pedido.tipo, repetido: true, nuevo };
-  });
-}
-export async function continuarEntrega(id, pedido, confirmado) {
-  if (confirmado !== true) throw falla("confirmacion", 400);
-  const entrega = entregaDe(leerGuardado(), id);
-  if (!entrega) throw falla("no_existe", 404);
-  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
-  if (entrega.activa) throw falla("entrega_activa", 409);
-  return conLanzamientoEntrega(`continuar:${entrega.id}`, () => pedirAjusteEntrega(entrega.id, pedido));
-}
-
-// ---- «Rodar testes» antes de aprobar (item 5): tarea de pruebas detectada, en el worktree ----
-// Mecanismo de confianza existente (puente_pc.mjs): las tareas detectadas del proyecto solo se ejecutan
-// si la persona confió en esa lista exacta (huella sha256 de nombres+comandos y de los cuerpos que los
-// definen, guardada como «huellaTareas» en el proyecto vinculado). Aquí se replica la detección y la
-// huella (espejo de tareasDe/cuerposTareas/huellaTareas de puente_pc.mjs: si cambia allí, cambiar aquí)
-// y solo se corre una tarea DE PRUEBAS, con argumentos en lista y sin shell, dentro del worktree y solo
-// tras el clique. Además, como en la revisión del equipo (correrPruebasRevision), la definición de la
-// tarea no puede haber cambiado desde la base: si el agente cambió el script «test» o el Makefile, se
-// recusa («pruebas_modificadas») en vez de ejecutar un comando nuevo que nadie aprobó. Las tareas de
-// .codestudio/tareas.json no se ofrecen aquí: su comando es texto libre y exigiría shell.
-function tareasDetectadasDe(ruta) {
-  const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
-  const propio = leer(".codestudio/tareas.json");
-  if (propio) try { for (const t of JSON.parse(propio)) if (t && t.nombre && t.comando) tareas.push({ nombre: String(t.nombre), comando: String(t.comando), origen: ".codestudio/tareas.json" }); } catch {}
-  const pkg = leer("package.json");
-  if (pkg) try { for (const n of Object.keys(JSON.parse(pkg).scripts || {})) if (/^[\w:.-]{1,80}$/.test(n)) tareas.push({ nombre: `npm: ${n}`, comando: `npm run ${n}`, origen: "package.json" }); } catch {}
-  const make = leer("Makefile");
-  if (make) for (const m of make.matchAll(/^([A-Za-z0-9][\w.-]*):(?!=)/gm)) tareas.push({ nombre: `make: ${m[1]}`, comando: `make ${m[1]}`, origen: "Makefile" });
-  if (leer("requirements.txt") != null) tareas.push({ nombre: "pip: instalar dependências", comando: "python3 -m pip install -r requirements.txt", origen: "requirements.txt" });
-  let hayTests = false;
-  try { hayTests = fs.existsSync(path.join(ruta, "tests")) || fs.readdirSync(ruta).some(n => /^test_.*\.py$|_test\.py$/.test(n)); } catch {}
-  if (hayTests) tareas.push({ nombre: "pytest: rodar os testes", comando: "python3 -m pytest -q", origen: "testes" });
-  if (leer("wrangler.toml") != null) tareas.push({ nombre: "wrangler: testar local", comando: "npx wrangler dev", origen: "wrangler.toml" });
-  return tareas;
-}
-function cuerposTareasDe(ruta) {
-  const leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
-  let scripts = null;
-  const pkg = leer("package.json");
-  if (pkg != null) { try { scripts = JSON.parse(pkg).scripts ?? null; } catch { scripts = { "(package.json inválido)": pkg }; } }
-  return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json"),
-    requirements: leer("requirements.txt"), wrangler: leer("wrangler.toml") };
-}
-export function huellaTareasProyecto(ruta) {
-  return crypto.createHash("sha256")
-    .update(JSON.stringify({ tareas: tareasDetectadasDe(ruta).map(t => [t.nombre, t.comando]), ...cuerposTareasDe(ruta) }))
-    .digest("hex");
-}
-// ¿el proyecto de la entrega es confiable? La huella guardada tiene que ser la de las tareas actuales
-// de la carpeta principal del proyecto (la base), igual que en /pc/tareas.
-function proyectoConfiable(entrega, proyectos) {
-  const lista = typeof proyectos === "function" ? proyectos() : proyectos;
-  if (!lista || typeof lista !== "object" || !entrega.repo) return false;
-  for (const p of Object.values(lista)) {
-    if (!p?.ruta || rutaReal(p.ruta) !== rutaReal(entrega.repo)) continue;
-    return typeof p.huellaTareas === "string" && p.huellaTareas === huellaTareasProyecto(entrega.repo);
-  }
-  return false;
-}
-// tareas de pruebas detectadas en el worktree, cada una con su argv fijo (nunca shell)
-function tareasPruebaDe(ruta) {
-  if (!ruta || !fs.existsSync(ruta)) return [];
-  const tareas = [], leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
-  const pkg = leer("package.json");
-  if (pkg) try {
-    const script = JSON.parse(pkg).scripts?.test;
-    if (typeof script === "string" && script.trim())
-      tareas.push({ id: "npm-test", nombre: "npm: test", comando: "npm test", origen: "package.json",
-        argv: ["npm", "--ignore-scripts", "test"] });
-  } catch {}
-  const make = leer("Makefile");
-  if (make) for (const objetivo of ["test", "check"])
-    if (new RegExp(`^${objetivo}:(?!=)`, "m").test(make))
-      tareas.push({ id: `make-${objetivo}`, nombre: `make: ${objetivo}`, comando: `make ${objetivo}`,
-        origen: "Makefile", argv: ["make", objetivo] });
-  let hayTests = false;
-  try { hayTests = fs.existsSync(path.join(ruta, "tests")) || fs.readdirSync(ruta).some(n => /^test_.*\.py$|_test\.py$/.test(n)); } catch {}
-  if (hayTests) tareas.push({ id: "pytest", nombre: "pytest: rodar os testes",
-    comando: "python3 -m pytest -q", origen: "testes", argv: ["python3", "-m", "pytest", "-q"] });
-  return tareas;
-}
-// la definición de la tarea no puede haber cambiado desde la base (mismo criterio de la revisión del equipo)
-async function definicionPruebaCambiada(entrega, tarea) {
-  if (tarea.id === "pytest") return false;   // comando fijo nuestro; los tests son el código del proyecto confiable
-  const archivo = tarea.id === "npm-test" ? "package.json" : "Makefile";
-  const enBase = await ejecutarGit(entrega.repo, ["show", `${entrega.base_sha}:${archivo}`], { timeout: 5000 });
-  let actual = null;
-  try { actual = fs.readFileSync(path.join(entrega.worktree, archivo), "utf8"); } catch {}
-  if (tarea.id === "npm-test") {
-    const script = json => { try { return JSON.parse(json).scripts?.test; } catch { return undefined; } };
-    return script(enBase.codigo === 0 ? enBase.stdout : "") !== script(actual || "");
-  }
-  return (enBase.codigo === 0 ? enBase.stdout : null) !== actual;
-}
-const pruebasEntregaVivas = new Map();   // id de entrega → { proc, cancelado }
-const tiempoPruebasEntrega = () => Number(process.env.CODESTUDIO_ORQ_TIEMPO_PRUEBAS) || 180_000;
-export async function probarEntrega(id, tareaId, proyectos) {
-  const entrega = entregaComprobada(id);
-  if (entrega.activa) throw falla("entrega_activa", 409);
-  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
-  if (!entrega.worktree || !fs.existsSync(entrega.worktree)) throw falla("entrega_worktree", 409);
-  if (pruebasEntregaVivas.has(entrega.id)) throw falla("pruebas_en_marcha", 409);
-  // se registra ya, antes de las comprobaciones con await: un segundo clique no cuela otra ejecución
-  const viva = { proc: null, cancelado: false };
-  pruebasEntregaVivas.set(entrega.id, viva);
-  try {
-  const tareas = tareasPruebaDe(entrega.worktree);
-  if (!tareas.length) throw falla("sin_pruebas", 409);
-  const tarea = tareaId ? tareas.find(t => t.id === tareaId)
-    : tareas.length === 1 ? tareas[0] : null;
-  if (!tarea) throw falla("elegir_prueba", 400, tareas.map(t => t.nombre).join("\n"));
-  if (!proyectoConfiable(entrega, proyectos)) throw falla("no_confiable", 409);
-  if (await definicionPruebaCambiada(entrega, tarea)) throw falla("pruebas_modificadas", 409);
-  const exe = buscarEjecutable(tarea.argv[0]);
-  if (!exe) throw falla("sin_herramienta", 503, tarea.argv[0]);
-  const { punta: puntaRama } = await archivosEntrega(entrega);
-  const inicio = Date.now();
-  const resultado = await new Promise(resolver => {
-    const env = { PATH: process.env.PATH || "/usr/bin:/bin", LANG: process.env.LANG || "C.UTF-8",
-      CI: "1", GIT_TERMINAL_PROMPT: "0" };
-    const proc = spawn(exe, tarea.argv.slice(1),
-      { cwd: entrega.worktree, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-    viva.proc = proc;
-    if (viva.cancelado && proc.pid) { try { process.kill(-proc.pid, "SIGKILL"); } catch {} }
-    let salida = "", cerrado = false;
-    const agregar = datos => { salida = (salida + datos.toString()).slice(-8000); };
-    const terminar = estado => {
-      if (cerrado) return;
-      cerrado = true;
-      clearTimeout(reloj);
-      pruebasEntregaVivas.delete(entrega.id);
-      resolver({ estado: viva.cancelado ? "cancelado" : estado, salida });
-    };
-    proc.stdout.on("data", agregar);
-    proc.stderr.on("data", agregar);
-    proc.once("error", err => { agregar(err.message); terminar("fallaron"); });
-    proc.once("close", codigo => terminar(codigo === 0 ? "aprobadas" : "fallaron"));
-    const reloj = setTimeout(() => {
-      if (proc.pid) { try { process.kill(-proc.pid, "SIGKILL"); } catch {} }
-      terminar("tiempo");
-    }, tiempoPruebasEntrega());
-  });
-  const fin = Date.now();
-  const guardado = { estado: resultado.estado, tarea: tarea.id, nombre: tarea.nombre,
-    comando: tarea.comando, origen: tarea.origen, inicio, fin, duracion_ms: fin - inicio,
-    punta: puntaRama, salida: resultado.salida.slice(-4000) };
-  marcarEntrega(entrega.id, { pruebas_entrega: guardado });
-  return { id: entrega.id, ...guardado };
-  } catch (error) {
-    if (!viva.proc) pruebasEntregaVivas.delete(entrega.id);
-    throw error;
-  }
-}
-export function cancelarPruebasEntrega(id) {
-  const viva = pruebasEntregaVivas.get(id);
-  if (!viva) throw falla("sin_pruebas_en_marcha", 409);
-  viva.cancelado = true;
-  if (viva.proc?.pid) { try { process.kill(-viva.proc.pid, "SIGKILL"); } catch {} }
-  return { id, cancelando: true };
-}
-
-// ---- pendientes con acción clara (para la vista del panel; solo se añade a la respuesta) ----
-// Cada entrega/ejecución se reduce a lo que falta hacer: "conflicto" (resolver conflicto), "error"
-// (falló: ver error), "revisar" (revisar el resultado), "aprobar" (aprobar) o "esperando" (aguardando
-// agente). Lo concluido/aprobado/cancelado no es pendiente y no sale. Orden: lo que más desbloquea
-// primero (conflictos y fallos, después revisiones, después aprobaciones, por último esperando) y,
-// dentro de cada grupo, lo más antiguo primero.
-const ORDEN_PENDENCIA = { conflicto: 0, error: 1, revisar: 2, aprobar: 3, esperando: 4 };
-function accionDeRevision(revision) {
-  if (!revision || revision.aprobada || revision.juntada_en || revision.descartada_en) return null;
-  if (revision.conflictos_juntar?.length) return "conflicto";
-  if (revision.estado === "conflicto") return "conflicto";
-  if (revision.estado === "error") return "error";
-  if (revision.estado === "reuniendo") return "esperando";
-  if (revision.estado !== "terminado") return null;
-  if (["consultando", "corrigiendo", "verificando"].includes(revision.revision_estado)) return "esperando";
-  // el mismo criterio con el que la pantalla ofrece «Aprovar entrega»
-  if (revision.pruebas === "aprobadas" && (revision.revision_estado === "concluida"
-    || (revision.revision_estado === "parecer" && !revision.ajuste))) return "aprobar";
-  return "revisar";
-}
-function accionDeIntentos(intentos) {
-  const ultimos = ultimosIntentos(intentos);
-  if (!ultimos.length) return null;
-  if (ultimos.every(e => e.juntada_en || e.descartada_en)) return null;
-  if (ultimos.some(e => e.conflictos_juntar?.length)) return "conflicto";
-  if (ultimos.some(e => ACTIVOS.has(e.estado))) return "esperando";
-  if (ultimos.some(e => e.estado === "error")) return "error";
-  if (ultimos.some(e => e.estado === "terminado")) return "revisar";
-  return null;   // solo canceladas: nada que hacer
-}
-export function pendenciasOrquestacion(e) {
-  const pendientes = [];
-  const anadir = (id, tipo, accion, titulo, inicio, agente) => {
-    if (accion) pendientes.push({ id, tipo, accion, titulo: corto(texto(titulo, 400) || "(sem título)", MAX_TITULO),
-      inicio: Number(inicio) || 0, ...(agente ? { agente } : {}) });
-  };
-  // grupos en paralelo (la entrega del equipo): manda la revisión si existe
-  const grupos = new Map();
-  for (const x of e.ejecuciones) {
-    if (!x.grupo_equipo) continue;
-    if (!grupos.has(x.grupo_equipo)) grupos.set(x.grupo_equipo, []);
-    grupos.get(x.grupo_equipo).push(x);
-  }
-  for (const [grupo, intentos] of grupos) {
-    const revision = e.revisiones_equipo.find(r => r.grupo === grupo);
-    const accion = revision ? accionDeRevision(revision) : accionDeIntentos(intentos);
-    anadir(grupo, "equipo", accion, intentos[0].pedido_equipo || intentos[0].titulo,
-      Math.min(...intentos.map(x => x.inicio || 0)), revision?.agente);
-  }
-  // flujos en secuencia
-  for (const f of e.flujos_ejec) {
-    const accion = f.juntada_en || f.descartada_en ? null
-      : f.conflictos_juntar?.length ? "conflicto"
-      : f.estado === "ejecutando" ? "esperando" : f.estado === "error" ? "error"
-      : f.estado === "terminado" ? "revisar" : null;
-    anadir(f.id, "flujo", accion, f.nombre || f.tarea, f.inicio);
-  }
-  // ejecuciones sueltas (las de un grupo/flujo y las correcciones ya salen por su entrega)
-  for (const x of e.ejecuciones) {
-    if (x.grupo_equipo || x.ejecucion_flujo || x.revision_equipo) continue;
-    anadir(x.id, "ejecucion", accionDeIntentos([x]), x.titulo, x.inicio, x.agente);
-  }
-  return pendientes
-    .sort((a, b) => ORDEN_PENDENCIA[a.accion] - ORDEN_PENDENCIA[b.accion] || a.inicio - b.inicio)
-    .slice(0, MAX_LISTA);
-}
-
-// ---- historial de pedidos (para comparar agentes) ----
-// Una entrada por pedido: ejecución suelta (ej-), flujo (fe-) o equipo (pa-). Se DERIVA de lo guardado
-// (ejecuciones, flujos_ejec, revisiones_equipo) y se funde en «historial» del mismo orquestacion.json en cada
-// escritura y al leer la ruta: así los pedidos de antes de este registro aparecen (resultado inferido del estado
-// cuando no hay juntada_en/descartada_en) y los que salen de las listas podadas quedan en el historial con su
-// último resultado conocido. Solo se guarda lo compacto: título resumido, agentes con su duración y resultado;
-// ni prompts ni contenido de archivos. Techo: los MAX_HISTORIAL pedidos más recientes.
-const RESULTADOS_HISTORIAL = ["juntado", "descartado", "conflicto", "fallo", "cancelado", "terminado", "en_curso"];
-const duracionDe = x => Number.isFinite(x?.duracion_ms) ? x.duracion_ms
-  : Number.isFinite(x?.fin) && Number.isFinite(x?.inicio) && x.fin >= x.inicio ? x.fin - x.inicio : undefined;
-function agentesHistorial(intentos) {
-  const porAgente = new Map();
-  for (const x of intentos) {
-    if (!AGENTES_EJECUTAN.includes(x.agente)) continue;
-    const d = duracionDe(x);
-    const previo = porAgente.get(x.agente);
-    porAgente.set(x.agente, previo === undefined && d === undefined ? undefined : (previo || 0) + (d || 0));
-  }
-  return [...porAgente].map(([agente, d]) => ({ agente, ...(d === undefined ? {} : { duracion_ms: Math.round(d) }) }));
-}
-function resultadoHistorial({ juntada_en, descartada_en, conflictos, estado }) {
-  if (juntada_en) return "juntado";
-  if (descartada_en) return "descartado";
-  if (conflictos?.length) return "conflicto";
-  if (estado === "error") return "fallo";
-  if (estado === "cancelado") return "cancelado";
-  if (["iniciando", "trabajando", "ejecutando", "reuniendo"].includes(estado)) return "en_curso";
-  return "terminado";
-}
-export function historialDeEstado(e) {
-  const entradas = [];
-  const anadir = (id, tipo, titulo, intentos, resultado, inicio, fin) => {
-    const duraciones = intentos.map(duracionDe).filter(d => d !== undefined);
-    const total = Number.isFinite(fin) && Number.isFinite(inicio) && fin >= inicio ? fin - inicio
-      : duraciones.length ? Math.max(...duraciones) : undefined;
-    entradas.push({ id, tipo, titulo: corto(texto(titulo, 400) || "(sem título)", MAX_TITULO),
-      agentes: agentesHistorial(intentos), inicio: Number(inicio) || 0,
-      ...(Number.isFinite(fin) ? { fin } : {}),
-      ...(total === undefined ? {} : { duracion_ms: Math.round(total) }), resultado });
-  };
-  // equipo: manda la revisión si existe; si no, los últimos intentos de cada tarea
-  const grupos = new Map();
-  for (const x of e.ejecuciones || []) {
-    if (!x.grupo_equipo) continue;
-    if (!grupos.has(x.grupo_equipo)) grupos.set(x.grupo_equipo, []);
-    grupos.get(x.grupo_equipo).push(x);
-  }
-  for (const r of e.revisiones_equipo || []) if (!grupos.has(r.grupo)) grupos.set(r.grupo, []);
-  for (const [grupo, intentos] of grupos) {
-    const revision = (e.revisiones_equipo || []).find(r => r.grupo === grupo);
-    const ultimos = ultimosIntentos(intentos);
-    const resultado = revision
-      ? resultadoHistorial({ juntada_en: revision.juntada_en, descartada_en: revision.descartada_en,
-          conflictos: revision.conflictos_juntar?.length || revision.estado === "conflicto" ? [1] : [],
-          estado: revision.estado })
-      : ultimos.length && ultimos.every(x => x.juntada_en || x.descartada_en)
-        ? (ultimos.some(x => x.juntada_en) ? "juntado" : "descartado")
-        : resultadoHistorial({ conflictos: ultimos.flatMap(x => x.conflictos_juntar || []),
-            estado: ultimos.some(x => ACTIVOS.has(x.estado)) ? "trabajando"
-              : ultimos.some(x => x.estado === "error") ? "error"
-              : ultimos.some(x => x.estado === "terminado") ? "terminado" : "cancelado" });
-    const inicios = [...intentos.map(x => x.inicio), revision?.inicio].filter(Number.isFinite);
-    const fines = [...intentos.map(x => x.fin), revision?.fin].filter(Number.isFinite);
-    anadir(grupo, "equipo", intentos[0]?.pedido_equipo || intentos[0]?.titulo, intentos, resultado,
-      inicios.length ? Math.min(...inicios) : 0, fines.length ? Math.max(...fines) : undefined);
-  }
-  // flujos en secuencia: los agentes salen de los pasos ejecutados (o de la definición, si ya se podaron)
-  for (const f of e.flujos_ejec || []) {
-    const pasos = (f.pasos || []).map(id => (e.ejecuciones || []).find(x => x.id === id)).filter(Boolean);
-    const intentos = pasos.length ? pasos : (f.definicion || []).map(p => ({ agente: p.agente }));
-    anadir(f.id, "flujo", f.nombre || f.tarea, intentos,
-      resultadoHistorial({ juntada_en: f.juntada_en, descartada_en: f.descartada_en,
-        conflictos: f.conflictos_juntar, estado: f.estado }), f.inicio, f.fin);
-  }
-  // ejecuciones sueltas (las de grupo/flujo y las correcciones ya salen por su pedido)
-  for (const x of e.ejecuciones || []) {
-    if (x.grupo_equipo || x.ejecucion_flujo || x.revision_equipo) continue;
-    anadir(x.id, "ejecucion", x.titulo, [x],
-      resultadoHistorial({ juntada_en: x.juntada_en, descartada_en: x.descartada_en,
-        conflictos: x.conflictos_juntar, estado: x.estado }), x.inicio, x.fin);
-  }
-  return entradas.sort((a, b) => a.inicio - b.inicio);
-}
-// funde lo derivado en el registro guardado: lo presente manda (un ajuste puede des-juntar), lo podado se queda
-export function registrarHistorial(e) {
-  const porId = new Map((Array.isArray(e.historial) ? e.historial : []).map(h => [h.id, h]));
-  for (const entrada of historialDeEstado(e)) porId.set(entrada.id, entrada);
-  e.historial = [...porId.values()].sort((a, b) => a.inicio - b.inicio).slice(-MAX_HISTORIAL);
-  return e.historial;
-}
-// resumen por agente, solo con lo que los datos sostienen (sin cota: no está en el registro)
-export function resumenHistorial(historial) {
-  const resumen = [];
-  for (const agente of AGENTES_EJECUTAN) {
-    const suyos = (historial || []).filter(h => h.agentes?.some(a => a.agente === agente));
-    if (!suyos.length) continue;
-    const cuenta = resultado => suyos.filter(h => h.resultado === resultado).length;
-    const duraciones = suyos.filter(h => h.resultado !== "en_curso")
-      .map(h => h.agentes.find(a => a.agente === agente)?.duracion_ms)
-      .filter(d => Number.isFinite(d)).sort((a, b) => a - b);
-    const mediana = duraciones.length
-      ? (duraciones.length % 2 ? duraciones[(duraciones.length - 1) / 2]
-        : Math.round((duraciones[duraciones.length / 2 - 1] + duraciones[duraciones.length / 2]) / 2)) : undefined;
-    resumen.push({ agente, pedidos: suyos.length, juntados: cuenta("juntado"), descartados: cuenta("descartado"),
-      fallos: cuenta("fallo"), cancelados: cuenta("cancelado"), conflictos: cuenta("conflicto"),
-      terminados: cuenta("terminado"), en_curso: cuenta("en_curso"),
-      ...(duraciones.length ? { duracion_media_ms: Math.round(duraciones.reduce((s, d) => s + d, 0) / duraciones.length),
-        duracion_mediana_ms: mediana } : {}) });
-  }
-  return resumen;
-}
-export function historialPedidos() {
-  const e = leerGuardado();
-  const antes = JSON.stringify(e.historial || []);
-  registrarHistorial(e);   // al leer también: los datos de antes de este registro quedan guardados
-  if (JSON.stringify(e.historial) !== antes) guardarOrquestacion(e);
-  return { historial: [...e.historial].sort((a, b) => b.inicio - a.inicio)
-      .map(h => ({ ...h, repetivel: Boolean(pedidoDeEntrega(e, h.id)) })),
-    resumen: resumenHistorial(e.historial), limite: MAX_HISTORIAL };
-}
-
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
-    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar",
-    "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar",
-    "/pc/orquestacion/entrega/pruebas", "/pc/orquestacion/entrega/pruebas/cancelar",
-    "/pc/orquestacion/entrega/repetir", "/pc/orquestacion/entrega/continuar",
-    "/pc/orquestacion/historial"];
+    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar"];
   if (!rutas.includes(ruta)) return false;
-  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega", "/pc/orquestacion/historial"].includes(ruta) ? "GET"
-    : ["/pc/orquestacion/flujos", "/pc/orquestacion/entrega/repetir"].includes(ruta) ? null : "POST";
+  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado"].includes(ruta) ? "GET"
+    : ruta === "/pc/orquestacion/flujos" ? null : "POST";
   try {
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
     reanudar();
@@ -2892,48 +2128,12 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/equipo/revision-muse": responder(200, pedirRevisionMuse((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/equipo/aprobar-revision": responder(200, await aprobarRevision((await leerCuerpo(req)).id)); break;
       case "/pc/orquestacion/equipo/abrir-revision": responder(200, abrirRevision((await leerCuerpo(req)).id, vincular)); break;
-      case "/pc/orquestacion/entrega":
-        responder(200, await revisarEntrega(url?.searchParams?.get("id") || "", url?.searchParams?.get("archivo") || "", proyectos));
-        break;
-      case "/pc/orquestacion/entrega/juntar": responder(200, await juntarEntrega((await leerCuerpo(req)).id)); break;
-      case "/pc/orquestacion/entrega/ajuste": {
-        const c = await leerCuerpo(req);
-        responder(200, await pedirAjusteEntrega(c?.id, c?.pedido));
-        break;
-      }
-      case "/pc/orquestacion/entrega/descartar": {
-        const c = await leerCuerpo(req);
-        responder(200, await descartarEntrega(c?.id, c?.confirmado));
-        break;
-      }
-      case "/pc/orquestacion/entrega/pruebas": {
-        const c = await leerCuerpo(req);
-        responder(200, await probarEntrega(c?.id, typeof c?.tarea === "string" ? c.tarea : "", proyectos));
-        break;
-      }
-      case "/pc/orquestacion/entrega/pruebas/cancelar":
-        responder(200, cancelarPruebasEntrega((await leerCuerpo(req)).id));
-        break;
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));
         else responder(405, { error: "metodo" });
         break;
       case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular)); break;
-      case "/pc/orquestacion/entrega/repetir": {
-        if (req.method === "GET") responder(200, vistaRepetirEntrega(url?.searchParams?.get("id") || "", proyectos));
-        else if (req.method === "POST") {
-          const c = await leerCuerpo(req);
-          responder(200, await repetirEntrega(c?.id, c?.confirmado, proyectos, vincular));
-        } else responder(405, { error: "metodo" });
-        break;
-      }
-      case "/pc/orquestacion/entrega/continuar": {
-        const c = await leerCuerpo(req);
-        responder(200, await continuarEntrega(c?.id, c?.pedido, c?.confirmado));
-        break;
-      }
-      case "/pc/orquestacion/historial": responder(200, historialPedidos()); break;
       case "/pc/orquestacion/flujos/ejecuciones":
         responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));
         break;

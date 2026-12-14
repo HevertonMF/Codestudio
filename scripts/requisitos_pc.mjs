@@ -92,7 +92,6 @@ export async function requisitosPc() {
     programa("node", "Node.js", "node", ["--version"], "sudo apt install nodejs (ou a versão LTS pelo nvm: nvm install --lts)"),
     programa("npm", "npm", "npm", ["--version"], "sudo apt install npm"),
     programa("wrangler", "Wrangler (Cloudflare)", "wrangler", ["--version"], "npm install -g wrangler"),
-    programa("prettier", "Prettier (formatar JS/CSS/HTML)", "prettier", ["--version"], "npm install -g prettier"),
     programa("git", "Git", "git", ["--version"], "sudo apt install git"),
     ollama(),
     programa("adb", "adb (Android)", "adb", ["version"], "sudo apt install adb (ou o Platform-Tools do Android SDK)"),

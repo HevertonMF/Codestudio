@@ -22,7 +22,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, pendenciasOrquestacion, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
+import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
 
 import { bloqueoCuota, cuotasAgentes } from "./orquestracion_cuotas.mjs";
 
@@ -44,7 +44,7 @@ const urlOllama = () => `http://127.0.0.1:${Number(process.env.CODESTUDIO_ORQ_OL
 
 // ---- lo guardado ----
 // ejecuciones, flujos y flujos_ejec son de orquestracion_ejecutar.mjs (que también los valida)
-const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [], ejecuciones: [], flujos: [], flujos_ejec: [], revisiones_equipo: [], historial: [] });
+const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [], ejecuciones: [], flujos: [], flujos_ejec: [], revisiones_equipo: [] });
 const texto = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 function posicionesValidas(v) {
   const r = {};
@@ -257,8 +257,7 @@ export async function vistaOrquestacion() {
   const code = { id: "code", nombre: NOMBRES_AGENTES.code, estado: quienes.length || propias.length ? "trabajando" : "espera",
     detalle: quienes.length ? `coordenando ${quienes.join(", ")}` : propias.length ? `${plural(propias.length, "tarefa", "tarefas")} em execução` : "orquestrador" };
   if (filaCode) code.detalle += ` · ${filaCode} na fila`;
-  return { agentes: [code, ...agentes], tareas, posiciones: e.posiciones, registro: e.registro.slice(-MAX_REGISTRO),
-    pendencias: pendenciasOrquestacion(e), actualizado: Date.now() };
+  return { agentes: [code, ...agentes], tareas, posiciones: e.posiciones, registro: e.registro.slice(-MAX_REGISTRO), actualizado: Date.now() };
 }
 
 // ---- acciones (POST /pc/orquestacion) ----

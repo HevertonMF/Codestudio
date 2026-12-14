@@ -78,6 +78,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
+- [ ] Muse guardado — Editor VS Code, Orquestração nova e anotações (grupo 1) ficaram no branch muse-guardado; a main voltou ao estado de 1efa2b4 a pedido do Heverton (14/12). Trazer parte por parte quando ele pedir, sem mudar o que já estava — Claude
 - [ ] Orquestração — pendências com ação clara, revisar a entrega (diff, Juntar/Pedir ajuste/Descartar), avisos, histórico, testes antes de aprovar, repetir/continuar — Muse — FEITO, aguardando publicar — web/index.html (orquestacion), scripts/orquestacion*.mjs; começa quando a Lixeira terminar
 - [ ] Editor — árvore/Git com cache, terminal como no VS Code, diff antes de commitar, buscar e substituir, Ctrl+P, faixa Abrir pasta e nome cortado — Claude — web/index.html (editor), scripts/puente_disco.mjs, scripts/puente_pc.mjs; começa quando a Orquestração terminar
 ### CRM da assessoria — leva 2 (10/12/2026)
