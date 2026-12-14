@@ -3000,6 +3000,8 @@
     #editor #ideGitLateral .ide-diff { max-width:100%; overflow:auto; }
     #editor .ide-migas-espacio:not([hidden]) { display:flex; align-items:center; gap:4px; overflow-x:auto; padding-block:2px; }
     #editor .ide-migas-espacio > * { flex:none; }
+    /* en el programa no se muestra la barra del camino del archivo (pedido del Heverton); el camino sigue en el title de la pestaña */
+    .es-programa #editor .ide-migas-espacio { display:none !important; }
     #editor .ide-migas-espacio button { padding:2px 4px; border:0; margin:0; background:transparent; color:var(--text); font:inherit; }
     #editor .ide-migas-espacio button:hover, #editor .ide-modos button:hover { background:var(--surface-2); }
     #editor .ide-rodape { display:flex; flex:none; flex-wrap:nowrap; height:var(--alto-rodape-ide); min-height:var(--alto-rodape-ide);
@@ -9555,6 +9557,7 @@ SOFTWARE.
             if (est.pc) {
               if (cerrar) raicesCerradasEspacioIde.add(est.ej.pc.id);
               else raicesCerradasEspacioIde.delete(est.ej.pc.id);
+              guardarRaicesCerradasIde();
             }
             programarSesionIde(est);
           }
@@ -18540,7 +18543,8 @@ SOFTWARE.
           }
           const proyecto = est.ej.pc;
           const abrir = textoFaseIde("button", "", "ide-pestana-nombre");
-          abrir.innerHTML = contenidoPestanaIde(ruta, rotuloProyectoEspacioIde(proyecto) + " / " + ruta.split("/").at(-1), est.sucios.has(ruta));
+          // en el programa la pestaña dice solo el nombre del archivo; el camino entero queda en el title
+          abrir.innerHTML = contenidoPestanaIde(ruta, (window.codestudioNativo ? "" : rotuloProyectoEspacioIde(proyecto) + " / ") + ruta.split("/").at(-1), est.sucios.has(ruta));
           abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
           if (window.codestudioNativo) abrir.setAttribute("aria-pressed", String(activa));
           abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
@@ -18676,7 +18680,10 @@ SOFTWARE.
 
       // Cada raíz conserva sus documentos, sesiones y rutas relativas. El proyecto activo
       // sigue siendo el destino de las herramientas que operan sobre un solo proyecto.
-      const espaciosPcIde = new Map(), raicesCerradasEspacioIde = new Set();
+      // carpetas del workspace minimizadas: se guardan para que al abrir el programa sigan como se dejaron
+      const CLAVE_RAICES_CERRADAS = "codestudioRaicesCerradas";
+      const espaciosPcIde = new Map(), raicesCerradasEspacioIde = new Set(comoLista(leerAjusteIde(CLAVE_RAICES_CERRADAS, [])).filter(x => typeof x === "string"));
+      const guardarRaicesCerradasIde = () => guardarAjusteIde(CLAVE_RAICES_CERRADAS, [...raicesCerradasEspacioIde], true);
       let datosEspacioIde = null, espaciosOcupadosIde = null, proyectoTerminalEspacioIde = null;
       const estadoTerminalEspacioIde = est => est?.pc ? espaciosPcIde.get(proyectoTerminalEspacioIde)?.est || est : est;
       const consultaEspacioIde = extras => new URLSearchParams({ proyectos: [...espaciosPcIde.keys()].join(","), ...extras });
@@ -18982,7 +18989,7 @@ SOFTWARE.
             resumen.onclick = evento => {
               if (evento.target.closest("button") || est === ide) return;
               evento.preventDefault();
-              raicesCerradasEspacioIde.delete(id);
+              raicesCerradasEspacioIde.delete(id); guardarRaicesCerradasIde();
               activarProyectoEspacioIde(id);
             };
             const acciones = textoFaseIde("span", "", "ide-acciones");
@@ -18996,6 +19003,7 @@ SOFTWARE.
             if (filtrando || !raiz.isConnected) return;
             if (raiz.open) raicesCerradasEspacioIde.delete(id);
             else raicesCerradasEspacioIde.add(id);
+            guardarRaicesCerradasIde();
           };
         }
         el.replaceChildren(fragmento);
