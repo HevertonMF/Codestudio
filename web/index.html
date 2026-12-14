@@ -4057,7 +4057,7 @@
       --ed-fuente-titulo:var(--ds-fuente-titulo);
       --ed-fuente-texto:var(--ds-fuente-texto);
       --ed-fuente-codigo:var(--ds-fuente-codigo);
-      --ed-letra-base:19px; --ed-letra-control:16.5px; --ed-letra-menor:15px;
+      --ed-letra-base:19px; --ed-letra-control:19px; --ed-letra-menor:15px;
       /* reasignación de las variables comunes, solo aquí dentro */
       --bg:var(--ed-fondo); --panel:var(--ed-panel); --surface:var(--ed-panel); --surface-2:var(--ed-panel-elevado);
       --elevado:var(--ed-panel-elevado); --text:var(--ed-texto); --muted:var(--ed-texto-secundario);
@@ -4114,10 +4114,10 @@
       font-family:var(--ed-fuente-titulo); font-weight:600; letter-spacing:.01em; text-transform:none;
     }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-proyecto-barra { font-size:18px; color:var(--ed-texto); }
-    :root:not([data-theme="contrast"]) .es-programa #editor :is(h2,h3) { font-size:17px; color:var(--ed-texto); }
+    :root:not([data-theme="contrast"]) .es-programa #editor :is(h2,h3) { font-size:22px; color:var(--ed-texto); }
     :root:not([data-theme="contrast"]) .es-programa #editor h4 { font-size:var(--ed-letra-control); color:var(--ed-texto); }
 
-    /* tamaño de lectura: controles 16,5 px, nada por debajo de 15 px */
+    /* tamaño de lectura: controles de 19 px, nada por debajo de 15 px */
     :root:not([data-theme="contrast"]) .es-programa #editor :where(.btn,.btn.small,.ide-mini,.ide-modos button,.ide-panel-pestana,
       .ide-pestana-nombre,.ide-arch,.ide-arbol details > summary,.ide-lateral > summary,.ide-carpeta-identidad,.ide-menu-lista button,
       #ideTamanoLetra,.ide-resultado,.ide-prob,.navweb-enlace,.navweb-menu,.navweb-direccion,.ide-direccion,.ide-chat .msg,.ide-chat-form textarea,
@@ -4126,7 +4126,7 @@
     }
     /* letra de las pestañas: la elige la persona en Configurações (--ide-letra-pestanas en #ide); la etiqueta del tipo acompaña */
     .es-programa #editor #ide .ide-pestana :is(.ide-pestana-nombre, .ide-mini) { font-size:var(--ide-letra-pestanas, 16.5px); }
-    .es-programa #editor #ide .ide-pestana .ide-lenguaje-pestana { font-size:calc(var(--ide-letra-pestanas, 16.5px) * .73); }
+    .es-programa #editor #ide .ide-pestana .ide-lenguaje-pestana { font-size:max(15px, var(--ide-letra-pestanas, 16.5px) * .73); }
     /* letra de la lista de archivos: la elige la persona en Configurações (--ide-letra-arbol en #ide) */
     .es-programa #editor #ide .ide-arbol :is(.ide-arch, details > summary, .ide-mini) { font-size:var(--ide-letra-arbol, var(--ed-letra-control, 16.5px)); }
     :root:not([data-theme="contrast"]) .es-programa #editor :where(.ide-estado,.ide-rodape,.ide-rodape button,.ide-migas-espacio,.ide-migas-espacio .btn,
@@ -4195,10 +4195,10 @@
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana { color:var(--ed-texto-secundario); background:transparent; }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana .ide-pestana-nombre { color:var(--ed-texto-secundario); font-family:var(--ed-fuente-texto); }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana:hover .ide-pestana-nombre { color:var(--ed-texto); }
-    :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana.active {
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana.active:not(.navweb-encima > :not(.navweb-pestana)) {
       background:var(--ed-fondo); box-shadow:inset 0 3px 0 var(--ed-violeta), inset 1px 0 0 var(--ed-linea), inset -1px 0 0 var(--ed-linea);
     }
-    :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana.active .ide-pestana-nombre { color:var(--ed-texto); font-weight:600; }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide-pestana.active:not(.navweb-encima > :not(.navweb-pestana)) .ide-pestana-nombre { color:var(--ed-texto); font-weight:600; }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-lenguaje-pestana { font-family:var(--ed-fuente-codigo); font-weight:700; }
 
     /* camino (migas) */
@@ -4211,7 +4211,7 @@
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-arbol details > summary { color:var(--ed-texto); font-weight:600; border-radius:5px; }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-arbol details > summary:hover,
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-fila:hover { background:var(--ed-panel-elevado); }
-    :root:not([data-theme="contrast"]) .es-programa #editor .ide-arch { color:var(--ed-texto); font-family:var(--ed-fuente-texto); min-height:36px; }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide-arch { color:var(--ed-texto); font-family:var(--ed-fuente-texto); min-height:44px; }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-fila { border-radius:5px; }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-fila.active { background:var(--ed-panel-elevado); box-shadow:inset 3px 0 0 var(--ed-violeta); }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-fila.active .ide-arch { color:var(--ed-texto); font-weight:600; }
@@ -4223,7 +4223,7 @@
     :root:not([data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo,#ideHerramientasActividad:popover-open,.navweb-menu) {
       background:var(--ed-panel-elevado); border:1px solid var(--ed-linea); color:var(--ed-texto);
     }
-    :root:not([data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo) button { color:var(--ed-texto); min-height:36px; }
+    :root:not([data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo) button { color:var(--ed-texto); min-height:44px; }
     :root:not([data-theme="contrast"]) .es-programa #editor :is(.ide-menu-lista,#ideArbol .ide-menu-archivo) button:hover:not(:disabled) { background:var(--ed-panel); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-menu-archivo :is(button[data-ide-del],button[data-carp-del]) { color:var(--ed-rojo); }
 
@@ -4274,34 +4274,34 @@
 
     /* navegador del editor: el panel es fijo por encima del código y vive fuera de #editor (en body), por eso va aparte */
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel { background:var(--ed-fondo); color:var(--ed-texto); font-size:var(--ed-letra-control); border-top-color:var(--ed-linea); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra { background:var(--ed-panel); border-bottom-color:var(--ed-linea); gap:4px; padding:6px 8px; }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra button { width:36px; height:36px; color:var(--ed-texto-secundario); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra { background:var(--ed-panel); border-bottom-color:var(--ed-linea); gap:4px; padding:8px; }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra button { width:44px; height:44px; color:var(--ed-texto-secundario); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-barra button:hover:not(:disabled) { color:var(--ed-texto); background:var(--ed-panel-elevado); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion { height:38px; background:var(--ed-fondo); border-color:var(--ed-linea-control); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input { font-size:var(--ed-letra-menor); color:var(--ed-texto); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion { height:48px; border-radius:8px; background:var(--ed-fondo); border-color:var(--ed-linea-control); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input { font-size:var(--ed-letra-base); color:var(--ed-texto); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input::placeholder { color:var(--ed-texto-secundario); opacity:1; }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion input:focus-visible { outline:0 !important; }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion:focus-within { outline:3px solid var(--ed-verde-agua); outline-offset:-1px; }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-direccion:focus-within { outline:3px solid var(--ed-verde-agua); outline-offset:2px; }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel #navwebEstrella[aria-pressed="true"] { color:var(--ed-ambar); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-carga::after { background:var(--ed-verde-agua); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-aviso { background:var(--ed-panel-elevado); color:var(--ed-texto); font-size:var(--ed-letra-menor); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-inicio h2,.navweb-menu h2) { font:600 17px/1.35 var(--ed-fuente-titulo); color:var(--ed-texto); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-inicio h2,.navweb-menu h2) { font:600 22px/1.35 var(--ed-fuente-titulo); color:var(--ed-texto); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-inicio p,.navweb-menu > p) { color:var(--ed-texto-secundario); font-size:var(--ed-letra-control); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-enlace { font-size:var(--ed-letra-control); color:var(--ed-texto); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-enlace:hover { background:var(--ed-panel-elevado); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(.navweb-enlace > small,.navweb-enlace time) { font-size:var(--ed-letra-menor); color:var(--ed-texto-secundario); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-quitar { width:36px; height:36px; color:var(--ed-texto-secundario); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-quitar { width:44px; height:44px; color:var(--ed-texto-secundario); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-menu { background:var(--ed-panel-elevado); border-color:var(--ed-linea); color:var(--ed-texto); font-size:var(--ed-letra-control); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-menu input[type="search"] { font-size:var(--ed-letra-menor); background:var(--ed-fondo); border-color:var(--ed-linea-control); }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-menu input[type="search"] { font-size:var(--ed-letra-base); background:var(--ed-fondo); border-color:var(--ed-linea-control); }
     :root:not([data-theme="contrast"]) .es-programa #navwebPanel .navweb-pie { border-top-color:var(--ed-linea); }
-    :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(button,a,input,[tabindex]):focus-visible { outline:3px solid var(--ed-verde-agua) !important; outline-offset:-3px; }
+    :root:not([data-theme="contrast"]) .es-programa #navwebPanel :is(button,a,input,[tabindex]):focus-visible { outline:3px solid var(--ed-verde-agua) !important; outline-offset:2px; }
 
     /* foco del teclado: contorno verde agua de 3 px en botones, pestañas y filas del árbol */
     :root:not([data-theme="contrast"]) .es-programa #editor :is(button,summary,a,select,input,textarea,[role="tab"],[tabindex]):focus-visible {
       outline:3px solid var(--ed-verde-agua) !important; outline-offset:2px;
     }
     :root:not([data-theme="contrast"]) .es-programa #editor :is(.ide-arbol,.ide-pestanas,.ide-actividad,.ide-panel-pestanas,.ide-menu-lista,.ide-menu-archivo,.navweb-barra,.ide-rodape)
-      :is(button,summary,a,input,[role="tab"],[tabindex]):focus-visible { outline-offset:-3px; }
+      :is(button,summary,a,input,[role="tab"],[tabindex]):focus-visible { outline-offset:2px; }
     :root:not([data-theme="contrast"]) .es-programa #editor .CodeMirror :is(textarea,[tabindex]):focus-visible { outline:0 !important; }
 
     /* ===== Editor del programa, segunda ronda ===== */
@@ -4359,7 +4359,7 @@
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch { padding:calc(var(--ide-letra-arbol, 16.5px) * .36) calc(var(--ide-letra-arbol, 16.5px) * .48); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-fila { padding-left:calc(var(--ide-letra-arbol, 16.5px) * var(--n, 0) * .73); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-tipo]::before { min-width:calc(var(--ide-letra-arbol, 16.5px) * 2.06); margin-inline-end:calc(var(--ide-letra-arbol, 16.5px) * .48); padding:0 calc(var(--ide-letra-arbol, 16.5px) * .18);
-      border-radius:calc(var(--ide-letra-arbol, 16.5px) * .24); font-size:calc(var(--ide-letra-arbol, 16.5px) * .76); }
+      border-radius:4px; font-size:max(15px, var(--ide-letra-arbol, 16.5px) * .76); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch:has(> .ide-arch-sucio) { padding-inline-end:calc(var(--ide-letra-arbol, 16.5px) * 1.6); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch-sucio { width:calc(var(--ide-letra-arbol, 16.5px) * .55); height:calc(var(--ide-letra-arbol, 16.5px) * .55); inset-inline-end:calc(var(--ide-letra-arbol, 16.5px) * .55); margin-top:calc(var(--ide-letra-arbol, 16.5px) * -.275); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::before,
@@ -4367,7 +4367,7 @@
       margin:0 calc(var(--ide-letra-arbol, 16.5px) * .42) calc(var(--ide-letra-arbol, 16.5px) * .18) calc(var(--ide-letra-arbol, 16.5px) * .18); border-inline-end-width:max(1.5px, calc(var(--ide-letra-arbol, 16.5px) * .12)); border-block-end-width:max(1.5px, calc(var(--ide-letra-arbol, 16.5px) * .12)); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::before,
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio[open] > summary::before { margin-block-end:calc(var(--ide-letra-arbol, 16.5px) * .3); }
-    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-abrir-acciones { width:calc(var(--ide-letra-arbol, 16.5px) * 1.82); min-height:calc(var(--ide-letra-arbol, 16.5px) * 1.82); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-abrir-acciones { width:44px; min-height:44px; }
     @media (prefers-reduced-motion: reduce) {
       :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol :is(.ide-carpeta-icono,.ide-raiz-espacio > summary)::before { transition:none; }
     }
@@ -4398,7 +4398,7 @@
     }
     :root:not([data-theme="contrast"]) .es-programa #editor .ide-fase-dialogo::backdrop, :root:not([data-theme="contrast"]) .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog)::backdrop { background:rgb(4 8 16 / 66%); }
     :root:not([data-theme="contrast"]) :is(.es-programa #editor .ide-fase-dialogo .ide-fase-cabecera h3,.es-programa:has(#editor.view.active) #confirmDialog h2) {
-      font:600 18px/1.3 var(--ed-fuente-titulo); letter-spacing:.01em; color:var(--ed-texto);
+      font:600 22px/1.3 var(--ed-fuente-titulo); letter-spacing:.01em; color:var(--ed-texto);
     }
     :root:not([data-theme="contrast"]) .es-programa:has(#editor.view.active) #ideDialogoTitulo { font:600 var(--ed-letra-control)/1.4 var(--ed-fuente-titulo); color:var(--ed-texto); }
     :root:not([data-theme="contrast"]) :is(.es-programa #editor .ide-fase-dialogo,.es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog)) :is(.muted,small) { color:var(--ed-texto-secundario); }
@@ -4437,6 +4437,68 @@
     :root[data-theme="light"] .es-programa #editor .ide-esquina-terminal > #ideEntradasListas { box-shadow:0 0 0 4px var(--ed-fondo); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideGuardadoRodape > span { color:inherit; }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideGuardadoRodape.con-cambios { color:var(--ed-ambar); font-weight:600; }
+
+    /* Reservar espacio para los controles en las barras del editor. */
+    .es-programa #editor #ide {
+      --alto-rodape-ide:48px; --alto-pestanas-ide:48px; --espacio-fila-ide:4px;
+      --letra-lista-ide:15px; --radio-control:6px; --radio-tarjeta:10px;
+      font-size:var(--ed-letra-base,19px);
+    }
+    .es-programa :is(#editor,#navwebPanel),
+    .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) {
+      --sombra-tarjeta:none; --sombra-elevada:none;
+    }
+    .es-programa :is(#editor,#navwebPanel) :is(button,summary,select,input,textarea,a[href],[role="tab"],[role="button"]):not(.CodeMirror *, .xterm *),
+    .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) :is(button,input,textarea) {
+      min-height:44px !important;
+    }
+    .es-programa #editor #ideArbol .ide-abrir-acciones { min-width:44px; }
+    .es-programa #editor #ideArbol details > summary { padding-block:0; }
+    .es-programa #editor :is(.ide-barra,.ide-zoom,.ide-panel-barra) { gap:8px; padding-block:4px; }
+    .es-programa #editor #ide :is(.ide-rodape,.ide-rodape button,.ide-migas-espacio,.ide-migas-espacio .btn) { font-size:15.5px; }
+    .es-programa #editor #ide .ide-rodape #actividadAvisos { width:44px; }
+    .es-programa #editor #ide .ide-pestana { border-radius:8px 8px 0 0; }
+    .es-programa #editor #ide .ide-pestana-nombre { gap:8px; }
+    .es-programa #editor #ide .navweb-pestana .navweb-globo { color:var(--ed-funcion,currentColor); }
+    .es-programa #editor #ide :is(.ide-barra,.ide-zoom,.ide-panel-barra,.ide-rodape) button { border-radius:6px; }
+    .es-programa #editor #ide .ide-modos button { border-radius:8px 8px 0 0; }
+    .es-programa #editor #ide .ide-fase-dialogo .ide-preferencias-seccion { background:var(--surface-2); padding:16px; border-radius:10px; }
+    .es-programa #editor #ide .ide-fase-dialogo :is(input,textarea,select):not([type="checkbox"],[type="radio"]) { font-size:19px; }
+    .es-programa #editor #ide :is(.ide-pestana-nombre,.ide-arch,.ide-arbol summary) { line-height:1.35; }
+    .es-programa #editor :is(pre,code):not(.CodeMirror *) { font-size:var(--ide-letra,var(--ds-codigo-tamano,17px)); }
+    .es-programa :is(#editor,#navwebPanel) :is(input,textarea,select):not(.CodeMirror *, .xterm *) { border-radius:8px; }
+    .es-programa #editor .ide-fase-dialogo,
+    .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog) {
+      padding:24px; border-radius:10px; backdrop-filter:none; box-shadow:none !important;
+    }
+    .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) :focus-visible {
+      outline:3px solid var(--ed-verde-agua,var(--exito)) !important; outline-offset:2px;
+    }
+    .es-programa #editor #ideRamaSuperior { max-width:52%; }
+    .es-programa #editor .ide-derecho-barra { min-height:48px; }
+    .es-programa #editor #ide .ide-rodape-datos { gap:8px; }
+    .es-programa #editor #ide .ide-pestana .ide-lenguaje-pestana { border-radius:4px; }
+    .es-programa #editor #ide .ide-actividad button > span:not(:empty) { font-size:15px; }
+    .es-programa #editor .ide-fase-dialogo :is(select,label,h4,small) { font-size:15px; }
+    .es-programa #editor #ide .ide-fase-dialogo h4 { font:600 22px/1.3 var(--ed-fuente-titulo,system-ui); }
+    /* Conservar la paleta de alto contraste y dar espacio al foco del campo de dirección. */
+    :root[data-theme="contrast"] .es-programa :is(#editor,#navwebPanel) {
+      --ed-letra-control:19px; --ed-letra-menor:15px; --ed-letra-base:19px;
+      --ed-fuente-titulo:"Space Grotesk",system-ui,sans-serif;
+    }
+    :root[data-theme="contrast"] .es-programa #editor #ide :is(.ide-barra,.ide-zoom,.ide-lateral,.ide-rodape,.ide-pestana,.ide-actividad) :is(button,summary,span,strong,small),
+    :root[data-theme="contrast"] .es-programa #navwebPanel :is(input,button,small,time) { font-size:15px; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel .navweb-direccion { height:48px; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel .navweb-barra button { width:44px; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel .navweb-direccion input:focus-visible { outline:none !important; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel .navweb-direccion:focus-within,
+    :root[data-theme="contrast"] .es-programa :is(#navwebPanel,#editor) :is(button,a,summary,select,[role="tab"]):focus-visible {
+      outline:3px solid var(--exito) !important; outline-offset:2px;
+    }
+    :root[data-theme="contrast"] .es-programa #editor #ideTamanoLetra { font-size:15px; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel,
+    :root[data-theme="contrast"] .es-programa #navwebPanel :is(.navweb-inicio p,.navweb-menu p,.navweb-direccion input) { font-size:19px; }
+    :root[data-theme="contrast"] .es-programa #navwebPanel :is(.navweb-inicio h2,.navweb-menu h2) { font:600 22px/1.35 var(--ed-fuente-titulo); }
   </style>
 </head>
 <body>
