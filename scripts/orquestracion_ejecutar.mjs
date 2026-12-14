@@ -32,6 +32,10 @@
 //        (pytest / npm test / make test|check, argumentos en lista, sin shell) dentro del worktree, solo con
 //        clique y solo si el proyecto es confiable (huella de tareas aprobada, el mecanismo de puente_pc.mjs);
 //        guarda el resultado junto a la entrega | POST .../entrega/pruebas/cancelar { id } → lo detiene
+//   GET  /pc/orquestacion/entrega/repetir?id= → vista previa del pedido original (agentes, texto, si se puede
+//        repetir/continuar) | POST .../entrega/repetir { id, confirmado: true } → pedido nuevo igual (mismo
+//        texto/agentes, worktree y rama nuevos) | POST .../entrega/continuar { id, pedido, confirmado: true } →
+//        mensaje de ajuste al mismo agente/worktree (el «Pedir ajuste» del item 2, con confirmación)
 //
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
 // del chat); límites de tamaño en todo; Ollama solo en 127.0.0.1 y solo modelos locales (la elección de crm_ia.mjs); git
@@ -1393,8 +1397,11 @@ async function prepararContinuacion(fe, previo, proyectos, agentes) {
   if (conRama) fe.modo = await comprobarModo(fe.repo, agentes);
 }
 
-async function ejecutarFlujo(c, proyectos, vincular) {
-  const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
+async function ejecutarFlujo(c, proyectos, vincular, forzado) {
+  // «forzado» (repetir pedido): la definición tal cual se ejecutó, aunque la guardada haya cambiado o ya no esté
+  const flujo = forzado && pasosValidos(forzado.definicion)
+    ? { id: c?.id, nombre: forzado.nombre, pasos: pasosValidos(forzado.definicion) }
+    : leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
   if (typeof c.tarea !== "string" || !c.tarea.trim()) throw falla("tarea");
   if (c.tarea.length > MAX_TAREA) throw falla("tarea_grande");
@@ -2384,6 +2391,125 @@ export async function pedirAjusteEntrega(id, pedido) {
   return { id: nueva.id, agente: entrega.agente, entrega: entrega.id };
 }
 
+
+// ---- «Repetir pedido» y «Continuar» (item 6): relanzar el mismo pedido o seguir la entrega ----
+// «Repetir» lanza un pedido NUEVO igual (mismo texto guardado, mismo agente o agentes) por el camino
+// normal de lanzamiento (ejecutar / ejecutarFlujo / delegarEnParalelo): worktree y rama nuevos, sin
+// pisar la entrega original, y vale aunque esté juntada o descartada. El texto es el que quedó
+// guardado (en una ejecución suelta, el prompt guardado, ≤ 4000 caracteres: la vista previa lo muestra
+// tal cual para confirmar). «Continuar» es el «Pedir ajuste» del item 2 con ese nombre: mensaje de
+// ajuste al mismo agente en el mismo worktree/rama (en el equipo, por el mecanismo de ajuste que ya
+// existe vía Muse; ningún agente tiene sesión retomable en el modo directo, así que es el mismo
+// agente en el mismo worktree, como en el item 2). Los dos gastan cuota: exigen «confirmado: true»
+// (la pantalla confirma mostrando agente y texto) y un lanzamiento en marcha por entrega bloquea el
+// segundo clic (409 «lanzamiento_en_curso»). Continuar una entrega descartada, activa o sin worktree
+// se recusa con aviso claro; nunca --force ni borrar trabajo.
+const lanzamientosEntrega = new Set();
+async function conLanzamientoEntrega(clave, fn) {
+  if (lanzamientosEntrega.has(clave)) throw falla("lanzamiento_en_curso", 409);
+  lanzamientosEntrega.add(clave);
+  try { return await fn(); } finally { lanzamientosEntrega.delete(clave); }
+}
+// el pedido original detrás de una entrega (ej-/fe-/pa-), o null si ya no está guardado
+function pedidoDeEntrega(e, id) {
+  if (typeof id !== "string") return null;
+  if (id.startsWith("pa-")) {
+    const intentos = ultimosIntentos(e.ejecuciones.filter(x => x.grupo_equipo === id))
+      .sort((a, b) => (a.paso || 0) - (b.paso || 0));
+    const textoPedido = intentos.find(x => x.pedido_equipo)?.pedido_equipo || "";
+    if (!intentos.length || !textoPedido.trim()) return null;
+    const revision = e.revisiones_equipo.find(r => r.grupo === id);
+    return { id, tipo: "equipo", titulo: corto(textoPedido.split("\n")[0], MAX_TITULO), texto: textoPedido,
+      agentes: intentos.map(x => x.agente),
+      pasos: intentos.map(x => ({ agente: x.agente, instruccion: x.instruccion_equipo || "",
+        ...(x.canal_muse ? { canal_muse: x.canal_muse } : {}) })),
+      proyecto: intentos.find(x => x.proyecto)?.proyecto,
+      verificacion: intentos.find(x => x.verificacion_equipo)?.verificacion_equipo || "",
+      origen_equipo: intentos.find(x => x.origen_equipo)?.origen_equipo,
+      activa: intentos.some(x => ACTIVOS.has(x.estado)) || revision?.estado === "reuniendo" || Boolean(revision && revisionOcupada(revision)),
+      descartada: Boolean(revision?.descartada_en) };
+  }
+  if (id.startsWith("fe-")) {
+    const fe = e.flujos_ejec.find(f => f.id === id);
+    if (!fe || !fe.tarea?.trim() || !pasosValidos(fe.definicion)) return null;
+    return { id, tipo: "flujo", titulo: fe.nombre || corto(fe.tarea.split("\n")[0], MAX_TITULO), texto: fe.tarea,
+      agentes: fe.definicion.map(p => p.agente), definicion: fe.definicion.map(p => ({ ...p })),
+      flujo_id: fe.flujo_id, nombre: fe.nombre,
+      proyecto: fe.proyecto || "ninguno", origen_equipo: fe.origen_equipo,
+      activa: fe.estado === "ejecutando", descartada: Boolean(fe.descartada_en) };
+  }
+  const ej = buscarEj(e, id);
+  if (!ej) return null;
+  if (ej.ejecucion_flujo) return pedidoDeEntrega(e, ej.ejecucion_flujo);
+  if (ej.revision_equipo) return pedidoDeEntrega(e, ej.revision_equipo);
+  if (ej.grupo_equipo && e.ejecuciones.some(x => x.grupo_equipo === ej.grupo_equipo))
+    return pedidoDeEntrega(e, ej.grupo_equipo);
+  if (!ej.prompt?.trim()) return null;
+  return { id, tipo: "ejecucion", titulo: ej.titulo || corto(ej.prompt.split("\n")[0], MAX_TITULO),
+    texto: ej.prompt, agentes: [ej.agente], agente: ej.agente,
+    proyecto: ej.proyecto || (usaRama(ej.agente) ? "ninguno" : undefined),
+    activa: ACTIVOS.has(ej.estado), descartada: Boolean(ej.descartada_en) };
+}
+// ¿se puede repetir? el proyecto tiene que seguir vinculado (o ser tarea suelta / sin rama)
+function motivoNoRepetir(pedido, proyectos) {
+  if (!pedido) return "pedido_no_guardado";
+  if (pedido.activa) return "entrega_activa";
+  if (pedido.tipo === "equipo" && (!pedido.proyecto || pedido.pasos.length < 2
+    || new Set(pedido.pasos.map(p => p.agente)).size !== pedido.pasos.length
+    || pedido.pasos.some(p => !p.instruccion.trim()))) return "pedido_no_guardado";
+  if (pedido.proyecto && pedido.proyecto !== "ninguno") {
+    const lista = typeof proyectos === "function" ? proyectos() : proyectos;
+    if (!lista?.[pedido.proyecto]?.ruta) return "proyecto_indisponible";
+  }
+  return null;
+}
+export function vistaRepetirEntrega(id, proyectos) {
+  const e = leerGuardado();
+  const pedido = pedidoDeEntrega(e, id);
+  if (!pedido) throw falla("pedido_no_guardado", 404);
+  const entrega = entregaDe(e, pedido.id);
+  const motivo = motivoNoRepetir(pedido, proyectos);
+  const lista = typeof proyectos === "function" ? proyectos() : proyectos;
+  return { id: pedido.id, tipo: pedido.tipo, titulo: pedido.titulo, texto: pedido.texto.slice(0, MAX_TAREA),
+    agentes: pedido.agentes, puede_repetir: !motivo, ...(motivo ? { motivo } : {}),
+    ...(pedido.proyecto && pedido.proyecto !== "ninguno" && lista?.[pedido.proyecto]?.nombre
+      ? { proyecto_nombre: lista[pedido.proyecto].nombre } : {}),
+    puede_continuar: Boolean(entrega && entrega.rama && !entrega.activa && !pedido.descartada
+      && entrega.worktree && fs.existsSync(entrega.worktree)) };
+}
+export async function repetirEntrega(id, confirmado, proyectos, vincular) {
+  if (confirmado !== true) throw falla("confirmacion", 400);
+  const pedido = pedidoDeEntrega(leerGuardado(), id);
+  if (!pedido) throw falla("pedido_no_guardado", 404);
+  const motivo = motivoNoRepetir(pedido, proyectos);
+  if (motivo) throw falla(motivo, motivo === "proyecto_indisponible" ? 409 : 409);
+  return conLanzamientoEntrega(`repetir:${pedido.id}`, async () => {
+    let nuevo;
+    if (pedido.tipo === "equipo") {
+      nuevo = await delegarEnParalelo({ pasos: pedido.pasos, proyecto: pedido.proyecto, tarea: pedido.texto,
+        verificacion: pedido.verificacion, origen_equipo: pedido.origen_equipo }, proyectos, vincular);
+    } else if (pedido.tipo === "flujo") {
+      nuevo = await ejecutarFlujo({ id: pedido.flujo_id, proyecto: pedido.proyecto, tarea: pedido.texto,
+        evitar_sin_cuota: true, origen_equipo: pedido.origen_equipo }, proyectos, vincular,
+        { definicion: pedido.definicion, nombre: pedido.nombre });
+    } else {
+      // sin tarea_id ni canal_muse: es un pedido nuevo, no mueve la tarea del panel ni sigue la conversa
+      nuevo = await ejecutar({ agente: pedido.agente, prompt: pedido.texto, titulo: pedido.titulo,
+        proyecto: pedido.proyecto, evitar_sin_cuota: true }, proyectos, vincular);
+    }
+    cambiar(e => anotarOrquestacion(e, `Pedido repetido: ${pedido.titulo}`));
+    return { id: pedido.id, tipo: pedido.tipo, repetido: true, nuevo };
+  });
+}
+export async function continuarEntrega(id, pedido, confirmado) {
+  if (confirmado !== true) throw falla("confirmacion", 400);
+  const entrega = entregaDe(leerGuardado(), id);
+  if (!entrega) throw falla("no_existe", 404);
+  if (entrega.registro.descartada_en) throw falla("entrega_descartada", 409);
+  if (entrega.activa) throw falla("entrega_activa", 409);
+  return conLanzamientoEntrega(`continuar:${entrega.id}`, () => pedirAjusteEntrega(entrega.id, pedido));
+}
+
 // ---- «Rodar testes» antes de aprobar (item 5): tarea de pruebas detectada, en el worktree ----
 // Mecanismo de confianza existente (puente_pc.mjs): las tareas detectadas del proyecto solo se ejecutan
 // si la persona confió en esa lista exacta (huella sha256 de nombres+comandos y de los cuerpos que los
@@ -2718,7 +2844,8 @@ export function historialPedidos() {
   const antes = JSON.stringify(e.historial || []);
   registrarHistorial(e);   // al leer también: los datos de antes de este registro quedan guardados
   if (JSON.stringify(e.historial) !== antes) guardarOrquestacion(e);
-  return { historial: [...e.historial].sort((a, b) => b.inicio - a.inicio),
+  return { historial: [...e.historial].sort((a, b) => b.inicio - a.inicio)
+      .map(h => ({ ...h, repetivel: Boolean(pedidoDeEntrega(e, h.id)) })),
     resumen: resumenHistorial(e.historial), limite: MAX_HISTORIAL };
 }
 
@@ -2730,10 +2857,11 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
     "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar",
     "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar",
     "/pc/orquestacion/entrega/pruebas", "/pc/orquestacion/entrega/pruebas/cancelar",
+    "/pc/orquestacion/entrega/repetir", "/pc/orquestacion/entrega/continuar",
     "/pc/orquestacion/historial"];
   if (!rutas.includes(ruta)) return false;
   const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega", "/pc/orquestacion/historial"].includes(ruta) ? "GET"
-    : ruta === "/pc/orquestacion/flujos" ? null : "POST";
+    : ["/pc/orquestacion/flujos", "/pc/orquestacion/entrega/repetir"].includes(ruta) ? null : "POST";
   try {
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
     reanudar();
@@ -2792,6 +2920,19 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
         else responder(405, { error: "metodo" });
         break;
       case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/entrega/repetir": {
+        if (req.method === "GET") responder(200, vistaRepetirEntrega(url?.searchParams?.get("id") || "", proyectos));
+        else if (req.method === "POST") {
+          const c = await leerCuerpo(req);
+          responder(200, await repetirEntrega(c?.id, c?.confirmado, proyectos, vincular));
+        } else responder(405, { error: "metodo" });
+        break;
+      }
+      case "/pc/orquestacion/entrega/continuar": {
+        const c = await leerCuerpo(req);
+        responder(200, await continuarEntrega(c?.id, c?.pedido, c?.confirmado));
+        break;
+      }
       case "/pc/orquestacion/historial": responder(200, historialPedidos()); break;
       case "/pc/orquestacion/flujos/ejecuciones":
         responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));

@@ -32672,6 +32672,11 @@ self.addEventListener("fetch", evento => {
           if (codigo === "conversa_rama") return t("A branch da entrega anterior não está disponível. O ajuste não foi iniciado.");
           if (codigo === "conversa_sin_commit") return t("A entrega anterior tem arquivos fora do commit. Registre essas mudanças antes do ajuste.");
           if (codigo === "agente_sin_cuota") return t("O agente selecionado está sem cota. Escolha um agente disponível.");
+          if (codigo === "lanzamiento_en_curso") return t("Já há um lançamento em andamento para esta entrega. Aguarde.");
+          if (codigo === "pedido_no_guardado") return t("O texto deste pedido não está mais guardado.");
+          if (codigo === "proyecto_indisponible") return t("O projeto deste pedido não está mais vinculado. Vincule de novo para repetir.");
+          if (codigo === "entrega_descartada") return t("Esta entrega já foi descartada.");
+          if (codigo === "entrega_activa") return t("A entrega ainda está em andamento.");
           if (codigo === "paralelo") return t("Para executar em paralelo, escolha agentes diferentes.");
           if (codigo === "sin_git") return t("Esse projeto não é um repositório git.");
           if (codigo === "sin_cli") {
@@ -33695,6 +33700,44 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        // «Repetir pedido» (item 6): vista previa en la puente (agentes y texto guardado), confirmación
+        // mostrando lo que se va a gastar y lanzamiento como pedido nuevo (worktree/rama nuevos). El
+        // botón se desactiva mientras tanto y la puente bloquea el segundo lanzamiento de la misma
+        // entrega: doble clic no duplica. Solo en el programa de Linux.
+        async function repetirPedido(id, boton, aviso, alTerminar) {
+          if (boton.disabled) return;
+          boton.disabled = true;
+          aviso.textContent = "";
+          try {
+            const previa = await pedirPuente(`/entrega/repetir?id=${encodeURIComponent(id)}`);
+            if (!previa.puede_repetir) {
+              aviso.textContent = t(previa.motivo === "entrega_activa"
+                ? "A entrega ainda está em andamento."
+                : previa.motivo === "proyecto_indisponible"
+                  ? "O projeto deste pedido não está mais vinculado. Vincule de novo para repetir."
+                  : "O texto deste pedido não está mais guardado.");
+              return;
+            }
+            const agentes = comoLista(previa.agentes).map(nombreAgente).join(", ");
+            confirm(t("Repetir pedido?"), {
+              aviso: t("Pedido novo igual, para {agentes}{proyecto}. Worktree e branch novos; a entrega original fica como está. Gasta cota do agente.",
+                { agentes, proyecto: previa.proyecto_nombre ? t(" no projeto {proyecto}", { proyecto: previa.proyecto_nombre }) : "" }),
+              lista: previa.texto.length > 1200 ? previa.texto.slice(0, 1200) + "…" : previa.texto,
+              aceptar: t("Repetir pedido"),
+            }, async () => {
+              boton.disabled = true;
+              aviso.textContent = t("Repetindo o pedido…");
+              try {
+                await pedirPuente("/entrega/repetir", { datos: { id, confirmado: true }, espera: 120000 });
+                aviso.textContent = t("Pedido repetido para {agentes}.", { agentes });
+                if (alTerminar) alTerminar();
+              } catch (error) { aviso.textContent = errorOrquestacion(error); }
+              finally { boton.disabled = false; }
+            });
+          } catch (error) { aviso.textContent = errorOrquestacion(error); }
+          finally { boton.disabled = false; }
+        }
+
         // Revisar la entrega dentro del programa: diff por archivo contra la base (solo lectura) y
         // «Juntar» (merge solo si limpio), «Pedir ajuste» (mismo agente/worktree) y «Descartar»
         // (confirmación; la puente nunca usa --force). Solo en el programa de Linux.
@@ -33723,6 +33766,9 @@ self.addEventListener("fetch", evento => {
             pruebas_modificadas: "O comando de testes mudou desde a base. Não rodei um comando novo sem aprovação.",
             pruebas_en_marcha: "Os testes já estão rodando nesta entrega.",
             sin_herramienta: "A ferramenta de testes não está instalada neste PC:",
+            lanzamiento_en_curso: "Já há um lançamento em andamento para esta entrega. Aguarde.",
+            pedido_no_guardado: "O texto deste pedido não está mais guardado.",
+            proyecto_indisponible: "O projeto deste pedido não está mais vinculado. Vincule de novo para repetir.",
           };
           const mostrarError = error => {
             aviso.textContent = mensajes[error.message]
@@ -33812,23 +33858,33 @@ self.addEventListener("fetch", evento => {
             const textoAjuste = nodo("textarea", "");
             textoAjuste.rows = 4;
             textoAjuste.maxLength = 2000;
-            const enviarAjuste = botonPanel(t("Enviar ajuste"), async () => {
-              if (!textoAjuste.value.trim()) { textoAjuste.focus(); return; }
-              enviarAjuste.disabled = true;
-              aviso.textContent = "";
-              try {
-                const r = await pedirPuente("/entrega/ajuste", { datos: { id, pedido: textoAjuste.value } });
-                aviso.textContent = r.equipo ? t("Ajuste enviado à equipe.")
-                  : t("Ajuste enviado a {agente}.", { agente: nombreAgente(r.agente) });
-                ajuste.hidden = true;
-                textoAjuste.value = "";
-                refrescar();
-                await cargar(archivoActual);
-              } catch (error) { mostrarError(error); }
-              finally { enviarAjuste.disabled = false; }
+            const enviarAjuste = botonPanel(t("Enviar ajuste"), () => {
+              const mensaje = textoAjuste.value.trim();
+              if (!mensaje) { textoAjuste.focus(); return; }
+              confirm(t("Continuar esta entrega?"), {
+                aviso: t("A mensagem vai para o mesmo agente, no mesmo worktree. Gasta cota do agente."),
+                lista: mensaje.length > 1200 ? mensaje.slice(0, 1200) + "…" : mensaje,
+                aceptar: t("Continuar"),
+              }, async () => {
+                enviarAjuste.disabled = true;
+                aviso.textContent = "";
+                try {
+                  const r = await pedirPuente("/entrega/continuar",
+                    { datos: { id, pedido: mensaje, confirmado: true } });
+                  aviso.textContent = r.equipo ? t("Ajuste enviado à equipe.")
+                    : t("Ajuste enviado a {agente}.", { agente: nombreAgente(r.agente) });
+                  ajuste.hidden = true;
+                  textoAjuste.value = "";
+                  refrescar();
+                  await cargar(archivoActual);
+                } catch (error) { mostrarError(error); }
+                finally { enviarAjuste.disabled = false; }
+              });
             });
-            ajuste.append(campo("O que deve ser ajustado?", textoAjuste), enviarAjuste);
-            const pedirAjuste = botonPanel(t("Pedir ajuste"), () => {
+            ajuste.append(nodo("p",
+              t("Continuar manda uma mensagem de ajuste ao mesmo agente, no mesmo worktree.")),
+              campo("O que deve ser ajustado?", textoAjuste), enviarAjuste);
+            const pedirAjuste = botonPanel(t("Continuar"), () => {
               ajuste.hidden = !ajuste.hidden;
               if (!ajuste.hidden) textoAjuste.focus();
             });
@@ -33917,14 +33973,17 @@ self.addEventListener("fetch", evento => {
             else if (!entrega.pruebas_confiable)
               pruebas.append(nodo("p",
                 t("O projeto ainda não é confiável. Confie nas tarefas do projeto para rodar os testes aqui.")));
-            acciones.append(juntar, rodarTestes, cancelarPruebas, pedirAjuste, descartar);
+            const repetir = botonPanel(t("Repetir pedido"),
+              evento => void repetirPedido(id, evento.currentTarget, aviso, refrescar));
+            repetir.disabled = Boolean(entrega.activa);
+            acciones.append(juntar, rodarTestes, cancelarPruebas, pedirAjuste, repetir, descartar);
             conteudo.append(pruebas, acciones, ajuste);
           }
           void cargar();
         }
 
         function pedirAjusteEntrega(conversa, origen) {
-          const dialogo = dialogoOrquestacion("Pedir ajuste", origen);
+          const dialogo = dialogoOrquestacion("Continuar", origen);
           const formulario = nodo("form", "", "orq-formulario");
           const prompt = nodo("textarea", ""), aviso = estadoLocal();
           prompt.required = true;
@@ -33934,18 +33993,26 @@ self.addEventListener("fetch", evento => {
           const enviar = nodo("button", t("Enviar ao Muse"), "acc prim");
           enviar.type = "submit";
           formulario.append(campo("O que a equipe deve ajustar?", prompt), aviso, enviar);
-          formulario.onsubmit = async evento => {
+          formulario.onsubmit = evento => {
             evento.preventDefault();
-            if (!prompt.value.trim() || enviar.disabled) return;
-            enviar.disabled = true;
-            aviso.textContent = "";
-            try {
-              await pedirPuente("/equipo/ajuste-revision", { datos: { id: conversa.id, pedido: prompt.value } });
-              dialogo.close();
-              await consultarEquipe(true);
-            } catch (error) {
-              aviso.textContent = error.message === "revision_ocupada" ? t("Aguarde a rodada em andamento.") : errorOrquestacion(error);
-            } finally { enviar.disabled = false; }
+            const mensaje = prompt.value.trim();
+            if (!mensaje || enviar.disabled) return;
+            confirm(t("Continuar com a equipe?"), {
+              aviso: t("A mensagem vai para a mesma equipe, na mesma branch de revisão. Gasta cota dos agentes."),
+              lista: mensaje.length > 1200 ? mensaje.slice(0, 1200) + "…" : mensaje,
+              aceptar: t("Continuar"),
+            }, async () => {
+              enviar.disabled = true;
+              aviso.textContent = "";
+              try {
+                await pedirPuente("/entrega/continuar",
+                  { datos: { id: conversa.id, pedido: mensaje, confirmado: true } });
+                dialogo.close();
+                await consultarEquipe(true);
+              } catch (error) {
+                aviso.textContent = error.message === "revision_ocupada" ? t("Aguarde a rodada em andamento.") : errorOrquestacion(error);
+              } finally { enviar.disabled = false; }
+            });
           };
           dialogo.append(formulario);
           dialogo.showModal();
@@ -34009,7 +34076,7 @@ self.addEventListener("fetch", evento => {
               panel.append(botonPanel(t("Revisar entrega"),
                 evento => revisarEntregaDialogo(conversa.id, evento.currentTarget)));
             if (!ocupada && ["conflicto", "terminado"].includes(revision.estado))
-              panel.append(botonPanel(t("Pedir ajuste"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
+              panel.append(botonPanel(t("Continuar"), evento => pedirAjusteEntrega(conversa, evento.currentTarget)));
             if (["conflicto", "terminado"].includes(revision.estado)) panel.append(acao("Abrir revisão", async () => {
               const vinculo = await pedirPuente("/equipo/abrir-revision", { datos: { id: conversa.id } });
               await abrirEspacioPcIde(vinculo);
@@ -34113,7 +34180,7 @@ self.addEventListener("fetch", evento => {
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
           const ativos = [...new Set(comoLista(conversa.pasos).filter(activa).map(p => nombreAgente(p.agente)))];
           if (ativos.length) contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
-          if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
+          if (conversa.continuar) contenido.append(botonPanel(t("Continuar"), evento => {
             void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
           }));
           if (conversa.anterior) contenido.append(botonPanel(t("Ver pedido anterior"), evento => abrirEquipe(evento.currentTarget, conversa.anterior)));
@@ -34229,7 +34296,7 @@ self.addEventListener("fetch", evento => {
             (!filtroAgente.value || comoLista(p.agentes).some(a => a.agente === filtroAgente.value)) &&
             (!filtroEstado.value || p.resultado === filtroEstado.value));
           const revision = JSON.stringify([idiomaActual, filtroAgente.value, filtroEstado.value,
-            pedidos.map(p => [p.id, p.resultado, p.duracion_ms]), datosHistorial?.resumen,
+            pedidos.map(p => [p.id, p.resultado, p.duracion_ms, p.repetivel]), datosHistorial?.resumen,
             [...ejecuciones.keys()], ejecucionesFlujo.map(e => e.id), comoLista(datos?.pendencias).map(p => p.id)]);
           if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
           revisionHistorial = revision;
@@ -34248,6 +34315,9 @@ self.addEventListener("fetch", evento => {
               fila.append(botonPanel(t("Ver"), evento => abrirEjecucion(p.id, true, evento.currentTarget)));
             else if (p.tipo === "equipo" && pendenciaDe(p.id))
               fila.append(botonPanel(t("Ver"), evento => abrirEquipe(evento.currentTarget, p.id)));
+            if (p.repetivel && p.resultado !== "en_curso")
+              fila.append(botonPanel(t("Repetir pedido"), evento => void repetirPedido(p.id,
+                evento.currentTarget, avisoHerramienta, () => { void cargarHistorial(); void consultarEjecuciones(true); })));
             return fila;
           }) : [nodo("li", t(datosHistorial?.historial?.length
             ? "Nenhum pedido neste filtro." : "Ainda não há pedidos no histórico."))]));

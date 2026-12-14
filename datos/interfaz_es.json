@@ -3048,5 +3048,19 @@
  "Tarefa de testes": "Tarea de pruebas",
  "Cancelar testes": "Cancelar pruebas",
  "Rodando testes no worktree…": "Ejecutando pruebas en el worktree…",
- "Testes cancelados.": "Pruebas canceladas."
+ "Testes cancelados.": "Pruebas canceladas.",
+ "O projeto deste pedido não está mais vinculado. Vincule de novo para repetir.": "El proyecto de este pedido ya no está vinculado. Vínculalo de nuevo para repetirlo.",
+ "O texto deste pedido não está mais guardado.": "El texto de este pedido ya no está guardado.",
+ "Repetir pedido?": "¿Repetir pedido?",
+ "Repetir pedido": "Repetir pedido",
+ "Pedido novo igual, para {agentes}{proyecto}. Worktree e branch novos; a entrega original fica como está. Gasta cota do agente.": "Pedido nuevo igual, para {agentes}{proyecto}. Worktree y rama nuevos; la entrega original queda como está. Gasta cuota del agente.",
+ " no projeto {proyecto}": " en el proyecto {proyecto}",
+ "Repetindo o pedido…": "Repitiendo el pedido…",
+ "Pedido repetido para {agentes}.": "Pedido repetido para {agentes}.",
+ "Continuar esta entrega?": "¿Continuar esta entrega?",
+ "A mensagem vai para o mesmo agente, no mesmo worktree. Gasta cota do agente.": "El mensaje va al mismo agente, en el mismo worktree. Gasta cuota del agente.",
+ "Continuar manda uma mensagem de ajuste ao mesmo agente, no mesmo worktree.": "Continuar manda un mensaje de ajuste al mismo agente, en el mismo worktree.",
+ "Continuar com a equipe?": "¿Continuar con el equipo?",
+ "A mensagem vai para a mesma equipe, na mesma branch de revisão. Gasta cota dos agentes.": "El mensaje va al mismo equipo, en la misma rama de revisión. Gasta cuota de los agentes.",
+ "Já há um lançamento em andamento para esta entrega. Aguarde.": "Ya hay un lanzamiento en marcha para esta entrega. Espera."
 }

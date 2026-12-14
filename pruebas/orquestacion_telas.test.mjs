@@ -317,7 +317,7 @@ test("la conversación del equipo muestra peticiones, entregas y a quién se pas
 });
 
 test("la conversación mantiene el proyecto y la rama al pedir un ajuste", () => {
-  assert.match(panel, /botonPanel\(t\("Pedir ajuste"\)[^]*?continuar: conversa.continuar/);
+  assert.match(panel, /botonPanel\(t\("Continuar"\)[^]*?continuar: conversa.continuar/);
   assert.match(panel, /continuacion \? disponibles.filter\(p => p.id === continuacion.proyecto\)/);
   assert.match(panel, /Branch da entrega anterior: \{rama\}/);
   assert.match(panel, /anterior_equipo: anteriorEquipe/);

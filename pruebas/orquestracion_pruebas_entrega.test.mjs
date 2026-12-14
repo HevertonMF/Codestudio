@@ -154,7 +154,7 @@ test("sem tarefa de testes detectada avisa e não corre nada", async () => {
 test("tela: botão e resultado ao lado de «Juntar», só no programa, textos traduzidos", () => {
   const html = fs.readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
   assert.match(html, /botonPanel\(t\("Rodar testes"\)/);
-  assert.match(html, /acciones\.append\(juntar, rodarTestes, cancelarPruebas, pedirAjuste, descartar\)/,
+  assert.match(html, /acciones\.append\(juntar, rodarTestes, cancelarPruebas, pedirAjuste, repetir, descartar\)/,
     "o resultado e o botão ficam ao lado de Juntar");
   assert.match(html, /\/entrega\/pruebas"/);
   assert.match(html, /\/entrega\/pruebas\/cancelar"/);

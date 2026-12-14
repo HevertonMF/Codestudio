@@ -198,9 +198,9 @@ test("a tela tem a vista de revisão só no programa, com botões grandes e trad
   const panel = html.slice(html.indexOf("      function crearOrquestacion("), html.indexOf("      let sincronizarOrquestacion;"));
   assert.match(panel, /function revisarEntregaDialogo\(id, origen\)/);
   assert.match(panel, /pedirPuente\(`\/entrega\?\$\{query\}`/);
-  for (const rota of ["/entrega/juntar", "/entrega/ajuste", "/entrega/descartar"])
+  for (const rota of ["/entrega/juntar", "/entrega/continuar", "/entrega/descartar"])
     assert.ok(panel.includes(rota), rota);
-  for (const rotulo of ["Revisar entrega", "Juntar", "Pedir ajuste", "Descartar"])
+  for (const rotulo of ["Revisar entrega", "Juntar", "Continuar", "Descartar"])
     assert.ok(panel.includes(`t("${rotulo}")`), rotulo);
   // descartar pede confirmação dizendo o que se perde; nunca --force na ponte
   assert.match(panel, /confirmado: true/);
