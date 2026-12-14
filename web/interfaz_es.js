@@ -1,4 +1,5 @@
 window.INTERFAZ_ES = {
+ "Ações do item": "Acciones del elemento",
  "Pendências": "Pendientes",
  "Nenhuma entrega aguardando aprovação.": "Ninguna entrega pendiente de aprobación.",
  "Não foi possível verificar todas as conversas.": "No se pudieron comprobar todas las conversaciones.",

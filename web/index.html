@@ -3462,6 +3462,26 @@
     .es-programa #ideExpandirProyecto { margin-inline-start:auto; }
     .es-programa #ejercicios .ide-buscador:has(> #ideGit) { display:flex; flex-wrap:wrap; gap:4px; }
     .es-programa #ejercicios .ide-buscador:has(> #ideGit) .ide-filtro { flex:1 0 100%; }
+    .es-programa #editor #ideArbol .ide-abrir-acciones {
+      flex:none; margin-inline-start:auto; width:24px; min-height:24px; padding:0;
+      color:var(--programa-secundario); background:transparent; border:0; border-radius:4px;
+    }
+    .es-programa #editor #ideArbol .ide-abrir-acciones:hover,
+    .es-programa #editor #ideArbol .ide-abrir-acciones[aria-expanded="true"] { background:var(--programa-elevado); color:var(--programa-texto); }
+    .es-programa #editor #ideArbol .ide-menu-archivo {
+      position:fixed; inset:auto; margin:0; padding:4px; max-width:calc(100vw - 16px);
+      border:1px solid var(--programa-borde-control); border-radius:var(--programa-radio);
+      background:var(--programa-panel); color:var(--programa-texto); box-shadow:var(--programa-sombra-flotante);
+    }
+    .es-programa #editor #ideArbol .ide-menu-archivo:popover-open { display:grid; }
+    .es-programa #editor #ideArbol .ide-menu-archivo button {
+      display:flex; align-items:center; gap:8px; width:100%; min-height:30px;
+      padding:4px 8px; margin:0; text-align:start; white-space:normal;
+    }
+    .es-programa #editor #ideArbol .ide-menu-archivo button[data-ide-del],
+    .es-programa #editor #ideArbol .ide-menu-archivo button[data-carp-del] { color:var(--red); }
+    .es-programa #editor #ideArbol .ide-raiz-espacio > summary[aria-current="true"] { color:var(--primary); }
+    .es-programa #editor #ideArbol .ide-raiz-espacio > summary[aria-current="true"] .ide-carpeta-nombre { color:inherit; }
     .es-programa #editor .ide-lateral:not([data-vista-lateral="archivos"]) > summary .ide-lateral-acciones { display:none; }
     .es-programa #editor .ide-lateral[data-vista-lateral="archivos"] > summary { display:flex; align-items:center; gap:6px; }
     .es-programa #editor .ide-lateral > summary > .ide-lateral-acciones { display:inline-flex; gap:4px; flex:none; margin:0; }
@@ -8852,7 +8872,7 @@ SOFTWARE.
                   <button class="ide-mini ide-texto-boton ide-abrir-markdown" id="ideAbrirMarkdown" type="button" aria-pressed="false" hidden>${t("Prévia")}</button>
                 </div>
                 <section id="idePublicacionModo" aria-label="${t("Publicar")}" hidden></section>
-                <nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>
+                ${editorPrograma ? "" : `<nav id="ideProyectosAbiertos" class="ide-proyectos-abiertos" aria-label="${t("Projetos abertos")}" hidden></nav>`}
                 <div class="ide-pestanas" id="idePestanas" ${window.codestudioNativo ? `role="group" aria-label="${escaparHtml(t("Arquivos abertos"))}"` : 'role="tablist"'}></div>
                 ${e.pc || c.id === "editor" ? `<nav class="ide-migas-espacio" id="ideMigasEspacio" aria-label="${t("Caminho do arquivo")}" hidden></nav>` : ""}
                 <div class="ide-merge-barra" id="ideMergeGit" aria-label="${t("Conflitos")}" hidden></div>
@@ -9174,6 +9194,52 @@ SOFTWARE.
         if (msg && window.codestudioNativo) avisarEscritorio(msg);
         el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) + (ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "") : t("Tudo salvo"));
       }
+      function agruparAccionesArbolProgramaIde(arbol) {
+        for (const menu of arbol.querySelectorAll(".ide-acciones")) {
+          const boton = botonFaseIde("…", evento => {
+            evento.stopPropagation();
+            evento.preventDefault();
+            if (menu.matches(":popover-open")) {
+              menu.hidePopover();
+              return;
+            }
+            menu.showPopover({ source: boton });
+            const rectangulo = boton.getBoundingClientRect();
+            const x = Math.max(8, Math.min(rectangulo.right + 4, innerWidth - menu.offsetWidth - 8));
+            const y = Math.max(8, Math.min(rectangulo.top, innerHeight - menu.offsetHeight - 8));
+            menu.style.left = `${x}px`;
+            menu.style.top = `${y}px`;
+            menu.querySelector("button")?.focus({ preventScroll: true });
+          });
+          const rotulo = t("Ações do item");
+          boton.className = "ide-mini ide-abrir-acciones";
+          boton.title = rotulo;
+          boton.setAttribute("aria-label", rotulo);
+          boton.setAttribute("aria-expanded", "false");
+          menu.className = "ide-menu-archivo";
+          menu.setAttribute("popover", "auto");
+          menu.setAttribute("role", "group");
+          menu.setAttribute("aria-label", rotulo);
+          menu.before(boton);
+          for (const accion of menu.querySelectorAll("button")) {
+            accion.append(document.createTextNode(" " + (accion.title || accion.getAttribute("aria-label"))));
+          }
+          menu.addEventListener("toggle", () => {
+            boton.setAttribute("aria-expanded", String(menu.matches(":popover-open")));
+          });
+          menu.addEventListener("click", evento => {
+            if (evento.target.closest("button")) menu.hidePopover();
+          }, true);
+          menu.addEventListener("keydown", evento => {
+            if (evento.key !== "Escape") return;
+            evento.preventDefault();
+            evento.stopPropagation();
+            menu.hidePopover();
+            boton.focus();
+          });
+        }
+      }
+
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
         ide.cerradas = ide.cerradas || new Set();
@@ -9215,6 +9281,8 @@ SOFTWARE.
         el.querySelectorAll("[data-carp-sub]").forEach(boton(b => nuevaCarpetaIde(b.dataset.carpSub)));
         el.querySelectorAll("[data-carp-ren]").forEach(boton(b => renombrarCarpetaIde(b.dataset.carpRen)));
         el.querySelectorAll("[data-carp-del]").forEach(boton(b => borrarCarpetaIde(b.dataset.carpDel)));
+        if (document.body.classList.contains("es-programa") && el.closest("#editor"))
+          agruparAccionesArbolProgramaIde(el);
         el.querySelectorAll("details[data-carpeta]").forEach(d => d.ontoggle = () => { if (filtrando || !d.isConnected) return;   // el aviso de un árbol ya redibujado no cuenta
           const id = d.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz;
           const est = espaciosPcIde.get(id)?.est || ide;
@@ -18386,7 +18454,18 @@ SOFTWARE.
           quitar.className = "ide-mini"; quitar.innerHTML = iconoLucide("x");
           quitar.title = t("Remover da workspace");
           quitar.setAttribute("aria-label", t("Remover {nome} da workspace", { nome: rotuloProyectoEspacioIde(pc) }));
-          resumen.append(nombre, quitar);
+          if (document.body.classList.contains("es-programa") && el.closest("#editor")) {
+            if (est === ide) resumen.setAttribute("aria-current", "true");
+            resumen.onclick = evento => {
+              if (evento.target.closest("button") || est === ide) return;
+              evento.preventDefault();
+              raicesCerradasEspacioIde.delete(id);
+              activarProyectoEspacioIde(id);
+            };
+            const acciones = textoFaseIde("span", "", "ide-acciones");
+            acciones.append(quitar);
+            resumen.append(nombre, acciones);
+          } else resumen.append(nombre, quitar);
           const archivos = document.createElement("div");
           pintarArbolPcIde(archivos, filtrando, est);
           raiz.append(resumen, archivos); fragmento.append(raiz);
