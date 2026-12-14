@@ -4028,16 +4028,45 @@
        ámbar = aviso, archivo sin guardar, números; rojo = solo error. */
     :root:not([data-theme="contrast"]) .es-programa :is(#editor,#navwebPanel),
     :root:not([data-theme="contrast"]) .es-programa:has(#editor.view.active) :is(#ideDialogoTexto,#confirmDialog,.ide-aviso-lixeira) {
-      --ed-fondo:#080e19; --ed-panel:#0d1628; --ed-panel-elevado:#14213c; --ed-linea:#26365a;
-      --ed-texto:#f4f7fc; --ed-texto-secundario:#b9c6dd;
-      --ed-violeta:#6b5eff; --ed-verde-agua:#3dffc0; --ed-ambar:#ffc24b; --ed-rojo:#ff7a7a;
-      --ed-palabra-clave:#b3a8ff; --ed-funcion:#8fd8ff; --ed-sobre-violeta:#fff; --ed-sobre-verde:#04241a; --ed-sobre-rojo:#2a0707;
+      --ds-fondo: #080E19;
+      --ds-panel: #0D1628;
+      --ds-panel-elevado: #14213C;
+      --ds-linea: #26365A;
+      --ds-texto: #F4F7FC;
+      --ds-texto-secundario: #B9C6DD;
+      --ds-violeta: #6B5EFF;
+      --ds-verde-agua: #3DFFC0;
+      --ds-ambar: #FFC24B;
+      --ds-rojo: #FF7A7A;
+      --ds-palabra-clave: #B3A8FF;
+      --ds-funcion: #8FD8FF;
+      --ds-sobre-violeta: #FFFFFF;
+      --ds-sobre-verde: #04241A;
+      --ds-fuente-titulo: "Space Grotesk", system-ui, sans-serif;
+      --ds-fuente-texto: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --ds-fuente-codigo: "JetBrains Mono", ui-monospace, monospace;
+      --ds-tamano-codigo: 17px;
+      --ed-fondo:var(--ds-fondo);
+      --ed-panel:var(--ds-panel);
+      --ed-panel-elevado:var(--ds-panel-elevado);
+      --ed-linea:var(--ds-linea);
+      --ed-texto:var(--ds-texto);
+      --ed-texto-secundario:var(--ds-texto-secundario);
+      --ed-violeta:var(--ds-violeta);
+      --ed-verde-agua:var(--ds-verde-agua);
+      --ed-ambar:var(--ds-ambar);
+      --ed-rojo:var(--ds-rojo);
+      --ed-palabra-clave:var(--ds-palabra-clave);
+      --ed-funcion:var(--ds-funcion);
+      --ed-sobre-violeta:var(--ds-sobre-violeta);
+      --ed-sobre-verde:var(--ds-sobre-verde);
+      --ed-fuente-titulo:var(--ds-fuente-titulo);
+      --ed-fuente-texto:var(--ds-fuente-texto);
+      --ed-fuente-codigo:var(--ds-fuente-codigo);
+      --ed-sobre-rojo:var(--ds-fondo);
       --ed-linea-control:color-mix(in srgb,var(--ed-texto-secundario) 45%,var(--ed-linea));
       --ed-violeta-suave:color-mix(in srgb,var(--ed-violeta) 24%,var(--ed-panel));
       --ed-seleccion:color-mix(in srgb,var(--ed-violeta) 38%,var(--ed-fondo));
-      --ed-fuente-titulo:"Space Grotesk", system-ui, sans-serif;
-      --ed-fuente-texto:system-ui, -apple-system, "Segoe UI", sans-serif;
-      --ed-fuente-codigo:"JetBrains Mono", ui-monospace, monospace;
       --ed-letra-base:19px; --ed-letra-control:16.5px; --ed-letra-menor:15px;
       /* reasignación de las variables comunes, solo aquí dentro */
       --bg:var(--ed-fondo); --panel:var(--ed-panel); --surface:var(--ed-panel); --surface-2:var(--ed-panel-elevado);

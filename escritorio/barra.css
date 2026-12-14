@@ -1,4 +1,16 @@
 :root {
+  --ds-fondo: #080E19;
+  --ds-panel: #0D1628;
+  --ds-panel-elevado: #14213C;
+  --ds-linea: #26365A;
+  --ds-texto: #F4F7FC;
+  --ds-texto-secundario: #B9C6DD;
+  --ds-violeta: #6B5EFF;
+  --ds-verde-agua: #3DFFC0;
+  --ds-rojo: #FF7A7A;
+  --ds-palabra-clave: #B3A8FF;
+  --ds-sobre-violeta: #FFFFFF;
+  --ds-fuente-texto: system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
   color: #fafafa;
   background: #111113;
