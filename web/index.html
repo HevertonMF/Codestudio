@@ -2525,12 +2525,31 @@
       font-size:12px; font-variant-numeric:tabular-nums;
       pointer-events:none;
     }
+    /* Pendencias (item 7): sin pendencias solo la etiqueta junto a los contadores; con pendencias,
+       el panel va a la izquierda, bajo los botones +/registro, sin tapar los nodos del dibujo. */
     .es-programa #orquestacion .orq-pendencias {
-      position:absolute; top:78px; left:50%; translate:-50% 0; z-index:2;
-      width:min(560px,calc(100% - 28px)); max-height:min(46vh,420px); overflow:auto;
+      position:absolute; top:166px; left:14px; z-index:2;
+      width:min(380px,calc(100% - 28px)); max-height:min(560px,calc(100% - 230px)); overflow:auto;
       display:grid; gap:6px; padding:10px 12px; --cristal:#202020f5;
     }
+    .es-programa #orquestacion .orq-pendencias-cabecera {
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
     .es-programa #orquestacion .orq-pendencias h2 { font-size:18px; }
+    .es-programa #orquestacion .orq-pendencias-recoger {
+      min-height:44px; padding:6px 14px; border:1px solid #ffffff38; border-radius:8px;
+      background:#191919; font-size:16px; font-weight:700;
+    }
+    .es-programa #orquestacion .orq-pendencias-recoger:hover { border-color:#a2a2a2; }
+    .es-programa #orquestacion .orq-pendencias-recoger:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-pendencias-etiqueta {
+      pointer-events:auto; min-height:36px; padding:4px 12px; border:1px solid #ffffff38;
+      border-radius:999px; background:#191919; color:var(--orq-texto);
+      font-size:15px; font-weight:700; line-height:1.2; white-space:nowrap;
+    }
+    .es-programa #orquestacion .orq-pendencias-etiqueta:hover { border-color:#a2a2a2; }
+    .es-programa #orquestacion .orq-pendencias-etiqueta:focus-visible { outline:3px solid #b0f3f1; outline-offset:2px; }
+    .es-programa #orquestacion .orq-pendencias-etiqueta[data-hay="si"] { border-color:#ffe1a1; color:#ffe1a1; }
     .es-programa #orquestacion .orq-pendencias ul { display:grid; gap:6px; }
     .es-programa #orquestacion .orq-pendencia {
       width:100%; min-height:52px; text-align:left; display:grid; gap:2px;
@@ -2545,7 +2564,6 @@
     .es-programa #orquestacion [data-accion="error"] .orq-pendencia-accion { color:#ffb1a1; }
     .es-programa #orquestacion [data-accion="revisar"] .orq-pendencia-accion { color:#ffe1a1; }
     .es-programa #orquestacion [data-accion="aprobar"] .orq-pendencia-accion { color:#a7e8bd; }
-    .es-programa #orquestacion .orq-pendencias-vacio { font-size:16px; color:var(--orq-secundario); }
     .es-programa #orquestacion .orq-pendencia-sello {
       display:inline-block; margin-top:4px; padding:3px 10px; border:1px solid currentColor;
       border-radius:999px; font-size:15px; font-weight:700;
@@ -31876,15 +31894,21 @@ self.addEventListener("fetch", evento => {
             </div>
           </header>
           <section class="orq-pendencias orq-vidrio" data-orq-pendencias hidden aria-labelledby="orq-titulo-pendencias">
-            <h2 id="orq-titulo-pendencias" data-i18n="Pendências">${t("Pendências")}</h2>
+            <div class="orq-pendencias-cabecera">
+              <h2 id="orq-titulo-pendencias" data-i18n="Pendências">${t("Pendências")}</h2>
+              <button type="button" class="orq-pendencias-recoger" data-orq-pendencias-recoger
+                aria-expanded="true" data-i18n="Recolher">${t("Recolher")}</button>
+            </div>
             <ul data-orq-lista-pendencias></ul>
-            <p class="orq-pendencias-vacio" data-orq-pendencias-vacio hidden></p>
           </section>
           <div class="orq-atajos">
             ${botonIcono("agregar", "agregar", "Adicionar nós")}
             ${botonIcono("actividad", "registro", "Registro de atividade")}
           </div>
-          <div class="orq-resumen orq-vidrio" data-orq-resumen hidden></div>
+          <div class="orq-resumen orq-vidrio" data-orq-resumen hidden>
+            <button type="button" class="orq-pendencias-etiqueta" data-orq-pendencias-etiqueta
+              aria-expanded="false" hidden></button>
+          </div>
           <div class="orq-zoom orq-vidrio">
             ${botonIcono("acercar", "agregar", "Aumentar zoom")}
             ${botonIcono("alejar", "menos", "Diminuir zoom")}
@@ -32491,18 +32515,42 @@ self.addEventListener("fetch", evento => {
           return boton;
         }
 
-        let revisionPendencias = "";
+        let revisionPendencias = "", pendenciasRecogidas = false, idsAlRecoger = new Set();
+        // Item 7: sin pendencias no hay panel, solo la etiqueta «Pendências: 0» junto a los
+        // contadores; con pendencias el panel abre a la izquierda (bajo +/registro) y se puede
+        // recoger con su botón o con la etiqueta. Recogido, una pendencia nueva lo reabre.
         function pintarPendencias() {
-          const caja = control("pendencias");
-          if (!document.body.classList.contains("es-programa") || !datos) { caja.hidden = true; return; }
+          const caja = control("pendencias"), etiqueta = control("pendencias-etiqueta");
+          if (!document.body.classList.contains("es-programa") || !datos) {
+            caja.hidden = true; etiqueta.hidden = true; return;
+          }
           const lista = comoLista(datos.pendencias).filter(p => Object.hasOwn(accionesPendencia, p.accion));
+          if (pendenciasRecogidas && lista.some(p => !idsAlRecoger.has(p.id))) pendenciasRecogidas = false;
+          const abierta = lista.length > 0 && !pendenciasRecogidas;
+          caja.hidden = !abierta;
+          etiqueta.hidden = false;
+          etiqueta.dataset.hay = lista.length ? "si" : "no";
+          etiqueta.textContent = t("Pendências: {cuantas}", { cuantas: lista.length });
+          etiqueta.setAttribute("aria-expanded", String(abierta));
+          etiqueta.title = lista.length
+            ? t(abierta ? "Recolher pendências" : "Mostrar pendências")
+            : t("Sem pendências. Tudo em dia.");
+          etiqueta.setAttribute("aria-label", etiqueta.title);
+          etiqueta.onclick = () => {
+            if (!lista.length) { indicar(t("Sem pendências. Tudo em dia.")); return; }
+            pendenciasRecogidas = !pendenciasRecogidas;
+            if (pendenciasRecogidas) idsAlRecoger = new Set(lista.map(p => p.id));
+            pintarPendencias();
+          };
+          control("pendencias-recoger").onclick = () => {
+            pendenciasRecogidas = true;
+            idsAlRecoger = new Set(lista.map(p => p.id));
+            pintarPendencias();
+            etiqueta.focus();
+          };
           const revision = JSON.stringify([idiomaActual, lista]);
-          caja.hidden = false;
           if (revisionPendencias === revision) return;
           revisionPendencias = revision;
-          const vacio = control("pendencias-vacio");
-          vacio.hidden = Boolean(lista.length);
-          vacio.textContent = t("Sem pendências. Tudo em dia.");
           control("lista-pendencias").replaceChildren(...lista.map(p => {
             const boton = nodo("button", "", "orq-pendencia");
             boton.type = "button";
@@ -32538,6 +32586,9 @@ self.addEventListener("fetch", evento => {
             resumen.replaceChildren(...Object.entries(fases).map(([id, fase]) =>
               nodo("span", `${t(fase)} ${tareas.filter(tarea => tarea.fase === id).length}`)),
               nodo("strong", t("{porcentaje}% geral", { porcentaje: Math.round(progreso / (tareas.length || 1)) })));
+            // La etiqueta de pendencias va junto a los contadores, solo en el programa (item 7).
+            if (document.body.classList.contains("es-programa"))
+              resumen.prepend(control("pendencias-etiqueta"));
           }
           pintarEstadoNodos();
           for (const id of Object.keys(agentes)) situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));

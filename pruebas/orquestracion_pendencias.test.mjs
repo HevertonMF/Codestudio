@@ -98,9 +98,9 @@ test("la vista del panel añade pendencias sin quitar nada de lo que ya devolví
   assert.match(orq, /return \{ agentes: \[code, \.\.\.agentes\], tareas, posiciones: e\.posiciones, registro:/);
 });
 
-test("la lista va arriba de la pestaña, grande y clicable, y el clic lleva a la entrega", () => {
+test("la lista va a la izquierda bajo los atajos, grande y clicable, y el clic lleva a la entrega", () => {
   assert.match(panel, /<section class="orq-pendencias orq-vidrio" data-orq-pendencias hidden/);
-  assert.ok(panel.indexOf("data-orq-pendencias") < panel.indexOf("orq-atajos"), "antes de los atajos, arriba");
+  assert.ok(panel.indexOf("data-orq-pendencias") < panel.indexOf("orq-atajos"), "antes de los atajos en el HTML");
   assert.match(panel, /function pintarPendencias\(\)/);
   assert.match(panel, /pintarPendencias\(\);/);
   assert.match(panel, /if \(p\.tipo === "equipo"\) abrirEquipe\(boton, p\.id\);\s+else abrirEjecucion\(p\.id, p\.tipo === "flujo", boton\);/);
@@ -117,13 +117,51 @@ test("cada entrega/ejecución muestra su sello, solo en el programa", () => {
   assert.match(panel, /selloPendencia\(pendenciaDe\(conversa\.id\)\)/);                                          // entrega del equipo
   assert.match(panel, /selloPendencia\(pendenciaDe\(e\.id\) \|\| accionDeEstado\(e\.estado\)\)/);                // historial
   assert.match(panel, /selloPendencia\(accionDeEstado\(paso\.estado\)\)/);                                      // paso del equipo
-  assert.match(panel, /function pintarPendencias\(\) \{\s+const caja = control\("pendencias"\);\s+if \(!document\.body\.classList\.contains\("es-programa"\) \|\| !datos\) \{ caja\.hidden = true; return; \}/);
+  assert.match(panel, /function pintarPendencias\(\) \{\s+const caja = control\("pendencias"\), etiqueta = control\("pendencias-etiqueta"\);\s+if \(!document\.body\.classList\.contains\("es-programa"\) \|\| !datos\) \{\s+caja\.hidden = true; etiqueta\.hidden = true; return;\s+\}/);
   for (const rotulo of ["Resolver conflito", "Falhou: ver erro", "Revisar o resultado", "Aprovar", "Aguardando agente"])
     assert.ok(panel.includes(`"${rotulo}"`), rotulo);
 });
 
 test("textos nuevos con traducción al español", () => {
   for (const rotulo of ["Pendências", "Resolver conflito", "Falhou: ver erro", "Revisar o resultado",
-    "Aprovar", "Aguardando agente", "Sem pendências. Tudo em dia."])
+    "Aprovar", "Aguardando agente", "Sem pendências. Tudo em dia.", "Pendências: {cuantas}",
+    "Recolher", "Recolher pendências", "Mostrar pendências"])
     assert.equal(typeof es[rotulo], "string", rotulo);
+});
+
+// Item 7: el panel vacío tapaba el nodo «Claude Code» (print del Heverton). Sin pendencias solo
+// queda la etiqueta junto a los contadores; con pendencias el panel abre a la izquierda, bajo
+// los botones +/registro, recogible, sin tapar los nodos.
+test("sin pendencias no hay panel: solo la etiqueta junto a los contadores", () => {
+  // la etiqueta vive dentro del resumen (Na fila/Delegando/...) y sobrevive a su repintado
+  assert.match(panel, /<div class="orq-resumen orq-vidrio" data-orq-resumen hidden>\s+<button type="button" class="orq-pendencias-etiqueta" data-orq-pendencias-etiqueta/);
+  assert.match(panel, /resumen\.prepend\(control\("pendencias-etiqueta"\)\)/);
+  // solo en el programa: en la web ni se vuelve a poner tras el repintado
+  assert.match(panel, /if \(document\.body\.classList\.contains\("es-programa"\)\)\s+resumen\.prepend/);
+  // el panel solo se abre con pendencias y sin recoger; la etiqueta dice cuántas hay
+  assert.match(panel, /const abierta = lista\.length > 0 && !pendenciasRecogidas;\s+caja\.hidden = !abierta;/);
+  assert.match(panel, /etiqueta\.textContent = t\("Pendências: \{cuantas\}", \{ cuantas: lista\.length \}\);/);
+  assert.match(panel, /etiqueta\.dataset\.hay = lista\.length \? "si" : "no";/);
+  // etiqueta legible y clicable aunque el resumen no reciba clics
+  assert.match(html, /\.es-programa #orquestacion \.orq-pendencias-etiqueta \{[^}]*pointer-events:auto[^}]*font-size:15px[^}]*font-weight:700/s);
+  assert.match(html, /\.es-programa #orquestacion \.orq-pendencias-etiqueta:focus-visible \{ outline:3px solid/);
+  // con 0, el clic no abre panel muerto: avisa que está todo al día
+  assert.match(panel, /if \(!lista\.length\) \{ indicar\(t\("Sem pendências\. Tudo em dia\."\)\); return; \}/);
+});
+
+test("con pendencias el panel va a la izquierda bajo los atajos, recogible y con scroll propio", () => {
+  const caja = html.match(/\.es-programa #orquestacion \.orq-pendencias \{([^}]*)\}/s)[1];
+  assert.match(caja, /top:166px; left:14px;/);            // bajo +/registro (78 + 36 + 8 + 36 + 8)
+  assert.doesNotMatch(caja, /left:50%|translate/);          // ya no centrado sobre el dibujo
+  assert.match(caja, /width:min\(380px,calc\(100% - 28px\)\)/);
+  assert.match(caja, /max-height:min\(560px,calc\(100% - 230px\)\); overflow:auto;/);
+  // botón Recolher visible en la cabecera, grande y con foco; la etiqueta también recoge/muestra
+  assert.match(panel, /data-orq-pendencias-recoger\s+aria-expanded="true" data-i18n="Recolher"/);
+  assert.match(html, /\.es-programa #orquestacion \.orq-pendencias-recoger \{[^}]*min-height:44px[^}]*font-size:16px/s);
+  assert.match(panel, /control\("pendencias-recoger"\)\.onclick = \(\) => \{\s+pendenciasRecogidas = true;/);
+  assert.match(panel, /pendenciasRecogidas = !pendenciasRecogidas;/);
+  assert.match(panel, /etiqueta\.setAttribute\("aria-expanded", String\(abierta\)\);/);
+  // recogido, una pendencia nueva reabre el panel; la misma lista no
+  assert.match(panel, /if \(pendenciasRecogidas && lista\.some\(p => !idsAlRecoger\.has\(p\.id\)\)\) pendenciasRecogidas = false;/);
+  assert.match(panel, /idsAlRecoger = new Set\(lista\.map\(p => p\.id\)\);/);
 });
