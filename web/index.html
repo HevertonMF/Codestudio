@@ -301,6 +301,7 @@
       max-height:min(230px, 42vh); padding:8px 10px; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere;
       font:12px/1.5 var(--mono); color:var(--text); background:var(--elevado); border:1px solid var(--control-line);
       border-radius:6px; box-shadow:var(--sombra-elevada); }
+    .es-programa .ide-lsp-globo { font-size:16px; line-height:1.55; }
     .ide-acciones-lsp { width:18px; }
     .ide-bombilla-lsp { display:grid; place-items:center; width:18px; height:16px; padding:0;
       border:0; background:transparent; color:var(--yellow); cursor:pointer; }
@@ -12089,7 +12090,8 @@ SOFTWARE.
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
       const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+Shift+L", "Ctrl+Alt+ArrowUp", "Ctrl+Alt+ArrowDown", "Ctrl+/", "Ctrl+Shift+K",
         "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
-        ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
+        ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K",
+        "F12", "Shift+F12", "F2"];
 
       function comandosConAtajoIde() {
         return [
@@ -15757,9 +15759,19 @@ SOFTWARE.
       async function buscarSimboloIde(accion, cm = editorActivoLspIde(), posicion = cm?.getCursor()) {
         const est = ide, ruta = rutaDelEditorIde(cm);
         const consultaLsp = consultaLspIde(cm, posicion);
-        if (consultaLsp) return accion === "renombrar" ? renombrarLspIde(consultaLsp, cm, posicion) : navegarLspIde(consultaLsp, accion);
+        if (consultaLsp && accion === "renombrar") return renombrarLspIde(consultaLsp, cm, posicion, ruta);
+        if (consultaLsp) {
+          const hecho = await navegarLspIde(consultaLsp, accion);
+          if (hecho === 1) return;
+          if (!ruta?.endsWith(".py")) {
+            estadoIde(t(hecho === 0 ? "Nenhum resultado na pasta do PC." : "O servidor de linguagem não respondeu."));
+            return;
+          }
+          // sin resultado o sin respuesta del LSP: sigue con el análisis Python local de abajo
+        }
         if (!est || !ruta?.endsWith(".py") || !posicion) {
-          estadoIde(t("Posicione o cursor sobre um símbolo Python."));
+          estadoIde(t(ruta && posicion ? "Sem servidor de linguagem para este arquivo."
+            : "Posicione o cursor sobre um símbolo Python."));
           return;
         }
         const archivos = archivosSimbolosIde(est);
@@ -15785,6 +15797,7 @@ SOFTWARE.
             }
             dialogo.append(lista);
             dialogo.showModal();
+            lista.firstElementChild?.focus();
             return;
           }
           renombrarSimboloIde(resultado.nombre, est, consulta, analizar, vigente);
@@ -16963,7 +16976,7 @@ SOFTWARE.
         cm.on("scroll", cerrar);
       }
 
-      async function renombrarLspIde(consulta, cm, posicion) {
+      async function renombrarLspIde(consulta, cm, posicion, ruta) {
         const proveedor = consulta.sesion.capacidades.renameProvider;
         if (!proveedor) return estadoIde(t("O servidor não permite renomear este símbolo."));
         try {
@@ -16974,6 +16987,7 @@ SOFTWARE.
           const palabra = rango ? { anchor: posicionCmLspIde(rango.start), head: posicionCmLspIde(rango.end) } : cm.findWordAt(posicion);
           const nombre = listo.placeholder ?? cm.getRange(palabra.anchor, palabra.head);
           const analizar = async ({ nuevo }) => {
+            if (ruta?.endsWith(".py") && !/^[^\d\W]\w*$/u.test(nuevo)) return { invalido: true };
             const edicion = await consulta.pedir("rename", { newName: nuevo });
             if (!edicion || !consulta.vigente()) return {};
             const plan = await planWorkspaceLspIde(consulta.sesion, edicion);
@@ -17029,30 +17043,59 @@ SOFTWARE.
         }, () => listo(consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), cur) ? locales : null));
       }
 
+      // trecho de la línea para la lista de referencias/definiciones (solo lectura, del documento abierto)
+      function trechoLugarLspIde(est, ruta, linea) {
+        const archivo = est.archivos.find(a => a.ruta === ruta);
+        const texto = est.docs.get(ruta)?.getValue() ?? archivo?.contenido ?? "";
+        const trecho = (texto.replace(/\r\n?/g, "\n").split("\n")[linea] || "").trim().replace(/\s+/g, " ");
+        return trecho.length > 90 ? trecho.slice(0, 90) + "…" : trecho;
+      }
+
+      // devuelve 1 si navegó o avisó, 0 si no hubo resultados y -1 si el servidor no ofrece o no responde
       async function navegarLspIde(consulta, accion) {
         const referencia = accion === "referencias";
+        if (!consulta.sesion.capacidades[referencia ? "referencesProvider" : "definitionProvider"]) return -1;
         try {
           const resultado = await consulta.pedir(referencia ? "references" : "definition",
             referencia ? { context: { includeDeclaration: true } } : undefined);
-          if (!consulta.vigente()) return;
-          const lugares = (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).map(lugar => ({
+          if (!consulta.vigente()) return 1;
+          const todos = (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).map(lugar => ({
             ruta: rutaLspIde(consulta.sesion, lugar.targetUri || lugar.uri),
             rango: lugar.targetSelectionRange || lugar.range
-          })).filter(lugar => lugar.rango && consulta.est.archivos.some(a => a.ruta === lugar.ruta && !a.binario));
-          if (!lugares.length) { estadoIde(t("Nenhum resultado na pasta do PC.")); return; }
+          })).filter(lugar => lugar.rango);
+          const lugares = todos.filter(lugar =>
+            consulta.est.archivos.some(a => a.ruta === lugar.ruta && !a.binario));
+          if (!lugares.length) {
+            if (!todos.length) return 0;
+            estadoIde(t(referencia ? "As referências estão fora da pasta do projeto."
+              : "A definição está fora da pasta do projeto."));
+            return 1;
+          }
           const ir = ({ ruta, rango }) => irALineaIde(ruta, rango.start.line + 1, rango.start.character);
-          if (!referencia && lugares.length === 1) { ir(lugares[0]); return; }
+          if (!referencia && lugares.length === 1) { ir(lugares[0]); return 1; }
           const dialogo = dialogoFaseIde(t(referencia ? "Referências do símbolo" : "Ir para definição"));
           const lista = textoFaseIde("div", "", "ide-fase-lista");
-          for (const lugar of lugares) lista.append(botonFaseIde(lugar.ruta + ":" + (lugar.rango.start.line + 1), () => {
-            dialogo.close(); if (consulta.vigente()) ir(lugar);
-          }));
+          for (const lugar of lugares) {
+            const trecho = trechoLugarLspIde(consulta.est, lugar.ruta, lugar.rango.start.line);
+            lista.append(botonFaseIde(lugar.ruta + ":" + (lugar.rango.start.line + 1) + (trecho ? "  " + trecho : ""), () => {
+              dialogo.close(); if (consulta.vigente()) ir(lugar);
+            }));
+          }
           dialogo.append(lista); dialogo.showModal();
-        } catch (_) { if (consulta.vigente()) estadoIde(t("O servidor de linguagem não respondeu.")); }
+          lista.firstElementChild?.focus();
+          return 1;
+        } catch (_) { return consulta.vigente() ? -1 : 1; }
       }
 
       const textoLspIde = valor => Array.isArray(valor) ? valor.map(textoLspIde).filter(Boolean).join("\n\n")
         : typeof valor === "string" ? valor : valor?.value || "";
+      // el hover llega en markdown (```python, **negrita**, enlaces): se muestra como texto limpio
+      function limpiarHoverLspIde(texto) {
+        return texto.replace(/^```\w*\s*$/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1")
+          .replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+          .split("\n").map(linea => linea.trimEnd()).filter((linea, i, lineas) => linea || lineas[i - 1])
+          .slice(0, 14).join("\n").trim();
+      }
       function conectarAyudasLspIde(cm) {
         const caja = cm.getWrapperElement();
         let turno = 0, reloj, globo, palabra;
@@ -17083,7 +17126,7 @@ SOFTWARE.
             if (!consulta?.sesion.capacidades.hoverProvider) return;
             try {
               const datos = await consulta.pedir("hover");
-              if (turno === actual && consulta.vigente()) mostrar(textoLspIde(datos?.contents), inicio);
+              if (turno === actual && consulta.vigente()) mostrar(limpiarHoverLspIde(textoLspIde(datos?.contents)), inicio);
             } catch (_) {}
           }, 500);
         });
@@ -17099,7 +17142,7 @@ SOFTWARE.
               const datos = await consulta.pedir("signatureHelp");
               const firma = datos?.signatures?.[datos.activeSignature || 0];
               if (firma && actual === turno && consulta.vigente() && !CodeMirror.cmpPos(cm.getCursor(), posicion))
-                mostrar([firma.label, textoLspIde(firma.documentation)].filter(Boolean).join("\n"), posicion);
+                mostrar([firma.label, limpiarHoverLspIde(textoLspIde(firma.documentation))].filter(Boolean).join("\n"), posicion);
             } catch (_) {}
           }, 0);
         });

@@ -2938,5 +2938,8 @@
  "Adicionar cursor acima": "Añadir cursor arriba",
  "Adicionar cursor abaixo": "Añadir cursor abajo",
  "Voltar a um cursor só": "Volver a un solo cursor",
- "Voltar a um cursor / fechar a busca / sair da tela cheia": "Volver a un cursor / cerrar la búsqueda / salir de pantalla completa"
+ "Voltar a um cursor / fechar a busca / sair da tela cheia": "Volver a un cursor / cerrar la búsqueda / salir de pantalla completa",
+ "Sem servidor de linguagem para este arquivo.": "Sin servidor de lenguaje para este archivo.",
+ "A definição está fora da pasta do projeto.": "La definición está fuera de la carpeta del proyecto.",
+ "As referências estão fora da pasta do projeto.": "Las referencias están fuera de la carpeta del proyecto."
 }
