@@ -4312,6 +4312,16 @@
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-esquina-terminal > #ideEntradasListas:hover { border-color:var(--ed-texto-secundario); }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-esquina-terminal > #ideEntradasListas[aria-expanded="true"] { border-color:var(--ed-verde-agua); }
+
+    /* barra de abajo: estado de guardado; con cambios en ámbar. Cede espacio (puntos suspensivos, texto completo en el title) */
+    .es-programa #editor .ide-rodape-datos > #ideGuardadoRodape { flex:0 1 auto; display:flex; min-width:0; padding-inline-end:2px; white-space:nowrap; }
+    .es-programa #editor #ideGuardadoRodape > .ide-guardado-principal { flex:none; }
+    .es-programa #editor #ideGuardadoRodape > .ide-guardado-copia { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    /* sin espacio, el estado de la puente (texto largo, con title) cede antes que el aviso de guardado */
+    .es-programa #editor .ide-rodape-datos { gap:8px; }
+    .es-programa #editor .ide-rodape-datos > #idePonteEstado { flex:0 1000 auto; min-width:2ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideGuardadoRodape > span { color:inherit; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideGuardadoRodape.con-cambios { color:var(--ed-ambar); font-weight:600; }
   </style>
 </head>
 <body>
@@ -9051,6 +9061,13 @@ SOFTWARE.
         const proyectoRodape = textoFaseIde("span", nombre);
         proyectoRodape.title = nombre;
         datos.append(proyectoRodape, ramaRodape, porId("ideProblemas"), porId("ideLenguaje"), porId("ideSangria"), entorno, porId("ideIrLinea"));
+        if (window.codestudioNativo) {
+          // editor del programa: el estado de guardado («N arquivo(s) com alterações não salvas» / «Tudo salvo») va en la barra de abajo
+          const guardado = textoFaseIde("span", "", "ide-guardado-rodape");
+          guardado.id = "ideGuardadoRodape";
+          guardado.setAttribute("role", "status");
+          datos.querySelector("#ideProblemas").after(guardado);
+        }
         datos.querySelector("#ideProblemas").setAttribute("aria-describedby", "ideProblemaMsg");
         const publicar = botonFaseIde(t("Publicar"), () => ponerModoIde("publicar"));
         publicar.setAttribute("aria-controls", "idePublicacionModo");
@@ -9569,7 +9586,17 @@ SOFTWARE.
         programarBorradorIde();   // y el borrador de este navegador también
         if (!msg && !ide.guardando && !ide.formateandoGuardado) programarAutoguardadoIde(ide);
         if (msg && window.codestudioNativo) avisarEscritorio(msg);
-        el.textContent = msg || (ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) + (ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "") : t("Tudo salvo"));
+        const principal = ide.sucios.size ? t("{n} arquivo(s) com alterações não salvas", { n: ide.sucios.size }) : t("Tudo salvo");
+        const copia = ide.sucios.size && ide.borradorTs ? " · " + t("cópia guardada neste navegador") : "";
+        const resumen = principal + copia;
+        const guardado = $("#ideGuardadoRodape");
+        if (guardado) {   // editor del programa: el resumen va abajo (ámbar con cambios) y arriba quedan solo los mensajes
+          // dos partes: si falta ancho se corta solo la de la copia; el texto entero sigue igual y está en el title
+          guardado.replaceChildren(textoFaseIde("span", principal, "ide-guardado-principal"), ...(copia ? [textoFaseIde("span", copia, "ide-guardado-copia")] : []));
+          guardado.title = resumen;
+          guardado.classList.toggle("con-cambios", ide.sucios.size > 0);
+          el.textContent = msg || "";
+        } else el.textContent = msg || resumen;
       }
       function agruparAccionesArbolProgramaIde(arbol) {
         for (const menu of arbol.querySelectorAll(".ide-acciones")) {
@@ -29981,7 +30008,7 @@ self.addEventListener("fetch", evento => {
             t(estadoPuenteEscritorio?.ias?.claude && !modoProva ? "IA disponível" : "IA indisponível");
         $("#estadoPonteEscritorio").textContent = conexion;
         const conexionEditor = $("#idePonteEstado");
-        if (conexionEditor) conexionEditor.textContent = conexion;
+        if (conexionEditor) { conexionEditor.textContent = conexion; conexionEditor.title = conexion; }   // con poco ancho se corta: el title lo dice entero
         if (disco && !est.consultandoRamaEscritorio && Date.now() - (est.ramaConsultadaEscritorio || 0) > 15000) {
           est.consultandoRamaEscritorio = true;
           pedirGitPcIde(est, "estado").then(datos => { est.ramaEscritorio = datos.rama || ""; })
