@@ -280,7 +280,7 @@ function crearVentana() {
     webPreferences: { preload: path.join(AQUI, "precarga.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   const barra = new WebContentsView({
-    webPreferences: { preload: path.join(AQUI, "barra_precarga.cjs"), partition: "barra-codestudio",
+    webPreferences: { preload: path.join(AQUI, "barra_precarga.cjs"), partition: "persist:barra-codestudio",
       contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   const contenidoSitio = sitio.webContents;

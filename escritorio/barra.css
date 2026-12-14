@@ -31,7 +31,7 @@ button:disabled, select:disabled { color: #a1a1aa; opacity: .7; }
 :focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
 svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #agregar, #alternar:not(:disabled) { color: #c4b5fd; }
-#alternar[aria-label="Pausar"] { background: #8b5cf629; }
+#alternar[aria-label="Pausar"], #aleatorio[aria-pressed="true"] { background: #8b5cf629; color: #c4b5fd; }
 #pistas { width: clamp(110px, 16vw, 220px); height: 30px; padding-inline: 5px; text-overflow: ellipsis; }
 #pistas option { background: #18181b; }
 #volumen { width: 64px; accent-color: #a78bfa; }

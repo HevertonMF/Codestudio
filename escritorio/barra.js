@@ -4,9 +4,14 @@ const archivos = porId("archivos");
 const pistas = porId("pistas");
 const alternar = porId("alternar");
 const siguiente = porId("siguiente");
+const aleatorio = porId("aleatorio");
 const volumen = porId("volumen");
 const estado = porId("estado");
-const cola = [];
+const biblioteca = [];
+let cola = [];
+const CLAVE_ALEATORIO = "musicaAleatoria";
+const CLAVE_PRIMERA_PISTA = "musicaPrimeraPista";
+let modoAleatorio = leerAjuste(CLAVE_ALEATORIO) !== "false";
 let actual = -1;
 let urlPista;
 audio.volume = Number(volumen.value);
@@ -42,15 +47,64 @@ function elegirPista(indice, iniciar = false) {
   if (iniciar) reproducir();
 }
 
-function agregarPistas(nuevas) {
-  if (!nuevas.length) return;
-  if (!cola.length) pistas.replaceChildren();
-  cola.push(...nuevas);
-  for (const pista of nuevas) pistas.add(new Option(pista.nombre));
+function leerAjuste(clave) {
+  try { return localStorage.getItem(clave); } catch { return null; }
+}
+
+function guardarAjuste(clave, valor) {
+  try { localStorage.setItem(clave, valor); } catch { /* el reproductor sigue disponible */ }
+}
+
+function barajar(pistas) {
+  const copia = [...pistas];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+
+function pintarCola(pistaActual) {
+  pistas.replaceChildren(...cola.map(pista => new Option(pista.nombre)));
   pistas.disabled = alternar.disabled = false;
   siguiente.disabled = cola.length < 2;
-  if (actual < 0) elegirPista(0);
+  if (pistaActual) {
+    actual = cola.indexOf(pistaActual);
+    pistas.selectedIndex = actual;
+  } else elegirPista(0);
 }
+
+function pintarAleatorio() {
+  aleatorio.setAttribute("aria-pressed", String(modoAleatorio));
+  aleatorio.title = modoAleatorio ? "Modo aleatório ligado" : "Modo aleatório desligado";
+}
+
+function agregarPistas(nuevas) {
+  if (!nuevas.length) return;
+  const pistaActual = cola[actual];
+  const ordenadas = modoAleatorio ? barajar(nuevas) : nuevas;
+  if (modoAleatorio && !pistaActual && ordenadas[0].nombre === leerAjuste(CLAVE_PRIMERA_PISTA)) {
+    const otra = ordenadas.findIndex(pista => pista.nombre !== ordenadas[0].nombre);
+    if (otra > 0) [ordenadas[0], ordenadas[otra]] = [ordenadas[otra], ordenadas[0]];
+  }
+  biblioteca.push(...nuevas);
+  cola.push(...ordenadas);
+  if (!pistaActual) guardarAjuste(CLAVE_PRIMERA_PISTA, cola[0].nombre);
+  pintarCola(pistaActual);
+}
+
+aleatorio.onclick = () => {
+  modoAleatorio = !modoAleatorio;
+  guardarAjuste(CLAVE_ALEATORIO, String(modoAleatorio));
+  pintarAleatorio();
+  if (!cola.length) return;
+  const pistaActual = cola[actual];
+  cola = modoAleatorio
+    ? [pistaActual, ...barajar(biblioteca.filter(pista => pista !== pistaActual))]
+    : [...biblioteca];
+  pintarCola(pistaActual);
+};
+pintarAleatorio();
 
 porId("agregar").onclick = () => archivos.click();
 archivos.onchange = () => {

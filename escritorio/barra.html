@@ -22,6 +22,9 @@
       <button id="siguiente" type="button" aria-label="Próxima faixa" title="Próxima faixa" disabled>
         <svg viewBox="0 0 24 24"><path d="m5 5 11 7-11 7zM19 5v14"/></svg>
       </button>
+      <button id="aleatorio" type="button" aria-label="Modo aleatório" aria-pressed="true" title="Modo aleatório ligado">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 6 12 11 12h4m-4-4 4 4-4 4M3 18h3c5 0 6-12 11-12h4m-4-4 4 4-4 4"/></svg>
+      </button>
       <input type="range" id="volumen" min="0" max="1" step=".05" value=".5" aria-label="Volume" title="Volume">
       <output id="estado" aria-live="polite" hidden></output>
       <audio id="audio" preload="metadata"></audio>
