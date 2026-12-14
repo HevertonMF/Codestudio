@@ -2577,6 +2577,18 @@
     .es-programa #orquestacion .orq-entrega-ajuste { display:grid; gap:10px; }
     .es-programa #orquestacion .orq-entrega-ajuste[hidden] { display:none; }
     .es-programa #orquestacion .orq-entrega-ajuste textarea { font-size:17px; }
+    .es-programa #orquestacion .orq-historial-resumen { display:grid; gap:6px; font-size:17px; line-height:1.35; }
+    .es-programa #orquestacion .orq-historial-resumen h3 { margin:0; font-size:18px; }
+    .es-programa #orquestacion .orq-historial-agente { padding:8px 12px; border:1px solid #ffffff38;
+      border-radius:8px; background:#191919; overflow-wrap:anywhere; }
+    .es-programa #orquestacion .orq-historial-limite { font-size:15px; color:var(--orq-secundario); }
+    .es-programa #orquestacion .orq-historial-sello { display:inline-block; width:max-content; margin-top:4px;
+      padding:3px 10px; border:1px solid currentColor; border-radius:999px; font-size:15px; font-weight:700; }
+    .es-programa #orquestacion .orq-historial-sello[data-resultado="juntado"] { color:#a7e8bd; }
+    .es-programa #orquestacion .orq-historial-sello[data-resultado="fallo"],
+    .es-programa #orquestacion .orq-historial-sello[data-resultado="conflicto"] { color:#ffb1a1; }
+    .es-programa #orquestacion .orq-historial-sello[data-resultado="terminado"] { color:#ffe1a1; }
+    .es-programa #orquestacion .orq-historial-meta { font-size:16px; color:var(--orq-secundario); overflow-wrap:anywhere; }
     #orquestacion .orq-mapa { bottom:14px; right:14px; width:152px; height:87px; padding:0; }
     #orquestacion .orq-mapa svg { display:block; width:100%; height:100%; }
     #orquestacion .orq-panel {
@@ -32613,6 +32625,7 @@ self.addEventListener("fetch", evento => {
         let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
         let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe, planoPendente;
         let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
+        let resumenHistorial, datosHistorial = null, cargandoHistorial = false;
         let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
         const estadoEjecucion = entrada => t(Object.hasOwn(estadosEjecucion, entrada.estado)
@@ -32626,6 +32639,12 @@ self.addEventListener("fetch", evento => {
         const accionDeEstado = estado => estado === "error" ? "error" : estado === "terminado" ? "revisar"
           : ["iniciando", "trabajando", "ejecutando"].includes(estado) ? "esperando" : null;
         const pendenciaDe = id => comoLista(datos?.pendencias).find(p => p.id === id)?.accion || null;
+        // Historial de pedidos (solo programa): el resultado va en texto, no solo en color.
+        const resultadosHistorial = {
+          juntado: "Juntado", descartado: "Descartado", conflicto: "Conflito ao juntar", fallo: "Falhou",
+          cancelado: "Cancelado", terminado: "Concluído, por juntar", en_curso: "Em curso"
+        };
+        const tiposHistorial = { ejecucion: "Pedido", flujo: "Fluxo", equipo: "Equipe" };
         function selloPendencia(accion) {
           if (!document.body.classList.contains("es-programa") || !Object.hasOwn(accionesPendencia, accion || "")) return null;
           const sello = nodo("span", t(accionesPendencia[accion]), "orq-pendencia-sello");
@@ -33423,6 +33442,7 @@ self.addEventListener("fetch", evento => {
               const parcial = lecturas.find(r => r.status === "rejected");
               avisoHerramienta.textContent = parcial ? errorOrquestacion(parcial.reason) : "";
               pintarHistorial();
+              if (document.body.classList.contains("es-programa")) void cargarHistorial();
             }
           } catch (error) {
             if (["ejecucion", "historial"].includes(vistaHerramienta)) avisoHerramienta.textContent = errorOrquestacion(error);
@@ -34065,23 +34085,97 @@ self.addEventListener("fetch", evento => {
 
         function abrirHistorial(origen) {
           abrirHerramienta("historial", "Histórico", origen);
+          const programa = document.body.classList.contains("es-programa");
           filtroAgente = nodo("select", "");
           filtroEstado = nodo("select", "");
           opciones(filtroAgente, [["", t("Todos")], ...trabajadores.map(id => [id, nombreAgente(id)])]);
-          opciones(filtroEstado, [["", t("Todos")], ...Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)])]);
+          opciones(filtroEstado, [["", t("Todos")], ...(programa
+            ? Object.entries(resultadosHistorial).map(([id, resultado]) => [id, t(resultado)])
+            : Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)]))]);
           filtroAgente.onchange = filtroEstado.onchange = pintarHistorial;
           listaHistorial = nodo("ul", "");
           avisoHerramienta = estadoLocal();
-          cuerpo.append(campo("Agente", filtroAgente), campo("Estado", filtroEstado), avisoHerramienta, listaHistorial);
+          resumenHistorial = programa ? nodo("section", "", "orq-historial-resumen") : null;
+          if (resumenHistorial) resumenHistorial.setAttribute("aria-label", t("Resumo por agente"));
+          cuerpo.append(...(resumenHistorial ? [resumenHistorial] : []),
+            campo("Agente", filtroAgente), campo(programa ? "Resultado" : "Estado", filtroEstado),
+            avisoHerramienta, listaHistorial);
           revisionHistorial = "";
           pintarHistorial();
+          if (programa) void cargarHistorial();
           void consultarEjecuciones(true);
           void cargarGuardados().then(() => {
             if (vistaHerramienta === "historial") pintarHistorial();
           }).catch(() => {});
         }
 
+        async function cargarHistorial() {
+          if (cargandoHistorial || !document.body.classList.contains("es-programa")) return;
+          cargandoHistorial = true;
+          try {
+            const r = await pedirPuente("/historial");
+            datosHistorial = { historial: comoLista(r.historial), resumen: comoLista(r.resumen), limite: r.limite };
+            if (vistaHerramienta === "historial") { pintarResumenHistorial(); pintarHistorial(); }
+          } catch (error) {
+            if (vistaHerramienta === "historial") avisoHerramienta.textContent = errorOrquestacion(error);
+          } finally { cargandoHistorial = false; }
+        }
+
+        const duracionMs = ms => {
+          if (!Number.isFinite(ms)) return "—";
+          const segundos = Math.max(0, Math.floor(ms / 1000));
+          return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+        };
+
+        function pintarResumenHistorial() {
+          if (!resumenHistorial || !datosHistorial) return;
+          const filas = datosHistorial.resumen.map(r => {
+            const partes = [t("{pedidos} pedidos", { pedidos: r.pedidos }),
+              t("{n} juntados", { n: r.juntados || 0 }), t("{n} descartados", { n: r.descartados || 0 }),
+              t("{n} falhados", { n: r.fallos || 0 })];
+            if (r.duracion_media_ms != null) partes.push(t("duração média {duracao}", { duracao: duracionMs(r.duracion_media_ms) }));
+            if (r.duracion_mediana_ms != null) partes.push(t("mediana {duracao}", { duracao: duracionMs(r.duracion_mediana_ms) }));
+            const fila = nodo("p", "", "orq-historial-agente");
+            fila.append(nodo("strong", nombreAgente(r.agente)), document.createTextNode(" — " + partes.join(" · ")));
+            return fila;
+          });
+          resumenHistorial.replaceChildren(nodo("h3", t("Resumo por agente")),
+            ...(filas.length ? filas : [nodo("p", t("Ainda não há pedidos no histórico."))]),
+            ...(datosHistorial.limite ? [nodo("p",
+              t("Guardados os últimos {limite} pedidos.", { limite: datosHistorial.limite }), "orq-historial-limite")] : []));
+        }
+
+        function pintarHistorialPedidos() {
+          const pedidos = (datosHistorial?.historial || []).filter(p =>
+            (!filtroAgente.value || comoLista(p.agentes).some(a => a.agente === filtroAgente.value)) &&
+            (!filtroEstado.value || p.resultado === filtroEstado.value));
+          const revision = JSON.stringify([idiomaActual, filtroAgente.value, filtroEstado.value,
+            pedidos.map(p => [p.id, p.resultado, p.duracion_ms]), datosHistorial?.resumen,
+            [...ejecuciones.keys()], ejecucionesFlujo.map(e => e.id), comoLista(datos?.pendencias).map(p => p.id)]);
+          if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
+          revisionHistorial = revision;
+          listaHistorial.replaceChildren(...(pedidos.length ? pedidos.map(p => {
+            const fila = nodo("li", "", "orq-fila");
+            const sello = nodo("span", t(resultadosHistorial[p.resultado] || "Estado desconhecido"), "orq-historial-sello");
+            sello.dataset.resultado = p.resultado;
+            const agentes = comoLista(p.agentes).map(a => nombreAgente(a.agente)).join(", ");
+            fila.append(nodo("strong", p.titulo || agentes), sello,
+              nodo("p", [t(tiposHistorial[p.tipo] || "Pedido"), agentes, duracion(p), fecha(p.inicio)]
+                .filter(Boolean).join(" · "), "orq-historial-meta"));
+            // «Ver» solo si el pedido sigue en las listas actuales; el historial guardado no lo resucita
+            if (p.tipo === "ejecucion" && ejecuciones.has(p.id))
+              fila.append(botonPanel(t("Ver"), evento => abrirEjecucion(p.id, false, evento.currentTarget)));
+            else if (p.tipo === "flujo" && ejecucionesFlujo.some(e => e.id === p.id))
+              fila.append(botonPanel(t("Ver"), evento => abrirEjecucion(p.id, true, evento.currentTarget)));
+            else if (p.tipo === "equipo" && pendenciaDe(p.id))
+              fila.append(botonPanel(t("Ver"), evento => abrirEquipe(evento.currentTarget, p.id)));
+            return fila;
+          }) : [nodo("li", t(datosHistorial?.historial?.length
+            ? "Nenhum pedido neste filtro." : "Ainda não há pedidos no histórico."))]));
+        }
+
         function pintarHistorial() {
+          if (document.body.classList.contains("es-programa") && datosHistorial) return pintarHistorialPedidos();
           const grupos = ejecucionesFlujo.some(e => e.id === ejecucionFlujo?.id) || !ejecucionFlujo
             ? ejecucionesFlujo : [ejecucionFlujo, ...ejecucionesFlujo];
           const filas = [...ejecuciones.values(), ...grupos].filter(e => {

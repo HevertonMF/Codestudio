@@ -3016,5 +3016,22 @@
  "{n} min": "{n} min",
  "{h} h {m} min": "{h} h {m} min",
  "Avisar quando um agente terminar, falhar ou ficar parado": "Avisar cuando un agente termine, falle o se quede parado",
- "Avisar se ficar parado por (minutos)": "Avisar si se queda parado durante (minutos)"
+ "Avisar se ficar parado por (minutos)": "Avisar si se queda parado durante (minutos)",
+ "Juntado": "Integrado",
+ "Descartado": "Descartado",
+ "Conflito ao juntar": "Conflicto al integrar",
+ "Falhou": "Falló",
+ "Concluído, por juntar": "Terminado, por integrar",
+ "Em curso": "En curso",
+ "Equipe": "Equipo",
+ "Resumo por agente": "Resumen por agente",
+ "{pedidos} pedidos": "{pedidos} pedidos",
+ "{n} juntados": "{n} integrados",
+ "{n} descartados": "{n} descartados",
+ "{n} falhados": "{n} fallidos",
+ "duração média {duracao}": "duración media {duracao}",
+ "mediana {duracao}": "mediana {duracao}",
+ "Ainda não há pedidos no histórico.": "Todavía no hay pedidos en el historial.",
+ "Guardados os últimos {limite} pedidos.": "Se guardan los últimos {limite} pedidos.",
+ "Nenhum pedido neste filtro.": "Ningún pedido con este filtro."
 }

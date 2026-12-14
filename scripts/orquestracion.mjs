@@ -44,7 +44,7 @@ const urlOllama = () => `http://127.0.0.1:${Number(process.env.CODESTUDIO_ORQ_OL
 
 // ---- lo guardado ----
 // ejecuciones, flujos y flujos_ejec son de orquestracion_ejecutar.mjs (que también los valida)
-const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [], ejecuciones: [], flujos: [], flujos_ejec: [], revisiones_equipo: [] });
+const vacio = () => ({ manuales: [], movidas: {}, posiciones: {}, registro: [], ejecuciones: [], flujos: [], flujos_ejec: [], revisiones_equipo: [], historial: [] });
 const texto = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 function posicionesValidas(v) {
   const r = {};

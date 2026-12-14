@@ -20,6 +20,9 @@
 //   GET  /pc/orquestacion/flujos → { flujos }   POST { accion: "guardar"|"borrar", ... } → { flujo?, flujos }
 //   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea } → { ejecucion_flujo, pasos: [ids] }
 //   GET  /pc/orquestacion/flujos/ejecuciones → [{ id, flujo_id, nombre, estado, paso_actual, pasos, inicio, fin? }]
+//   GET  /pc/orquestacion/historial → { historial, resumen, limite }: pedidos anteriores (ejecución suelta, flujo o
+//        equipo) con agentes, duración y resultado (juntado/descartado/conflicto/fallo/cancelado/terminado/en_curso)
+//        y el resumen por agente para compararlos; el registro vive en «historial» del mismo orquestacion.json
 //   GET  /pc/orquestacion/entrega?id=&archivo=? → revisar la entrega (ej-/fe-/pa-): archivos +/− contra la base y,
 //        con «archivo», su diff (solo lectura) | POST /pc/orquestacion/entrega/juntar { id } → merge en la base solo
 //        si limpio (con conflicto: { conflicto: true, archivos } y la base intacta) | POST .../entrega/ajuste
@@ -70,6 +73,9 @@ export const ESTADOS = ["iniciando", "trabajando", "terminado", "error", "cancel
 const ACTIVOS = new Set(["iniciando", "trabajando"]);
 const MAX_PROMPT = 20_000, MAX_TITULO = 140, MAX_RESUMEN = 600, MAX_ERROR = 300, MAX_TAREA = 8000, MAX_INSTRUCCION = 4000;
 const MAX_GUARDADAS = 100, MAX_LISTA = 50, MAX_ACTIVAS = 6, MAX_SALIDA = 100, MAX_TEXTO_SALIDA = 4000;
+// historial de pedidos: registro compacto y duradero (las ejecuciones guardadas se podan a MAX_GUARDADAS y los
+// flujos a MAX_FLUJOS_EJEC, así que sin esto los pedidos viejos desaparecerían). Se quedan los 500 más recientes.
+const MAX_HISTORIAL = 500;
 const MAX_OLLAMA_MEMORIA = 256 * 1024, MAX_OLLAMA_GUARDADO = 32 * 1024, MAX_STAT = 20_000, MAX_DIFF_PARA_OLLAMA = 12_000;
 const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
 const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
@@ -164,12 +170,24 @@ export function normalizarEjecutar(d) {
       conflictos: lista(r.conflictos).filter(f => typeof f === "string").slice(0, 100),
       salida: typeof r.salida === "string" ? r.salida.slice(-8000) : "",
     })).slice(-MAX_LISTA);
-  return { ejecuciones, flujos, flujos_ejec, revisiones_equipo };
+  const historial = lista(d?.historial)
+    .filter(h => h && typeof h.id === "string" && /^(ej|fe|pa)-/.test(h.id) && ["ejecucion", "flujo", "equipo"].includes(h.tipo)
+      && RESULTADOS_HISTORIAL.includes(h.resultado))
+    .map(h => ({ id: h.id.slice(0, 40), tipo: h.tipo, titulo: texto(h.titulo, MAX_TITULO) || "(sem título)",
+      agentes: lista(h.agentes).filter(a => a && AGENTES_EJECUTAN.includes(a.agente)).slice(0, 12)
+        .map(a => ({ agente: a.agente, ...(Number.isFinite(a.duracion_ms) ? { duracion_ms: a.duracion_ms } : {}) })),
+      inicio: Number(h.inicio) || 0,
+      ...(Number.isFinite(h.fin) ? { fin: h.fin } : {}),
+      ...(Number.isFinite(h.duracion_ms) ? { duracion_ms: h.duracion_ms } : {}),
+      resultado: h.resultado }))
+    .sort((a, b) => a.inicio - b.inicio).slice(-MAX_HISTORIAL);
+  return { ejecuciones, flujos, flujos_ejec, revisiones_equipo, historial };
 }
 // leer → cambiar → guardar, sin «await» en medio (todo en el mismo proceso: nadie escribe entre medias)
 function cambiar(fn) {
   const e = leerGuardado();
   const r = fn(e);
+  registrarHistorial(e);   // el historial se funde en cada escritura: nada se pierde al podar lo demás
   guardarOrquestacion(e);
   return r;
 }
@@ -2411,15 +2429,136 @@ export function pendenciasOrquestacion(e) {
     .slice(0, MAX_LISTA);
 }
 
+// ---- historial de pedidos (para comparar agentes) ----
+// Una entrada por pedido: ejecución suelta (ej-), flujo (fe-) o equipo (pa-). Se DERIVA de lo guardado
+// (ejecuciones, flujos_ejec, revisiones_equipo) y se funde en «historial» del mismo orquestacion.json en cada
+// escritura y al leer la ruta: así los pedidos de antes de este registro aparecen (resultado inferido del estado
+// cuando no hay juntada_en/descartada_en) y los que salen de las listas podadas quedan en el historial con su
+// último resultado conocido. Solo se guarda lo compacto: título resumido, agentes con su duración y resultado;
+// ni prompts ni contenido de archivos. Techo: los MAX_HISTORIAL pedidos más recientes.
+const RESULTADOS_HISTORIAL = ["juntado", "descartado", "conflicto", "fallo", "cancelado", "terminado", "en_curso"];
+const duracionDe = x => Number.isFinite(x?.duracion_ms) ? x.duracion_ms
+  : Number.isFinite(x?.fin) && Number.isFinite(x?.inicio) && x.fin >= x.inicio ? x.fin - x.inicio : undefined;
+function agentesHistorial(intentos) {
+  const porAgente = new Map();
+  for (const x of intentos) {
+    if (!AGENTES_EJECUTAN.includes(x.agente)) continue;
+    const d = duracionDe(x);
+    const previo = porAgente.get(x.agente);
+    porAgente.set(x.agente, previo === undefined && d === undefined ? undefined : (previo || 0) + (d || 0));
+  }
+  return [...porAgente].map(([agente, d]) => ({ agente, ...(d === undefined ? {} : { duracion_ms: Math.round(d) }) }));
+}
+function resultadoHistorial({ juntada_en, descartada_en, conflictos, estado }) {
+  if (juntada_en) return "juntado";
+  if (descartada_en) return "descartado";
+  if (conflictos?.length) return "conflicto";
+  if (estado === "error") return "fallo";
+  if (estado === "cancelado") return "cancelado";
+  if (["iniciando", "trabajando", "ejecutando", "reuniendo"].includes(estado)) return "en_curso";
+  return "terminado";
+}
+export function historialDeEstado(e) {
+  const entradas = [];
+  const anadir = (id, tipo, titulo, intentos, resultado, inicio, fin) => {
+    const duraciones = intentos.map(duracionDe).filter(d => d !== undefined);
+    const total = Number.isFinite(fin) && Number.isFinite(inicio) && fin >= inicio ? fin - inicio
+      : duraciones.length ? Math.max(...duraciones) : undefined;
+    entradas.push({ id, tipo, titulo: corto(texto(titulo, 400) || "(sem título)", MAX_TITULO),
+      agentes: agentesHistorial(intentos), inicio: Number(inicio) || 0,
+      ...(Number.isFinite(fin) ? { fin } : {}),
+      ...(total === undefined ? {} : { duracion_ms: Math.round(total) }), resultado });
+  };
+  // equipo: manda la revisión si existe; si no, los últimos intentos de cada tarea
+  const grupos = new Map();
+  for (const x of e.ejecuciones || []) {
+    if (!x.grupo_equipo) continue;
+    if (!grupos.has(x.grupo_equipo)) grupos.set(x.grupo_equipo, []);
+    grupos.get(x.grupo_equipo).push(x);
+  }
+  for (const r of e.revisiones_equipo || []) if (!grupos.has(r.grupo)) grupos.set(r.grupo, []);
+  for (const [grupo, intentos] of grupos) {
+    const revision = (e.revisiones_equipo || []).find(r => r.grupo === grupo);
+    const ultimos = ultimosIntentos(intentos);
+    const resultado = revision
+      ? resultadoHistorial({ juntada_en: revision.juntada_en, descartada_en: revision.descartada_en,
+          conflictos: revision.conflictos_juntar?.length || revision.estado === "conflicto" ? [1] : [],
+          estado: revision.estado })
+      : ultimos.length && ultimos.every(x => x.juntada_en || x.descartada_en)
+        ? (ultimos.some(x => x.juntada_en) ? "juntado" : "descartado")
+        : resultadoHistorial({ conflictos: ultimos.flatMap(x => x.conflictos_juntar || []),
+            estado: ultimos.some(x => ACTIVOS.has(x.estado)) ? "trabajando"
+              : ultimos.some(x => x.estado === "error") ? "error"
+              : ultimos.some(x => x.estado === "terminado") ? "terminado" : "cancelado" });
+    const inicios = [...intentos.map(x => x.inicio), revision?.inicio].filter(Number.isFinite);
+    const fines = [...intentos.map(x => x.fin), revision?.fin].filter(Number.isFinite);
+    anadir(grupo, "equipo", intentos[0]?.pedido_equipo || intentos[0]?.titulo, intentos, resultado,
+      inicios.length ? Math.min(...inicios) : 0, fines.length ? Math.max(...fines) : undefined);
+  }
+  // flujos en secuencia: los agentes salen de los pasos ejecutados (o de la definición, si ya se podaron)
+  for (const f of e.flujos_ejec || []) {
+    const pasos = (f.pasos || []).map(id => (e.ejecuciones || []).find(x => x.id === id)).filter(Boolean);
+    const intentos = pasos.length ? pasos : (f.definicion || []).map(p => ({ agente: p.agente }));
+    anadir(f.id, "flujo", f.nombre || f.tarea, intentos,
+      resultadoHistorial({ juntada_en: f.juntada_en, descartada_en: f.descartada_en,
+        conflictos: f.conflictos_juntar, estado: f.estado }), f.inicio, f.fin);
+  }
+  // ejecuciones sueltas (las de grupo/flujo y las correcciones ya salen por su pedido)
+  for (const x of e.ejecuciones || []) {
+    if (x.grupo_equipo || x.ejecucion_flujo || x.revision_equipo) continue;
+    anadir(x.id, "ejecucion", x.titulo, [x],
+      resultadoHistorial({ juntada_en: x.juntada_en, descartada_en: x.descartada_en,
+        conflictos: x.conflictos_juntar, estado: x.estado }), x.inicio, x.fin);
+  }
+  return entradas.sort((a, b) => a.inicio - b.inicio);
+}
+// funde lo derivado en el registro guardado: lo presente manda (un ajuste puede des-juntar), lo podado se queda
+export function registrarHistorial(e) {
+  const porId = new Map((Array.isArray(e.historial) ? e.historial : []).map(h => [h.id, h]));
+  for (const entrada of historialDeEstado(e)) porId.set(entrada.id, entrada);
+  e.historial = [...porId.values()].sort((a, b) => a.inicio - b.inicio).slice(-MAX_HISTORIAL);
+  return e.historial;
+}
+// resumen por agente, solo con lo que los datos sostienen (sin cota: no está en el registro)
+export function resumenHistorial(historial) {
+  const resumen = [];
+  for (const agente of AGENTES_EJECUTAN) {
+    const suyos = (historial || []).filter(h => h.agentes?.some(a => a.agente === agente));
+    if (!suyos.length) continue;
+    const cuenta = resultado => suyos.filter(h => h.resultado === resultado).length;
+    const duraciones = suyos.filter(h => h.resultado !== "en_curso")
+      .map(h => h.agentes.find(a => a.agente === agente)?.duracion_ms)
+      .filter(d => Number.isFinite(d)).sort((a, b) => a - b);
+    const mediana = duraciones.length
+      ? (duraciones.length % 2 ? duraciones[(duraciones.length - 1) / 2]
+        : Math.round((duraciones[duraciones.length / 2 - 1] + duraciones[duraciones.length / 2]) / 2)) : undefined;
+    resumen.push({ agente, pedidos: suyos.length, juntados: cuenta("juntado"), descartados: cuenta("descartado"),
+      fallos: cuenta("fallo"), cancelados: cuenta("cancelado"), conflictos: cuenta("conflicto"),
+      terminados: cuenta("terminado"), en_curso: cuenta("en_curso"),
+      ...(duraciones.length ? { duracion_media_ms: Math.round(duraciones.reduce((s, d) => s + d, 0) / duraciones.length),
+        duracion_mediana_ms: mediana } : {}) });
+  }
+  return resumen;
+}
+export function historialPedidos() {
+  const e = leerGuardado();
+  const antes = JSON.stringify(e.historial || []);
+  registrarHistorial(e);   // al leer también: los datos de antes de este registro quedan guardados
+  if (JSON.stringify(e.historial) !== antes) guardarOrquestacion(e);
+  return { historial: [...e.historial].sort((a, b) => b.inicio - a.inicio),
+    resumen: resumenHistorial(e.historial), limite: MAX_HISTORIAL };
+}
+
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
     "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar",
-    "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar"];
+    "/pc/orquestacion/entrega", "/pc/orquestacion/entrega/juntar", "/pc/orquestacion/entrega/ajuste", "/pc/orquestacion/entrega/descartar",
+    "/pc/orquestacion/historial"];
   if (!rutas.includes(ruta)) return false;
-  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega"].includes(ruta) ? "GET"
+  const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/entrega", "/pc/orquestacion/historial"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
   try {
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
@@ -2471,6 +2610,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
         else responder(405, { error: "metodo" });
         break;
       case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/historial": responder(200, historialPedidos()); break;
       case "/pc/orquestacion/flujos/ejecuciones":
         responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));
         break;
