@@ -2930,5 +2930,8 @@
  "Em {caminho}, apagado {quando}": "En {caminho}, eliminado {quando}",
  "Na raiz, apagado {quando}": "En la raíz, eliminado {quando}",
  "Restaurar": "Restaurar",
- "Restaurar {nome}": "Restaurar {nome}"
+ "Restaurar {nome}": "Restaurar {nome}",
+ "Inserir linha abaixo": "Insertar línea abajo",
+ "Inserir linha acima": "Insertar línea arriba",
+ "Indentar / desindentar": "Indentar / desindentar"
 }

@@ -8981,7 +8981,7 @@ SOFTWARE.
             "Ctrl-Shift-F": abrirReemplazoProyectoIde, "Ctrl-P": () => enfocarFiltroIde(),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Alt-\\": cm => { pedirFantasma(cm, true); },
             "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde(ide.panel === "problemas" ? "terminal" : "problemas"), "Shift-Tab": cm => cm.indentSelection("subtract"),
-            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
+            ...atajosVsCodeIde(), "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(), "F5": () => ejecutarIde() }) });
         if (window.codestudioNativo) ide.cm.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm);
         conectarMinimapaIde(ide.cm);
@@ -10487,10 +10487,10 @@ SOFTWARE.
         return f(cm, pos);
       }
       const ATAJOS_IDE = [
-        ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
+        ["Ctrl+Shift+P", "Paleta de comandos"], ["Ctrl+F", "Buscar no arquivo"], ["Ctrl+H", "Substituir"], ["F3 · Shift+F3", "Próximo / anterior resultado"], ["Ctrl+G", "Ir para a linha"],
         ["Ctrl+P", "Buscar arquivo ou texto no projeto"], ["Ctrl+D", "Selecionar a próxima ocorrência"], ["Alt+clique · Ctrl+Alt+↑/↓", "Mais de um cursor"],
-        ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
-        ["Ctrl+/", "Comentar / descomentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
+        ["Shift+Alt+arrastar", "Seleção em coluna"], ["Alt+↑/↓", "Mover a linha"], ["Shift+Alt+↑/↓", "Duplicar a linha"], ["Ctrl+Shift+K", "Apagar a linha"],
+        ["Ctrl+/", "Comentar / descomentar"], ["Ctrl+Shift+Enter", "Inserir linha acima"], ["Ctrl+] · Ctrl+[", "Indentar / desindentar"], ["Shift+Alt+F", "Formatar o código"], ["Ctrl+.", "Correção rápida…"], ["F8 · Shift+F8", "Próximo / anterior problema"], ["F2", "Renomear símbolo"], ["F12", "Ir para definição"], ["Shift+F12", "Referências do símbolo"],
         ["Ctrl+Shift+[ · ]", "Recolher / expandir o bloco"], ["Alt+Z", "Quebra de linha"], ["Ctrl+S", "Salvar"], ["F5 · Shift+F5", "Executar / parar"],
         ["Ctrl+Espaço", "Mostrar sugestões (e trechos prontos: conexion, rutapost, ollama, formulario…)"], ["Alt+\\", "Pedir sugestão"], ["Ctrl+\\", "Dividir o editor: dois arquivos lado a lado"], ["Ctrl+Shift+M", "Painel de problemas do projeto"], ["Esc", "Fechar a busca / sair da tela cheia"]
       ];
@@ -10789,7 +10789,7 @@ SOFTWARE.
             "F12": cm => buscarSimboloIde("definicion", cm), "Shift-F12": cm => buscarSimboloIde("referencias", cm),
             "F2": cm => renombrarDesdeEditorIde(cm), "Shift-Alt-F": cm => formatearIde(cm), "Ctrl-.": cm => cm.accionesLspIde(true),
             "Ctrl-Space": cm => abrirSugerenciasIde(cm, true), "Ctrl-\\": () => alternarDivisionIde(), "Ctrl-Shift-M": () => mostrarPanelIde("problemas"),
-            "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
+            ...atajosVsCodeIde(), "Ctrl-S": () => guardarIde(), "Cmd-S": () => guardarIde(), "Ctrl-Enter": () => ejecutarIde(ide.derecha), "F5": () => ejecutarIde(ide.derecha) }) });
         if (window.codestudioNativo) ide.cm2.getInputField().setAttribute("aria-label", t("Editor de código"));
         conectarSesionEditorIde(ide.cm2, true);
         conectarMinimapaIde(ide.cm2);
@@ -12088,6 +12088,7 @@ SOFTWARE.
 
       const CLAVE_ATAJOS_IDE = "codestudioAtajosEditor";
       const TECLAS_RESERVADAS_IDE = ["Ctrl+F", "Ctrl+H", "Ctrl+P", "F1", "F3", "Shift+F3", "Ctrl+G", "Ctrl+D", "Ctrl+/", "Ctrl+Shift+K",
+        "Ctrl+]", "Ctrl+[", "Ctrl+Shift+Enter", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown",
         ...(window.codestudioNativo ? ["Ctrl+B", "Ctrl+Shift+F11"] : []), "F8", "Shift+F8", "F9", "F10", "F11", "Shift+F11", "Ctrl+Shift+[", "Ctrl+Shift+]", "Alt+Z", "Ctrl+Space", "Alt+\\", "Ctrl+K"];
 
       function comandosConAtajoIde() {
@@ -12096,6 +12097,10 @@ SOFTWARE.
           ["paleta", t("Paleta de comandos"), ["Ctrl+Shift+P", "F1"], abrirPaletaIde],
           ["preferencias", t("Preferências: abrir configurações"), ["Ctrl+,"], abrirPreferenciasIde],
           ["ejecutar", t("Executar"), ["F5", "Ctrl+Enter"], () => ejecutarIde(ide.ladoActivo === "derecha" && !ide.externo ? ide.derecha : undefined)],
+          ...(window.codestudioNativo ? [
+            ["insertarLineaAbajo", t("Inserir linha abaixo"), [], () => editorActivoLspIde()?.execCommand("insertLineAfter")],
+            ["insertarLineaArriba", t("Inserir linha acima"), [], () => editorActivoLspIde()?.execCommand("insertLineBefore")]
+          ] : []),
           ["depurar", t("Depurar: iniciar"), ["Ctrl+F5"], () => iniciarDepuracionIde()],
           ["guardar", t("Salvar"), ["Ctrl+S"], guardarIde],
           ["formatear", t("Formatar"), ["Shift+Alt+F"], () => formatearIde()],
@@ -14089,6 +14094,59 @@ SOFTWARE.
         if (!fragmento) return false;
         insertarFragmentoIde(cm, fragmento[1], CodeMirror.Pos(cursor.line, cursor.ch - prefijo.length), cursor);
         return true;
+      }
+      // ---- Atajos de edición como en VS Code (solo el programa de Linux; la web no cambia) ----
+      // Ctrl+Enter sigue siendo «Ejecutar», el atajo de siempre: insertar línea debajo va en la paleta
+      // de comandos (y se puede atar a una tecla en Preferencias si «Ejecutar» se mueve a otra).
+      function duplicarLineasIde(cm, direccion) {
+        if (cm.getOption("readOnly")) return;
+        cm.operation(() => {
+          const rangos = cm.listSelections().map(r => {
+            const desde = r.from(), hasta = r.to();
+            let ultima = hasta.line;
+            if (ultima > desde.line && hasta.ch === 0) ultima--;   // la selección acaba al principio de una línea: esa no entra
+            return { primera: desde.line, ultima, anchor: r.anchor, head: r.head };
+          }).sort((a, b) => a.primera - b.primera);
+          const bloques = [];
+          for (const r of rangos) {
+            const ultimo = bloques[bloques.length - 1];
+            if (ultimo && r.primera <= ultimo.ultima + 1) { ultimo.ultima = Math.max(ultimo.ultima, r.ultima); ultimo.rangos.push(r); }
+            else bloques.push({ primera: r.primera, ultima: r.ultima, rangos: [r] });
+          }
+          // como en VS Code: el cursor acaba en la copia (abajo) o sigue con el original (arriba);
+          // en los dos casos la selección baja tantas líneas como se insertan encima de ella
+          let insertadasArriba = 0;
+          const nuevas = [];
+          for (const bloque of bloques) {
+            const cantidad = bloque.ultima - bloque.primera + 1;
+            for (const r of bloque.rangos) nuevas.push({
+              anchor: { line: r.anchor.line + insertadasArriba + cantidad, ch: r.anchor.ch },
+              head: { line: r.head.line + insertadasArriba + cantidad, ch: r.head.ch }
+            });
+            insertadasArriba += cantidad;
+          }
+          for (let i = bloques.length - 1; i >= 0; i--) {
+            const bloque = bloques[i], texto = [];
+            for (let linea = bloque.primera; linea <= bloque.ultima; linea++) texto.push(cm.getLine(linea));
+            if (direccion > 0 && bloque.ultima >= cm.lastLine())
+              cm.replaceRange("\n" + texto.join("\n"), { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length }, null, "+duplicarLineas");
+            else
+              cm.replaceRange(texto.join("\n") + "\n", { line: direccion > 0 ? bloque.ultima + 1 : bloque.primera, ch: 0 }, null, "+duplicarLineas");
+          }
+          cm.setSelections(nuevas);
+          cm.scrollIntoView();
+        });
+      }
+      function atajosVsCodeIde() {
+        if (!window.codestudioNativo) return {};
+        return {
+          "Ctrl-/": "toggleCommentIndented",
+          "Ctrl-Shift-K": "deleteLine",
+          "Ctrl-]": "indentMore", "Ctrl-[": "indentLess",
+          "Shift-Alt-Up": cm => duplicarLineasIde(cm, -1),
+          "Shift-Alt-Down": cm => duplicarLineasIde(cm, 1),
+          "Ctrl-Shift-Enter": "insertLineBefore"
+        };
       }
       function tabFragmentoIde(cm) {
         if (cm.getOption("readOnly")) return;
