@@ -12381,8 +12381,9 @@ SOFTWARE.
       // ---- Preferencias compartidas por los dos editores ----
       const PREFERENCIAS_IDE = "codestudioPreferenciasEditor";
       const FUENTES_IDE = ["actual", "JetBrains Mono", "Fira Code", "Cascadia Code", "monospace"];
+      // programa: código en 17 px como el modelo visual; el sitio sigue en 19
       const PREDETERMINADAS_IDE = {
-        tamano: 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
+        tamano: window.codestudioNativo ? 17 : 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
         regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false
       };
 
@@ -12410,7 +12411,7 @@ SOFTWARE.
       function preferenciasIde() {
         const opciones = { ...PREDETERMINADAS_IDE, ajuste: ajusteGuardado(), formatear: leerAjusteIde("ideFormatearAlGuardar", false),
           ...leerAjusteIde(PREFERENCIAS_IDE, {}) };
-        opciones.tamano = Math.min(28, Math.max(14, Number(opciones.tamano) || 19));
+        opciones.tamano = Math.min(28, Math.max(14, Number(opciones.tamano) || PREDETERMINADAS_IDE.tamano));
         opciones.tema = document.documentElement.dataset.theme || "dark";
         for (const [e] of lenguajesFormatoIde()) opciones[claveFormatoIde(e)] ??= formatearAlGuardarIde("archivo." + e, opciones);
         return opciones;
