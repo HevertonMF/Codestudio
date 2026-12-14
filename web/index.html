@@ -4499,6 +4499,69 @@
     :root[data-theme="contrast"] .es-programa #navwebPanel,
     :root[data-theme="contrast"] .es-programa #navwebPanel :is(.navweb-inicio p,.navweb-menu p,.navweb-direccion input) { font-size:19px; }
     :root[data-theme="contrast"] .es-programa #navwebPanel :is(.navweb-inicio h2,.navweb-menu h2) { font:600 22px/1.35 var(--ed-fuente-titulo); }
+
+    /* Pestañas del programa: acabados de Inicio sin cambiar la geometría de los paneles. */
+    @media (forced-colors: none) {
+      :root:not([data-theme="contrast"]) .es-programa :is(#problemas,#simulacro,#quiz,#soft,#ejercicios,#progreso,#admin,#crm,#orquestacion).view {
+        --rejilla-inicio: rgba(250,250,250,.05);
+        --onda-inicio: .65;
+        --brillo-inicio: inset 0 1px 0 rgba(250,250,250,.04);
+
+        & :is(.stat-value,.adm-indicador strong,.crm-cifras strong,.progreso-numeros dd) {
+          color:var(--primary-2); font:500 26px/1.12 var(--mono); letter-spacing:-.045em;
+          font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+        }
+        & :is(.question-count,.timer) {
+          font:500 20px/1.2 var(--mono); letter-spacing:-.025em;
+        }
+
+        /* El fondo queda detrás del contenido y no recibe eventos. */
+        &#simulacro > .card:has(> h1)::after { height:56px; }
+        & > .topline:has(h1), & .adm-cabeza, & > .crm-contenido > h2:first-child,
+        &#simulacro > .card:has(> h1) {
+          position:relative; isolation:isolate;
+          &::before, &::after {
+            content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+            max-height:150px; border-radius:inherit;
+          }
+          &::before {
+            background-image:linear-gradient(var(--rejilla-inicio) 1px,transparent 1px),
+              linear-gradient(90deg,var(--rejilla-inicio) 1px,transparent 1px);
+            background-size:48px 48px;
+            mask-image:radial-gradient(ellipse 75% 70% at 50% 30%,var(--negro) 30%,transparent 80%);
+          }
+          &::after {
+            inset-inline:5%; background:url(ondas.svg) center / 100% 100% no-repeat;
+            mask-image:linear-gradient(90deg,transparent 10%,var(--negro) 65%,transparent);
+            opacity:var(--onda-inicio);
+            @media (prefers-reduced-motion:no-preference) {
+              animation:ondas 18s ease-in-out infinite alternate;
+            }
+          }
+        }
+      }
+
+      :root[data-theme="light"] .es-programa :is(#problemas,#simulacro,#quiz,#soft,#ejercicios,#progreso,#admin,#crm).view {
+        --rejilla-inicio:color-mix(in srgb,var(--line) 60%,transparent);
+        --onda-inicio:.45;
+      }
+
+      :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa :is(#problemas,#simulacro,#quiz,#soft,#ejercicios,#progreso,#admin,#crm,#orquestacion).view {
+        & h1, & > .crm-contenido > h2:first-child {
+          background:linear-gradient(180deg,var(--gris-98) 30%,var(--violeta-claro));
+          background-clip:text; color:transparent;
+        }
+        & :is(.card,.problem-card,.ej-tarjeta,.adm-paso,.adm-previa,.adm-entrar,.adm-indicador,
+              .crm-fila,.crm-proceso,.crm-columna,.mapa-red,.progreso-numeros > div):where(:not(.problem-card:hover,.ej-tarjeta:hover)) {
+          background-color:var(--gris-10); border-color:rgba(250,250,250,.08);
+          box-shadow:var(--brillo-inicio);
+        }
+        /* El brillo interior conserva el borde de cada agente. */
+        & .orq-nodo.orq-vidrio {
+          box-shadow:var(--brillo-inicio);
+        }
+      }
+    }
   </style>
 </head>
 <body>

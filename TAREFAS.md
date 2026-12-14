@@ -83,7 +83,7 @@ Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[
 
 
 ## A fazer
-- [ ] Visual do Início em todas as outras abas do programa (Orquestração, Clientes, Publicações, Problemas, Simulado, Quiz, Projetos, Soft skills, Progresso) — só CSS, sem tirar nada; o DESIGN.md fica só no editor, navegador, barra de música e Foco — GPT — começa quando a tarefa design-css terminar (mesmo arquivo)
+- [x] Visual do Início em todas as outras abas do programa (Orquestração, Clientes, Publicações, Problemas, Simulado, Quiz, Projetos, Soft skills, Progresso) — só CSS, sem tirar nada; o DESIGN.md fica só no editor, navegador, barra de música e Foco — GPT — CSS en nueve pestañas, arrastre verificado, 546 pruebas superadas, 16 omitidas y 3 fallos conocidos. Pendiente de revisión por Claude.
 - [ ] Muse guardado — Editor VS Code, Orquestração nova e anotações (grupo 1) ficaram no branch muse-guardado; a main voltou ao estado de 1efa2b4 a pedido do Heverton (14/12). Trazer parte por parte quando ele pedir, sem mudar o que já estava — Claude
 - [ ] Orquestração — pendências com ação clara, revisar a entrega (diff, Juntar/Pedir ajuste/Descartar), avisos, histórico, testes antes de aprovar, repetir/continuar — Muse — FEITO, aguardando publicar — web/index.html (orquestacion), scripts/orquestacion*.mjs; começa quando a Lixeira terminar
 - [ ] Editor — árvore/Git com cache, terminal como no VS Code, diff antes de commitar, buscar e substituir, Ctrl+P, faixa Abrir pasta e nome cortado — Claude — web/index.html (editor), scripts/puente_disco.mjs, scripts/puente_pc.mjs; começa quando a Orquestração terminar
