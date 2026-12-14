@@ -109,11 +109,11 @@ test("R7-12: CODESTUDIO_URL solo acepta https: (y http://127.0.0.1 en pruebas)",
 
 test("el programa muestra el motivo del cierre bloqueado y conserva cambios por defecto", () => {
   const fuente = leer("escritorio/principal.mjs");
-  const [handler] = fuente.match(/  sitio\.webContents\.on\("will-prevent-unload",[\s\S]*?^  \}\);/m);
+  const [handler] = fuente.match(/  contenidoSitio\.on\("will-prevent-unload",[\s\S]*?^  \}\);/m);
   const ejecutar = eleccion => {
     let mostrar, permitir = false;
     runInNewContext(handler, {
-      sitio: { webContents: { on: (_tipo, cb) => cb({ preventDefault: () => { permitir = true; } }) } },
+      contenidoSitio: { on: (_tipo, cb) => cb({ preventDefault: () => { permitir = true; } }) },
       ventana: {},
       dialog: { showMessageBoxSync: (_ventana, opciones) => { mostrar = opciones; return eleccion; } },
     });

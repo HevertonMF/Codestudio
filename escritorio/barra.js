@@ -6,7 +6,7 @@ const alternar = porId("alternar");
 const siguiente = porId("siguiente");
 const volumen = porId("volumen");
 const estado = porId("estado");
-const partes = [];
+const cola = [];
 let actual = -1;
 let urlPista;
 audio.volume = Number(volumen.value);
@@ -33,31 +33,38 @@ function reproducir() {
 function elegirPista(indice, iniciar = false) {
   actual = indice;
   pistas.selectedIndex = indice;
-  pistas.title = partes[indice].name;
+  const pista = cola[indice];
+  pistas.title = pista.nombre;
   mostrarEstado();
-  if (urlPista) URL.revokeObjectURL(urlPista);
-  urlPista = URL.createObjectURL(partes[indice]);
+  if (urlPista?.startsWith("blob:")) URL.revokeObjectURL(urlPista);
+  urlPista = pista.url ?? URL.createObjectURL(pista.archivo);
   audio.src = urlPista;
   if (iniciar) reproducir();
 }
 
+function agregarPistas(nuevas) {
+  if (!nuevas.length) return;
+  if (!cola.length) pistas.replaceChildren();
+  cola.push(...nuevas);
+  for (const pista of nuevas) pistas.add(new Option(pista.nombre));
+  pistas.disabled = alternar.disabled = false;
+  siguiente.disabled = cola.length < 2;
+  if (actual < 0) elegirPista(0);
+}
+
 porId("agregar").onclick = () => archivos.click();
 archivos.onchange = () => {
-  const nuevas = Array.from(archivos.files);
+  agregarPistas(Array.from(archivos.files, archivo => ({ nombre: archivo.name, archivo })));
   archivos.value = "";
-  if (!nuevas.length) return;
-  if (!partes.length) pistas.replaceChildren();
-  partes.push(...nuevas);
-  for (const archivo of nuevas) pistas.add(new Option(archivo.name));
-  pistas.disabled = alternar.disabled = false;
-  siguiente.disabled = partes.length < 2;
-  if (actual < 0) elegirPista(0);
 };
+window.marcoCodestudio.cargarMusica().then(agregarPistas, () => {
+  mostrarEstado("Não foi possível carregar a pasta CodeStudio - Foco.");
+});
 pistas.onchange = () => elegirPista(pistas.selectedIndex, !audio.paused);
 alternar.onclick = () => { if (audio.paused) reproducir(); else audio.pause(); };
-siguiente.onclick = () => elegirPista((actual + 1) % partes.length, !audio.paused);
+siguiente.onclick = () => elegirPista((actual + 1) % cola.length, !audio.paused);
 volumen.oninput = () => { audio.volume = Number(volumen.value); };
-audio.onended = () => { if (actual + 1 < partes.length) elegirPista(actual + 1, true); };
+audio.onended = () => { if (actual + 1 < cola.length) elegirPista(actual + 1, true); };
 audio.onplay = audio.onpause = pintarReproduccion;
 audio.onerror = () => mostrarEstado("Formato inválido ou incompatível.");
 

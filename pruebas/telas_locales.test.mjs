@@ -307,9 +307,9 @@ test("principal.mjs: abre las telas del programa, delSitio solo esa origen, /api
   assert.match(fuente, /elegirTelas\(\{ sitio: SITIO, carpeta: carpetaTelas\(AQUI\), urlPrueba: SITIO !== SITIO_PREDETERMINADO \? SITIO : null,/);
   assert.match(fuente, /api: AYUDANTE \}\)/);
   assert.doesNotMatch(fuente.slice(fuente.indexOf("telas = await elegirTelas")), /^\s*antes:/m);
-  assert.match(fuente, /sitio\.webContents\.loadURL\(telas\.url\)/);
-  assert.match(fuente, /barra\.webContents\.loadFile\(path\.join\(AQUI, "barra\.html"\)\)/);
-  assert.doesNotMatch(fuente, /loadURL\(SITIO\)|sitio\.webContents\.loadFile|file:\/\//);
+  assert.match(fuente, /contenidoSitio\.loadURL\(telas\.url\)/);
+  assert.match(fuente, /contenidoBarra\.loadFile\(path\.join\(AQUI, "barra\.html"\)\)/);
+  assert.doesNotMatch(fuente, /loadURL\(SITIO\)|contenidoSitio\.loadFile|file:\/\//);
   assert.match(fuente, /anotarTelasLocales\(ARCHIVO_TELAS, telas\.origenLocal, process\.pid, telas\.clave\)/);
   assert.match(fuente, /will-quit[^\n]*anotarTelasLocales\(ARCHIVO_TELAS, null\)/);
   // las telas se eligen antes de crear la ventana

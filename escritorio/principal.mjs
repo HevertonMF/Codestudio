@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { activarSinRed, resumenSinRed } from "./sin_red.mjs";   // funciona sin internet con la última copia
 import { atenderIaLocal, iniciarIaLocal } from "./ia_local.mjs";   // la IA del programa es el Claude del PC
 import { buscarActualizacion } from "./actualizar.mjs";   // se actualiza solo al abrir
@@ -33,6 +33,19 @@ if (!buscarActualizacion(app, argumentosUsuario(process.argv)) && !app.requestSi
 let ventana = null;
 let vistaSitio = null;
 const ALTO_BARRA = 42;
+
+async function leerMusicaDeFoco() {
+  const carpeta = path.join(app.getPath("music"), "CodeStudio - Foco");
+  let entradas;
+  try { entradas = await fs.promises.readdir(carpeta, { withFileTypes: true }); }
+  catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
+    throw error;
+  }
+  return entradas.filter(entrada => entrada.isFile() && /\.(mp3|m4a|aac|flac|wav|ogg|opus)$/i.test(entrada.name))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map(entrada => ({ nombre: entrada.name, url: pathToFileURL(path.join(carpeta, entrada.name)).href }));
+}
 
 // ---- el ayudante: si ya corre (servicio codestudio-openscreen), se usa ese; si no, arranca aquí dentro ----
 async function asegurarAyudante() {
@@ -270,6 +283,8 @@ function crearVentana() {
     webPreferences: { preload: path.join(AQUI, "barra_precarga.cjs"), partition: "barra-codestudio",
       contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
+  const contenidoSitio = sitio.webContents;
+  const contenidoBarra = barra.webContents;
   ventana = marco;
   vistaSitio = sitio;
   marco.contentView.addChildView(sitio);
@@ -283,39 +298,43 @@ function crearVentana() {
     sitio.setBounds({ x: 0, y: cabecera, width: ancho, height: Math.max(0, alto - cabecera) });
   }
   for (const evento of ["resize", "enter-full-screen", "leave-full-screen"]) marco.on(evento, repartirVentana);
-  sitio.webContents.on("enter-html-full-screen", () => { pantallaCompletaHtml = true; repartirVentana(); });
-  sitio.webContents.on("leave-html-full-screen", () => { pantallaCompletaHtml = false; repartirVentana(); });
+  contenidoSitio.on("enter-html-full-screen", () => { pantallaCompletaHtml = true; repartirVentana(); });
+  contenidoSitio.on("leave-html-full-screen", () => { pantallaCompletaHtml = false; repartirVentana(); });
   const acciones = {
     minimizar: () => marco.minimize(),
     maximizar: () => marco.isMaximized() ? marco.unmaximize() : marco.maximize(),
     cerrar: () => marco.close(),
   };
+  const esBarra = evento => evento.sender === contenidoBarra && evento.senderFrame === contenidoBarra.mainFrame;
+  ipcMain.handle("codestudio:musica-de-foco", evento => esBarra(evento) ? leerMusicaDeFoco() : []);
   const controlarVentana = (evento, accion) => {
-    if (evento.sender === barra.webContents && evento.senderFrame === barra.webContents.mainFrame &&
-        Object.hasOwn(acciones, accion)) acciones[accion]();
+    if (esBarra(evento) && Object.hasOwn(acciones, accion)) acciones[accion]();
   };
   ipcMain.on("codestudio:barra-ventana", controlarVentana);
-  barra.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  barra.webContents.on("will-navigate", evento => evento.preventDefault());
-  barra.webContents.on("will-attach-webview", evento => evento.preventDefault());
+  contenidoBarra.setWindowOpenHandler(() => ({ action: "deny" }));
+  contenidoBarra.on("will-navigate", evento => evento.preventDefault());
+  contenidoBarra.on("will-attach-webview", evento => evento.preventDefault());
   marco.on("close", evento => {
-    if (sitio.webContents.isDestroyed()) return;
+    if (contenidoSitio.isDestroyed()) return;
     evento.preventDefault();
-    sitio.webContents.close({ waitForBeforeUnload: true });
+    contenidoSitio.close({ waitForBeforeUnload: true });
   });
-  sitio.webContents.once("destroyed", () => { if (!marco.isDestroyed()) marco.close(); });
+  contenidoSitio.once("destroyed", () => {
+    setImmediate(() => { if (!marco.isDestroyed()) marco.close(); });
+  });
   marco.once("closed", () => {
     ipcMain.removeListener("codestudio:barra-ventana", controlarVentana);
-    if (!barra.webContents.isDestroyed()) barra.webContents.close();
+    ipcMain.removeHandler("codestudio:musica-de-foco");
+    if (!contenidoBarra.isDestroyed()) contenidoBarra.close();
     ventana = vistaSitio = null;
   });
   if (!PRUEBA) marco.maximize();
   repartirVentana();
-  void barra.webContents.loadFile(path.join(AQUI, "barra.html"));
+  void contenidoBarra.loadFile(path.join(AQUI, "barra.html"));
   // enlaces de fuera del sitio (LinkedIn, GitHub, documentación…) se abren en el navegador
-  sitio.webContents.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
-  sitio.webContents.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
-  sitio.webContents.on("will-prevent-unload", evento => {
+  contenidoSitio.setWindowOpenHandler(({ url }) => { if (!delSitio(url) && /^https?:/.test(url)) shell.openExternal(url); return { action: delSitio(url) ? "allow" : "deny" }; });
+  contenidoSitio.on("will-navigate", (ev, url) => { if (!delSitio(url)) { ev.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  contenidoSitio.on("will-prevent-unload", evento => {
     const eleccion = dialog.showMessageBoxSync(ventana, {
       type: "warning",
       title: "Codestudio",
@@ -328,7 +347,7 @@ function crearVentana() {
     });
     if (eleccion === 1) evento.preventDefault();
   });
-  void sitio.webContents.loadURL(telas.url);
+  void contenidoSitio.loadURL(telas.url);
   return marco;
 }
 
