@@ -4265,6 +4265,43 @@
       color:var(--ed-funcion); font-family:var(--ed-fuente-codigo); font-weight:400;
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-migas-espacio .btn:has(+ span + .ide-migas-funcion) { color:var(--ed-texto); font-weight:600; }
+
+    /* árbol: sello del tipo antes del nombre (dibujado con ::before a partir de data-selo-tipo; el texto alternativo vacío no lo lee el lector
+       de pantalla, que ya oye el nombre con la extensión). Colores por familia, siempre con los tokens. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-tipo]::before {
+      content:attr(data-selo-tipo) / ""; display:inline-block; box-sizing:border-box; min-width:34px; margin-inline-end:8px; padding:0 3px;
+      border:1px solid var(--ed-linea); border-radius:4px; text-align:center; vertical-align:1px;
+      font:700 12.5px/1.45 var(--ed-fuente-codigo); letter-spacing:0; color:var(--ed-texto-secundario);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="ambar"]::before { color:var(--ed-ambar); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="rojo"]::before { color:var(--ed-rojo); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="azul"]::before { color:var(--ed-funcion); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="violeta"]::before { color:var(--ed-palabra-clave); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="verde"]::before { color:var(--ed-verde-agua); }
+    /* el sello toma el lugar del icono del archivo (árbol de ejercicios): uno solo dice el tipo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-tipo] > .icono-archivo { display:none; }
+    /* punto ámbar a la derecha del nombre cuando hay cambios sin guardar; el «●» sigue en el texto (lectores y pruebas) */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch:has(> .ide-arch-sucio) { position:relative; padding-inline-end:26px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch-sucio {
+      position:absolute; inset-inline-end:9px; top:50%; width:9px; height:9px; margin-top:-4.5px; border-radius:50%;
+      background:var(--ed-ambar); font-size:0; line-height:0; overflow:hidden;
+    }
+    /* carpetas: «/» al final del nombre y la flecha dibujada (gira al abrir) */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-nombre::after { content:"/" / ""; color:var(--ed-texto-secundario); font-weight:600; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-icono,
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio > summary { color:var(--ed-texto-secundario); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::before,
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio > summary::before {
+      content:""; display:inline-block; flex:none; box-sizing:border-box; width:8px; height:8px; margin:0 7px 3px 3px;
+      border-inline-end:2px solid var(--ed-texto-secundario); border-block-end:2px solid var(--ed-texto-secundario);
+      transform:rotate(-45deg); transition:transform .15s ease;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::before,
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio[open] > summary::before { transform:rotate(45deg); margin-block-end:5px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol .ide-raiz-espacio > summary > .ide-carpeta-nombre { color:var(--ed-texto); }
+    @media (prefers-reduced-motion: reduce) {
+      :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideArbol :is(.ide-carpeta-icono,.ide-raiz-espacio > summary)::before { transition:none; }
+    }
   </style>
 </head>
 <body>
@@ -8262,6 +8299,20 @@ SOFTWARE.
         png: "imagen", jpg: "imagen", jpeg: "imagen", gif: "imagen", webp: "imagen", svg: "imagen", ico: "imagen",
         mp4: "video", webm: "video", ogv: "video", mov: "video", mp3: "audio", wav: "audio", ogg: "audio", m4a: "audio", aac: "audio", md: "texto", txt: "texto" };
       const iconoArchivo = r => ico(ICONO_FAMILIA[ext(r)] || "archivo", "icono-archivo icono-" + (ICONO_FAMILIA[ext(r)] || "archivo"));
+      // sello del tipo en el árbol del editor del programa (PY, HTML, MD…): solo atributos; el CSS lo dibuja con ::before, así el texto
+      // del botón (nombre del archivo) no cambia. El color va por familia: ámbar, rojo, azul, violeta, verde agua o neutro.
+      const SELLOS_TIPO_IDE = { py: "ambar", js: "ambar", mjs: "ambar", cjs: "ambar", jsx: "ambar", java: "ambar", php: "ambar",
+        html: "rojo", htm: "rojo", xml: "rojo", svg: "rojo",
+        md: "azul", markdown: "azul", ts: "azul", tsx: "azul", db: "azul", sqlite: "azul", sqlite3: "azul",
+        css: "violeta", scss: "violeta", sql: "violeta", sh: "violeta",
+        json: "verde", jsonc: "verde", csv: "verde", yml: "verde", yaml: "verde", toml: "verde" };
+      const NOMBRES_SELLO_IDE = { markdown: "MD", sqlite: "DB", sqlite3: "DB", jsonc: "JSON", yaml: "YML" };
+      function datosSelloArchivoIde(ruta) {
+        const nombre = String(ruta).split("/").pop(), punto = nombre.lastIndexOf(".");
+        const extension = punto > 0 ? nombre.slice(punto + 1).toLowerCase() : "";
+        return { texto: extension ? (NOMBRES_SELLO_IDE[extension] || extension.slice(0, 4).toUpperCase()) : "·", color: SELLOS_TIPO_IDE[extension] || "neutro" };
+      }
+      const atributosSelloIde = ruta => { const { texto, color } = datosSelloArchivoIde(ruta); return `data-selo-tipo="${escaparHtml(texto)}" data-selo-color="${color}"`; };
       const LENGUAJE_POR_EXT = { py: "python", sql: "sql", html: "html", htm: "html", css: "css", js: "javascript", mjs: "javascript", cjs: "javascript", json: "json", csv: "csv", md: "markdown", markdown: "markdown", txt: "texto", xml: "xml", svg: "svg" };
       const MIME_POR_EXT = { db: "application/x-sqlite3", sqlite: "application/x-sqlite3", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
         mp4: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac" };
@@ -9577,7 +9628,7 @@ SOFTWARE.
               <span class="ide-acciones"><button class="ide-mini" data-carp-nuevo="${c}" title="${t("Novo arquivo nesta pasta")}" aria-label="${t("Novo arquivo nesta pasta")}">+</button><button class="ide-mini" data-carp-sub="${c}" title="${t("Nova pasta dentro desta")}" aria-label="${t("Nova pasta dentro desta")}">${iconoLucide("folder-plus")}</button><button class="ide-mini" data-carp-ren="${c}" title="${t("Renomear pasta")}" aria-label="${t("Renomear pasta")}">${iconoLucide("pencil")}</button><button class="ide-mini" data-carp-del="${c}" title="${t("Apagar pasta")}" aria-label="${t("Apagar pasta")}">${iconoLucide("trash")}</button></span></summary>${html(nodo[k], nivel + 1, carpeta + "/")}</details>`;
           }
           const r = nodo[k];
-          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}${r === ide.derecha ? " lado" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? " ●" : ""}</button>
+          return `<div class="ide-fila ${r === ide.activo ? "active" : ""}${r === ide.derecha ? " lado" : ""}" style="--n:${nivel}" draggable="true" data-ide-mover="${escaparHtml(r)}"><button class="ide-arch" data-ide-arch="${escaparHtml(r)}" ${atributosSelloIde(r)} title="${escaparHtml(r)}">${iconoArchivo(r)} ${resaltarIde(k)}${ide.sucios.has(r) ? ` <span class="ide-arch-sucio" title="${t("Alterações não salvas")}">●</span>` : ""}</button>
             <span class="ide-acciones"><button class="ide-mini" data-ide-ren="${escaparHtml(r)}" title="${t("Renomear")} (F2)" aria-label="${t("Renomear")}">${iconoLucide("pencil")}</button><button class="ide-mini" data-ide-del="${escaparHtml(r)}" title="${t("Apagar")}" aria-label="${t("Apagar")}">${iconoLucide("trash")}</button></span></div>`;
         }).join("");
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
@@ -18316,9 +18367,15 @@ SOFTWARE.
               fila.style.setProperty("--n", nivel); fila.draggable = est === ide; fila.dataset.ideMover = valor;
               fila.classList.toggle("active", est === ide && valor === est.activo); fila.classList.toggle("lado", est === ide && valor === est.derecha);
               abrir.type = "button"; abrir.dataset.ideArch = valor; abrir.title = valor;
+              const sello = datosSelloArchivoIde(valor);
+              abrir.dataset.seloTipo = sello.texto; abrir.dataset.seloColor = sello.color;
               const acciones = textoFaseIde("span", "", "ide-acciones");
               acciones.append(accion("pencil", t("Renomear arquivo"), "ideRen", valor), accion("trash", t("Apagar arquivo"), "ideDel", valor));
-              if (est.sucios.has(valor)) abrir.append(document.createTextNode(" ●"));
+              if (est.sucios.has(valor)) {
+                const punto = textoFaseIde("span", "●", "ide-arch-sucio");   // el CSS del programa lo vuelve un punto ámbar a la derecha
+                punto.title = t("Alterações não salvas");
+                abrir.append(document.createTextNode(" "), punto);
+              }
               fila.append(abrir, acciones); destino.append(fila);
             }
           }
