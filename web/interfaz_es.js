@@ -2958,5 +2958,6 @@ window.INTERFAZ_ES = {
  "Remover dos favoritos": "Quitar de favoritos",
  "Remover {nome} dos favoritos": "Quitar {nome} de favoritos",
  "Todas as páginas visitadas no navegador do editor serão apagadas. Os favoritos continuam.": "Se borrarán todas las páginas visitadas en el navegador del editor. Los favoritos se mantienen.",
- "Visitados recentemente": "Visitados recientemente"
+ "Visitados recentemente": "Visitados recientemente",
+ "Tamanho do texto da lista de arquivos (px)": "Tamaño del texto de la lista de archivos (px)"
 };
