@@ -31952,6 +31952,9 @@ self.addEventListener("fetch", evento => {
           <p class="orq-aviso" role="status" data-orq-aviso></p>`;
 
         const control = id => buscar(`[data-orq-${id}]`);
+        // la etiqueta de pendencias vive dentro de «resumen», que se redibuja con replaceChildren:
+        // se guarda aquí una vez para volver a ponerla (buscarla después de redibujar da null)
+        const etiquetaPendencias = control("pendencias-etiqueta");
         const activar = (id, accion) => { control(id).onclick = accion; };
         const escena = buscar(".orq-escena"), plano = buscar(".orq-plano"), conexiones = buscar(".orq-conexiones");
         const mapa = control("mapa"), mapaSvg = mapa.querySelector("svg"), resumen = control("resumen");
@@ -32520,7 +32523,7 @@ self.addEventListener("fetch", evento => {
         // contadores; con pendencias el panel abre a la izquierda (bajo +/registro) y se puede
         // recoger con su botón o con la etiqueta. Recogido, una pendencia nueva lo reabre.
         function pintarPendencias() {
-          const caja = control("pendencias"), etiqueta = control("pendencias-etiqueta");
+          const caja = control("pendencias"), etiqueta = etiquetaPendencias;
           if (!document.body.classList.contains("es-programa") || !datos) {
             caja.hidden = true; etiqueta.hidden = true; return;
           }
@@ -32588,7 +32591,7 @@ self.addEventListener("fetch", evento => {
               nodo("strong", t("{porcentaje}% geral", { porcentaje: Math.round(progreso / (tareas.length || 1)) })));
             // La etiqueta de pendencias va junto a los contadores, solo en el programa (item 7).
             if (document.body.classList.contains("es-programa"))
-              resumen.prepend(control("pendencias-etiqueta"));
+              resumen.prepend(etiquetaPendencias);
           }
           pintarEstadoNodos();
           for (const id of Object.keys(agentes)) situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
