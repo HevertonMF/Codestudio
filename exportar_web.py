@@ -30,11 +30,13 @@ for i, q in enumerate(comportamentales):
         q["es"] = traducciones["comportamentales"][str(i)]
 
 web = os.path.join(CARPETA, "web")
+CABECERA = ("// Generado por exportar_web.py desde datos/: no editar a mano.\n"
+            "// Para cambiarlo, edita datos/ y vuelve a correr: python3 exportar_web.py\n")
 with open(os.path.join(web, "datos.js"), "w", encoding="utf-8") as f:
-    f.write("window.DATOS = " + json.dumps({"problemas": problemas, "preguntas": preguntas, "comportamentales": comportamentales, "nombres_antiguos": nombres_antiguos},
+    f.write(CABECERA + "window.DATOS = " + json.dumps({"problemas": problemas, "preguntas": preguntas, "comportamentales": comportamentales, "nombres_antiguos": nombres_antiguos},
                                            ensure_ascii=False, indent=1) + ";\n")
 with open(os.path.join(web, "interfaz_es.js"), "w", encoding="utf-8") as f:
-    f.write("window.INTERFAZ_ES = " + json.dumps(interfaz_es, ensure_ascii=False, indent=1) + ";\n")
+    f.write(CABECERA + "window.INTERFAZ_ES = " + json.dumps(interfaz_es, ensure_ascii=False, indent=1) + ";\n")
 
 ocultos = sum(len(p.get("ocultos", [])) for p in problemas)
 con_es = sum("es" in x for x in problemas + preguntas + comportamentales)

@@ -41,9 +41,10 @@ if (hacerNode) {
   const total = numero(salida, /ℹ tests (\d+)/) ?? numero(salida, /^# tests (\d+)/m);
   const pasan = numero(salida, /ℹ pass (\d+)/) ?? numero(salida, /^# pass (\d+)/m);
   const fallan = numero(salida, /ℹ fail (\d+)/) ?? numero(salida, /^# fail (\d+)/m);
+  const omitidas = numero(salida, /ℹ skipped (\d+)/) ?? numero(salida, /^# skipped (\d+)/m) ?? numero(salida, /^# skip (\d+)/m) ?? 0;
   const ok = r.codigo === 0 && (fallan === 0 || fallan === null);
   if (!ok) fallo = true;
-  resumen.push({ parte: "Node (node --test)", total: total ?? "?", pasan: pasan ?? "?", fallan: fallan ?? "?", duracion: `${duracion} s`, ok });
+  resumen.push({ parte: "Node (node --test)", total: total ?? "?", pasan: pasan ?? "?", fallan: fallan ?? "?", omitidas, duracion: `${duracion} s`, ok });
   if (!ok) process.stdout.write(salida);
 }
 
@@ -54,24 +55,27 @@ if (hacerPython) {
   const archivos = fs.readdirSync(path.join(raiz, "pruebas")).filter((f) => f.endsWith(".test.py")).sort()
     .map((f) => path.join("pruebas", f));
   const inicio = Date.now();
-  let total = 0, okReal = archivos.length > 0, salida = "";
+  let total = 0, omitidas = 0, fallan = 0, okReal = archivos.length > 0, salida = "";
   for (const archivo of archivos) {
     const r = await correr("python3", [archivo]);
     const s = r.stdout + r.stderr;
     salida += `\n--- ${archivo} ---\n${s}`;
     total += numero(s, /Ran (\d+) tests?/) ?? 0;
+    omitidas += numero(s, /skipped=(\d+)/) ?? 0;
+    fallan += (numero(s, /failures=(\d+)/) ?? 0) + (numero(s, /errors=(\d+)/) ?? 0);
     // «OK» solo, o «OK (expected failures=N)» cuando hay fallos esperados.
     if (r.codigo !== 0 || !/^OK( \([^)]*\))?$/m.test(s)) { okReal = false; salida += `\n>>> FALLA ${archivo} (código ${r.codigo})\n`; }
   }
   const duracion = ((Date.now() - inicio) / 1000).toFixed(1);
   if (!okReal) fallo = true;
-  resumen.push({ parte: "Python (unittest)", total, pasan: okReal ? total : 0, fallan: okReal ? 0 : "?", duracion: `${duracion} s`, ok: okReal });
+  const pasan = Math.max(0, total - omitidas - fallan);
+  resumen.push({ parte: "Python (unittest)", total, pasan, fallan, omitidas, duracion: `${duracion} s`, ok: okReal });
   if (!okReal) process.stdout.write(salida);
 }
 
 console.log("\nCodestudio — resumen de pruebas");
 console.log("-".repeat(60));
-for (const r of resumen) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.parte.padEnd(28)} ${r.pasan}/${r.total} pasan  ${r.duracion}`);
+for (const r of resumen) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.parte.padEnd(28)} ${r.pasan}/${r.total} pasan, ${r.omitidas ?? 0} omitidas  ${r.duracion}`);
 console.log("-".repeat(60));
 console.log(fallo ? "Resultado: HAY FALLOS (ver arriba)" : "Resultado: TODO PASA");
 process.exit(fallo ? 1 : 0);

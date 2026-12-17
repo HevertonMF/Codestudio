@@ -11,11 +11,14 @@ import os from "node:os";
 import path from "node:path";
 import { dentroReal } from "./puente_disco.mjs";
 import { pythonDelProyecto } from "./venv_python.mjs";   // el .venv del proyecto, si lo hay
+import { entornoProceso } from "./entorno_agente.mjs";
 
 const BIN_LSP = path.join(os.homedir(), ".local/share/codestudio-lsp/node_modules/.bin");
 const error = (codigo, status, detalle) => Object.assign(new Error(codigo), { status, detalle });
 const existe = ruta => { try { fs.accessSync(ruta, fs.constants.X_OK); return true; } catch { return false; } };
-const PATH_COMPLETO = [BIN_LSP, path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin"].join(":");
+const pathCompleto = () => [BIN_LSP, path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+// Bloco 4 (SEC-13): entorno mínimo por tipo de proceso, con el PATH de las herramientas de lenguaje
+const entornoLenguaje = (tipo, extra = {}) => entornoProceso(tipo, { PATH: pathCompleto(), ...extra });
 
 // ---- qué servidor usar para cada lenguaje ----
 function comandoLsp(lenguaje, raiz) {
@@ -63,7 +66,7 @@ function lenguajesDisponibles() {
 //    importan código del proyecto por el cwd; siguen con cwd = raíz.
 const PYTHON_SISTEMA = ["/usr/bin/python3", "/usr/local/bin/python3", "/bin/python3"].find(existe) || null;
 function entornoPyright() {
-  const entorno = { ...process.env, PATH: PATH_COMPLETO, PYTHONSAFEPATH: "1", PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" };
+  const entorno = entornoLenguaje("lsp", { PYTHONSAFEPATH: "1", PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" });
   for (const v of ["VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONEXECUTABLE", "PYTHONUSERBASE"]) delete entorno[v];
   return entorno;
 }
@@ -101,16 +104,27 @@ function configuracionPyright(raiz, items) {
   });
 }
 
+// Bloco 1 (SEC-01/SEC-05): Java y JavaScript/TypeScript pueden disparar build (Maven/Gradle) o cargar plugins del
+// proyecto solo al abrir un archivo, y depurar ejecuta el código del proyecto. Sin la confianza del proyecto
+// (huella aprobada, la misma de las tareas) no se abre ese LSP ni se arranca la depuración: 409 «no_confiable».
+// Python/HTML/CSS/JSON siguen como hoy (Pyright ya está neutralizado arriba).
+const LENGUAJES_CON_CONFIANZA = new Set(["java", "javascript", "typescript"]);
+const exigirConfiable = (confiable, proyecto) => {
+  if (!confiable(String(proyecto || ""))) throw error("no_confiable", 409,
+    "Confia neste projeto antes de abrir Java/TypeScript ou depurar (isso pode executar código dele).");
+};
+
 // ---- sesiones LSP: mensajes con cabecera Content-Length en los dos sentidos ----
-const sesiones = new Map(); let siguiente = 1;
-function abrirLsp(raiz, lenguaje) {
+const sesiones = new Map();
+function abrirLsp(raiz, lenguaje, proyecto, confiable = () => true) {
+  if (LENGUAJES_CON_CONFIANZA.has(String(lenguaje))) exigirConfiable(confiable, proyecto);
   const c = comandoLsp(String(lenguaje), raiz);
   if (!c || !existe(c[0])) throw error("lenguaje", 404);
   if ([...sesiones.values()].filter(s => !s.fin).length >= 8) throw error("ocupado", 409);
   const python = String(lenguaje) === "python";
   if (python && !PYTHON_SISTEMA) throw error("python3", 404);
-  const hijo = spawn(c[0], c[1], { cwd: python ? cwdNeutro() : raiz, env: python ? entornoPyright() : { ...process.env, PATH: PATH_COMPLETO } });
-  const id = String(siguiente++), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz, lenguaje: String(lenguaje) };
+  const hijo = spawn(c[0], c[1], { cwd: python ? cwdNeutro() : raiz, env: python ? entornoPyright() : entornoLenguaje("lsp") });
+  const id = crypto.randomBytes(12).toString("base64url"), s = { hijo, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), raiz, lenguaje: String(lenguaje), proyecto: String(proyecto || "") };
   const escribir = m => { const t = JSON.stringify(m); hijo.stdin.write(`Content-Length: ${Buffer.byteLength(t, "utf8")}\r\n\r\n${t}`); };
   const emitir = ev => { s.cola.push(ev); if (s.cola.length > 2000) s.cola.splice(0, 500); for (const o of s.oyentes) o(ev); };
   hijo.stdout.on("data", d => {
@@ -125,7 +139,7 @@ function abrirLsp(raiz, lenguaje) {
       // Python: la configuración la contesta la puente (python3 del sistema), no el editor; ver configuracionPyright
       if (python && msg?.method === "workspace/configuration" && msg.id != null) { escribir({ jsonrpc: "2.0", id: msg.id, result: configuracionPyright(raiz, msg.params?.items) }); continue; }
       // Java: el puerto que devuelve vscode.java.startDebugSession pasa a ser un puerto DAP permitido (ver conectarDap)
-      if (msg?.id != null && s.pedidosDepurar?.delete(msg.id)) registrarPuertoJava(msg.result);
+      if (msg?.id != null && s.pedidosDepurar?.delete(msg.id)) registrarPuertoJava(msg.result, s.proyecto);
       emitir({ t: "msg", m: msg });
     }
   });
@@ -136,7 +150,7 @@ function abrirLsp(raiz, lenguaje) {
   return { id, raiz: "file://" + raiz };   // el editor arma las URIs de los archivos con esta raíz
 }
 const PLUGIN_DEPURAR_JAVA = path.join(os.homedir(), ".local/share/codestudio-lsp/java-debug/java-debug.jar");
-function enviarLsp(id, mensaje) {
+function enviarLsp(id, mensaje, confiable = () => true) {
   const s = sesiones.get(String(id || "")); if (!s || s.fin) throw error("sesion", 404);
   // Java: el plugin de depuración del VS Code (java-debug) se carga en el JDT LS al iniciar
   if (s.lenguaje === "java" && mensaje?.method === "initialize" && fs.existsSync(PLUGIN_DEPURAR_JAVA)) {
@@ -157,6 +171,9 @@ function enviarLsp(id, mensaje) {
     }
   }
   // Java: se apunta el id del pedido que abre la sesión de depuración, para permitir el puerto de la respuesta
+  if (s.lenguaje === "java" && mensaje?.method === "workspace/executeCommand" && mensaje.params?.command === "vscode.java.startDebugSession") {
+    exigirConfiable(confiable, s.proyecto);   // depurar ejecuta el código del proyecto
+  }
   if (s.lenguaje === "java" && mensaje?.method === "workspace/executeCommand" && mensaje.params?.command === "vscode.java.startDebugSession" && mensaje.id != null) {
     (s.pedidosDepurar ||= new Set()).add(mensaje.id);
     if (s.pedidosDepurar.size > 20) s.pedidosDepurar.delete(s.pedidosDepurar.values().next().value);
@@ -172,27 +189,29 @@ function enviarLsp(id, mensaje) {
 
 // ---- depuración (DAP): el editor habla con el adaptador de depuración por esta puente ----
 // Java: el JDT LS con java-debug abre un puerto (vscode.java.startDebugSession) y aquí se conecta a él, solo en 127.0.0.1.
-const depuraciones = new Map(); let siguienteDap = 1;
+const depuraciones = new Map();
 // Puertos de java-debug abiertos por el JDT LS a pedido del editor (puerto -> hora); valen una hora.
 const puertosJava = new Map(), PUERTO_JAVA_VALE = 3600_000;
-function registrarPuertoJava(resultado) {
+function registrarPuertoJava(resultado, proyecto) {
   const n = Number(resultado); if (!Number.isInteger(n) || n < 1024 || n > 65535) return;
   const ahora = Date.now();
-  for (const [p, t] of puertosJava) if (ahora - t > PUERTO_JAVA_VALE) puertosJava.delete(p);
-  puertosJava.set(n, ahora);
+  for (const [p, v] of puertosJava) if (ahora - v.hora > PUERTO_JAVA_VALE) puertosJava.delete(p);
+  puertosJava.set(n, { hora: ahora, proyecto: String(proyecto || "") });
 }
 // Solo se conecta a puertos que abrió la propia puente: js-debug (servidoresNode), debugpy (servidoresPython)
 // o el java-debug que pidió el editor por el LSP. Así la puente no hace de proxy TCP a cualquier puerto local (R7-2).
 function dapPermitido(n) {
   if (servidoresPython.has(String(n)) || servidoresNode.has(String(n))) return true;
-  const t = puertosJava.get(n); return t != null && Date.now() - t <= PUERTO_JAVA_VALE;
+  const v = puertosJava.get(n); return v != null && Date.now() - v.hora <= PUERTO_JAVA_VALE;
 }
-function conectarDap(puerto) {
+function conectarDap(puerto, confiable = () => true) {
   const n = Number(puerto); if (!Number.isInteger(n) || n < 1024 || n > 65535) throw error("datos", 400);
   if (!dapPermitido(n)) throw error("puerto", 403);
+  const puertoJava = puertosJava.get(n);
+  if (puertoJava) exigirConfiable(confiable, puertoJava.proyecto);
   if ([...depuraciones.values()].filter(d => !d.fin).length >= 4) throw error("ocupado", 409);
   return new Promise((ok, mal) => {
-    const sock = net.connect(n, "127.0.0.1"), id = String(siguienteDap++), d = { sock, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), puerto: n };
+    const sock = net.connect(n, "127.0.0.1"), id = crypto.randomBytes(12).toString("base64url"), d = { sock, cola: [], oyentes: new Set(), fin: false, buf: Buffer.alloc(0), puerto: n };
     marcarUso(n);
     const emitir = ev => { d.cola.push(ev); if (d.cola.length > 3000) d.cola.splice(0, 500); for (const o of d.oyentes) o(ev); };
     sock.once("connect", () => { depuraciones.set(id, d); ok({ id }); });
@@ -234,7 +253,7 @@ function despejar(servidores) {
 function iniciarServidorNode(raiz) {
   if (!fs.existsSync(JS_DEBUG)) throw error("lenguaje", 404);
   despejar(servidoresNode);
-  const hijo = spawn(process.execPath, [JS_DEBUG, "0", "127.0.0.1"], { cwd: raiz, env: { ...process.env, PATH: PATH_COMPLETO, ELECTRON_RUN_AS_NODE: "1" } });
+  const hijo = spawn(process.execPath, [JS_DEBUG, "0", "127.0.0.1"], { cwd: raiz, env: entornoLenguaje("dap", { ELECTRON_RUN_AS_NODE: "1" }) });
   return new Promise((ok, mal) => {
     const reloj = setTimeout(() => { hijo.kill(); mal(error("dap", 504)); }, 15_000);
     hijo.stdout.on("data", d => { const m = /127\.0\.0\.1:(\d+)/.exec(String(d)); if (m) { clearTimeout(reloj); servidoresNode.set(m[1], { hijo, inicio: Date.now(), ultimoUso: Date.now() }); ok({ puerto: Number(m[1]) }); } });
@@ -287,7 +306,7 @@ export const puertosDepuracion = () => [...servidoresPython.values()].map(x => x
 // (Python 3.11+) y, además, con cwd en la carpeta vacía propia (cwdNeutro), que también protege en Python 3.10 o anterior.
 // El programa depurado sigue con cwd = raíz del proyecto (lo dice la configuración del launch, no el cwd del adaptador).
 function entornoAdaptadorPython() {
-  return { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: DEBUGPY, PYTHONSAFEPATH: "1" };
+  return entornoLenguaje("dap", { PYTHONPATH: DEBUGPY, PYTHONSAFEPATH: "1" });
 }
 async function arrancarAdaptadorPython(puerto, espera) {
   const hijo = spawn(COMANDO_DEBUGPY[0], [...COMANDO_DEBUGPY.slice(1), "--host", "127.0.0.1", "--port", String(puerto)],
@@ -325,12 +344,14 @@ export function ejecutarMysql(c, sql, { tabla = true, crudo = true } = {}) {
   // --skip-commands: el texto SQL nunca ejecuta comandos del cliente (\! / system ejecutan en la shell, tee escribe archivos,
   // source lee archivos, pager lanza un programa); DELIMITER sigue funcionando (volcados con procedimientos)
   const args = ["--skip-commands", "--batch", "--binary-mode", ...(crudo ? ["--raw"] : []), "--column-names", "--default-character-set=utf8mb4", "--connect-timeout=5",
+    // Bloco 4 (SEC-07): fuera de este PC, TLS obligatorio (la contraseña y los datos no viajan en claro)
+    ...(esHostLocal(c.host) ? [] : ["--ssl-mode=REQUIRED"]),
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root")];
   if (c.base) args.push("-D", String(c.base));
   if (!/^[\w.@-]{1,80}$/.test(String(c.usuario || "root")) || !/^[\w.-]{1,255}$/.test(String(c.host || "127.0.0.1")) || (c.base && !/^[\w$-]{1,64}$/.test(String(c.base))))
     return Promise.reject(error("datos", 400));
   return new Promise((ok, mal) => {
-    const hijo = execFile("mysql", args, { timeout: 30_000, maxBuffer: 30_000_000, env: { ...process.env, MYSQL_PWD: String(c.clave ?? "") } }, (e, stdout, stderr) => {
+    const hijo = execFile("mysql", args, { timeout: 30_000, maxBuffer: 30_000_000, env: entornoLenguaje("mysql", { MYSQL_PWD: String(c.clave ?? "") }) }, (e, stdout, stderr) => {
       if (e) return mal(error("mysql", 422, String(stderr || e.message).replace(/^mysql: \[Warning\].*\n?/m, "").trim().slice(0, 1000)));
       ok(stdout);
     });
@@ -375,7 +396,8 @@ function sqlSinCadenasNiComentarios(sql, barraEscapa) {
   }
   return salida;
 }
-const ESCAPA_SOLO_LECTURA = /\bREAD\s+WRITE\b|\b(transaction_read_only|tx_read_only|delimiter)\b|\\d/i;
+// Bloco 4 (SEC-07): en solo lectura tampoco se leen ni escriben archivos del servidor MySQL
+const ESCAPA_SOLO_LECTURA = /\bREAD\s+WRITE\b|\b(transaction_read_only|tx_read_only|delimiter)\b|\\d|\bLOAD_FILE\s*\(|\bINTO\s+(OUTFILE|DUMPFILE)\b/i;
 export function sqlSoloLectura(sql) {
   if ([sql, sqlSinCadenasNiComentarios(sql, true), sqlSinCadenasNiComentarios(sql, false)].some(t => ESCAPA_SOLO_LECTURA.test(t)))
     throw error("datos", 400, "soloLectura");
@@ -385,11 +407,15 @@ export function sqlSoloLectura(sql) {
 async function consultaMysql(c) {
   const sql = String(c.sql || "").trim();
   if (!sql) throw error("datos", 400);
+  // Bloco 4 (SEC-07): la puente impone la confirmación, no solo la pantalla. Con permiso de escritura
+  // (soloLectura no es true) o con host remoto hace falta confirmado:true; si no, 428 «confirmar».
+  if (c.soloLectura !== true || !esHostLocal(c.host)) exigirConfirmacion(c);
   const inicio = Date.now(), salida = await ejecutarMysql(c, c.soloLectura === true ? sqlSoloLectura(sql) : sql);
   const { columnas, filas } = leerTsv(salida);
   return { columnas, filas: filas.slice(0, 1000), total: filas.length, truncado: filas.length > 1000, ms: Date.now() - inicio };
 }
 async function esquemaMysql(c) {
+  if (!esHostLocal(c.host)) exigirConfirmacion(c);
   const sql = c.base
     ? `SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLUMN_KEY FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION;`
     : `SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('information_schema','performance_schema','mysql','sys') ORDER BY 1;`;
@@ -403,6 +429,7 @@ async function esquemaMysql(c) {
 
 // Claves foráneas de la base (para que el constructor de consultas sugiera JOINs): { relaciones: [{ tabla, columna, refTabla, refColumna }] }
 async function relacionesMysql(c) {
+  if (!esHostLocal(c.host)) exigirConfirmacion(c);
   if (!c.base) throw error("datos", 400);
   const sql = `SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE
     WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION;`;
@@ -412,6 +439,7 @@ async function relacionesMysql(c) {
 
 // Estructura de una base MySQL como CREATE TABLE (para el generador «Ida e volta»): SHOW CREATE TABLE de cada tabla
 async function ddlMysql(c) {
+  if (!esHostLocal(c.host)) exigirConfirmacion(c);
   if (!c.base) throw error("datos", 400);
   const { filas } = leerTsv(await ejecutarMysql(c, "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE';"));
   const sentencias = [];
@@ -436,12 +464,14 @@ export function validarConexion(c) {
 }
 async function exportarMysql(raiz, c) {
   validarConexion(c);
+  if (!esHostLocal(c.host)) exigirConfirmacion(c);
   const destino = dentroReal(raiz, String(c.destino || ""));
   if (!/\.sql$/i.test(destino)) throw error("datos", 400);
   if (fs.existsSync(destino) && !c.sobrescribir) throw error("existe", 409);
   const args = ["--no-tablespaces", "--single-transaction", "--skip-comments", "--default-character-set=utf8mb4",
+    ...(esHostLocal(c.host) ? [] : ["--ssl-mode=REQUIRED"]),
     "-h", String(c.host || "127.0.0.1"), "-P", String(Number(c.puerto) || 3306), "-u", String(c.usuario || "root"), "--databases", String(c.base)];
-  const sql = await new Promise((ok, mal) => execFile("mysqldump", args, { timeout: 120_000, maxBuffer: 200_000_000, env: { ...process.env, MYSQL_PWD: String(c.clave ?? "") } },
+  const sql = await new Promise((ok, mal) => execFile("mysqldump", args, { timeout: 120_000, maxBuffer: 200_000_000, env: entornoLenguaje("mysql", { MYSQL_PWD: String(c.clave ?? "") }) },
     (e, out, err) => (e ? mal(error("mysql", 422, String(err || e.message).replace(/^mysqldump: \[Warning\].*\n?/m, "").trim().slice(0, 1000))) : ok(out))));
   fs.writeFileSync(destino, sql);
   return { archivo: path.relative(raiz, destino).split(path.sep).join("/"), tamano: Buffer.byteLength(sql) };
@@ -456,9 +486,9 @@ async function importarMysql(raiz, c) {
 }
 
 // ---- rutas /pc/lsp/… y /pc/mysql/… ----
-export async function atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras }) {
+export async function atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, confiable = () => true }) {
   if (!ruta.startsWith("/pc/lsp/") && !ruta.startsWith("/pc/mysql/") && !ruta.startsWith("/pc/dap/")) return false;
-  if (req.method === "GET" && ruta === "/pc/lsp/lenguajes") return responder(200, { lenguajes: lenguajesDisponibles(), java: !!(await new Promise(ok => execFile("bash", ["-lc", "command -v java"], e => ok(!e)))) }), true;
+  if (req.method === "GET" && ruta === "/pc/lsp/lenguajes") return responder(200, { lenguajes: lenguajesDisponibles(), java: !!(await new Promise(ok => execFile("bash", ["-lc", "command -v java"], { env: entornoLenguaje("herramienta") }, e => ok(!e)))) }), true;
   if (req.method === "GET" && (ruta === "/pc/lsp/salida" || ruta === "/pc/dap/salida")) {
     const s = (ruta === "/pc/dap/salida" ? depuraciones : sesiones).get(url.searchParams.get("id") || ""); if (!s) return responder(404, { error: "sesion" }), true;
     if (ruta === "/pc/dap/salida") marcarUso(s.puerto);
@@ -472,15 +502,16 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
   }
   if (req.method !== "POST") return false;
   const c = await leerCuerpo(req);
+  try {
   switch (ruta) {
-    case "/pc/lsp/abrir": return responder(200, abrirLsp(fs.realpathSync(carpetaDe(c.proyecto)), c.lenguaje)), true;
-    case "/pc/lsp/enviar": return responder(200, enviarLsp(c.id, c.mensaje)), true;
+    case "/pc/lsp/abrir": return responder(200, abrirLsp(fs.realpathSync(carpetaDe(c.proyecto)), c.lenguaje, c.proyecto, confiable)), true;
+    case "/pc/lsp/enviar": return responder(200, enviarLsp(c.id, c.mensaje, confiable)), true;
     case "/pc/lsp/cerrar": { const s = sesiones.get(String(c.id || "")); if (s && !s.fin) s.hijo.kill("SIGTERM"); return responder(200, { ok: true }), true; }
-    case "/pc/dap/node": return responder(200, await iniciarServidorNode(fs.realpathSync(carpetaDe(c.proyecto)))), true;
+    case "/pc/dap/node": exigirConfiable(confiable, c.proyecto); return responder(200, await iniciarServidorNode(fs.realpathSync(carpetaDe(c.proyecto)))), true;
     case "/pc/dap/node/cerrar": return responder(200, cerrarServidorNode(c.puerto)), true;
-    case "/pc/dap/python": return responder(200, await iniciarServidorPython(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
+    case "/pc/dap/python": exigirConfiable(confiable, c.proyecto); return responder(200, await iniciarServidorPython(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
     case "/pc/dap/python/cerrar": return responder(200, cerrarServidorPython(c.puerto)), true;
-    case "/pc/dap/conectar": return responder(200, await conectarDap(c.puerto)), true;
+    case "/pc/dap/conectar": return responder(200, await conectarDap(c.puerto, confiable)), true;
     case "/pc/dap/enviar": return responder(200, enviarDap(c.id, c.mensaje)), true;
     case "/pc/dap/cerrar": { const d = depuraciones.get(String(c.id || "")); if (d) marcarUso(d.puerto); if (d && !d.fin) d.sock.end(); return responder(200, { ok: true }), true; }
     case "/pc/mysql/consulta": return responder(200, await consultaMysql(c)), true;
@@ -488,9 +519,11 @@ export async function atenderLenguajes({ req, res, ruta, url, responder, leerCue
     case "/pc/mysql/ddl": return responder(200, await ddlMysql(c)), true;
     case "/pc/mysql/relaciones": return responder(200, await relacionesMysql(c)), true;
     case "/pc/mysql/exportar": return responder(200, await exportarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
-    case "/pc/mysql/importar":
-      try { return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true; }
-      catch (e) { if (e.message === "confirmar") return responder(428, { error: "confirmar", host: e.host, base: e.base, local: e.local }), true; throw e; }
+    case "/pc/mysql/importar": return responder(200, await importarMysql(fs.realpathSync(carpetaDe(c.proyecto)), c)), true;
+  }
+  } catch (e) {
+    if (e.message === "confirmar") return responder(428, { error: "confirmar", host: e.host, base: e.base, local: e.local }), true;
+    throw e;
   }
   return false;
 }

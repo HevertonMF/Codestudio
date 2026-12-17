@@ -6,7 +6,7 @@
 //  - GET  /pc/copias/cambios?proyecto=&id= -> { cambios: [{ ruta, tipo: "nuevo"|"cambiado"|"borrado" }] } (lo de ahora frente al punto)
 //  - GET  /pc/copias/diff?proyecto=&id=&ruta= -> { antes, ahora } (texto, o { binario } / { grande })
 //  - POST /pc/copias/restaurar {proyecto, id, rutas?} -> { restaurados, mantenidos } (antes guarda un punto «Antes de restaurar»)
-import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
+import { ejecutarGit, buscarSecretosPreparados, describirSecretos } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -109,6 +109,14 @@ async function crearPuntoYa(id, raiz, motivo) {
     await prepararIndice(id, raiz);
     const hayHead = await git(id, raiz, ["rev-parse", "--verify", "-q", "HEAD"]).then(() => true, () => false);
     if (hayHead && await git(id, raiz, ["diff", "--cached", "--quiet"]).then(() => true, () => false)) return null;   // nada cambió
+    // Bloco 1 (SEC-04): los archivos sensibles ya quedan fuera por nombre; el contenido también se mira antes de
+    // confirmar el punto, para que una clave pegada en código no quede para siempre en el historial de copias
+    const segredos = await buscarSecretosPreparados(raiz, { entorno: { GIT_DIR: gitDir(id), GIT_WORK_TREE: raiz }, soloContenido: true })   // por nombre ya manda esSecretoCopia (con sus excepciones);
+    if (segredos.length) {
+      await git(id, raiz, ["reset", "-q"]).catch(() => {});
+      throw Object.assign(new Error("segredos"), { status: 422,
+        detalle: `ponto não criado: parece haver chave ou senha em ${describirSecretos(segredos)}` });
+    }
     await git(id, raiz, ["commit", "-q", "--no-verify", "-m", String(motivo).replace(/\s+/g, " ").slice(0, 140)]);
     return (await git(id, raiz, ["rev-parse", "HEAD"])).trim();
   }

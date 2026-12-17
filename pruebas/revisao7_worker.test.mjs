@@ -126,7 +126,7 @@ function claveAdminDePrueba(contrasena) {
   return `pbkdf2$10000$${sal.toString("base64")}$${hash.toString("base64")}`;
 }
 
-test("R7-16: con la contraseña de admin, la cookie (30 días, HttpOnly/Secure/SameSite=Strict) abre las rutas de admin", async (t) => {
+test("R7-16: con la contraseña de admin, la cookie (12 horas, HttpOnly/Secure/SameSite=Strict) abre las rutas de admin", async (t) => {
   nuevoEntorno(t, { ADMIN_EMAIL: "dueno@teste.com", ADMIN_USUARIO: "heverton", ADMIN_CLAVE: claveAdminDePrueba("contrasena-de-prueba") });
   const sesion = await registrar("dueno@teste.com");
   const mala = await pedir(worker, "POST", "/api/admin/entrar", { cookie: sesion.cookie, cuerpo: { usuario: "heverton", contrasena: "otra" } });
@@ -134,8 +134,8 @@ test("R7-16: con la contraseña de admin, la cookie (30 días, HttpOnly/Secure/S
   const entrar = await pedir(worker, "POST", "/api/admin/entrar", { cookie: sesion.cookie, cuerpo: { usuario: "heverton", contrasena: "contrasena-de-prueba" } });
   assert.equal(entrar.status, 200, JSON.stringify(entrar.cuerpo));
   const c = entrar.setCookie;
-  assert.match(c, /^admin=\d+\.[A-Za-z0-9_-]+;/);
-  assert.match(c, /Max-Age=2592000/);
+  assert.match(c, /^admin=[A-Za-z0-9_-]+;/);
+  assert.match(c, /Max-Age=43200/);
   for (const atributo of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) assert.ok(c.includes(atributo), `falta ${atributo}`);
   const cookieAdmin = c.split(";")[0];
   const r = await pedir(worker, "POST", "/api/admin/linkedin", {
@@ -151,18 +151,8 @@ test("R7-16: con la contraseña de admin, la cookie (30 días, HttpOnly/Secure/S
 // llamadas a Groq para todo el sitio (GROQ_TETO_DIARIO, contador en D1) y límites por IP más estrictos.
 // CAPTCHA y verificación de correo en el registro quedan como seguimiento.
 
-// D1 falso con la tabla uso_groq (upsert con RETURNING, como en worker.js)
-class D1ConUso extends D1Falso {
-  constructor() { super(); this.uso_groq = new Map(); }
-  prepare(sql) {
-    const s = String(sql).replace(/\s+/g, " ").trim().toLowerCase();
-    if (s.startsWith("insert into uso_groq")) {
-      assert.ok(s.includes("on conflict(dia) do update set llamadas = llamadas + 1 returning llamadas"), s);
-      return { bind: (dia) => ({ first: async () => { const n = (this.uso_groq.get(dia) ?? 0) + 1; this.uso_groq.set(dia, n); return { llamadas: n }; } }) };
-    }
-    return super.prepare(sql);
-  }
-}
+// El D1 falso ya trae uso_groq_modelo (migración 0009); D1ConUso conserva el nombre histórico de estas pruebas.
+class D1ConUso extends D1Falso {}
 const mensaje = { mensajes: [{ role: "user", content: "Olá" }] };
 
 test("R7-17: tope diario global de Groq: al pasarlo, 429 teto_diario sin llamar a Groq (entrevistador y code-publico)", async (t) => {
@@ -178,7 +168,7 @@ test("R7-17: tope diario global de Groq: al pasarlo, 429 teto_diario sin llamar 
     assert.deepEqual(r.cuerpo, { error: "teto_diario" });
   }
   assert.equal(llamadas.length, 3, "solo las llamadas dentro del tope llegan a Groq");
-  assert.equal(db.uso_groq.get(new Date().toISOString().slice(0, 10)), 5, "contador por día UTC");
+  assert.deepEqual(db.uso_groq_modelo, [{ dia: new Date().toISOString().slice(0, 10), modelo: "openai/gpt-oss-120b", llamadas: 3, publicas: 3 }], "contador por día UTC y modelo; lo negado no gasta");
 });
 
 test("R7-17: el tope cuenta también las rutas con sesión, y la respuesta local del programa no gasta tope", async (t) => {
@@ -190,7 +180,7 @@ test("R7-17: el tope cuenta también las rutas con sesión, y la respuesta local
   const local = Buffer.from("resposta local", "utf8").toString("base64");
   const r1 = await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje, cabeceras: { "X-Codestudio-Respuesta-Local": local } });
   assert.equal(r1.cuerpo?.respuesta, "resposta local");
-  assert.equal(db.uso_groq.size, 0, "la respuesta local no toca el contador");
+  assert.equal(db.uso_groq_modelo.length, 0, "la respuesta local no toca el contador");
   assert.equal((await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje })).status, 200);
   const r3 = await pedir(worker, "POST", "/api/entrevistador", { cookie: sesion.cookie, cuerpo: mensaje });
   assert.deepEqual([r3.status, r3.cuerpo], [429, { error: "teto_diario" }]);
@@ -198,7 +188,8 @@ test("R7-17: el tope cuenta también las rutas con sesión, y la respuesta local
 });
 
 test("R7-17: si el contador falla (tabla sin crear), corta con 503 y no llama a Groq", async (t) => {
-  nuevoEntorno(t, { GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "2000" });   // D1Falso lanza en SQL desconocido, como una tabla que no existe
+  const db = nuevoEntorno(t, { GROQ_API_KEY: "falsa", GROQ_TETO_DIARIO: "2000" });   // D1Falso lanza en SQL desconocido, como una tabla que no existe
+  db.uso_groq_modelo = null; // migración 0009 sin aplicar
   const llamadas = dobleGroq(t);
   const r = await pedir(worker, "POST", "/api/entrevistador", { cuerpo: mensaje });
   assert.deepEqual([r.status, r.cuerpo], [503, { error: "contador" }]);

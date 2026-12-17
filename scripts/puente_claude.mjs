@@ -18,7 +18,8 @@ import { buscarSecretos } from "./secretos.mjs";   // claves o contraseñas en e
 import { dentroReal } from "./puente_disco.mjs";
 import { rutaClaude, pedirClaude, MODELO_NORMAL, MODELO_RAPIDO } from "./claude_local.mjs";
 import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
-import { crearPunto } from "./copias_local.mjs";   // punto de restauración antes de cada pedido
+import { crearPunto } from "./copias_local.mjs";
+import { entornoAgente } from "./entorno_agente.mjs";   // punto de restauración antes de cada pedido
 
 const IGNORAR = new Set([".git", "node_modules", "venv", ".venv", "env", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build", "target", ".gradle", ".idea", ".next", ".cache"]);
 const MAX_ARCHIVO = 2_000_000, MAX_FOTO = 80_000_000, MAX_ARCHIVOS = 8000, MAX_ENVIO = 300_000;
@@ -172,8 +173,7 @@ function iniciarAgente(raiz, proyecto, c) {
     "--setting-sources", "", "--strict-mcp-config", "--settings", JSON.stringify(ajustes), "--append-system-prompt", instrucciones];
   if (/^[0-9a-f-]{36}$/i.test(String(c.sesion || ""))) args.push("--resume", String(c.sesion));
   if (["haiku", "sonnet", "opus"].includes(c.modelo)) args.push("--model", c.modelo);
-  const entorno = { ...process.env, PATH: [path.join(process.env.HOME || "", ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":") };
-  for (const k of Object.keys(entorno)) if (k.startsWith("ELECTRON_") || k === "NODE_OPTIONS") delete entorno[k];
+  const entorno = entornoAgente("claude");   // mínimo + lo del gancho de permiso (SEC-02)
   if (process.versions.electron) entorno.ELECTRON_RUN_AS_NODE = "1";   // el gancho corre con el mismo ejecutable (el programa no trae otro node)
   Object.assign(entorno, { CODESTUDIO_PUERTO: String(PUERTO_AYUDANTE), CODESTUDIO_ORIGEN: ORIGEN_GANCHO, CODESTUDIO_EJECUCION: id, CODESTUDIO_SECRETO: secreto, CODESTUDIO_RAIZ: raiz });
   const hijo = spawn(rutaClaude(), args, { cwd: raiz, env: entorno, stdio: ["pipe", "pipe", "pipe"] });

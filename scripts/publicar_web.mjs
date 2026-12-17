@@ -25,6 +25,7 @@ import { dentroReal } from "./puente_disco.mjs";
 import { ejecutarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
 import { buscarSecretosEnArchivo, esSensible as esSensibleComun } from "./secretos.mjs";   // mismas reglas que la revisión antes del commit
 import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_pruebas.mjs";
+import { entornoProceso } from "./entorno_agente.mjs";
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
 const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
@@ -38,7 +39,8 @@ const esSensible = rel => esSensibleComun(rel) || /\.csv$/i.test(rel);
 const MAX_ARCHIVOS = 5000, MAX_LISTA = 500, MAX_EXCLUIDOS = 50;
 let publicando = false;
 
-const ejecutar = (exe, args, cwd, max = 600_000) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" } },
+// Bloco 4 (SEC-13): build del proyecto con entorno mínimo; wrangler con el suyo (sesión en el HOME)
+const ejecutar = (exe, args, cwd, max = 600_000, tipo = "build") => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 20_000_000, env: entornoProceso(tipo, { PATH: PATH_COMPLETO, CI: "1" }) },
   (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, tiempoAgotado: !!(e && e.killed), salida: (String(out || "") + String(err || "")).slice(-6000) })));
 const nombreCf = n => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "sitio";
 
@@ -105,9 +107,33 @@ export function secretosEnCopia(copia, archivos) {
   }
   return achados;
 }
+
+// Bloco 4 (SEC-10): publicar siempre vuelve a barrer. Solo se ignoran los hallazgos exactos
+// (archivo:línea:tipo) que ya se enseñaron en «verificar» o en un 422 anterior de esta misma carpeta,
+// o los que el pedido trae confirmados uno a uno (segredosConfirmados). Un secreto nuevo o cambiado
+// después de confirmar no queda cubierto por el «ignorarSegredos» genérico y vuelve a bloquear.
+const confirmacionesSecretos = new Map();   // clave -> { hallazgos: Set, vence }
+const claveHallazgo = a => `${a.archivo}:${a.linea}:${a.tipo}`;
+function registrarHallazgos(clave, achados) {
+  confirmacionesSecretos.set(clave, { hallazgos: new Set(achados.map(claveHallazgo)), vence: Date.now() + 10 * 60_000 });
+}
+function puedeIgnorarSecretos(clave, c, achados) {
+  if (!achados.length) return true;
+  const explicitos = Array.isArray(c.segredosConfirmados) ? c.segredosConfirmados
+    : Array.isArray(c.achadosConfirmados) ? c.achadosConfirmados : null;
+  if (explicitos) {
+    const confirmados = new Set(explicitos.filter(a => a && typeof a.archivo === "string").map(claveHallazgo));
+    if (achados.every(a => confirmados.has(claveHallazgo(a)))) return true;
+  }
+  const guardada = confirmacionesSecretos.get(clave);
+  if (c.ignorarSegredos === true && guardada && guardada.vence > Date.now()
+      && achados.every(a => guardada.hallazgos.has(claveHallazgo(a)))) return true;
+  registrarHallazgos(clave, achados);   // estos son los que la pantalla enseña para confirmar
+  return false;
+}
 async function desplegar(carpeta, nombre) {
-  await ejecutar("wrangler", ["pages", "project", "create", nombre, "--production-branch", "main"], carpeta, 120_000);   // si ya existe, da error y sigue
-  const r = await ejecutar("wrangler", ["pages", "deploy", carpeta, "--project-name", nombre, "--branch", "main", "--commit-dirty=true"], carpeta);
+  await ejecutar("wrangler", ["pages", "project", "create", nombre, "--production-branch", "main"], carpeta, 120_000, "wrangler");   // si ya existe, da error y sigue
+  const r = await ejecutar("wrangler", ["pages", "deploy", carpeta, "--project-name", nombre, "--branch", "main", "--commit-dirty=true"], carpeta, 600_000, "wrangler");
   const url = (r.salida.match(/https:\/\/[a-z0-9.-]+\.pages\.dev/gi) || []).pop();
   if (r.codigo !== 0 || !url) throw Object.assign(new Error("publicar"), { status: 502, detalle: r.salida.slice(-1500) });
   return { url, salida: r.salida.slice(-1500) };
@@ -135,10 +161,10 @@ async function publicar(id, raiz, c) {
   const fecha = new Date().toISOString().replace(/[:.]/g, "-");
   const copia = path.join(carpetaHistorial(id), fecha);
   const archivos = copiarSitio(origen, copia);
-  if (!c.ignorarSegredos) {
+  {
     const { archivos: lista } = listarSitio(copia);
     const achados = secretosEnCopia(copia, lista);
-    if (achados.length) {
+    if (!puedeIgnorarSecretos(raiz, c, achados)) {
       fs.rmSync(copia, { recursive: true, force: true });   // no queda en el historial una copia que no se subió
       throw Object.assign(new Error("segredos"), { status: 422, achados });
     }
@@ -162,10 +188,10 @@ async function volver(id, raiz, c) {
     copia = dentroReal(base, path.resolve(v.copia), { debeExistir: true });
   } catch { throw Object.assign(new Error("sesion"), { status: 404 }); }
   if (copia === raizHistorial || !fs.statSync(copia).isDirectory()) throw Object.assign(new Error("sesion"), { status: 404 });
-  // la copia guardada pudo cambiar en el disco (o haberse publicado con ignorarSegredos): misma búsqueda de claves que publicar
-  if (!c.ignorarSegredos) {
+  // la copia guardada pudo cambiar en el disco: misma búsqueda de claves que publicar, siempre
+  {
     const achados = secretosEnCopia(copia, listarSitio(copia).archivos);
-    if (achados.length) throw Object.assign(new Error("segredos"), { status: 422, achados });
+    if (!puedeIgnorarSecretos(copia, c, achados)) throw Object.assign(new Error("segredos"), { status: 422, achados });
   }
   const nombre = nombreCf(v.nombre || "");
   const { url, salida } = await desplegar(copia, nombre);
@@ -212,6 +238,7 @@ async function verificar(raiz, c, correrPytest) {
     const lista = listarSitio(origen);
     excluidos = lista.excluidos.slice(0, MAX_EXCLUIDOS);
     secretos = secretosEnCopia(origen, lista.archivos);
+    registrarHallazgos(raiz, secretos);   // lo enseñado en el portón es lo único que «ignorar» puede cubrir
   } catch (e) { if (e.status !== 404) throw e; }   // carpeta aún sin construir (dist/): no hay nada que revisar; fuera del proyecto: 400
   return { pruebas, secretos, excluidos };
 }
@@ -220,7 +247,7 @@ async function verificar(raiz, c, correrPytest) {
 const NOMBRE_VARIABLE = /^[A-Z_][A-Z0-9_]{0,63}$/;
 // wrangler con el valor por stdin (sin TTY lo lee de ahí); la salida se devuelve sin el valor
 const ejecutarConEntrada = (args, cwd, entrada) => new Promise(ok => {
-  const hijo = spawn("wrangler", args, { cwd, env: { ...process.env, PATH: PATH_COMPLETO, CI: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+  const hijo = spawn("wrangler", args, { cwd, env: entornoProceso("wrangler", { PATH: PATH_COMPLETO, CI: "1" }), stdio: ["pipe", "pipe", "pipe"] });
   let salida = "";
   const reloj = setTimeout(() => hijo.kill("SIGKILL"), 120_000);
   hijo.stdout.on("data", d => { salida = (salida + d).slice(-6000); });
@@ -258,14 +285,20 @@ async function variables(raiz, c) {
   throw Object.assign(new Error("datos"), { status: 400 });
 }
 
-export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpetaDe, correrPytest }) {
+export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpetaDe, correrPytest, confiable = () => true }) {
   if (req.method !== "POST" || !ruta.startsWith("/pc/publicar")) return false;
   const c = await leerCuerpo(req), id = String(c.proyecto || ""), raiz = fs.realpathSync(carpetaDe(id));
   if (ruta === "/pc/publicar/info") {
     // con el PC sin memoria el wrangler tarda: 60 s y, si se agota, null (desconocido) en vez de «no instalado»
-    const r = await ejecutar("wrangler", ["--version"], raiz, 60_000);
+    const r = await ejecutar("wrangler", ["--version"], raiz, 60_000, "wrangler");
     const i = info(raiz, c.nombreProyecto);
     return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.tiempoAgotado ? null : r.codigo === 0 }), true;
+  }
+  // Bloco 1 (SEC-01): verificar corre las pruebas del proyecto y publicar puede correr «npm run build»:
+  // el mismo portón de confianza que las tareas, antes de ejecutar nada. «info» solo lee y sigue libre.
+  if (ruta !== "/pc/publicar/info" && !confiable(id)) {
+    return responder(409, { error: "no_confiable",
+      detalle: "Confia neste projeto antes de verificar ou publicar (isso executa código dele)." }), true;
   }
   if (ruta === "/pc/publicar/verificar") return responder(200, await verificar(raiz, c, correrPytest)), true;
   if (ruta === "/pc/publicar/variables") return responder(200, await variables(raiz, c)), true;

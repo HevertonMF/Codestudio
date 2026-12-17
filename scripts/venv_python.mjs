@@ -11,13 +11,14 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { entornoProceso } from "./entorno_agente.mjs";
 
 const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
 export const PYTHON_VENV = ".venv/bin/python";   // relativo a la carpeta del proyecto (lo usan los perfiles de la pantalla)
 const instalando = new Set();
 
 const ejecutar = (exe, args, cwd, max) => new Promise(ok => execFile(exe, args, { cwd, timeout: max, maxBuffer: 50_000_000,
-  env: { ...process.env, PATH: PATH_COMPLETO, PIP_DISABLE_PIP_VERSION_CHECK: "1", PYTHONDONTWRITEBYTECODE: "1" } },
+  env: entornoProceso("pruebas", { PATH: PATH_COMPLETO, PIP_DISABLE_PIP_VERSION_CHECK: "1", PYTHONDONTWRITEBYTECODE: "1" }) },
   (e, out, err) => ok({ codigo: e ? (typeof e.code === "number" ? e.code : 1) : 0, stdout: String(out || ""), salida: String(out || "") + String(err || "") })));
 
 // el python del .venv del proyecto (ruta absoluta) o null; el enlace del .venv apunta fuera del proyecto, eso es normal

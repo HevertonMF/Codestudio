@@ -315,8 +315,8 @@ export async function accionOrquestacion(c) {
 }
 
 // ---- rutas ----
-export async function atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
-  if (ruta.startsWith("/pc/orquestacion/")) return atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular });
+export async function atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable }) {
+  if (ruta.startsWith("/pc/orquestacion/")) return atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable });
   if (ruta !== "/pc/orquestacion") return false;
   try {
     reanudar();   // sigue las ejecuciones que quedaron activas antes de reiniciar la puente

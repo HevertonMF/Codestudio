@@ -8,6 +8,8 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
+import { ejecutarGit } from "./git_seguro.mjs";
+import { entornoProceso } from "./entorno_agente.mjs";
 
 export const IGNORAR = /(^|\/)(node_modules|\.git|__pycache__|\.venv|venv|\.idea|\.vscode|\.mypy_cache|\.pytest_cache|\.codestudio\/lixeira)(\/|$)/;
 const MAX_ENTRADAS = 50_000, MAX_LEER = 50_000_000;
@@ -50,6 +52,7 @@ function limitador(maximo) {
 const OPERACIONES_EN_MASA_A_LA_VEZ = 2, turnoDisco = limitador(OPERACIONES_EN_MASA_A_LA_VEZ);
 async function arbol(raiz) {
   const archivos = [], carpetas = []; let omitidos = 0, contadas = 0;
+  let baseReal = raiz; try { baseReal = await fsp.realpath(raiz); } catch {}
   async function recorrer(rel) {
     let entradas; try { entradas = await turnoDisco(() => fsp.readdir(path.join(raiz, rel), { withFileTypes: true })); } catch { return; }
     const tareas = [];
@@ -60,7 +63,15 @@ async function arbol(raiz) {
       if (e.isDirectory()) { contadas++; carpetas.push(r); tareas.push(recorrer(r)); }
       else if (e.isFile() || e.isSymbolicLink()) {
         contadas++;
-        tareas.push(turnoDisco(() => fsp.stat(path.join(raiz, r))).then(st => {
+        tareas.push(turnoDisco(async () => {
+          // Bloco 4 (SEC-14): un enlace simbólico solo entra si su destino real sigue dentro del proyecto;
+          // antes el stat lo seguía y el árbol enseñaba archivos de fuera (leerlos ya estaba bloqueado).
+          if (e.isSymbolicLink()) {
+            const real = await fsp.realpath(path.join(raiz, r));
+            if (real !== baseReal && !real.startsWith(baseReal + path.sep)) throw error("ruta", 400);
+          }
+          return fsp.stat(path.join(raiz, r));
+        }).then(st => {
           if (st.isFile()) archivos.push({ ruta: r, tam: st.size, mtime: st.mtimeMs, binario: EXT_BINARIAS.test(r) }); else contadas--;
         }, () => { contadas--; }));
       }
@@ -147,7 +158,7 @@ function enTurnoLixeira(base, tarea) {
   return turnoLixeira.get(base)(tarea);
 }
 const papeleraSistema = abs => new Promise((ok, mal) =>
-  execFile("gio", ["trash", "--", abs], e => (e ? mal(Object.assign(error("papelera", 500), { detalle: String(e.message).slice(0, 300) })) : ok())));
+  execFile("gio", ["trash", "--", abs], { env: entornoProceso("herramienta") }, e => (e ? mal(Object.assign(error("papelera", 500), { detalle: String(e.message).slice(0, 300) })) : ok())));
 function rutaLixeira(raiz) {
   const dir = dentroReal(raiz, CARPETA_LIXEIRA);   // .codestudio no puede ser un enlace que salga del proyecto
   fs.mkdirSync(dir, { recursive: true });
@@ -183,21 +194,29 @@ async function tamanoTotal(abs) {
 }
 // .codestudio/lixeira/ en .git/info/exclude del repositorio (una vez por carpeta y proceso)
 const excluidas = new Set();
-function excluirDeGit(base) {
-  if (excluidas.has(base)) return Promise.resolve();
+async function excluirDeGit(base) {
+  if (excluidas.has(base)) return;
   excluidas.add(base);
-  return new Promise(ok => execFile("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: base }, (e, salida) => {
-    if (e) return ok();   // no es un repositorio
-    try {
-      const archivo = path.resolve(base, String(salida).trim());
-      const actual = fs.existsSync(archivo) ? fs.readFileSync(archivo, "utf8") : "";
-      if (!actual.split(/\r?\n/).includes(CARPETA_LIXEIRA + "/")) {
-        fs.mkdirSync(path.dirname(archivo), { recursive: true });
-        fs.appendFileSync(archivo, (actual && !actual.endsWith("\n") ? "\n" : "") + "# papelera del proyecto (Codestudio)\n" + CARPETA_LIXEIRA + "/\n");
-      }
-    } catch {}
-    ok();
-  }));
+  // Bloco 4 (SEC-14): git siempre por el camino seguro y el destino se valida antes de escribir.
+  // Un .git forjado puede hacer que «--git-path info/exclude» apunte fuera del proyecto: solo se escribe
+  // si el archivo real queda dentro de la carpeta del proyecto (repositorio normal). En un worktree con
+  // el gitdir fuera no se escribe nada: la papelera funciona igual, solo puede salir en «git status».
+  const r = await ejecutarGit(base, ["rev-parse", "--git-path", "info/exclude"], { timeout: 5000 }).catch(() => null);
+  if (!r || r.codigo !== 0) return;   // no es un repositorio
+  try {
+    const baseReal = fs.realpathSync(base);
+    const archivo = path.resolve(baseReal, String(r.stdout).trim());
+    if (path.basename(archivo) !== "exclude" || path.basename(path.dirname(archivo)) !== "info") return;
+    const padre = path.dirname(archivo);
+    const padreReal = fs.existsSync(padre) ? fs.realpathSync(padre) : padre;
+    if (padreReal !== baseReal && !padreReal.startsWith(baseReal + path.sep)) return;
+    if (fs.existsSync(archivo) && fs.lstatSync(archivo).isSymbolicLink()) return;
+    const actual = fs.existsSync(archivo) ? fs.readFileSync(archivo, "utf8") : "";
+    if (!actual.split(/\r?\n/).includes(CARPETA_LIXEIRA + "/")) {
+      fs.mkdirSync(padre, { recursive: true });
+      fs.appendFileSync(archivo, (actual && !actual.endsWith("\n") ? "\n" : "") + "# papelera del proyecto (Codestudio)\n" + CARPETA_LIXEIRA + "/\n");
+    }
+  } catch {}
 }
 // la ruta que se mueve: la carpeta padre real + el nombre tal cual (un enlace simbólico se mueve él, no su destino)
 function origenSinSeguirEnlace(raiz, relativaPedida) {
@@ -336,13 +355,14 @@ function vigilar(raiz, req, res, cabeceras) {
 }
 
 // ---- terminal completa: bash interactivo dentro de una pseudo-terminal (el programa «script» de util-linux) ----
-const terminales = new Map(); let siguienteTerminal = 1;
+const terminales = new Map();
 function abrirTerminal(raiz, c) {
   if ([...terminales.values()].filter(x => !x.fin).length >= 6) throw error("ocupado", 409);
   const cols = Math.min(400, Math.max(20, Number(c.cols) || 100)), filas = Math.min(200, Math.max(5, Number(c.rows) || 30));
   const hijo = spawn("script", ["-qfec", `stty cols ${cols} rows ${filas}; exec bash -i`, "/dev/null"], {
-    cwd: raiz, detached: true, env: { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor", COLUMNS: String(cols), LINES: String(filas) } });
-  const id = String(siguienteTerminal++), t = { hijo, trozos: [], oyentes: new Set(), fin: false, total: 0 };
+    cwd: raiz, detached: true, env: entornoProceso("pty", { TERM: "xterm-256color", COLORTERM: "truecolor", COLUMNS: String(cols), LINES: String(filas) }) });
+  // Bloco 4 (SEC-09): id aleatorio, no secuencial (el bilhete SSE no debe poder adivinar el recurso)
+  const id = crypto.randomBytes(12).toString("base64url"), t = { hijo, trozos: [], oyentes: new Set(), fin: false, total: 0 };
   const emitir = ev => { t.trozos.push(ev); t.total += ev.b64?.length || 0; while (t.total > 2_000_000 && t.trozos.length > 1) t.total -= t.trozos.shift().b64?.length || 0; for (const o of t.oyentes) o(ev); };
   hijo.stdout.on("data", d => emitir({ t: "out", b64: d.toString("base64") }));
   hijo.stderr.on("data", d => emitir({ t: "out", b64: d.toString("base64") }));
@@ -354,13 +374,13 @@ const terminal = id => { const t = terminales.get(String(id || "")); if (!t) thr
 // el tamaño se cambia en el pts del bash hijo y se avisa con SIGWINCH al grupo que está en primer plano
 function cambiarTamano(t, c) {
   const cols = Math.min(400, Math.max(20, Number(c.cols) || 100)), filas = Math.min(200, Math.max(5, Number(c.rows) || 30));
-  return new Promise(ok => execFile("pgrep", ["-P", String(t.hijo.pid)], (e, salida) => {
+  return new Promise(ok => execFile("pgrep", ["-P", String(t.hijo.pid)], { env: entornoProceso("herramienta") }, (e, salida) => {
     const bash = String(salida || "").trim().split("\n")[0];
     if (!bash) return ok({ ok: false });
     let pts; try { pts = fs.readlinkSync(`/proc/${bash}/fd/0`); } catch { return ok({ ok: false }); }
     if (!/^\/dev\/pts\/\d+$/.test(pts)) return ok({ ok: false });
-    execFile("stty", ["-F", pts, "cols", String(cols), "rows", String(filas)], () => {
-      execFile("ps", ["-o", "tpgid=", "-p", bash], (e2, grupo) => {
+    execFile("stty", ["-F", pts, "cols", String(cols), "rows", String(filas)], { env: entornoProceso("herramienta") }, () => {
+      execFile("ps", ["-o", "tpgid=", "-p", bash], { env: entornoProceso("herramienta") }, (e2, grupo) => {
         const g = Number(String(grupo).trim());
         try { if (g > 0) process.kill(-g, "SIGWINCH"); else process.kill(Number(bash), "SIGWINCH"); } catch {}
         ok({ ok: true });

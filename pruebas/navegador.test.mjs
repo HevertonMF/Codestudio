@@ -41,9 +41,11 @@ test("dirección: URLs, localhost:puerto y dominios se abren; el resto se busca 
   assert.equal(normalizarDireccion("   "), null);
 });
 
-test("URL permitida: solo http/https, nunca la puente (8790) ni las telas del programa", () => {
+test("URL permitida: solo http/https, nunca la puente (8790) ni las telas del programa; localhost solo autorizado (Bloco 4)", () => {
   assert.ok(permitida("https://example.com/"));
-  assert.ok(permitida("http://localhost:5000/"));
+  assert.equal(permitida("http://localhost:5000/"), false);
+  const conLocal = crearUrlPermitida(() => origenesProtegidos(8790), () => ["http://localhost:5000"]);
+  assert.ok(conLocal("http://localhost:5000/"));
   for (const mala of ["file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "about:blank", "chrome://gpu",
     "devtools://devtools/x", "http://127.0.0.1:8790/pc/hola", "http://localhost:8790/", "http://[::1]:8790/",
     "http://127.0.0.1:8793/index.html", "https://usuario:clave@example.com/", "nada", "", undefined])

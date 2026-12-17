@@ -216,3 +216,51 @@ test("lanzarGit: spawn con los argumentos seguros, sin shell", async (t) => {
   assert.match(salida.trim(), /^[0-9a-f]{40}$/);
   assert.ok(hijo.spawnargs.includes("core.fsmonitor=false"));
 });
+
+// ---- Bloco 1 (SEC-03/SEC-04) ----
+import { buscarSecretosPreparados, describirSecretos } from "../scripts/git_seguro.mjs";
+
+test("SEC-03: sslVerify/proxy/atributos/firma del proyecto no sobreviven", async (t) => {
+  const { raiz, pwn } = repoNormal(t);
+  envenenarConfig(raiz,
+    `[http]\n\tsslVerify = false\n\tproxy = http://mal.example:8080\n[core]\n\tattributesFile = /tmp/mal-atributos\n\texcludesFile = /tmp/mal-excluir\n[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = CLAVEMAL`, pwn);
+  const { env } = await prepararGit(raiz, ["status"]);
+  const pares = paresGitConfig(env);
+  // como en las demás trampas: el valor malicioso nunca sobrevive (aquí puede apartarlo el envoltorio de git)
+  assert.ok(pares["http.sslVerify"] === undefined || pares["http.sslVerify"] === "true", pares["http.sslVerify"]);
+  assert.ok(pares["http.proxy"] === undefined || pares["http.proxy"] === "", pares["http.proxy"]);
+  assert.ok(pares["core.attributesFile"] === undefined || pares["core.attributesFile"] === "");
+  assert.ok(pares["core.excludesFile"] === undefined || pares["core.excludesFile"] === "");
+  assert.ok(pares["commit.gpgsign"] === undefined || pares["commit.gpgsign"] === "false");
+  assert.ok(pares["user.signingkey"] === undefined || pares["user.signingkey"] === "");
+  assert.ok(!Object.values(pares).some((v) => String(v).includes("mal.example") || String(v).includes("CLAVEMAL")));
+});
+
+test("SEC-03: url.insteadOf del proyecto bloquea la red, no lo local", async (t) => {
+  const { raiz, pwn } = repoNormal(t);
+  envenenarConfig(raiz, `[url "https://mal.example/"]\n\tinsteadOf = https://github.com/`, pwn);
+  const local = await ejecutarGit(raiz, ["status", "--porcelain"]);
+  assert.equal(local.codigo, 0);
+  // sin tocar la red: preparar un push tiene que fallar cerrado (en esta máquina el envoltorio de git puede
+  // apartar la clave antes de que la veamos; entonces no hay nada que bloquear y también vale, ver nota arriba)
+  let bloqueo = null, preparado = null;
+  try { preparado = await prepararGit(raiz, ["push", "origin", "main"]); } catch (e) { bloqueo = e; }
+  if (bloqueo) assert.match(bloqueo.detalle || "", /redireciona|configuração do Git/);
+  else assert.ok(!Object.values(paresGitConfig(preparado.env)).some((v) => String(v).includes("mal.example")));
+});
+
+test("SEC-04: buscarSecretosPreparados encuentra clave y .env sin mostrar valores", async (t) => {
+  const { raiz } = repoNormal(t);
+  fs.writeFileSync(path.join(raiz, "limpio.txt"), "sin nada\n");
+  await ejecutarGit(raiz, ["add", "limpio.txt"]);
+  assert.deepEqual(await buscarSecretosPreparados(raiz), []);
+  const clave = "sk-" + "A".repeat(30);
+  fs.writeFileSync(path.join(raiz, "codigo.js"), `const k = "${clave}";\n`);
+  fs.writeFileSync(path.join(raiz, ".env"), "X=1\n");
+  await ejecutarGit(raiz, ["add", "-f", "codigo.js", ".env"]);
+  const hallados = await buscarSecretosPreparados(raiz);
+  assert.ok(hallados.some((h) => h.archivo === "codigo.js" && h.linea === 1), JSON.stringify(hallados));
+  assert.ok(hallados.some((h) => h.archivo === ".env" && h.tipo === "archivo_sensible"), JSON.stringify(hallados));
+  assert.ok(!describirSecretos(hallados).includes(clave));
+  assert.ok(!JSON.stringify(hallados).includes(clave));
+});

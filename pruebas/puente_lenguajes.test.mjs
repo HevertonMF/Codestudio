@@ -23,31 +23,42 @@ const SCRIPT_SQLITE = path.join(raiz, "scripts", "sqlite_puente.py");
 
 // ---- cliente «mysql» falso ----
 // Registra cada llamada (argumentos, stdin y si MYSQL_PWD venía puesto)
-// en un archivo de registro y responde con el TSV de MYSQL_FAKE_TSV
-// (o con MYSQL_FAKE_STDERR y el código MYSQL_FAKE_CODIGO).
+// en un archivo de registro y responde con el TSV de config.json
+// (o con su stderr y código). Por archivo, no por entorno: desde el
+// Bloco 4 el cliente corre con entorno mínimo.
+let configMysqlActual = null;
+function configMysqlFalso(cambios) {
+  let actual = {}; try { actual = JSON.parse(fs.readFileSync(configMysqlActual, "utf8")); } catch {}
+  fs.writeFileSync(configMysqlActual, JSON.stringify({ ...actual, ...cambios }));
+}
 function instalarMysqlFalso(t) {
   const bin = dirTemporal(t, "codestudio-mysql-falso-");
   const registro = path.join(bin, "llamadas.log");
+  configMysqlActual = path.join(bin, "config.json");
   fs.writeFileSync(registro, "");
-  fs.writeFileSync(path.join(bin, "mysql"), `#!/usr/bin/env node
+  fs.writeFileSync(configMysqlActual, "{}");
+  // La puente pone ~/.local/bin antes que /usr/bin en su PATH completo:
+  // el falso va ahí, con HOME temporal, para que un mysql real instalado
+  // en el sistema no tape al falso durante la prueba.
+  const binLocal = path.join(bin, ".local", "bin");
+  fs.mkdirSync(binLocal, { recursive: true });
+  fs.writeFileSync(path.join(binLocal, "mysql"), `#!/usr/bin/env node
 const fs = require("node:fs");
 let entrada = "";
 process.stdin.on("data", d => { entrada += d; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.MYSQL_FAKE_LOG, JSON.stringify({ args: process.argv.slice(2), stdin: entrada, pwd: !!process.env.MYSQL_PWD }) + "\\n");
-  if (process.env.MYSQL_FAKE_STDERR) { process.stderr.write(process.env.MYSQL_FAKE_STDERR); process.exit(Number(process.env.MYSQL_FAKE_CODIGO || 1)); }
-  process.stdout.write(process.env.MYSQL_FAKE_TSV || "");
-  process.exit(Number(process.env.MYSQL_FAKE_CODIGO || 0));
+  fs.appendFileSync(${JSON.stringify(registro)}, JSON.stringify({ args: process.argv.slice(2), stdin: entrada, pwd: !!process.env.MYSQL_PWD }) + "\\n");
+  let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(${JSON.stringify(configMysqlActual)}, "utf8")); } catch {}
+  if (cfg.stderr) { process.stderr.write(cfg.stderr); process.exit(Number(cfg.codigo || 1)); }
+  process.stdout.write(cfg.tsv || "");
+  process.exit(Number(cfg.codigo || 0));
 });
 `, { mode: 0o755 });
   const pathAntes = process.env.PATH;
-  process.env.PATH = bin + ":" + pathAntes;
-  process.env.MYSQL_FAKE_LOG = registro;
-  delete process.env.MYSQL_FAKE_TSV; delete process.env.MYSQL_FAKE_STDERR; delete process.env.MYSQL_FAKE_CODIGO;
-  t.after(() => {
-    process.env.PATH = pathAntes;
-    delete process.env.MYSQL_FAKE_LOG; delete process.env.MYSQL_FAKE_TSV; delete process.env.MYSQL_FAKE_STDERR; delete process.env.MYSQL_FAKE_CODIGO;
-  });
+  const homeAntes = process.env.HOME;
+  process.env.PATH = binLocal + ":" + pathAntes;
+  process.env.HOME = bin;
+  t.after(() => { process.env.PATH = pathAntes; process.env.HOME = homeAntes; });
   const llamadas = () => fs.readFileSync(registro, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l));
   return { bin, registro, llamadas };
 }
@@ -91,13 +102,13 @@ function proyectoConMigraciones(t, { rota = false } = {}) {
 }
 
 // Llama a atenderLenguajes con un cuerpo ya leído y una carpeta fija.
-async function llamarLenguajes(proyecto, ruta, cuerpo) {
+async function llamarLenguajes(proyecto, ruta, cuerpo, confiable) {
   let respuesta = null;
   const responder = (codigo, cuerpo) => { respuesta = { codigo, cuerpo }; return true; };
   await atenderLenguajes({
     req: { method: "POST", headers: {} }, res: null, ruta,
     url: new URL("http://127.0.0.1" + ruta), responder,
-    leerCuerpo: async () => cuerpo, carpetaDe: () => proyecto, cabeceras: {},
+    leerCuerpo: async () => cuerpo, carpetaDe: () => proyecto, cabeceras: {}, confiable,
   });
   return respuesta;
 }
@@ -165,7 +176,7 @@ test("validarConexion: usuario, host y base con caracteres raros dan 400", () =>
 
 test("ejecutarMysql: --skip-commands, --batch y la clave solo en MYSQL_PWD", async (t) => {
   const falso = instalarMysqlFalso(t);
-  process.env.MYSQL_FAKE_TSV = "id\tnombre\n1\tAna\n";
+  configMysqlFalso({ tsv: "id\tnombre\n1\tAna\n" });
   const salida = await ejecutarMysql(CONEXION, "SELECT * FROM clientes;");
   assert.equal(salida, "id\tnombre\n1\tAna\n");
   const [llamada] = falso.llamadas();
@@ -188,7 +199,7 @@ test("ejecutarMysql: host o usuario inválidos dan 400 sin llamar al cliente", a
 
 test("ejecutarMysql: los comandos del cliente van como texto en stdin (los apaga --skip-commands)", async (t) => {
   const falso = instalarMysqlFalso(t);
-  process.env.MYSQL_FAKE_TSV = "";
+  configMysqlFalso({ tsv: "" });
   await ejecutarMysql(CONEXION, "\\! touch /tmp/pwned\nSOURCE /etc/passwd\ntee /tmp/salida.txt\nSELECT 1;");
   const [llamada] = falso.llamadas();
   assert.ok(llamada.stdin.includes("\\! touch /tmp/pwned"));
@@ -198,8 +209,8 @@ test("ejecutarMysql: los comandos del cliente van como texto en stdin (los apaga
 
 test("ejecutarMysql: el error del cliente es 422 con el detalle recortado", async (t) => {
   instalarMysqlFalso(t);
-  process.env.MYSQL_FAKE_STDERR = "ERROR 1146 (42S02): Table 'prueba.nada' doesn't exist";
-  process.env.MYSQL_FAKE_CODIGO = "1";
+  configMysqlFalso({ stderr: "ERROR 1146 (42S02): Table 'prueba.nada' doesn't exist" });
+  configMysqlFalso({ codigo: "1" });
   await assert.rejects(() => ejecutarMysql(CONEXION, "SELECT * FROM nada"),
     e => e.status === 422 && e.message === "mysql" && e.detalle.includes("1146"));
 });
@@ -214,7 +225,7 @@ test("/pc/mysql/importar sin confirmado da 428; con confirmado importa el .sql",
   assert.equal(sin.codigo, 428);
   assert.deepEqual(sin.cuerpo, { error: "confirmar", host: "127.0.0.1", base: "prueba", local: true });
   assert.equal(falso.llamadas().length, 0, "sin confirmar no se toca la base");
-  process.env.MYSQL_FAKE_TSV = "";
+  configMysqlFalso({ tsv: "" });
   const con = await llamarLenguajes(proyecto, "/pc/mysql/importar", { ...CONEXION, origen: "dump.sql", confirmado: true });
   assert.equal(con.codigo, 200);
   assert.deepEqual(con.cuerpo, { ok: true });
@@ -224,7 +235,7 @@ test("/pc/mysql/importar sin confirmado da 428; con confirmado importa el .sql",
 
 test("/pc/mysql/consulta con soloLectura envuelve el SQL; sin él va tal cual", async (t) => {
   const falso = instalarMysqlFalso(t);
-  process.env.MYSQL_FAKE_TSV = "id\n1\n2\n";
+  configMysqlFalso({ tsv: "id\n1\n2\n" });
   const proyecto = dirTemporal(t, "codestudio-mysql-");
   const r = await llamarLenguajes(proyecto, "/pc/mysql/consulta", { ...CONEXION, sql: "SELECT id FROM t", soloLectura: true });
   assert.equal(r.codigo, 200);
@@ -233,7 +244,7 @@ test("/pc/mysql/consulta con soloLectura envuelve el SQL; sin él va tal cual", 
   const [llamada] = falso.llamadas();
   assert.ok(llamada.stdin.startsWith("SET SESSION TRANSACTION READ ONLY;\nSTART TRANSACTION READ ONLY;\nSELECT id FROM t"));
   assert.ok(llamada.stdin.trimEnd().endsWith("ROLLBACK;"));
-  const r2 = await llamarLenguajes(proyecto, "/pc/mysql/consulta", { ...CONEXION, sql: "SELECT 9" });
+  const r2 = await llamarLenguajes(proyecto, "/pc/mysql/consulta", { ...CONEXION, sql: "SELECT 9", confirmado: true });
   assert.equal(falso.llamadas()[1].stdin, "SELECT 9");
   assert.equal(r2.cuerpo.filas.length, 2);
 });
@@ -250,9 +261,9 @@ test("/pc/mysql/consulta con soloLectura rechaza escapar a READ WRITE antes de l
 test("/pc/mysql/consulta trunca a 1000 filas y avisa", async (t) => {
   instalarMysqlFalso(t);
   const filas = Array.from({ length: 1001 }, (_, i) => String(i + 1)).join("\n");
-  process.env.MYSQL_FAKE_TSV = "id\n" + filas + "\n";
+  configMysqlFalso({ tsv: "id\n" + filas + "\n" });
   const proyecto = dirTemporal(t, "codestudio-mysql-");
-  const r = await llamarLenguajes(proyecto, "/pc/mysql/consulta", { ...CONEXION, sql: "SELECT id FROM t" });
+  const r = await llamarLenguajes(proyecto, "/pc/mysql/consulta", { ...CONEXION, sql: "SELECT id FROM t", confirmado: true });
   assert.equal(r.codigo, 200);
   assert.equal(r.cuerpo.total, 1001);
   assert.equal(r.cuerpo.truncado, true);
@@ -262,10 +273,10 @@ test("/pc/mysql/consulta trunca a 1000 filas y avisa", async (t) => {
 test("/pc/mysql/esquema: sin base lista bases y local; con base lista tablas", async (t) => {
   instalarMysqlFalso(t);
   const proyecto = dirTemporal(t, "codestudio-mysql-");
-  process.env.MYSQL_FAKE_TSV = "SCHEMA_NAME\nclientes\nventas\n";
+  configMysqlFalso({ tsv: "SCHEMA_NAME\nclientes\nventas\n" });
   const sinBase = await llamarLenguajes(proyecto, "/pc/mysql/esquema", { ...CONEXION, base: undefined });
   assert.deepEqual(sinBase.cuerpo, { bases: ["clientes", "ventas"], local: true });
-  process.env.MYSQL_FAKE_TSV = "TABLE_NAME\tCOLUMN_NAME\tCOLUMN_TYPE\tCOLUMN_KEY\nclientes\tid\tint(11)\tPRI\nclientes\tnombre\tvarchar(100)\t\n";
+  configMysqlFalso({ tsv: "TABLE_NAME\tCOLUMN_NAME\tCOLUMN_TYPE\tCOLUMN_KEY\nclientes\tid\tint(11)\tPRI\nclientes\tnombre\tvarchar(100)\t\n" });
   const conBase = await llamarLenguajes(proyecto, "/pc/mysql/esquema", { ...CONEXION, base: "prueba" });
   assert.deepEqual(conBase.cuerpo, { tablas: { clientes: [{ nombre: "id", tipo: "int(11)", clave: "PRI" }, { nombre: "nombre", tipo: "varchar(100)", clave: "" }] }, local: true });
 });
@@ -356,7 +367,7 @@ test("migraciones MySQL: estado no pide confirmación; aplicar sin ella da 428",
   instalarMysqlFalso(t);
   const proyecto = proyectoConMigraciones(t);
   // estado: COUNT(*) = 0 -> ninguna aplicada, sin segunda consulta
-  process.env.MYSQL_FAKE_TSV = "COUNT(*)\n0\n";
+  configMysqlFalso({ tsv: "COUNT(*)\n0\n" });
   const estado = await accionMigraciones(proyecto, { motor: "mysql", ...CONEXION, accion: "estado" }, ejecutarSqliteReal);
   assert.deepEqual(estado.migraciones.map(m => m.aplicada), [false, false]);
   await assert.rejects(
@@ -380,4 +391,29 @@ test("/pc/dap/conectar rechaza con 403 un puerto local que la puente no abrió",
   assert.equal(r.cuerpo.error, "puerto");
   await new Promise(ok => setTimeout(ok, 100));
   assert.equal(conexiones, 0, "la puente no debe ni intentar conectarse");
+});
+
+// Bloco 1 (SEC-01/SEC-05): sin confianza no se abre LSP Java/TS (build/plugins) ni se depura
+test("SEC-05: LSP java/typescript y DAP sin confianza dan 409 no_confiable", async (t) => {
+  const dir = dirTemporal(t, "codestudio-lsp-confianza-");
+  const sinConfianza = () => false;
+  for (const [ruta, cuerpo] of [
+    ["/pc/lsp/abrir", { proyecto: "p1", lenguaje: "java" }],
+    ["/pc/lsp/abrir", { proyecto: "p1", lenguaje: "typescript" }],
+    ["/pc/lsp/abrir", { proyecto: "p1", lenguaje: "javascript" }],
+    ["/pc/dap/node", { proyecto: "p1" }],
+    ["/pc/dap/python", { proyecto: "p1", archivo: "app.py" }],
+  ]) {
+    await assert.rejects(llamarLenguajes(dir, ruta, cuerpo, sinConfianza),
+      (e) => e.message === "no_confiable" && e.status === 409, ruta + " " + (cuerpo.lenguaje || ""));
+  }
+  // Python sigue como hoy (Pyright neutralizado): sin confianza no da no_confiable.
+  // Si Pyright está instalado abre de verdad; se cierra para no dejar el proceso colgado.
+  try {
+    const abierto = await llamarLenguajes(dir, "/pc/lsp/abrir", { proyecto: "p1", lenguaje: "python" }, sinConfianza);
+    assert.equal(abierto.codigo, 200);
+    await llamarLenguajes(dir, "/pc/lsp/cerrar", { id: abierto.cuerpo.id }, sinConfianza);
+  } catch (e) {
+    assert.notEqual(e.message, "no_confiable");
+  }
 });

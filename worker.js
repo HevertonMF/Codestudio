@@ -39,10 +39,17 @@ Quando o candidato disser “encerrar” (ou equivalente no idioma) ou após apr
 
 const corta = (v, n) => String(v ?? "").slice(0, n);
 
-function responderJson(objeto, status = 200) {
+const CABECERAS_SEGURIDAD = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self), display-capture=(self), clipboard-write=(self)",
+  "x-frame-options": "DENY",
+  "content-security-policy-report-only": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+function responderJson(objeto, status = 200, cabeceras = {}) {
   return new Response(JSON.stringify(objeto), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CABECERAS_SEGURIDAD, ...cabeceras },
   });
 }
 
@@ -193,6 +200,35 @@ async function limitar(entorno, nombre, clave) {
 // por usuario; los pedazos de 1 MB de una subida tienen el suyo, más amplio, para no cortar un vídeo de 150 MB.
 const limitarEscritura = (entorno, u) => limitar(entorno, "LIMITE_ESCRITURA", "u:" + u.id);
 const limitarPedazos = (entorno, u) => limitar(entorno, "LIMITE_PEDAZOS", "u:" + u.id);
+// Lecturas caras (listas, búsqueda y catálogo de proyectos): cubo propio por usuario, antes de tocar D1.
+const limitarLectura = (entorno, u, tipo = "lista") => limitar(entorno, "LIMITE_LECTURA", `${tipo}:u:${u.id}`);
+
+// Fallos de acceso por cuenta (WEB-07): tras varios fallos, una espera progresiva con techo de 15 minutos.
+// No es un bloqueo permanente: la espera caduca sola y un acierto borra el contador.
+const FALLOS_ENTRAR = 8, FALLOS_ADMIN = 5, ESPERA_MAXIMA_SEG = 15 * 60;
+async function claveIntentos(tipo, identidad) { return sha256(`${tipo}:${identidad}`); }
+async function esperaIntentos(entorno, clave) {
+  const fila = await entorno.DB.prepare("SELECT fallos, bloqueado_hasta, actualizado_en FROM intentos_acceso WHERE clave_hash = ?").bind(clave).first();
+  if (!fila) return 0;
+  if (Number(fila.actualizado_en) < ahora() - 86400 && Number(fila.bloqueado_hasta) <= ahora()) {
+    await entorno.DB.prepare("DELETE FROM intentos_acceso WHERE clave_hash = ?").bind(clave).run();
+    return 0;
+  }
+  return Math.max(0, Number(fila.bloqueado_hasta) - ahora());
+}
+async function registrarFalloAcceso(entorno, clave, umbral) {
+  const t = ahora();
+  await entorno.DB.prepare("DELETE FROM intentos_acceso WHERE actualizado_en < ? AND bloqueado_hasta <= ?").bind(t - 86400, t).run();
+  const anterior = await entorno.DB.prepare("SELECT fallos, actualizado_en FROM intentos_acceso WHERE clave_hash = ?").bind(clave).first();
+  const fallos = anterior && Number(anterior.actualizado_en) >= t - 86400 ? Number(anterior.fallos) + 1 : 1;
+  const espera = fallos >= umbral ? Math.min(ESPERA_MAXIMA_SEG, 60 * 2 ** Math.min(4, fallos - umbral)) : 0;
+  await entorno.DB.prepare("INSERT INTO intentos_acceso (clave_hash, fallos, bloqueado_hasta, actualizado_en) VALUES (?, ?, ?, ?) ON CONFLICT(clave_hash) DO UPDATE SET fallos = excluded.fallos, bloqueado_hasta = excluded.bloqueado_hasta, actualizado_en = excluded.actualizado_en")
+    .bind(clave, fallos, espera ? t + espera : 0, t).run();
+  return espera;
+}
+async function limpiarFallosAcceso(entorno, clave) {
+  await entorno.DB.prepare("DELETE FROM intentos_acceso WHERE clave_hash = ?").bind(clave).run();
+}
 
 async function crearSesion(entorno, usuarioId) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -245,10 +281,17 @@ async function entrar(solicitud, entorno) {
   const c = validarCredenciales(valor); if (c.error) return responderJson({ error: "credenciales" }, 401);
   // además del límite por IP, como máximo 5 intentos por minuto para el mismo e-mail (fuerza bruta distribuida)
   if (!(await limitar(entorno, "LIMITE_EMAIL", "email:" + (await sha256(c.email))))) return responderJson({ error: "limite" }, 429);
+  const claveIntentosEntrar = await claveIntentos("entrar", c.email);
+  const espera = await esperaIntentos(entorno, claveIntentosEntrar);
+  if (espera > 0) return responderJson({ error: "limite", reintentar_en: espera }, 429);
   const u = await entorno.DB.prepare("SELECT id, email, nombre, foto, modo_prova, contrasena_hash, sal, iteraciones FROM usuarios WHERE email = ?").bind(c.email).first();
   // Incluso sin usuario calcula un hash, para que el tiempo de respuesta no revele qué e-mails existen
   const hash = await pbkdf2(c.contrasena, u ? deB64(u.sal) : SAL_FALSO, u ? u.iteraciones : ITERACIONES);
-  if (!u || !iguales(hash, u.contrasena_hash)) return responderJson({ error: "credenciales" }, 401);
+  if (!u || !iguales(hash, u.contrasena_hash)) {
+    await registrarFalloAcceso(entorno, claveIntentosEntrar, FALLOS_ENTRAR);
+    return responderJson({ error: "credenciales" }, 401);
+  }
+  await limpiarFallosAcceso(entorno, claveIntentosEntrar);
   const token = await crearSesion(entorno, u.id);
   const p = await entorno.DB.prepare("SELECT datos FROM progreso WHERE usuario_id = ?").bind(u.id).first();
   return conCookie(responderJson({ email: u.email, nombre: u.nombre || null, foto: u.foto || null, modoProva: !!u.modo_prova, podeAdmin: esCuentaAdmin(u, entorno), progreso: p ? convertirProgresoAntiguo(JSON.parse(p.datos)) : null }), cookieSesion(token, SESION_SEG));
@@ -257,7 +300,7 @@ async function entrar(solicitud, entorno) {
 async function salir(solicitud, entorno) {
   const token = leerCookie(solicitud, COOKIE);
   if (token && token.length <= 100) await entorno.DB.prepare("DELETE FROM sesiones WHERE token_hash = ?").bind(await sha256(token)).run();
-  return conCookie(responderJson({ ok: true }), cookieSesion("", 0));
+  return conCookie(responderJson({ ok: true }, 200, { "clear-site-data": '"cache"' }), cookieSesion("", 0));
 }
 
 async function eu(solicitud, entorno) {
@@ -458,12 +501,25 @@ function normalizarEjercicio(e) {
 }
 
 async function listarEjercicios(solicitud, entorno, u) {
-  const q = txt(new URL(solicitud.url).searchParams.get("q"), 100).trim();
-  const completo = new URL(solicitud.url).searchParams.get("completo") === "1";
+  const parametros = new URL(solicitud.url).searchParams;
+  const q = txt(parametros.get("q"), 100).trim();
+  const completo = parametros.get("completo") === "1";
+  const slugs = parametros.get("slugs") === "1";
+  if (!(await limitarLectura(entorno, u, q ? "busqueda" : completo ? "completo" : "lista"))) return responderJson({ error: "limite" }, 429);
+  const entero = (nombre, defecto, maximo) => {
+    const n = Number(parametros.get(nombre));
+    return Number.isSafeInteger(n) && n >= 0 ? Math.min(maximo, n) : defecto;
+  };
+  // Sin parámetros se mantiene la respuesta histórica completa (máximo 500, el tope por usuario);
+  // con limite/desplazamiento la misma lista se puede pedir por páginas sin cambiar el formato.
+  const limite = Math.max(1, entero("limite", q ? 100 : MAX_EJERCICIOS, MAX_EJERCICIOS));
+  const desplazamiento = entero("desplazamiento", 0, MAX_EJERCICIOS);
+  const paginacion = (devueltos) => ({ limite, desplazamiento, devueltos, hay_mas: devueltos === limite });
   // solo id y slug: la importación actualiza los ejercicios que ya existen en vez de duplicarlos
-  if (new URL(solicitud.url).searchParams.get("slugs") === "1") {
-    const r = await entorno.DB.prepare("SELECT id, json_extract(datos, '$.slug') AS slug FROM ejercicios WHERE usuario_id = ?").bind(u.id).all();
-    return responderJson({ ejercicios: r.results });
+  if (slugs) {
+    const r = await entorno.DB.prepare("SELECT id, json_extract(datos, '$.slug') AS slug FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC LIMIT ? OFFSET ?")
+      .bind(u.id, limite, desplazamiento).all();
+    return responderJson({ ejercicios: r.results, paginacion: paginacion(r.results.length) });
   }
   // ida_vuelta: el proyecto tiene el camino de ida y vuelta (formulario -> Flask -> SQLite), sea generado o hecho a mano
   const campos = completo ? "id, datos, favorito, creado_en, actualizado_en"
@@ -471,16 +527,16 @@ async function listarEjercicios(solicitud, entorno, u) {
   let r;
   if (q) {
     const patron = "%" + q.replace(/[\\%_]/g, c => "\\" + c) + "%";
-    r = await entorno.DB.prepare(`SELECT ${campos} FROM ejercicios WHERE usuario_id = ? AND (titulo LIKE ?1x OR etiquetas LIKE ?1x OR resumen LIKE ?1x OR datos LIKE ?1x) ORDER BY actualizado_en DESC`.replace(/\?1x/g, "?2 ESCAPE '\\'"))
-      .bind(u.id, patron).all();
+    r = await entorno.DB.prepare(`SELECT ${campos} FROM ejercicios WHERE usuario_id = ? AND (titulo LIKE ?1x OR etiquetas LIKE ?1x OR resumen LIKE ?1x OR datos LIKE ?1x) ORDER BY actualizado_en DESC LIMIT ? OFFSET ?`.replace(/\?1x/g, "?2 ESCAPE '\\'"))
+      .bind(u.id, patron, limite, desplazamiento).all();
   } else {
-    r = await entorno.DB.prepare(`SELECT ${campos} FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC`).bind(u.id).all();
+    r = await entorno.DB.prepare(`SELECT ${campos} FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC LIMIT ? OFFSET ?`)
+      .bind(u.id, limite, desplazamiento).all();
   }
   const elementos = r.results.map(x => completo ? { id: x.id, ...JSON.parse(x.datos), favorito: !!x.favorito, creado_en: x.creado_en, actualizado_en: x.actualizado_en }
     : { ...x, favorito: !!x.favorito, idaVuelta: !!x.ida_vuelta, ida_vuelta: undefined, lenguajes: x.lenguajes ? x.lenguajes.split(",") : [], etiquetas: x.etiquetas ? x.etiquetas.split(",") : [] });
-  return responderJson({ ejercicios: elementos });
+  return responderJson({ ejercicios: elementos, paginacion: paginacion(elementos.length) });
 }
-
 async function leerEjercicio(entorno, u, id) {
   const x = await entorno.DB.prepare("SELECT id, datos, creado_en, actualizado_en FROM ejercicios WHERE id = ? AND usuario_id = ?").bind(id, u.id).first();
   return x ? { id: x.id, ...JSON.parse(x.datos), creado_en: x.creado_en, actualizado_en: x.actualizado_en } : null;
@@ -495,7 +551,11 @@ async function ejercicios(solicitud, entorno) {
   const m = solicitud.method;
 
   if (m === "GET" && !id) return listarEjercicios(solicitud, entorno, u);
-  if (m === "GET") { const e = await leerEjercicio(entorno, u, id); return e ? responderJson(e) : responderJson({ error: "no_encontrado" }, 404); }
+  if (m === "GET") {
+    if (!(await limitarLectura(entorno, u, "uno"))) return responderJson({ error: "limite" }, 429);
+    const e = await leerEjercicio(entorno, u, id);
+    return e ? responderJson(e) : responderJson({ error: "no_encontrado" }, 404);
+  }
   if (!(await limitarEscritura(entorno, u))) return responderJson({ error: "limite" }, 429);   // PATCH, DELETE, POST y PUT escriben
   if (m === "PATCH" && id) {   // solo la estrella de favorito: no cambia la fecha ni el contenido
     const { valor, error } = await leerJson(solicitud, 200); if (error) return error;
@@ -579,10 +639,11 @@ async function limpiarMediosViejos(entorno, u) {
 
 async function servirMedio(solicitud, entorno, id, u) {
   const m = await entorno.DB.prepare("SELECT mime, tamano, partes FROM medios WHERE id = ? AND usuario_id = ? AND completo = 1").bind(id, u.id).first();
-  if (!m) return new Response("No encontrado", { status: 404 });
+  if (!m) return new Response("No encontrado", { status: 404, headers: { ...CABECERAS_SEGURIDAD, "cache-control": "private, no-cache" } });
   const cabeceras = {
-    "content-type": m.mime, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
-    "cache-control": "private, max-age=31536000, immutable",   // el id nunca cambia de contenido
+    ...CABECERAS_SEGURIDAD,
+    "content-type": m.mime, "accept-ranges": "bytes",
+    "cache-control": "private, no-cache",   // medio privado: se revalida con la sesión; Range/206 sigue igual
     "vary": "Cookie",                                          // solo lo ve la sesión de su dueño
     "cross-origin-resource-policy": "cross-origin",            // la vista previa aislada del editor también lo puede mostrar
   };
@@ -764,10 +825,10 @@ async function presentar(solicitud, entorno) {
 // ---- Administración (solo el dueño del sitio) ----
 // Usuario en la variable ADMIN_USUARIO (wrangler.toml). La contraseña nunca se guarda: el secreto ADMIN_CLAVE
 // tiene la forma "pbkdf2$iteraciones$sal_b64$hash_b64" (lo genera scripts/clave_admin.py).
-// La sesión de admin es una cookie firmada con HMAC (la clave sale del propio ADMIN_CLAVE: al cambiar la contraseña, se cierran todas).
+// La sesión de admin es un token aleatorio; en D1 solo queda su SHA-256 y se puede revocar al salir.
 const COOKIE_ADMIN = "admin";
-// 30 días: el programa de Linux ya no entra como admin solo con la sesión del dueño (R7-16) y la contraseña se pide poco
-const ADMIN_SEG = 30 * 24 * 3600;
+// 12 horas y revocable en D1 (WEB-07): salir borra la sesión del servidor, no solo la cookie.
+const ADMIN_SEG = 12 * 3600;
 function leerClaveAdmin(entorno) {
   const p = String(entorno.ADMIN_CLAVE || "").split("$");
   if (p.length !== 4 || p[0] !== "pbkdf2") return null;
@@ -775,21 +836,25 @@ function leerClaveAdmin(entorno) {
   if (!Number.isSafeInteger(iteraciones) || iteraciones < 10000 || iteraciones > 100000) return null;
   return { iteraciones, sal: p[2], hash: p[3] };
 }
-async function firmaAdmin(entorno, texto) {
-  const clave = await crypto.subtle.importKey("raw", codificador.encode("admin:" + entorno.ADMIN_CLAVE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64(await crypto.subtle.sign("HMAC", clave, codificador.encode(texto))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function crearSesionAdmin(entorno) {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await entorno.DB.prepare("DELETE FROM sesiones_admin WHERE expira_en <= ?").bind(ahora()).run();
+  await entorno.DB.prepare("INSERT INTO sesiones_admin (token_hash, creado_en, expira_en) VALUES (?, ?, ?)")
+    .bind(await sha256(token), ahora(), ahora() + ADMIN_SEG).run();
+  return token;
 }
 // Siempre exige la cookie de admin (contraseña), también en el programa de Linux: la cabecera X-Codestudio-Programa la pone
 // la propia página y cualquiera puede enviarla, así que no prueba nada (R7-16)
 async function esAdmin(solicitud, entorno) {
   if (!leerClaveAdmin(entorno)) return false;
-  const v = leerCookie(solicitud, COOKIE_ADMIN);
-  const m = v && v.match(/^(\d{1,12})\.([A-Za-z0-9_-]{20,100})$/);
-  if (!m || Number(m[1]) <= ahora()) return false;
-  return iguales(await firmaAdmin(entorno, m[1]), m[2]);
+  const token = leerCookie(solicitud, COOKIE_ADMIN);
+  if (!token || token.length > 100) return false;
+  const fila = await entorno.DB.prepare("SELECT 1 FROM sesiones_admin WHERE token_hash = ? AND expira_en > ?")
+    .bind(await sha256(token), ahora()).first();
+  return !!fila;
 }
 const cookieAdmin = (valor, seg) => `${COOKIE_ADMIN}=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${seg}`;
-
 // Cuenta del dueño (secreto ADMIN_EMAIL): solo sirve para mostrarle el atajo «Entrar como admin»; la entrada sigue pidiendo la contraseña de admin
 function esCuentaAdmin(u, entorno) {
   const e = String(entorno.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -806,13 +871,23 @@ async function adminEntrar(solicitud, entorno) {
   if (!clave || !entorno.ADMIN_USUARIO) return responderJson({ error: "sin_admin" }, 503);
   const usuario = String(valor.usuario ?? "").trim().toLowerCase(), contrasena = String(valor.contrasena ?? "");
   if (contrasena.length > 200) return responderJson({ error: "credenciales" }, 401);
+  const claveIntentosAdmin = await claveIntentos("admin", usuario);
+  const espera = await esperaIntentos(entorno, claveIntentosAdmin);
+  if (espera > 0) return responderJson({ error: "limite", reintentar_en: espera }, 429);
   const hash = await pbkdf2(contrasena, deB64(clave.sal), clave.iteraciones);   // siempre se calcula, también con el usuario equivocado
   const usuarioOk = iguales(await sha256(usuario), await sha256(String(entorno.ADMIN_USUARIO).trim().toLowerCase()));
-  if (!(iguales(hash, clave.hash) && usuarioOk)) return responderJson({ error: "credenciales" }, 401);
-  const expira = String(ahora() + ADMIN_SEG);
-  return conCookie(responderJson({ admin: true }), cookieAdmin(`${expira}.${await firmaAdmin(entorno, expira)}`, ADMIN_SEG));
+  if (!(iguales(hash, clave.hash) && usuarioOk)) {
+    await registrarFalloAcceso(entorno, claveIntentosAdmin, FALLOS_ADMIN);
+    return responderJson({ error: "credenciales" }, 401);
+  }
+  await limpiarFallosAcceso(entorno, claveIntentosAdmin);
+  return conCookie(responderJson({ admin: true }), cookieAdmin(await crearSesionAdmin(entorno), ADMIN_SEG));
 }
-async function adminSalir() { return conCookie(responderJson({ ok: true }), cookieAdmin("", 0)); }
+async function adminSalir(solicitud, entorno) {
+  const token = leerCookie(solicitud, COOKIE_ADMIN);
+  if (token && token.length <= 100) await entorno.DB.prepare("DELETE FROM sesiones_admin WHERE token_hash = ?").bind(await sha256(token)).run();
+  return conCookie(responderJson({ ok: true }, 200, { "clear-site-data": '"cache"' }), cookieAdmin("", 0));
+}
 
 const SISTEMA_LINKEDIN = `Escribes una publicación de LinkedIn en la que un estudiante de DAM (Desarrollo de Aplicaciones Multiplataforma) presenta una aplicación que ha hecho. Primera persona del singular, como si la escribiera él mismo.
 
@@ -898,34 +973,57 @@ async function llamarGroq(solicitud, entorno, cuerpo, extra) {
       rapido: cuerpo.model === (entorno.MODELO_RAPIDO || "openai/gpt-oss-20b") });
     return new Response("preparado", { status: 503 });   // la ruta corta aquí y fetch() devuelve { preparado }
   }
-  if (!(await contarLlamadaGroq(solicitud, entorno))) return new Response("tope diario", { status: 429 });   // fetch() devuelve la respuesta de cortados
-  const pedir = c => fetch(GROQ_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${entorno.GROQ_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(c),
-  });
+  const pedir = async c => {
+    // Cada intento real cuenta, también la repetición sin parámetros tras un 400 (WEB-03).
+    if (!(await contarLlamadaGroq(solicitud, entorno, c.model))) return new Response("tope diario", { status: 429 });
+    return fetch(GROQ_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${entorno.GROQ_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(c),
+    });
+  };
   const r = await pedir({ ...cuerpo, ...extra });
   return r.status === 400 && extra ? pedir(cuerpo) : r;
 }
 
-// Tope diario de llamadas a Groq para todo el sitio (R7-17): el límite por IP o por usuario no protege una cuota compartida
-// (muchas IP o muchas cuentas falsas). Contador por día UTC en la tabla uso_groq (migrations/0008_uso_groq.sql); el valor sale
-// de la variable GROQ_TETO_DIARIO (wrangler.toml). Sin la variable no hay tope (pruebas y wrangler dev sin [vars]).
-// Si el contador falla (tabla sin crear, D1 caído) se corta con 503: sin contador, la cuota no estaría protegida.
-async function contarLlamadaGroq(solicitud, entorno) {
-  const tope = Number(entorno.GROQ_TETO_DIARIO);
-  if (!(tope > 0)) return true;
+// Tope diario por modelo (WEB-03). GROQ_TETO_DIARIO es el máximo de cada modelo; GROQ_RESERVA_SESION deja
+// una parte solo para quien tiene sesión (o admin), para que el uso público no queme toda la cuota.
+// En producción, una configuración ausente o inválida corta con 503; en pruebas/desarrollo no hay tope
+// si falta, para no romper el trabajo local. Si el contador falla, también corta: sin contador no hay protección.
+async function contarLlamadaGroq(solicitud, entorno, modelo) {
+  const brutoTope = entorno.GROQ_TETO_DIARIO;
+  const tope = Number(brutoTope);
+  const brutoReserva = entorno.GROQ_RESERVA_SESION;
+  const reserva = brutoReserva === undefined || brutoReserva === null || brutoReserva === ""
+    ? Math.floor(tope * 0.2) : Number(brutoReserva);
+  const configuracionValida = brutoTope !== undefined && brutoTope !== null && String(brutoTope).trim() !== ""
+    && Number.isSafeInteger(tope) && tope > 0 && tope <= 100000
+    && Number.isSafeInteger(reserva) && reserva >= 0 && reserva < tope;
+  if (!configuracionValida) {
+    if (ENTORNOS_SIN_LIMITE.has(entorno.ENTORNO)) return true;
+    console.error("configuración de Groq ausente o inválida: se niega el pedido");
+    cortados.set(solicitud, responderJson({ error: "contador" }, 503));
+    return false;
+  }
+  const conSesion = !!(await usuarioDeLaSesion(solicitud, entorno))
+    || (!!leerCookie(solicitud, COOKIE_ADMIN) && await esAdmin(solicitud, entorno));
   const dia = new Date().toISOString().slice(0, 10);
+  const modeloSeguro = txt(modelo || "sin-modelo", 120);
   let fila = null;
   try {
-    fila = await entorno.DB.prepare("INSERT INTO uso_groq (dia, llamadas) VALUES (?, 1) ON CONFLICT(dia) DO UPDATE SET llamadas = llamadas + 1 RETURNING llamadas")
-      .bind(dia).first();
-  } catch (e) { console.log("contador de Groq", String(e).slice(0, 300)); }
-  if (fila && Number(fila.llamadas) <= tope) return true;
-  cortados.set(solicitud, fila ? responderJson({ error: "teto_diario" }, 429) : responderJson({ error: "contador" }, 503));
+    await entorno.DB.prepare("INSERT OR IGNORE INTO uso_groq_modelo (dia, modelo, llamadas, publicas) VALUES (?, ?, 0, 0)")
+      .bind(dia, modeloSeguro).run();
+    fila = await entorno.DB.prepare("UPDATE uso_groq_modelo SET llamadas = llamadas + 1, publicas = publicas + ? WHERE dia = ? AND modelo = ? AND llamadas < ? AND (? = 1 OR publicas < ?) RETURNING llamadas, publicas")
+      .bind(conSesion ? 0 : 1, dia, modeloSeguro, tope, conSesion ? 1 : 0, tope - reserva).first();
+  } catch (e) {
+    console.log("contador de Groq", String(e).slice(0, 300));
+    cortados.set(solicitud, responderJson({ error: "contador" }, 503));
+    return false;
+  }
+  if (fila) return true;
+  cortados.set(solicitud, responderJson({ error: "teto_diario" }, 429));
   return false;
 }
-
 // El pedido y la limpieza del autocompletar están en scripts/ia_completar.mjs (también los usa el programa de Linux)
 
 async function completar(solicitud, entorno) {
@@ -1090,15 +1188,18 @@ async function buscarProyectosConIa(solicitud, entorno) {
   const { valor, error } = await leerJson(solicitud, 2000); if (error) return error;
   const pregunta = txt(valor.pregunta, 300).trim(), excluir = Number(valor.excluir) || 0;
   if (!pregunta) return responderJson({ error: "invalido" }, 400);
-  const filas = (await entorno.DB.prepare("SELECT id, titulo, etiquetas, datos FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC LIMIT 500").bind(u.id).all()).results;
+  // Antes de cargar/analizar proyectos: lectura cara y asistente, en ese orden (WEB-01).
+  if (!(await limitarLectura(entorno, u, "catalogo")) || !(await limitar(entorno, "LIMITE_ASISTENTE", "u:" + u.id))) return responderJson({ error: "limite" }, 429);
+  const filas = (await entorno.DB.prepare("SELECT id, titulo, etiquetas, substr(datos, 1, 200000) AS datos FROM ejercicios WHERE usuario_id = ? ORDER BY actualizado_en DESC LIMIT 500").bind(u.id).all()).results;
   // primero los proyectos que comparten palabras con la pregunta: el catálogo entero no cabe en la cuota gratis de Groq
   const palabras = normalizarIa(pregunta).split(/[^\p{L}\p{N}_]+/u).filter(x => x.length >= 3);
   const lineas = [];
   for (const f of filas) {
     if (f.id === excluir) continue;
-    let e; try { e = JSON.parse(f.datos); } catch { continue; }
-    const archivos = (Array.isArray(e.archivos) ? e.archivos : []).filter(a => a && typeof a.ruta === "string").slice(0, 40);
-    const nombres = archivos.filter(a => !a.binario && typeof a.contenido === "string").flatMap(a => nombresDelCodigo(a.contenido.slice(0, 60000)));
+    let e = null; try { e = JSON.parse(f.datos); } catch {}
+    const archivos = (Array.isArray(e?.archivos) ? e.archivos : []).filter(a => a && typeof a.ruta === "string").slice(0, 40);
+    const nombres = e ? archivos.filter(a => !a.binario && typeof a.contenido === "string").flatMap(a => nombresDelCodigo(a.contenido.slice(0, 60000)))
+      : nombresDelCodigo(f.datos);   // proyecto enorme recortado por substr: al menos sus nombres entran en el catálogo
     const linea = `#${f.id} | ${txt(f.titulo, 80)} | ${txt(f.etiquetas, 80)} | ${archivos.map(a => a.ruta).join(", ").slice(0, 300)} | ${[...new Set(nombres)].join(", ").slice(0, 400)}`;
     const texto = normalizarIa(f.titulo + " " + f.etiquetas + " " + f.datos.slice(0, 200000));
     lineas.push({ linea, puntos: palabras.reduce((n, x) => n + (texto.includes(x) ? 1 : 0), 0) });
@@ -1107,7 +1208,6 @@ async function buscarProyectosConIa(solicitud, entorno) {
   let resto = 24000; const catalogo = [];
   for (const x of lineas) { if (resto - x.linea.length < 0) break; catalogo.push(x.linea); resto -= x.linea.length; }
   if (!catalogo.length) return responderJson({ resultados: [] });
-  if (!(await limitar(entorno, "LIMITE_ASISTENTE", "u:" + u.id))) return responderJson({ error: "limite" }, 429);
   let r;
   try {
     r = await llamarGroq(solicitud, entorno, {

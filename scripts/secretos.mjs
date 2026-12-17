@@ -8,13 +8,23 @@ const PATRONES = [
   ["github", /ghp_[A-Za-z0-9]{30,}/], ["google", /AIza[0-9A-Za-z_-]{30,}/], ["llave_privada", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ["stripe", /\b[sr]k_live_[A-Za-z0-9]{20,}/], ["slack", /\bxox[abpr]-[A-Za-z0-9-]{10,}/],
   ["contrasena", /\b(?:password|passwd|contrase(?:ñ|n)a|senha|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i],
+  // Bloco 4 (SEC-10): formatos que faltaban. Solo se guarda archivo:línea:tipo, nunca el valor.
+  ["github", /github_pat_[A-Za-z0-9_]{20,}/], ["gitlab", /glpat-[A-Za-z0-9_-]{20,}/], ["npm", /npm_[A-Za-z0-9]{30,}/],
+  ["jwt", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/],
+  ["bearer", /\bBearer\s+[A-Za-z0-9._~+/=-]{24,}/i],
+  ["url_con_clave", /\b[a-z][a-z0-9+.-]*:\/\/[^\s/@:"']+:[^\s/@:"']{4,}@/i],
+  // clave=valor sin comillas (configuración, .env copiado en código): valor largo con letras y números,
+  // para no marcar código normal («token = hash(…)», «secret: process.env…»)
+  ["contrasena", /\b(?:password|passwd|contrase(?:ñ|n)a|senha|clave|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)\b\s*[:=]\s*(?=[A-Za-z0-9._~+/=-]*[A-Za-z])(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9][A-Za-z0-9._~+/=-]{11,}/i],
 ];
 // Archivos que nunca salen del PC: ni al publicar (publicar_web.mjs) ni en el servidor de demostración (demo_local.mjs).
 // Se mira cada parte de la ruta: una carpeta .ssh/.aws/.gnupg o un nombre de esta lista basta.
 const SENSIBLE_DIR = new Set([".aws", ".ssh", ".gnupg"]);
 const SENSIBLE = new RegExp("^(" + [
-  "\\.env(\\..*)?", "\\.npmrc", "\\.pypirc", "\\.netrc", "_netrc", "\\.htpasswd", "\\.git-credentials",
+  "\\.env(\\..*)?", "\\.envrc", "\\.npmrc", "\\.pypirc", "\\.netrc", "_netrc", "\\.htpasswd", "\\.git-credentials",
   "credentials.*", "secrets?(\\..*|[-_].*)?", "token.*", "id_(rsa|dsa|ecdsa|ed25519)(_sk)?.*",
+  // Bloco 4 (SEC-10): nombres de clave/contraseña en español y portugués (clave.txt, password.txt, secreto.*…)
+  "(clave|claves|password|passwd|contrasena|contraseña|senha|secreto|secretos)(\\..*)?",
   ".*\\.(pem|key|p12|pfx|kdbx|keystore|jks|ppk|asc|gpg)", ".*-(wal|shm|journal)",
 ].join("|") + ")$", "i");
 export const esSensible = rel => String(rel).split("/").some(p => SENSIBLE_DIR.has(p.toLowerCase()) || SENSIBLE.test(p));
@@ -64,14 +74,16 @@ const TROZO = 1 << 20;
 export function buscarSecretosEnArchivo(abs, archivo, max = 20) {
   const hallados = [];
   let fd;
-  try { fd = fs.openSync(abs, "r"); } catch { return hallados; }
+  // Bloco 4 (SEC-10): lo que no se puede revisar no sale como «limpio»: se devuelve como hallazgo
+  // (tipo «ilegible»/«binario_grande», sin valores) y publicar/commitear queda bloqueado hasta revisarlo.
+  try { fd = fs.openSync(abs, "r"); } catch { return [{ archivo, linea: 1, tipo: "ilegible" }]; }
   try {
     const st = fs.fstatSync(fd);
-    if (!st.isFile()) return hallados;
+    if (!st.isFile()) return [{ archivo, linea: 1, tipo: "ilegible" }];
     const buf = Buffer.alloc(TROZO);
     let n = fs.readSync(fd, buf, 0, TROZO, null);
     const binario = buf.subarray(0, Math.min(n, 8000)).includes(0);
-    if (binario && st.size > LIMITE_BINARIO) return hallados;
+    if (binario && st.size > LIMITE_BINARIO) return [{ archivo, linea: 1, tipo: "binario_grande" }];
     const decodificador = new StringDecoder(binario ? "latin1" : "utf8");
     let resto = "", linea = 1, yaEnLinea = false;
     const mirar = texto => {
@@ -91,7 +103,7 @@ export function buscarSecretosEnArchivo(abs, archivo, max = 20) {
       n = fs.readSync(fd, buf, 0, TROZO, null);
     }
     if (hallados.length < max) procesar(decodificador.end(), true);
-  } catch { /* archivo que desaparece o no se puede leer: lo que se encontró hasta ahí */ }
+  } catch { if (hallados.length < max) hallados.push({ archivo, linea: 1, tipo: "ilegible" }); }
   finally { fs.closeSync(fd); }
   return hallados;
 }

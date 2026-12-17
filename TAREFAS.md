@@ -1,4 +1,17 @@
-# Quadro de tarefas — Treino Entrevista
+# Quadro de tarefas — Codestudio
+
+> **Nota de estado (2026-12-17):** este arquivo é o histórico de tarefas do
+> projeto; nada aqui foi apagado nem movido. O estado atual vive em
+> `README.md` (o que é o Codestudio hoje), `AGENTS.md` (regras e papéis das
+> IAs), `DESIGN.md` na raiz do repositório (fonte visual) e
+> `pruebas/LEEME.md` (suite e como correr). Os Blocos 1–6 de segurança, CI,
+> Worker, ponte, telas e docs e o bloco essencial do orquestrador estão
+> integrados nesta cópia local sobre a main, sem mudar o visual; o git e
+> qualquer subida são feitos pelo Heverton, só com autorização dele.
+> Decisões dele ainda pendentes: cores Executar/Publicar, alvos de 44 px
+> vs. tamanhos de hoje e os restantes itens de produto registados na
+> revisão completa. Tarefas novas seguem a regra dele: mostrar exatamente o
+> que vai acrescentar e pedir autorização antes de aplicar.
 
 Você (usuário) escolhe quem faz o quê trocando o nome do responsável: `Claude`, `GPT`, `Local` (Ollama) ou `usuário`.
 Formato: `- [ ] tarefa — responsável — observação`. Quem termina marca `[x]` e escreve o resultado.

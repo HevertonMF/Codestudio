@@ -278,3 +278,15 @@ test("un .env que ya estaba en un punto antiguo sale del siguiente y restaurar n
   assert.deepEqual(r.cuerpo.mantenidos, [".env"]);
   assert.equal(fs.readFileSync(path.join(raiz, ".env"), "utf8"), "CLAVE=nueva\n", "restaurar no debe pisar el .env actual");
 });
+
+// Bloco 1 (SEC-04): clave pegada en código no entra en el punto de restauración
+test("SEC-04: punto con clave en el código se rechaza sin mostrar el valor", async (t) => {
+  const clave = "sk-" + "C".repeat(30);
+  const raiz = proyecto(t, { "app.js": `const k = "${clave}";\n` });
+  const id = nuevoId();
+  await assert.rejects(copias.crearPunto(id, raiz, "prueba"),
+    (e) => e.message === "segredos" && /app\.js:1/.test(e.detalle) && !e.detalle.includes(clave));
+  fs.writeFileSync(path.join(raiz, "app.js"), "console.log(1);\n");
+  const punto = await copias.crearPunto(id, raiz, "prueba");
+  assert.ok(punto, "limpio crea el punto como hoy");
+});

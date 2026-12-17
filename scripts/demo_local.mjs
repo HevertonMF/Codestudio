@@ -87,6 +87,7 @@ import zlib from "node:zlib";
 import { dentroReal } from "./puente_disco.mjs";
 import { pythonDelProyecto } from "./venv_python.mjs";
 import { esSensible } from "./secretos.mjs";
+import { entornoProceso } from "./entorno_agente.mjs";
 import { claudeDisponible, pedirClaude, MODELO_RAPIDO } from "./claude_local.mjs";   // IA del roteiro automático (la misma que «publicacion»)
 import { modeloLocalOllama, pedirOllama } from "./crm_ia.mjs";   // la misma lista de archivos sensibles que «Publicar site»
 
@@ -636,7 +637,7 @@ const puertoLibre = () => new Promise((ok, mal) => {
 });
 // ¿ya escucha el servidor del proyecto? Sin pedir nada a la aplicación (un GET / real ejecutaría la ruta y sus efectos):
 // se mira la tabla de sockets con «ss»; si no hay ss, una conexión TCP que se cierra sin mandar ni un byte.
-const escuchaConSs = puerto => new Promise(ok => execFile("ss", ["-ltnH", `sport = :${puerto}`], { timeout: 3000 },
+const escuchaConSs = puerto => new Promise(ok => execFile("ss", ["-ltnH", `sport = :${puerto}`], { timeout: 3000, env: entornoProceso("herramienta") },
   (e, out) => ok(e ? null : String(out).trim().length > 0)));
 const aceptaConexion = puerto => new Promise(ok => {
   const s = net.connect({ host: "127.0.0.1", port: puerto });
@@ -868,8 +869,9 @@ async function iniciarDemo(id, raiz, confiable, origenPadre, pedida) {
     d.copia = copiarProyecto(raiz);
     const args = ["-m", "flask", "--app", entrada, "run", "--host", "127.0.0.1", "--port", String(d.puertoInterno), "--no-debugger", "--no-reload"];
     d.hijo = spawn(pythonDelProyecto(raiz) || "python3", args, { cwd: d.copia, detached: true, stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, PATH: PATH_COMPLETO, FLASK_RUN_HOST: "127.0.0.1", FLASK_RUN_PORT: String(d.puertoInterno), BROWSER: "none",
-        PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", FLASK_DEBUG: "0", NO_COLOR: "1", FORCE_COLOR: "0" } });
+      // Bloco 4 (SEC-13): la demo corre código del proyecto con entorno mínimo, sin claves del ayudante
+      env: entornoProceso("demo", { PATH: PATH_COMPLETO, FLASK_RUN_HOST: "127.0.0.1", FLASK_RUN_PORT: String(d.puertoInterno), BROWSER: "none",
+        PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1", FLASK_DEBUG: "0", NO_COLOR: "1", FORCE_COLOR: "0" }) });
     const guardar = t => { d.salida = (d.salida + t).slice(-4000); };
     d.hijo.stdout.on("data", guardar); d.hijo.stderr.on("data", guardar); d.hijo.on("error", e => guardar(String(e.message)));
     d.hijo.on("close", () => { if (demos.get(idDemo) === d) pararDemo(idDemo); });

@@ -1,240 +1,139 @@
 # Pruebas automáticas de Codestudio
 
-Suite en `node:test` + `node:assert`, sin dependencias nuevas,
-más un archivo de `unittest` de Python para el puente SQLite.
+Suite en `node:test` + `node:assert`, sin dependencias nuevas: 54 archivos
+de Node (`*.test.mjs`) y 4 de Python (`*.test.py`, `unittest`).
 
 ## Cómo correr
 
 ```sh
-node pruebas/correr.mjs
-```
-
-o, por partes:
-
-```sh
-node --test
-node --test "pruebas/*.test.mjs"
+npm test                              # todo: Node + Python, con resumen
+node pruebas/correr.mjs --node        # solo Node
+node pruebas/correr.mjs --python      # solo Python
 node --test pruebas/git_seguro.test.mjs
 python3 pruebas/sqlite_puente.test.py
 ```
 
-> `node --test pruebas/` no funciona en Node v24.22.1 ni en Node
-> v22.23.5: el runner trata el directorio como si fuera un archivo
-> y falla con `Cannot find module '.../pruebas'`. Por eso se usa
-> `node --test` (descubre los `*.test.mjs` desde la raíz) o el glob
-> entre comillas. `pruebas/correr.mjs` corre Node y Python y
-> resume: sale 0 si todo pasa, 1 si algo falla.
-> `correr.mjs` pasa `--test-reporter=spec` explícito y acepta
-> también el formato TAP (`# tests N`): sin él, Node 22 con la
-> salida por pipe usa TAP por defecto y el resumen salía `?/?`
-> aunque todo pasara.
+`pruebas/correr.mjs` corre Node y Python y resume pasadas, omitidas y
+duración por parte: sale 0 si todo pasa, 1 si algo falla o falta. Pasa
+`--test-reporter=spec` explícito y acepta también el formato TAP, porque
+Node 22 con la salida por pipe usa TAP por defecto y el resumen salía
+`?/?`. No usar `node --test pruebas/`: el runner trata el directorio
+como un archivo y falla con `Cannot find module`.
+
+En GitHub, `.github/workflows/pruebas.yml` corre `npm test` con
+Node 24 y Python 3.12, permiso de solo lectura, sin despliegue ni
+secretos. El workflow solo corre cuando el código suba, y subir
+necesita la autorización de Heverton.
 
 ## Reglas
 
-- Solo archivos `*.test.mjs` se ejecutan; `ayuda.mjs`,
-  `ayuda_editor_pc.mjs` y `d1_falso.mjs` son utilidades compartidas,
-  no pruebas; `medir_*.mjs` son medidas que se corren a mano.
+- Solo se ejecutan `*.test.mjs` y `*.test.py`. `ayuda.mjs`,
+  `ayuda_crm.mjs`, `ayuda_editor_pc.mjs` y `d1_falso.mjs` son utilidades
+  compartidas; `medir_*.mjs` son medidas que se corren a mano;
+  `correr.mjs` es el corredor de la suite.
 - Las pruebas nunca tocan el HOME real: crean un HOME y un
-  `XDG_CONFIG_HOME` temporales por prueba y los borran al terminar.
-- Nunca abren red fuera de `127.0.0.1` y nunca llaman a
-  zenity/Electron.
-- Ninguna prueba cambia archivos del producto: si una prueba revela
-  un bug real, se marca con `{ todo: "bug: ..." }` y se avisa al
-  coordinador, sin corregir el producto aquí.
+  `XDG_CONFIG_HOME` temporales y los borran al terminar. Al correr la
+  suite a mano, conviene hacer lo mismo:
 
-## Archivos
+  ```sh
+  tmp=$(mktemp -d) && HOME=$tmp XDG_CONFIG_HOME=$tmp/.config npm test
+  ```
 
-- `correr.mjs` — corre todo (Node + Python) e imprime el resumen.
-  `--node` o `--python` corren solo una parte.
-- `git_seguro.test.mjs` — protecciones de git (fsmonitor, hooks,
-  diff externo, filtros, textconv, credential.helper, sshCommand,
-  submódulos, protocolo `ext::`).
-- `secretos.test.mjs` — patrones de claves, varredura en ventanas
-  solapadas, borda de 1 MB y lista de archivos sensibles.
-- `d1_falso.mjs` — D1 falso en memoria para `worker.js` (tablas
-  usuarios, sesiones, progreso, ejercicios) y ayuda para pedir al
-  Worker. Lanza si llega una consulta no soportada.
-- `ayuda_editor_pc.mjs` — saca de `web/index.html` el código real de
-  la carga de archivos del PC del Editor (`leerArchivoPcIde`, la carga
-  en masa, los lotes) y lo corre en `node:vm` con la pantalla imitada.
-- `editor_carga_pc.test.mjs` — esa carga contra `puente_disco.mjs`: el
-  archivo activo antes de la carga en masa, lotes de 40, como mucho 2
-  pedidos a la vez entre proyectos, pausa con lecturas de la persona,
-  prisa de quien espera, ayudante antiguo sin `/pc/fs/leer-varios`,
-  `limite` y lecturas viejas que no pisan cambios.
-- `medir_editor.mjs` — medida a mano (no es de la suite):
-  `node pruebas/medir_editor.mjs antes|despues`. HOME y proyectos
-  temporales (3 × 200 archivos), puente en otro proceso con puerta
-  libre, disco lento imitado (`MEDIR_LENTO_MS`, 3 ms por operación),
-  agente HTTP de 6 conexiones como el Chromium; mide el archivo activo
-  y los clics durante la carga en masa. «antes» usa el `web/index.html`
-  de `MEDIR_COMMIT_ANTES` (a77e499); para el puente antiguo también,
-  correrlo en un `git worktree` de ese commit.
-- `worker.test.mjs` — cuentas, sesiones, progreso y ejercicios del
-  Worker; las rutas de IA solo por su camino de error sin clave.
-- `puente_pc.test.mjs` — Host estrito, token, bilhete SSE (30 s,
-  uso único, ligado ao canal) y allowlist de portas do `/pc/http`.
-- `puente_espacios.test.mjs` — layout del editor (L3, L4, L18):
-  espacios de trabajo en `~/.config/codestudio/espacios.json` (0600),
-  recientes (10, sin repetir), guardados con nombre, carpetas borradas
-  o desvinculadas filtradas sin error, archivo roto → `.corrompido`;
-  búsqueda en varias carpetas y rama de cada carpeta; selector nativo
-  del programa (código fuente, sin Electron). Rutas nuevas, todas con
-  el token:
-  - `GET /pc/espacios` → `{ actual: { nombre|null, proyectos: [P] },
-    recientes: [{ tipo: "carpeta"|"espacio", nombre|null, proyectos:
-    [P], usado }], guardados: [{ nombre, proyectos: [P] }] }`, con
-    `P = { id, nombre, ruta, existe }`.
-  - `POST /pc/espacios` `{ accion: "abrir", proyectos, nombre? }`,
-    `{ accion: "agregar"|"quitar", proyecto }`,
-    `{ accion: "guardar"|"borrar", nombre }` → lo mismo que `GET`.
-  - `GET /pc/buscar?proyectos=id1,id2&q=texto[&mayusculas=1]` (o
-    `?proyecto=id`) → `{ proyectos: [P], archivos: [{ proyecto,
-    nombreProyecto, ruta }], coincidencias: [{ proyecto,
-    nombreProyecto, ruta, linea, columna, texto }], truncado }`.
-  - `GET /pc/git/ramas?proyectos=id1,id2` → `{ ramas: [{ id, nombre,
-    rama|null }] }`.
-  - Programa: `window.codestudioNativo.abrirCarpeta()` (IPC
-    `codestudio:abrirCarpeta`) → `{ id, nombre, ruta }` o `null`.
-- `demo_local.test.mjs` — resumen del proyecto, publicación
-  (guion) y servidor de demo web: secreto + cookies, Host estrito,
-  archivos sensibles 404, una demo por vez, métodos que cambian
-  estado exigen la Origin de la demo. Nunca ejecuta código Flask
-  o Node del proyecto (esos caminos solo se prueban por su rechazo).
-- `video_local.test.mjs` — escapes y nombres de vídeo, infoVideo
-  con vídeo real de ffmpeg, preparación de la exportación (solo
-  validación) y grabación en trozos.
-- `migraciones.test.mjs` — leerMigraciones y accionMigraciones
-  con un doble de ejecutarSqlite; el SQLite real se prueba en
-  `sqlite_puente.test.py`.
-- `venv_python.test.mjs` — estado sin ejecutar el python del
-  proyecto, crear (nunca borra un `.venv` que no sea un venv) e
-  instalar. Crear un venv real tarda unos segundos.
-- `formatear.test.mjs` — formatear el texto recibido por stdin.
-  Sin black ni google-java-format instalados se prueba el 404;
-  con ellos, el formateado de verdad (adaptativo).
-- `sqlite_puente.test.py` — puente SQLite por subproceso:
-  esquema, filas, consulta solo lectura, exportar/importar,
-  migraciones (BEGIN/COMMIT, SAVEPOINT, `;` en textos) y CRUD.
-- `ayuda_crm.mjs` — ayuda del CRM: HOME falso, cofre y asesoría
-  ficticios, `pedir`/`ok` contra `atenderCrm` y `reiniciarCrm()`
-  (cofre nuevo por prueba, para que ninguna contamine a otra).
-- `crm_facturas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
-  R6-1 (anular fatura paga deixa o cobrado) e R6-3 (fatura de
-  total negativo emite e paga).
-- `crm_ia.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
-  R6-2 (a data de nascimento vaza no prompt da IA, com Ollama
-  falso em 127.0.0.1) e R6-4 (palavra de 2 letras do nome vaza só).
-- `crm_rgpd.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
-  R6-8 (a exportação RGPD não inclui o conteúdo dos documentos).
-- `crm_telas.test.mjs` — Revisión Muse 6, `{ todo: "bug: ..." }`:
-  R6-5, R6-6 e R6-7 (telas que ignoram dados que a ponte já
-  devolve); sem DOM na suite, checam o código em `web/index.html`.
-- `revisao7_ponte.test.mjs` — Revisión Muse 7 (todos corrigidos; já sem `{ todo }`):
-  R7-1 (um `debugpy/` no projeto faz sombra ao adaptador), R7-2
-  (`/pc/dap/conectar` liga a qualquer porta local), R7-3 (os pontos
-  de restauração copiam o `.env`), R7-4 (modelos Flask com
-  `debug=True`), R7-5 (rotas do ajudante sem token, só o Origin) e
-  R7-6 (`pedirIa` passa o código sem limite como argv). R7-3 é
-  comportamental, com HOME temporário e a trava de `reiniciarCrm`.
-- `revisao7_electron.test.mjs` — Revisión Muse 7 (todos corrigidos; já sem `{ todo }`):
-  R7-7 (Electron 33 sem suporte), R7-8 (a atualização copia sem
-  verificar hash/assinatura), R7-9 (a lista de janelas/telas vai para
-  o site sem gesto), R7-10 (microfone/câmera/área de transferência
-  liberados em silêncio), R7-11 (`ia_local` lê o corpo sem limite) e
-  R7-12 (`CODESTUDIO_URL` sem validar o esquema). Testes de
-  código-fonte em `escritorio/`, sem Electron; o R7-12 testa
-  `escritorio/sitio.mjs` de verdade.
-- `ia_local.test.mjs` — R7-11 de verdade: `escritorio/ia_local.mjs`
-  copiado para uma pasta temporária com um Claude falso; corpo com
-  Content-Length acima do limite → 413 sem ler, corpo em streaming
-  cortado no limite, pedido normal segue para o Worker.
-- Comportamento dos outros R7 da ponte: R7-2 em
-  `puente_lenguajes.test.mjs` (porta não aberta pela ponte → 403 sem
-  conectar), R7-3 em `copias_local.test.mjs` (.env, chaves e .ssh fora
-  dos pontos; .env de ponto antigo sai do índice e não é restaurado),
-  R7-4 em `plantillas.test.mjs`, R7-5 em `ayudante.test.mjs` (401 sem
-  token em /pulir e /archivo; com a porta 8790 ocupada os testes
-  pulam — rode com `unshare -rn` para não pular) e R7-6 em
-  `puente_pc.test.mjs` (codex/gemini falsos recebem o pedido por
-  stdin; acima de 1 MB → 413).
-- `revisao7_worker.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
-  R7-14 (a cabecera `preparar` devolve o prompt do sistema), R7-15
-  (`Respuesta-Local` inventa a resposta do modelo), R7-16 (o bypass
-  de admin confia na cabecera forjável), R7-17 (o entrevistador é
-  público e gasta a chave da Groq), R7-18 (a mídia é servida sem
-  sessão), R7-19 (os rate limits falham abertos), R7-20 (o registro
-  enumera e-mails), R7-21 (progresso aninhado dá 500), R7-22 (o
-  limite de login de admin usa chave global) e R7-23 (rotas de
-  escrita sem rate limit). Comportamentais com o D1 falso, sem rede
-  e sem chamar a Groq; R7-22 e R7-23 são de código-fonte.
-- `revisao7_web.test.mjs` — Revisión Muse 7, `{ todo: "bug: ..." }`:
-  R7-24 (self-XSS na busca avançada do editor) e R7-25 (CodeMirror
-  via CDN sem SRI). Testes de código-fonte em `web/index.html`.
-- `plantillas.test.mjs` — Testes parte 7: os 6 modelos, id
-  desconhecido → 400, `.gitignore` com `.env` em todos, conteúdo em
-  disco de cada modelo e nomes com `<script>` ou `..` neutralizados.
-- `copias_local.test.mjs` — Testes parte 7: criar/listar ponto de
-  restauração, sem mudanças → `null`, exclusões (node_modules/dist/
-  .venv fora, `.db` guardada), diff, restaurar (volta o arquivo,
-  guarda ponto "Antes de restaurar", só rotas pedidas), id inválido
-  → 400 e `POST /pc/copias/ahora`. HOME falso; o bug R7-3 (.env no
-  ponto) não é retestado aqui (já está em revisao7_ponte).
-- `puente_disco.test.mjs` — Testes parte 7: `dentroReal` (traversal
-  e symlinks para fora → 400, symlink para dentro aceite) e rotas
-  `/pc/fs/` (árvore, ler texto/binário, escrever com `mtimeEsperado`
-  → 409, criar, renomear, borrar para a papelera do HOME falso).
-- `puente_lenguajes.test.mjs` — Testes parte 7: `leerTsv`,
-  `sqlSoloLectura` (embrulho READ ONLY…ROLLBACK e rejeições),
-  `exigirConfirmacion` (428), MySQL com cliente `mysql` falso no
-  PATH (registra args/stdin; `--skip-commands`, senha só em
-  `MYSQL_PWD`), rotas `/pc/mysql/*` (428 sem confirmado) e SQLite
-  real (migrações aplicar/estado/seed/reverter com confirmado).
-- `publicar_web.test.mjs` — Testes parte 7: `listarSitio` (segredos
-  e symlinks fora), `secretosEnCopia`, publicar com wrangler FALSO
-  no PATH (nunca publica de verdade), secreto → 422 com a cópia
-  apagada, `volver` e `variables` (valor redigido com `•••`).
-- `requisitos_pc.test.mjs` — Testes parte 7: a sonda devolve 22
-  itens com estado; ferramentas reais detetadas com versão,
-  ausentes com o detalhe certo; ferramentas falsas no PATH/HOME
-  falso detetadas; a sonda nunca instala nem escreve.
-- `java_pruebas.test.mjs` — Testes parte 7: sem Java nesta VM,
-  404 sem JUnit, só `*Test.java`/`*Tests.java`, cobertura sem
-  JaCoCo → 404, arquivo/método inválidos → 400, `.java` válido sem
-  `javac` falha suave sem deixar temporais.
-- `claude_local.test.mjs` — Testes parte 7: 503 `sin_claude` sem
-  binário e, com um `claude` falso, formato do pedido, `json=true`,
-  `result` com erro → 502, cancelada → 499, máximo 3 ao mesmo tempo
-  (429) e processo quente morto → descarta e arranca outro (antes
-  era um `{ todo }`, corrigido).
-- `ia_completar.test.mjs` — Testes parte 7: cortes de
-  `pedidoCompletar`, limpeza de `limpiarCompletado` e volta completa
-  com Ollama SIMULADO em 127.0.0.1 (o módulo é puro; o Ollama vive
-  no chamador).
-- `voz_local.test.mjs` — Testes parte 7: estado sem motor, `sin_voz`/
-  `sin_texto`, cortes (30 cenas, 300 caracteres), idioma inválido
-  vira `pt`, `POST /pc/voz/muestra` (WAV com modo 0600, curta ou
-  com magia má → 400, mais de 12 MB → 413). Sem modelo nem microfone.
-- `ayudante.test.mjs` — Testes parte 7: roteamento e autenticação
-  do ajudante como processo filho na porta 8790 (se a porta estiver
-  ocupada, os testes saltam): `/pc/*` sem token ou com token errado
-  → 401, Origin estranha → 403, Host distinto → 403, `/estado` sem
-  token → 200, `/archivo` com traversal → 404. A autenticação de
-  `/pulir` não é testada aqui (bug R7-5, em revisao7_ponte).
-- `local.test.py` — Testes parte 7 (unittest): `scripts/local.py`
-  como subprocesso contra Ollama falso em 127.0.0.1:11434 (modelo por
-  defeito, `-m`, `--json`, stdin, unicode, Ollama em baixo → erro sem
-  travar). Se a porta 11434 estiver ocupada, os testes saltam.
-- `clave_admin.test.py` — Testes parte 7 (unittest):
-  `scripts/clave_admin.py`: `cifrar()` (formato, sal, verificação),
-  `pedir_contrasena()` com `getpass` simulado e `main()` (`--mostrar`
-  imprime o valor cifrado; sem wrangler avisa e não envia nada).
-- `narrar_voz.test.py` — Testes parte 7 (unittest):
-  `scripts/narrar_voz.py` só com a lógica que não precisa do modelo:
-  sem texto/guion avisa e sai antes de importar torch; guion txt e
-  JSON (ordem e silêncios), `--idioma` e `--pausa`, amostra existente
-  ou inexistente. Nunca baixa nem carrega modelo (torch falso via
-  `PYTHONPATH` temporário).
-- `correr.mjs` — a secção Python agora corre TODOS os
-  `pruebas/*.test.py` (antes só `sqlite_puente.test.py`), cada um no
-  seu processo, somando os totais; o rótulo passou a `Python (unittest)`.
+- Nunca abren red fuera de `127.0.0.1` y nunca llaman a servicios de
+  verdad (Groq, wrangler, agentes y Ollama van con dobles falsos).
+- Ninguna prueba cambia archivos del producto. Si una prueba revela un
+  bug real, se marca `{ todo: "bug: ..." }` y se avisa al coordinador,
+  sin corregir el producto en la prueba.
+- Pruebas de pantalla: ejecutar pintar/render dos veces seguidas en un
+  DOM falso, además de las comprobaciones de texto. En `web/index.html`
+  no escribir literales `<!--`, `<script` ni `</script` dentro del
+  script grande (usar `\x3C`); los techos actuales son 4 / 11 / 0.
+
+## Estado real (diciembre de 2026)
+
+- Sin ningún `{ todo }` activo: las Revisiones Muse 6 y 7 ya están
+  corregidas; los comentarios de cabecera de esos archivos son historia.
+- Un skip permanente y aceptado: R7-20 en `revisao7_worker.test.mjs`
+  (el registro revela si un e-mail ya tiene cuenta; riesgo aceptado,
+  decisión de Heverton pendiente si algún día se quiere cerrar).
+- Skips adaptativos según el PC: sin ffmpeg, sin Flask, puerto 8790 u
+  11434 ocupado, o herramientas reales instaladas que tapan a las falsas
+  del PATH. El resumen de `correr.mjs` enseña cuántas se omitieron.
+- La suite no está verde en el entorno de revisión: quedan 8 fallos
+  anteriores conocidos (Node) con Python 42/42. No afirmar «suite
+  verde» sin correrla y ver el resumen completo.
+
+## Archivos de Node
+
+- `anotaciones.test.mjs` — modo anotación: puente /pc/anotaciones y recorte del programa.
+- `anotaciones_telas.test.mjs` — modo anotación en las pantallas del programa.
+- `api_local.test.mjs` — /api/* sin internet: Worker en el PC con D1 sobre node:sqlite e IA local falsa.
+- `arreglar_video.test.mjs` — remux de .webm sin duración con ffmpeg (se salta sin ffmpeg).
+- `ayudante.test.mjs` — ayudante como proceso hijo: enrutado, token, Origin y Host (salta si el puerto 8790 está ocupado).
+- `bloco1_seguranca.test.mjs` — Bloque 1: portón de confianza en rutas que ejecutan código y varredura en commits.
+- `bloque3_worker.test.mjs` — Bloque 3: protecciones del Worker (límites, cuota Groq, caché, cabeceras, acceso).
+- `bloque4_puente.test.mjs` — Bloque 4: el puente impone MySQL, /pc/http, SSE, secretos, entorno, disco y navegador.
+- `bloque5_telas.test.mjs` — Bloque 5: confianza 409, MySQL 428 y billete SSE con recurso, en DOM falso.
+- `claude_local.test.mjs` — Claude del PC sin herramientas, con procesos calientes y Claude falso.
+- `copias_local.test.mjs` — puntos de restauración locales y sus exclusiones.
+- `crm_facturas.test.mjs` — CRM: facturas (Revisión Muse 6, ya corregido; sin { todo } activo).
+- `crm_ia.test.mjs` — CRM: IA con Ollama falso y privacidad del prompt (sin { todo } activo).
+- `crm_rgpd.test.mjs` — CRM: exportación RGPD (sin { todo } activo).
+- `crm_telas.test.mjs` — CRM: pantallas contra lo que el puente ya devuelve (sin { todo } activo).
+- `datos_generados.test.mjs` — sincronía de web/datos.js y web/interfaz_es.js con exportar_web.py.
+- `demo_local.test.mjs` — resumen del proyecto, publicación y servidor de demo local.
+- `editor_carga_pc.test.mjs` — carga de archivos del PC en el Editor contra el puente real.
+- `editor_lixeira.test.mjs` — papelera del proyecto en el Editor, en DOM falso.
+- `escritorio_cache.test.mjs` — caché del Inicio del programa (GET /pc/escritorio).
+- `formatear.test.mjs` — formatear texto por stdin, adaptativo según herramientas instaladas.
+- `git_seguro.test.mjs` — Git sin ejecutar nada del .git/config del proyecto; fail-closed.
+- `ia_completar.test.mjs` — autocompletar: pedido y limpieza, con Ollama simulado.
+- `ia_local.test.mjs` — IA local del programa: cuerpos grandes dan 413 sin leerlos enteros.
+- `java_pruebas.test.mjs` — JUnit 5 en el PC y caminos de error sin Java.
+- `layout_programa_telas.test.mjs` — disposición del programa en las pantallas.
+- `migraciones.test.mjs` — migraciones SQLite/MySQL: leer, estado, aplicar, revertir.
+- `navegador.test.mjs` — navegador interno del Editor: webview seguro, favoritos e historial.
+- `navegador_telas.test.mjs` — navegador interno en la pantalla y guarda de literales del script (4/11/0).
+- `orquestacion_telas.test.mjs` — panel de orquestación en las pantallas.
+- `orquestracion.test.mjs` — orquestación: tareas, cuotas y estado en el puente.
+- `orquestracion_esencial.test.mjs` — orquestación esencial: plan/confirmación, cuota, presupuesto, vigía, checkpoint, portones, corrección confirmada e informe.
+- `orquestracion_cuotas.test.mjs` — reglas de cuota de los agentes en la orquestación.
+- `orquestracion_ejecutar.test.mjs` — orquestación que ejecuta: agentes, flujos, cancelar, con dobles falsos.
+- `orquestracion_muse.test.mjs` — Muse como orquestador: planear y revisar, con Muse falso.
+- `panel_editor_telas.test.mjs` — panel del Editor en las pantallas.
+- `plantillas.test.mjs` — modelos de proyecto nuevo y nombres neutralizados.
+- `publicaciones_telas.test.mjs` — publicaciones en las pantallas.
+- `publicar_web.test.mjs` — publicar en Cloudflare Pages con wrangler falso y varredura de secretos.
+- `puente_disco.test.mjs` — disco del puente: árbol, leer/escribir, papelera, enlaces simbólicos.
+- `puente_espacios.test.mjs` — espacios de trabajo, búsqueda en carpetas y ramas Git.
+- `puente_lenguajes.test.mjs` — lenguajes: LSP/DAP, MySQL con cliente falso y SQLite real.
+- `puente_pc.test.mjs` — puente principal: Host, token, billete SSE y /pc/http.
+- `requisitos_pc.test.mjs` — panel de requisitos del PC, adaptativo según herramientas reales.
+- `revisao7_electron.test.mjs` — Revisión Muse 7: programa Electron (corregido; sin { todo } activo).
+- `revisao7_ponte.test.mjs` — Revisión Muse 7: puente local (corregido; sin { todo } activo).
+- `revisao7_web.test.mjs` — Revisión Muse 7: pantallas web.
+- `revisao7_worker.test.mjs` — Revisión Muse 7: Worker; un skip permanente aceptado (R7-20, enumeración de e-mail).
+- `roteiro_auto.test.mjs` — guion automático de demo: sitio, Flask y Python con input().
+- `secretos.test.mjs` — patrones y varredura de secretos, archivos sensibles, fail-closed.
+- `telas_locales.test.mjs` — pantallas locales del programa servidas en 127.0.0.1.
+- `venv_python.test.mjs` — venv de Python: estado sin ejecutar, crear e instalar.
+- `video_local.test.mjs` — vídeo local: nombres, infoVideo con ffmpeg y grabación en trozos.
+- `voz_local.test.mjs` — voz local: estado y muestras, sin modelo ni micrófono.
+- `worker.test.mjs` — Worker: cuentas, sesiones, progreso y ejercicios con D1 falso.
+
+## Archivos de Python
+
+- `clave_admin.test.py` — clave de admin: cifrado y main sin enviar nada.
+- `local.test.py` — scripts/local.py contra Ollama falso en 127.0.0.1:11434 (salta si el puerto está ocupado).
+- `narrar_voz.test.py` — narrar_voz.py sin cargar modelo: guion, idioma y pausas.
+- `sqlite_puente.test.py` — puente SQLite por subproceso: esquema, solo lectura, migraciones y CRUD.
+
+## Utilidades y medidas (no son pruebas)
+
+- `correr.mjs` — corredor de la suite (Node + Python) y resumen.
+- `ayuda.mjs`, `ayuda_crm.mjs`, `ayuda_editor_pc.mjs` — ayudas compartidas
+  (HOME falso, pedidos al puente/CRM y código real del Editor en `node:vm`).
+- `d1_falso.mjs` — D1 falso en memoria para `worker.js`; lanza si llega
+  una consulta no soportada.
+- `medir_editor.mjs`, `medir_escritorio.mjs` — medidas de rendimiento a
+  mano, con HOME y proyectos temporales; no entran en la suite.

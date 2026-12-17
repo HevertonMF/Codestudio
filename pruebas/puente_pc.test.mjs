@@ -77,6 +77,10 @@ before(async () => {
   fs.writeFileSync(path.join(projetoDir, "hola.txt"), "hola\n");
   token = tokenValido();
   escreverConfig({ tokens: [{ h: sha256(token), creado: Date.now() }], proyectos: {} });
+  // Bloco 4 (SEC-08): autorizar porta nova pede confirmação nativa; zenity falso que aprova
+  const bin = path.join(casa, ".local", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "zenity"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   puente = await import("../scripts/puente_pc.mjs");
 });
 

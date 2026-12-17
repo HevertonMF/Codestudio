@@ -3,6 +3,7 @@
 // Para responder antes, cada modelo deja un proceso «caliente» ya arrancado esperando el próximo pedido (arrancar cuesta ~2 s).
 import { spawn } from "node:child_process";
 import { registrarCuotaClaude } from "./orquestracion_cuotas.mjs";
+import { entornoAgente } from "./entorno_agente.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,8 +29,7 @@ export const claudeDisponible = () => !!rutaClaude();
 // ---- procesos ----
 function arrancar(modelo) {
   fs.mkdirSync(CARPETA_VACIA, { recursive: true });
-  const entorno = { ...process.env, PATH: PATH_COMPLETO };
-  for (const k of Object.keys(entorno)) if (k.startsWith("ELECTRON_") || k === "NODE_OPTIONS") delete entorno[k];
+  const entorno = entornoAgente("claude");   // mínimo: sin el resto del entorno del ayudante (SEC-02)
   const p = spawn(rutaClaude(), ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--model", modelo, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
     "--system-prompt", SISTEMA], { cwd: CARPETA_VACIA, env: entorno, stdio: ["pipe", "pipe", "pipe"] });

@@ -125,8 +125,9 @@ test("buscarSecretosEnArchivo: texto, binario y archivo inexistente", (t) => {
   const limpio = path.join(dir, "limpio.js");
   fs.writeFileSync(limpio, "const a = 1;\n");
   assert.equal(buscarSecretosEnArchivo(limpio, "limpio.js").length, 0);
-  assert.equal(buscarSecretosEnArchivo(path.join(dir, "no-existe.js"), "no-existe.js").length, 0);
-  assert.equal(buscarSecretosEnArchivo(dir, "carpeta").length, 0);
+  // Bloco 4 (SEC-10): lo que no se puede revisar no sale como limpio
+  assert.deepEqual(buscarSecretosEnArchivo(path.join(dir, "no-existe.js"), "no-existe.js").map(x => x.tipo), ["ilegible"]);
+  assert.deepEqual(buscarSecretosEnArchivo(dir, "carpeta").map(x => x.tipo), ["ilegible"]);
   // Binario: byte 0 en los primeros 8 KB, secreto en ASCII después.
   const bin = path.join(dir, "bin.dat");
   const buf = Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from(`clave ${GROQ} fin`)]);

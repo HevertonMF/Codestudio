@@ -37,7 +37,8 @@ import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo 
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
 import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas JUnit de una clase Java
 import { fileURLToPath } from "node:url";   // agente Claude en la carpeta del proyecto
-import { ejecutarGit, lanzarGit } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
+import { ejecutarGit, lanzarGit, buscarSecretosPreparados, describirSecretos } from "./git_seguro.mjs";   // git sin ejecutar nada del .git/config del proyecto
+import { entornoAgente, entornoProceso } from "./entorno_agente.mjs";
 import { accionVenv, pythonDelProyecto } from "./venv_python.mjs";   // .venv de Python por proyecto
 import { accionMigraciones } from "./migraciones.mjs";   // migraciones/NNN_*.up.sql/.down.sql y seed.sql
 import { requisitosPc } from "./requisitos_pc.mjs";   // panel de requisitos del PC (solo detecta; nunca instala)
@@ -74,7 +75,7 @@ function guardarConfig(c) {
 // vincula una carpeta como proyecto de la puente (POST /pc/vincular y la Orquestación con «proyecto nuevo»): id = sha1 de la ruta
 function vincularCarpeta(nombre, carpeta) {
   const id = crypto.createHash("sha1").update(carpeta).digest("hex").slice(0, 12), conf = leerConfig();
-  conf.proyectos[id] = { nombre: String(nombre).slice(0, 120), ruta: carpeta }; guardarConfig(conf);
+  conf.proyectos[id] = { ...conf.proyectos[id], nombre: String(nombre).slice(0, 120), ruta: carpeta }; guardarConfig(conf);   // revincular no borra la huella aprobada ni los puertos
   return { id, nombre: conf.proyectos[id].nombre, ruta: carpeta };
 }
 function fuenteCodestudio() {
@@ -114,31 +115,41 @@ function desconectar(t, todos) {
 }
 
 // ---- billetes para los canales SSE (revisión Muse 4, R4-6) ----
-// POST /pc/bilhete {canal:"/pc/pty/salida"} (con el token en la cabecera) -> { bilhete, vence }: vale 30 s, una sola vez y solo
-// para ese canal; el token no viaja nunca en una url (historial, registros, Referer). Si el token se borra, el billete cae con él.
+// POST /pc/bilhete {canal:"/pc/pty/salida", recurso?: id} (con el token en la cabecera) -> { bilhete, vence }:
+// vale 30 s, una sola vez y solo para ese canal; el token no viaja nunca en una url (historial, registros, Referer).
+// Si el token se borra, el billete cae con él.
+// Bloco 4 (SEC-09): si el pedido trae el recurso (recurso/id/proyecto), el billete queda ligado a canal+recurso y
+// solo vale para ese id en la URL del SSE. La pantalla actual todavía pide solo el canal; en ese caso la protección
+// es el bilhete de un uso + los ids de proceso/sesión aleatorios (ya no secuenciales). Cuando la pantalla mande el
+// recurso, la ligadura pasa a ser completa sin cambiar la puente.
 export const CANALES_SSE = new Set(["/pc/salida", "/pc/pty/salida", "/pc/fs/vigilar", "/pc/lsp/salida", "/pc/dap/salida", "/pc/claude/salida", "/pc/video/trabajo"]);
 const DURACION_BILHETE = 30_000, MAX_BILHETES = 200;
-const bilhetes = new Map();   // hash del billete -> { canal, vence, token: hash del token }
-function crearBilhete(token, canal) {
+const bilhetes = new Map();   // hash del billete -> { canal, recurso, vence, token: hash del token }
+function crearBilhete(token, canal, recurso) {
   if (typeof canal !== "string" || !CANALES_SSE.has(canal)) throw Object.assign(new Error("datos"), { status: 400, detalle: "canal" });
   const ahora = Date.now();
   for (const [h, b] of bilhetes) if (b.vence <= ahora) bilhetes.delete(h);
   if (bilhetes.size >= MAX_BILHETES) bilhetes.delete(bilhetes.keys().next().value);
   const bilhete = crypto.randomBytes(32).toString("base64url");
-  bilhetes.set(hash(bilhete), { canal, vence: ahora + DURACION_BILHETE, token: hash(token) });
+  const recursoLimpio = typeof recurso === "string" && recurso && recurso.length <= 128 ? recurso : null;
+  bilhetes.set(hash(bilhete), { canal, recurso: recursoLimpio, vence: ahora + DURACION_BILHETE, token: hash(token) });
   return { bilhete, vence: ahora + DURACION_BILHETE };
 }
-function usarBilhete(bilhete, canal) {
+function usarBilhete(bilhete, canal, url) {
   if (typeof bilhete !== "string" || bilhete.length < 32) return false;
   const h = hash(bilhete), b = bilhetes.get(h);
   if (!b) return false;
   bilhetes.delete(h);   // un solo uso, valga o no
+  if (b.recurso != null) {
+    const pedidos = ["id", "proyecto", "trabajo", "ejecucion"].map(k => url?.searchParams?.get(k)).filter(Boolean);
+    if (!pedidos.includes(b.recurso)) return false;
+  }
   return b.canal === canal && b.vence > Date.now() && tokensVigentes(leerConfig()).some(x => x.h === b.token);
 }
 
 // ---- utilidades ----
 const ejecutarArchivo = (exe, args, opciones = {}) => new Promise(ok => {
-  execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", ...ENTORNO_GRAFICO }, ...opciones },
+  execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: entornoProceso("herramienta", { PATH: PATH_COMPLETO, ...ENTORNO_GRAFICO }), ...opciones },
     (error, stdout, stderr) => ok({ codigo: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout: String(stdout || ""), stderr: String(stderr || ""), error }));
 });
 const existe = async exe => (await ejecutarArchivo("bash", ["-lc", `command -v ${exe}`], { timeout: 5000 })).codigo === 0;
@@ -171,7 +182,6 @@ async function elegirCarpetaEnPc(nombre) {
 
 // ---- procesos de la terminal (sin TTY), con salida por SSE ----
 const procesos = new Map();
-let siguiente = 1;
 // Solo la ejecución interactiva consulta /proc: los pipes no avisan cuando el lector se bloquea.
 function esperaEntradaProceso(pid, entrada) {
   const pendientes = [pid];
@@ -205,9 +215,9 @@ function esperaEntradaProceso(pid, entrada) {
 
 function iniciarProceso(ruta, comando, entrada = null) {
   if ([...procesos.values()].filter(p => !p.fin).length >= MAX_PROCESOS) throw Object.assign(new Error("ocupado"), { status: 409 });
-  const id = String(siguiente++), p = { eventos: [], oyentes: new Set(), fin: false };
+  const id = crypto.randomBytes(12).toString("base64url"), p = { eventos: [], oyentes: new Set(), fin: false };
   p.hijo = spawn("bash", ["-lc", String(comando)], { cwd: ruta, detached: true,
-    env: { ...process.env, PATH: PATH_COMPLETO, ...ENTORNO_GRAFICO, TERM: "dumb", PYTHONUNBUFFERED: "1", GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: "0", NO_COLOR: "1" } });
+    env: entornoProceso("terminal", { PATH: PATH_COMPLETO, ...ENTORNO_GRAFICO, TERM: "dumb", PYTHONUNBUFFERED: "1", FORCE_COLOR: "0", NO_COLOR: "1" }) });
   const emitir = ev => { p.eventos.push(ev); if (p.eventos.length > 5000) p.eventos.splice(0, 1000); for (const o of p.oyentes) o(ev); };
   p.hijo.stdout.on("data", d => emitir({ t: "out", d: d.toString("utf8") }));
   p.hijo.stderr.on("data", d => emitir({ t: "err", d: d.toString("utf8") }));
@@ -276,6 +286,10 @@ export async function accionGit(ruta, c) {
       const mensaje = String(c.mensaje || "").trim(), archivos = (Array.isArray(c.archivos) ? c.archivos : []).map(a => path.relative(ruta, dentro(ruta, a)));
       if (!mensaje || !archivos.length) throw Object.assign(new Error("datos"), { status: 400 });
       await git(ruta, ["add", "-A", "--", ...archivos]);
+      // Bloco 1 (SEC-04): ningún commit de la puente entra sin varredura de segredos de lo preparado
+      const segredos = await buscarSecretosPreparados(ruta, { rutas: archivos });
+      if (segredos.length) throw Object.assign(new Error("segredos"), { status: 422,
+        detalle: `Commit cancelado: parece haver chave ou senha em ${describirSecretos(segredos)}. Retira o segredo e tenta outra vez.` });
       return { salida: await git(ruta, ["commit", "-m", mensaje, "--", ...archivos]) };
     }
     case "push": { const r = await ejecutarGit(ruta, ["push"], { entorno: ENTORNO_GRAFICO }); return { salida: (r.stdout + r.stderr).trim() || "ok", codigo: r.codigo }; }
@@ -322,7 +336,12 @@ export async function accionGit(ruta, c) {
       }
       return { lineas };
     }
-    case "terminarMerge": return { salida: await git(ruta, ["commit", "--no-edit"]) };
+    case "terminarMerge": {
+      const segredos = await buscarSecretosPreparados(ruta);
+      if (segredos.length) throw Object.assign(new Error("segredos"), { status: 422,
+        detalle: `Commit cancelado: parece haver chave ou senha em ${describirSecretos(segredos)}. Retira o segredo e tenta outra vez.` });
+      return { salida: await git(ruta, ["commit", "--no-edit"]) };
+    }
     default: throw Object.assign(new Error("accion"), { status: 400 });
   }
 }
@@ -339,7 +358,9 @@ const falloGit = (mensaje, status, detalle) => Object.assign(new Error(mensaje),
 
 // git con stdin opcional; devuelve { codigo, stdout, stderr } (nunca lanza)
 function correrGit(cwd, args, entrada) {
-  return lanzarGit(cwd, args, { entorno: { LC_ALL: "C" } }).then(hijo => new Promise(ok => {
+  return lanzarGit(cwd, args, { entorno: { LC_ALL: "C" } })
+    .catch(e => ({ codigo: 1, stdout: "", stderr: e.detalle || e.message }))   // fail-closed de git_seguro (SEC-03)
+    .then(hijo => hijo.codigo !== undefined ? hijo : new Promise(ok => {
     let stdout = "", stderr = "", tam = 0;
     const reloj = setTimeout(() => hijo.kill("SIGKILL"), 60_000);
     hijo.stdout.on("data", d => { tam += d.length; if (tam > 30_000_000) hijo.kill("SIGKILL"); else stdout += d; });
@@ -524,8 +545,8 @@ export async function correrPytest(raiz, nodo, { cobertura = false } = {}) {
   try {
     // con .venv en el proyecto, pytest corre con ese python (ve los paquetes instalados allí)
     const r = await ejecutarArchivo(pythonDelProyecto(raiz) || "python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
-      env: { ...process.env, PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, cobertura && COBERTURA_PY, process.env.PYTHONPATH].filter(Boolean).join(":"),
-        PYTHONDONTWRITEBYTECODE: "1", ...(cobertura ? { COVERAGE_FILE: path.join(tmp, ".coverage") } : {}) } });
+      env: entornoProceso("pruebas", { PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, cobertura && COBERTURA_PY].filter(Boolean).join(":"),
+        PYTHONDONTWRITEBYTECODE: "1", ...(cobertura ? { COVERAGE_FILE: path.join(tmp, ".coverage") } : {}) }) });
     let texto = ""; try { texto = fs.readFileSync(xml, "utf8"); } catch {}
     const resultados = [];
     for (const m of texto.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
@@ -566,7 +587,7 @@ const METODOS_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "
 // en ese proyecto (POST /pc/http/portas, guardados en puente.json como proyectos[id].puertosHttp). Fuera de eso: 403.
 const puertoValido = p => Number.isInteger(p) && p >= 1 && p <= 65535 && p !== 8790;
 const puertosPermitidos = id => (leerConfig().proyectos[id]?.puertosHttp || []).filter(puertoValido);
-function cambiarPuertos(c) {
+async function cambiarPuertos(c) {
   const id = String(c.proyecto || ""); carpetaDe(id);
   const puerto = Number(c.puerto);
   if (!puertoValido(puerto)) throw Object.assign(new Error("datos"), { status: 400, detalle: "puerto" });
@@ -574,7 +595,14 @@ function cambiarPuertos(c) {
   if (accion !== "permitir" && accion !== "remover") throw Object.assign(new Error("datos"), { status: 400, detalle: "accion" });
   const conf = leerConfig(), p = conf.proyectos[id];
   const lista = new Set((p.puertosHttp || []).filter(puertoValido));
-  if (accion === "permitir") { if (lista.size >= 50) throw Object.assign(new Error("datos"), { status: 400, detalle: "limite" }); lista.add(puerto); }
+  if (accion === "permitir") {
+    if (lista.size >= 50) throw Object.assign(new Error("datos"), { status: 400, detalle: "limite" });
+    // Bloco 4 (SEC-08): autorizar una puerta local nueva se confirma en el propio PC (ventana nativa),
+    // no basta con tener el token: quien lo robe no abre puertas nuevas a servicios locales.
+    if (!lista.has(puerto) && !(await preguntarEnPc(`O Codestudio quer permitir pedidos HTTP à porta local ${puerto} do projeto «${String(p.nombre || id).slice(0, 80)}».\n\nPermitir só se foi você que pediu agora.`)))
+      throw Object.assign(new Error("negado"), { status: 403, detalle: "puerto" });
+    lista.add(puerto);
+  }
   else lista.delete(puerto);
   p.puertosHttp = [...lista].sort((a, b) => a - b); guardarConfig(conf);
   return { portas: p.puertosHttp };
@@ -596,8 +624,11 @@ async function peticionLocal(c) {
   const cabeceras = new Headers();
   for (const par of Array.isArray(c.cabeceras) ? c.cabeceras.slice(0, 40) : []) {
     const [k, v] = Array.isArray(par) ? par : [];
-    // Host sale siempre de la URL (el que mande la persona se ignora); Authorization y Cookie pasan: son de su propia app
-    if (/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(String(k || "")) && String(k).toLowerCase() !== "host") try { cabeceras.set(String(k), String(v ?? "").slice(0, 4000)); } catch {}
+    // Host sale siempre de la URL (el que mande la persona se ignora); Authorization y Cookie pasan: son de su propia app.
+    // Bloco 4 (SEC-08): el token de la puente y Proxy-Authorization nunca se reenvían a un servidor local.
+    const nombre = String(k || "").toLowerCase();
+    if (/^[!#$%&'*+.^_`|~\w-]{1,100}$/.test(String(k || "")) && !["host", "x-codestudio-token", "proxy-authorization"].includes(nombre))
+      try { cabeceras.set(String(k), String(v ?? "").slice(0, 4000)); } catch {}
   }
   const inicio = Date.now();
   let r;
@@ -605,9 +636,22 @@ async function peticionLocal(c) {
     r = await fetch(u, { method: metodo, headers: cabeceras, redirect: "manual", signal: AbortSignal.timeout(30_000),
       body: ["GET", "HEAD"].includes(metodo) || c.cuerpo == null ? undefined : String(c.cuerpo).slice(0, 2_000_000) });
   } catch (e) { return { error: true, mensaje: e.cause?.code === "ECONNREFUSED" ? "Nada respondendo nesse endereço. O servidor está rodando?" : String(e.message).slice(0, 300), ms: Date.now() - inicio }; }
-  const buf = Buffer.from(await r.arrayBuffer()), tipo = r.headers.get("content-type") || "";
+  // Bloco 4 (SEC-08): la respuesta se lee con techo; un servidor local no llena la memoria de la puente
+  const MAX_RESPUESTA_HTTP = 5_000_000, trozos = [];
+  let leido = 0, truncado = false;
+  if (r.body) {
+    const lector = r.body.getReader();
+    for (;;) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      leido += value.length;
+      if (leido > MAX_RESPUESTA_HTTP) { truncado = true; trozos.push(value.subarray(0, value.length - (leido - MAX_RESPUESTA_HTTP))); await lector.cancel().catch(() => {}); break; }
+      trozos.push(value);
+    }
+  }
+  const buf = Buffer.concat(trozos), tipo = r.headers.get("content-type") || "";
   const binario = buf.subarray(0, 8000).includes(0) || /^(image|audio|video)\/|octet-stream|pdf|zip/.test(tipo);
-  return { estado: r.status, textoEstado: r.statusText, ms: Date.now() - inicio, tipo, tamano: buf.length, binario,
+  return { estado: r.status, textoEstado: r.statusText, ms: Date.now() - inicio, tipo, tamano: buf.length, binario, truncado,
     cabeceras: [...r.headers].slice(0, 60), texto: binario ? null : buf.subarray(0, 2_000_000).toString("utf8") };
 }
 
@@ -825,13 +869,42 @@ function tareasDe(ruta) {
 // huella = sha256 de los pares nombre+comando en orden y también del cuerpo de lo que ejecutan: el objeto «scripts» entero
 // del package.json, el Makefile, .codestudio/tareas.json, el requirements.txt (lo que instala «pip: instalar dependências»)
 // y el wrangler.toml (lo que corre «wrangler: testar local»). Si cambia el nombre, el comando o lo que hace, hay que volver a confiar.
+// Bloco 1 (SEC-01): la misma huella protege también venv/pytest/JUnit/build/publicar/depuración/orquestación, así que
+// cubre además los archivos que esas rutas ejecutan o que mandan en los agentes (app.py, pyproject/setup, pom/gradle y
+// sus envoltorios, tsconfig/jsconfig, ajustes de agentes e instrucciones) y la identidad de .venv/bin/python: si cambia
+// cualquiera de ellos, hay que volver a confiar antes de ejecutar código del proyecto.
+const ARCHIVOS_CONFIANZA = ["app.py", "pyproject.toml", "setup.py", "pom.xml", "build.gradle", "build.gradle.kts",
+  "gradlew", "mvnw", "tsconfig.json", "jsconfig.json", ".claude/settings.json", ".gemini/settings.json",
+  ".codex/config.toml", "AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+const cacheHuellaVenv = new Map();
+function identidadVenv(ruta) {
+  const python = path.join(ruta, ".venv", "bin", "python");
+  let enlace, real, datos;
+  try {
+    enlace = fs.lstatSync(python).isSymbolicLink() ? fs.readlinkSync(python) : null;
+    real = fs.realpathSync(python);
+    datos = fs.statSync(python);
+  } catch { return null; }
+  if (!datos.isFile()) return { enlace, real, archivo: false };
+  const clave = `${real}|${datos.ino}|${datos.size}|${datos.mtimeMs}`;
+  let huella = cacheHuellaVenv.get(clave);
+  if (!huella) {
+    huella = crypto.createHash("sha256").update(fs.readFileSync(python)).digest("hex");
+    if (cacheHuellaVenv.size > 50) cacheHuellaVenv.clear();
+    cacheHuellaVenv.set(clave, huella);
+  }
+  let cfg = null; try { cfg = fs.readFileSync(path.join(ruta, ".venv", "pyvenv.cfg"), "utf8"); } catch {}
+  return { enlace, real, huella, cfg };
+}
 function cuerposTareas(ruta) {
   const leer = n => { try { return fs.readFileSync(path.join(ruta, n), "utf8"); } catch { return null; } };
   let scripts = null;
   const pkg = leer("package.json");
   if (pkg != null) { try { scripts = JSON.parse(pkg).scripts ?? null; } catch { scripts = { "(package.json inválido)": pkg }; } }
+  const archivos = {};
+  for (const n of ARCHIVOS_CONFIANZA) archivos[n] = leer(n);
   return { scripts, makefile: leer("Makefile"), tareasJson: leer(".codestudio/tareas.json"),
-    requirements: leer("requirements.txt"), wrangler: leer("wrangler.toml") };
+    requirements: leer("requirements.txt"), wrangler: leer("wrangler.toml"), archivos, venv: identidadVenv(ruta) };
 }
 const huellaTareas = (tareas, cuerpos) => crypto.createHash("sha256")
   .update(JSON.stringify({ tareas: tareas.map(t => [t.nombre, t.comando]), ...cuerpos })).digest("hex");
@@ -845,6 +918,13 @@ function confiarTareas(id, huella) {
   const c = leerConfig(); c.proyectos[id].huellaTareas = actual; guardarConfig(c);
   return { ok: true };
 }
+// Bloco 1 (SEC-01): toda ruta que ejecuta código del proyecto pasa por el mismo portón que las tareas/demo.
+// Sin confianza: 409 «no_confiable» (el error que la pantalla ya conoce) y no se ejecuta nada.
+export function exigirConfianza(id) {
+  if (!tareasConHuella(String(id || "")).confiable) throw Object.assign(new Error("no_confiable"), { status: 409,
+    detalle: "Confia neste projeto antes de executar código dele (instalar, testar, publicar, depurar ou agentes)." });
+}
+const esConfiable = id => { try { return tareasConHuella(String(id || "")).confiable; } catch { return false; } };
 
 // ---- IAs del PC (Claude Code, GPT por Codex, Gemini, Ollama local) ----
 let iaOcupada = false;
@@ -857,7 +937,9 @@ function limpiarRespuesta(t) {
 // codex y gemini, nunca como argumento: un argumento de más de 128 KB falla en el spawn con E2BIG (R7-6).
 export const MAX_CODIGO_IA = 1_000_000;
 const ejecutarConEntrada = (exe, args, entrada, opciones = {}) => new Promise(ok => {
-  const hijo = execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000, env: { ...process.env, PATH: PATH_COMPLETO, GIT_TERMINAL_PROMPT: "0", ...ENTORNO_GRAFICO }, ...opciones },
+  const { agente, ...resto } = opciones;
+  const hijo = execFile(exe, args, { timeout: 120_000, maxBuffer: 20_000_000,
+    env: agente ? entornoAgente(agente) : entornoProceso("herramienta", { PATH: PATH_COMPLETO, ...ENTORNO_GRAFICO }), ...resto },
     (error, stdout, stderr) => ok({ codigo: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout: String(stdout || ""), stderr: String(stderr || ""), error }));
   hijo.stdin?.on("error", () => {});   // si el programa sale sin leer todo, el EPIPE no tumba la puente
   hijo.stdin?.end(entrada);
@@ -931,12 +1013,12 @@ async function pedirIa(c, ruta) {
     if (c.agente === "claude") return limpiarRespuesta(await pedirClaude({ mensajes: [{ role: "user", content: pedido }] }));
     if (c.agente === "gpt") {   // «-»: codex lee las instrucciones de stdin
       const salida = path.join(tmp, "respuesta.txt");
-      const r = await ejecutarConEntrada("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "-C", ruta || tmp, "-o", salida, "-"], pedido, { timeout: 300_000, cwd: ruta || tmp });
+      const r = await ejecutarConEntrada("codex", ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "read-only", "-C", ruta || tmp, "-o", salida, "-"], pedido, { timeout: 300_000, cwd: ruta || tmp, agente: "codex" });
       if (!fs.existsSync(salida)) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
       return limpiarRespuesta(fs.readFileSync(salida, "utf8"));
     }
     if (c.agente === "gemini") {   // en una carpeta vacía: en la carpeta personal leería todo el disco. El texto de -p se suma a stdin
-      const r = await ejecutarConEntrada("gemini", ["--skip-trust", "-p", "Siga o pedido acima."], pedido, { timeout: 300_000, cwd: tmp });
+      const r = await ejecutarConEntrada("gemini", ["--skip-trust", "--approval-mode", "plan", "-p", "Siga o pedido acima."], pedido, { timeout: 300_000, cwd: tmp, agente: "gemini" });
       if (r.codigo !== 0) throw Object.assign(new Error("ia"), { status: 502, detalle: (r.stderr || r.stdout).slice(-600) });
       return limpiarRespuesta(r.stdout);
     }
@@ -987,7 +1069,7 @@ export function consultarSqlite(raiz, c) {
 // un pedido JSON al script de SQLite (la ruta ya comprobada) -> su respuesta JSON
 function ejecutarSqlitePy(pedido, limite = 20_000) {
   return new Promise((ok, mal) => {
-    const p = spawn("python3", [rutaScriptSqlite()], { stdio: ["pipe", "pipe", "pipe"] });
+    const p = spawn("python3", [rutaScriptSqlite()], { stdio: ["pipe", "pipe", "pipe"], env: entornoProceso("pruebas", { PATH: PATH_COMPLETO }) });
     let out = "", err = "";
     const reloj = setTimeout(() => p.kill("SIGKILL"), limite);
     p.stdout.on("data", d => { out += d; if (out.length > 30_000_000) p.kill("SIGKILL"); });
@@ -1022,11 +1104,11 @@ export async function atenderPuente(req, res, cabeceras) {
     if (await atenderPermisoInterno({ req, ruta, responder, leerCuerpo })) return;   // el gancho del agente Claude (con su secreto)
     // EventSource no manda cabeceras: los canales SSE entran con un billete de un solo uso (?bilhete=), nunca con el token
     if (req.method === "GET" && CANALES_SSE.has(ruta) && !req.headers["x-codestudio-token"]) {
-      if (!usarBilhete(url.searchParams.get("bilhete"), ruta)) return responder(401, { error: "bilhete" });
+      if (!usarBilhete(url.searchParams.get("bilhete"), ruta, url)) return responder(401, { error: "bilhete" });
     } else {
       const token = req.headers["x-codestudio-token"];
       if (!tokenValido(token)) return responder(401, { error: "token" });
-      if (req.method === "POST" && ruta === "/pc/bilhete") { const c = await leerCuerpo(req); return responder(200, crearBilhete(token, c.canal)); }
+      if (req.method === "POST" && ruta === "/pc/bilhete") { const c = await leerCuerpo(req); return responder(200, crearBilhete(token, c.canal, c.recurso ?? c.id ?? c.proyecto)); }
       if (req.method === "POST" && ruta === "/pc/desconectar") { const c = await leerCuerpo(req); return responder(200, desconectar(token, !!c.todos)); }
     }
 
@@ -1074,10 +1156,10 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (await atenderEspacios({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos })) return;
     if (await atenderMuse({ req, ruta, responder, leerCuerpo, proyectos: () => leerConfig().proyectos, vistaOrquestacion })) return;
-    if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos, vincular: vincularCarpeta })) return;
+    if (await atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos: () => leerConfig().proyectos, vincular: vincularCarpeta, confiable: esConfiable })) return;
     // lee su propio cuerpo (la captura puede llegar a 6 MB) y sirve la imagen PNG él mismo
     if (await atenderAnotaciones({ req, res, cabeceras, ruta, url, responder })) return;
-    if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest })) return;
+    if (await atenderPublicar({ req, ruta, url, responder, leerCuerpo, carpetaDe, correrPytest, confiable: esConfiable })) return;
     if (req.method === "POST" && ruta === "/pc/vincular") {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
       if (!carpeta) return responder(400, { error: "cancelado" });
@@ -1131,10 +1213,10 @@ export async function atenderPuente(req, res, cabeceras) {
       try { if (await atenderDisco({ req, res, ruta, url, responder, leerCuerpo: leerCuerpoDisco, carpetaDe, cabeceras })) return; }
       finally { if (RUTAS_QUE_CAMBIAN_DISCO.has(ruta)) marcarEscritorioSucio(tocado); }
     }
-    if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras })) return;
+    if (await atenderLenguajes({ req, res, ruta, url, responder, leerCuerpo, carpetaDe, cabeceras, confiable: esConfiable })) return;
     if (req.method === "GET" && ruta === "/pc/escritorio") return responder(200, await resumenEscritorio());
     if (req.method === "GET" && ruta === "/pc/escritorio/semana") return responder(200, await semanaEscritorio());
-    if (req.method === "POST" && ruta === "/pc/venv") { const c = await leerCuerpo(req); return responder(200, await accionVenv(fs.realpathSync(carpetaDe(c.proyecto)), c)); }
+    if (req.method === "POST" && ruta === "/pc/venv") { const c = await leerCuerpo(req); if (c.accion === "crear" || c.accion === "instalar") exigirConfianza(c.proyecto); return responder(200, await accionVenv(fs.realpathSync(carpetaDe(c.proyecto)), c)); }
     if (req.method === "POST" && ruta === "/pc/migraciones") {
       const c = await leerCuerpo(req);
       try { return responder(200, await accionMigraciones(fs.realpathSync(carpetaDe(c.proyecto)), c, ejecutarSqlitePy)); }
@@ -1146,7 +1228,7 @@ export async function atenderPuente(req, res, cabeceras) {
       }
     }
     if (req.method === "POST" && ruta === "/pc/junit") {
-      const c = await leerCuerpo(req);
+      const c = await leerCuerpo(req); exigirConfianza(c.proyecto);
       return responder(200, await correrJunit(fs.realpathSync(carpetaDe(c.proyecto)), String(c.archivo || ""), c.metodo ? String(c.metodo) : null,
         { cobertura: c.cobertura === true }));
     }
@@ -1163,8 +1245,8 @@ export async function atenderPuente(req, res, cabeceras) {
       const id = String(url.searchParams.get("proyecto") || ""); carpetaDe(id);
       return responder(200, { portas: puertosPermitidos(id), automaticas: [...new Set([...puertosDemo(), ...puertosDepuracion()])] });
     }
-    if (req.method === "POST" && ruta === "/pc/http/portas") return responder(200, cambiarPuertos(await leerCuerpo(req)));
-    if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo, { cobertura: c.cobertura === true })); }
+    if (req.method === "POST" && ruta === "/pc/http/portas") return responder(200, await cambiarPuertos(await leerCuerpo(req)));
+    if (req.method === "POST" && ruta === "/pc/pytest") { const c = await leerCuerpo(req); exigirConfianza(c.proyecto); return responder(200, await correrPytest(fs.realpathSync(carpetaDe(c.proyecto)), c.nodo, { cobertura: c.cobertura === true })); }
     if (req.method === "GET" && ruta === "/pc/tareas") return responder(200, tareasConHuella(url.searchParams.get("proyecto")));
     if (req.method === "POST" && ruta === "/pc/tareas/confiar") { const c = await leerCuerpo(req); return responder(200, confiarTareas(c.proyecto, c.huella)); }
     if (req.method === "POST" && ruta === "/pc/ia") {

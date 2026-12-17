@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { IGNORAR, EXT_BINARIAS } from "./puente_disco.mjs";
 import { ejecutarGit } from "./git_seguro.mjs";
+import { esSensible, tipoSecreto } from "./secretos.mjs";
 
 export const MAX_RECIENTES = 10, MAX_PROYECTOS_ESPACIO = 20, MAX_GUARDADOS = 50;
 const MAX_NOMBRE = 80;
@@ -137,6 +138,8 @@ export function buscarEnProyectos(lista, q, { mayusculas = false } = {}) {
       for (const ent of entradas) {
         const r = rel ? rel + "/" + ent.name : ent.name;
         if (IGNORAR.test(r)) continue;
+        // Bloco 4 (SEC-14): la búsqueda no entra en archivos sensibles (.env, claves…) ni devuelve sus líneas
+        if (esSensible(r)) continue;
         if (ent.isDirectory()) { pila.push(r); continue; }
         if (!ent.isFile()) continue;   // enlaces simbólicos fuera: podrían apuntar fuera de la carpeta
         if (++vistos > MAX_ARCHIVOS || Date.now() > limite) { truncado = true; break; }
@@ -150,7 +153,9 @@ export function buscarEnProyectos(lista, q, { mayusculas = false } = {}) {
           const col = comparar(lineas[i]).indexOf(aguja);
           if (col === -1) continue;
           if (coincidencias.length >= MAX_RESULTADOS) { truncado = true; break; }
-          coincidencias.push({ ...origen, ruta: r, linea: i + 1, columna: col + 1, texto: lineas[i].replace(/\r$/, "").slice(0, MAX_LINEA) });
+          // una línea que parece llevar una clave se devuelve tapada: se sabe dónde está, no su valor
+          const texto = tipoSecreto(lineas[i]) ? "••• (linha com possível segredo)" : lineas[i].replace(/\r$/, "").slice(0, MAX_LINEA);
+          coincidencias.push({ ...origen, ruta: r, linea: i + 1, columna: col + 1, texto });
         }
         if (truncado) break;
       }

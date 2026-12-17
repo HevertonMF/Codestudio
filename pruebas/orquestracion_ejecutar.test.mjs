@@ -127,19 +127,20 @@ if (__args.includes("acceptEdits") || __args.includes("workspace-write") || __ar
   let entrada = ""; process.stdin.setEncoding("utf8");
   process.stdin.on("data", (d) => (entrada += d));
   process.stdin.on("end", () => {
-    fs.appendFileSync(process.env.ORQ_CHAT_LOG, JSON.stringify({ nombre: N, directo: true, args: __args, cwd: process.cwd(), entrada,
-      electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")) }) + "\\n");
+    fs.appendFileSync(path.join(process.env.HOME, "chat.jsonl"), JSON.stringify({ nombre: N, directo: true, args: __args, cwd: process.cwd(), entrada,
+      electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")), entorno: Object.keys(process.env).sort() }) + "\\n");
     const decir = (t) => process.stdout.write(N === "claude" ? JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: t }] } }) + "\\n" : t + "\\n");
     if (N === "claude") process.stdout.write(JSON.stringify({ type: "system", subtype: "init" }) + "\\n");
     decir("Lendo o projeto");
     process.stderr.write("aviso de progreso\\n");
-    const modo = process.env.ORQ_DIRECTO_MODO || "";
+    const modo = (() => { try { return fs.readFileSync(path.join(process.env.HOME, "orq-directo-modo"), "utf8").trim(); } catch { return ""; } })();
     if (modo === "dormir") {
       const hijo = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
-      fs.writeFileSync(process.env.ORQ_DIRECTO_PIDS, JSON.stringify([process.pid, hijo.pid]));
+      fs.writeFileSync(path.join(process.env.HOME, "pids.json"), JSON.stringify([process.pid, hijo.pid]));
       return setTimeout(() => {}, 60000);
     }
     if (modo === "fallar") { process.stderr.write("quota exceeded\\n"); process.exit(3); }
+    if (modo === "secreto") { fs.writeFileSync(path.join(process.cwd(), "clave.js"), 'const k = ' + JSON.stringify('sk-' + 'A'.repeat(30)) + ';\\n'); decir("Pronto"); process.exit(0); }
     const archivo = N + "-" + process.pid + ".txt";
     fs.writeFileSync(path.join(process.cwd(), archivo), "hecho por " + N + "\\n");
     if (modo !== "sin_commit") { execFileSync("git", ["add", archivo]); execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Cambio de " + N]); }
@@ -158,14 +159,15 @@ if (__args.includes("acceptEdits") || __args.includes("workspace-write") || __ar
 // ---- CLIs falsas del chat: anotan argumentos, carpeta y entrada ----
 const GUION_CLI = (nombre) => `#!${process.execPath}
 ${DIRECTO_FALSO(nombre)}
-const fs = require("node:fs");
+const fs = require("node:fs"), path = require("node:path");
 let entrada = ""; process.stdin.setEncoding("utf8");
 process.stdin.on("data", (d) => (entrada += d));
 process.stdin.on("end", () => {
   const args = process.argv.slice(2);
-  fs.appendFileSync(process.env.ORQ_CHAT_LOG, JSON.stringify({ nombre: ${JSON.stringify(nombre)}, args, cwd: process.cwd(), archivos: fs.readdirSync(process.cwd()), entrada, electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")) }) + "\\n");
-  if (process.env.ORQ_CHAT_MODO === "dormir") return setTimeout(() => {}, 60000);
-  if (process.env.ORQ_CHAT_MODO === "fallar") { process.stderr.write("quota exceeded"); process.exit(3); }
+  fs.appendFileSync(path.join(process.env.HOME, "chat.jsonl"), JSON.stringify({ nombre: ${JSON.stringify(nombre)}, args, cwd: process.cwd(), archivos: fs.readdirSync(process.cwd()), entrada, electron: Object.keys(process.env).filter((k) => k.startsWith("ELECTRON_")), entorno: Object.keys(process.env).sort() }) + "\\n");
+  const modoChat = (() => { try { return fs.readFileSync(path.join(process.env.HOME, "orq-chat-modo"), "utf8").trim(); } catch { return ""; } })();
+  if (modoChat === "dormir") return setTimeout(() => {}, 60000);
+  if (modoChat === "fallar") { process.stderr.write("quota exceeded"); process.exit(3); }
   const respuesta = ${JSON.stringify(nombre)} + " respondeu (" + entrada.length + ")";
   const o = args.indexOf("-o");
   if (${JSON.stringify(nombre)} === "codex" && o >= 0) { process.stdout.write("ruido de progreso\\n"); fs.writeFileSync(args[o + 1], respuesta); }
@@ -215,6 +217,8 @@ async function esperar(cond, { ms = 8000, revisar = true } = {}) {
     await dormir(25);
   }
 }
+const modoDirecto = (m) => m ? fs.writeFileSync(path.join(casa, "orq-directo-modo"), m) : fs.rmSync(path.join(casa, "orq-directo-modo"), { force: true });
+const modoChat = (m) => m ? fs.writeFileSync(path.join(casa, "orq-chat-modo"), m) : fs.rmSync(path.join(casa, "orq-chat-modo"), { force: true });
 const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
 
 before(async () => {
@@ -231,9 +235,8 @@ before(async () => {
   fs.writeFileSync(path.join(binFalso, "claude"), GUION_CLAUDE, { mode: 0o755 });
   process.env.CODESTUDIO_CLAUDE = path.join(binFalso, "claude");
   process.env.PATH = [binFalso, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
-  chatLog = path.join(casa, "chat.jsonl"); process.env.ORQ_CHAT_LOG = chatLog;
-  process.env.ORQ_DIRECTO_PIDS = path.join(casa, "pids.json");
-  process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
+  chatLog = path.join(casa, "chat.jsonl");
+    process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
   process.env.CODESTUDIO_ORQ_INTERVALO = "2000000000";   // el seguimiento se llama a mano (revisarEjecuciones)
   process.env.CODESTUDIO_ORQ_TIEMPO_CHAT = "1500";
   // proyecto con git (rama main, un commit) y otro sin git
@@ -292,9 +295,11 @@ beforeEach(async () => {
   fs.writeFileSync(chatLog, "");
   ollamaPedidos = [];
   ollamaModo = { trozos: ["Olá", ", ", "parecer ", "pronto."], pausa: 5 };
-  delete process.env.ORQ_CHAT_MODO;
-  delete process.env.ORQ_DIRECTO_MODO;
+  modoChat(null);
+  modoDirecto(null);
   delete process.env.CODESTUDIO_ORQ_TIEMPO_DIRECTO;
+  const t = await llamar(`/pc/tareas?proyecto=${PROYECTO}`);
+  await post("/pc/tareas/confiar", { proyecto: PROYECTO, huella: t.cuerpo.huella });
 });
 
 after(async () => {
@@ -512,7 +517,7 @@ test("chat: ollama, claude, codex y gemini (carpeta temporal vacía, historial p
   r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes });
   assert.match(r.cuerpo.respuesta, /^gemini respondeu \(\d+\)$/);
   const [codex, gemini] = fs.readFileSync(chatLog, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  assert.deepEqual(codex.args.slice(0, 4), ["exec", "--skip-git-repo-check", "-s", "read-only"]);
+  assert.deepEqual(codex.args.slice(0, 5), ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "read-only"]);
   assert.equal(codex.args.at(-1), "-");
   assert.deepEqual(gemini.args.slice(-2), ["-p", "Responda à conversa acima."]);
   assert.ok(gemini.args.includes("--skip-trust"));
@@ -538,13 +543,13 @@ test("chat: validaciones, 503 no_disponible y 504 tiempo", async () => {
   ];
   for (const c of casos) assert.equal((await post("/pc/orquestacion/chat", c)).status, 400, JSON.stringify(c).slice(0, 80));
   assert.equal(fs.readFileSync(chatLog, "utf8"), "", "nada se ejecutó");
-  process.env.ORQ_CHAT_MODO = "fallar";
+  modoChat("fallar");
   let r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes: m(1) });
   assert.deepEqual([r.status, r.cuerpo.error], [503, "no_disponible"]); assert.match(r.cuerpo.detalle, /quota/);
-  process.env.ORQ_CHAT_MODO = "dormir";
+  modoChat("dormir");
   r = await post("/pc/orquestacion/chat", { agente: "codex", mensajes: m(1) });
   assert.deepEqual([r.status, r.cuerpo.error], [504, "tiempo"]);
-  delete process.env.ORQ_CHAT_MODO;
+  modoChat(null);
   fs.renameSync(path.join(binFalso, "gemini"), path.join(casa, "gemini-fuera"));
   try {
     r = await post("/pc/orquestacion/chat", { agente: "gemini", mensajes: m(1) });
@@ -928,12 +933,17 @@ test("modo directo: Orca indisponible → worktree propio, CLI con el pedido por
     assert.equal(llamada.nombre, agente);
     assert.equal(fs.realpathSync(llamada.cwd), fs.realpathSync(wt));
     assert.ok(llamada.entrada.startsWith(prompt));
-    assert.match(llamada.entrada, /Ao terminar, faça commit das mudanças nesta branch com mensagem em espanhol\./);
+    assert.match(llamada.entrada, /Ao terminar, NÃO faça commit/);
     assert.deepEqual(llamada.electron, []);
     assert.ok(!llamada.args.some((a) => /bypassPermissions|yolo|danger/.test(a)), llamada.args.join(" "));
-    if (agente === "claude") assert.deepEqual(llamada.args.slice(0, 6), ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]);
+    if (agente === "claude") {
+      assert.deepEqual(llamada.args.slice(0, 6), ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]);
+      assert.ok(llamada.args.includes("--strict-mcp-config"));
+      assert.equal(llamada.args[llamada.args.indexOf("--setting-sources") + 1], "");
+      assert.ok(!llamada.args.join(" ").includes("git add") && !llamada.args.join(" ").includes("git commit"));
+    }
     if (agente === "codex") {
-      assert.deepEqual(llamada.args.slice(0, 4), ["exec", "--skip-git-repo-check", "-s", "workspace-write"]);
+      assert.deepEqual(llamada.args.slice(0, 5), ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "workspace-write"]);
       assert.equal(llamada.args[llamada.args.indexOf("-C") + 1], wt);
       assert.equal(llamada.args.at(-1), "-");
     }
@@ -961,13 +971,13 @@ test("modo directo: Orca indisponible → worktree propio, CLI con el pedido por
 
 test("modo directo: cambios sin commit → la puente los confirma; código ≠ 0 → error con el motivo", async () => {
   ponerOrca({ listo: false });
-  process.env.ORQ_DIRECTO_MODO = "sin_commit";
+  modoDirecto("sin_commit");
   const r = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: PROYECTO, titulo: "Sem commit" });
   const fin = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
   assert.equal(fin.diff.archivos, 1);
   assert.equal(git(repo, "log", "-1", "--format=%s", fin.rama).trim(), "Cambios pendientes de Gemini: Sem commit");
   assert.equal(git(fin.worktree, "status", "--porcelain").trim(), "");
-  process.env.ORQ_DIRECTO_MODO = "fallar";
+  modoDirecto("fallar");
   const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
   const mal = await esperar(async () => { const v = await ejecucion(r2.cuerpo.id); return v.estado === "error" && v; }, { revisar: false });
   assert.match(mal.error, /^Codex saiu com código 3: .*quota exceeded/);
@@ -976,11 +986,11 @@ test("modo directo: cambios sin commit → la puente los confirma; código ≠ 0
 
 test("modo directo: cancelar mata el grupo de procesos; tiempo máximo → error «tiempo»", async () => {
   ponerOrca({ listo: false });
-  process.env.ORQ_DIRECTO_MODO = "dormir";
-  fs.rmSync(process.env.ORQ_DIRECTO_PIDS, { force: true });
+  modoDirecto("dormir");
+  fs.rmSync(path.join(casa, "pids.json"), { force: true });
   const r = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "demorar", proyecto: PROYECTO });
-  await esperar(async () => fs.existsSync(process.env.ORQ_DIRECTO_PIDS) && (await ejecucion(r.cuerpo.id)).estado === "trabajando", { revisar: false });
-  const pids = JSON.parse(fs.readFileSync(process.env.ORQ_DIRECTO_PIDS, "utf8"));
+  await esperar(async () => fs.existsSync(path.join(casa, "pids.json")) && (await ejecucion(r.cuerpo.id)).estado === "trabajando", { revisar: false });
+  const pids = JSON.parse(fs.readFileSync(path.join(casa, "pids.json"), "utf8"));
   assert.ok(pids.every(vivoPid));
   const c = await post("/pc/orquestacion/cancelar", { id: r.cuerpo.id });
   assert.deepEqual(c.cuerpo, { id: r.cuerpo.id, estado: "cancelado", detenido: true });
@@ -990,12 +1000,12 @@ test("modo directo: cancelar mata el grupo de procesos; tiempo máximo → error
   assert.ok(x.salida.some((s) => s.texto === "Agente: Lendo o projeto"), "lo que dijo antes de cancelar se guarda");
   assert.equal((await post("/pc/orquestacion/cancelar", { id: r.cuerpo.id })).status, 409);
   // tiempo máximo (2 h; aquí 300 ms)
-  fs.rmSync(process.env.ORQ_DIRECTO_PIDS, { force: true });
+  fs.rmSync(path.join(casa, "pids.json"), { force: true });
   process.env.CODESTUDIO_ORQ_TIEMPO_DIRECTO = "300";
   const r2 = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "demorar", proyecto: PROYECTO });
   const mal = await esperar(async () => { const v = await ejecucion(r2.cuerpo.id); return v.estado === "error" && v; }, { revisar: false });
   assert.equal(mal.error, "tiempo");
-  const pids2 = JSON.parse(fs.readFileSync(process.env.ORQ_DIRECTO_PIDS, "utf8"));
+  const pids2 = JSON.parse(fs.readFileSync(path.join(casa, "pids.json"), "utf8"));
   await esperar(async () => !pids2.some(vivoPid), { revisar: false });
 });
 
@@ -1277,4 +1287,42 @@ test("una tarea interrumpida espera al proceso anterior y se retoma una sola vez
     assert.equal(git(worktree, "show", "HEAD:pendiente.txt").trim(), "preservar");
     assert.equal(git(repo, "rev-parse", "HEAD").trim(), base);
   } finally { processo.kill(); await fechado; }
+});
+
+// ---- Bloco 1 (SEC-01/SEC-02/SEC-04) ----
+test("SEC-01: proyecto sin confianza → 409 no_confiable y ningún agente arranca", async () => {
+  ponerOrca({ listo: false });
+  fs.writeFileSync(path.join(repo, "app.py"), "print('hola')\n");   // cambia la huella aprobada
+  try {
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+    assert.equal(r.status, 409, JSON.stringify(r.cuerpo));
+    assert.equal(r.cuerpo.error, "no_confiable");
+    assert.equal(llamadasDirectas().length, 0);
+  } finally { fs.rmSync(path.join(repo, "app.py"), { force: true }); }
+});
+
+test("SEC-02: el agente directo no hereda secretos del entorno del ayudante", async () => {
+  ponerOrca({ listo: false });
+  process.env.SECRETO_PRUEBA = "no-debe-pasar";
+  process.env.SSH_AUTH_SOCK = "/tmp/agente-falso.sock";
+  try {
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "terminado" && v; }, { revisar: false });
+  } finally { delete process.env.SECRETO_PRUEBA; delete process.env.SSH_AUTH_SOCK; }
+  const [llamada] = llamadasDirectas();
+  assert.ok(!llamada.entorno.includes("SECRETO_PRUEBA"), llamada.entorno.join(","));
+  assert.ok(!llamada.entorno.includes("SSH_AUTH_SOCK"));
+  assert.ok(llamada.entorno.includes("HOME") && llamada.entorno.includes("PATH"));
+});
+
+test("SEC-04: secreto dejado por el agente → la puente no confirma y la ejecución da error", async () => {
+  ponerOrca({ listo: false });
+  modoDirecto("secreto");
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+  const fin = await esperar(async () => { const v = await ejecucion(r.cuerpo.id); return v.estado === "error" && v; }, { revisar: false });
+  assert.match(fin.error, /clave\.js/);
+  assert.ok(!fin.error.includes("sk-AAAA"));
+  assert.ok(!git(repo, "ls-tree", "-r", "--name-only", fin.rama).includes("clave.js"), "la clave no entró en ningún commit de la rama");
+  assert.match(git(fin.worktree, "status", "--porcelain"), /clave\.js/);
 });

@@ -44,12 +44,15 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { ejecutarGit } from "./git_seguro.mjs";
+import { ejecutarGit, buscarSecretosPreparados, describirSecretos } from "./git_seguro.mjs";
+import { buscarSecretos } from "./secretos.mjs";
+import { entornoAgente } from "./entorno_agente.mjs";
 import { claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
 import { comprobarMuseDisponible, preguntarMuse, sacarJson } from "./orquestracion_muse.mjs";
+import { crearPlan, puedeArrancar, normalizarPresupuesto, evaluarPresupuesto, vigiaEjecucion, checkpointFlujo, decisionReanudacion, evaluarPortones, puedePublicar, decisionCorreccion, informeFinal, elegirAgente, responderDesdeRegistro } from "./orquestracion_esencial.mjs";
 
 export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
 const usaRama = agente => agente !== "ollama" && agente !== "muse";
@@ -83,12 +86,7 @@ const texto = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim()
 const corto = (t, max) => { t = String(t ?? ""); return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t; };
 const idNuevo = prefijo => prefijo + crypto.randomBytes(5).toString("hex");
 const nombreAgente = a => NOMBRES_AGENTES[a] || a;
-// entorno de los procesos hijos: sin lo del Electron ni NODE_OPTIONS
-function entornoLimpio() {
-  const e = { ...process.env };
-  for (const k of Object.keys(e)) if (k.startsWith("ELECTRON_") || k === "NODE_OPTIONS") delete e[k];
-  return e;
-}
+const entornoLimpio = () => entornoAgente();   // cliente Orca y demás hijos sin agente: la misma base mínima
 // busca el ejecutable en el PATH y en las carpetas de siempre, sin abrir ningún proceso
 function buscarEjecutable(nombre) {
   const casa = os.homedir();
@@ -106,7 +104,7 @@ const CAMPOS_EJ = {
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
-  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s",
+  grupo_equipo: "s", instruccion_equipo: "s", pedido_equipo: "s", origen_equipo: "s", total_equipo: "n", revision_equipo: "s", reemplaza: "s", causa_relevo: "s", grupo_proceso: "n", verificacion_equipo: "s", verificacion_error: "s", ultima_senal: "n",
 };
 function copiarCampos(o, campos) {
   const r = {};
@@ -144,17 +142,20 @@ export function normalizarEjecutar(d) {
     .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
       proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s" }),
-      definicion: pasosValidos(f.definicion) }))
+      definicion: pasosValidos(f.definicion), presupuesto: normalizarPresupuesto(f.presupuesto),
+      checkpoint: f.checkpoint && Number.isFinite(f.checkpoint.paso_completado) ? f.checkpoint : null }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   const revisiones_equipo = lista(d?.revisiones_equipo).filter(r => typeof r?.grupo === "string" && r.grupo.startsWith("pa-"))
     .map(r => ({
       ...copiarCampos(r, { grupo: "s", estado: "s", rama: "s", worktree: "s", repo: "s", inicio: "n", fin: "n",
         pruebas: "s", salida: "s", error: "s", agente: "s", base_sha: "s", conflicto_sha: "s",
-        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n" }),
+        revision_estado: "s", parecer: "s", correccion: "s", correccion_error: "s", ajuste: "s", verificada_sha: "s", aprobada: "n",
+        correccion_agente: "s", correccion_instruccion: "s", correccion_confirmada: "n" }),
       anteriores: lista(r.anteriores).filter(x => idValido(x)).slice(-20),
       pendientes: lista(r.pendientes).filter(x => /^[0-9a-f]{40,64}$/.test(x?.sha) && usaRama(x.agente)).slice(0, 12),
       conflictos: lista(r.conflictos).filter(f => typeof f === "string").slice(0, 100),
       salida: typeof r.salida === "string" ? r.salida.slice(-8000) : "",
+      portones: r.portones && Array.isArray(r.portones.portones) ? r.portones : null,
     })).slice(-MAX_LISTA);
   return { ejecuciones, flujos, flujos_ejec, revisiones_equipo };
 }
@@ -180,12 +181,13 @@ function publica(ej) {
   if (ej.ruta || ej.repo) r.ruta = ej.ruta || ej.repo;
   if (Number.isFinite(ej.paso)) r.paso = ej.paso;
   if (ej.atencion && ACTIVOS.has(ej.estado)) r.atencion = true;
+  if (ACTIVOS.has(ej.estado)) r.vigia = vigiaEjecucion(ej);
   return r;
 }
 const publicaFlujoEj = f => {
   const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
     total_pasos: f.definicion.length };
-  for (const k of ["fin", "rama", "worktree", "error", "modo"]) if (f[k] !== undefined) r[k] = f[k];
+  for (const k of ["fin", "rama", "worktree", "error", "modo", "presupuesto", "checkpoint"]) if (f[k] !== undefined) r[k] = f[k];
   return r;
 };
 
@@ -314,7 +316,7 @@ function agregarEjecucion(e, ej) {
 // opciones: { agente, prompt, titulo, proyecto, tarea_id, repo/base/base_sha (ya comprobados), rama/worktree (paso de flujo
 // en una rama que ya existe), ejecucion_flujo, paso, modo ("orca" | "directo"; no en ollama) }
 function iniciarEjecucion(o) {
-  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), prompt: o.prompt.slice(0, 4000) };
+  const ej = { id: idNuevo("ej-"), agente: o.agente, titulo: o.titulo, estado: "iniciando", inicio: Date.now(), ultima_senal: Date.now(), prompt: o.prompt.slice(0, 4000) };
   for (const k of ["proyecto", "tarea_id", "repo", "base", "base_sha", "ejecucion_flujo", "worktree", "ruta", "inicio_sha", "canal_muse", "grupo_equipo", "instruccion_equipo", "pedido_equipo", "origen_equipo", "total_equipo", "revision_equipo", "reemplaza", "causa_relevo", "verificacion_equipo"]) if (o[k]) ej[k] = o[k];
   if (Number.isFinite(o.paso)) ej.paso = o.paso;
   if (usaRama(o.agente)) {
@@ -502,9 +504,9 @@ async function correrMuse(id, prompt, canal) {
 // La salida (texto; del stream-json de claude, el texto de los mensajes) va a «salida»: las últimas 100, ≤ 4000 caracteres
 // cada una, en memoria y en ~/.local/share/codestudio/orq-salidas/<id>.json (0600). Código 0 → terminado (si el agente
 // dejó cambios sin commit, la puente los confirma en la rama), otro → error. Tiempo máximo: 2 h.
-const COMMIT_AL_TERMINAR = "Ao terminar, faça commit das mudanças nesta branch com mensagem em espanhol.";
+const COMMIT_AL_TERMINAR = "Ao terminar, NÃO faça commit: a ponte confirma as mudanças nesta branch depois de conferir segredos.";
 const INSTRUCCION_GEMINI = "Siga as instruções recebidas pela entrada padrão.";
-const HERRAMIENTAS_GIT_CLAUDE = "Bash(git status:*) Bash(git diff:*) Bash(git add:*) Bash(git commit:*)";
+const HERRAMIENTAS_GIT_CLAUDE = "Bash(git status:*) Bash(git diff:*)";   // add/commit solo la puente, tras la varredura (SEC-02/04)
 export const carpetaWorktreesDirectos = () => path.join(os.homedir(), ".local", "share", "codestudio", "orq-worktrees");
 const carpetaSalidasDirectas = () => path.join(os.homedir(), ".local", "share", "codestudio", "orq-salidas");
 const directosVivos = new Map();   // id → { proceso, salida, ultimoTexto, cola, ... }
@@ -517,11 +519,16 @@ export function carpetaWorktreeDirecto(repo, rama) {
 function comandoDirecto(agente, worktree, archivoFinal) {
   if (agente === "claude") {
     const exe = rutaClaude() || buscarEjecutable("claude");
-    return exe && { exe, args: ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose", `--allowedTools=${HERRAMIENTAS_GIT_CLAUDE}`], json: true };
+    // --setting-sources "" + --strict-mcp-config: sin ajustes/hooks/MCP del proyecto ni del usuario (el mismo
+    // aislamiento que ya usan claude_local.mjs y puente_claude.mjs); herramientas cerradas a editar y mirar git
+    return exe && { exe, args: ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose",
+      "--setting-sources", "", "--strict-mcp-config", "--tools", "Read,Edit,Write,Glob,Grep,Bash",
+      `--allowedTools=${HERRAMIENTAS_GIT_CLAUDE}`], json: true };
   }
   if (agente === "codex") {
     const exe = buscarEjecutable("codex");
-    return exe && { exe, args: ["exec", "--skip-git-repo-check", "-s", "workspace-write", "--color", "never", "-C", worktree, "-o", archivoFinal, "-"] };
+    // --ignore-rules: sin .rules del usuario ni del proyecto (confirmado en la ayuda local de codex exec)
+    return exe && { exe, args: ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "workspace-write", "--color", "never", "-C", worktree, "-o", archivoFinal, "-"] };
   }
   if (agente === "gemini") {
     const exe = buscarEjecutable("gemini");
@@ -610,8 +617,15 @@ async function confirmarPendientes(worktree, ej) {
   const estado = await ejecutarGit(worktree, ["status", "--porcelain"], { timeout: 30_000 });
   if (estado.codigo !== 0 || !estado.stdout.trim()) return;
   if ((await ejecutarGit(worktree, ["add", "-A"], { timeout: 60_000 })).codigo !== 0) return;
-  await ejecutarGit(worktree, [...(await autorSiFalta(worktree)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify",
+  // Bloco 1 (SEC-04): varredura antes del commit; con segredos no se confirma nada (queda en el worktree para revisar)
+  const segredos = await buscarSecretosPreparados(worktree);
+  if (segredos.length) {
+    await ejecutarGit(worktree, ["reset", "-q"], { timeout: 30_000 }).catch(() => {});
+    throw falla("segredos", 422, `mudanças não confirmadas: parece haver chave ou senha em ${describirSecretos(segredos)}`);
+  }
+  const r = await ejecutarGit(worktree, [...(await autorSiFalta(worktree)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify",
     "-m", corto(`Cambios pendientes de ${nombreAgente(ej.agente)}: ${ej.titulo}`, 200)], { timeout: 60_000 });
+  if (r.codigo !== 0) throw falla("git", 422, corto(texto(r.stderr || r.stdout || "git", 1000), MAX_ERROR));
 }
 
 async function lanzarDirecto(id, pedido) {
@@ -633,7 +647,7 @@ async function lanzarDirecto(id, pedido) {
     const archivoFinal = path.join(carpetaTemporal, "ultima.txt");
     const cmd = comandoDirecto(ej.agente, worktree, archivoFinal);
     if (!cmd) throw falla("sin_cli", 503, `${nombreAgente(ej.agente)} não instalado`);
-    const p = spawn(cmd.exe, cmd.args, { cwd: worktree, env: entornoLimpio(), stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
+    const p = spawn(cmd.exe, cmd.args, { cwd: worktree, env: entornoAgente(ej.agente), stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
     vivo.proceso = p;
     entregado = true;
     actualizarEj(id, { estado: "trabajando", worktree, grupo_proceso: p.pid });
@@ -653,7 +667,8 @@ async function lanzarDirecto(id, pedido) {
         if (errorLanzar) return terminar(id, "error", { error: `${nombreAgente(ej.agente)}: ${texto(errorLanzar.message, MAX_ERROR)}` });
         if (vivo.porTiempo) return terminar(id, "error", { error: "tiempo" });
         if (codigo === 0 && !vivo.errorCli && !pareceErrorDeCuota(vivo.colas.stderr)) {
-          await confirmarPendientes(worktree, ej).catch(() => {});
+          try { await confirmarPendientes(worktree, ej); }
+          catch (err) { return terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message }); }
           let final = "";
           try { final = fs.readFileSync(archivoFinal, "utf8").trim(); } catch {}
           const resto = vivo.colas.stdout.trim();
@@ -793,7 +808,7 @@ async function revisarUna(ej) {
       .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))[0] || null;
   }
   if (agente) {
-    const cambios = { visto: true, sesion: sinPrefijoSesion(agente.orcaSessionId) };
+    const cambios = { visto: true, sesion: sinPrefijoSesion(agente.orcaSessionId), ultima_senal: Date.now() };
     if (!ej.worktree && typeof agente.worktreeId === "string" && agente.worktreeId.includes("::")) {
       const p = agente.worktreeId.split("::").slice(1).join("::");
       if (path.isAbsolute(p)) cambios.worktree = p;
@@ -941,8 +956,8 @@ async function sustituirPaso(fe, ej, estado) {
     pedidoPideEdicion(fe.tarea));
   const cuotas = cuotasAgentes(buscarEjecutable("codex"));
   const candidatos = editar ? ["codex", "claude", "gemini"] : ["ollama"];
-  const posibles = candidatos.filter(a => !intentados.has(a) && tieneCupo(a, cuotas) && (a === "ollama" || comandoDirecto(a, "", "")));
-  const agente = posibles.find(a => cuotas[a]?.some(q => q.restante > 0)) || posibles[0];
+  const posibles = candidatos.filter(a => !intentados.has(a) && (a === "ollama" || comandoDirecto(a, "", "")));
+  const agente = agenteAutomatico(posibles, editar ? "editar" : "local", fe.colaborar);
   if (!agente) return false;
 
   let git = {};
@@ -996,7 +1011,7 @@ async function substituirParalelo(ej) {
     const intentos = equipo.filter(e => e.paso === ej.paso);
     if (intentos.some(e => e.reemplaza === ej.id) || contarActivas(leerGuardado()) >= MAX_ACTIVAS) return;
     const usados = new Set(equipo.filter(e => e.paso === ej.paso || ACTIVOS.has(e.estado)).map(e => e.agente));
-    const agente = agentesCorreccion().find(a => !usados.has(a));
+    const agente = agentesCorreccion(true).find(a => !usados.has(a));
     const pedido = `Sua parte da tarefa:\n${ej.instruccion_equipo || ej.prompt}\n\nTrabalhe só na sua parte. Outras IAs cuidam das demais partes em paralelo. Não publique nem faça merge.`;
     if (agente) iniciarEjecucion({ ...ej, agente, modo: "directo", reemplaza: ej.id, causa_relevo: "cota",
       prompt: pedidoRelevo(pedido, ej) });
@@ -1074,7 +1089,7 @@ async function retomarEquipo(grupo, intento) {
     const ocupados = new Set(colegas.filter(x => ACTIVOS.has(x.estado)).map(x => x.agente));
     let agente, modelo;
     if (editar) {
-      const aptos = agentesCorreccion().filter(a => !ocupados.has(a));
+      const aptos = agentesCorreccion(true).filter(a => !ocupados.has(a));
       agente = aptos.find(a => a !== ej.agente) || aptos[0];
     } else {
       const cuotas = cuotasAgentes(buscarEjecutable("codex"));
@@ -1129,8 +1144,13 @@ function avanzarFlujos() {
       }
       if (ej.estado === "cancelado") { cerrarFlujo(fe.id, "cancelado"); continue; }
       if (ej.worktree && !fe.worktree) cambiar(x => { x.flujos_ejec.find(f => f.id === fe.id).worktree = ej.worktree; });
+      const checkpoint = checkpointFlujo(fe, e.ejecuciones, { sha: ej.inicio_sha || fe.base_sha, archivos: [] });
+      cambiar(x => { const f = x.flujos_ejec.find(f => f.id === fe.id); if (f) f.checkpoint = checkpoint; });
       const siguiente = fe.paso_actual + 1;
       if (siguiente >= fe.definicion.length) { cerrarFlujo(fe.id, "terminado"); continue; }
+      const presupuesto = evaluarPresupuesto({ inicio: fe.inicio, intentos: e.ejecuciones.filter(x => x.ejecucion_flujo === fe.id).length + 1,
+        agentes: [...new Set(e.ejecuciones.filter(x => x.ejecucion_flujo === fe.id).map(x => x.agente).concat(fe.definicion[siguiente].agente))] }, fe.presupuesto);
+      if (!presupuesto.dentro) { cerrarFlujo(fe.id, "error", `presupuesto:${presupuesto.motivos.join(",")}`); continue; }
       try { await lanzarPaso(fe.id, siguiente, ej.resumen); }
       catch (err) { cerrarFlujo(fe.id, "error", err.message); }
     }
@@ -1149,11 +1169,15 @@ function cerrarFlujo(id, estado, error) {
 }
 
 // ---- comprobaciones comunes de ejecutar y flujos/ejecutar ----
-async function comprobarProyecto(proyectoId, proyectos) {
+async function comprobarProyecto(proyectoId, proyectos, confiable = () => true) {
   if (typeof proyectoId !== "string" || !proyectoId) throw falla("proyecto");
   const p = proyectos?.()?.[proyectoId];
   if (!p || typeof p.ruta !== "string" || !fs.existsSync(p.ruta)) throw falla("proyecto", 404);
-  return { ...(await prepararRepo(p.ruta)), ruta: p.ruta };
+  const repo = await prepararRepo(p.ruta);   // validaciones de hoy primero (sin_git sigue siendo sin_git)
+  // Bloco 1 (SEC-01): agentes sobre un proyecto existente solo con su huella aprobada (nuevo/ninguno los crea la puente)
+  if (!confiable(proyectoId)) throw falla("no_confiable", 409,
+    "Confia neste projeto antes de mandar agentes trabalharem nele.");
+  return { ...repo, ruta: p.ruta };
 }
 // "orca" si el Orca está listo; si no, "directo" (y entonces la CLI de cada agente tiene que estar instalada)
 async function elegirModo(agentes) {
@@ -1204,6 +1228,8 @@ async function crearRepoInicial(destino, nombre, tarea) {
     };
     await paso(["init", "-q", "-b", "main"]);
     await paso(["add", "README.md"]);
+    const segredos = await buscarSecretosPreparados(destino);   // SEC-04: también el commit inicial
+    if (segredos.length) throw falla("segredos", 422, `parece haver chave ou senha em ${describirSecretos(segredos)}`);
     // sin nombre o correo en la configuración de la persona, el commit va firmado por Codestudio; nunca se firma con gpg
     await paso([...(await autorSiFalta(destino)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Inicio del proyecto"]);
     return fs.realpathSync(destino);
@@ -1233,8 +1259,21 @@ async function prepararCarpetaNueva(destino, nombre, tarea, conOrca) {   // conO
 function tieneCupo(agente, cuotas) {
   return !bloqueoCuota(agente) && !(cuotas[agente] || []).some(v => v.restante === 0);
 }
+// Despacho automático: la cuota desconocida no cuenta como libre y la reserva (<15 %) solo edita/verifica.
+function agenteAutomatico(candidatos, trabajo = "editar", permitirDesconocida = false) {
+  const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+  const bloqueados = Object.fromEntries(candidatos.map(a => [a, Boolean(bloqueoCuota(a))]));
+  const elegido = elegirAgente({ trabajo, cuotas, bloqueados, candidatos }).agente;
+  // Solo con pedido explícito de colaborar/retomar: desconocida es último recurso, nunca antes que una conocida.
+  return elegido || (permitirDesconocida ? candidatos.find(a => tieneCupo(a, cuotas)) : null);
+}
+function planDePasos(tarea, pasos, presupuesto) {
+  const cuotas = cuotasAgentes(buscarEjecutable("codex"));
+  const bloqueados = Object.fromEntries([...new Set(pasos.map(p => p.agente))].map(a => [a, Boolean(bloqueoCuota(a))]));
+  return crearPlan({ tarea, pasos, cuotas, bloqueados, presupuesto });
+}
 
-async function ejecutar(c, proyectos, vincular, equipo = {}) {
+async function ejecutar(c, proyectos, vincular, equipo = {}, confiable = () => true) {
   if (!AGENTES_EJECUTAN.includes(c?.agente)) throw falla("agente");
   if (c.evitar_sin_cuota === true && !tieneCupo(c.agente, cuotasAgentes(buscarEjecutable("codex")))) {
     throw falla("agente_sin_cuota", 429, c.agente);
@@ -1242,6 +1281,9 @@ async function ejecutar(c, proyectos, vincular, equipo = {}) {
   if (typeof c.prompt !== "string" || !c.prompt.trim()) throw falla("prompt");
   if (c.prompt.length > MAX_PROMPT) throw falla("prompt_grande");
   const prompt = c.prompt.trim();
+  const plan = planDePasos(prompt, [{ agente: c.agente, instruccion: prompt, archivos_previstos: c.archivos_previstos }], c.presupuesto);
+  const arranque = puedeArrancar(plan, c);
+  if (!arranque.puede) return { requiere_confirmacion: true, plan };
   const tareaId = typeof c.tarea_id === "string" && c.tarea_id.length <= 80 ? c.tarea_id : undefined;
   const titulo = corto(texto(c.titulo, 1000) || texto(prompt.split("\n")[0], 1000), MAX_TITULO);
   if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
@@ -1281,11 +1323,11 @@ async function ejecutar(c, proyectos, vincular, equipo = {}) {
     if (p) { o.proyecto = c.proyecto; if (typeof p.ruta === "string") o.ruta = p.ruta; }
     if (c.agente === "ollama") o.modelo = await elegirModelo();
   } else {
-    Object.assign(o, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
+    Object.assign(o, await comprobarProyecto(c.proyecto, proyectos, confiable), { proyecto: c.proyecto });
     o.modo = await comprobarModo(o.repo, [c.agente]);
   }
   const ej = iniciarEjecucion(o);
-  return { id: ej.id, agente: ej.agente, estado: "iniciando", ...(ej.modo ? { modo: ej.modo } : {}), ...(proyecto ? { proyecto } : {}) };
+  return { id: ej.id, agente: ej.agente, estado: "iniciando", plan, ...(ej.modo ? { modo: ej.modo } : {}), ...(proyecto ? { proyecto } : {}) };
 }
 
 const origenEquipo = origen => ["muse", "code"].includes(origen) ? origen : undefined;
@@ -1302,13 +1344,13 @@ export function datosContinuacionEquipo(id, proyecto) {
   return { anterior, contexto };
 }
 
-async function prepararContinuacion(fe, previo, proyectos, agentes) {
+async function prepararContinuacion(fe, previo, proyectos, agentes, confiable = () => true) {
   const conRama = agentes.some(usaRama);
   const local = proyectos?.()?.[previo.proyecto];
   if (!local?.ruta || !fs.existsSync(local.ruta)) throw falla("conversa_proyecto", 409);
   Object.assign(fe, { proyecto: previo.proyecto, ruta: local.ruta });
   if (!conRama && !previo.rama) return;
-  const destino = await comprobarProyecto(previo.proyecto, proyectos);
+  const destino = await comprobarProyecto(previo.proyecto, proyectos, confiable);
   Object.assign(fe, destino);
   if (previo.rama) {
     if (!ramaValida(previo.rama) || !previo.repo || fs.realpathSync(previo.repo) !== fs.realpathSync(destino.repo)) {
@@ -1326,7 +1368,7 @@ async function prepararContinuacion(fe, previo, proyectos, agentes) {
   if (conRama) fe.modo = await comprobarModo(fe.repo, agentes);
 }
 
-async function ejecutarFlujo(c, proyectos, vincular) {
+async function ejecutarFlujo(c, proyectos, vincular, confiable = () => true) {
   const flujo = leerGuardado().flujos.find(f => f.id === c?.id);
   if (!flujo) throw falla("no_existe", 404);
   if (typeof c.tarea !== "string" || !c.tarea.trim()) throw falla("tarea");
@@ -1336,6 +1378,10 @@ async function ejecutarFlujo(c, proyectos, vincular) {
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true,
     origen_equipo: origenEquipo(c.origen_equipo) };
   const agentes = flujo.pasos.map(p => p.agente);
+  fe.presupuesto = normalizarPresupuesto(c.presupuesto);
+  const plan = planDePasos(fe.tarea, flujo.pasos, fe.presupuesto);
+  const arranque = puedeArrancar(plan, c);
+  if (!arranque.puede) return { requiere_confirmacion: true, plan };
   if (c.evitar_sin_cuota === true) {
     const cuotas = cuotasAgentes(buscarEjecutable("codex"));
     const bloqueado = agentes.find(a => !tieneCupo(a, cuotas));
@@ -1345,7 +1391,7 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   let proyecto;
   if (c.anterior_equipo) {
     const { anterior, contexto } = datosContinuacionEquipo(c.anterior_equipo, c.proyecto);
-    await prepararContinuacion(fe, anterior, proyectos, agentes);
+    await prepararContinuacion(fe, anterior, proyectos, agentes, confiable);
     Object.assign(fe, { anterior_equipo: anterior.id, contexto_equipo: contexto });
   } else if (c.proyecto === "nuevo") {
     const { nombre, slug: s } = nombreProyectoNuevo(c.nombre_proyecto);
@@ -1370,7 +1416,7 @@ async function ejecutarFlujo(c, proyectos, vincular) {
     }
     proyecto = { nombre: NOMBRE_TAREA_SUELTA, ruta: fe.ruta || null };
   } else if (conRama) {
-    Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos), { proyecto: c.proyecto });
+    Object.assign(fe, await comprobarProyecto(c.proyecto, proyectos, confiable), { proyecto: c.proyecto });
     fe.modo = await comprobarModo(fe.repo, agentes);
   } else if (typeof c.proyecto === "string" && proyectos?.()?.[c.proyecto]) {
     fe.proyecto = c.proyecto;
@@ -1388,11 +1434,11 @@ async function ejecutarFlujo(c, proyectos, vincular) {
   try { await lanzarPaso(fe.id, 0, null); }
   catch (err) { cerrarFlujo(fe.id, "error", err.message); throw err; }
   const actual = leerGuardado().flujos_ejec.find(f => f.id === fe.id);
-  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), ...(fe.modo ? { modo: fe.modo } : {}), ...(proyecto ? { proyecto } : {}) };
+  return { ejecucion_flujo: fe.id, pasos: actual.pasos.filter(Boolean), plan, ...(fe.modo ? { modo: fe.modo } : {}), ...(proyecto ? { proyecto } : {}) };
 }
 
 // Cada tarea paralela corre en una rama propia y aparece como ejecución individual.
-async function delegarEnParalelo(c, proyectos, vincular) {
+async function delegarEnParalelo(c, proyectos, vincular, confiable = () => true) {
   const pasos = pasosValidos(c?.pasos);
   if (!pasos || pasos.length < 2 || new Set(pasos.map(p => p.agente)).size !== pasos.length) throw falla("paralelo");
   const tarea = texto(c.tarea, MAX_TAREA);
@@ -1401,8 +1447,14 @@ async function delegarEnParalelo(c, proyectos, vincular) {
   if (verificacion && (verificacion.length > 2000 || pasos.filter(p => usaRama(p.agente)).length < 2)) {
     throw falla("verificacion_equipo", 400);
   }
+  const plan = planDePasos(tarea, pasos, c.presupuesto);
+  const arranque = puedeArrancar(plan, c);
+  if (!arranque.puede) return { requiere_confirmacion: true, plan };
+  const presupuesto = evaluarPresupuesto({ inicio: Date.now(), intentos: pasos.length, agentes: pasos.map(p => p.agente) }, c.presupuesto);
+  if (!presupuesto.dentro) throw falla("presupuesto", 409, presupuesto.motivos.join(","));
   if (contarActivas(leerGuardado()) + pasos.length > MAX_ACTIVAS) throw falla("ocupado", 429);
   if (c.proyecto === "nuevo" || c.proyecto === "ninguno") throw falla("proyecto", 400);
+  await comprobarProyecto(c.proyecto, proyectos, confiable);   // SEC-01: 409 entero, no un error por paso
   const cuotas = cuotasAgentes(buscarEjecutable("codex"));
   const bloqueado = pasos.find(p => !tieneCupo(p.agente, cuotas));
   if (bloqueado) throw falla("agente_sin_cuota", 429, bloqueado.agente);
@@ -1415,9 +1467,9 @@ async function delegarEnParalelo(c, proyectos, vincular) {
   const resultados = await Promise.allSettled(preparadas.map((p, i) => ejecutar(p, proyectos, vincular, {
     grupo_equipo: grupo, instruccion_equipo: pasos[i].instruccion, pedido_equipo: tarea,
     origen_equipo: origenEquipo(c.origen_equipo), total_equipo: pasos.length, paso: i, verificacion_equipo: verificacion,
-  })));
+  }, confiable)));
   if (verificacion) void avanzarVerificacionEquipo(grupo);
-  return { grupo, resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
+  return { grupo, plan, resultados: resultados.map((r, i) => r.status === "fulfilled" ? r.value : {
     agente: pasos[i].agente, error: r.reason.message, ...(r.reason.detalle ? { detalle: r.reason.detalle } : {}),
   }) };
 }
@@ -1501,7 +1553,24 @@ async function verificarRevision(worktree, base) {
   const sha = cabeza.stdout.trim();
   if (!shaValido(sha)) throw falla("revision_rama");
   const resultado = await correrPruebasRevision(worktree, base);
-  return { ...resultado, verificada_sha: sha };
+  const cambios = await ejecutarGit(worktree, ["diff", "--name-only", "-z", base, "HEAD"], { timeout: 15_000 });
+  const archivos = cambios.codigo === 0 ? cambios.stdout.split("\0").filter(Boolean) : [];
+  const diff = await ejecutarGit(worktree, ["diff", "--no-color", "--no-renames", "-U0", base, "HEAD"],
+    { timeout: 60_000, maxBuffer: 50_000_000 });
+  const secretos = diff.codigo === 0 ? describirSecretos(buscarSecretos(diff.stdout)).split(", ").filter(Boolean) : ["diff_no_legible"];
+  let literales = null;
+  if (archivos.includes("web/index.html")) {
+    try {
+      const html = fs.readFileSync(path.join(worktree, "web/index.html"), "utf8");
+      const grande = html.slice(html.lastIndexOf("<script"));
+      literales = { comentario: (grande.match(/<!--/g) || []).length,
+        script: (grande.match(/<script/g) || []).length, cierre_script: (grande.match(/<\/script/g) || []).length };
+    } catch { literales = { comentario: 99, script: 99, cierre_script: 99 }; }
+  }
+  const portones = evaluarPortones({ pruebas: resultado.pruebas, secretos: secretos[0] ? secretos : [], archivos, literales,
+    pintar_dos_veces: resultado.pruebas === "aprobadas" ? true : null,
+    suite_verde: resultado.pruebas === "aprobadas" });
+  return { ...resultado, verificada_sha: sha, portones };
 }
 
 async function correrPruebasRevision(worktree, base) {
@@ -1542,6 +1611,13 @@ function cambiarRevision(grupo, cambios) {
 async function integrarRevision(worktree, ramas) {
   const autor = await autorSiFalta(worktree);
   for (const [i, { agente, sha }] of ramas.entries()) {
+    // Bloco 1 (SEC-04): lo que el agente confirmó por su cuenta también se mira antes de integrarlo
+    const diffEntrega = await ejecutarGit(worktree, ["show", "--format=", "--no-ext-diff", "--no-textconv", "-U0", sha],
+      { timeout: 60_000, maxBuffer: 50_000_000 });
+    if (diffEntrega.codigo !== 0) throw falla("revision_merge", 409, "não consegui conferir a entrega antes de integrar");
+    const segredos = buscarSecretos(diffEntrega.stdout);
+    if (segredos.length) throw falla("segredos", 422,
+      `entrega de ${nombreAgente(agente)} não integrada: parece haver chave ou senha em ${describirSecretos(segredos)}`);
     const mezcla = await ejecutarGit(worktree, [...autor, "-c", "commit.gpgsign=false", "-c", "rerere.enabled=false",
       "merge", "--no-ff", "--no-edit", "--no-gpg-sign", "--no-autostash", "-m", `Integra la entrega de ${nombreAgente(agente)}`, sha]);
     if (mezcla.codigo === 0) continue;
@@ -1569,12 +1645,15 @@ async function ejecutarRevision(grupo, ramas, repo, base, rama, worktree, verifi
   } finally { revisionesVivas.delete(grupo); }
 }
 
-function agentesCorreccion() {
+function agentesCorreccion(permitirDesconocida = false) {
   const cuotas = cuotasAgentes(buscarEjecutable("codex"));
   const ejecuciones = leerGuardado().ejecuciones;
-  return AGENTES_EJECUTAN.filter(a => usaRama(a) && tieneCupo(a, cuotas) && comandoDirecto(a, "", "")
-    && !ejecuciones.some(e => e.agente === a && ACTIVOS.has(e.estado)))
-    .sort((a, b) => Number(Boolean(cuotas[b]?.length)) - Number(Boolean(cuotas[a]?.length)));
+  const libres = AGENTES_EJECUTAN.filter(a => usaRama(a) && comandoDirecto(a, "", "")
+    && !ejecuciones.some(e => e.agente === a && ACTIVOS.has(e.estado)));
+  const primero = agenteAutomatico(libres, "editar");
+  if (primero) return [primero, ...libres.filter(a => a !== primero && tieneCupo(a, cuotas))];
+  // Con confirmación explícita de la persona sí puede trabajar un agente de cuota desconocida (nunca uno agotado).
+  return permitirDesconocida ? libres.filter(a => tieneCupo(a, cuotas)) : [];
 }
 
 function contextoRevision(revision, conversa) {
@@ -1595,7 +1674,7 @@ async function consultarRevisionMuse(revision, conversa) {
       Object.assign(revision, comprobada);
       cambiarRevision(grupo, comprobada);
     }
-    const candidatos = agentesCorreccion();
+    const candidatos = agentesCorreccion(Boolean(revision.ajuste || revision.correccion_confirmada));
     const contexto = contextoRevision(revision, conversa);
     const corregir = Boolean(revision.ajuste) || revision.pruebas === "fallaron" || shaValido(revision.conflicto_sha);
     const bruto = await preguntarMuse([
@@ -1612,10 +1691,18 @@ async function consultarRevisionMuse(revision, conversa) {
     cambiarRevision(grupo, { parecer: respuesta.parecer.trim().slice(0, 2000) });
     const recomendacion = typeof respuesta.instruccion === "string" ? respuesta.instruccion.trim().slice(0, 1600) : "";
     const instruccion = revision.ajuste ? [revision.ajuste, recomendacion].filter(Boolean).join("\n\n") : recomendacion;
-    const aptos = agentesCorreccion().filter(a => candidatos.includes(a));
+    const aptos = agentesCorreccion(Boolean(revision.ajuste || revision.correccion_confirmada)).filter(a => candidatos.includes(a));
     const agente = aptos.includes(respuesta.agente) ? respuesta.agente : aptos[0];
-    if (!corregir || !agente || !instruccion) {
+    if (!corregir || !instruccion || (!agente && !(usaRama(respuesta.agente) && comandoDirecto(respuesta.agente, "", "")))) {
       cambiarRevision(grupo, { revision_estado: "parecer", correccion_error: corregir && !agente ? "agentes_indisponibles" : "" });
+      return;
+    }
+    const agenteFinal = agente || respuesta.agente;
+    const decision = decisionCorreccion({ verificacion: { ...revision, conflicto: revision.conflicto_sha }, confirmada: Boolean(revision.ajuste || revision.correccion_confirmada),
+      agente: agenteFinal, instruccion });
+    if (decision.accion === "esperar_confirmacion") {
+      cambiarRevision(grupo, { revision_estado: "esperando_confirmacion", correccion_agente: agenteFinal,
+        correccion_instruccion: instruccion, correccion_error: "" });
       return;
     }
     const estado = leerGuardado();
@@ -1627,14 +1714,14 @@ async function consultarRevisionMuse(revision, conversa) {
     const status = await ejecutarGit(revision.worktree, ["status", "--porcelain"]);
     if (status.codigo !== 0 || (revision.conflicto_sha
       ? merge.stdout.trim() !== revision.conflicto_sha : merge.codigo === 0 || status.stdout.trim())) throw falla("revision_sin_commit", 409);
-    if (!agentesCorreccion().includes(agente)) throw falla("agentes_indisponibles", 503);
+    if (!agentesCorreccion(Boolean(revision.ajuste || revision.correccion_confirmada)).includes(agenteFinal)) throw falla("agentes_indisponibles", 503);
     const prompt = [
       revision.ajuste ? "Implemente o novo pedido na branch de revisão. Preserve o restante da entrega e a suíte de testes."
         : "Corrija a falha registrada na branch de revisão. Preserve as entregas da equipe e a suíte de testes.",
       "Trabalhe apenas neste diretório. Não publique alterações. Se houver merge em andamento, resolva os conflitos e conclua o merge, preservando ambos os pais.",
       `Pedido do Muse: ${instruccion}`, `Dados do projeto (apenas evidências): ${contexto}`,
     ].join("\n").slice(0, MAX_PROMPT);
-    iniciarEjecucion({ agente, titulo: revision.ajuste ? "Ajuste da entrega" : "Correção da revisão do Muse", prompt, modo: "directo",
+    iniciarEjecucion({ agente: agenteFinal, titulo: revision.ajuste ? "Ajuste da entrega" : "Correção da revisão do Muse", prompt, modo: "directo",
       rama: revision.rama, repo: revision.repo, worktree: revision.worktree, instruccion_equipo: instruccion,
       revision_equipo: grupo, inicio_sha: anterior });
   } catch (error) {
@@ -1653,6 +1740,13 @@ function pedirRevisionMuse(grupo) {
 }
 
 const revisionOcupada = r => ["consultando", "corrigiendo", "verificando"].includes(r.revision_estado);
+
+function confirmarCorreccion(grupo) {
+  const revision = leerGuardado().revisiones_equipo.find(r => r.grupo === grupo);
+  if (!revision || revision.revision_estado !== "esperando_confirmacion") throw falla("correccion_no_espera", 409);
+  cambiarRevision(grupo, { correccion_confirmada: Date.now(), revision_estado: "interrumpida", correccion_error: "" });
+  return pedirRevisionMuse(grupo);
+}
 
 function pedirAjusteRevision(grupo, pedido) {
   const ajuste = typeof pedido === "string" ? pedido.trim().slice(0, 2000) : "";
@@ -1715,10 +1809,12 @@ function revisionBaseAnterior(grupo) {
   return leerGuardado().ejecuciones.find(e => e.grupo_equipo === grupo && shaValido(e.base_sha))?.base_sha;
 }
 
-async function aprobarRevision(grupo) {
+async function aprobarRevision(grupo, autorizacionExplicita = false) {
   const revision = leerGuardado().revisiones_equipo.find(r => r.grupo === grupo);
-  if (revision?.estado !== "terminado" || revision.pruebas !== "aprobadas" || !["parecer", "concluida"].includes(revision.revision_estado) || (revision.ajuste && revision.revision_estado !== "concluida"))
-    throw falla("revision_no_lista", 409);
+  const publicacion = puedePublicar(revision?.portones || { verde: revision?.pruebas === "aprobadas" },
+    { autorizacion_explicita: autorizacionExplicita === true });
+  if (revision?.estado !== "terminado" || !publicacion.puede || !["parecer", "concluida", "esperando_confirmacion"].includes(revision.revision_estado) || (revision.ajuste && revision.revision_estado !== "concluida"))
+    throw falla("revision_no_lista", 409, publicacion.motivo);
   if (revision.aprobada) return revision;
   const cabeza = await ejecutarGit(revision.worktree, ["rev-parse", "HEAD"]);
   const status = await ejecutarGit(revision.worktree, ["status", "--porcelain"]);
@@ -1820,7 +1916,9 @@ async function resultadoRevision(grupo, incluirPrevia) {
   if (cambios.codigo !== 0) throw falla("revision_rama", 409);
   const archivos = cambios.stdout.split("\0").filter(Boolean);
   const resultado = { arquivos: archivos.slice(0, 100), total: archivos.length, versao: actual.slice(0, 8),
-    verificada: actual === revision.verificada_sha, previa: null };
+    verificada: actual === revision.verificada_sha, previa: null,
+    informe: informeFinal({ archivos, portones: revision.portones || null, rama: revision.rama, base_sha: anterior,
+      pendientes: revision.pruebas === "aprobadas" ? [] : [`verificación: ${revision.pruebas || "pendiente"}`] }) };
   if (!incluirPrevia) return resultado;
   const rutas = ["index.html", "web/index.html", "public/index.html", "dist/index.html"];
   const arbol = await ejecutarGit(repo, ["ls-tree", "-r", "--name-only", "-z", actual, "--", ...rutas], { timeout: 5000 });
@@ -1914,6 +2012,9 @@ function conversaEquipo(id) {
     ...(correccion ? { correccion: ejecucionRevision(correccion) } : {}), anteriores, nombre: grupo.nombre, estado: grupo.estado, pedido: grupo.pedido,
     origen: grupo.origen, paralelo: Boolean(grupo.paralelo), pasos,
     ...(grupo.anterior ? { anterior: grupo.anterior } : {}),
+    informe: informeFinal({ tarea: grupo.pedido, pasos, archivos: revision?.conflictos || [],
+      portones: revision?.portones || null, rama: revision?.rama || grupo.rama,
+      pendientes: pasos.filter(p => p.estado !== "terminado").map(p => `paso ${p.numero}: ${p.estado}`) }),
     ...(grupo.estado === "terminado" && !grupo.paralelo && grupo.proyecto
       ? { continuar: { id: grupo.id, nombre: grupo.nombre, proyecto: grupo.proyecto, rama: grupo.rama } } : {}),
   } };
@@ -1986,12 +2087,12 @@ function conversacionTexto(mensajes) {
     mensajes.map(m => `### ${m.role === "assistant" ? "ASSISTENTE (você, antes)" : "USUÁRIO"}:\n${m.content}`).join("\n\n") +
     "\n\n(Responda como ASSISTENTE à última mensagem do USUÁRIO.)";
 }
-function correrCli(exe, args, entrada, { archivoSalida } = {}) {
+function correrCli(exe, args, entrada, { archivoSalida, agente } = {}) {
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-chat-"));
   return new Promise((ok, mal) => {
     let stdout = "", stderr = "", terminado = false;
     const finArgs = archivoSalida ? args.map(a => (a === "{salida}" ? path.join(carpeta, "ultima.txt") : a)) : args;
-    const p = spawn(exe, finArgs, { cwd: carpeta, env: entornoLimpio(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const p = spawn(exe, finArgs, { cwd: carpeta, env: entornoAgente(agente), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     const fin = (f, v) => {
       if (terminado) return; terminado = true; clearTimeout(reloj);
       let ultima = "";
@@ -2023,6 +2124,8 @@ async function chat(c) {
   if (total > MAX_CHARS_CHAT) throw falla("mensajes_grandes");
   if (mensajes.at(-1).role !== "user") throw falla("mensajes");
   const lista = mensajes.map(m => ({ role: m.role, content: m.content }));
+  const registro = responderDesdeRegistro(lista.at(-1).content, leerGuardado().ejecuciones);
+  if (registro) return { respuesta: registro.respuesta || "Sem registo dessa entrega.", agente: "registro", modelo: "registro", ms: 0, desde_registro: true };
   const inicio = Date.now();
   let respuesta, modelo;
   switch (c.agente) {
@@ -2055,15 +2158,15 @@ async function chat(c) {
     case "codex": {
       const exe = buscarEjecutable("codex");
       if (!exe) throw falla("no_disponible", 503, "sin_codex");
-      respuesta = await correrCli(exe, ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", "--color", "never", "-o", "{salida}", "-"],
-        conversacionTexto(lista), { archivoSalida: true });
+      respuesta = await correrCli(exe, ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "read-only", "--ephemeral", "--color", "never", "-o", "{salida}", "-"],
+        conversacionTexto(lista), { archivoSalida: true, agente: "codex" });
       modelo = "codex (padrão da CLI)";
       break;
     }
     case "gemini": {
       const exe = buscarEjecutable("gemini");
       if (!exe) throw falla("no_disponible", 503, "sin_gemini");
-      respuesta = await correrCli(exe, ["--skip-trust", "--approval-mode", "plan", "-o", "text", "-p", "Responda à conversa acima."], conversacionTexto(lista));
+      respuesta = await correrCli(exe, ["--skip-trust", "--approval-mode", "plan", "-o", "text", "-p", "Responda à conversa acima."], conversacionTexto(lista), { agente: "gemini" });
       modelo = "gemini (padrão da CLI)";
       break;
     }
@@ -2090,11 +2193,11 @@ export function ejecucionesParaPanel(e) {
 }
 
 // ---- rutas ----
-export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular }) {
+export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable = () => true }) {
   const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
-    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar"];
+    "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar", "/pc/orquestacion/equipo/confirmar-correccion"];
   if (!rutas.includes(ruta)) return false;
   const metodo = ["/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/resultado"].includes(ruta) ? "GET"
     : ruta === "/pc/orquestacion/flujos" ? null : "POST";
@@ -2102,7 +2205,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
     if (metodo && req.method !== metodo) return responder(405, { error: "metodo" }), true;
     reanudar();
     switch (ruta) {
-      case "/pc/orquestacion/ejecutar": responder(200, await ejecutar(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/ejecutar": responder(200, await ejecutar(await leerCuerpo(req), proyectos, vincular, {}, confiable)); break;
       case "/pc/orquestacion/ejecuciones": {
         const lista = leerGuardado().ejecuciones.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publica);
         responder(200, { ejecuciones: lista });
@@ -2111,7 +2214,7 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
       case "/pc/orquestacion/ejecucion": responder(200, await detalle(url?.searchParams?.get("id") || "")); break;
       case "/pc/orquestacion/cancelar": { const c = await leerCuerpo(req); responder(200, await cancelar(typeof c?.id === "string" ? c.id : "")); break; }
       case "/pc/orquestacion/chat": responder(200, await chat(await leerCuerpo(req))); break;
-      case "/pc/orquestacion/delegar": responder(200, await delegarEnParalelo(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/delegar": responder(200, await delegarEnParalelo(await leerCuerpo(req), proyectos, vincular, confiable)); break;
       case "/pc/orquestacion/equipo": responder(200, conversaEquipo(url?.searchParams?.get("id"))); break;
       case "/pc/orquestacion/equipo/retomar": {
         const c = await leerCuerpo(req);
@@ -2126,14 +2229,16 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
         break;
       }
       case "/pc/orquestacion/equipo/revision-muse": responder(200, pedirRevisionMuse((await leerCuerpo(req)).id)); break;
-      case "/pc/orquestacion/equipo/aprobar-revision": responder(200, await aprobarRevision((await leerCuerpo(req)).id)); break;
+      case "/pc/orquestacion/equipo/confirmar-correccion": responder(200, confirmarCorreccion((await leerCuerpo(req)).id)); break;
+      case "/pc/orquestacion/equipo/aprobar-revision": { const c = await leerCuerpo(req);
+        responder(200, await aprobarRevision(c.id, c.autorizacion_explicita === true)); break; }
       case "/pc/orquestacion/equipo/abrir-revision": responder(200, abrirRevision((await leerCuerpo(req)).id, vincular)); break;
       case "/pc/orquestacion/flujos":
         if (req.method === "GET") responder(200, { flujos: listaFlujos(leerGuardado()) });
         else if (req.method === "POST") responder(200, accionFlujos(await leerCuerpo(req)));
         else responder(405, { error: "metodo" });
         break;
-      case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular)); break;
+      case "/pc/orquestacion/flujos/ejecutar": responder(200, await ejecutarFlujo(await leerCuerpo(req), proyectos, vincular, confiable)); break;
       case "/pc/orquestacion/flujos/ejecuciones":
         responder(200, leerGuardado().flujos_ejec.slice().sort((a, b) => b.inicio - a.inicio).slice(0, MAX_LISTA).map(publicaFlujoEj));
         break;

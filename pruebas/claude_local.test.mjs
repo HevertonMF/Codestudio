@@ -29,9 +29,8 @@ const { MODELO_RAPIDO, MODELO_NORMAL, rutaClaude, claudeDisponible, precalentar,
 // Archivo de control del claude falso: se lee en cada mensaje, así
 // el modo vale igual para el proceso recién arrancado que para el
 // proceso caliente que dejó un pedido anterior.
-const CONTROL = path.join(os.tmpdir(), `codestudio-claude-control-${process.pid}.json`);
+const CONTROL = path.join(casa, "claude-control.json");   // en el HOME falso: el entorno del agente es mínimo (SEC-02)
 fs.writeFileSync(CONTROL, JSON.stringify({ modo: "respuesta" }));
-process.env.FAKE_CLAUDE_CONTROL = CONTROL;
 function ponerControl(control) {
   fs.writeFileSync(CONTROL, JSON.stringify({ modo: "respuesta", ...control }));
 }
@@ -44,7 +43,7 @@ function ponerControl(control) {
 // para que ningún proceso caliente muera en mitad del archivo.
 const GUION_CLAUDE = `#!/usr/bin/env node
 const fs = require("node:fs");
-const CONTROL = process.env.FAKE_CLAUDE_CONTROL;
+const CONTROL = require("node:path").join(process.env.HOME, "claude-control.json");
 function control() { try { return JSON.parse(fs.readFileSync(CONTROL, "utf8")); } catch { return {}; } }
 let buf = "", respondido = false;
 const sinUso = setTimeout(() => process.exit(0), 30000);
@@ -92,7 +91,6 @@ after(() => {
   matarFalsos();
   process.env.HOME = casaReal;
   delete process.env.CODESTUDIO_CLAUDE;
-  delete process.env.FAKE_CLAUDE_CONTROL;
   for (const d of [casa, dirFalso]) {
     if (d.startsWith(os.tmpdir())) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
   }

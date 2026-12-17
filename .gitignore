@@ -11,6 +11,7 @@ solucoes_antiguo/
 .dev.vars.*
 .env
 .env.*
+!.env.example
 .wrangler/
 node_modules/
 __pycache__/
@@ -24,3 +25,5 @@ escritorio/dist/
 escritorio/ayudante/
 # la copia de web/ que el programa sirve siempre en 127.0.0.1 (la pone copiar_scripts.mjs)
 escritorio/web_local/
+# origen de actualización generado con la ruta absoluta de este PC
+escritorio/origen_actualizacion.json

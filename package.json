@@ -1,10 +1,11 @@
 {
   "name": "treino-entrevista",
   "private": true,
-  "description": "App de entrenamiento para entrevistas de programación (sitio estático + Cloudflare Worker con entrevistador IA vía Groq)",
+  "description": "Codestudio: IDE y oficina personal en Linux (Electron, editor y proyectos) con sitio y Cloudflare Worker",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "node pruebas/correr.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.163.0"

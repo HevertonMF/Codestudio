@@ -181,6 +181,10 @@ before(async () => {
   process.env.CODESTUDIO_MUSE_PUERTO = String(servidor.address().port);
   puente = await import("../scripts/puente_pc.mjs");
   orq = await import("../scripts/orquestracion.mjs");
+  // SEC-01: el proyecto de prueba queda confiable (huella aprobada), como haría la persona en el diálogo
+  const t = await llamar({ metodo: "GET", rota: `/pc/tareas?proyecto=${PROYECTO}` });
+  const conf = await llamar({ rota: "/pc/tareas/confiar", corpo: { proyecto: PROYECTO, huella: t.cuerpo.huella } });
+  assert.equal(conf.status, 200, JSON.stringify(conf.cuerpo));
 });
 after(async () => {
   await new Promise((ok) => { servidor.closeAllConnections?.(); servidor.close(ok); });
@@ -528,6 +532,9 @@ echo 'Resolvi as duas entregas'
     await esperarRevision(c => c?.revision?.estado === "conflicto");
     assert.equal((await post("aprobar-revision")).status, 409);
     assert.equal((await post("revision-muse")).status, 200);
+    const esperando = await esperarRevision(c => c?.revision?.revision_estado === "esperando_confirmacion");
+    assert.equal(esperando.correccion, undefined, "la corrección no arranca sin confirmación");
+    assert.equal((await post("confirmar-correccion")).status, 200);
     const conversa = await esperarRevision(c => ["concluida", "interrumpida"].includes(c?.revision?.revision_estado));
     assert.equal(conversa.revision.revision_estado, "concluida", JSON.stringify(conversa.revision));
     assert.equal(conversa.revision.pruebas, "aprobadas", conversa.revision.salida);
@@ -608,6 +615,8 @@ echo 'Entrega de ${agente}'
     git(repo, "add", "LEEME.md", "tests/fase.test.mjs");
     git(repo, "commit", "-qm", "Base para la prueba de fases");
     const base = git(repo, "rev-parse", "HEAD");
+    const t = await llamar({ metodo: "GET", rota: `/pc/tareas?proyecto=${PROYECTO}` });   // la huella cambió con la tarea nueva
+    await llamar({ rota: "/pc/tareas/confiar", corpo: { proyecto: PROYECTO, huella: t.cuerpo.huella } });
     muse.responder = () => "As duas entregas foram integradas e os testes passaram.";
     const rota = "/pc/orquestacion/equipo";
     const lanzamiento = await llamar({ rota: "/pc/orquestacion/delegar", corpo: {

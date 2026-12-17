@@ -17907,6 +17907,28 @@ SOFTWARE.
         confirm(titulo, { aviso, destaque: remoto ? t("Atenção: este servidor MySQL é remoto.") : "" }, ejecutar);
       }
 
+      // Bloco 5: la misma confirmación MySQL de siempre, pero esperable (true si confirma, false si cancela).
+      // Una sola a la vez: pedidos simultáneos comparten la misma promesa y no abren dos diálogos.
+      let confirmacionMysqlEnCursoIde = null;
+      async function confirmarMysqlPromesaIde(titulo, conexion, contexto = "") {
+        const clave = [titulo, conexion?.host || "", conexion?.base || ""].join("\n");
+        if (confirmacionMysqlEnCursoIde) {
+          if (confirmacionMysqlEnCursoIde.clave === clave) return confirmacionMysqlEnCursoIde.promesa;
+          await confirmacionMysqlEnCursoIde.promesa.catch(() => false);
+          return confirmarMysqlPromesaIde(titulo, conexion, contexto);
+        }
+        const promesa = new Promise(resolver => {
+          const dialogo = $("#confirmDialog");
+          let aprobado = false;
+          dialogo.addEventListener("close", () => resolver(aprobado), { once: true });
+          try { confirmarMysqlIde(titulo, conexion, () => { aprobado = true; }, contexto); }
+          catch (_) { resolver(false); }
+        });
+        confirmacionMysqlEnCursoIde = { clave, promesa };
+        try { return await promesa; }
+        finally { if (confirmacionMysqlEnCursoIde?.promesa === promesa) confirmacionMysqlEnCursoIde = null; }
+      }
+
       async function gestionarSqlIde(accion, destino = destinoBancoIde(), aviso = null) {
         const est = ide;
         if (!herramientasProyectoPcIde(est) || !destino || est.operacionSqlIde) return;
@@ -18477,7 +18499,9 @@ SOFTWARE.
         vista.resultado = null; vista.resultadoCaja.replaceChildren();
         vista.estado.classList.remove("con-errores"); vista.estado.textContent = t("Executando consulta…");
         try {
-          const resultado = await solicitarPuenteIde("/mysql/consulta", { datos: { ...datos, sql, soloLectura }, espera: 35000 });
+          const resultado = await solicitarPuenteIde("/mysql/consulta", {
+            datos: { ...datos, sql, soloLectura, ...(confirmado ? { confirmado: true } : {}) }, espera: 35000
+          });
           if (panel.isConnected) pintarResultadoMysqlIde(vista, resultado);
         } catch (error) {
           if (panel.isConnected) {
@@ -18558,7 +18582,36 @@ SOFTWARE.
         return resumenEscritorioIde.enCurso;
       }
 
-      async function solicitarPuenteIde(ruta, { datos, publico = false, espera = 10000, token = tokenPuenteIde() } = {}) {
+      // Bloco 5: diálogo existente «Confiar neste projeto» fuera de la demo. Una sola vez por proyecto:
+      // pedidos simultáneos del mismo proyecto comparten promesa; otro proyecto espera a que cierre.
+      let confianzaEnCursoIde = null;
+      async function pedirConfianzaProyectoIde(proyecto, token) {
+        if (confianzaEnCursoIde) {
+          if (confianzaEnCursoIde.proyecto === proyecto) return confianzaEnCursoIde.promesa;
+          await confianzaEnCursoIde.promesa.catch(() => false);
+          return pedirConfianzaProyectoIde(proyecto, token);
+        }
+        const promesa = (async () => {
+          try {
+            const { tareas, huella } = await solicitarPuenteIde("/tareas?" + new URLSearchParams({ proyecto }), { token });
+            if (!huella) return false;
+            const cuerpos = window.codestudioNativo ? await leerCuerposTareasIde(proyecto) : [];
+            const comandos = comoLista(tareas).map(({ comando }) => comando).join("\n");
+            const aceptado = await confirmarDisenoIde(t("Confiar neste projeto?"), {
+              aviso: t("O projeto define os comandos abaixo. Eles rodam no seu PC."),
+              lista: cuerpos.length ? comandos + "\n\n" + t("Arquivos cobertos pela confiança") + "\n\n" + cuerpos.join("\n\n") : comandos
+            });
+            if (!aceptado) return false;
+            await solicitarPuenteIde("/tareas/confiar", { datos: { proyecto, huella }, token });
+            return true;
+          } catch (_) { return false; }
+        })();
+        confianzaEnCursoIde = { proyecto, promesa };
+        try { return await promesa; }
+        finally { if (confianzaEnCursoIde?.promesa === promesa) confianzaEnCursoIde = null; }
+      }
+
+      async function solicitarPuenteIde(ruta, { datos, publico = false, espera = 10000, token = tokenPuenteIde(), reintentoConfianza = false, reintentoMysql = false } = {}) {
         if (!publico && !token) throw new Error("token");
         const cabeceras = {};
         if (!publico) cabeceras["X-Codestudio-Token"] = token;
@@ -18598,6 +18651,23 @@ SOFTWARE.
         } catch (error) {
           if (control.signal.aborted) throw new Error("timeout");
           if (error instanceof TypeError) throw new Error("conexion");
+          // Bloco 5: falta de confianza fuera de la demo abre el diálogo existente y repite una sola vez.
+          // La demo conserva su flujo propio (cancelar devuelve null allí, como hoy).
+          if (!publico && !reintentoConfianza && error.estado === 409 && error.message === "no_confiable" &&
+              !ruta.startsWith("/demo/iniciar")) {
+            const proyecto = typeof datos?.proyecto === "string" ? datos.proyecto
+              : new URLSearchParams(ruta.split("?")[1] || "").get("proyecto");
+            if (proyecto && await pedirConfianzaProyectoIde(proyecto, token))
+              return solicitarPuenteIde(ruta, { datos, publico, espera, token, reintentoConfianza: true, reintentoMysql });
+          }
+          // Bloco 5: 428 de MySQL muestra la confirmación existente y repite una vez con confirmado:true.
+          if (!publico && !reintentoMysql && error.estado === 428 && error.message === "confirmar" &&
+              ruta.startsWith("/mysql/") && datos && !datos.confirmado) {
+            const titulo = datos.soloLectura === false
+              ? t("Executar consulta com permissão de escrita?") : t("Ligar a este servidor MySQL?");
+            if (await confirmarMysqlPromesaIde(titulo, { host: datos.host, base: datos.base, local: error.local }))
+              return solicitarPuenteIde(ruta, { datos: { ...datos, confirmado: true }, publico, espera, token, reintentoConfianza, reintentoMysql: true });
+          }
           throw error;
         } finally { clearTimeout(reloj); }
       }
@@ -18881,7 +18951,11 @@ SOFTWARE.
       });
       const arbolPcIde = proyecto => solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto }), { espera: 30000 });
       async function flujoPcIde(ruta, parametros, token = tokenPuenteIde()) {
-        const { bilhete } = await solicitarPuenteIde("/bilhete", { datos: { canal: "/pc" + ruta }, token });
+        // Bloco 5: el bilhete va ligado al recurso (proceso/salida/proyecto) para que la puente lo imponga.
+        const recurso = parametros?.id ?? parametros?.proyecto;
+        const { bilhete } = await solicitarPuenteIde("/bilhete", {
+          datos: { canal: "/pc" + ruta, ...(recurso != null ? { recurso: String(recurso) } : {}) }, token
+        });
         if (typeof bilhete !== "string" || !bilhete || token !== tokenPuenteIde()) throw new Error("token");
         return new EventSource(AYUDANTE + "/pc" + ruta + "?" + new URLSearchParams({ ...parametros, bilhete }));
       }

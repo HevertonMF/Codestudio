@@ -33,7 +33,7 @@ test("R7-1: el adaptador debugpy arranca con PYTHONSAFEPATH=1 y cwd fuera del pr
 });
 
 test("R7-2: /pc/dap/conectar solo acepta puertos abiertos por la propia puente", () => {
-  const c = cuerpo(lenguajes, "function conectarDap(puerto) {", "// Node: el depurador de JavaScript");
+  const c = cuerpo(lenguajes, "function conectarDap(puerto, confiable = () => true) {", "// Node: el depurador de JavaScript");
   assert.ok(c.includes("servidoresPython") || c.includes("servidoresNode") || c.includes("puertosDap") || c.includes("puertosPermitidos") || c.includes("dapPermitido"),
     "conectarDap debe comprobar el puerto contra los servidores que abrió la propia puente");
 });

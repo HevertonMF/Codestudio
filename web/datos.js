@@ -1,3 +1,5 @@
+// Generado por exportar_web.py desde datos/: no editar a mano.
+// Para cambiarlo, edita datos/ y vuelve a correr: python3 exportar_web.py
 window.DATOS = {
  "problemas": [
   {

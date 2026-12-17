@@ -26,13 +26,13 @@ export const ARCHIVO_DB = path.join(os.homedir(), ".local", "share", "codestudio
 export const EMAIL_LOCAL = "local@codestudio.local", NOMBRE_LOCAL = "local";
 export const MODELO_LOCAL = "local-normal", MODELO_LOCAL_RAPIDO = "local-rapido";
 export const MAX_CUERPO = 8 * 1024 * 1024;   // el pedido más grande del sitio: un pedazo de 1 MB o un proyecto (~1 MB)
-const SESION_SEG = 30 * 24 * 3600, ADMIN_SEG = 30 * 24 * 3600;   // los mismos de worker.js
+const SESION_SEG = 30 * 24 * 3600, ADMIN_SEG = 12 * 3600;   // los mismos de worker.js
 const ESPERA_OLLAMA = 120_000;
 
 // Los [[ratelimits]] de wrangler.toml (mismos nombres, límite por minuto)
 export const LIMITES = {
   LIMITE: 8, LIMITE_LOGIN: 10, LIMITE_EMAIL: 5, LIMITE_EXPLICAR: 5, LIMITE_COMPLETAR: 5, LIMITE_ASISTENTE: 6,
-  LIMITE_PUBLICO: 3, LIMITE_ESCRITURA: 120, LIMITE_PEDAZOS: 1200,
+  LIMITE_PUBLICO: 3, LIMITE_ESCRITURA: 120, LIMITE_PEDAZOS: 1200, LIMITE_LECTURA: 60,
 };
 
 // ---- dónde está el worker: en el programa empaquetado, ayudante/sitio/worker.mjs (copiar_scripts.mjs); en el repositorio,
@@ -198,17 +198,15 @@ export async function crearApiLocal({ archivoDb = ARCHIVO_DB, sitio = carpetaSit
   }
   const usuarioLocal = Number(u.id);
 
-  // admin (Publicações) para el usuario local: clave al azar de este proceso, con el formato que lee worker.js
+  // admin (Publicações) para el usuario local: clave al azar de este proceso y sesión revocable en la base local
   const claveAdmin = `pbkdf2$100000$${crypto.randomBytes(16).toString("base64")}$${crypto.randomBytes(32).toString("base64")}`;
-  const firmaAdmin = texto => b64url(crypto.createHmac("sha256", "admin:" + claveAdmin).update(texto).digest());
-  const adminValido = v => {
-    const m = String(v || "").match(/^(\d{1,12})\.([A-Za-z0-9_-]{20,100})$/);
-    return !!m && Number(m[1]) > Date.now() / 1000 && m[2] === firmaAdmin(m[1]);
-  };
+  const adminValido = v => !!v && v.length <= 100 && !!db.prepare("SELECT 1 FROM sesiones_admin WHERE token_hash = ? AND expira_en > ?")
+    .get(sha256b64(v), Math.floor(Date.now() / 1000));
 
   const limitadores = Object.fromEntries(Object.entries(LIMITES).map(([n, l]) => [n, crearLimitador(l)]));
   const entorno = {
     DB: crearD1(db), ...limitadores,
+    ENTORNO: "desarrollo",   // IA local: sin tope de Groq en el PC (nunca sale a la red)
     ASSETS: { fetch: async () => new Response("no encontrado", { status: 404 }) },   // las telas las sirve el programa
     GROQ_API_KEY: "local", MODELO: MODELO_LOCAL, MODELO_RAPIDO: MODELO_LOCAL_RAPIDO,
     ADMIN_EMAIL: EMAIL_LOCAL, ADMIN_USUARIO: NOMBRE_LOCAL, ADMIN_CLAVE: claveAdmin,
@@ -234,8 +232,10 @@ export async function crearApiLocal({ archivoDb = ARCHIVO_DB, sitio = carpetaSit
       nuevas.push(`sesion=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESION_SEG}`);
     }
     if (usuario === usuarioLocal && !adminValido(cookies.admin)) {
-      const expira = String(Math.floor(Date.now() / 1000) + ADMIN_SEG);
-      cookies.admin = `${expira}.${firmaAdmin(expira)}`;
+      cookies.admin = b64url(crypto.randomBytes(32));
+      db.prepare("DELETE FROM sesiones_admin WHERE expira_en <= ?").run(Math.floor(Date.now() / 1000));
+      db.prepare("INSERT INTO sesiones_admin (token_hash, creado_en, expira_en) VALUES (?, ?, ?)")
+        .run(sha256b64(cookies.admin), Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000) + ADMIN_SEG);
       nuevas.push(`admin=${cookies.admin}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ADMIN_SEG}`);
     }
     let solicitud = pedido;

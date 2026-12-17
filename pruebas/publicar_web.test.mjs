@@ -30,12 +30,14 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HISTORIAL = path.join(CASA, ".local", "share", "codestudio-publicaciones");
 
 // ---- wrangler falso ----
-// WRANGLER_FAKE_MODO: "ok" (por defecto), "fallo" (sale 1 con el
+// modo en BIN/modo.txt: "ok" (por defecto), "fallo" (sale 1 con el
 // error en stderr), "sin-url" (deploy sin URL en la salida),
 // "sin-proyecto" (secret list dice que el proyecto no existe).
-// Cada llamada añade { args, entrada } a WRANGLER_FAKE_LOG.
+// Cada llamada añade { args, entrada } al registro. El modo va por archivo:
+// desde el Bloco 4 el wrangler corre con entorno mínimo y no hereda variables de la prueba.
 // Solo los comandos de secretos leen stdin (el padre lo cierra);
 // los demás no esperan a stdin.
+const modoWranglerFalso = modo => fs.writeFileSync(path.join(BIN, "modo.txt"), modo);
 function instalarWranglerFalso(t) {
   const registro = path.join(BIN, "llamadas.log");
   fs.writeFileSync(registro, "");
@@ -45,8 +47,8 @@ const args = process.argv.slice(2);
 const esSecreto = args[0] === "pages" && args[1] === "secret";
 let entrada = "";
 const actuar = () => {
-  fs.appendFileSync(process.env.WRANGLER_FAKE_LOG, JSON.stringify({ args, entrada }) + "\\n");
-  const modo = process.env.WRANGLER_FAKE_MODO || "ok";
+  fs.appendFileSync(${JSON.stringify(registro)}, JSON.stringify({ args, entrada }) + "\\n");
+  let modo = "ok"; try { modo = fs.readFileSync(${JSON.stringify(path.join(BIN, "modo.txt"))}, "utf8").trim() || "ok"; } catch {}
   if (args[0] === "--version") { console.log("wrangler 3.99.0"); process.exit(0); }
   if (modo === "fallo") { console.error("Error: fallo simulado" + (entrada ? ": " + entrada : "")); process.exit(1); }
   if (args[0] === "pages" && args[1] === "project" && args[2] === "create") { console.log("Created project"); process.exit(0); }
@@ -69,9 +71,7 @@ if (esSecreto) {
   setTimeout(actuar, 2000);   // por si el padre no cierra stdin
 } else actuar();
 `, { mode: 0o755 });
-  process.env.WRANGLER_FAKE_LOG = registro;
-  delete process.env.WRANGLER_FAKE_MODO;
-  t.after(() => { delete process.env.WRANGLER_FAKE_LOG; delete process.env.WRANGLER_FAKE_MODO; });
+  fs.writeFileSync(path.join(BIN, "modo.txt"), "ok");
   const llamadas = () => fs.readFileSync(registro, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l));
   return { registro, llamadas };
 }
@@ -90,12 +90,12 @@ function proyectoSitio(t, { secreto = false, flask = false, build = null } = {})
 }
 
 // Llama a atenderPublicar y devuelve { codigo, cuerpo } o el error lanzado.
-async function llamarPublicar(proyecto, ruta, cuerpo, correrPytest) {
+async function llamarPublicar(proyecto, ruta, cuerpo, correrPytest, confiable) {
   let respuesta = null;
   const responder = (codigo, cuerpo) => { respuesta = { codigo, cuerpo }; return true; };
   await atenderPublicar({
     req: { method: "POST", headers: {} }, ruta, responder,
-    leerCuerpo: async () => cuerpo, carpetaDe: () => proyecto, correrPytest,
+    leerCuerpo: async () => cuerpo, carpetaDe: () => proyecto, correrPytest, confiable,
   });
   return respuesta;
 }
@@ -187,9 +187,12 @@ test("publicar: con un secreto en el sitio da 422, borra la copia y no llama al 
   assert.deepEqual(despues, antes, "la copia rechazada se borra y no queda en el historial");
 });
 
-test("publicar: con ignorarSegredos publica aunque haya claves", async (t) => {
+test("publicar: ignorarSegredos solo cubre los hallazgos exactos ya enseñados (Bloco 4)", async (t) => {
   const falso = instalarWranglerFalso(t);
   const dir = proyectoSitio(t, { secreto: true });
+  // sin haber enseñado los hallazgos, el «ignorar» genérico no basta
+  const antes = await llamarPublicar(dir, "/pc/publicar", { proyecto: "mi-sitio", sinConstruir: true, ignorarSegredos: true });
+  assert.equal(antes.codigo, 422);
   const r = await llamarPublicar(dir, "/pc/publicar", { proyecto: "mi-sitio", sinConstruir: true, ignorarSegredos: true });
   assert.equal(r.codigo, 200);
   assert.equal(r.cuerpo.url, "https://mi-sitio.pages.dev");
@@ -217,7 +220,7 @@ test("publicar: si el build falla da 502 y no se publica nada", async (t) => {
 
 test("publicar: si el deploy falla da 502 y no queda registro", async (t) => {
   const falso = instalarWranglerFalso(t);
-  process.env.WRANGLER_FAKE_MODO = "fallo";
+  modoWranglerFalso("fallo");
   const dir = proyectoSitio(t);
   await assert.rejects(
     llamarPublicar(dir, "/pc/publicar", { proyecto: "mi-sitio", sinConstruir: true }),
@@ -228,7 +231,7 @@ test("publicar: si el deploy falla da 502 y no queda registro", async (t) => {
 
 test("publicar: deploy sin URL en la salida también da 502", async (t) => {
   instalarWranglerFalso(t);
-  process.env.WRANGLER_FAKE_MODO = "sin-url";
+  modoWranglerFalso("sin-url");
   const dir = proyectoSitio(t);
   await assert.rejects(
     llamarPublicar(dir, "/pc/publicar", { proyecto: "mi-sitio", sinConstruir: true }),
@@ -318,7 +321,7 @@ test("variables listar: devuelve los nombres que da el wrangler", async (t) => {
 
 test("variables listar: proyecto que aún no existe devuelve sinProyecto", async (t) => {
   instalarWranglerFalso(t);
-  process.env.WRANGLER_FAKE_MODO = "sin-proyecto";
+  modoWranglerFalso("sin-proyecto");
   const dir = proyectoSitio(t);
   const r = await llamarPublicar(dir, "/pc/publicar/variables", { proyecto: "mi-sitio", accion: "listar" });
   assert.equal(r.codigo, 200);
@@ -344,7 +347,7 @@ test("variables definir: nombre inválido o valor vacío dan 400; válido guarda
 
 test("variables definir: si el wrangler falla, el detalle no muestra el valor", async (t) => {
   instalarWranglerFalso(t);
-  process.env.WRANGLER_FAKE_MODO = "fallo";
+  modoWranglerFalso("fallo");
   const dir = proyectoSitio(t);
   await assert.rejects(
     llamarPublicar(dir, "/pc/publicar/variables", { proyecto: "mi-sitio", accion: "definir", nombre: "API_KEY", valor: "valor-secreto-123" }),
@@ -359,4 +362,22 @@ test("variables borrar: confirma con «y» por stdin", async (t) => {
   const llamada = falso.llamadas().find(l => l.args.includes("delete"));
   assert.ok(llamada);
   assert.equal(llamada.entrada, "y\n");
+});
+
+// Bloco 1 (SEC-01): sin confianza no se verifica ni se publica (build/pruebas ejecutan código del proyecto)
+test("SEC-01: sin confianza, verificar/publicar dan 409 y no se llama a nada", async (t) => {
+  const { llamadas } = instalarWranglerFalso(t);
+  const dir = proyectoSitio(t, { build: "node -e \"process.exit(0)\"" });
+  let pytestLlamado = false;
+  const correrPytest = async () => { pytestLlamado = true; return { ok: true }; };
+  for (const ruta of ["/pc/publicar/verificar", "/pc/publicar"]) {
+    const r = await llamarPublicar(dir, ruta, { proyecto: "p1" }, correrPytest, () => false);
+    assert.equal(r.codigo, 409, ruta);
+    assert.equal(r.cuerpo.error, "no_confiable", ruta);
+  }
+  assert.equal(pytestLlamado, false);
+  assert.deepEqual(llamadas(), []);
+  // «info» solo lee: sigue libre sin confianza
+  const info = await llamarPublicar(dir, "/pc/publicar/info", { proyecto: "p1" }, correrPytest, () => false);
+  assert.equal(info.codigo, 200);
 });
