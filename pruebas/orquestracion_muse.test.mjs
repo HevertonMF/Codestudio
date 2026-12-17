@@ -15,10 +15,10 @@ import vm from "node:vm";
 const sha256 = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
 const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const antes = {};
-let puente, orq, casa, token, servidor, repo;
+let puente, orq, casa, token, servidor, repo, servidorOllama;
 const PROYECTO = "p1";
 const ENV = ["HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_INTERVALO", "CODESTUDIO_MUSE_PUERTO",
-  "CODESTUDIO_MUSE_TIEMPO", "CODESTUDIO_MUSE_QUIETO", "CODESTUDIO_MUSE_SONDEO", "CODESTUDIO_MUSE_PAUSA"];
+  "CODESTUDIO_MUSE_TIEMPO", "CODESTUDIO_MUSE_QUIETO", "CODESTUDIO_MUSE_SONDEO", "CODESTUDIO_MUSE_PAUSA", "CODESTUDIO_ORQ_OLLAMA_PUERTO"];
 
 // ---- el Muse falso ----
 // estado: chats [{ nombre, mensajes: [{ id, rol, texto }] }], abierto (índice), textarea, ocupado, conexiones, comandos
@@ -175,6 +175,20 @@ before(async () => {
   const config = path.join(casa, ".config", "codestudio", "puente.json");
   fs.mkdirSync(path.dirname(config), { recursive: true });
   fs.writeFileSync(config, JSON.stringify({ tokens: [{ h: sha256(token), creado: Date.now() }], proyectos: { [PROYECTO]: { nombre: "Tienda", ruta: repo } } }), { mode: 0o600 });
+  // Agentes «instalados» falsos: el plan no debe depender de las CLI del PC
+  // (sin claude, ajustarAgentesPlan sustituía el paso por codex; sin Ollama
+  // respondiendo, un paso ollama daba 503 agentes_indisponibles).
+  const bin = path.join(casa, ".local", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  for (const cli of ["claude", "codex", "gemini"]) {
+    fs.writeFileSync(path.join(bin, cli), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  }
+  servidorOllama = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ models: [{ name: "falso" }] }));
+  });
+  await new Promise((ok) => servidorOllama.listen(0, "127.0.0.1", ok));
+  process.env.CODESTUDIO_ORQ_OLLAMA_PUERTO = String(servidorOllama.address().port);
   muse = museNuevo();
   servidor = crearMuse();
   await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
@@ -188,6 +202,7 @@ before(async () => {
 });
 after(async () => {
   await new Promise((ok) => { servidor.closeAllConnections?.(); servidor.close(ok); });
+  await new Promise((ok) => { servidorOllama.closeAllConnections?.(); servidorOllama.close(ok); });
   for (const k of ENV) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; }
   fs.rmSync(casa, { recursive: true, force: true });
 });

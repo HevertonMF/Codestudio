@@ -10,11 +10,14 @@ const pantalla = html.slice(html.indexOf("      function montarAnotacionesPantal
 
 const pantallaSelector = html.slice(html.indexOf("      function selectorAnotacion("), html.indexOf("      function montarAnotacionesPantalla("));
 
-test("monta los controles y el comando solamente en el programa nativo", () => {
-  assert.match(pantalla, /if \(!window\.codestudioNativo\) return;/);
+test("monta los controles y el comando solamente en el programa nativo y con el modo activado", () => {
+  // Estado actual aprobado: el modo anotación está apagado por esta constante;
+  // ni los controles ni el comando de la paleta aparecen mientras siga en false.
+  assert.match(html, /const ANOTACIONES_ACTIVAS = false;/);
+  assert.match(pantalla, /if \(!window\.codestudioNativo \|\| !ANOTACIONES_ACTIVAS\) return;/);
   assert.match(html, /if \(window\.codestudioNativo\) iniciarEntornoEscritorio\(\)/);
   assert.match(html, /anotacionesPantalla = montarAnotacionesPantalla\(acciones\)/);
-  assert.match(html, /\.\.\.\(window\.codestudioNativo \? \[\s*\.\.\.destinosPrograma[^\n]*\n\s*\[t\("Anotar tela"\), "Ctrl\+Shift\+A"/);
+  assert.match(html, /\.\.\.\(window\.codestudioNativo \? \[\s*\.\.\.destinosPrograma\(\)\.flat\(\)\.map\(\(\[vista, rotulo\]\) => \[t\(rotulo\), "", \(\) => abrirDestinoPrograma\(vista\)\]\),\s*\.\.\.\(ANOTACIONES_ACTIVAS \? \[\s*\[t\("Anotar tela"\), "Ctrl\+Shift\+A", \(\) => anotacionesPantalla\?\.alternar\(\)\]/);
   assert.match(pantalla, /#orquestacion\.active \.orq-barra-acciones/);
 });
 

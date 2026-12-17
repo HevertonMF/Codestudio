@@ -117,7 +117,11 @@ function escribirAtomico(destino, datos) {
 }
 const guardarAnotaciones = lista => escribirAtomico(rutaAnotaciones(), JSON.stringify({ anotaciones: lista }, null, 1));
 const borrarImagen = id => { try { fs.unlinkSync(rutaImagen(id)); } catch {} };
-const ordenadas = lista => [...lista].sort((a, b) => b.creada - a.creada || (a.id < b.id ? 1 : -1));
+// Las más recientes primero. En el empate de milisegundo se conserva el orden
+// guardado (crear pone la nota nueva delante): desempatar por el id, que es
+// aleatorio, reordenaba notas creadas en el mismo milisegundo al azar.
+// Array.prototype.sort es estable, así que basta comparar «creada».
+const ordenadas = lista => [...lista].sort((a, b) => b.creada - a.creada);
 
 // ---- acciones ----
 function idDe(c) {
@@ -135,10 +139,13 @@ function crear(c) {
   const rect = rectValido(c.rect), ventana = ventanaValida(c.ventana);
   if (!rect) throw error("datos", 400, "rect");
   if (!ventana) throw error("datos", 400, "ventana");
+  // Un solo «ahora»: con dos Date.now() la nota podía nacer con
+  // actualizada > creada si el milisegundo cambiaba entre ambas llamadas.
+  const ahora = Date.now();
   const nota = {
     id: "an-" + crypto.randomBytes(8).toString("hex"),
     vista: campoLinea(c, "vista", MAX_VISTA), selector: campoLinea(c, "selector", MAX_SELECTOR), etiqueta: campoLinea(c, "etiqueta", MAX_ETIQUETA),
-    texto: textoNota(c.texto), rect, ventana, imagen: false, estado: "abierta", creada: Date.now(), actualizada: Date.now(),
+    texto: textoNota(c.texto), rect, ventana, imagen: false, estado: "abierta", creada: ahora, actualizada: ahora,
   };
   const png = c.imagen_base64 === undefined || c.imagen_base64 === null || c.imagen_base64 === "" ? null : pngDeDataUrl(c.imagen_base64);
   if (png) { escribirAtomico(rutaImagen(nota.id), png); nota.imagen = true; }

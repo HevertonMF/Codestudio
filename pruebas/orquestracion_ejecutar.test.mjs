@@ -2,7 +2,9 @@
 // cancelar, chat de prueba y flujos. Todo falso y en carpetas temporales: HOME, Orca (un guion de Node en
 // ~/.config/orca/linux-orca-cli-shim/orca que crea worktrees de git de verdad en el repositorio del proyecto de prueba),
 // Ollama (servidor en 127.0.0.1, puerto libre), codex, gemini y claude (guiones en un PATH falso). Nunca el HOME real.
-import { before, after, beforeEach, test } from "node:test";
+// Lo único real que necesita el entorno es «git» (los worktrees son de verdad, en carpetas temporales):
+// sin git en el PATH, todas las pruebas se omiten con ese motivo en vez de fallar por el ambiente.
+import { before, after, beforeEach, test as prueba } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -13,6 +15,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const faltaGit = (() => {
+  try { execFileSync("git", ["--version"], { stdio: "ignore" }); return null; }
+  catch { return "sin «git» en el PATH: los worktrees de estas pruebas son repositorios git temporales de verdad"; }
+})();
+const test = faltaGit ? (nombre, fn) => prueba(nombre, { skip: faltaGit }, fn) : prueba;
 const sha256 = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
 const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let puente, orq, ej, crmIa, casa, token, ollama, binFalso, repo, sinGit, orcaExe, orcaEstado, orcaLog, ollamaPedidos, chatLog;
@@ -222,6 +229,7 @@ const modoChat = (m) => m ? fs.writeFileSync(path.join(casa, "orq-chat-modo"), m
 const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
 
 before(async () => {
+  if (faltaGit) return;   // todo omitido con motivo; los ganchos no preparan nada
   for (const k of ["HOME", "XDG_CONFIG_HOME", "PATH", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_OLLAMA_PUERTO", "CODESTUDIO_ORQ_INTERVALO",
     "CODESTUDIO_ORQ_TIEMPO_CHAT", "CODESTUDIO_CLAUDE", "ORQ_CHAT_LOG", "ORQ_CHAT_MODO", "GIT_CONFIG_GLOBAL", "ORQ_DIRECTO_MODO", "ORQ_DIRECTO_PIDS",
     "CODESTUDIO_ORQ_TIEMPO_DIRECTO", "CODESTUDIO_ORQ_GRACIA_MATAR"]) antes[k] = process.env[k];
@@ -234,7 +242,10 @@ before(async () => {
   for (const n of ["codex", "gemini"]) fs.writeFileSync(path.join(binFalso, n), GUION_CLI(n), { mode: 0o755 });
   fs.writeFileSync(path.join(binFalso, "claude"), GUION_CLAUDE, { mode: 0o755 });
   process.env.CODESTUDIO_CLAUDE = path.join(binFalso, "claude");
-  process.env.PATH = [binFalso, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  // Los falsos van primero (codex/gemini/claude nunca son los del PC) y detrás
+  // queda el PATH de antes: «git» puede vivir fuera de /usr/bin y /bin según el PC.
+  process.env.PATH = [...new Set([binFalso, path.dirname(process.execPath),
+    ...(antes.PATH || "").split(path.delimiter).filter(Boolean), "/usr/bin", "/bin"])].join(path.delimiter);
   chatLog = path.join(casa, "chat.jsonl");
     process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
   process.env.CODESTUDIO_ORQ_INTERVALO = "2000000000";   // el seguimiento se llama a mano (revisarEjecuciones)
@@ -271,7 +282,16 @@ before(async () => {
 // devolvería «listo: true» después de ponerOrca({ listo: false })) y anotaría sus llamadas en el log de la otra prueba.
 // Antes de reiniciar el estado se espera a que no quede ninguna ejecución «iniciando» ni ningún proceso del Orca falso.
 function orcaFalsoVivo() {
-  try { execFileSync("pgrep", ["-f", orcaExe], { stdio: "ignore" }); return true; } catch { return false; }
+  try { execFileSync("pgrep", ["-f", orcaExe], { stdio: "ignore" }); return true; }
+  catch (e) {
+    if (e?.code !== "ENOENT") return false;   // pgrep existe y no encontró nada
+    // Sin pgrep (contenedor mínimo): se mira /proc directamente, para no
+    // dar por muerto un Orca falso que todavía puede pisar el estado.
+    try {
+      return fs.readdirSync("/proc").filter((n) => /^\d+$/.test(n) && Number(n) !== process.pid)
+        .some((n) => { try { return fs.readFileSync(path.join("/proc", n, "cmdline"), "utf8").includes(orcaExe); } catch { return false; } });
+    } catch { return false; }
+  }
 }
 async function esperarLanzamientos(ms = 20000) {
   const limite = Date.now() + ms;
@@ -287,6 +307,7 @@ async function esperarLanzamientos(ms = 20000) {
 }
 
 beforeEach(async () => {
+  if (faltaGit) return;
   await esperarLanzamientos();
   await ej.revisarEjecuciones().catch(() => {});
   fs.rmSync(orq.rutaOrquestacion(), { force: true });
@@ -303,6 +324,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  if (faltaGit) return;
   crmIa._puertoIa(11434);
   await new Promise((ok) => ollama.close(ok));
   try { execFileSync("pkill", ["-f", binFalso], { stdio: "ignore" }); } catch {}
@@ -357,7 +379,12 @@ test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un
   const prompt = `Corrija o login; $(touch ${casa}/pwned) \`id\` "aspas" 'simples' && rm -rf / # fim\nsegunda linha`;
   const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt, proyecto: PROYECTO, tarea_id: tarea.id, titulo: "Login" });
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "estado", "id", "modo"]);
+  // La respuesta trae además el «plan» del orquestador esencial (un paso, este agente).
+  assert.deepEqual(Object.keys(r.cuerpo).sort(), ["agente", "estado", "id", "modo", "plan"]);
+  assert.deepEqual(r.cuerpo.plan.agentes, ["codex"]);
+  assert.equal(r.cuerpo.plan.pasos.length, 1);
+  assert.deepEqual([r.cuerpo.plan.pasos[0].numero, r.cuerpo.plan.pasos[0].agente], [1, "codex"]);
+  assert.match(r.cuerpo.plan.pasos[0].instruccion, /^Corrija o login;/);
   assert.equal(r.cuerpo.modo, "orca");
   assert.match(r.cuerpo.id, /^ej-[0-9a-f]{10}$/);
   assert.deepEqual([r.cuerpo.agente, r.cuerpo.estado], ["codex", "iniciando"]);
@@ -375,7 +402,10 @@ test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un
   assert.equal(fs.existsSync(path.join(casa, "pwned")), false, "nada pasó por un shell");
   // el worktree es del proyecto, no del repositorio del Codestudio
   assert.ok(git(repo, "worktree", "list").includes(lanzada.rama));
-  assert.ok(!git(raiz, "worktree", "list").includes(lanzada.rama));
+  // Solo si esta copia es un repositorio (en un zip no hay .git y «git worktree
+  // list» ni siquiera corre): que la rama no esté entre sus worktrees.
+  if (fs.existsSync(path.join(raiz, ".git")))
+    assert.ok(!git(raiz, "worktree", "list").includes(lanzada.rama));
   assert.ok(lanzada.worktree.startsWith(path.join(casa, "wt")));
   // el panel: Codex trabajando, la tarea ligada en «ejecutando», sin repetir el agente del Orca
   let v = (await llamar("/pc/orquestacion")).cuerpo;
@@ -1122,9 +1152,15 @@ test("el aviso del proveedor bloquea el despacho protegido antes de crear una ra
   assert.ok(!llamadasOrca().some(a => a[0] === "worktree"));
 });
 
-test("el atajo vincula el código fuente del propio CodeStudio, con token y sin abrir el instalador", async () => {
+test("el atajo vincula el código fuente del propio CodeStudio, con token y sin abrir el instalador", async (t) => {
   const rota = "/pc/proyectos/fuente-codestudio";
   assert.equal((await llamar(rota, { metodo: "POST", tk: null, corpo: {} })).status, 401);
+  // La fuente solo existe si esta copia es el repositorio (con .git): en un zip
+  // o en el programa empaquetado no hay fuente que vincular y eso no es un fallo.
+  // Si las tres piezas están y aun así no sale, sí es un fallo de verdad.
+  const piezas = [".git", path.join("web", "index.html"), path.join("escritorio", "principal.mjs")];
+  const faltan = piezas.filter((p) => !fs.existsSync(path.join(raiz, p)));
+  if (faltan.length) return t.skip(`esta copia no es el repositorio del CodeStudio (falta ${faltan.join(", ")}): sin fuente que vincular`);
   const lista = (await llamar("/pc/proyectos")).cuerpo;
   assert.equal(lista.fuenteCodestudio.ruta, fs.realpathSync(raiz));
   assert.ok(!lista.proyectos.some(p => p.id === lista.fuenteCodestudio.id));
@@ -1220,11 +1256,13 @@ test("una cuota agotada en paralelo transfiere el mismo trabajo y sus cambios pe
   ponerOrca({ listo: false });
   const ruta = path.join(binFalso, "gemini");
   const original = fs.readFileSync(ruta);
-  fs.writeFileSync(ruta, `#!/bin/sh
-cat >/dev/null
-printf 'avance\\n' > avance-parcial.txt
-printf 'quota exceeded\\n' >&2
-exit 0
+  // Falso en Node (como los demás), sin depender de que exista /bin/sh.
+  fs.writeFileSync(ruta, `#!${process.execPath}
+process.stdin.resume();
+process.stdin.on("end", () => {
+  require("node:fs").writeFileSync("avance-parcial.txt", "avance\\n");
+  process.stderr.write("quota exceeded\\n");
+});
 `);
   try {
     const inicio = await post("/pc/orquestacion/delegar", { proyecto: PROYECTO, tarea: "Entregas em paralelo",

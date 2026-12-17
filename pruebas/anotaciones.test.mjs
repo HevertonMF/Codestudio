@@ -228,6 +228,25 @@ test("editar, estado, borrar y limpiar_hechas (con las imágenes)", async () => 
   assert.equal((await accion({ accion: "borrar", id: a })).status, 404);
 });
 
+test("empate de milisegundo: la lista conserva el orden guardado, no ordena por el id aleatorio", async () => {
+  // Regresión del fallo intermitente: tres notas con la misma «creada» y los ids
+  // en orden contrario al guardado; ordenar por id las daría la vuelta.
+  const ahora = Date.now();
+  const nota = (id, texto) => ({ id, vista: "editor", selector: "", etiqueta: "", texto,
+    rect: { x: 0, y: 0, width: 1, height: 1 }, ventana: { width: 800, height: 600 },
+    imagen: false, estado: "abierta", creada: ahora, actualizada: ahora });
+  const guardadas = [nota("an-0000000000000001", "tercera"), nota("an-0000000000000002", "segunda"),
+    nota("an-ffffffffffffffff", "primera")];
+  fs.mkdirSync(path.dirname(anot.rutaAnotaciones()), { recursive: true });
+  fs.writeFileSync(anot.rutaAnotaciones(), JSON.stringify({ anotaciones: guardadas }));
+  assert.deepEqual((await lista()).map((n) => n.texto), ["tercera", "segunda", "primera"]);
+  // Y crear varias seguidas (pueden caer en el mismo milisegundo) sale al revés de crearlas.
+  fs.rmSync(anot.rutaAnotaciones(), { force: true });
+  const ids = [];
+  for (const texto of ["uno", "dos", "tres", "cuatro", "cinco"]) ids.push((await accion(base({ texto }))).cuerpo.id);
+  assert.deepEqual((await lista()).map((n) => n.id), [...ids].reverse(), "las más recientes primero");
+});
+
 test("ids: formato inválido → 400, inexistente → 404, y nunca se sale de la carpeta de imágenes", async () => {
   for (const id of ["", "an-123", "../../etc/passwd", "an-0123456789ABCDEF", "an-0123456789abcdef/../x", 7, null]) {
     for (const acc of ["editar", "borrar", "estado"]) {

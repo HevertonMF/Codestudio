@@ -25,7 +25,10 @@ test("web/datos.js y web/interfaz_es.js coinciden con exportar_web.py sobre dato
       const enRepo = fs.readFileSync(path.join(raiz, "web", nombre));
       assert.ok(generado.toString("utf8").startsWith(CABECERA),
         `${nombre} generado sin la cabecera de «no editar a mano»`);
-      assert.ok(generado.equals(enRepo),
+      // El repo usa CRLF (core.autocrlf) y el exportador escribe LF: el
+      // contenido tiene que coincidir salvo el fin de línea.
+      const sinCrlf = (b) => Buffer.from(b.toString("utf8").replace(/\r\n/g, "\n"));
+      assert.ok(sinCrlf(generado).equals(sinCrlf(enRepo)),
         `web/${nombre} no coincide con exportar_web.py: corre «python3 exportar_web.py» y revisa el diff`);
     }
   } finally {
