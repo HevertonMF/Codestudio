@@ -51,6 +51,12 @@ test("WEB-01: listas con paginación compatible y limitador de lectura antes de 
   assert.ok(Array.isArray(completo.cuerpo.ejercicios[0].archivos), "completo conserva el formato de exportación");
   const slugs = await pedir(worker, "GET", "/api/ejercicios?slugs=1&limite=2", { cookie });
   assert.equal(slugs.cuerpo.ejercicios.length, 2);
+  // sin «limite» (como piden la pantalla Proyectos, la importación y «Exportar tudo») vuelve la lista entera
+  for (const ruta of ["/api/ejercicios", "/api/ejercicios?completo=1", "/api/ejercicios?slugs=1"]) {
+    const todo = await pedir(worker, "GET", ruta, { cookie });
+    assert.equal(todo.cuerpo.ejercicios.length, 3, ruta + " sin limite devuelve todo");
+    assert.equal(todo.cuerpo.paginacion.hay_mas, false, ruta);
+  }
   const claves = [];
   pedir.entorno.LIMITE_LECTURA = { limit: async ({ key }) => { claves.push(key); return { success: false }; } };
   assert.equal((await pedir(worker, "GET", "/api/ejercicios", { cookie })).status, 429);

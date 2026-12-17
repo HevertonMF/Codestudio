@@ -507,6 +507,9 @@ async function listarEjercicios(solicitud, entorno, u) {
   const slugs = parametros.get("slugs") === "1";
   if (!(await limitarLectura(entorno, u, q ? "busqueda" : completo ? "completo" : "lista"))) return responderJson({ error: "limite" }, 429);
   const entero = (nombre, defecto, maximo) => {
+    // sin el parámetro, el valor por defecto: Number(null) es 0 y dejaba «limite» en 1 (la lista, los slugs de la
+    // importación y «Exportar tudo» devolvían un solo ejercicio)
+    if (!parametros.has(nombre) || parametros.get(nombre) === "") return defecto;
     const n = Number(parametros.get(nombre));
     return Number.isSafeInteger(n) && n >= 0 ? Math.min(maximo, n) : defecto;
   };
