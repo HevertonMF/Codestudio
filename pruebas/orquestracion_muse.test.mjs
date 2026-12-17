@@ -17,7 +17,7 @@ const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const antes = {};
 let puente, orq, casa, token, servidor, repo, servidorOllama;
 const PROYECTO = "p1";
-const ENV = ["HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_INTERVALO", "CODESTUDIO_MUSE_PUERTO",
+const ENV = ["HOME", "PATH", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_INTERVALO", "CODESTUDIO_MUSE_PUERTO",
   "CODESTUDIO_MUSE_TIEMPO", "CODESTUDIO_MUSE_QUIETO", "CODESTUDIO_MUSE_SONDEO", "CODESTUDIO_MUSE_PAUSA", "CODESTUDIO_ORQ_OLLAMA_PUERTO"];
 
 // ---- el Muse falso ----
@@ -183,6 +183,17 @@ before(async () => {
   for (const cli of ["claude", "codex", "gemini"]) {
     fs.writeFileSync(path.join(bin, cli), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   }
+  // PATH controlado, nunca el real: solo los agentes falsos de arriba, la
+  // carpeta de node y enlaces a git/sh/bash/cat. Si quedara el PATH del PC,
+  // una CLI real podría tapar a una falsa o aparecer donde no debe.
+  const binSistema = path.join(casa, "bin-sistema"); fs.mkdirSync(binSistema);
+  for (const herramienta of ["git", "sh", "bash", "cat", "env"]) {
+    for (const carpeta of (antes.PATH || "").split(path.delimiter).filter(Boolean)) {
+      const ruta = path.join(carpeta, herramienta);
+      try { fs.accessSync(ruta, fs.constants.X_OK); fs.symlinkSync(ruta, path.join(binSistema, herramienta)); break; } catch {}
+    }
+  }
+  process.env.PATH = [bin, binSistema, path.dirname(process.execPath)].join(path.delimiter);
   servidorOllama = http.createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ models: [{ name: "falso" }] }));
@@ -579,7 +590,14 @@ echo 'Resolvi as duas entregas'
     assert.equal(rodada.revision.pruebas, "aprobadas");
     assert.equal(rodada.anteriores[0].id, conversa.correccion.id);
     assert.match(muse.enviados.at(-1), /Aumente o botão no celular/);
-    const resultado = await llamar({ metodo: "GET", rota: rota + "/resultado?id=" + grupo + "&previa=1" });
+    // la previa corre git con timeout corto: bajo carga puede venir null en
+    // una llamada y bien en la siguiente; se reintenta sin bajar la aserción
+    let resultado;
+    for (let i = 0; i < 40; i++) {
+      resultado = await llamar({ metodo: "GET", rota: rota + "/resultado?id=" + grupo + "&previa=1" });
+      if (resultado.cuerpo?.previa) break;
+      await dormir(100);
+    }
     assert.equal(resultado.status, 200, JSON.stringify(resultado.cuerpo));
     assert.ok(resultado.cuerpo.verificada);
     assert.ok(resultado.cuerpo.arquivos.includes("index.html"));

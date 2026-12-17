@@ -41,7 +41,10 @@ const modoWranglerFalso = modo => fs.writeFileSync(path.join(BIN, "modo.txt"), m
 function instalarWranglerFalso(t) {
   const registro = path.join(BIN, "llamadas.log");
   fs.writeFileSync(registro, "");
-  fs.writeFileSync(path.join(BIN, "wrangler"), `#!/usr/bin/env node
+  // en casa/.local/bin: es la primera carpeta del PATH_COMPLETO del producto,
+  // así el falso gana siempre a un wrangler real de /usr/local/bin o /usr/bin
+  const binCasa = path.join(CASA, ".local", "bin"); fs.mkdirSync(binCasa, { recursive: true });
+  fs.writeFileSync(path.join(binCasa, "wrangler"), `#!/usr/bin/env node
 const fs = require("node:fs");
 const args = process.argv.slice(2);
 const esSecreto = args[0] === "pages" && args[1] === "secret";

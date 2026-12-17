@@ -242,10 +242,20 @@ before(async () => {
   for (const n of ["codex", "gemini"]) fs.writeFileSync(path.join(binFalso, n), GUION_CLI(n), { mode: 0o755 });
   fs.writeFileSync(path.join(binFalso, "claude"), GUION_CLAUDE, { mode: 0o755 });
   process.env.CODESTUDIO_CLAUDE = path.join(binFalso, "claude");
-  // Los falsos van primero (codex/gemini/claude nunca son los del PC) y detrás
-  // queda el PATH de antes: «git» puede vivir fuera de /usr/bin y /bin según el PC.
-  process.env.PATH = [...new Set([binFalso, path.dirname(process.execPath),
-    ...(antes.PATH || "").split(path.delimiter).filter(Boolean), "/usr/bin", "/bin"])].join(path.delimiter);
+  // PATH controlado, nunca el real: si detrás quedara el PATH del PC, al
+  // renombrar el «gemini» falso para simular «sin CLI» aparecería el gemini
+  // real de ~/.local/bin y las pruebas de 503 sin_cli fallarían en ese PC
+  // (pasó en el de Heverton). Solo entran los falsos, la carpeta de node y
+  // enlaces a las herramientas de sistema que las pruebas necesitan
+  // (git/sh/bash/pgrep/pkill), resueltas antes de cambiar el PATH.
+  const binSistema = path.join(casa, "bin-sistema"); fs.mkdirSync(binSistema);
+  for (const herramienta of ["git", "sh", "bash", "pgrep", "pkill", "env"]) {
+    for (const carpeta of (antes.PATH || "").split(path.delimiter).filter(Boolean)) {
+      const ruta = path.join(carpeta, herramienta);
+      try { fs.accessSync(ruta, fs.constants.X_OK); fs.symlinkSync(ruta, path.join(binSistema, herramienta)); break; } catch {}
+    }
+  }
+  process.env.PATH = [binFalso, binSistema, path.dirname(process.execPath)].join(path.delimiter);
   chatLog = path.join(casa, "chat.jsonl");
     process.env.CODESTUDIO_ORQ_TAREAS = path.join(casa, "no-hay-TAREFAS.md");
   process.env.CODESTUDIO_ORQ_INTERVALO = "2000000000";   // el seguimiento se llama a mano (revisarEjecuciones)

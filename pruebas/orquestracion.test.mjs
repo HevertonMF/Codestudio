@@ -60,10 +60,18 @@ before(async () => {
   casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orquestacion-casa-"));
   process.env.HOME = casa;
   process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
-  // solo «codex» instalado (claude, gemini: no); /usr/bin y /bin para el sh del Orca falso
+  // solo «codex» instalado (claude, gemini: no); PATH controlado con enlaces
+  // a sh/cat/git, nunca /usr/bin ni /bin enteros (podrían traer una CLI real)
   binFalso = path.join(casa, "bin"); fs.mkdirSync(binFalso);
   fs.writeFileSync(path.join(binFalso, "codex"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-  process.env.PATH = [binFalso, "/usr/bin", "/bin"].join(path.delimiter);
+  const binSistema = path.join(casa, "bin-sistema"); fs.mkdirSync(binSistema);
+  for (const herramienta of ["sh", "bash", "cat", "git", "env"]) {
+    for (const carpeta of (antes.PATH || "").split(path.delimiter).filter(Boolean)) {
+      const ruta = path.join(carpeta, herramienta);
+      try { fs.accessSync(ruta, fs.constants.X_OK); fs.symlinkSync(ruta, path.join(binSistema, herramienta)); break; } catch {}
+    }
+  }
+  process.env.PATH = [binFalso, binSistema, path.dirname(process.execPath)].join(path.delimiter);
   tareasMd = path.join(casa, "TAREFAS.md"); fs.writeFileSync(tareasMd, TAREFAS);
   process.env.CODESTUDIO_ORQ_TAREAS = tareasMd;
   orcaJson = path.join(casa, "orca.json");

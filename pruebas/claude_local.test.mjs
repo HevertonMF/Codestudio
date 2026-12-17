@@ -97,7 +97,12 @@ after(() => {
   try { fs.rmSync(CONTROL, { force: true }); } catch {}
 });
 
-test("sin claude: no disponible, pedirClaude da 503 sin_claude y precalentar no hace nada", async () => {
+// el producto también mira /usr/local/bin y /usr/bin fijos: si ahí hay un
+// claude real, el camino «sin claude» no se puede probar en esta máquina
+const claudeRealFijo = ["/usr/local/bin/claude", "/usr/bin/claude"].some(r => {
+  try { fs.accessSync(r, fs.constants.X_OK); return true; } catch { return false; }
+});
+test("sin claude: no disponible, pedirClaude da 503 sin_claude y precalentar no hace nada", { skip: claudeRealFijo && "claude real en /usr/local/bin o /usr/bin: el camino sin claude no se puede probar aquí" }, async () => {
   assert.equal(claudeDisponible(), false);
   assert.equal(rutaClaude(), null);
   assert.doesNotThrow(() => precalentar());
@@ -105,7 +110,7 @@ test("sin claude: no disponible, pedirClaude da 503 sin_claude y precalentar no 
     e => e.status === 503 && e.message === "sin_claude");
 });
 
-test("rutaClaude ignora una ruta que no es ejecutable", (t) => {
+test("rutaClaude ignora una ruta que no es ejecutable", { skip: claudeRealFijo && "claude real en /usr/local/bin o /usr/bin taparía la ruta no ejecutable" }, (t) => {
   const dir = dirTemporal(t, "codestudio-claude-noexec-");
   const ruta = path.join(dir, "claude");
   fs.writeFileSync(ruta, "nada", { mode: 0o644 });
