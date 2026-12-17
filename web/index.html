@@ -33142,6 +33142,11 @@ self.addEventListener("fetch", evento => {
         function errorOrquestacion(error, agente) {
           const codigo = error.message, detalle = error.detalle || "";
           if (error.rutaAusente) return t("Esta função ainda não está disponível na ponte.");
+          if (codigo === "proyectos_ruta") return t("A pasta ~/Codestudio/projetos não é uma pasta segura para abrir.");
+          if (codigo === "proyectos_abrir") return t("Não foi possível abrir a pasta de projetos no explorador de arquivos.");
+          if (codigo === "proyecto_limite") return t("O projeto é grande demais para baixar em .zip.");
+          if (codigo === "proyecto_secreto") return t("O .zip foi bloqueado: parece haver uma chave ou senha no projeto ({detalhe}).", { detalhe: detalle });
+          if (codigo === "proyecto" && error.estado === 403) return t("Esse projeto não pode ser baixado daqui.");
           if (codigo === "proyecto" || codigo === "no_encontrado" || error.estado === 404)
             return t("A pasta desse projeto não existe mais. Escolha outro ou crie um novo.");
           if (/(?:^|: )sin_muse(?:$|:)/.test(codigo)) return t("O Muse está indisponível. Verifique se o aplicativo está aberto.");
@@ -33974,6 +33979,38 @@ self.addEventListener("fetch", evento => {
           if (revision?.bruto) panelRevisionMuse.append(nodo("pre", revision.bruto, "orq-detalle"));
         }
 
+        // «Meus projetos» y «Baixar projeto» del panel de ejecución: el mismo botón que «Conversa da equipe»,
+        // sin tocar posiciones ni tamaños de lo que ya hay. El proyecto es el de la ejecución abierta.
+        function botonesProyectosEjecucion(obtenerProyecto, aviso) {
+          const decir = texto => { if (aviso.isConnected !== false) aviso.textContent = texto; };
+          const abrir = botonPanel(t("Meus projetos"), async () => {
+            abrir.disabled = true; decir("");
+            try {
+              await pedirPuente("/proyectos/abrir", { datos: {} });
+              decir(t("Pasta de projetos aberta no explorador de arquivos."));
+            } catch (error) { decir(errorOrquestacion(error)); }
+            finally { abrir.disabled = false; }
+          });
+          abrir.dataset.orqProyectos = "";
+          const bajar = botonPanel(t("Baixar projeto"), async () => {
+            const destino = obtenerProyecto();
+            if (!destino?.proyecto && !destino?.ruta) { decir(t("Esta execução não tem um projeto para baixar.")); return; }
+            bajar.disabled = true; decir(t("Preparando o .zip do projeto…"));
+            try {
+              const { nombre, b64 } = await pedirPuente("/proyectos/descargar", { espera: 120000, datos: destino });
+              if (typeof b64 !== "string" || !b64) throw new Error("respuesta_invalida");
+              const binario = atob(b64), bytes = new Uint8Array(binario.length);
+              for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+              const nombreSeguro = String(nombre || "proyecto.zip").split(/[\\/]/).pop() || "proyecto.zip";
+              descargarBlob(nombreSeguro, new Blob([bytes], { type: "application/zip" }));
+              decir(t("Projeto baixado: {nome}", { nome: nombreSeguro }));
+            } catch (error) { decir(errorOrquestacion(error)); }
+            finally { bajar.disabled = false; }
+          });
+          bajar.dataset.orqDescargarProyecto = "";
+          return [abrir, bajar];
+        }
+
         function abrirEjecucion(id, flujo, origen, conversa) {
           idDetalle = id;
           esDetalleFlujo = flujo;
@@ -33985,6 +34022,19 @@ self.addEventListener("fetch", evento => {
           salidaViva.tabIndex = 0;
           salidaViva.setAttribute("aria-label", t("Saída da execução"));
           if (idEquipeDetalle) cuerpo.append(botonPanel(t("Conversa da equipe"), () => abrirEquipe(origen, idEquipeDetalle)));
+          cuerpo.append(...botonesProyectosEjecucion(() => {
+            const item = flujo
+              ? (ejecucionesFlujo.find(e => e.id === id)?.pasos || [])
+                  .map(paso => detallesEjecucion.get(paso) || ejecuciones.get(paso))
+                  .find(e => e?.proyecto || e?.ruta)
+              : detallesEjecucion.get(id) || ejecuciones.get(id);
+            if (!item) return null;
+            const destino = {};
+            if (typeof item.proyecto === "string" && item.proyecto) destino.proyecto = item.proyecto;
+            const ruta = rutaEjecucion(item);
+            if (ruta) destino.ruta = ruta;
+            return destino;
+          }, avisoHerramienta));
           cuerpo.append(contenidoEjecucion, salidaViva, avisoHerramienta);
           panelRevisionMuse = flujo && document.body.classList.contains("es-programa") ? nodo("div", "", "orq-cuerpo") : null;
           if (panelRevisionMuse) cuerpo.append(panelRevisionMuse);

@@ -4,6 +4,8 @@
 //   GET  /pc/orquestacion → { agentes: [{ id, nombre, estado: "espera"|"trabajando"|"inactivo", detalle }],
 //                             tareas: [{ id, titulo, agente, fase: "fila"|"delegando"|"ejecutando"|"resuelto", origen: "tareas_md"|"orca"|"manual", detalle? }],
 //                             posiciones: { <agenteId>: { x, y } } | {}, registro: [{ t, texto }] (últimos 50), actualizado: ms }
+//   POST /pc/orquestacion/proyectos/abrir {} → abre ~/Codestudio/projetos en el explorador del sistema
+//   POST /pc/orquestacion/proyectos/descargar { proyecto?, ruta? } → { nombre, b64 } con el .zip sin secretos
 //   POST /pc/orquestacion { accion: "crear", titulo, agente } | { accion: "mover", id, fase } | { accion: "borrar", id } (solo manuales)
 //                         | { accion: "posiciones", posiciones } | { accion: "reponer" }  → la misma vista que el GET
 //
@@ -23,6 +25,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { atenderEjecuciones, ejecucionesParaPanel, normalizarEjecutar, reanudar } from "./orquestracion_ejecutar.mjs";   // ejecuciones, chat y flujos
+import { atenderProyectosLocales } from "./proyectos_local.mjs";   // «Meus projetos» y «Baixar projeto»
 
 import { bloqueoCuota, cuotasAgentes } from "./orquestracion_cuotas.mjs";
 
@@ -316,6 +319,8 @@ export async function accionOrquestacion(c) {
 
 // ---- rutas ----
 export async function atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable }) {
+  if (ruta.startsWith("/pc/orquestacion/proyectos/"))
+    return atenderProyectosLocales({ req, ruta, responder, leerCuerpo, proyectos });
   if (ruta.startsWith("/pc/orquestacion/")) return atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable });
   if (ruta !== "/pc/orquestacion") return false;
   try {

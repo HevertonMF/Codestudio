@@ -2963,5 +2963,15 @@
  "Visitados recentemente": "Visitados recientemente",
  "Tamanho do texto da lista de arquivos (px)": "Tamaño del texto de la lista de archivos (px)",
  "Tamanho do texto das abas (px)": "Tamaño del texto de las pestañas (px)",
- "Arquivo grande demais para importar (máx. {mb} MB).": "Archivo demasiado grande para importar (máx. {mb} MB)."
+ "Arquivo grande demais para importar (máx. {mb} MB).": "Archivo demasiado grande para importar (máx. {mb} MB).",
+ "Baixar projeto": "Descargar proyecto",
+ "Pasta de projetos aberta no explorador de arquivos.": "Carpeta de proyectos abierta en el explorador de archivos.",
+ "Esta execução não tem um projeto para baixar.": "Esta ejecución no tiene un proyecto para descargar.",
+ "Preparando o .zip do projeto…": "Preparando el .zip del proyecto…",
+ "Projeto baixado: {nome}": "Proyecto descargado: {nome}",
+ "A pasta ~/Codestudio/projetos não é uma pasta segura para abrir.": "La carpeta ~/Codestudio/projetos no es una carpeta segura para abrir.",
+ "Não foi possível abrir a pasta de projetos no explorador de arquivos.": "No se pudo abrir la carpeta de proyectos en el explorador de archivos.",
+ "O projeto é grande demais para baixar em .zip.": "El proyecto es demasiado grande para descargar en .zip.",
+ "O .zip foi bloqueado: parece haver uma chave ou senha no projeto ({detalhe}).": "El .zip se bloqueó: parece que hay una clave o contraseña en el proyecto ({detalhe}).",
+ "Esse projeto não pode ser baixado daqui.": "Ese proyecto no se puede descargar desde aquí."
 }
