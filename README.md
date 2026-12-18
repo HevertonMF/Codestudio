@@ -32,6 +32,10 @@ curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar
 irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
 ```
 
+> ⚠️ **Windows:** el instalador todavía no tiene firma digital, así que
+> SmartScreen puede avisar. Se continúa con «Más información» →
+> «Ejecutar de todas formas».
+
 Solo el Orquestrador:
 
 ```sh
@@ -44,14 +48,15 @@ curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar
 $env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
 ```
 
+> ⚠️ **Windows:** el instalador todavía no tiene firma digital, así que
+> SmartScreen puede avisar. Se continúa con «Más información» →
+> «Ejecutar de todas formas».
+
 Notas honestas:
 
 - El Orquestrador usa los agentes **del propio usuario**: necesita Claude
   Code, Codex, Gemini u Ollama instalados y con sesión iniciada en su
   cuenta, y gasta su cuota.
-- El instalador de Windows todavía no tiene firma digital: SmartScreen
-  puede avisar; se continúa con «Más información» → «Ejecutar de todas
-  formas».
 - En Linux se instala sin sudo en `~/.local/share/` con icono en el menú.
   También hay versión portable de Windows en cada Release
   (`Codestudio-Windows-Portable.exe` y
