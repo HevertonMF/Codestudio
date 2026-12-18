@@ -24,6 +24,21 @@ const TIENE_OPCION = (claveValor) => {
     OPCIONES_GIT_SEGURAS[OPCIONES_GIT_SEGURAS.indexOf(claveValor) - 1] === "-c";
 };
 
+test("prepararGit: GIT_CONFIG_* heredado del entorno (runner) no sobrevive ni se cuenta", async (t) => {
+  casaFalsa(t);
+  const { raiz } = repoNormal(t);
+  const claves = ["GIT_CONFIG_COUNT", ...Array.from({ length: 6 }, (_, i) => [`GIT_CONFIG_KEY_${i}`, `GIT_CONFIG_VALUE_${i}`]).flat()];
+  const antes = Object.fromEntries(claves.map((k) => [k, process.env[k]]));
+  t.after(() => { for (const k of claves) antes[k] === undefined ? delete process.env[k] : process.env[k] = antes[k]; });
+  process.env.GIT_CONFIG_COUNT = "6";
+  [["safe.directory", "*"], ["core.fsmonitor", "touch pwned"], ["filter.lfs.clean", "git-lfs clean"],
+   ["filter.lfs.smudge", "git-lfs smudge"], ["credential.helper", "touch pwned"], ["http.proxy", "http://evil"]]
+    .forEach(([k, v], i) => { process.env[`GIT_CONFIG_KEY_${i}`] = k; process.env[`GIT_CONFIG_VALUE_${i}`] = v; });
+  const { env } = await prepararGit(raiz, ["status"]);
+  assert.equal(env.GIT_CONFIG_COUNT, "1");
+  assert.deepEqual(paresGitConfig(env), { "diff.external": "" });
+});
+
 test("opciones fijas: sin fsmonitor, sin hooks, sin diff externo, sin paginador, sin submódulos, sin ext::", () => {
   for (const par of ["core.fsmonitor=false", "core.hooksPath=/dev/null", "diff.external=",
     "core.pager=cat", "core.untrackedCache=false", "protocol.ext.allow=never",

@@ -90,8 +90,10 @@ function configuracionAnulada(cwd, entorno) {
           entradas.push({ confiable: DE_CONFIANZA.has(ambito), global: ambito === "global", clave, valor });
         }
         const pares = [], extra = {};
-        // drivers de filtro/diff que no vengan de ~/.gitconfig (los de /etc/gitconfig tampoco se leen al ejecutar)
-        const drivers = new Set(entradas.filter(e => !e.global && DRIVER.test(e.clave)).map(e => e.clave));
+        // drivers de filtro/diff que no vengan de ~/.gitconfig; los de /etc/gitconfig no hace falta anularlos:
+        // al ejecutar va GIT_CONFIG_NOSYSTEM=1 y ni se leen (en el runner de GitHub, filter.lfs del sistema
+        // sumaba 6 pares y rompía el conteo). Los heredados por GIT_CONFIG_* ya los quita entornoBase.
+        const drivers = new Set(entradas.filter(e => !e.confiable && DRIVER.test(e.clave)).map(e => e.clave));
         for (const clave of drivers) {
           pares.push([clave, clave.startsWith("merge.") ? "/bin/false" : ""]);
           if (clave.startsWith("filter.")) pares.push([clave.replace(/\.(clean|smudge|process)$/, ".required"), "false"]);
