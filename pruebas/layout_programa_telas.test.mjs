@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 
-const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+const htmlCrudo = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+const html = htmlCrudo.replace(/\r\n/g, "\n");
 const bloque = (inicio, fin) => html.slice(html.indexOf(inicio), html.indexOf(fin));
 
 test("la apertura solo aparece en el Editor al cargar, con el Code de cuerpo entero", () => {
@@ -89,7 +90,8 @@ test("la apertura solo aparece en el Editor al cargar, con el Code de cuerpo ent
   assert.equal(local["Editor pronto"], "Editor listo");
 });
 test("la base y la barra única se activan solo con el puente nativo", () => {
-  assert.doesNotMatch(html, /(?<!\r)\n/);
+  // el repo puede llegar en LF (CI) o CRLF (PC de Heverton): nunca mezclados
+  assert.ok(!htmlCrudo.includes("\r") || !/(?<!\r)\n/.test(htmlCrudo), "saltos de línea mezclados");
   assert.match(html, /function iniciarEntornoEscritorio\(\) \{\s*if \(!window\.codestudioNativo\) return;\s*document\.body\.classList\.add\("escritorio-nativo", "es-programa"\)/);
   assert.match(html, /\.es-programa #app > aside \{ display:none; \}/);
   assert.match(html, /--ancho-actividad:56px/);
@@ -119,7 +121,7 @@ test("la cabecera de las vistas y la del lienzo usan el mismo componente", () =>
 });
 
 test("las pantallas del programa comparten encuadre a ancho completo, controles y cifras", () => {
-  const estilos = bloque("    .es-programa {\r\n      --programa-accion", "    .es-programa .boton-programa.fantasma");
+  const estilos = bloque("    .es-programa {\n      --programa-accion", "    .es-programa .boton-programa.fantasma");
   // Estado actual aprobado: sin el ancho fijo de antes (--programa-ancho); cada
   // vista ocupa todo el ancho y solo respira por el margen del Inicio.
   assert.doesNotMatch(estilos, /--programa-ancho/);

@@ -1,5 +1,5 @@
 {
-  "name": "codestudio",
+  "name": "treino-entrevista",
   "private": true,
   "description": "Codestudio: IDE y oficina personal en Linux (Electron, editor y proyectos) con sitio y Cloudflare Worker",
   "scripts": {
