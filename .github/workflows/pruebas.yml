@@ -35,10 +35,12 @@ jobs:
       - name: Instalar dependencias
         run: npm ci --ignore-scripts
 
-      # La suite usa ffmpeg/ffprobe de verdad (vídeo y requisitos del PC)
-      # y la imagen ubuntu-latest no lo trae instalado.
-      - name: Instalar ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # La suite usa de verdad ffmpeg/ffprobe (vídeo), sqlite3 y el
+      # pip/venv del python3 del sistema (la sonda de requisitos pone
+      # /usr/bin delante del Python de setup-python); la imagen
+      # ubuntu-latest no garantiza ninguno de los tres.
+      - name: Instalar herramientas de la suite
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg sqlite3 python3-pip python3-venv
 
       - name: Correr la suite
         run: npm test
