@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { entornoProceso } from "./entorno_agente.mjs";
 
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 export const PYTHON_VENV = ".venv/bin/python";   // relativo a la carpeta del proyecto (lo usan los perfiles de la pantalla)
 const instalando = new Set();
 

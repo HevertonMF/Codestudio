@@ -6,6 +6,48 @@ import { runInNewContext } from "node:vm";
 const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const panel = html.slice(html.indexOf("      function crearOrquestacion("), html.indexOf("      let sincronizarOrquestacion;"));
 
+test("aviso ao terminar: só na transição, sem repetir e sem avisar quem está a ver", () => {
+  const [codigo] = panel.match(/        function avisosTransicionOrquestacion\([\s\S]*?\n        }\n/);
+  assert.ok(codigo, "falta avisosTransicionOrquestacion");
+  const f = runInNewContext(`
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    const nombreAgente = id => ({ codex: "Codex" })[id] || id;
+    ${codigo}
+    avisosTransicionOrquestacion`);
+  const antes = new Map([["1", "trabajando"], ["2", "trabajando"], ["3", "trabajando"], ["4", "terminado"]]);
+  const agora = [
+    { id: "1", agente: "codex", titulo: "Uno", estado: "terminado" },
+    { id: "2", agente: "codex", titulo: "Dos", estado: "error" },
+    { id: "3", agente: "codex", titulo: "Tres", estado: "esperando_confirmacion" },
+    { id: "4", agente: "codex", titulo: "Cuatro", estado: "terminado" },
+    { id: "5", agente: "codex", titulo: "Cinco", estado: "terminado" },
+  ];
+  for (let vez = 0; vez < 2; vez++) {
+    const avisos = f(antes, agora, "");
+    assert.deepEqual(Array.from(avisos, a => a.id), ["1", "2", "3"]);
+    assert.match(avisos[0].texto, /terminou/);
+    assert.match(avisos[2].texto, /confirmação/);
+  }
+  assert.deepEqual(Array.from(f(antes, agora, "1"), a => a.id), ["2", "3"]);
+  assert.match(panel, /avisarEscritorio\(aviso\.texto\)/);
+  assert.match(panel, /Notification\.permission === "granted"/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.match(local["{agente} terminou: {titulo}"], /terminó/);
+});
+
+test("diff completo: linhas classificadas e botão Ver alterações só leitura", () => {
+  const codigo = html.match(/^      (function lineasDiffOrq\([\s\S]*?^      })/m);
+  assert.ok(codigo, "Falta lineasDiffOrq");
+  const lineasDiffOrq = runInNewContext(`(${codigo[1]})`, {});
+  const parche = "diff --git a/a.js b/a.js\n@@ -1 +1 @@\n-velho\n+novo\n igual";
+  const primera = lineasDiffOrq(parche).map(l => l.clase);
+  assert.deepEqual([...primera], ["cabecera", "cabecera", "menos", "mas", ""]);
+  assert.deepEqual([...lineasDiffOrq(parche).map(l => l.clase)], [...primera]);
+  assert.match(panel, /data-orq-ver-diff|orqVerDiff/);
+  assert.match(panel, /"\/diff\?" \+ new URLSearchParams/);
+  assert.match(panel, /Esconder alterações/);
+});
+
 test("Orquestación se instala en la barra y la paleta del programa", () => {
   assert.match(html, /if \(window\.codestudioNativo\) iniciarEntornoEscritorio\(\)/);
   assert.match(html, /\["orquestacion", "Orquestração", iconoLucide\("orquestacion"\)\]/);
@@ -125,7 +167,7 @@ test("Las conexiones manuales forman una cadena de hasta seis pasos", () => {
   assert.match(panel, /accion: "guardar", id: anterior, nombre, pasos/);
   assert.match(panel, /accion: "borrar", id: flujo.id/);
   assert.match(panel, /ejecutarFlujoDialogo\(configuracion.flujo, configuracion.nombre, proyecto.value, pedido,/);
-  assert.match(panel, /pedirPuente\("\/flujos\/ejecutar", \{ espera: 75000, datos: \{\s*id, proyecto, tarea, .*nombre_proyecto: nombreProyecto/);
+  assert.match(panel, /pedirPuente\("\/flujos\/ejecutar", \{ espera: 75000, datos: \{\s*id, proyecto, tarea, encolar: true, prioridade: prioridade \|\| "normal",\s*\.\.\.\(proyecto === "nuevo" \? \{ nombre_proyecto: nombreProyecto/);
   assert.match(panel, /pasosActuales.has\(id\).*completo \? "✓"/);
 });
 
@@ -277,7 +319,7 @@ test("el programa muestra el escritorio mientras la comprobación de cuenta sigu
       return new Promise(resolver => { responderCuenta = resolver; });
     };
     const localStorage = { removeItem() {} };
-    const actualizarCuenta = () => {}, decidirEntrada = () => {}, volverAlLugar = () => {};
+    const actualizarCuenta = () => {}, decidirEntrada = () => {}, volverAlLugar = () => {}, vigilarApertura = () => {}, pasoApertura = () => {};
     ${codigo}
     () => {
       const consulta = iniciarCuenta();
@@ -329,4 +371,196 @@ test("La conversación muestra el plan editable antes del botón que inicia la e
   assert.match(panel, /if \(mostrarPlano && planoPendente\) \{[^]*?cuerpo.append\([^]*?planoPendente.editor\)/);
   assert.match(panel, /botonEnviar\("Começar trabalho"\)/);
   assert.match(panel, /pedirMuse\("planear", \{ pedido: atualizado, proyecto,[^]*?plano_anterior:[^]*?editor.onsubmit/);
+});
+
+test("fila e revisão cruzada na tela: pintar duas vezes sem duplicar", async () => {
+  const [codigo] = panel.match(/        function pintarColaPedidos\([\s\S]*?\n        function pintarHistorial/);
+  const f = runInNewContext(`
+    const nodo = (etiqueta, texto, clase) => ({ etiqueta, texto, clase, dataset: {}, hijos: [],
+      append(...h) { this.hijos.push(...h); } });
+    const botonPanel = (texto, alPulsar) => ({ etiqueta: "button", texto, alPulsar, dataset: {}, disabled: false });
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    const comoLista = v => Array.isArray(v) ? v : [];
+    const nombreAgente = id => ({ codex: "Codex" })[id] || id;
+    const fecha = () => "hoje";
+    ${codigo.replace(/\n        function pintarHistorial$/, "")}
+    ({ pintarColaPedidos })`);
+  const cola = [
+    { id: "co-1", titulo: "Urgente", estado: "esperando", prioridade: "alta", agente: "codex", creada: 1 },
+    { id: "co-2", titulo: "Cancelado", estado: "cancelado", prioridade: "baixa", creada: 2 },
+    { id: "co-3", titulo: "Já corre", estado: "despachado", prioridade: "normal", creada: 3 },
+  ];
+  const cancelados = [];
+  for (let vez = 0; vez < 2; vez++) {
+    const filas = f.pintarColaPedidos(cola, async id => cancelados.push(id));
+    assert.equal(filas.length, 2, "esperando + cancelado; despachado sai da fila");
+    assert.match(JSON.stringify(filas[0].hijos.map(h => h.texto)), /Prioridade: Alta/);
+    const boton = filas[0].hijos.find(h => h.texto === "Cancelar pedido");
+    assert.ok(boton && boton.dataset.orqCancelarCola === "co-1");
+    await boton.alPulsar();
+    assert.ok(!filas[1].hijos.some(h => h.texto === "Cancelar pedido"), "cancelado não se cancela outra vez");
+  }
+  assert.deepEqual(cancelados, ["co-1", "co-1"]);
+  assert.match(panel, /campo\("Prioridade", selectorPrioridade\)/);
+  assert.match(panel, /encolar: true, prioridade: selectorPrioridade\.value/);
+  assert.match(panel, /pedirPuente\("\/cola"\)/);
+  assert.match(panel, /pedirPuente\("\/cola\/cancelar"/);
+  assert.match(panel, /pedirPuente\("\/revisao-cruzada"/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Pedir revisão cruzada"], "Pedir revisión cruzada");
+  assert.equal(local["Cancelar pedido"], "Cancelar pedido");
+  assert.equal(local["Prioridade"], "Prioridad");
+});
+
+test("repetir pedido no histórico: só simples terminados, abre formulário sem despachar", () => {
+  const [codigo] = panel.match(/        function botonRepetirPedido\([\s\S]*?\n        function pintarHistorial/);
+  const f = runInNewContext(`
+    const botonPanel = (texto, alPulsar) => ({ etiqueta: "button", texto, alPulsar, dataset: {} });
+    const t = texto => texto;
+    ${codigo.replace(/\n        function pintarHistorial$/, "")}
+    ({ botonRepetirPedido })`);
+  const pedidos = [];
+  const base = { id: "ej-1", agente: "codex", titulo: "IVA", prompt: "cria a calculadora", proyecto: "p1", estado: "terminado" };
+  for (let vez = 0; vez < 2; vez++) {
+    const boton = f.botonRepetirPedido(base, config => pedidos.push(config));
+    assert.equal(boton.texto, "Repetir pedido");
+    assert.equal(boton.dataset.orqRepetir, "ej-1");
+    boton.alPulsar();
+  }
+  assert.deepEqual(pedidos.map(p => ({ ...p })), [
+    { agente: "codex", titulo: "IVA", prompt: "cria a calculadora", proyecto: "p1" },
+    { agente: "codex", titulo: "IVA", prompt: "cria a calculadora", proyecto: "p1" }]);
+  assert.ok(f.botonRepetirPedido({ ...base, estado: "error" }, () => {}));
+  assert.equal(f.botonRepetirPedido({ ...base, estado: "trabajando" }, () => {}), null);
+  assert.equal(f.botonRepetirPedido({ ...base, ejecucion_flujo: "fl-1" }, () => {}), null, "passo de fluxo não se repete solto");
+  assert.equal(f.botonRepetirPedido({ ...base, prompt: "" }, () => {}), null);
+  assert.match(panel, /botonRepetirPedido\(e, \(config, evento\) => void pedirEjecucion\(config, evento\.currentTarget\)\)/);
+  assert.match(panel, /configuracion\.proyecto && \[\.\.\.proyecto\.options\]\.some\(o => o\.value === configuracion\.proyecto\)\) proyecto\.value = configuracion\.proyecto/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Repetir pedido"], "Repetir pedido");
+});
+
+test("entrega: aviso claro y botón de recuperar, pintando dos veces en un DOM falso", () => {
+  const [codigo] = panel.match(/        function pintarEntregaEjecucion\([\s\S]*?\n        }\n/);
+  const pintar = runInNewContext(`
+    const nodo = (etiqueta, texto, clase) => ({ etiqueta, texto, clase, dataset: {} });
+    const botonPanel = (texto, alPulsar) => ({ etiqueta: "button", texto, alPulsar, dataset: {}, disabled: false });
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    const rutaEjecucion = e => e.ruta || "";
+    const nombreAgente = id => id;
+    const pedirPuente = async () => ({ integracion: "integrada", archivos_entrega: ["calculadora_iva.py"], ruta: "/proyectos/calculadora" });
+    const consultarEjecuciones = async () => {};
+    const errorOrquestacion = e => String(e.message || e);
+    const aperturas = [];
+    const abrirProyectoInicioPrograma = (proyecto, despues) => { aperturas.push(proyecto); despues?.(); };
+    const abrirArchivoIde = ruta => aperturas.push(ruta);
+    ${codigo}
+    ({ pintar: pintarEntregaEjecucion, aperturas })`);
+  const integrada = { id: "fe-1", estado: "terminado", integracion: "integrada", proyecto: "calculadora",
+    archivos_entrega: ["calculadora_iva.py", "README.md"], ruta: "/proyectos/calculadora", rama: "orq-abc123" };
+  for (let vez = 0; vez < 2; vez++) {
+    const nodos = pintar.pintar(integrada, [], { textContent: "" });
+    assert.equal(nodos.length, 2, "aviso + botón Abrir no editor, sin duplicar al pintar otra vez");
+    assert.equal(nodos[0].texto, "Pronto: calculadora_iva.py, README.md está em /proyectos/calculadora");
+    assert.equal(nodos[1].texto, "Abrir no editor");
+    assert.ok("orqAbrirEditor" in nodos[1].dataset);
+    nodos[1].alPulsar();
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(pintar.aperturas)), [
+    { id: "calculadora", nombre: "calculadora", ruta: "/proyectos/calculadora" }, "calculadora_iva.py",
+    { id: "calculadora", nombre: "calculadora", ruta: "/proyectos/calculadora" }, "calculadora_iva.py",
+  ], "el clic abre el proyecto en el editor con el primer archivo de la entrega");
+  const antigua = { id: "fe-2", estado: "terminado", rama: "orq-abc123", ruta: "/proyectos/calculadora" };
+  for (let vez = 0; vez < 2; vez++) {
+    const nodos = pintar.pintar(antigua, [], { textContent: "" });
+    assert.equal(nodos.length, 3, "revisão cruzada + motivo + botón, sin duplicar al pintar otra vez");
+    assert.equal(nodos[0].texto, "Pedir revisão cruzada");
+    assert.ok("orqRevisaoCruzada" in nodos[0].dataset);
+    assert.match(nodos[1].texto, /orq-abc123/);
+    assert.equal(nodos[2].texto, "Trazer arquivos para o projeto");
+    assert.ok("orqRecuperarEntrega" in nodos[2].dataset);
+  }
+  assert.match(panel, /pedirPuente\("\/recuperar-entrega"/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Trazer arquivos para o projeto"], "Traer archivos al proyecto");
+  assert.equal(local["Pronto: {arquivos} está em {pasta}"], "Listo: {arquivos} está en {pasta}");
+  assert.equal(local["Abrir no editor"], "Abrir en el editor", "el texto ya existía traducido");
+});
+
+test("orquestrador essencial na tela: plano/orçamento, vigia e confirmar correção", () => {
+  assert.match(panel, /textoPresupuesto\(plan\.presupuesto\)/);
+  assert.match(panel, /Confira o plano e confirme para começar/);
+  assert.match(panel, /confirmar\.dataset\.orqConfirmarPlano/);
+  assert.match(panel, /estado === "esperando_confirmacion"[^]*?solicitar\("\/equipo\/confirmar-correccion", "Confirmar correção"\)/);
+  assert.match(panel, /conversa\.presupuesto[^]*?textoPresupuesto\(conversa\.presupuesto\)/);
+  const [codigo] = panel.match(/        function textoPresupuesto\([\s\S]*?\n        function pintarEntregaEjecucion/);
+  const pintar = runInNewContext(`
+    const nodo = (etiqueta, texto, clase) => ({ etiqueta, texto, clase, dataset: {} });
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    const nombreAgente = id => ({ codex: "Codex", claude: "Claude" })[id] || id;
+    ${codigo.replace(/\n        function pintarEntregaEjecucion$/, "")}
+    ({ pintarEstadoEsencial, textoPresupuesto })`);
+  const item = { presupuesto: { tiempo_ms: 3600_000, max_intentos: 6, max_agentes: 4 } };
+  const hijos = [{ agente: "codex", vigia: { estado: "sin_respuesta", sin_respuesta_ms: 12 * 60000 } },
+    { agente: "claude", vigia: { estado: "trabajando", sin_respuesta_ms: 1000 } }];
+  for (let vez = 0; vez < 2; vez++) {
+    const nodos = pintar.pintarEstadoEsencial(item, hijos);
+    assert.equal(nodos.length, 2, "orçamento + vigia sem resposta, sem duplicar");
+    assert.match(nodos[0].texto, /Orçamento: até 1 h, 6 tentativas e 4 agentes/);
+    assert.match(nodos[1].texto, /Codex está sem responder há 12 min/);
+  }
+  assert.match(pintar.textoPresupuesto(null), /2 h, 6 tentativas e 4 agentes/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Confirmar correção"], "Confirmar corrección");
+  assert.match(local["Vigia: {agente} está sem responder há {minutos} min. Você pode esperar, retomar ou cancelar."], /Vigía/);
+});
+
+test("cota visível e continuar de onde parou: estados pintados duas vezes sem duplicar", () => {
+  const [codigo] = panel.match(/        function avisoCuota\([\s\S]*?\n        }\n/);
+  const avisoCuota = runInNewContext(`
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    ${codigo}
+    avisoCuota`);
+  for (let vez = 0; vez < 2; vez++) {
+    assert.equal(avisoCuota([]), "", "desconhecida sem aviso de reserva");
+    assert.match(avisoCuota([{ restante: 10 }]), /Reserva: abaixo de 15%/);
+    assert.match(avisoCuota([{ restante: 80 }, { restante: 0 }]), /Cota esgotada/);
+    assert.equal(avisoCuota([{ restante: 50 }]), "");
+  }
+  assert.match(panel, /return t\("Cota desconhecida"\)/);
+  assert.match(panel, /avisoCuota\(cuotas\)/);
+  assert.match(panel, /item\.estado === "error" && Number\.isFinite\(item\.continuar_desde\)/);
+  assert.match(panel, /botonPanel\(t\("Continuar de onde parou"\)/);
+  assert.match(panel, /pedirPuente\("\/flujos\/retomar"/);
+  assert.match(panel, /agente_sin_respuesta[^]*?Nada foi despachado/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Continuar de onde parou"], "Continuar desde donde se detuvo");
+  assert.equal(local["Cota desconhecida"], "Cuota desconocida");
+});
+
+test("histórico pesquisável e tempo/cota: pintar duas vezes sem duplicar", () => {
+  const [codigo] = panel.match(/        function coincideHistorial\([\s\S]*?\n        function metadatos/);
+  const f = runInNewContext(`
+    const t = (texto, valores = {}) => texto.replace(/\\{(\\w+)\\}/g, (_, k) => valores[k] ?? "");
+    const nombreAgente = id => ({ codex: "Codex", claude: "Claude" })[id] || id;
+    const duracion = e => e.duracion_ms != null ? Math.floor(e.duracion_ms / 60000) + ":" + String(Math.floor(e.duracion_ms / 1000) % 60).padStart(2, "0") : "—";
+    ${codigo.replace(/\n        function metadatos$/, "")}
+    ({ coincideHistorial, textoTiempoCuota })`);
+  const item = { titulo: "Calculadora IVA", agente: "codex", resumen: "Criou calculadora_iva.py", archivos_entrega: ["calculadora_iva.py"] };
+  for (let vez = 0; vez < 2; vez++) {
+    assert.equal(f.coincideHistorial(item, [], "iva"), true);
+    assert.equal(f.coincideHistorial(item, [], "calculadora_iva"), true);
+    assert.equal(f.coincideHistorial(item, [], "claude"), false);
+    assert.equal(f.coincideHistorial(item, [{ agente: "claude", resumen: "reviu" }], "claude"), true);
+    assert.equal(f.coincideHistorial(item, [], ""), true);
+    assert.match(f.textoTiempoCuota({ duracion_ms: 125000, cuota_usada: 3.5 }), /Tempo: 2:05 · Cota usada: 3\.5%/);
+    assert.match(f.textoTiempoCuota({ duracion_ms: 60000 }), /Tempo: 1:00/);
+    assert.doesNotMatch(f.textoTiempoCuota({ duracion_ms: 60000 }), /Cota usada/);
+  }
+  assert.match(panel, /campo\(t\("Pesquisar no histórico"\)/);
+  assert.match(panel, /coincideHistorial\(e, hijosHistorial\(e\), buscaHistorial\.value\)/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Pesquisar no histórico"], "Buscar en el historial");
+  assert.equal(local["Tempo: {tempo}"], "Tiempo: {tempo}");
+  assert.equal(local["Cota usada: {cota}%"], "Cuota usada: {cota} %");
 });

@@ -29,7 +29,7 @@ const MAX_TROZO = 8 * 1024 * 1024, MAX_GRABACION = 4 * 1024 ** 3, MAX_GRABACIONE
 const INACTIVIDAD = Number(process.env.CODESTUDIO_VIDEO_INACTIVIDAD_MS) || 10 * 60_000;   // 10 min sin trozos: se cancela (la variable es solo para las pruebas)
 const MAX_JSON_TROZO = Math.ceil(MAX_TROZO / 3) * 4 + 64 * 1024;   // base64 de 8 MB y el resto del JSON
 const MAX_JSON = 2_000_000, MAX_CLIPS = 100, MAX_SUBTITULOS = 2000;
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 const ENTORNO = { ...process.env, PATH: PATH_COMPLETO };
 const FORMATOS = { youtube: [1920, 1080], linkedin: [1920, 1080], vertical: [1080, 1920], cuadrado: [1080, 1080] };
 

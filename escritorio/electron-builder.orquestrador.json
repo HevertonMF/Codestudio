@@ -1,0 +1,71 @@
+{
+  "appId": "dev.hmfapps.codestudio.orquestrador",
+  "productName": "Codestudio Orquestrador",
+  "files": [
+    "principal.mjs",
+    "precarga.cjs",
+    "barra.html",
+    "barra.css",
+    "barra.js",
+    "barra_precarga.cjs",
+    "foco.mjs",
+    "sin_red.mjs",
+    "ia_local.mjs",
+    "sitio.mjs",
+    "area_captura.mjs",
+    "telas_locales.mjs",
+    "navegador.mjs",
+    "actualizar.mjs",
+    "firmas.mjs",
+    "origen_actualizacion.json",
+    "ayudante/**",
+    "web_local/**",
+    "build/icon.png"
+  ],
+  "linux": {
+    "target": [
+      "AppImage",
+      "dir"
+    ],
+    "icon": "build/icon.png",
+    "category": "Development",
+    "executableName": "codestudio-orquestrador",
+    "desktop": {
+      "entry": {
+        "StartupWMClass": "codestudio-orquestrador",
+        "Name": "Codestudio Orquestrador",
+        "Comment": "Orquestração de agentes de IA"
+      }
+    },
+    "artifactName": "Codestudio-Orquestrador-Linux.${ext}"
+  },
+  "win": {
+    "target": [
+      "nsis",
+      "portable"
+    ],
+    "icon": "build/icon.png",
+    "artifactName": "Codestudio-Orquestrador-Windows.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Codestudio Orquestrador",
+    "artifactName": "Codestudio-Orquestrador-Windows.${ext}"
+  },
+  "portable": {
+    "artifactName": "Codestudio-Orquestrador-Windows-Portable.${ext}"
+  },
+  "directories": {
+    "output": "dist"
+  },
+  "extraResources": [
+    {
+      "from": "modo-orquestrador.json",
+      "to": "modo.json"
+    }
+  ]
+}

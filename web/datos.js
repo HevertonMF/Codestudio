@@ -57,91 +57,38 @@ window.DATOS = {
      [
       0
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     [
      [
       2
      ],
-     [
-      "1",
-      "2"
-     ]
+     "sha256:cc3f2a1ffd63c4db19e0114b93a94b774e4a2d07a2a5ec5b193303ac1387d633"
     ],
     [
      [
       16
      ],
-     [
-      "1",
-      "2",
-      "Fizz",
-      "4",
-      "Buzz",
-      "Fizz",
-      "7",
-      "8",
-      "Fizz",
-      "Buzz",
-      "11",
-      "Fizz",
-      "13",
-      "14",
-      "FizzBuzz",
-      "16"
-     ]
+     "sha256:3a24bf6871f16a05b3cfe5d9930723cf4ff05b880066ae7eaa31da587d4162b5"
     ],
     [
      [
       30
      ],
-     [
-      "1",
-      "2",
-      "Fizz",
-      "4",
-      "Buzz",
-      "Fizz",
-      "7",
-      "8",
-      "Fizz",
-      "Buzz",
-      "11",
-      "Fizz",
-      "13",
-      "14",
-      "FizzBuzz",
-      "16",
-      "17",
-      "Fizz",
-      "19",
-      "Buzz",
-      "Fizz",
-      "22",
-      "23",
-      "Fizz",
-      "Buzz",
-      "26",
-      "Fizz",
-      "28",
-      "29",
-      "FizzBuzz"
-     ]
+     "sha256:ed6fc1ae79fdb6f2551124b70db00e12f51b28e51b936f9251b6421ef6aa576e"
     ]
    ],
    "pistas": [
     "Teste primeiro o caso 'divisível por 15', senão ele nunca é alcançado.",
     "Use o operador % (resto) e str(i) para os outros números."
    ],
-   "solucion": "def fizzbuzz(n):\n    salida = []\n    for i in range(1, n + 1):\n        if i % 15 == 0:\n            salida.append(\"FizzBuzz\")\n        elif i % 3 == 0:\n            salida.append(\"Fizz\")\n        elif i % 5 == 0:\n            salida.append(\"Buzz\")\n        else:\n            salida.append(str(i))\n    return salida\n# Tempo O(n), espaço O(n) para a lista de saída.",
    "es": {
     "titulo": "FizzBuzz",
     "enunciado": "Devuelve una lista de cadenas de 1 a n. Los múltiplos de 3 se convierten en 'Fizz', los de 5 en 'Buzz' y los de ambos en 'FizzBuzz'; los demás se convierten en el propio número como texto.",
     "pistas": [
      "Prueba primero el caso 'divisible por 15'; de lo contrario, nunca se alcanza.",
      "Usa el operador % (resto) y str(i) para los demás números."
-    ],
-    "solucion": "def fizzbuzz(n):\n    salida = []\n    for i in range(1, n + 1):\n        if i % 15 == 0:\n            salida.append(\"FizzBuzz\")\n        elif i % 3 == 0:\n            salida.append(\"Fizz\")\n        elif i % 5 == 0:\n            salida.append(\"Buzz\")\n        else:\n            salida.append(str(i))\n    return salida\n# Tiempo O(n), espacio O(n) para la lista de salida."
+    ]
    }
   },
   {
@@ -181,40 +128,38 @@ window.DATOS = {
      [
       "ab cd!"
      ],
-     "!dc ba"
+     "sha256:c4bccb79cb285805f1ea5ea34330c3d75f2bd016c18cf93923074e6341365d29"
     ],
     [
      [
       "aaaa"
      ],
-     "aaaa"
+     "sha256:a9b2a5f5288586200b638cdc78ad3d031463b8ed535a19c879208f20087f259e"
     ],
     [
      [
       "racecar"
      ],
-     "racecar"
+     "sha256:04d3824f447c2858487a7ae12892a216576cc6ddaeb0379864318ba8a9df9db0"
     ],
     [
      [
       "12345"
      ],
-     "54321"
+     "sha256:64c705d7bf7296a5addefa82eae26f686ea203176a0a6fd839e5cd56703b6b5e"
     ]
    ],
    "pistas": [
     "Converta para lista e use dois ponteiros: um no começo e outro no fim.",
     "Troque os caracteres e aproxime os ponteiros até eles se cruzarem."
    ],
-   "solucion": "def invertir(s):\n    chars = list(s)\n    i, j = 0, len(chars) - 1\n    while i < j:\n        chars[i], chars[j] = chars[j], chars[i]\n        i += 1\n        j -= 1\n    return \"\".join(chars)\n# Tempo O(n), espaço O(n) (strings em Python são imutáveis).",
    "es": {
     "titulo": "Invertir cadena",
     "enunciado": "Devuelve la cadena s invertida, SIN usar s[::-1] ni reversed() (el entrevistador quiere ver el algoritmo).",
     "pistas": [
      "Convierte a lista y usa dos punteros: uno al inicio y otro al final.",
      "Intercambia los caracteres y acerca los punteros hasta que se crucen."
-    ],
-    "solucion": "def invertir(s):\n    chars = list(s)\n    i, j = 0, len(chars) - 1\n    while i < j:\n        chars[i], chars[j] = chars[j], chars[i]\n        i += 1\n        j -= 1\n    return \"\".join(chars)\n# Tiempo O(n), espacio O(n) (las cadenas en Python son inmutables)."
+    ]
    }
   },
   {
@@ -260,40 +205,38 @@ window.DATOS = {
      [
       ".,."
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "a"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "1, A--a, 1"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "ab!ca"
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ]
    ],
    "pistas": [
     "Filtre com c.isalnum() e normalize com c.lower().",
     "Dois ponteiros evitam criar uma string nova (espaço O(1))."
    ],
-   "solucion": "def es_palindromo(s):\n    i, j = 0, len(s) - 1\n    while i < j:\n        if not s[i].isalnum():\n            i += 1\n        elif not s[j].isalnum():\n            j -= 1\n        elif s[i].lower() != s[j].lower():\n            return False\n        else:\n            i += 1\n            j -= 1\n    return True\n# Tempo O(n), espaço O(1).",
    "es": {
     "titulo": "Palíndromo",
     "enunciado": "Retorna True si s es un palíndromo considerando solo letras y números e ignorando mayúsculas. Ej.: 'A man, a plan, a canal: Panama' -> True.",
     "pistas": [
      "Filtra con c.isalnum() y normaliza con c.lower().",
      "Dos punteros evitan crear una cadena nueva (espacio O(1))."
-    ],
-    "solucion": "def es_palindromo(s):\n    i, j = 0, len(s) - 1\n    while i < j:\n        if not s[i].isalnum():\n            i += 1\n        elif not s[j].isalnum():\n            j -= 1\n        elif s[i].lower() != s[j].lower():\n            return False\n        else:\n            i += 1\n            j -= 1\n    return True\n# Tiempo O(n), espacio O(1)."
+    ]
    }
   },
   {
@@ -371,10 +314,7 @@ window.DATOS = {
       ],
       -12
      ],
-     [
-      0,
-      1
-     ]
+     "sha256:463f2998327eb3a694145e6014444480b2235be84aa6cfd57871cc64f1cd816c"
     ],
     [
      [
@@ -386,10 +326,7 @@ window.DATOS = {
       ],
       0
      ],
-     [
-      0,
-      3
-     ]
+     "sha256:a6e8b1626f61876aee3c4e3bbb807e3163cc8e8f13c04eb40c91609404579cb6"
     ],
     [
      [
@@ -401,10 +338,7 @@ window.DATOS = {
       ],
       17
      ],
-     [
-      1,
-      3
-     ]
+     "sha256:2335c54ffe3749ceafac20eea51040b4fa52beab7682f26d5d1bb75d1878478b"
     ],
     [
      [
@@ -416,25 +350,20 @@ window.DATOS = {
       ],
       4
      ],
-     [
-      0,
-      3
-     ]
+     "sha256:a6e8b1626f61876aee3c4e3bbb807e3163cc8e8f13c04eb40c91609404579cb6"
     ]
    ],
    "pistas": [
     "A força bruta com dois laços é O(n²). Dá para fazer em uma passada.",
     "Guarde num dicionário {valor: índice} e procure objetivo - num antes de inserir."
    ],
-   "solucion": "def two_sum(numeros, objetivo):\n    vistos = {}\n    for i, num in enumerate(numeros):\n        if objetivo - num in vistos:\n            return [vistos[objetivo - num], i]\n        vistos[num] = i\n    return []\n# Tempo O(n), espaço O(n).",
    "es": {
     "titulo": "Two Sum",
     "enunciado": "Dada la lista numeros y un entero objetivo, devuelve los índices [i, j] (i < j) de los dos números cuya suma es objetivo. Siempre existe exactamente una respuesta.",
     "pistas": [
      "La fuerza bruta con dos bucles es O(n²). Se puede hacer en una sola pasada.",
      "Guarda en un diccionario {valor: índice} y busca objetivo - num antes de insertarlo."
-    ],
-    "solucion": "def two_sum(numeros, objetivo):\n    vistos = {}\n    for i, num in enumerate(numeros):\n        if objetivo - num in vistos:\n            return [vistos[objetivo - num], i]\n        vistos[num] = i\n    return []\n# Tiempo O(n), espacio O(n)."
+    ]
    }
   },
   {
@@ -486,43 +415,41 @@ window.DATOS = {
       "a",
       "aa"
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
       "banana",
       "aaabnn"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "aabc",
       "abbc"
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
       "Aa",
       "aA"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ]
    ],
    "pistas": [
     "Se os tamanhos forem diferentes, já é False.",
     "Conte as letras com um dicionário (ou collections.Counter) e compare."
    ],
-   "solucion": "def son_anagramas(a, b):\n    if len(a) != len(b):\n        return False\n    conteo = {}\n    for c in a:\n        conteo[c] = conteo.get(c, 0) + 1\n    for c in b:\n        if conteo.get(c, 0) == 0:\n            return False\n        conteo[c] -= 1\n    return True\n# Tempo O(n), espaço O(k) onde k = letras distintas. Ordenar seria O(n log n).",
    "es": {
     "titulo": "Anagramas",
     "enunciado": "Devuelve True si las cadenas a y b son anagramas (mismas letras, mismas cantidades).",
     "pistas": [
      "Si las longitudes son diferentes, ya es False.",
      "Cuenta las letras con un diccionario (o collections.Counter) y compara."
-    ],
-    "solucion": "def son_anagramas(a, b):\n    if len(a) != len(b):\n        return False\n    conteo = {}\n    for c in a:\n        conteo[c] = conteo.get(c, 0) + 1\n    for c in b:\n        if conteo.get(c, 0) == 0:\n            return False\n        conteo[c] -= 1\n    return True\n# Tiempo O(n), espacio O(k), donde k = letras distintas. Ordenar sería O(n log n)."
+    ]
    }
   },
   {
@@ -568,40 +495,38 @@ window.DATOS = {
      [
       "aa"
      ],
-     -1
+     "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
     ],
     [
      [
       "aabbccd"
      ],
-     6
+     "sha256:e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ],
     [
      [
       "aA"
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
       "swiss"
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
    ],
    "pistas": [
     "Faça duas passadas: uma para contar, outra para achar.",
     "Na segunda passada, retorne o primeiro índice cuja contagem é 1."
    ],
-   "solucion": "def primero_unico(s):\n    conteo = {}\n    for c in s:\n        conteo[c] = conteo.get(c, 0) + 1\n    for i, c in enumerate(s):\n        if conteo[c] == 1:\n            return i\n    return -1\n# Tempo O(n), espaço O(k).",
    "es": {
     "titulo": "Primer carácter no repetido",
     "enunciado": "Devuelve el índice del primer carácter de s que aparece una única vez, o -1 si no existe.",
     "pistas": [
      "Haz dos recorridos: uno para contar y otro para encontrar.",
      "En el segundo recorrido, devuelve el primer índice cuya cantidad sea 1."
-    ],
-    "solucion": "def primero_unico(s):\n    conteo = {}\n    for c in s:\n        conteo[c] = conteo.get(c, 0) + 1\n    for i, c in enumerate(s):\n        if conteo[c] == 1:\n            return i\n    return -1\n# Tiempo O(n), espacio O(k)."
+    ]
    }
   },
   {
@@ -694,7 +619,7 @@ window.DATOS = {
       ],
       1
      ],
-     -1
+     "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
     ],
     [
      [
@@ -707,7 +632,7 @@ window.DATOS = {
       ],
       -10
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -720,7 +645,7 @@ window.DATOS = {
       ],
       8
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -736,22 +661,20 @@ window.DATOS = {
       ],
       8
      ],
-     -1
+     "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
     ]
    ],
    "pistas": [
     "Mantenha esq e dir; o meio é (esq + dir) // 2.",
     "Use while esq <= dir e mova esq = meio + 1 ou dir = meio - 1."
    ],
-   "solucion": "def busqueda_binaria(numeros, objetivo):\n    izq, dir = 0, len(numeros) - 1\n    while izq <= dir:\n        medio = (izq + dir) // 2\n        if numeros[medio] == objetivo:\n            return medio\n        if numeros[medio] < objetivo:\n            izq = medio + 1\n        else:\n            dir = medio - 1\n    return -1\n# Tempo O(log n), espaço O(1).",
    "es": {
     "titulo": "Búsqueda binaria",
     "enunciado": "numeros está ordenada de forma ascendente y sin repetidos. Devuelve el índice de objetivo o -1. Requisito: O(log n).",
     "pistas": [
      "Mantén esq y dir; el medio es (esq + dir) // 2.",
      "Usa while esq <= dir y mueve esq = medio + 1 o dir = medio - 1."
-    ],
-    "solucion": "def busqueda_binaria(numeros, objetivo):\n    izq, dir = 0, len(numeros) - 1\n    while izq <= dir:\n        medio = (izq + dir) // 2\n        if numeros[medio] == objetivo:\n            return medio\n        if numeros[medio] < objetivo:\n            izq = medio + 1\n        else:\n            dir = medio - 1\n    return -1\n# Tiempo O(log n), espacio O(1)."
+    ]
    }
   },
   {
@@ -815,40 +738,38 @@ window.DATOS = {
      [
       "["
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
       "((()))"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "([{}])"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "({[})]"
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ]
    ],
    "pistas": [
     "Pense numa pilha: o último aberto tem que ser o primeiro fechado.",
     "Use um dicionário {')': '(', ...}. No fim, a pilha precisa estar vazia."
    ],
-   "solucion": "def parentesis_validos(s):\n    pares = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    pila = []\n    for c in s:\n        if c in pares:\n            if not pila or pila.pop() != pares[c]:\n                return False\n        else:\n            pila.append(c)\n    return not pila\n# Tempo O(n), espaço O(n).",
    "es": {
     "titulo": "Paréntesis válidos",
     "enunciado": "s contiene solo '()[]{}'. Devuelve True si cada símbolo abierto se cierra con el mismo tipo y en el orden correcto.",
     "pistas": [
      "Piensa en una pila: el último abierto debe ser el primero en cerrarse.",
      "Usa un diccionario {')': '(', ...}. Al final, la pila debe estar vacía."
-    ],
-    "solucion": "def parentesis_validos(s):\n    pares = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    pila = []\n    for c in s:\n        if c in pares:\n            if not pila or pila.pop() != pares[c]:\n                return False\n        else:\n            pila.append(c)\n    return not pila\n# Tiempo O(n), espacio O(n)."
+    ]
    }
   },
   {
@@ -900,40 +821,38 @@ window.DATOS = {
      [
       3
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
       4
      ],
-     3
+     "sha256:4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     [
      [
       50
      ],
-     12586269025
+     "sha256:124d5d90a650dbf4964dd44649ff4149f6390b4b8d20fc842acbade38d09791b"
     ],
     [
      [
       69
      ],
-     117669030460994
+     "sha256:7a51ab353ad81771ff0119fbdb8f8634da8a2e25dde3687abed40feba74e1381"
     ]
    ],
    "pistas": [
     "A recursão simples recalcula tudo: O(2^n). Guarde resultados (memoização) ou itere.",
     "Basta guardar os dois últimos valores: a, b = b, a + b."
    ],
-   "solucion": "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n# Tempo O(n), espaço O(1). (Programação dinâmica \"de baixo para cima\".)",
    "es": {
     "titulo": "Fibonacci",
     "enunciado": "Retorna el n-ésimo número de Fibonacci (fib(0)=0, fib(1)=1). Debe funcionar rápido para n=70 (la recursión ingenua es demasiado lenta).",
     "pistas": [
      "La recursión simple recalcula todo: O(2^n). Guarda resultados (memoización) o itera.",
      "Basta con guardar los dos últimos valores: a, b = b, a + b."
-    ],
-    "solucion": "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n# Tiempo O(n), espacio O(1). (Programación dinámica \"de abajo hacia arriba\".)"
+    ]
    }
   },
   {
@@ -1013,10 +932,7 @@ window.DATOS = {
        -2
       ]
      ],
-     [
-      -3,
-      -2
-     ]
+     "sha256:a2adc1c2d63a723bd9388faa56944ff916c94b14598af79d56c186508fb7f271"
     ],
     [
      [
@@ -1027,10 +943,7 @@ window.DATOS = {
        1
       ]
      ],
-     [
-      1,
-      1
-     ]
+     "sha256:e61b9f584dbe27741cef6e9ee440831d7d94470c0871b0871541f0308916efea"
     ],
     [
      [
@@ -1047,16 +960,7 @@ window.DATOS = {
        7
       ]
      ],
-     [
-      -6,
-      -5,
-      -2,
-      -2,
-      -2,
-      0,
-      4,
-      7
-     ]
+     "sha256:92f52bcb7ca310069b8ea6be6f4e3a760d645c42a0e04f23e9f4cc508e52079b"
     ],
     [
      [
@@ -1075,33 +979,20 @@ window.DATOS = {
        10
       ]
      ],
-     [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10
-     ]
+     "sha256:ef58d7c6937c627ace93d94e1045c06ff884c23bbb9f4aa5c1bb276842be4629"
     ]
    ],
    "pistas": [
     "Use um índice para cada lista e vá pegando o menor dos dois.",
     "Quando uma acabar, acrescente o resto da outra de uma vez."
    ],
-   "solucion": "def fusionar(a, b):\n    i = j = 0\n    salida = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            salida.append(a[i]); i += 1\n        else:\n            salida.append(b[j]); j += 1\n    salida.extend(a[i:])\n    salida.extend(b[j:])\n    return salida\n# Tempo O(n + m), espaço O(n + m).",
    "es": {
     "titulo": "Combinar listas ordenadas",
     "enunciado": "a y b están ordenadas. Devuelve una nueva lista ordenada con todos los elementos, sin usar sort()/sorted() (es el paso de merge sort).",
     "pistas": [
      "Usa un índice para cada lista y ve tomando el menor de los dos.",
      "Cuando una termine, añade el resto de la otra de una vez."
-    ],
-    "solucion": "def fusionar(a, b):\n    i = j = 0\n    salida = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            salida.append(a[i]); i += 1\n        else:\n            salida.append(b[j]); j += 1\n    salida.extend(a[i:])\n    salida.extend(b[j:])\n    return salida\n# Tiempo O(n + m), espacio O(n + m)."
+    ]
    }
   },
   {
@@ -1165,7 +1056,7 @@ window.DATOS = {
        0
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -1175,7 +1066,7 @@ window.DATOS = {
        -1
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -1187,7 +1078,7 @@ window.DATOS = {
        20
       ]
      ],
-     21
+     "sha256:6f4b6612125fb3a0daecd2799dfd6c9c299424fd920f9b308110a2c1fbd8f443"
     ],
     [
      [
@@ -1200,22 +1091,20 @@ window.DATOS = {
        4
       ]
      ],
-     6
+     "sha256:e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ]
    ],
    "pistas": [
     "Para cada posição: vale mais continuar o subarray anterior ou começar de novo aqui?",
     "atual = max(num, atual + num); melhor = max(melhor, atual). Cuidado com tudo negativo."
    ],
-   "solucion": "def mayor_subarray(numeros):\n    actual = mejor = numeros[0]\n    for num in numeros[1:]:\n        actual = max(num, actual + num)\n        mejor = max(mejor, actual)\n    return mejor\n# Algoritmo de Kadane. Tempo O(n), espaço O(1).",
    "es": {
     "titulo": "Máxima suma de subarray (Kadane)",
     "enunciado": "Devuelve la mayor suma posible de un subarray continuo y no vacío de numeros. Objetivo: O(n).",
     "pistas": [
      "Para cada posición: ¿conviene más continuar el subarray anterior o comenzar de nuevo aquí?",
      "atual = max(num, atual + num); melhor = max(melhor, atual). Ten cuidado con todos los valores negativos."
-    ],
-    "solucion": "def mayor_subarray(numeros):\n    actual = mejor = numeros[0]\n    for num in numeros[1:]:\n        actual = max(num, actual + num)\n        mejor = max(mejor, actual)\n    return mejor\n# Algoritmo de Kadane. Tiempo O(n), espacio O(1)."
+    ]
    }
   },
   {
@@ -1307,7 +1196,7 @@ window.DATOS = {
      [
       []
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     [
      [
@@ -1322,16 +1211,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       -2,
-       0
-      ],
-      [
-       3,
-       -1
-      ]
-     ]
+     "sha256:e3c7b18aa5ecad17efd6d8986b886d300fc13c24eda761ff5c22f8db33e76df0"
     ],
     [
      [
@@ -1346,16 +1226,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       5,
-       5
-      ],
-      [
-       5,
-       5
-      ]
-     ]
+     "sha256:7cd3acaf890021ca0b63b1648123d2ddd221c0c0fa99380810b51593beeb402f"
     ],
     [
      [
@@ -1386,47 +1257,20 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       13,
-       9,
-       5,
-       1
-      ],
-      [
-       14,
-       10,
-       6,
-       2
-      ],
-      [
-       15,
-       11,
-       7,
-       3
-      ],
-      [
-       16,
-       12,
-       8,
-       4
-      ]
-     ]
+     "sha256:6a11635323cb89294761c9f789d566636bb07ce975b79aeee009a1132154fe2e"
     ]
    ],
    "pistas": [
     "Girar 90° horário = transpor (linha vira coluna) e depois inverter cada linha.",
     "Transpor: troque m[i][j] com m[j][i] só para j > i."
    ],
-   "solucion": "def rotar(matriz):\n    n = len(matriz)\n    m = [fila[:] for fila in matriz]   # cópia, para não mexer na entrada\n    for i in range(n):\n        for j in range(i + 1, n):\n            m[i][j], m[j][i] = m[j][i], m[i][j]\n    for fila in m:\n        fila.reverse()\n    return m\n# Tempo O(n²), espaço O(1) extra se feito in-place (aqui O(n²) pela cópia).",
    "es": {
     "titulo": "Rotar matriz",
     "enunciado": "Recibe una matriz cuadrada n x n (lista de listas) y la devuelve rotada 90° en el sentido horario.",
     "pistas": [
      "Rotar 90° en sentido horario = transponer (fila pasa a ser columna) y luego invertir cada fila.",
      "Transponer: intercambia m[i][j] con m[j][i] solo para j > i."
-    ],
-    "solucion": "def rotar(matriz):\n    n = len(matriz)\n    m = [fila[:] for fila in matriz]   # copia, para no modificar la entrada\n    for i in range(n):\n        for j in range(i + 1, n):\n            m[i][j], m[j][i] = m[j][i], m[i][j]\n    for fila in m:\n        fila.reverse()\n    return m\n# Tiempo O(n²), espacio O(1) adicional si se hace in-place (aquí O(n²) por la copia)."
+    ]
    }
   },
   {
@@ -1478,40 +1322,38 @@ window.DATOS = {
      [
       "tmmzuxt"
      ],
-     5
+     "sha256:ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
     ],
     [
      [
       "anviaj"
      ],
-     5
+     "sha256:ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
     ],
     [
      [
       " "
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     [
      [
       "abcdeafghij"
      ],
-     10
+     "sha256:4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5"
     ]
    ],
    "pistas": [
     "Técnica da janela deslizante: dois ponteiros marcando o começo e o fim da janela.",
     "Guarde a última posição de cada caractere; ao repetir, pule o início para depois dela."
    ],
-   "solucion": "def mayor_sin_repeticion(s):\n    ultima = {}\n    inicio = mejor = 0\n    for i, c in enumerate(s):\n        if c in ultima and ultima[c] >= inicio:\n            inicio = ultima[c] + 1\n        ultima[c] = i\n        mejor = max(mejor, i - inicio + 1)\n    return mejor\n# Janela deslizante. Tempo O(n), espaço O(k).",
    "es": {
     "titulo": "Subcadena más larga sin repeticiones",
     "enunciado": "Devuelve la longitud de la subcadena más larga de s que no tiene caracteres repetidos.",
     "pistas": [
      "Técnica de ventana deslizante: dos punteros que marcan el inicio y el final de la ventana.",
      "Guarda la última posición de cada carácter; al repetirse, salta el inicio hasta después de ella."
-    ],
-    "solucion": "def mayor_sin_repeticion(s):\n    ultima = {}\n    inicio = mejor = 0\n    for i, c in enumerate(s):\n        if c in ultima and ultima[c] >= inicio:\n            inicio = ultima[c] + 1\n        ultima[c] = i\n        mejor = max(mejor, i - inicio + 1)\n    return mejor\n# Ventana deslizante. Tiempo O(n), espacio O(k)."
+    ]
    }
   },
   {
@@ -1614,16 +1456,7 @@ window.DATOS = {
        ""
       ]
      ],
-     [
-      [
-       "",
-       "",
-       ""
-      ],
-      [
-       "a"
-      ]
-     ]
+     "sha256:5482bfa5ae47d1c709aa2ec9b203e25f7ad136d7100c870cc149c85251d7f34d"
     ],
     [
      [
@@ -1636,20 +1469,7 @@ window.DATOS = {
        "foo"
       ]
      ],
-     [
-      [
-       "ab",
-       "ba"
-      ],
-      [
-       "abc",
-       "bca",
-       "cba"
-      ],
-      [
-       "foo"
-      ]
-     ]
+     "sha256:3a56ddda1ddc0c01fe92a652d809d3f30e59c5e2ce2afb69eb4666ec04a66e18"
     ],
     [
      [
@@ -1659,17 +1479,7 @@ window.DATOS = {
        "x"
       ]
      ],
-     [
-      [
-       "x"
-      ],
-      [
-       "y"
-      ],
-      [
-       "z"
-      ]
-     ]
+     "sha256:27429f0d189778147175aa015a23cd12ff5ea7b8a166e2365cf8aa38a13f41b8"
     ],
     [
      [
@@ -1681,32 +1491,20 @@ window.DATOS = {
        "bab"
       ]
      ],
-     [
-      [
-       "aab",
-       "aba",
-       "baa"
-      ],
-      [
-       "abb",
-       "bab"
-      ]
-     ]
+     "sha256:d0210a564d27976f6bcb727c93e32829e5f00c3936456ab06891bc36d4fc6984"
     ]
    ],
    "pistas": [
     "Uma palavra e qualquer um de seus anagramas têm as mesmas letras após serem ordenadas.",
     "Use a representação ordenada das letras como chave de um dicionário e, ao final, ordene os grupos para garantir uma saída determinística."
    ],
-   "solucion": "def agrupar_anagramas(palabras: list[str]) -> list[list[str]]:\n    grupos = {}\n\n    # A palavra ordenada identifica unicamente seu grupo de anagramas.\n    for palabra in palabras:\n        clave = ''.join(sorted(palabra))\n        grupos.setdefault(clave, []).append(palabra)\n\n    # Ordena as palavras de cada grupo e depois ordena os próprios grupos.\n    resultado = [sorted(grupo) for grupo in grupos.values()]\n    resultado.sort(key=lambda grupo: grupo[0])\n    return resultado\n\n# Complexidade: tempo O(n * m log m + n log n) e espaço O(n * m), onde m é o tamanho máximo de uma palavra.",
    "es": {
     "titulo": "Agrupar anagramas",
     "enunciado": "Dada una lista de palabras, agrupa las palabras que son anagramas entre sí. Devuelve cada grupo ordenado alfabéticamente y la lista de grupos ordenada por el primer elemento de cada grupo. Considera letras minúsculas.",
     "pistas": [
      "Una palabra y cualquiera de sus anagramas tienen las mismas letras después de ordenarlas.",
      "Usa la representación ordenada de las letras como clave de un diccionario y, al final, ordena los grupos para garantizar una salida determinista."
-    ],
-    "solucion": "def agrupar_anagramas(palabras: list[str]) -> list[list[str]]:\n    grupos = {}\n\n    # La palabra ordenada identifica de forma única su grupo de anagramas.\n    for palabra in palabras:\n        clave = ''.join(sorted(palabra))\n        grupos.setdefault(clave, []).append(palabra)\n\n    # Ordena las palabras de cada grupo y luego los propios grupos.\n    resultado = [sorted(grupo) for grupo in grupos.values()]\n    resultado.sort(key=lambda grupo: grupo[0])\n    return resultado\n\n# Complejidad: tiempo O(n * m log m + n log n) y espacio O(n * m), donde m es el tamaño máximo de una palabra."
+    ]
    }
   },
   {
@@ -1814,12 +1612,7 @@ window.DATOS = {
       ],
       4
      ],
-     [
-      -2,
-      -1,
-      0,
-      3
-     ]
+     "sha256:dd64ef9726f585cf0d057f89edc13c0f057fd55ae71b518247b3851254539f2f"
     ],
     [
      [
@@ -1836,10 +1629,7 @@ window.DATOS = {
       ],
       2
      ],
-     [
-      7,
-      8
-     ]
+     "sha256:def4fe4f74f38325f2f5e330fcb0e51d476035250b64f6158662026485f0e557"
     ],
     [
      [
@@ -1858,12 +1648,7 @@ window.DATOS = {
       ],
       4
      ],
-     [
-      2,
-      0,
-      -1,
-      5
-     ]
+     "sha256:3d8bc1f086dfaa28168bf1215a58499f4f89f241a9176519424d34b3adaafa40"
     ],
     [
      [
@@ -1881,26 +1666,20 @@ window.DATOS = {
       ],
       3
      ],
-     [
-      7,
-      100,
-      -5
-     ]
+     "sha256:c5ce94aa85bcec97e0fbf1e0e31824bd08736f5c5530c6b5723ab707cacd6db3"
     ]
    ],
    "pistas": [
     "Primeiro, conte quantas vezes cada número aparece.",
     "Depois, ordene os pares usando frequência negativa e valor crescente como critério de desempate."
    ],
-   "solucion": "def top_k_frecuentes(numeros: list[int], k: int) -> list[int]:\n    frecuencias = {}\n\n    # Conta as ocorrências de cada valor.\n    for numero in numeros:\n        frecuencias[numero] = frecuencias.get(numero, 0) + 1\n\n    # Frequência negativa produz ordem decrescente; valor resolve empates.\n    ordenados = sorted(frecuencias.items(), key=lambda par: (-par[1], par[0]))\n    return [numero for numero, _ in ordenados[:k]]\n\n# Complexidade: tempo O(n + u log u) e espaço O(u), onde u é a quantidade de valores distintos.",
    "es": {
     "titulo": "Top k elementos más frecuentes",
     "enunciado": "Dada una lista de enteros y un entero k, retorna los k valores más frecuentes. La salida debe estar en orden descendente de frecuencia; en caso de empate, el menor valor debe aparecer primero. Considera que 1 <= k <= cantidad de valores distintos.",
     "pistas": [
      "Primero, cuenta cuántas veces aparece cada número.",
      "Luego, ordena los pares usando frecuencia negativa y valor creciente como criterio de desempate."
-    ],
-    "solucion": "def top_k_frecuentes(numeros: list[int], k: int) -> list[int]:\n    frecuencias = {}\n\n    # Cuenta las apariciones de cada valor.\n    for numero in numeros:\n        frecuencias[numero] = frecuencias.get(numero, 0) + 1\n\n    # La frecuencia negativa produce orden descendente; el valor resuelve empates.\n    ordenados = sorted(frecuencias.items(), key=lambda par: (-par[1], par[0]))\n    return [numero for numero, _ in ordenados[:k]]\n\n# Complejidad: tiempo O(n + u log u) y espacio O(u), donde u es la cantidad de valores distintos."
+    ]
    }
   },
   {
@@ -2035,12 +1814,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       -5,
-       -1
-      ]
-     ]
+     "sha256:5f525ae753315d47472e40f56f0618b2aa855597828eb022e4e8717bce05a379"
     ],
     [
      [
@@ -2059,12 +1833,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       -3,
-       2
-      ]
-     ]
+     "sha256:f46afd02f2464a23d31748cb17f23fdd1399ba3dffad03041af8fa8f3d75ca45"
     ],
     [
      [
@@ -2083,20 +1852,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       1,
-       1
-      ],
-      [
-       3,
-       4
-      ],
-      [
-       5,
-       5
-      ]
-     ]
+     "sha256:6e5f0c1cfdf9dc9a9dadcdd7a0911638317eef4c7410aed1a7889363889195b0"
     ],
     [
      [
@@ -2119,27 +1875,20 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      [
-       2,
-       12
-      ]
-     ]
+     "sha256:e220a7bba036faebb7270e3475028270063e4c7ca32d94c12f5a28997b3c06fe"
     ]
    ],
    "pistas": [
     "Ordene os intervalos pelo valor inicial antes de percorrê-los.",
     "Compare o início do intervalo atual com o fim do último intervalo já mesclado para decidir se deve unir ou adicionar um novo intervalo."
    ],
-   "solucion": "def fusionar_intervalos(intervalos: list[list[int]]) -> list[list[int]]:\n    if not intervalos:\n        return []\n\n    # Cria cópias ordenadas para não alterar a lista recebida.\n    ordenados = sorted((inicio, fin) for inicio, fin in intervalos)\n    resultado = [[ordenados[0][0], ordenados[0][1]]]\n\n    for inicio, fin in ordenados[1:]:\n        ultimo = resultado[-1]\n        # Intervalos fechados que se tocam também devem ser mesclados.\n        if inicio <= ultimo[1]:\n            ultimo[1] = max(ultimo[1], fin)\n        else:\n            resultado.append([inicio, fin])\n\n    return resultado\n\n# Complexidade: tempo O(n log n) e espaço O(n).",
    "es": {
     "titulo": "Combinar intervalos superpuestos",
     "enunciado": "Dada una lista de intervalos cerrados [inicio, fin], combina todos los intervalos que se superponen o se tocan. Devuelve los intervalos resultantes ordenados por inicio. Cada intervalo de entrada tiene inicio <= fin.",
     "pistas": [
      "Ordena los intervalos por el valor inicial antes de recorrerlos.",
      "Compara el inicio del intervalo actual con el final del último intervalo ya combinado para decidir si debes unirlos o agregar un nuevo intervalo."
-    ],
-    "solucion": "def fusionar_intervalos(intervalos: list[list[int]]) -> list[list[int]]:\n    if not intervalos:\n        return []\n\n    # Crea copias ordenadas para no modificar la lista recibida.\n    ordenados = sorted((inicio, fin) for inicio, fin in intervalos)\n    resultado = [[ordenados[0][0], ordenados[0][1]]]\n\n    for inicio, fin in ordenados[1:]:\n        ultimo = resultado[-1]\n        # Los intervalos cerrados que se tocan también deben combinarse.\n        if inicio <= ultimo[1]:\n            ultimo[1] = max(ultimo[1], fin)\n        else:\n            resultado.append([inicio, fin])\n\n    return resultado\n\n# Complejidad: tiempo O(n log n) y espacio O(n)."
+    ]
    }
   },
   {
@@ -2249,7 +1998,7 @@ window.DATOS = {
        "0"
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -2264,7 +2013,7 @@ window.DATOS = {
        ]
       ]
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
@@ -2289,7 +2038,7 @@ window.DATOS = {
        ]
       ]
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     [
      [
@@ -2311,22 +2060,20 @@ window.DATOS = {
        ]
       ]
      ],
-     5
+     "sha256:ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
     ]
    ],
    "pistas": [
     "Percorra todas as células da cuadricula. Ao encontrar uma terra ainda não visitada, você encontrou uma nova ilha.",
     "Use busca em profundidade ou em largura para marcar todas as terras conectadas à célula atual como visitadas."
    ],
-   "solucion": "def contar_islas(cuadricula: list[list[str]]) -> int:\n    # Uma grade vazia não possui ilhas.\n    if not cuadricula or not cuadricula[0]:\n        return 0\n\n    filas = len(cuadricula)\n    columnas = len(cuadricula[0])\n    visitadas = set()\n    islas = 0\n\n    for fila in range(filas):\n        for columna in range(columnas):\n            if cuadricula[fila][columna] != \"1\" or (fila, columna) in visitadas:\n                continue\n\n            # Cada nova terra não visitada inicia uma ilha.\n            islas += 1\n            pila = [(fila, columna)]\n            visitadas.add((fila, columna))\n\n            while pila:\n                actual_fila, actual_columna = pila.pop()\n\n                for delta_fila, delta_columna in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    siguiente_fila = actual_fila + delta_fila\n                    siguiente_columna = actual_columna + delta_columna\n\n                    dentro_de_la_cuadricula = (\n                        0 <= siguiente_fila < filas\n                        and 0 <= siguiente_columna < columnas\n                    )\n                    siguiente_posicion = (siguiente_fila, siguiente_columna)\n\n                    if (\n                        dentro_de_la_cuadricula\n                        and cuadricula[siguiente_fila][siguiente_columna] == \"1\"\n                        and siguiente_posicion not in visitadas\n                    ):\n                        visitadas.add(siguiente_posicion)\n                        pila.append(siguiente_posicion)\n\n    return islas\n\n# Complexidade: tempo O(linhas * colunas) e espaço O(linhas * colunas).",
    "es": {
     "titulo": "Número de islas",
     "enunciado": "Dada una cuadrícula formada por los caracteres '1' (tierra) y '0' (agua), devuelve la cantidad de islas. Una isla es un grupo de celdas de tierra conectadas horizontal o verticalmente. Los bordes de la cuadrícula están rodeados de agua.",
     "pistas": [
      "Recorre todas las celdas de la cuadrícula. Al encontrar una tierra aún no visitada, has encontrado una nueva isla.",
      "Usa búsqueda en profundidad o en anchura para marcar como visitadas todas las tierras conectadas a la celda actual."
-    ],
-    "solucion": "def contar_islas(cuadricula: list[list[str]]) -> int:\n    # Una cuadrícula vacía no tiene islas.\n    if not cuadricula or not cuadricula[0]:\n        return 0\n\n    filas = len(cuadricula)\n    columnas = len(cuadricula[0])\n    visitadas = set()\n    islas = 0\n\n    for fila in range(filas):\n        for columna in range(columnas):\n            if cuadricula[fila][columna] != \"1\" or (fila, columna) in visitadas:\n                continue\n\n            # Cada nueva tierra no visitada inicia una isla.\n            islas += 1\n            pila = [(fila, columna)]\n            visitadas.add((fila, columna))\n\n            while pila:\n                actual_fila, actual_columna = pila.pop()\n\n                for delta_fila, delta_columna in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    siguiente_fila = actual_fila + delta_fila\n                    siguiente_columna = actual_columna + delta_columna\n\n                    dentro_de_la_cuadricula = (\n                        0 <= siguiente_fila < filas\n                        and 0 <= siguiente_columna < columnas\n                    )\n                    siguiente_posicion = (siguiente_fila, siguiente_columna)\n\n                    if (\n                        dentro_de_la_cuadricula\n                        and cuadricula[siguiente_fila][siguiente_columna] == \"1\"\n                        and siguiente_posicion not in visitadas\n                    ):\n                        visitadas.add(siguiente_posicion)\n                        pila.append(siguiente_posicion)\n\n    return islas\n\n# Complejidad: tiempo O(linhas * colunas) y espacio O(linhas * colunas)."
+    ]
    }
   },
   {
@@ -2404,7 +2151,7 @@ window.DATOS = {
       [],
       0
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -2413,7 +2160,7 @@ window.DATOS = {
       ],
       10
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
@@ -2424,7 +2171,7 @@ window.DATOS = {
       ],
       6
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
@@ -2436,22 +2183,20 @@ window.DATOS = {
       ],
       11
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ]
    ],
    "pistas": [
     "Defina um subproblema: qual é a menor quantidade de monedas para formar cada valor entre 0 e o valor desejado?",
     "Use um vetor onde a posição v armazena o melhor resultado para v. Para cada moeda, tente construir v a partir de v - moeda."
    ],
-   "solucion": "def menor_numero_monedas(monedas: list[int], valor: int) -> int:\n    # Zero pode ser formado sem usar moedas.\n    mejor = [float(\"inf\")] * (valor + 1)\n    mejor[0] = 0\n\n    for valor_actual in range(1, valor + 1):\n        for moneda in monedas:\n            if moneda <= valor_actual and mejor[valor_actual - moneda] != float(\"inf\"):\n                mejor[valor_actual] = min(\n                    mejor[valor_actual],\n                    mejor[valor_actual - moneda] + 1,\n                )\n\n    # Se o valor permaneceu infinito, nenhuma combinação o forma.\n    return -1 if mejor[valor] == float(\"inf\") else mejor[valor]\n\n# Complexidade: tempo O(valor * quantidade_de_moedas) e espaço O(valor).",
    "es": {
     "titulo": "Cambio con el menor número de monedas",
     "enunciado": "Recibe una lista de valores enteros positivos de monedas y un valor entero no negativo. Devuelve el menor número de monedas necesario para formar exactamente el valor indicado. Devuelve -1 si no es posible formar el valor. Cada tipo de moneda puede usarse tantas veces como sea necesario.",
     "pistas": [
      "Define un subproblema: ¿cuál es la menor cantidad de monedas para formar cada valor entre 0 y el valor deseado?",
      "Usa un vector donde la posición v almacena el mejor resultado para v. Para cada moneda, intenta construir v a partir de v - moneda."
-    ],
-    "solucion": "def menor_numero_monedas(monedas: list[int], valor: int) -> int:\n    # Se puede formar cero sin usar monedas.\n    mejor = [float(\"inf\")] * (valor + 1)\n    mejor[0] = 0\n\n    for valor_actual in range(1, valor + 1):\n        for moneda in monedas:\n            if moneda <= valor_actual and mejor[valor_actual - moneda] != float(\"inf\"):\n                mejor[valor_actual] = min(\n                    mejor[valor_actual],\n                    mejor[valor_actual - moneda] + 1,\n                )\n\n    # Si el valor permanece infinito, ninguna combinación lo forma.\n    return -1 if mejor[valor] == float(\"inf\") else mejor[valor]\n\n# Complejidad: tiempo O(valor * cantidad_de_monedas) y espacio O(valor)."
+    ]
    }
   },
   {
@@ -2497,40 +2242,38 @@ window.DATOS = {
      [
       3
      ],
-     3
+     "sha256:4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     [
      [
       4
      ],
-     5
+     "sha256:ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
     ],
     [
      [
       20
      ],
-     10946
+     "sha256:d4e08c44af3e8fe24867644d38ca665667ce33963d9442651478adc5dd610bef"
     ],
     [
      [
       50
      ],
-     20365011074
+     "sha256:b0306686265cfda7aa5042d2c399d20ec9af08d3c3c101aaafc925af3b322c18"
     ]
    ],
    "pistas": [
     "Para chegar ao degrau n, o último movimento veio do degrau n - 1 ou do degrau n - 2.",
     "Isso gera a mesma recorrência de Fibonacci. Você só precisa guardar os dois resultados anteriores."
    ],
-   "solucion": "def cantidad_formas_escaleras(n: int) -> int:\n    # Há uma forma de permanecer no degrau zero e uma de chegar ao primeiro.\n    anterior = 1\n    actual = 1\n\n    for _ in range(2, n + 1):\n        anterior, actual = actual, anterior + actual\n\n    return actual\n\n# Complexidade: tempo O(n) e espaço O(1).",
    "es": {
     "titulo": "Subir escaleras",
     "enunciado": "Una persona necesita subir una escalera con n escalones. En cada movimiento, puede subir exactamente 1 o 2 escalones. Devuelve cuántas secuencias diferentes de movimientos permiten llegar exactamente a la cima. Para n igual a 0, existe una forma: no realizar ningún movimiento.",
     "pistas": [
      "Para llegar al escalón n, el último movimiento vino del escalón n - 1 o del escalón n - 2.",
      "Esto genera la misma recurrencia de Fibonacci. Solo necesitas guardar los dos resultados anteriores."
-    ],
-    "solucion": "def cantidad_formas_escaleras(n: int) -> int:\n    # Hay una forma de permanecer en el escalón cero y una de llegar al primero.\n    anterior = 1\n    actual = 1\n\n    for _ in range(2, n + 1):\n        anterior, actual = actual, anterior + actual\n\n    return actual\n\n# Complejidad: tiempo O(n) y espacio O(1)."
+    ]
    }
   },
   {
@@ -2600,52 +2343,38 @@ window.DATOS = {
      [
       "bcdfg"
      ],
-     [
-      0,
-      5
-     ]
+     "sha256:f5750294f8a1785ce1f95f294d731e272e53b5c440fcfceb08f2dfa54be9a816"
     ],
     [
      [
       "aeiouAEIOU"
      ],
-     [
-      10,
-      0
-     ]
+     "sha256:7253fa9f25847e60fd3d386d4a4ad50484fb9a8d94611c89f25080d7c1d42552"
     ],
     [
      [
       "a1b2C3!"
      ],
-     [
-      1,
-      2
-     ]
+     "sha256:49a64717d5d4cb19952e6eac2946415cf6879adacf9908e7d872332d32c6e684"
     ],
     [
      [
       "yY"
      ],
-     [
-      0,
-      2
-     ]
+     "sha256:45e1c0b7597006d357bb6b74965c9d19ee076dc5bf7ff45406f375e146f187df"
     ]
    ],
    "pistas": [
     "Use isalpha() para ignorar caracteres que não são letras.",
     "Converta cada letra para minúscula e verifique se ela pertence ao conjunto de vogais."
    ],
-   "solucion": "def contar_vocales_consonantes(texto):\n    vocales = \"aeiouáéíóúâêôãõàü\"\n    total_vocales = 0\n    total_consonantes = 0\n\n    for caracter in texto:\n        if caracter.isalpha():\n            if caracter.lower() in vocales:\n                total_vocales += 1\n            else:\n                total_consonantes += 1\n\n    return [total_vocales, total_consonantes]\n# Tempo O(n), espaço O(1).",
    "es": {
     "titulo": "Contar vocales y consonantes",
     "enunciado": "Recibe una cadena y devuelve una lista con el formato [vocales, consonantes]. Ignora espacios, números y puntuación. Considera vocales con o sin acento.",
     "pistas": [
      "Usa isalpha() para ignorar caracteres que no son letras.",
      "Convierte cada letra a minúscula y verifica si pertenece al conjunto de vocales."
-    ],
-    "solucion": "def contar_vocales_consonantes(texto):\n    vocales = \"aeiouáéíóúâêôãõàü\"\n    total_vocales = 0\n    total_consonantes = 0\n\n    for caracter in texto:\n        if caracter.isalpha():\n            if caracter.lower() in vocales:\n                total_vocales += 1\n            else:\n                total_consonantes += 1\n\n    return [total_vocales, total_consonantes]\n# Tiempo O(n), espacio O(1)."
+    ]
    }
   },
   {
@@ -2697,40 +2426,38 @@ window.DATOS = {
      [
       "aa"
      ],
-     "a2"
+     "sha256:52e5110ee5a7b7bd5d10911b68281da3b5ff573a036637a14ce27394f5cae364"
     ],
     [
      [
       "aaaaaaaaaaa"
      ],
-     "a11"
+     "sha256:5427f6bf0e74f8cb7aeb139093eff96506a28bd04e28ded906af901e51f25501"
     ],
     [
      [
       "aabb"
      ],
-     "a2b2"
+     "sha256:6799f78f0545fe3d8a5b3af639468b7c1f17ded8789e6ba03619ce94e62d1ffc"
     ],
     [
      [
       "aaAA"
      ],
-     "a2A2"
+     "sha256:7a1214686d14315fffbaad250dcc2821db31d69de1e6e856dea4ae34dd748709"
     ]
    ],
    "pistas": [
     "Percorra a string mantendo o caractere atual e a quantidade de vezes que ele apareceu consecutivamente.",
     "Quando o caractere mudar, adicione o caractere anterior e sua contagem ao resultado."
    ],
-   "solucion": "def comprimir_string(texto):\n    if not texto:\n        return texto\n\n    partes = []\n    actual = texto[0]\n    cantidad = 1\n\n    for caracter in texto[1:]:\n        if caracter == actual:\n            cantidad += 1\n        else:\n            partes.append(actual + str(cantidad))\n            actual = caracter\n            cantidad = 1\n\n    partes.append(actual + str(cantidad))\n    comprimida = \"\".join(partes)\n\n    return comprimida if len(comprimida) <= len(texto) else texto\n# Tempo O(n), espaço O(n).",
    "es": {
     "titulo": "Comprimir cadena",
     "enunciado": "Comprime grupos consecutivos de caracteres, escribiendo cada carácter seguido de su cantidad. Por ejemplo, \"aaabcc\" se convierte en \"a3b1c2\". Retorna la cadena original si la versión comprimida queda más larga (si queda del mismo tamaño, retorna la comprimida).",
     "pistas": [
      "Recorre la cadena manteniendo el carácter actual y la cantidad de veces que apareció consecutivamente.",
      "Cuando cambie el carácter, agrega el carácter anterior y su conteo al resultado."
-    ],
-    "solucion": "def comprimir_string(texto):\n    if not texto:\n        return texto\n\n    partes = []\n    actual = texto[0]\n    cantidad = 1\n\n    for caracter in texto[1:]:\n        if caracter == actual:\n            cantidad += 1\n        else:\n            partes.append(actual + str(cantidad))\n            actual = caracter\n            cantidad = 1\n\n    partes.append(actual + str(cantidad))\n    comprimida = \"\".join(partes)\n\n    return comprimida if len(comprimida) <= len(texto) else texto\n# Tiempo O(n), espacio O(n)."
+    ]
    }
   },
   {
@@ -2789,43 +2516,41 @@ window.DATOS = {
       "a",
       "a"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "a",
       "b"
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
       "waterbottle",
       "erbottlewat"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       "abcde",
       "cdeab"
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ]
    ],
    "pistas": [
     "Uma rotação sempre preserva o tamanho da string.",
     "Se uma string é rotação da outra, ela aparece dentro da concatenação da original consigo mesma."
    ],
-   "solucion": "def son_rotaciones(original, candidata):\n    # Strings de tamanhos diferentes não podem ser rotações.\n    if len(original) != len(candidata):\n        return False\n\n    # Toda rotação de original aparece em original + original.\n    return candidata in (original + original)\n# Tempo O(n), espaço O(n).",
    "es": {
     "titulo": "Verificar rotación de cadenas",
     "enunciado": "Devuelve True si candidata puede obtenerse al mover cero o más caracteres del inicio de original al final. Ambas cadenas deben tener el mismo tamaño.",
     "pistas": [
      "Una rotación siempre conserva el tamaño de la cadena.",
      "Si una cadena es una rotación de la otra, aparece dentro de la concatenación de original consigo misma."
-    ],
-    "solucion": "def son_rotaciones(original, candidata):\n    # Las cadenas de distintos tamaños no pueden ser rotaciones.\n    if len(original) != len(candidata):\n        return False\n\n    # Toda rotación de original aparece en original + original.\n    return candidata in (original + original)\n# Tiempo O(n), espacio O(n)."
+    ]
    }
   },
   {
@@ -2925,7 +2650,7 @@ window.DATOS = {
      [
       []
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     [
      [
@@ -2933,9 +2658,7 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      1
-     ]
+     "sha256:080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22"
     ],
     [
      [
@@ -2947,13 +2670,7 @@ window.DATOS = {
        3
       ]
      ],
-     [
-      0,
-      0,
-      0,
-      0,
-      0
-     ]
+     "sha256:fd76db5c8ad0929aeca788d3e83adb863069b1dc11c4c707e9c14286388dc970"
     ],
     [
      [
@@ -2964,27 +2681,20 @@ window.DATOS = {
        -3
       ]
      ],
-     [
-      12,
-      -24,
-      6,
-      -8
-     ]
+     "sha256:a73c7561cf183328ea85f5bf11dd3c7058b14bd020e6e137c1e8b2da8255d21e"
     ]
    ],
    "pistas": [
     "Crie uma lista de resposta inicialmente preenchida com 1.",
     "Faça uma passagem acumulando produtos à esquerda e outra acumulando produtos à direita."
    ],
-   "solucion": "def producto_excepto_posicion(numeros: list[int]) -> list[int]:\n    # Cada posição receberá o produto dos valores à esquerda e à direita.\n    respuesta = [1] * len(numeros)\n\n    producto_izquierda = 1\n    for indice, numero in enumerate(numeros):\n        respuesta[indice] = producto_izquierda\n        producto_izquierda *= numero\n\n    producto_derecha = 1\n    for indice in range(len(numeros) - 1, -1, -1):\n        respuesta[indice] *= producto_derecha\n        producto_derecha *= numeros[indice]\n\n    return respuesta\n\n# Complexidade: tempo O(n) e espaço O(1), desconsiderando a lista de saída.",
    "es": {
     "titulo": "Producto del arreglo excepto la propia posición",
     "enunciado": "Dada una lista de números enteros, devuelve una nueva lista en la que cada posición contiene el producto de todos los demás elementos, excepto el elemento de la propia posición. No uses división.",
     "pistas": [
      "Crea una lista de respuesta inicialmente llena de 1.",
      "Haz una pasada acumulando productos a la izquierda y otra acumulando productos a la derecha."
-    ],
-    "solucion": "def producto_excepto_posicion(numeros: list[int]) -> list[int]:\n    # Cada posición recibirá el producto de los valores a la izquierda y a la derecha.\n    respuesta = [1] * len(numeros)\n\n    producto_izquierda = 1\n    for indice, numero in enumerate(numeros):\n        respuesta[indice] = producto_izquierda\n        producto_izquierda *= numero\n\n    producto_derecha = 1\n    for indice in range(len(numeros) - 1, -1, -1):\n        respuesta[indice] *= producto_derecha\n        producto_derecha *= numeros[indice]\n\n    return respuesta\n\n# Complejidad: tiempo O(n) y espacio O(1), sin contar la lista de salida."
+    ]
    }
   },
   {
@@ -3084,9 +2794,7 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      0
-     ]
+     "sha256:d0bca111f8628137adc4c16f123496dcdd1d590d06cb5d9acd68b39fe656fb97"
     ],
     [
      [
@@ -3097,12 +2805,7 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      1,
-      0,
-      0,
-      0
-     ]
+     "sha256:c4b6eb04efb3f42ec2e9d8f1c791e2af10bfb9916c70dc12dfd08762d17cfa37"
     ],
     [
      [
@@ -3115,14 +2818,7 @@ window.DATOS = {
        -3
       ]
      ],
-     [
-      5,
-      -3,
-      5,
-      -3,
-      0,
-      0
-     ]
+     "sha256:6de40e82a4b9c024c3f3eadc64d68193eef13cbb52c293529054afc8ce24d405"
     ],
     [
      [
@@ -3137,31 +2833,20 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      -1,
-      2,
-      -3,
-      4,
-      0,
-      0,
-      0,
-      0
-     ]
+     "sha256:6d24596c83964e6977d89131e1a58aedc875992e734c42857621bc738b4bcf47"
     ]
    ],
    "pistas": [
     "Percorra a lista separando os valores diferentes de zero.",
     "Depois de adicionar os valores não nulos, complete o resultado com a quantidade necessária de zeros."
    ],
-   "solucion": "def mover_ceros_al_final(numeros: list[int]) -> list[int]:\n    # Mantém a ordem dos elementos não nulos.\n    resultado = [numero for numero in numeros if numero != 0]\n\n    # Completa a lista com os zeros que foram removidos.\n    cantidad_ceros = len(numeros) - len(resultado)\n    resultado.extend([0] * cantidad_ceros)\n\n    return resultado\n\n# Complexidade: tempo O(n) e espaço O(n).",
    "es": {
     "titulo": "Mover ceros al final",
     "enunciado": "Dada una lista de números, devuelve una nueva lista con todos los ceros movidos al final. Debe conservarse el orden relativo de los elementos distintos de cero.",
     "pistas": [
      "Recorre la lista separando los valores distintos de cero.",
      "Después de añadir los valores no nulos, completa el resultado con la cantidad necesaria de ceros."
-    ],
-    "solucion": "def mover_ceros_al_final(numeros: list[int]) -> list[int]:\n    # Mantiene el orden de los elementos no nulos.\n    resultado = [numero for numero in numeros if numero != 0]\n\n    # Completa la lista con los ceros que se eliminaron.\n    cantidad_ceros = len(numeros) - len(resultado)\n    resultado.extend([0] * cantidad_ceros)\n\n    return resultado\n\n# Complejidad: tiempo O(n) y espacio O(n)."
+    ]
    }
   },
   {
@@ -3240,7 +2925,7 @@ window.DATOS = {
        1
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -3251,7 +2936,7 @@ window.DATOS = {
        3
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -3262,7 +2947,7 @@ window.DATOS = {
        0
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -3281,22 +2966,20 @@ window.DATOS = {
        0
       ]
      ],
-     11
+     "sha256:4fc82b26aecb47d2868c4efbe3581732a3e7cbcc6c2efb32062c08170a05eeb8"
     ]
    ],
    "pistas": [
     "Se a lista possui n elementos, os valores possíveis vão de 0 até n.",
     "Compare a soma esperada de todos os valores do intervalo com a soma dos valores recebidos."
    ],
-   "solucion": "def encontrar_numero_faltante(numeros: list[int]) -> int:\n    # Há len(numeros) + 1 valores possíveis: de 0 até len(numeros).\n    limite = len(numeros)\n    suma_esperada = limite * (limite + 1) // 2\n\n    # A diferença entre as somas é exatamente o número ausente.\n    return suma_esperada - sum(numeros)\n\n# Complexidade: tempo O(n) e espaço O(1).",
    "es": {
     "titulo": "Encontrar el número faltante",
     "enunciado": "Recibes una lista con n números distintos pertenecientes al intervalo de 0 a n. Exactamente un número de ese intervalo está ausente. Devuelve el número faltante.",
     "pistas": [
      "Si la lista tiene n elementos, los valores posibles van de 0 a n.",
      "Compara la suma esperada de todos los valores del intervalo con la suma de los valores recibidos."
-    ],
-    "solucion": "def encontrar_numero_faltante(numeros: list[int]) -> int:\n    # Hay len(numeros) + 1 valores posibles: de 0 a len(numeros).\n    limite = len(numeros)\n    suma_esperada = limite * (limite + 1) // 2\n\n    # La diferencia entre las sumas es exactamente el número ausente.\n    return suma_esperada - sum(numeros)\n\n# Complejidad: tiempo O(n) y espacio O(1)."
+    ]
    }
   },
   {
@@ -3355,43 +3038,41 @@ window.DATOS = {
       "",
       ""
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
       "aaaa",
       "aa"
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
       "abc",
       "cba"
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     [
      [
       "axbxcxd",
       "abcd"
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ]
    ],
    "pistas": [
     "Crie uma tabela em que cada posição representa a resposta para prefixos das duas strings.",
     "Se os caracteres atuais forem iguais, use o resultado dos prefixos anteriores mais um; caso contrário, escolha o maior resultado ao ignorar um caractere de uma das strings."
    ],
-   "solucion": "def mayor_subsecuencia_comun(texto1, texto2):\n    # tabela[i][j] guarda a LCS entre texto1[:i] e texto2[:j]\n    tabla = [[0] * (len(texto2) + 1) for _ in range(len(texto1) + 1)]\n\n    for i in range(1, len(texto1) + 1):\n        for j in range(1, len(texto2) + 1):\n            if texto1[i - 1] == texto2[j - 1]:\n                tabla[i][j] = tabla[i - 1][j - 1] + 1\n            else:\n                tabla[i][j] = max(tabla[i - 1][j], tabla[i][j - 1])\n\n    return tabla[-1][-1]\n\n# Complexidade: tempo O(n * m) e espaço O(n * m).",
    "es": {
     "titulo": "Mayor subsecuencia común",
     "enunciado": "Dadas dos cadenas, devuelve el tamaño de la mayor subsecuencia común entre ellas. Una subsecuencia mantiene el orden de los caracteres, pero no necesita estar formada por caracteres consecutivos.",
     "pistas": [
      "Crea una tabla en la que cada posición represente la respuesta para prefijos de las dos cadenas.",
      "Si los caracteres actuales son iguales, usa el resultado de los prefijos anteriores más uno; de lo contrario, elige el mayor resultado al ignorar un carácter de una de las cadenas."
-    ],
-    "solucion": "def mayor_subsecuencia_comun(texto1, texto2):\n    # tabla[i][j] guarda la LCS entre texto1[:i] y texto2[:j]\n    tabla = [[0] * (len(texto2) + 1) for _ in range(len(texto1) + 1)]\n\n    for i in range(1, len(texto1) + 1):\n        for j in range(1, len(texto2) + 1):\n            if texto1[i - 1] == texto2[j - 1]:\n                tabla[i][j] = tabla[i - 1][j - 1] + 1\n            else:\n                tabla[i][j] = max(tabla[i - 1][j], tabla[i][j - 1])\n\n    return tabla[-1][-1]\n\n# Complejidad: tiempo O(n * m) y espacio O(n * m)."
+    ]
    }
   },
   {
@@ -3450,43 +3131,41 @@ window.DATOS = {
       "",
       ""
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
       "a",
       "b"
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     [
      [
       "ab",
       "ba"
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
       "banana",
       "bandana"
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
    ],
    "pistas": [
     "Pense em uma tabela onde cada célula representa a distância entre dois prefixos das strings.",
     "Quando os caracteres forem diferentes, escolha a menor entre inserir, remover ou substituir, somando uma operação."
    ],
-   "solucion": "def distancia_edicion(texto1, texto2):\n    # tabela[i][j] é o custo para converter texto1[:i] em texto2[:j]\n    tabla = [[0] * (len(texto2) + 1) for _ in range(len(texto1) + 1)]\n\n    for i in range(len(texto1) + 1):\n        tabla[i][0] = i\n    for j in range(len(texto2) + 1):\n        tabla[0][j] = j\n\n    for i in range(1, len(texto1) + 1):\n        for j in range(1, len(texto2) + 1):\n            if texto1[i - 1] == texto2[j - 1]:\n                tabla[i][j] = tabla[i - 1][j - 1]\n            else:\n                insertar = tabla[i][j - 1]\n                eliminar = tabla[i - 1][j]\n                sustituir = tabla[i - 1][j - 1]\n                tabla[i][j] = 1 + min(insertar, eliminar, sustituir)\n\n    return tabla[-1][-1]\n\n# Complexidade: tempo O(n * m) e espaço O(n * m).",
    "es": {
     "titulo": "Distancia de edición",
     "enunciado": "Dadas dos cadenas, retorna el número mínimo de operaciones necesarias para transformar texto1 en texto2. Las operaciones permitidas son insertar, eliminar o sustituir un carácter.",
     "pistas": [
      "Piensa en una tabla donde cada celda representa la distancia entre dos prefijos de las cadenas.",
      "Cuando los caracteres sean distintos, elige la menor entre insertar, eliminar o sustituir, sumando una operación."
-    ],
-    "solucion": "def distancia_edicion(texto1, texto2):\n    # tabla[i][j] es el costo para convertir texto1[:i] en texto2[:j]\n    tabla = [[0] * (len(texto2) + 1) for _ in range(len(texto1) + 1)]\n\n    for i in range(len(texto1) + 1):\n        tabla[i][0] = i\n    for j in range(len(texto2) + 1):\n        tabla[0][j] = j\n\n    for i in range(1, len(texto1) + 1):\n        for j in range(1, len(texto2) + 1):\n            if texto1[i - 1] == texto2[j - 1]:\n                tabla[i][j] = tabla[i - 1][j - 1]\n            else:\n                insertar = tabla[i][j - 1]\n                eliminar = tabla[i - 1][j]\n                sustituir = tabla[i - 1][j - 1]\n                tabla[i][j] = 1 + min(insertar, eliminar, sustituir)\n\n    return tabla[-1][-1]\n\n# Complejidad: tiempo O(n * m) y espacio O(n * m)."
+    ]
    }
   },
   {
@@ -3564,7 +3243,7 @@ window.DATOS = {
        0
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -3574,7 +3253,7 @@ window.DATOS = {
        0
       ]
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -3588,7 +3267,7 @@ window.DATOS = {
        1
       ]
      ],
-     14
+     "sha256:8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61"
     ],
     [
      [
@@ -3599,22 +3278,20 @@ window.DATOS = {
        100
       ]
      ],
-     200
+     "sha256:27badc983df1780b60c2b3fa9d3a19a00e46aac798451f0febdca52920faaddf"
     ]
    ],
    "pistas": [
     "Para cada casa, decida entre roubá-la e pular a anterior, ou ignorá-la e manter o melhor resultado anterior.",
     "Você não precisa guardar todos os resultados: apenas os dois melhores valores mais recentes."
    ],
-   "solucion": "def mayor_valor_robado(casas):\n    # anterior é o melhor valor até a casa anterior.\n    # antes_do_anterior é o melhor valor até duas casas antes.\n    anterior = 0\n    antes_del_anterior = 0\n\n    for valor in casas:\n        mejor_actual = max(anterior, antes_del_anterior + valor)\n        antes_del_anterior = anterior\n        anterior = mejor_actual\n\n    return anterior\n\n# Complexidade: tempo O(n) e espaço O(1).",
    "es": {
     "titulo": "Ladrón de casas",
     "enunciado": "Quieres robar casas alineadas en una calle. Cada número de la lista representa el valor disponible en una casa, pero no está permitido robar dos casas vecinas. Devuelve el mayor valor total que se puede robar.",
     "pistas": [
      "Para cada casa, decide entre robarla y saltar la anterior, o ignorarla y mantener el mejor resultado anterior.",
      "No necesitas guardar todos los resultados: solo los dos mejores valores más recientes."
-    ],
-    "solucion": "def mayor_valor_robado(casas):\n    # anterior es el mejor valor hasta la casa anterior.\n    # antes_do_anterior es el mejor valor hasta dos casas antes.\n    anterior = 0\n    antes_del_anterior = 0\n\n    for valor in casas:\n        mejor_actual = max(anterior, antes_del_anterior + valor)\n        antes_del_anterior = anterior\n        anterior = mejor_actual\n\n    return anterior\n\n# Complejidad: tiempo O(n) y espacio O(1)."
+    ]
    }
   },
   {
@@ -3744,7 +3421,7 @@ window.DATOS = {
        ]
       ]
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
@@ -3759,7 +3436,7 @@ window.DATOS = {
        ]
       ]
      ],
-     -1
+     "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
     ],
     [
      [
@@ -3771,7 +3448,7 @@ window.DATOS = {
        ]
       ]
      ],
-     2
+     "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     [
      [
@@ -3802,22 +3479,20 @@ window.DATOS = {
        ]
       ]
      ],
-     6
+     "sha256:e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ]
    ],
    "pistas": [
     "Como todos os movimentos têm o mesmo custo, a busca em largura encontra o caminho mais curto.",
     "Coloque na fila a posição e a quantidade de passos até ela. Marque uma célula como visitada assim que ela entrar na fila."
    ],
-   "solucion": "def menor_camino_laberinto(cuadricula: list[list[int]]) -> int:\n    from collections import deque\n\n    if not cuadricula or not cuadricula[0]:\n        return -1\n\n    filas = len(cuadricula)\n    columnas = len(cuadricula[0])\n\n    # Não é possível começar ou terminar em uma parede.\n    if cuadricula[0][0] == 1 or cuadricula[filas - 1][columnas - 1] == 1:\n        return -1\n\n    cola = deque([(0, 0, 0)])\n    visitadas = {(0, 0)}\n\n    while cola:\n        fila, columna, pasos = cola.popleft()\n\n        if fila == filas - 1 and columna == columnas - 1:\n            return pasos\n\n        for delta_fila, delta_columna in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            siguiente_fila = fila + delta_fila\n            siguiente_columna = columna + delta_columna\n            posicion = (siguiente_fila, siguiente_columna)\n\n            if (\n                0 <= siguiente_fila < filas\n                and 0 <= siguiente_columna < columnas\n                and cuadricula[siguiente_fila][siguiente_columna] == 0\n                and posicion not in visitadas\n            ):\n                visitadas.add(posicion)\n                cola.append((siguiente_fila, siguiente_columna, pasos + 1))\n\n    return -1\n\n# Complexidade: tempo O(linhas * colunas) e espaço O(linhas * colunas).",
    "es": {
     "titulo": "Camino más corto en el laberinto",
     "enunciado": "Dada una cuadrícula en la que 0 representa una celda libre y 1 representa una pared, devuelve el menor número de pasos para salir de la esquina superior izquierda y llegar a la esquina inferior derecha. Solo puedes moverte hacia arriba, abajo, izquierda o derecha. Devuelve -1 si no hay camino o si la cuadrícula está vacía.",
     "pistas": [
      "Como todos los movimientos tienen el mismo costo, la búsqueda en anchura encuentra el camino más corto.",
      "Pon en la cola la posición y la cantidad de pasos hasta ella. Marca una celda como visitada en cuanto entre en la cola."
-    ],
-    "solucion": "def menor_camino_laberinto(cuadricula: list[list[int]]) -> int:\n    from collections import deque\n\n    if not cuadricula or not cuadricula[0]:\n        return -1\n\n    filas = len(cuadricula)\n    columnas = len(cuadricula[0])\n\n    # No es posible comenzar o terminar en una pared.\n    if cuadricula[0][0] == 1 or cuadricula[filas - 1][columnas - 1] == 1:\n        return -1\n\n    cola = deque([(0, 0, 0)])\n    visitadas = {(0, 0)}\n\n    while cola:\n        fila, columna, pasos = cola.popleft()\n\n        if fila == filas - 1 and columna == columnas - 1:\n            return pasos\n\n        for delta_fila, delta_columna in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            siguiente_fila = fila + delta_fila\n            siguiente_columna = columna + delta_columna\n            posicion = (siguiente_fila, siguiente_columna)\n\n            if (\n                0 <= siguiente_fila < filas\n                and 0 <= siguiente_columna < columnas\n                and cuadricula[siguiente_fila][siguiente_columna] == 0\n                and posicion not in visitadas\n            ):\n                visitadas.add(posicion)\n                cola.append((siguiente_fila, siguiente_columna, pasos + 1))\n\n    return -1\n\n# Complejidad: tiempo O(linhas * colunas) y espacio O(linhas * colunas)."
+    ]
    }
   },
   {
@@ -3929,14 +3604,14 @@ window.DATOS = {
       0,
       []
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
       1,
       []
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
@@ -3952,7 +3627,7 @@ window.DATOS = {
        ]
       ]
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
@@ -3968,22 +3643,20 @@ window.DATOS = {
        ]
       ]
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ]
    ],
    "pistas": [
     "Modele cada pré-requisito como uma aresta: pre_requisito aponta para curso.",
     "Conte quantos pré-requisitos cada curso possui. Processe primeiro os cursos cuja contagem é zero; se todos forem processados, não há ciclo."
    ],
-   "solucion": "def puede_completar_cursos(cantidad_cursos: int, prerequisitos: list[list[int]]) -> bool:\n    from collections import deque\n\n    proximos = [[] for _ in range(cantidad_cursos)]\n    grados_entrada = [0] * cantidad_cursos\n\n    # pre_requisito -> curso\n    for curso, prerrequisito in prerequisitos:\n        proximos[prerrequisito].append(curso)\n        grados_entrada[curso] += 1\n\n    # Cursos sem pré-requisitos podem ser concluídos imediatamente.\n    cola = deque()\n    for curso in range(cantidad_cursos):\n        if grados_entrada[curso] == 0:\n            cola.append(curso)\n\n    concluidos = 0\n    while cola:\n        curso = cola.popleft()\n        concluidos += 1\n\n        for siguiente_curso in proximos[curso]:\n            grados_entrada[siguiente_curso] -= 1\n            if grados_entrada[siguiente_curso] == 0:\n                cola.append(siguiente_curso)\n\n    # Um ciclo impede que seus cursos cheguem a grau de entrada zero.\n    return concluidos == cantidad_cursos\n\n# Complexidade: tempo O(cursos + pré-requisitos) e espaço O(cursos + pré-requisitos).",
    "es": {
     "titulo": "Completar cursos con prerrequisitos",
     "enunciado": "Dada la cantidad de cursos, numerados de 0 hasta cantidad_cursos - 1, y una lista de pares [curso, pre_requisito], devuelve True si es posible completar todos los cursos. Un curso solo puede completarse después de sus prerrequisitos. Devuelve False si hay una dependencia circular.",
     "pistas": [
      "Modela cada prerrequisito como una arista: pre_requisito apunta a curso.",
      "Cuenta cuántos prerrequisitos tiene cada curso. Procesa primero los cursos cuya cantidad es cero; si se procesan todos, no hay ciclo."
-    ],
-    "solucion": "def puede_completar_cursos(cantidad_cursos: int, prerequisitos: list[list[int]]) -> bool:\n    from collections import deque\n\n    proximos = [[] for _ in range(cantidad_cursos)]\n    grados_entrada = [0] * cantidad_cursos\n\n    # pre_requisito -> curso\n    for curso, prerrequisito in prerequisitos:\n        proximos[prerrequisito].append(curso)\n        grados_entrada[curso] += 1\n\n    # Los cursos sin prerrequisitos pueden completarse inmediatamente.\n    cola = deque()\n    for curso in range(cantidad_cursos):\n        if grados_entrada[curso] == 0:\n            cola.append(curso)\n\n    concluidos = 0\n    while cola:\n        curso = cola.popleft()\n        concluidos += 1\n\n        for siguiente_curso in proximos[curso]:\n            grados_entrada[siguiente_curso] -= 1\n            if grados_entrada[siguiente_curso] == 0:\n                cola.append(siguiente_curso)\n\n    # Un ciclo impide que sus cursos alcancen grado de entrada cero.\n    return concluidos == cantidad_cursos\n\n# Complejidad: tiempo O(cursos + pre_requisitos) y espacio O(cursos + pre_requisitos)."
+    ]
    }
   },
   {
@@ -4092,7 +3765,7 @@ window.DATOS = {
        3
       ]
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
@@ -4109,7 +3782,7 @@ window.DATOS = {
        2
       ]
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
@@ -4122,7 +3795,7 @@ window.DATOS = {
        10
       ]
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
@@ -4143,22 +3816,20 @@ window.DATOS = {
        1
       ]
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ]
    ],
    "pistas": [
     "Simule uma pilha comum: adicione cada valor de apilados.",
     "Após cada inserção, enquanto o topo da pilha for igual ao próximo valor esperado em desapilados, remova-o."
    ],
-   "solucion": "def secuencia_pila_valida(apilados: list[int], desapilados: list[int]) -> bool:\n    pila = []\n    indice_pop = 0\n\n    for valor in apilados:\n        pila.append(valor)\n\n        # Remove tudo que já pode corresponder à sequência desejada.\n        while (\n            pila\n            and indice_pop < len(desapilados)\n            and pila[-1] == desapilados[indice_pop]\n        ):\n            pila.pop()\n            indice_pop += 1\n\n    return indice_pop == len(desapilados) and not pila\n\n# Complexidade: tempo O(n) e espaço O(n).",
    "es": {
     "titulo": "Secuencia válida de operaciones de pila",
     "enunciado": "Dadas las secuencias apilados y desapilados, determina si desapilados puede ser la secuencia de extracciones de una pila inicialmente vacía, después de insertar los valores de apilados en el orden dado. Cada valor de apilados se inserta una única vez y solo es posible extraer el elemento que está en la cima de la pila.",
     "pistas": [
      "Simula una pila común: agrega cada valor de apilados.",
      "Después de cada inserción, mientras la cima de la pila sea igual al siguiente valor esperado en desapilados, extráelo."
-    ],
-    "solucion": "def secuencia_pila_valida(apilados: list[int], desapilados: list[int]) -> bool:\n    pila = []\n    indice_pop = 0\n\n    for valor in apilados:\n        pila.append(valor)\n\n        # Extrae todo lo que ya puede corresponder a la secuencia deseada.\n        while (\n            pila\n            and indice_pop < len(desapilados)\n            and pila[-1] == desapilados[indice_pop]\n        ):\n            pila.pop()\n            indice_pop += 1\n\n    return indice_pop == len(desapilados) and not pila\n\n# Complejidad: tiempo O(n) y espacio O(n)."
+    ]
    }
   },
   {
@@ -4219,7 +3890,7 @@ window.DATOS = {
        4
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -4235,22 +3906,20 @@ window.DATOS = {
        4
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ]
    ],
    "pistas": [
     "Pense no que acontece com a altura quando você conhece as alturas dos dois filhos.",
     "Monte a árvore usando uma fila e calcule a altura recursivamente como 1 mais o maior valor entre os filhos."
    ],
-   "solucion": "def altura_maxima(valores: list) -> int:\n    # Converte a lista em árvore usando uma fila.\n    if not valores or valores[0] is None:\n        return 0\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def altura(nodo):\n        if nodo is None:\n            return 0\n        return 1 + max(altura(nodo[\"esq\"]), altura(nodo[\"dir\"]))\n\n    return altura(raiz)",
    "es": {
     "titulo": "Altura máxima del árbol binario",
     "enunciado": "Recibe un árbol binario como una lista en orden por niveles, con el formato usado por LeetCode. El valor null indica un hijo ausente. Por ejemplo, [3,9,20,null,null,15,7] representa una raíz 3, con hijos 9 y 20; el nodo 20 tiene hijos 15 y 7. Devuelve la altura máxima del árbol, es decir, la cantidad de nodos en el camino más largo entre la raíz y una hoja. Un árbol vacío tiene altura 0.",
     "pistas": [
      "Piensa en qué sucede con la altura cuando conoces las alturas de los dos hijos.",
      "Construye el árbol usando una cola y calcula la altura recursivamente como 1 más el mayor valor entre los hijos."
-    ],
-    "solucion": "def altura_maxima(valores: list) -> int:\n    # Convierte la lista en un árbol usando una cola.\n    if not valores or valores[0] is None:\n        return 0\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def altura(nodo):\n        if nodo is None:\n            return 0\n        return 1 + max(altura(nodo[\"esq\"]), altura(nodo[\"dir\"]))\n\n    return altura(raiz)"
+    ]
    }
   },
   {
@@ -4330,7 +3999,7 @@ window.DATOS = {
        5
       ]
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     [
      [
@@ -4343,22 +4012,20 @@ window.DATOS = {
        2
       ]
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ]
    ],
    "pistas": [
     "Compare nós que ocupam posições espelhadas, e não apenas nós do mesmo nível.",
     "Dois nós são espelhados quando seus valores são iguais e o filho esquerdo de um corresponde ao filho direito do outro."
    ],
-   "solucion": "def es_simetrica(valores: list) -> bool:\n    # Converte a representação em ordem de nível para uma árvore.\n    if not valores or valores[0] is None:\n        return True\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def reflejados(izquierdo, derecho):\n        if izquierdo is None and derecho is None:\n            return True\n        if izquierdo is None or derecho is None:\n            return False\n        return (izquierdo[\"valor\"] == derecho[\"valor\"] and\n                reflejados(izquierdo[\"esq\"], derecho[\"dir\"]) and\n                reflejados(izquierdo[\"dir\"], derecho[\"esq\"]))\n\n    return reflejados(raiz[\"esq\"], raiz[\"dir\"])",
    "es": {
     "titulo": "Árbol binario simétrico",
     "enunciado": "Recibe un árbol binario como una lista en orden de nivel, en el formato usado por LeetCode. El valor null indica un hijo ausente. Por ejemplo, [1,2,2,3,4,4,3] representa un árbol cuya mitad izquierda refleja exactamente la mitad derecha. Retorna true si el árbol es simétrico con respecto al centro de la raíz; de lo contrario, retorna false. Un árbol vacío se considera simétrico.",
     "pistas": [
      "Compara nodos que ocupan posiciones reflejadas, y no solo nodos del mismo nivel.",
      "Dos nodos están reflejados cuando sus valores son iguales y el hijo izquierdo de uno corresponde al hijo derecho del otro."
-    ],
-    "solucion": "def es_simetrica(valores: list) -> bool:\n    # Convierte la representación en orden de nivel en un árbol.\n    if not valores or valores[0] is None:\n        return True\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def reflejados(izquierdo, derecho):\n        if izquierdo is None and derecho is None:\n            return True\n        if izquierdo is None or derecho is None:\n            return False\n        return (izquierdo[\"valor\"] == derecho[\"valor\"] and\n                reflejados(izquierdo[\"esq\"], derecho[\"dir\"]) and\n                reflejados(izquierdo[\"dir\"], derecho[\"esq\"]))\n\n    return reflejados(raiz[\"esq\"], raiz[\"dir\"])"
+    ]
    }
   },
   {
@@ -4431,7 +4098,7 @@ window.DATOS = {
        1
       ]
      ],
-     true
+     "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     [
      [
@@ -4445,22 +4112,20 @@ window.DATOS = {
        20
       ]
      ],
-     false
+     "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ]
    ],
    "pistas": [
     "A comparação com o pai imediato não é suficiente para validar todos os descendentes.",
     "Ao descer pela árvore, mantenha os limites mínimo e máximo que cada nó pode assumir."
    ],
-   "solucion": "def es_bst_valida(valores: list) -> bool:\n    # Converte a lista em uma árvore binária.\n    if not valores or valores[0] is None:\n        return True\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def validar(nodo, minimo, maximo):\n        if nodo is None:\n            return True\n\n        valor = nodo[\"valor\"]\n        # Os limites são exclusivos para impedir valores repetidos.\n        if (minimo is not None and valor <= minimo) or (maximo is not None and valor >= maximo):\n            return False\n\n        return (validar(nodo[\"esq\"], minimo, valor) and\n                validar(nodo[\"dir\"], valor, maximo))\n\n    return validar(raiz, None, None)",
    "es": {
     "titulo": "Validar árbol binario de búsqueda",
     "enunciado": "Recibe un árbol binario como una lista en orden por niveles, en el formato usado por LeetCode. El valor null indica un hijo ausente. Por ejemplo, [5,1,7,null,null,6,8] representa una raíz 5, con 1 a la izquierda y 7 a la derecha; el nodo 7 tiene hijos 6 y 8. Devuelve true solo si el árbol es un árbol binario de búsqueda válido: todo valor del subárbol izquierdo debe ser estrictamente menor que el nodo, y todo valor del subárbol derecho debe ser estrictamente mayor. Los valores repetidos hacen que el árbol sea inválido. Un árbol vacío es válido.",
     "pistas": [
      "La comparación con el padre inmediato no es suficiente para validar todos los descendientes.",
      "Al descender por el árbol, mantén los límites mínimo y máximo que puede asumir cada nodo."
-    ],
-    "solucion": "def es_bst_valida(valores: list) -> bool:\n    # Convierte la lista en un árbol binario.\n    if not valores or valores[0] is None:\n        return True\n\n    raiz = {\"valor\": valores[0], \"esq\": None, \"dir\": None}\n    cola = [raiz]\n    indice = 1\n\n    while cola and indice < len(valores):\n        nodo = cola.pop(0)\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"esq\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"esq\"])\n        indice += 1\n\n        if indice < len(valores) and valores[indice] is not None:\n            nodo[\"dir\"] = {\"valor\": valores[indice], \"esq\": None, \"dir\": None}\n            cola.append(nodo[\"dir\"])\n        indice += 1\n\n    def validar(nodo, minimo, maximo):\n        if nodo is None:\n            return True\n\n        valor = nodo[\"valor\"]\n        # Los límites son exclusivos para impedir valores repetidos.\n        if (minimo is not None and valor <= minimo) or (maximo is not None and valor >= maximo):\n            return False\n\n        return (validar(nodo[\"esq\"], minimo, valor) and\n                validar(nodo[\"dir\"], valor, maximo))\n\n    return validar(raiz, None, None)"
+    ]
    }
   },
   {
@@ -4561,35 +4226,7 @@ window.DATOS = {
        1
       ]
      ],
-     [
-      [],
-      [
-       -1
-      ],
-      [
-       -1,
-       0
-      ],
-      [
-       -1,
-       0,
-       1
-      ],
-      [
-       -1,
-       1
-      ],
-      [
-       0
-      ],
-      [
-       0,
-       1
-      ],
-      [
-       1
-      ]
-     ]
+     "sha256:874d0de45234e5ddcb632068c318db1e7bf7b2699cdaf30e5c92fdc574fc6b33"
     ],
     [
      [
@@ -4599,36 +4236,20 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      [],
-      [
-       0
-      ],
-      [
-       0,
-       0
-      ],
-      [
-       0,
-       0,
-       0
-      ]
-     ]
+     "sha256:7f6c558c713f15c29d699d0abf0be6a8674f730eb867bd0c635bb99aedcd3a25"
     ]
    ],
    "pistas": [
     "Ordene os números antes de explorar as escolhas.",
     "Use recursão e pule valores iguais no mesmo nível da busca."
    ],
-   "solucion": "def generar_subconjuntos(numeros: list[int]) -> list[list[int]]:\n    # Ordenar deixa cada subconjunto crescente e facilita evitar duplicatas.\n    numeros = sorted(numeros)\n    resultado = []\n\n    def buscar(inicio: int, actual: list[int]) -> None:\n        # Toda escolha parcial já é um subconjunto válido.\n        resultado.append(actual[:])\n\n        for i in range(inicio, len(numeros)):\n            # No mesmo nível, valores iguais produziriam o mesmo subconjunto.\n            if i > inicio and numeros[i] == numeros[i - 1]:\n                continue\n\n            actual.append(numeros[i])\n            buscar(i + 1, actual)\n            actual.pop()\n\n    buscar(0, [])\n    return resultado",
    "es": {
     "titulo": "Subconjuntos únicos ordenados",
     "enunciado": "Recibe una lista de enteros y devuelve todos sus subconjuntos únicos. Cada subconjunto debe estar en orden creciente. La lista final debe estar en orden lexicográfico, con la lista vacía primero. Los valores repetidos en la entrada no deben generar subconjuntos repetidos.",
     "pistas": [
      "Ordena los números antes de explorar las elecciones.",
      "Usa recursión y omite valores iguales en el mismo nivel de la búsqueda."
-    ],
-    "solucion": "def generar_subconjuntos(numeros: list[int]) -> list[list[int]]:\n    # Ordenar hace que cada subconjunto sea creciente y facilita evitar duplicados.\n    numeros = sorted(numeros)\n    resultado = []\n\n    def buscar(inicio: int, actual: list[int]) -> None:\n        # Toda elección parcial ya es un subconjunto válido.\n        resultado.append(actual[:])\n\n        for i in range(inicio, len(numeros)):\n            # En el mismo nivel, valores iguales producirían el mismo subconjunto.\n            if i > inicio and numeros[i] == numeros[i - 1]:\n                continue\n\n            actual.append(numeros[i])\n            buscar(i + 1, actual)\n            actual.pop()\n\n    buscar(0, [])\n    return resultado"
+    ]
    }
   },
   {
@@ -4692,36 +4313,26 @@ window.DATOS = {
      [
       "112"
      ],
-     [
-      "112",
-      "121",
-      "211"
-     ]
+     "sha256:c1359b295935080bea5f9d6b20b6c3ba9816911e0bad9043bd1d9086ff1d9eac"
     ],
     [
      [
       "!!a"
      ],
-     [
-      "!!a",
-      "!a!",
-      "a!!"
-     ]
+     "sha256:e7cc1dbf731e365a835cc0ed6a2d9c0bd6296173e92d306ba02dcea6783a5b8a"
     ]
    ],
    "pistas": [
     "Monte a resposta escolhendo um caractere ainda não utilizado a cada passo.",
     "Após ordenar os caracteres, ignore uma repetição se a ocorrência anterior igual ainda não foi usada."
    ],
-   "solucion": "def permutaciones_unicas(texto: str) -> list[str]:\n    # A ordenação garante que a exploração resulte em ordem lexicográfica.\n    caracteres = sorted(texto)\n    usados = [False] * len(caracteres)\n    resultado = []\n\n    def buscar(actual: list[str]) -> None:\n        if len(actual) == len(caracteres):\n            resultado.append(\"\".join(actual))\n            return\n\n        for i in range(len(caracteres)):\n            if usados[i]:\n                continue\n\n            # Evita gerar a mesma permutação com caracteres repetidos.\n            if i > 0 and caracteres[i] == caracteres[i - 1] and not usados[i - 1]:\n                continue\n\n            usados[i] = True\n            actual.append(caracteres[i])\n            buscar(actual)\n            actual.pop()\n            usados[i] = False\n\n    buscar([])\n    return resultado",
    "es": {
     "titulo": "Permutaciones únicas de caracteres",
     "enunciado": "Recibe una cadena y devuelve todas sus permutaciones únicas. La lista final debe estar en orden lexicográfico ascendente. Si la cadena está vacía, devuelve una lista que contiene solo la cadena vacía.",
     "pistas": [
      "Construye la respuesta eligiendo un carácter que aún no se haya usado en cada paso.",
      "Después de ordenar los caracteres, ignora una repetición si la ocurrencia igual anterior todavía no se ha usado."
-    ],
-    "solucion": "def permutaciones_unicas(texto: str) -> list[str]:\n    # La ordenación garantiza que la exploración resulte en orden lexicográfico.\n    caracteres = sorted(texto)\n    usados = [False] * len(caracteres)\n    resultado = []\n\n    def buscar(actual: list[str]) -> None:\n        if len(actual) == len(caracteres):\n            resultado.append(\"\".join(actual))\n            return\n\n        for i in range(len(caracteres)):\n            if usados[i]:\n                continue\n\n            # Evita generar la misma permutación con caracteres repetidos.\n            if i > 0 and caracteres[i] == caracteres[i - 1] and not usados[i - 1]:\n                continue\n\n            usados[i] = True\n            actual.append(caracteres[i])\n            buscar(actual)\n            actual.pop()\n            usados[i] = False\n\n    buscar([])\n    return resultado"
+    ]
    }
   },
   {
@@ -4836,7 +4447,7 @@ window.DATOS = {
       ],
       3
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     [
      [
@@ -4846,24 +4457,20 @@ window.DATOS = {
       ],
       0
      ],
-     [
-      []
-     ]
+     "sha256:cf1cbb66a638b4860a516671fb74850e6ccf787fe6c4c8d29e9c04efe880bd05"
     ]
    ],
    "pistas": [
     "Ao escolher um candidato, permita escolhê-lo novamente na próxima chamada recursiva.",
     "Ordene e remova candidatos repetidos; interrompa um caminho quando o próximo valor ultrapassar o restante."
    ],
-   "solucion": "def combinaciones_objetivo(candidatos: list[int], objetivo: int) -> list[list[int]]:\n    # Ordena e remove valores repetidos sem alterar a ordem crescente.\n    ordenados = sorted(candidatos)\n    nums = []\n    for valor in ordenados:\n        if not nums or nums[-1] != valor:\n            nums.append(valor)\n\n    resultado = []\n\n    def buscar(inicio: int, restante: int, actual: list[int]) -> None:\n        if restante == 0:\n            resultado.append(actual[:])\n            return\n\n        for i in range(inicio, len(nums)):\n            valor = nums[i]\n            if valor > restante:\n                break\n\n            actual.append(valor)\n            # Mantém i para permitir reutilizar o mesmo candidato.\n            buscar(i, restante - valor, actual)\n            actual.pop()\n\n    buscar(0, objetivo, [])\n    return resultado",
    "es": {
     "titulo": "Combinaciones que alcanzan el objetivo",
     "enunciado": "Recibe una lista de enteros positivos y un objetivo no negativo. Devuelve todas las combinaciones únicas cuya suma sea exactamente el objetivo. Cada candidato puede usarse tantas veces como sea necesario. Cada combinación debe estar en orden ascendente y la lista final debe estar en orden lexicográfico ascendente. Para un objetivo igual a cero, la única combinación es la lista vacía.",
     "pistas": [
      "Al elegir un candidato, permite elegirlo nuevamente en la siguiente llamada recursiva.",
      "Ordena y elimina candidatos repetidos; detén un camino cuando el siguiente valor supere el restante."
-    ],
-    "solucion": "def combinaciones_objetivo(candidatos: list[int], objetivo: int) -> list[list[int]]:\n    # Ordena y elimina valores repetidos sin alterar el orden ascendente.\n    ordenados = sorted(candidatos)\n    nums = []\n    for valor in ordenados:\n        if not nums or nums[-1] != valor:\n            nums.append(valor)\n\n    resultado = []\n\n    def buscar(inicio: int, restante: int, actual: list[int]) -> None:\n        if restante == 0:\n            resultado.append(actual[:])\n            return\n\n        for i in range(inicio, len(nums)):\n            valor = nums[i]\n            if valor > restante:\n                break\n\n            actual.append(valor)\n            # Mantiene i para permitir reutilizar el mismo candidato.\n            buscar(i, restante - valor, actual)\n            actual.pop()\n\n    buscar(0, objetivo, [])\n    return resultado"
+    ]
    }
   },
   {
@@ -4909,28 +4516,26 @@ window.DATOS = {
      [
       16
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
       2147395599
      ],
-     46339
+     "sha256:41b978529ae40c73de3e4dd57a153e28884dec5f5d8389071cfd9d732b861ac7"
     ]
    ],
    "pistas": [
     "A resposta está entre 0 e n; evite testar todos os valores.",
     "Use busca binária e compare o quadrado do valor central com n."
    ],
-   "solucion": "def raiz_cuadrada_entera(n: int) -> int:\n    # Mantém a melhor raiz inteira encontrada até o momento.\n    izquierda = 0\n    derecha = n\n    respuesta = 0\n\n    while izquierda <= derecha:\n        medio = (izquierda + derecha) // 2\n        cuadrado = medio * medio\n\n        if cuadrado <= n:\n            respuesta = medio\n            izquierda = medio + 1\n        else:\n            derecha = medio - 1\n\n    return respuesta",
    "es": {
     "titulo": "Raíz cuadrada entera",
     "enunciado": "Dado un entero no negativo n, devuelve la mayor raíz cuadrada entera cuyo cuadrado sea menor o igual que n. No uses math.sqrt. Por ejemplo, para n = 8, devuelve 2, pues 2² = 4 y 3² = 9 es mayor que 8.",
     "pistas": [
      "La respuesta está entre 0 y n; evita probar todos los valores.",
      "Usa búsqueda binaria y compara el cuadrado del valor central con n."
-    ],
-    "solucion": "def raiz_cuadrada_entera(n: int) -> int:\n    # Mantiene la mejor raíz entera encontrada hasta el momento.\n    izquierda = 0\n    derecha = n\n    respuesta = 0\n\n    while izquierda <= derecha:\n        medio = (izquierda + derecha) // 2\n        cuadrado = medio * medio\n\n        if cuadrado <= n:\n            respuesta = medio\n            izquierda = medio + 1\n        else:\n            derecha = medio - 1\n\n    return respuesta"
+    ]
    }
   },
   {
@@ -5020,10 +4625,7 @@ window.DATOS = {
       ],
       1
      ],
-     [
-      0,
-      3
-     ]
+     "sha256:a6e8b1626f61876aee3c4e3bbb807e3163cc8e8f13c04eb40c91609404579cb6"
     ],
     [
      [
@@ -5036,25 +4638,20 @@ window.DATOS = {
       ],
       4
      ],
-     [
-      3,
-      3
-     ]
+     "sha256:96a1b00defb1967c7cf00050b628583790af1e6c99f03d56b560be04e26d36ec"
     ]
    ],
    "pistas": [
     "Encontrar uma ocorrência não garante que ela seja a primeira ou a última.",
     "Faça duas buscas binárias: uma que continue à esquerda após encontrar o objetivo e outra que continue à direita."
    ],
-   "solucion": "def primera_ultima_posicion(numeros: list, objetivo: int) -> list:\n    def buscar_primera() -> int:\n        izquierda = 0\n        derecha = len(numeros) - 1\n        respuesta = -1\n\n        while izquierda <= derecha:\n            medio = (izquierda + derecha) // 2\n            if numeros[medio] >= objetivo:\n                if numeros[medio] == objetivo:\n                    respuesta = medio\n                derecha = medio - 1\n            else:\n                izquierda = medio + 1\n\n        return respuesta\n\n    def buscar_ultima() -> int:\n        izquierda = 0\n        derecha = len(numeros) - 1\n        respuesta = -1\n\n        while izquierda <= derecha:\n            medio = (izquierda + derecha) // 2\n            if numeros[medio] <= objetivo:\n                if numeros[medio] == objetivo:\n                    respuesta = medio\n                izquierda = medio + 1\n            else:\n                derecha = medio - 1\n\n        return respuesta\n\n    return [buscar_primera(), buscar_ultima()]",
    "es": {
     "titulo": "Primera y última posición",
     "enunciado": "Recibe una lista de enteros ordenada en orden ascendente y un valor objetivo. Retorna una lista con los índices de la primera y la última aparición del objetivo. Si el objetivo no existe, retorna [-1, -1]. La solución debe usar búsqueda binaria.",
     "pistas": [
      "Encontrar una aparición no garantiza que sea la primera o la última.",
      "Haz dos búsquedas binarias: una que continúe hacia la izquierda después de encontrar el objetivo y otra que continúe hacia la derecha."
-    ],
-    "solucion": "def primera_ultima_posicion(numeros: list, objetivo: int) -> list:\n    def buscar_primera() -> int:\n        izquierda = 0\n        derecha = len(numeros) - 1\n        respuesta = -1\n\n        while izquierda <= derecha:\n            medio = (izquierda + derecha) // 2\n            if numeros[medio] >= objetivo:\n                if numeros[medio] == objetivo:\n                    respuesta = medio\n                derecha = medio - 1\n            else:\n                izquierda = medio + 1\n\n        return respuesta\n\n    def buscar_ultima() -> int:\n        izquierda = 0\n        derecha = len(numeros) - 1\n        respuesta = -1\n\n        while izquierda <= derecha:\n            medio = (izquierda + derecha) // 2\n            if numeros[medio] <= objetivo:\n                if numeros[medio] == objetivo:\n                    respuesta = medio\n                izquierda = medio + 1\n            else:\n                derecha = medio - 1\n\n        return respuesta\n\n    return [buscar_primera(), buscar_ultima()]"
+    ]
    }
   },
   {
@@ -5137,29 +4734,27 @@ window.DATOS = {
       ],
       2
      ],
-     18
+     "sha256:4ec9599fc203d176a301536c2e091a19bc852759b255bd6818810a42c5fed14a"
     ],
     [
      [
       [],
       3
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ]
    ],
    "pistas": [
     "A capacidade mínima possível é o maior peso, e a máxima é a soma de todos os pesos.",
     "Para uma capacidade candidata, simule quantos dias são necessários; então aplique busca binária sobre a capacidade."
    ],
-   "solucion": "def menor_capacidad_entrega(pesos: list, dias: int) -> int:\n    if not pesos:\n        return 0\n\n    # A capacidade não pode ser menor que o pacote mais pesado.\n    izquierda = max(pesos)\n    derecha = sum(pesos)\n\n    while izquierda < derecha:\n        capacidad = (izquierda + derecha) // 2\n        dias_necesarios = 1\n        carga_actual = 0\n\n        # Calcula quantos dias seriam necessários com esta capacidade.\n        for peso in pesos:\n            if carga_actual + peso > capacidad:\n                dias_necesarios += 1\n                carga_actual = 0\n            carga_actual += peso\n\n        if dias_necesarios <= dias:\n            derecha = capacidad\n        else:\n            izquierda = capacidad + 1\n\n    return izquierda",
    "es": {
     "titulo": "Menor capacidad de entrega",
     "enunciado": "Una empresa de transporte necesita enviar paquetes en el orden dado en pesos. Cada día, puede enviar una secuencia continua de paquetes, sin superar la capacidad diaria del barco. Devuelve la menor capacidad entera necesaria para entregar todos los paquetes en como máximo dias días. Si pesos está vacía, devuelve 0.",
     "pistas": [
      "La capacidad mínima posible es el mayor peso y la máxima es la suma de todos los pesos.",
      "Para una capacidad candidata, simula cuántos días son necesarios; luego aplica búsqueda binaria sobre la capacidad."
-    ],
-    "solucion": "def menor_capacidad_entrega(pesos: list, dias: int) -> int:\n    if not pesos:\n        return 0\n\n    # La capacidad no puede ser menor que el paquete más pesado.\n    izquierda = max(pesos)\n    derecha = sum(pesos)\n\n    while izquierda < derecha:\n        capacidad = (izquierda + derecha) // 2\n        dias_necesarios = 1\n        carga_actual = 0\n\n        # Calcula cuántos días serían necesarios con esta capacidad.\n        for peso in pesos:\n            if carga_actual + peso > capacidad:\n                dias_necesarios += 1\n                carga_actual = 0\n            carga_actual += peso\n\n        if dias_necesarios <= dias:\n            derecha = capacidad\n        else:\n            izquierda = capacidad + 1\n\n    return izquierda"
+    ]
    }
   },
   {
@@ -5239,7 +4834,7 @@ window.DATOS = {
       [],
       5
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     [
      [
@@ -5248,22 +4843,20 @@ window.DATOS = {
       ],
       8
      ],
-     []
+     "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ]
    ],
    "pistas": [
     "Compare os extremos da lista e observe como a soma muda ao mover cada ponta.",
     "Use dois ponteiros, um no início e outro no fim. Se a soma for menor que o objetivo, avance o ponteiro esquerdo; se for maior, recue o direito."
    ],
-   "solucion": "def indices_suma_objetivo(numeros: list, objetivo: int) -> list:\n    # Os ponteiros percorrem a lista ordenada a partir dos extremos.\n    izquierda = 0\n    derecha = len(numeros) - 1\n\n    while izquierda < derecha:\n        suma = numeros[izquierda] + numeros[derecha]\n\n        if suma == objetivo:\n            return [izquierda, derecha]\n        if suma < objetivo:\n            izquierda += 1\n        else:\n            derecha -= 1\n\n    return []",
    "es": {
     "titulo": "Par con suma objetivo en lista ordenada",
     "enunciado": "Recibe una lista de enteros ordenada en orden no decreciente y un valor objetivo. Devuelve una lista con los dos índices distintos cuyos valores suman el objetivo. Si existe más de un par posible, devuelve el que tiene el menor primer índice. Devuelve [] si no hay par.",
     "pistas": [
      "Compara los extremos de la lista y observa cómo cambia la suma al mover cada extremo.",
      "Usa dos punteros, uno al inicio y otro al final. Si la suma es menor que el objetivo, avanza el puntero izquierdo; si es mayor, retrocede el derecho."
-    ],
-    "solucion": "def indices_suma_objetivo(numeros: list, objetivo: int) -> list:\n    # Los punteros recorren la lista ordenada desde los extremos.\n    izquierda = 0\n    derecha = len(numeros) - 1\n\n    while izquierda < derecha:\n        suma = numeros[izquierda] + numeros[derecha]\n\n        if suma == objetivo:\n            return [izquierda, derecha]\n        if suma < objetivo:\n            izquierda += 1\n        else:\n            derecha -= 1\n\n    return []"
+    ]
    }
   },
   {
@@ -5346,7 +4939,7 @@ window.DATOS = {
        0
       ]
      ],
-     10
+     "sha256:4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5"
     ],
     [
      [
@@ -5357,22 +4950,20 @@ window.DATOS = {
        2
       ]
      ],
-     6
+     "sha256:e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ]
    ],
    "pistas": [
     "A área depende tanto da menor altura quanto da distância entre as linhas escolhidas.",
     "Comece pelas extremidades. Após calcular a área, mova apenas o ponteiro que aponta para a menor altura."
    ],
-   "solucion": "def mayor_area(alturas: list) -> int:\n    # Sem duas linhas, não é possível formar um recipiente.\n    izquierda = 0\n    derecha = len(alturas) - 1\n    mejor = 0\n\n    while izquierda < derecha:\n        altura = min(alturas[izquierda], alturas[derecha])\n        area = altura * (derecha - izquierda)\n        mejor = max(mejor, area)\n\n        # Mover a linha maior não pode aumentar a altura limitante.\n        if alturas[izquierda] <= alturas[derecha]:\n            izquierda += 1\n        else:\n            derecha -= 1\n\n    return mejor",
    "es": {
     "titulo": "Recipiente con más agua",
     "enunciado": "Recibe una lista de enteros no negativos, donde cada valor representa la altura de una línea vertical en una posición. Elige dos líneas que, junto con el eje horizontal, formen un recipiente. Devuelve la mayor cantidad entera de agua que puede almacenarse. El área es la menor de las dos alturas multiplicada por la distancia entre sus índices. Devuelve 0 si no hay al menos dos líneas.",
     "pistas": [
      "El área depende tanto de la menor altura como de la distancia entre las líneas elegidas.",
      "Empieza por los extremos. Después de calcular el área, mueve solo el puntero que apunta a la menor altura."
-    ],
-    "solucion": "def mayor_area(alturas: list) -> int:\n    # Sin dos líneas, no es posible formar un recipiente.\n    izquierda = 0\n    derecha = len(alturas) - 1\n    mejor = 0\n\n    while izquierda < derecha:\n        altura = min(alturas[izquierda], alturas[derecha])\n        area = altura * (derecha - izquierda)\n        mejor = max(mejor, area)\n\n        # Mover la línea mayor no puede aumentar la altura limitante.\n        if alturas[izquierda] <= alturas[derecha]:\n            izquierda += 1\n        else:\n            derecha -= 1\n\n    return mejor"
+    ]
    }
   },
   {
@@ -5485,33 +5076,7 @@ window.DATOS = {
        3
       ]
      ],
-     [
-      [
-       -3,
-       0,
-       3
-      ],
-      [
-       -3,
-       1,
-       2
-      ],
-      [
-       -2,
-       -1,
-       3
-      ],
-      [
-       -2,
-       0,
-       2
-      ],
-      [
-       -1,
-       0,
-       1
-      ]
-     ]
+     "sha256:533c8164eb489b009e86e5e873cbc177939664e8ca593f321e21d4269b8c909b"
     ],
     [
      [
@@ -5524,28 +5089,20 @@ window.DATOS = {
        2
       ]
      ],
-     [
-      [
-       -1,
-       -1,
-       2
-      ]
-     ]
+     "sha256:5de00e3739b23391362f18ecab5c3bdf9b56e41f84a5c6ebde70cdf65f545e25"
     ]
    ],
    "pistas": [
     "Ordenar os números permite fixar um valor e procurar os outros dois de maneira eficiente.",
     "Para cada posição, use dois ponteiros à direita dela. Ignore valores iguais ao avançar ou recuar os ponteiros para evitar triplas repetidas."
    ],
-   "solucion": "def tres_suma_cero(numeros: list) -> list:\n    # A ordenação facilita o uso de dois ponteiros e garante a ordem das triplas.\n    valores = sorted(numeros)\n    resultado = []\n\n    for indice in range(len(valores) - 2):\n        # Não repete a mesma primeira posição de uma tripla.\n        if indice > 0 and valores[indice] == valores[indice - 1]:\n            continue\n\n        izquierda = indice + 1\n        derecha = len(valores) - 1\n\n        while izquierda < derecha:\n            suma = valores[indice] + valores[izquierda] + valores[derecha]\n\n            if suma < 0:\n                izquierda += 1\n            elif suma > 0:\n                derecha -= 1\n            else:\n                resultado.append([valores[indice], valores[izquierda], valores[derecha]])\n                izquierda += 1\n                derecha -= 1\n\n                # Ignora duplicatas dos dois valores móveis.\n                while izquierda < derecha and valores[izquierda] == valores[izquierda - 1]:\n                    izquierda += 1\n                while izquierda < derecha and valores[derecha] == valores[derecha + 1]:\n                    derecha -= 1\n\n    return resultado",
    "es": {
     "titulo": "Tres números con suma cero",
     "enunciado": "Recibe una lista de enteros y devuelve todas las ternas distintas [a, b, c] cuya suma sea 0. Cada terna debe estar en orden no decreciente. La lista final debe estar en orden lexicográfico ascendente, y las ternas repetidas deben aparecer solo una vez. Devuelve [] si no existe ninguna terna.",
     "pistas": [
      "Ordenar los números permite fijar un valor y buscar los otros dos de manera eficiente.",
      "Para cada posición, usa dos punteros a su derecha. Ignora valores iguales al avanzar o retroceder los punteros para evitar ternas repetidas."
-    ],
-    "solucion": "def tres_suma_cero(numeros: list) -> list:\n    # La ordenación facilita el uso de dos punteros y garantiza el orden de las ternas.\n    valores = sorted(numeros)\n    resultado = []\n\n    for indice in range(len(valores) - 2):\n        # No repite la misma primera posición de una terna.\n        if indice > 0 and valores[indice] == valores[indice - 1]:\n            continue\n\n        izquierda = indice + 1\n        derecha = len(valores) - 1\n\n        while izquierda < derecha:\n            suma = valores[indice] + valores[izquierda] + valores[derecha]\n\n            if suma < 0:\n                izquierda += 1\n            elif suma > 0:\n                derecha -= 1\n            else:\n                resultado.append([valores[indice], valores[izquierda], valores[derecha]])\n                izquierda += 1\n                derecha -= 1\n\n                # Ignora duplicados de los dos valores móviles.\n                while izquierda < derecha and valores[izquierda] == valores[izquierda - 1]:\n                    izquierda += 1\n                while izquierda < derecha and valores[derecha] == valores[derecha + 1]:\n                    derecha -= 1\n\n    return resultado"
+    ]
    }
   },
   {
@@ -5630,7 +5187,7 @@ window.DATOS = {
       ],
       5
      ],
-     -4
+     "sha256:e5e0093f285a4fb94c3fcc2ad7fd04edd10d429ccda87a9aa5e4718efadf182e"
     ],
     [
      [
@@ -5643,22 +5200,20 @@ window.DATOS = {
       ],
       1
      ],
-     9
+     "sha256:19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
     ]
    ],
    "pistas": [
     "Mantenha apenas os k maiores valores vistos até agora.",
     "Uma min-heap de tamanho k deixa o menor entre os candidatos sempre no topo."
    ],
-   "solucion": "def k_esimo_mayor(numeros: list[int], k: int) -> int:\n    import heapq\n\n    # A heap guarda somente os k maiores elementos encontrados.\n    heap = []\n    for numero in numeros:\n        heapq.heappush(heap, numero)\n        if len(heap) > k:\n            heapq.heappop(heap)\n\n    # O menor dos k maiores é exatamente o k-ésimo maior.\n    return heap[0]",
    "es": {
     "titulo": "K-ésimo elemento mayor",
     "enunciado": "Dada una lista no vacía de enteros y un entero k válido, devuelve el k-ésimo elemento mayor. Los elementos repetidos cuentan por separado: en [5, 5, 3], el segundo elemento mayor es 5.",
     "pistas": [
      "Mantén solo los k valores mayores vistos hasta ahora.",
      "Un montículo mínimo (min-heap) de tamaño k deja siempre arriba el menor entre los candidatos."
-    ],
-    "solucion": "def k_esimo_mayor(numeros: list[int], k: int) -> int:\n    import heapq\n\n    # El heap guarda solamente los k elementos mayores encontrados.\n    heap = []\n    for numero in numeros:\n        heapq.heappush(heap, numero)\n        if len(heap) > k:\n            heapq.heappop(heap)\n\n    # El menor de los k mayores es exactamente el k-ésimo mayor.\n    return heap[0]"
+    ]
    }
   },
   {
@@ -5833,20 +5388,7 @@ window.DATOS = {
       ],
       3
      ],
-     [
-      [
-       2,
-       2
-      ],
-      [
-       2,
-       2
-      ],
-      [
-       0,
-       3
-      ]
-     ]
+     "sha256:020738b89ae8e8d2ad3b265dfb09cfee0978bbaa3491d00b47bc9335318b25f1"
     ],
     [
      [
@@ -5870,27 +5412,20 @@ window.DATOS = {
       ],
       1
      ],
-     [
-      [
-       4,
-       0
-      ]
-     ]
+     "sha256:21f5f2213d85c2042f9e2413c57d2adbf3a3278b0ae4bfda9f843299ae3edb71"
     ]
    ],
    "pistas": [
     "Compare puntos usando a distância ao quadrado para evitar calcular raízes.",
     "Use uma heap para descartar o pior ponto entre os k candidatos mantidos."
    ],
-   "solucion": "def puntos_mas_proximos(puntos: list[list[int]], k: int) -> list[list[int]]:\n    import heapq\n\n    # A heap simula uma max-heap usando valores negativos.\n    # Assim, a raiz representa o pior ponto atualmente escolhido.\n    heap = []\n    for x, y in puntos:\n        distancia = x * x + y * y\n        entrada = (-distancia, -x, -y, x, y)\n\n        if len(heap) < k:\n            heapq.heappush(heap, entrada)\n        elif entrada > heap[0]:\n            heapq.heapreplace(heap, entrada)\n\n    # Ordena a resposta conforme a regra exigida no enunciado.\n    resultado = [[x, y] for _, _, _, x, y in heap]\n    resultado.sort(key=lambda punto: (punto[0] * punto[0] + punto[1] * punto[1], punto[0], punto[1]))\n    return resultado",
    "es": {
     "titulo": "K puntos más cercanos al origen",
     "enunciado": "Recibe una lista no vacía de puntos [x, y] y un entero k válido. Retorna los k puntos más cercanos al origen [0, 0], ordenados por distancia al cuadrado ascendente. En caso de empate de distancia, ordena primero por x ascendente y luego por y ascendente. La distancia al cuadrado de [x, y] es x*x + y*y.",
     "pistas": [
      "Compara puntos usando la distancia al cuadrado para evitar calcular raíces.",
      "Usa un montículo (heap) para descartar el peor punto entre los k candidatos mantenidos."
-    ],
-    "solucion": "def puntos_mas_proximos(puntos: list[list[int]], k: int) -> list[list[int]]:\n    import heapq\n\n    # El heap simula un max-heap usando valores negativos.\n    # Así, la raíz representa el peor punto seleccionado actualmente.\n    heap = []\n    for x, y in puntos:\n        distancia = x * x + y * y\n        entrada = (-distancia, -x, -y, x, y)\n\n        if len(heap) < k:\n            heapq.heappush(heap, entrada)\n        elif entrada > heap[0]:\n            heapq.heapreplace(heap, entrada)\n\n    # Ordena la respuesta según la regla exigida en el enunciado.\n    resultado = [[x, y] for _, _, _, x, y in heap]\n    resultado.sort(key=lambda punto: (punto[0] * punto[0] + punto[1] * punto[1], punto[0], punto[1]))\n    return resultado"
+    ]
    }
   },
   {
@@ -6025,15 +5560,7 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8
-     ]
+     "sha256:d4a0d7ce9ce3fe0b5b359ba1b470fb4b01c201622c55fff7aa9b50dd6417d690"
     ],
     [
      [
@@ -6051,28 +5578,20 @@ window.DATOS = {
        ]
       ]
      ],
-     [
-      -1,
-      0,
-      0,
-      0,
-      2
-     ]
+     "sha256:1cf22d03041b3d11a2e84ff862039137fbab15080070141265f82ba7f7137efc"
     ]
    ],
    "pistas": [
     "Em vez de juntar tudo e ordenar no fim, observe que cada lista já está ordenada.",
     "Coloque o primeiro elemento de cada lista em uma heap e insira o próximo elemento da mesma lista após removê-lo."
    ],
-   "solucion": "def fusionar_k_listas(listas: list[list[int]]) -> list[int]:\n    import heapq\n\n    heap = []\n    resultado = []\n\n    # Adiciona o primeiro valor de cada lista não vazia.\n    for indice_lista, lista in enumerate(listas):\n        if lista:\n            heapq.heappush(heap, (lista[0], indice_lista, 0))\n\n    # Remove sempre o menor valor disponível e avança naquela lista.\n    while heap:\n        valor, indice_lista, indice_elemento = heapq.heappop(heap)\n        resultado.append(valor)\n\n        siguiente_indice = indice_elemento + 1\n        if siguiente_indice < len(listas[indice_lista]):\n            siguiente_valor = listas[indice_lista][siguiente_indice]\n            heapq.heappush(heap, (siguiente_valor, indice_lista, siguiente_indice))\n\n    return resultado",
    "es": {
     "titulo": "Combinar k listas ordenadas",
     "enunciado": "Recibe una lista de listas de enteros, donde cada lista interna ya está ordenada en orden no decreciente. Combínalas todas en una única lista también ordenada en orden no decreciente. Se permiten listas internas vacías.",
     "pistas": [
      "En lugar de juntar todo y ordenar al final, observa que cada lista ya está ordenada.",
      "Coloca el primer elemento de cada lista en un montículo (heap) e inserta el siguiente elemento de la misma lista después de extraerlo."
-    ],
-    "solucion": "def fusionar_k_listas(listas: list[list[int]]) -> list[int]:\n    import heapq\n\n    heap = []\n    resultado = []\n\n    # Agrega el primer valor de cada lista no vacía.\n    for indice_lista, lista in enumerate(listas):\n        if lista:\n            heapq.heappush(heap, (lista[0], indice_lista, 0))\n\n    # Extrae siempre el menor valor disponible y avanza en esa lista.\n    while heap:\n        valor, indice_lista, indice_elemento = heapq.heappop(heap)\n        resultado.append(valor)\n\n        siguiente_indice = indice_elemento + 1\n        if siguiente_indice < len(listas[indice_lista]):\n            siguiente_valor = listas[indice_lista][siguiente_indice]\n            heapq.heappush(heap, (siguiente_valor, indice_lista, siguiente_indice))\n\n    return resultado"
+    ]
    }
   },
   {
@@ -6158,11 +5677,7 @@ window.DATOS = {
        2
       ]
      ],
-     [
-      -1,
-      -1,
-      -1
-     ]
+     "sha256:50cdb22fecc4d830aab8dfb5280dca39a4e18974f0adbe1f68cfcf2ce4ac497b"
     ],
     [
      [
@@ -6173,27 +5688,20 @@ window.DATOS = {
        0
       ]
      ],
-     [
-      -1,
-      0,
-      0,
-      -1
-     ]
+     "sha256:3e13ba7c8c9a45309c778865cf4f2e189bd3a9dcc547240f92336af1d4c3490a"
     ]
    ],
    "pistas": [
     "Pense em quais elementos ainda não encontraram uma resposta enquanto você percorre a lista.",
     "Use uma pilha de índices. Quando encontrar um valor maior, resolva os índices no topo da pilha enquanto isso for possível."
    ],
-   "solucion": "def siguiente_mayor_derecha(numeros: list[int]) -> list[int]:\n    # Inicialmente, nenhum elemento possui resposta.\n    respuesta = [-1] * len(numeros)\n    pila = []  # Guarda índices com próximo maior ainda desconhecido.\n\n    for indice, valor in enumerate(numeros):\n        # O valor atual é o próximo maior para elementos menores no topo.\n        while pila and numeros[pila[-1]] < valor:\n            indice_anterior = pila.pop()\n            respuesta[indice_anterior] = valor\n\n        pila.append(indice)\n\n    return respuesta",
    "es": {
     "titulo": "Siguiente elemento mayor a la derecha",
     "enunciado": "Recibe una lista de números enteros y devuelve una nueva lista en la que cada posición contiene el primer número mayor que aparece a la derecha del elemento correspondiente. Si no existe un número mayor a la derecha, usa -1. La solución debe recorrer la lista en tiempo O(n).",
     "pistas": [
      "Piensa en qué elementos aún no han encontrado una respuesta mientras recorres la lista.",
      "Usa una pila de índices. Al encontrar un valor mayor, resuelve los índices en la cima de la pila mientras sea posible."
-    ],
-    "solucion": "def siguiente_mayor_derecha(numeros: list[int]) -> list[int]:\n    # Inicialmente, ningún elemento tiene respuesta.\n    respuesta = [-1] * len(numeros)\n    pila = []  # Guarda índices cuyo siguiente mayor aún se desconoce.\n\n    for indice, valor in enumerate(numeros):\n        # El valor actual es el siguiente mayor para los elementos menores en la cima.\n        while pila and numeros[pila[-1]] < valor:\n            indice_anterior = pila.pop()\n            respuesta[indice_anterior] = valor\n\n        pila.append(indice)\n\n    return respuesta"
+    ]
    }
   },
   {
@@ -6270,7 +5778,7 @@ window.DATOS = {
       ],
       7
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -6281,22 +5789,20 @@ window.DATOS = {
       ],
       0
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
    ],
    "pistas": [
     "Considere a soma acumulada até cada posição.",
     "Se a soma atual é S, procure quantas vezes a soma S - k já apareceu antes."
    ],
-   "solucion": "def contar_subarrays_suma_k(numeros: list[int], k: int) -> int:\n    # frequencias guarda quantas vezes cada soma de prefixo apareceu.\n    frecuencias = {0: 1}\n    suma_actual = 0\n    cantidad = 0\n\n    for numero in numeros:\n        suma_actual += numero\n\n        # Um prefixo com soma soma_atual - k delimita um subarray de soma k.\n        cantidad += frecuencias.get(suma_actual - k, 0)\n\n        frecuencias[suma_actual] = frecuencias.get(suma_actual, 0) + 1\n\n    return cantidad",
    "es": {
     "titulo": "Cantidad de subarreglos con suma igual a k",
     "enunciado": "Recibe una lista de enteros y un entero k. Devuelve cuántos subarreglos contiguos tienen una suma exactamente igual a k. Un subarreglo puede tener uno o más elementos. La solución debe tener complejidad O(n).",
     "pistas": [
      "Considera la suma acumulada hasta cada posición.",
      "Si la suma actual es S, busca cuántas veces apareció antes la suma S - k."
-    ],
-    "solucion": "def contar_subarrays_suma_k(numeros: list[int], k: int) -> int:\n    # frequencias guarda cuántas veces apareció cada suma de prefijo.\n    frecuencias = {0: 1}\n    suma_actual = 0\n    cantidad = 0\n\n    for numero in numeros:\n        suma_actual += numero\n\n        # Un prefijo con suma soma_atual - k delimita un subarreglo de suma k.\n        cantidad += frecuencias.get(suma_actual - k, 0)\n\n        frecuencias[suma_actual] = frecuencias.get(suma_actual, 0) + 1\n\n    return cantidad"
+    ]
    }
   },
   {
@@ -6373,7 +5879,7 @@ window.DATOS = {
        5
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     [
      [
@@ -6384,22 +5890,20 @@ window.DATOS = {
        40
       ]
      ],
-     1
+     "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
    ],
    "pistas": [
     "Evite ordenar a lista, pois isso aumentaria a complexidade para O(n log n).",
     "Use um conjunto e inicie uma contagem apenas quando o número anterior da possível sequência não estiver presente."
    ],
-   "solucion": "def mayor_secuencia_consecutiva(numeros: list[int]) -> int:\n    # O conjunto permite verificar a existência de vizinhos em tempo médio O(1).\n    valores = set(numeros)\n    mayor = 0\n\n    for valor in valores:\n        # Apenas o primeiro elemento de uma sequência deve iniciá-la.\n        if valor - 1 not in valores:\n            tamano = 1\n            actual = valor\n\n            while actual + 1 in valores:\n                actual += 1\n                tamano += 1\n\n            mayor = max(mayor, tamano)\n\n    return mayor",
    "es": {
     "titulo": "Mayor secuencia consecutiva",
     "enunciado": "Recibe una lista no ordenada de números enteros y devuelve la longitud de la mayor secuencia de valores consecutivos distintos. Los valores de la secuencia no necesitan estar en posiciones adyacentes de la lista. Por ejemplo, [100,4,200,1,3,2] tiene la secuencia ordenada [1,2,3,4], de longitud 4. La solución debe tener complejidad promedio O(n).",
     "pistas": [
      "Evita ordenar la lista, ya que eso aumentaría la complejidad a O(n log n).",
      "Usa un conjunto e inicia un conteo solo cuando el número anterior de la posible secuencia no esté presente."
-    ],
-    "solucion": "def mayor_secuencia_consecutiva(numeros: list[int]) -> int:\n    # El conjunto permite verificar la existencia de vecinos en tiempo promedio O(1).\n    valores = set(numeros)\n    mayor = 0\n\n    for valor in valores:\n        # Solo el primer elemento de una secuencia debe iniciarla.\n        if valor - 1 not in valores:\n            tamano = 1\n            actual = valor\n\n            while actual + 1 in valores:\n                actual += 1\n                tamano += 1\n\n            mayor = max(mayor, tamano)\n\n    return mayor"
+    ]
    }
   },
   {
@@ -6468,7 +5972,7 @@ window.DATOS = {
       ],
       3
      ],
-     7
+     "sha256:7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451"
     ],
     [
      [
@@ -6479,22 +5983,20 @@ window.DATOS = {
       ],
       3
      ],
-     15
+     "sha256:e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb"
     ]
    ],
    "pistas": [
     "Calcule a soma da primeira janela antes de percorrer o restante da lista.",
     "Ao avançar a janela, subtraia o elemento que saiu e some o elemento que entrou."
    ],
-   "solucion": "def mayor_suma_ventana(numeros: list, k: int) -> int:\n    # Soma a primeira janela de tamanho k.\n    suma_actual = sum(numeros[:k])\n    mayor_suma = suma_actual\n\n    # Desliza a janela uma posição por vez.\n    for indice in range(k, len(numeros)):\n        suma_actual += numeros[indice]\n        suma_actual -= numeros[indice - k]\n        mayor_suma = max(mayor_suma, suma_actual)\n\n    return mayor_suma",
    "es": {
     "titulo": "Mayor suma de k elementos consecutivos",
     "enunciado": "Dada una lista no vacía de enteros y un entero k válido, devuelve la mayor suma posible de k elementos consecutivos. Considera que 1 <= k <= tamaño de la lista.",
     "pistas": [
      "Calcula la suma de la primera ventana antes de recorrer el resto de la lista.",
      "Al desplazar la ventana, resta el elemento que salió y suma el elemento que entró."
-    ],
-    "solucion": "def mayor_suma_ventana(numeros: list, k: int) -> int:\n    # Suma la primera ventana de tamaño k.\n    suma_actual = sum(numeros[:k])\n    mayor_suma = suma_actual\n\n    # Desliza la ventana una posición a la vez.\n    for indice in range(k, len(numeros)):\n        suma_actual += numeros[indice]\n        suma_actual -= numeros[indice - k]\n        mayor_suma = max(mayor_suma, suma_actual)\n\n    return mayor_suma"
+    ]
    }
   },
   {
@@ -6579,7 +6081,7 @@ window.DATOS = {
       100,
       []
      ],
-     0
+     "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     [
      [
@@ -6591,22 +6093,20 @@ window.DATOS = {
        2
       ]
      ],
-     4
+     "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ]
    ],
    "pistas": [
     "Mantenha uma janela contínua e acompanhe sua soma.",
     "Quando a soma alcançar o objetivo, tente remover elementos pela esquerda enquanto a condição continuar sendo satisfeita."
    ],
-   "solucion": "def menor_sublista_suma(objetivo: int, numeros: list) -> int:\n    izquierda = 0\n    suma_actual = 0\n    menor_tamano = len(numeros) + 1\n\n    for derecha, numero in enumerate(numeros):\n        suma_actual += numero\n\n        # Encolhe a janela para encontrar a menor válida.\n        while suma_actual >= objetivo:\n            menor_tamano = min(menor_tamano, derecha - izquierda + 1)\n            suma_actual -= numeros[izquierda]\n            izquierda += 1\n\n    if menor_tamano == len(numeros) + 1:\n        return 0\n    return menor_tamano",
    "es": {
     "titulo": "Sublista más pequeña con suma mínima",
     "enunciado": "Dado un entero objetivo positivo y una lista de enteros positivos, retorna el tamaño de la sublista continua más pequeña cuya suma sea mayor o igual al objetivo. Retorna 0 si ninguna sublista alcanza el objetivo.",
     "pistas": [
      "Mantén una ventana continua y sigue su suma.",
      "Cuando la suma alcance el objetivo, intenta eliminar elementos por la izquierda mientras se siga cumpliendo la condición."
-    ],
-    "solucion": "def menor_sublista_suma(objetivo: int, numeros: list) -> int:\n    izquierda = 0\n    suma_actual = 0\n    menor_tamano = len(numeros) + 1\n\n    for derecha, numero in enumerate(numeros):\n        suma_actual += numero\n\n        # Reduce la ventana para encontrar la más pequeña válida.\n        while suma_actual >= objetivo:\n            menor_tamano = min(menor_tamano, derecha - izquierda + 1)\n            suma_actual -= numeros[izquierda]\n            izquierda += 1\n\n    if menor_tamano == len(numeros) + 1:\n        return 0\n    return menor_tamano"
+    ]
    }
   },
   {
@@ -6658,29 +6158,27 @@ window.DATOS = {
       "abc",
       ""
      ],
-     ""
+     "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126"
     ],
     [
      [
       "cabwefgewcwaefgcf",
       "cae"
      ],
-     "cwae"
+     "sha256:229cb23e2f6853173a98ed54d5359fb3476364840afb5408ae08e5ff145e1dd4"
     ]
    ],
    "pistas": [
     "Conte quantas vezes cada caractere do padrão precisa aparecer.",
     "Expanda a janela até ela ser válida e, então, mova a esquerda para tentar reduzi-la sem perder caracteres necessários."
    ],
-   "solucion": "def menor_ventana(texto: str, patron: str) -> str:\n    if not patron or not texto:\n        return \"\"\n\n    necesario = {}\n    for caracter in patron:\n        necesario[caracter] = necesario.get(caracter, 0) + 1\n\n    ventana = {}\n    tipos_necesarios = len(necesario)\n    tipos_completos = 0\n    izquierda = 0\n    inicio_mejor = 0\n    tamano_mejor = len(texto) + 1\n\n    for derecha, caracter in enumerate(texto):\n        ventana[caracter] = ventana.get(caracter, 0) + 1\n\n        if caracter in necesario and ventana[caracter] == necesario[caracter]:\n            tipos_completos += 1\n\n        while tipos_completos == tipos_necesarios:\n            tamano_actual = derecha - izquierda + 1\n            if tamano_actual < tamano_mejor:\n                inicio_mejor = izquierda\n                tamano_mejor = tamano_actual\n\n            caracter_izquierdo = texto[izquierda]\n            ventana[caracter_izquierdo] -= 1\n            if caracter_izquierdo in necesario and ventana[caracter_izquierdo] < necesario[caracter_izquierdo]:\n                tipos_completos -= 1\n            izquierda += 1\n\n    if tamano_mejor == len(texto) + 1:\n        return \"\"\n    return texto[inicio_mejor:inicio_mejor + tamano_mejor]",
    "es": {
     "titulo": "Ventana mínima que contiene todos los caracteres",
     "enunciado": "Dadas las cadenas texto y patron, devuelve la subcadena continua más corta de texto que contenga todos los caracteres de patron, respetando sus cantidades. Si hay más de una subcadena mínima del mismo tamaño, devuelve la que aparece primero en texto. Devuelve una cadena vacía si no existe una ventana válida o si patron está vacío.",
     "pistas": [
      "Cuenta cuántas veces debe aparecer cada carácter del patrón.",
      "Expande la ventana hasta que sea válida y, luego, mueve la izquierda para intentar reducirla sin perder los caracteres necesarios."
-    ],
-    "solucion": "def menor_ventana(texto: str, patron: str) -> str:\n    if not patron or not texto:\n        return \"\"\n\n    necesario = {}\n    for caracter in patron:\n        necesario[caracter] = necesario.get(caracter, 0) + 1\n\n    ventana = {}\n    tipos_necesarios = len(necesario)\n    tipos_completos = 0\n    izquierda = 0\n    inicio_mejor = 0\n    tamano_mejor = len(texto) + 1\n\n    for derecha, caracter in enumerate(texto):\n        ventana[caracter] = ventana.get(caracter, 0) + 1\n\n        if caracter in necesario and ventana[caracter] == necesario[caracter]:\n            tipos_completos += 1\n\n        while tipos_completos == tipos_necesarios:\n            tamano_actual = derecha - izquierda + 1\n            if tamano_actual < tamano_mejor:\n                inicio_mejor = izquierda\n                tamano_mejor = tamano_actual\n\n            caracter_izquierdo = texto[izquierda]\n            ventana[caracter_izquierdo] -= 1\n            if caracter_izquierdo in necesario and ventana[caracter_izquierdo] < necesario[caracter_izquierdo]:\n                tipos_completos -= 1\n            izquierda += 1\n\n    if tamano_mejor == len(texto) + 1:\n        return \"\"\n    return texto[inicio_mejor:inicio_mejor + tamano_mejor]"
+    ]
    }
   }
  ],

@@ -19,17 +19,18 @@ test("web/datos.js y web/interfaz_es.js coinciden con exportar_web.py sobre dato
     fs.cpSync(path.join(raiz, "datos"), path.join(temporal, "datos"), { recursive: true });
     fs.copyFileSync(path.join(raiz, "exportar_web.py"), path.join(temporal, "exportar_web.py"));
     fs.mkdirSync(path.join(temporal, "web"));
+    fs.mkdirSync(path.join(temporal, "scripts"));
     execFileSync("python3", ["exportar_web.py"], { cwd: temporal, stdio: "pipe" });
-    for (const nombre of ["datos.js", "interfaz_es.js"]) {
-      const generado = fs.readFileSync(path.join(temporal, "web", nombre));
-      const enRepo = fs.readFileSync(path.join(raiz, "web", nombre));
+    for (const [carpeta, nombre] of [["web", "datos.js"], ["web", "interfaz_es.js"], ["scripts", "soluciones.mjs"]]) {
+      const generado = fs.readFileSync(path.join(temporal, carpeta, nombre));
+      const enRepo = fs.readFileSync(path.join(raiz, carpeta, nombre));
       assert.ok(generado.toString("utf8").startsWith(CABECERA),
         `${nombre} generado sin la cabecera de «no editar a mano»`);
       // El repo usa CRLF (core.autocrlf) y el exportador escribe LF: el
       // contenido tiene que coincidir salvo el fin de línea.
       const sinCrlf = (b) => Buffer.from(b.toString("utf8").replace(/\r\n/g, "\n"));
       assert.ok(sinCrlf(generado).equals(sinCrlf(enRepo)),
-        `web/${nombre} no coincide con exportar_web.py: corre «python3 exportar_web.py» y revisa el diff`);
+        `${carpeta}/${nombre} no coincide con exportar_web.py: corre «python3 exportar_web.py» y revisa el diff`);
     }
   } finally {
     fs.rmSync(temporal, { recursive: true, force: true });

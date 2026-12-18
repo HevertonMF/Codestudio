@@ -80,7 +80,8 @@ necesita la autorización de Heverton.
 - `crm_ia.test.mjs` — CRM: IA con Ollama falso y privacidad del prompt (sin { todo } activo).
 - `crm_rgpd.test.mjs` — CRM: exportación RGPD (sin { todo } activo).
 - `crm_telas.test.mjs` — CRM: pantallas contra lo que el puente ya devuelve (sin { todo } activo).
-- `datos_generados.test.mjs` — sincronía de web/datos.js y web/interfaz_es.js con exportar_web.py.
+- `datos_generados.test.mjs` — sincronía de web/datos.js, web/interfaz_es.js y scripts/soluciones.mjs con exportar_web.py.
+- `esconder_respuestas.test.mjs` — respuestas ocultas solo como huella y soluciones solo por /api/solucion.
 - `demo_local.test.mjs` — resumen del proyecto, publicación y servidor de demo local.
 - `editor_carga_pc.test.mjs` — carga de archivos del PC en el Editor contra el puente real.
 - `editor_lixeira.test.mjs` — papelera del proyecto en el Editor, en DOM falso.

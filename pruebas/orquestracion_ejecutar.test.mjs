@@ -111,7 +111,7 @@ function crearOllama() {
     if (req.url === "/api/chat") {
       ollamaPedidos.push(json);
       res.writeHead(200, { "content-type": "application/x-ndjson" });
-      if (!json.stream) return res.end(JSON.stringify({ message: { content: "eco: " + json.messages.at(-1).content }, done: true }));
+      if (!json.stream) return res.end(JSON.stringify({ message: { content: json.messages.at(-1).content.includes("REVISAO_CRUZADA_TESTE") ? "REPROVADO\nFalta um teste para a entrega." : "eco: " + json.messages.at(-1).content }, done: true }));
       for (const t of ollamaModo.trozos) {
         if (res.destroyed) return;
         res.write(JSON.stringify({ message: { content: t }, done: false }) + "\n");
@@ -148,8 +148,8 @@ if (__args.includes("acceptEdits") || __args.includes("workspace-write") || __ar
     }
     if (modo === "fallar") { process.stderr.write("quota exceeded\\n"); process.exit(3); }
     if (modo === "secreto") { fs.writeFileSync(path.join(process.cwd(), "clave.js"), 'const k = ' + JSON.stringify('sk-' + 'A'.repeat(30)) + ';\\n'); decir("Pronto"); process.exit(0); }
-    const archivo = N + "-" + process.pid + ".txt";
-    fs.writeFileSync(path.join(process.cwd(), archivo), "hecho por " + N + "\\n");
+    const archivo = modo === "calculadora" ? "calculadora_iva.py" : N + "-" + process.pid + ".txt";
+    fs.writeFileSync(path.join(process.cwd(), archivo), modo === "calculadora" ? "# calculadora de IVA\\n" : "hecho por " + N + "\\n");
     if (modo !== "sin_commit") { execFileSync("git", ["add", archivo]); execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Cambio de " + N]); }
     if (N === "claude") {
       decir("Arquivo criado");
@@ -342,6 +342,29 @@ after(async () => {
   fs.rmSync(casa, { recursive: true, force: true });
 });
 
+test("diff completo de la rama: archivo a archivo y sensible oculto", async () => {
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  const baseSha = git("rev-parse", "HEAD");
+  const wt = path.join(casa, "wt-diff");
+  git("worktree", "add", "-q", "-b", "orq-abc123", wt, baseSha);
+  try {
+    fs.writeFileSync(path.join(wt, "novo.js"), "const x = 1;\n");
+    fs.writeFileSync(path.join(wt, ".env"), "CHAVE=segredo\n");
+    execFileSync("git", ["-C", wt, "add", "-A"]);
+    execFileSync("git", ["-C", wt, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "entrega"]);
+    const datos = await ej.diffCompletoDeRama({ repo, rama: "orq-abc123", base_sha: baseSha });
+    const nuevo = datos.archivos.find(a => a.ruta === "novo.js");
+    assert.ok(nuevo && nuevo.parche.includes("+const x = 1;"), JSON.stringify(datos.archivos.map(a => a.ruta)));
+    const sensible = datos.archivos.find(a => a.ruta === ".env");
+    assert.equal(sensible.oculto, true);
+    assert.equal(sensible.parche, "");
+    assert.equal(datos.truncado, false);
+  } finally {
+    git("worktree", "remove", "--force", wt);
+    git("branch", "-D", "orq-abc123");
+  }
+});
+
 test("todas las rutas nuevas piden token", async () => {
   const rutas = [["GET", "/pc/orquestacion/ejecuciones"], ["GET", "/pc/orquestacion/ejecucion?id=x"], ["POST", "/pc/orquestacion/ejecutar"],
     ["POST", "/pc/orquestacion/cancelar"], ["POST", "/pc/orquestacion/chat"], ["GET", "/pc/orquestacion/flujos"], ["POST", "/pc/orquestacion/flujos"],
@@ -445,7 +468,8 @@ test("ejecutar con Orca: worktree en el repositorio del PROYECTO, prompt como un
   assert.equal(lista.length, 1);
   for (const k of ["id", "agente", "titulo", "estado", "inicio", "fin", "duracion_ms", "rama", "worktree", "resumen"]) assert.ok(k in lista[0], k);
   assert.equal(lista[0].titulo, "Login");
-  assert.ok(!("salida" in lista[0]) && !("prompt" in lista[0]) && !("sesion" in lista[0]));
+  assert.ok(!("salida" in lista[0]) && !("sesion" in lista[0]));
+  assert.equal(lista[0].prompt, prompt, "terminada simple: el prompt va en la lista para poder repetir el pedido");
   v = (await llamar("/pc/orquestacion")).cuerpo;
   assert.equal(v.tareas.find((t) => t.id === tarea.id).fase, "resuelto");
   assert.ok(v.registro.some((x) => /Execução terminada \(Codex\): Login/.test(x.texto)));
@@ -1086,7 +1110,9 @@ test("modo directo: flujo en secuencia en el MISMO worktree (codex crea, claude 
   assert.deepEqual(llamadas.map((x) => x.nombre), ["codex", "claude"]);
   assert.equal(fs.realpathSync(llamadas[1].cwd), fs.realpathSync(p1.worktree));
   assert.match(llamadas[1].entrada, /Resultado do passo anterior: Pronto: codex-/);
-  assert.equal(git(repo, "rev-list", "--count", `main..${p1.rama}`).trim(), "2");
+  assert.equal(fe.integracion, "integrada", "al terminar el flujo la entrega pasa a la carpeta principal");
+  assert.equal(git(repo, "rev-list", "--count", `main..${p1.rama}`).trim(), "0", "main ya contiene la rama del flujo");
+  assert.ok(fs.readdirSync(repo).some((n) => /^codex-\d+\.txt$/.test(n)), "los archivos del flujo están en la carpeta principal");
   assert.match(ollamaPedidos.at(-1).messages.at(-1).content, /codex-\d+\.txt/);
   assert.deepEqual([...new Set(llamadasOrca().map((a) => a[0]))], ["status"]);
 });
@@ -1126,6 +1152,91 @@ test("flujo: crea y vincula un proyecto nuevo antes de ejecutar sus pasos", asyn
   const paso = await esperar(async () => { const v = await ejecucion(pasos[0]); return v.estado === "trabajando" && v; });
   assert.equal(paso.ruta, proyecto.ruta);
   await post("/pc/orquestacion/cancelar", { id: respuesta.cuerpo.ejecucion_flujo });
+});
+
+test("integración: flujo en proyecto nuevo deja el .py en la carpeta principal, no solo el README", async () => {
+  limpiarCreadas();
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const creado = await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Calculadora IVA",
+    pasos: [{ agente: "codex", instruccion: "Crear calculadora_iva.py" }] });
+  const r = await post("/pc/orquestacion/flujos/ejecutar", {
+    id: creado.cuerpo.flujo.id, proyecto: "nuevo", nombre_proyecto: "Calculadora", tarea: "Crear una calculadora de IVA en Python",
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  const ruta = r.cuerpo.proyecto.ruta;
+  const fe = await esperar(async () => (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo
+    .find((x) => x.id === r.cuerpo.ejecucion_flujo && x.estado === "terminado"), { ms: 15000, revisar: false });
+  assert.equal(fe.integracion, "integrada");
+  assert.equal(fe.aviso_integracion, undefined);
+  assert.deepEqual(fe.archivos_entrega, ["calculadora_iva.py"], "el aviso claro lleva el archivo");
+  assert.equal(fe.ruta, ruta, "y la carpeta del proyecto");
+  assert.ok(fs.existsSync(path.join(ruta, "README.md")), "el README inicial sigue");
+  assert.equal(fs.readFileSync(path.join(ruta, "calculadora_iva.py"), "utf8"), "# calculadora de IVA\n",
+    "el .py del agente está en la carpeta principal (Meus projetos/Baixar lo enseñan)");
+  assert.equal(git(ruta, "status", "--porcelain").trim(), "", "carpeta principal limpia tras integrar");
+  assert.ok(git(ruta, "branch", "--list", fe.rama).includes(fe.rama), "la rama del agente no se borra");
+  const conversa = (await llamar(`/pc/orquestacion/equipo?id=${r.cuerpo.ejecucion_flujo}`)).cuerpo.conversa;
+  assert.equal(conversa.integracion, "integrada");
+});
+
+test("integración: ejecución suelta también deja su archivo en la carpeta principal", async () => {
+  limpiarCreadas();
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "Crear calculadora_iva.py",
+    proyecto: "nuevo", nombre_proyecto: "Calculadora suelta" });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  const hecho = await esperar(async () => { const v = await ejecucion(r.cuerpo.id);
+    return v.estado === "terminado" && v.integracion === "integrada" && v; }, { ms: 15000, revisar: false });
+  assert.ok(fs.existsSync(path.join(r.cuerpo.proyecto.ruta, "calculadora_iva.py")));
+  assert.ok(git(r.cuerpo.proyecto.ruta, "branch", "--list", hecho.rama).includes(hecho.rama));
+});
+
+test("integración: carpeta principal sucia no se toca y queda el aviso registrado", async () => {
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const sucio = path.join(repo, "sin-guardar.txt");
+  assert.equal(fs.existsSync(path.join(repo, "calculadora_iva.py")), false);
+  fs.writeFileSync(sucio, "trabajo de Heverton sin guardar\n");
+  try {
+    const creado = await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Con carpeta sucia",
+      pasos: [{ agente: "codex", instruccion: "Crear calculadora_iva.py" }] });
+    const r = await post("/pc/orquestacion/flujos/ejecutar", {
+      id: creado.cuerpo.flujo.id, proyecto: PROYECTO, tarea: "Crear una calculadora de IVA en Python",
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    const fe = await esperar(async () => (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo
+      .find((x) => x.id === r.cuerpo.ejecucion_flujo && x.estado === "terminado"), { ms: 15000, revisar: false });
+    assert.equal(fe.integracion, "no_integrada");
+    assert.match(fe.aviso_integracion, /cambios sin guardar/);
+    assert.match(fe.aviso_integracion, new RegExp(fe.rama));
+    assert.equal(fs.existsSync(path.join(repo, "calculadora_iva.py")), false, "la carpeta principal no se tocó");
+    assert.equal(fs.readFileSync(sucio, "utf8"), "trabajo de Heverton sin guardar\n", "lo sin guardar queda intacto");
+    assert.ok(git(repo, "ls-tree", "-r", "--name-only", fe.rama).split("\n").includes("calculadora_iva.py"), git(repo, "ls-tree", "-r", "--name-only", fe.rama));
+    const conversa = (await llamar(`/pc/orquestacion/equipo?id=${r.cuerpo.ejecucion_flujo}`)).cuerpo.conversa;
+    assert.equal(conversa.integracion, "no_integrada");
+    assert.ok(conversa.informe.pendientes.some((x) => /cambios sin guardar/.test(x)), "el aviso sale en el informe");
+    // con la carpeta todavía sucia, recuperar tampoco toca nada
+    const intento = await post("/pc/orquestacion/recuperar-entrega", { id: r.cuerpo.ejecucion_flujo });
+    assert.equal(intento.status, 200, JSON.stringify(intento.cuerpo));
+    assert.equal(intento.cuerpo.integracion, "no_integrada");
+    assert.match(intento.cuerpo.aviso_integracion, /cambios sin guardar/);
+    assert.equal(fs.existsSync(path.join(repo, "calculadora_iva.py")), false);
+    assert.equal(fs.readFileSync(sucio, "utf8"), "trabajo de Heverton sin guardar\n");
+    // al guardar lo suyo, el botón trae la entrega antigua a la carpeta principal
+    fs.rmSync(sucio, { force: true });
+    const recuperada = await post("/pc/orquestacion/recuperar-entrega", { id: r.cuerpo.ejecucion_flujo });
+    assert.equal(recuperada.status, 200, JSON.stringify(recuperada.cuerpo));
+    assert.equal(recuperada.cuerpo.integracion, "integrada");
+    assert.deepEqual(recuperada.cuerpo.archivos_entrega, ["calculadora_iva.py"]);
+    assert.equal(recuperada.cuerpo.ruta, repo);
+    assert.equal(fs.readFileSync(path.join(repo, "calculadora_iva.py"), "utf8"), "# calculadora de IVA\n");
+    assert.ok(git(repo, "branch", "--list", fe.rama).includes(fe.rama), "la rama no se borra al recuperar");
+    const fe2 = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo.find((x) => x.id === r.cuerpo.ejecucion_flujo);
+    assert.equal(fe2.integracion, "integrada");
+    assert.equal(fe2.aviso_integracion, undefined);
+  } finally { fs.rmSync(sucio, { force: true }); }
 });
 
 test("delegación paralela distribuye instrucciones y crea ramas independientes", async () => {
@@ -1333,7 +1444,9 @@ test("una tarea interrumpida espera al proceso anterior y se retoma una sola vez
     assert.match(fs.readFileSync(chatLog, "utf8"), /Relato parcial da implementação/);
     assert.match(fs.readFileSync(chatLog, "utf8"), /Ajustar botão/);
     assert.equal(git(worktree, "show", "HEAD:pendiente.txt").trim(), "preservar");
-    assert.equal(git(repo, "rev-parse", "HEAD").trim(), base);
+    // al terminar el flujo retomado, la entrega se integra en la carpeta principal
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), git(repo, "rev-parse", rama).trim());
+    assert.equal(fs.readFileSync(path.join(repo, "pendiente.txt"), "utf8"), "preservar\n");
   } finally { processo.kill(); await fechado; }
 });
 
@@ -1373,4 +1486,139 @@ test("SEC-04: secreto dejado por el agente → la puente no confirma y la ejecuc
   assert.ok(!fin.error.includes("sk-AAAA"));
   assert.ok(!git(repo, "ls-tree", "-r", "--name-only", fin.rama).includes("clave.js"), "la clave no entró en ningún commit de la rama");
   assert.match(git(fin.worktree, "status", "--porcelain"), /clave\.js/);
+});
+
+test("salud: CLI instalada que no responde → 503 agente_sin_respuesta, sin crear carpeta ni ejecución", async () => {
+  ponerOrca({ listo: false });
+  const gemini = path.join(binFalso, "gemini"), original = fs.readFileSync(gemini);
+  fs.writeFileSync(gemini, `#!${process.execPath}\nprocess.exit(3);\n`, { mode: 0o755 });
+  try {
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "gemini", prompt: "x", proyecto: "nuevo", nombre_proyecto: "Sem saude" });
+    assert.deepEqual([r.status, r.cuerpo.error, r.cuerpo.detalle], [503, "agente_sin_respuesta", "Gemini"]);
+  } finally { fs.writeFileSync(gemini, original, { mode: 0o755 }); }
+  assert.ok(!listar(proyectosNuevos()).includes("sem-saude"), "no se creó la carpeta del proyecto");
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, 0, "nada despachado");
+});
+
+test("retomar flujo desde el checkpoint: continúa en el paso interrumpido sin repetir el completado", async () => {
+  ponerOrca({ listo: false });
+  const f = (await post("/pc/orquestacion/flujos", { accion: "guardar", nombre: "Retomar", pasos: [{ agente: "codex", instruccion: "Primeiro" }] })).cuerpo.flujo;
+  const r = await post("/pc/orquestacion/flujos/ejecutar", { id: f.id, proyecto: PROYECTO, tarea: "t" });
+  const fe = await esperar(async () => (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo
+    .find((x) => x.id === r.cuerpo.ejecucion_flujo && x.estado === "terminado"), { ms: 15000 });
+  const pasoHecho = fe.pasos[0];
+  // como si el programa se hubiera cerrado con un segundo paso por hacer
+  const guardado = orq.leerGuardado();
+  const flujoEj = guardado.flujos_ejec.find((x) => x.id === fe.id);
+  flujoEj.definicion.push({ agente: "codex", instruccion: "Segundo" });
+  Object.assign(flujoEj, { estado: "error", error: "interrumpido", paso_actual: 1,
+    checkpoint: { paso_completado: 1, siguiente_paso: 1, repetir_completados: false } });
+  delete flujoEj.fin; delete flujoEj.integracion; delete flujoEj.aviso_integracion; delete flujoEj.archivos_entrega;
+  fs.writeFileSync(orq.rutaOrquestacion(), JSON.stringify(guardado));
+  orq.olvidarCache();
+  const vista = (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo.find((x) => x.id === fe.id);
+  assert.equal(vista.continuar_desde, 1, "la pantalla sabe desde dónde continuar");
+  const antes = (await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length;
+  const rr = await post("/pc/orquestacion/flujos/retomar", { id: fe.id });
+  assert.deepEqual([rr.status, rr.cuerpo.desde_paso, rr.cuerpo.repetir_completados], [200, 1, false], JSON.stringify(rr.cuerpo));
+  const fin = await esperar(async () => (await llamar("/pc/orquestacion/flujos/ejecuciones")).cuerpo
+    .find((x) => x.id === fe.id && x.estado === "terminado"), { ms: 15000 });
+  assert.equal(fin.pasos[0], pasoHecho, "el paso completado no se repitió");
+  assert.notEqual(fin.pasos[1], pasoHecho);
+  assert.equal((await ejecucion(fin.pasos[1])).paso, 1);
+  assert.equal((await llamar("/pc/orquestacion/ejecuciones")).cuerpo.ejecuciones.length, antes + 1, "solo una ejecución nueva");
+});
+
+test("conflicto: dos agentes tocan el mismo archivo → avisa y no integra solo", async () => {
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const sucio = path.join(repo, "sin-guardar-conflicto.txt");
+  // la calculadora ya puede existir en la rama principal por pruebas anteriores:
+  // se deja un contenido distinto para que cada agente tenga un cambio real que confirmar
+  fs.writeFileSync(path.join(repo, "calculadora_iva.py"), "# version principal\n");
+  git(repo, "add", "calculadora_iva.py");
+  git(repo, "commit", "-q", "-m", "Base conflicto");
+  const antesMain = git(repo, "rev-parse", "HEAD").trim();
+  fs.writeFileSync(sucio, "sin guardar\n");
+  try {
+    const a = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "Crear calculadora_iva.py", proyecto: PROYECTO });
+    const ea = await esperar(async () => { const v = await ejecucion(a.cuerpo.id);
+      return v.estado === "terminado" && v.integracion === "no_integrada" && v; }, { ms: 45000, revisar: false });
+    const b = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "Crear calculadora_iva.py", proyecto: PROYECTO });
+    const eb = await esperar(async () => { const v = await ejecucion(b.cuerpo.id);
+      return v.estado === "terminado" && v.integracion === "no_integrada" && v; }, { ms: 45000, revisar: false });
+    assert.notEqual(ea.rama, eb.rama);
+    fs.rmSync(sucio, { force: true });
+    const intento = await post("/pc/orquestacion/recuperar-entrega", { id: a.cuerpo.id });
+    assert.equal(intento.status, 200, JSON.stringify(intento.cuerpo));
+    assert.equal(intento.cuerpo.integracion, "no_integrada");
+    assert.match(intento.cuerpo.aviso_integracion, /conflicto/i);
+    assert.match(intento.cuerpo.aviso_integracion, /calculadora_iva\.py/);
+    assert.match(intento.cuerpo.aviso_integracion, /Claude/);
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), antesMain, "la carpeta principal no se tocó");
+    assert.ok(Number.isFinite(ea.duracion_ms), "tiempo de la tarea registrado");
+  } finally { fs.rmSync(sucio, { force: true }); }
+});
+
+test("fila: prioridade depois chegada, persiste, cancelar só espera e não apaga histórico", async () => {
+  const activas = Array.from({ length: 6 }, (_, i) => ({ id: `ej-aaaaaa000${i}`, agente: "codex", titulo: "ocupado",
+    estado: "trabajando", inicio: Date.now(), modo: "orca", rama: `orq-aaaaa${i}`, repo }));
+  orq.guardarOrquestacion({ ...orq.leerGuardado(), ejecuciones: activas });
+  const encolar = (titulo, prioridade) => post("/pc/orquestacion/ejecutar",
+    { agente: "ollama", prompt: titulo, proyecto: "ninguno", titulo, encolar: true, prioridade });
+  const baixa = await encolar("pedido baixa", "baixa");
+  const alta = await encolar("pedido alta", "alta");
+  const normal = await encolar("pedido normal", "normal");
+  for (const r of [baixa, alta, normal]) assert.deepEqual([r.status, r.cuerpo.encolado, r.cuerpo.estado], [200, true, "en_cola"], JSON.stringify(r.cuerpo));
+  let cola = (await llamar("/pc/orquestacion/cola")).cuerpo.cola;
+  assert.deepEqual(cola.filter(x => x.estado === "esperando").map(x => x.titulo),
+    ["pedido alta", "pedido normal", "pedido baixa"], "prioridade primeiro, depois chegada");
+  assert.equal(orq.leerGuardado().cola_pedidos.length, 3, "fila persistida");
+  const cancelado = await post("/pc/orquestacion/cola/cancelar", { id: normal.cuerpo.id });
+  assert.deepEqual([cancelado.status, cancelado.cuerpo.estado], [200, "cancelado"]);
+  assert.equal((await post("/pc/orquestacion/cola/cancelar", { id: normal.cuerpo.id })).status, 409, "cancelar só quem espera");
+  cola = (await llamar("/pc/orquestacion/cola")).cuerpo.cola;
+  assert.ok(cola.some(x => x.id === normal.cuerpo.id && x.estado === "cancelado"), "histórico não se apaga");
+  // libertam-se os lugares: despacha alta e depois baixa; o cancelado nunca corre
+  orq.guardarOrquestacion({ ...orq.leerGuardado(), ejecuciones: [] });
+  await llamar("/pc/orquestacion/cola");
+  await esperar(async () => {
+    const c = (await llamar("/pc/orquestacion/cola")).cuerpo.cola;
+    return c.find(x => x.id === alta.cuerpo.id)?.estado === "despachado"
+      && c.find(x => x.id === baixa.cuerpo.id)?.estado === "despachado" && c;
+  }, { ms: 15000, revisar: false });
+  const pedidos = ollamaPedidos.map(x => JSON.stringify(x));
+  const colaFinal = (await llamar("/pc/orquestacion/cola")).cuerpo.cola;
+  const inicioDe = id => orq.leerGuardado().ejecuciones
+    .find(x => x.id === colaFinal.find(y => y.id === id).ejecucion_id).inicio;
+  assert.ok(inicioDe(alta.cuerpo.id) <= inicioDe(baixa.cuerpo.id), "alta despachou antes da baixa");
+  assert.ok(!pedidos.some(x => x.includes("pedido normal")), "cancelado não foi despachado");
+});
+
+test("revisão cruzada: outro agente só leitura, parecer guardado e reprovada não junta", async () => {
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const sucio = path.join(repo, "sin-guardar-revision.txt");
+  fs.writeFileSync(sucio, "sin guardar\n");
+  try {
+    const a = await post("/pc/orquestacion/ejecutar",
+      { agente: "codex", prompt: "Crear calculadora_iva.py REVISAO_CRUZADA_TESTE", proyecto: PROYECTO });
+    const ea = await esperar(async () => { const v = await ejecucion(a.cuerpo.id);
+      return v.estado === "terminado" && v.integracion === "no_integrada" && v; }, { ms: 45000, revisar: false });
+    const antesMain = git(repo, "rev-parse", "HEAD").trim();
+    assert.equal((await post("/pc/orquestacion/revisao-cruzada", { id: a.cuerpo.id, agente: "codex" })).status, 409,
+      "o autor não se revê a si próprio");
+    const r = await post("/pc/orquestacion/revisao-cruzada", { id: a.cuerpo.id });
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    assert.equal(r.cuerpo.revisao_cruzada_agente, "ollama", "desconhecida não é automática; local sem cota revê");
+    assert.equal(r.cuerpo.revisao_cruzada_estado, "reprovada");
+    assert.match(r.cuerpo.revisao_cruzada_parecer, /REPROVADO/);
+    assert.equal(orq.leerGuardado().ejecuciones.find(x => x.id === a.cuerpo.id).revisao_cruzada_estado, "reprovada");
+    fs.rmSync(sucio, { force: true });
+    const intento = await post("/pc/orquestacion/recuperar-entrega", { id: a.cuerpo.id });
+    assert.equal(intento.cuerpo.integracion, "no_integrada");
+    assert.match(intento.cuerpo.aviso_integracion, /revis/i);
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), antesMain, "reprovada não junta sozinha");
+    assert.ok(ea.rama);
+  } finally { fs.rmSync(sucio, { force: true }); }
 });

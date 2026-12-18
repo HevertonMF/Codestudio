@@ -630,6 +630,7 @@ test("la verificación final espera todas las entregas, integra las ramas y revi
   const liberar = path.join(bin, "liberar-gemini");
   for (const agente of ["codex", "gemini"]) {
     fs.writeFileSync(path.join(bin, agente), `#!/bin/sh
+[ "$1" = "--version" ] && exit 0
 cat >/dev/null
 ${agente === "gemini" ? `while [ ! -f '${liberar}' ]; do sleep 0.05; done` : ""}
 printf '%s\\n' '${agente}' > ${agente}-fase.txt

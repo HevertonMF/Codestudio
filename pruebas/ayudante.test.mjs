@@ -61,7 +61,7 @@ function puertoOcupado() {
     const s = net.connect(PUERTO, "127.0.0.1");
     s.once("connect", () => { s.destroy(); ok(true); });
     s.once("error", () => ok(false));
-    s.setTimeout(500, () => { s.destroy(); ok(false); });
+    s.setTimeout(500, () => { s.destroy(); ok(true); }); // sin respuesta clara: no arriesgar
   });
 }
 
@@ -70,8 +70,12 @@ async function esperarListo(hijo, ms = 10_000) {
   for (;;) {
     if (hijo.exitCode != null) return false;
     try {
-      const r = await pedir({ ruta: "/estado", origin: ORIGEN });
-      if (r.status === 200) return true;
+      // Identidad, no solo «algo responde»: si otro ayudante ocupó el
+      // puerto entre la comprobación y el arranque (p. ej. el real se
+      // reinicia al cambiar scripts/), /estado daría 200 pero con otro
+      // token y openscreen; solo el nuestro acepta este token.
+      const r = await pedir({ ruta: "/pc/proyectos", origin: ORIGEN, token });
+      if (r.status === 200 && hijo.exitCode == null) return true;
     } catch {}
     if (Date.now() > limite) return false;
     await new Promise((r) => setTimeout(r, 100));
@@ -92,7 +96,11 @@ before(async () => {
   }
   let errores = "";
   hijo = spawn(process.execPath, [path.join(raiz, "scripts", "ayudante_openscreen.mjs")], {
-    env: { ...process.env, HOME: casa, XDG_CONFIG_HOME: path.join(casa, ".config") },
+    // OPENSCREEN_EXE a una ruta inexistente del HOME temporal: si el PC
+    // tiene OpenScreen real (/usr/bin/openscreen o la variable), el hijo
+    // no lo ve y /estado + /pulir prueban el camino sin OpenScreen.
+    env: { ...process.env, HOME: casa, XDG_CONFIG_HOME: path.join(casa, ".config"),
+      OPENSCREEN_EXE: path.join(casa, "sin-openscreen") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   hijo.stderr.on("data", (d) => { errores = (errores + d).slice(-2000); });
@@ -154,7 +162,7 @@ test("/estado sin token da 200 (solo lectura, por diseño)", async (t) => {
   const r = await pedir({ ruta: "/estado", origin: ORIGEN });
   assert.equal(r.status, 200);
   assert.equal(r.cuerpo.ok, true);
-  assert.equal(r.cuerpo.openscreen, false);   // aquí no hay OpenScreen instalado
+  assert.equal(r.cuerpo.openscreen, false);   // OPENSCREEN_EXE apunta a nada (ver arranque)
   assert.deepEqual(r.cuerpo.formatos, ["16:9", "9:16"]);
 });
 

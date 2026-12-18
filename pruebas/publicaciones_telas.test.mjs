@@ -11,6 +11,65 @@ function funcion(nombre, entorno) {
   return runInNewContext(`(${codigo[1]})`, entorno);
 }
 
+test("histórico de posts: publicados com link, copiar e republicar sem publicar sozinho", () => {
+  const caja = { innerHTML: "", querySelector: () => null, onclick: null };
+  const entorno = {
+    adm: { sel: "pc:1" },
+    planAdmin: { agenda: [
+      { id: "a", clave: "pc:1", proyecto: "Uno", red: "LinkedIn", fecha: "2026-12-10", hora: "10:00", publicada: true, texto: "Texto viejo", enlace: "https://www.linkedin.com/posts/uno" },
+      { id: "b", clave: "pc:1", proyecto: "Uno", red: "Instagram", fecha: "2026-12-12", publicada: true },
+      { id: "c", clave: "pc:1", proyecto: "Uno", red: "LinkedIn", fecha: "2026-12-20", publicada: false },
+    ] },
+    comoLista: v => Array.isArray(v) ? v : [],
+    borradorAdmin: () => "Borrador LinkedIn", borradorIgAdmin: () => "Borrador Instagram",
+    leerAjusteIde: () => "", URL,
+    escaparHtml: v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"),
+    idiomaActual: "pt",
+    t: (texto, valores = {}) => texto.replace(/\{(\w+)\}/g, (_, k) => valores[k] ?? ""),
+    $: () => caja,
+  };
+  entorno.historialPostsAdmin = funcion("historialPostsAdmin", entorno);
+  const filas = entorno.historialPostsAdmin();
+  assert.deepEqual(Array.from(filas, f => f.id), ["b", "a"]);
+  assert.equal(filas[1].texto, "Texto viejo");
+  assert.match(filas[1].enlace, /linkedin/);
+  assert.equal(filas[0].texto, "Borrador Instagram");
+  const pintar = funcion("pintarHistorialPostsPcAdmin", entorno);
+  for (let vez = 0; vez < 2; vez++) {
+    pintar();
+    assert.equal((caja.innerHTML.match(/data-copiar-post=/g) || []).length, 2);
+    assert.equal((caja.innerHTML.match(/data-republicar-post=/g) || []).length, 2);
+    assert.match(caja.innerHTML, /https:\/\/www\.linkedin\.com\/posts\/uno/);
+    assert.doesNotMatch(caja.innerHTML, /2026-12-20/);
+  }
+  assert.match(html, /data-republicar-post[^]*?guardarBorrador/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Histórico de posts"], "Historial de publicaciones");
+  assert.equal(local["Republicar"], "Volver a publicar");
+});
+
+test("prévia do X em Publicações: texto, contador 280 e vídeo, pintando duas vezes", () => {
+  const caja = { innerHTML: "" }, midia = { dataset: {}, innerHTML: "" };
+  const limite = { textContent: "", classList: { toggle() {} } };
+  const elementos = { "#admPostTextoX": caja, "#admPostMidiaX": midia,
+    "#admTextoX": { value: "Olá #codestudio" }, "#admLimiteX": limite };
+  const entorno = {
+    $: selector => elementos[selector], adm: { video: { url: "blob:video" } },
+    t: texto => texto, escaparHtml: texto => String(texto).replace(/</g, "&lt;")
+  };
+  for (const nombre of ["pesoPostXIde", "pintarLimitePostAdmin", "pintarPreviaXAdmin"])
+    entorno[nombre] = funcion(nombre, entorno);
+  entorno.pintarPreviaXAdmin();
+  const primera = caja.innerHTML;
+  entorno.pintarPreviaXAdmin();
+  assert.equal(caja.innerHTML, primera);
+  assert.match(caja.innerHTML, /Olá/);
+  assert.match(limite.textContent, /^\d+\/280$/);
+  assert.match(midia.innerHTML, /blob:video/);
+  assert.match(html, /id="admPostTextoX"/);
+  assert.match(html, /codestudioPostX:/);
+});
+
 test("Publicaciones abre el panel sin pedir cuenta ni contraseña de admin en Linux", async () => {
   const caja = { querySelector: () => ({}), innerHTML: "" };
   const nav = { hidden: true };
@@ -333,6 +392,7 @@ test("Recientes abre la carpeta vinculada aunque siga cargando la reapertura can
       return datos;
     },
     aplicarConjuntoIde: (_, cargados, preferido) => { aplicado = preferido; assert.ok(cargados.has(preferido)); },
+    mostrarAperturaEditor: () => {}, ocultarAperturaEditor: () => {},
     cancelarReaperturaPcIde: () => { entorno.reaperturaPcIde = null; },
     confirmarSalidaEspacioIde: (_, abrir) => abrir(),
     mensajePuenteIde: error => { throw error; }
@@ -388,6 +448,38 @@ test("El final deja tres segundos de plano general incluso al detener la captura
     ...focos.slice(0, 2), { t: 74000, ...cuadro }
   ]);
   assert.deepEqual(Array.from(cerrar(focos, cuadro, 2000), punto => ({ ...punto })), [{ t: 0, ...cuadro }]);
+});
+
+test("rascunhos mostram estado: agendado, falta texto, texto pronto e vídeo só quando conhecido", () => {
+  const caja = { innerHTML: "", querySelector: () => null };
+  const textos = { "pc:1": ["li", "ig"], "pc:2": ["li", "ig"], "pc:3": ["li", ""], "pc:4": ["li", "ig"] };
+  const entorno = {
+    adm: { proyectosPc: [1, 2, 3, 4].map(n => ({ id: String(n), nombre: "Projeto " + n })), sel: "pc:2", video: { nombre: "v.mp4" } },
+    planAdmin: { agenda: [{ clave: "pc:1", fecha: "2026-12-20", hora: "10:00", publicada: false },
+      { clave: "pc:4", fecha: "2026-12-01", publicada: false }] },
+    comoLista: v => Array.isArray(v) ? v : [],
+    leerTextoVideo: () => "2026-12-18T09:00:00",
+    borradorAdmin: id => textos[id][0], borradorIgAdmin: id => textos[id][1],
+    fechaLocalAdmin: () => "2026-12-18",
+    escaparHtml: v => String(v), idiomaActual: "pt",
+    t: (texto, valores = {}) => texto.replace(/\{(\w+)\}/g, (_, k) => valores[k] ?? ""),
+    $: () => caja,
+  };
+  entorno.estadoBorradorPcAdmin = funcion("estadoBorradorPcAdmin", entorno);
+  assert.match(entorno.estadoBorradorPcAdmin("pc:1"), /Agendado para 20\/12\/2026/);
+  assert.match(entorno.estadoBorradorPcAdmin("pc:2"), /Texto pronto.*[Vv]ídeo pronto/);
+  assert.match(entorno.estadoBorradorPcAdmin("pc:3"), /Falta texto do Instagram/);
+  assert.equal(entorno.estadoBorradorPcAdmin("pc:4"), "Texto pronto", "sem afirmar vídeo de projeto não selecionado");
+  const pintar = funcion("pintarBorradoresPcAdmin", entorno);
+  for (let vez = 0; vez < 2; vez++) {
+    pintar();
+    assert.equal((caja.innerHTML.match(/data-borrador=/g) || []).length, 4);
+    assert.match(caja.innerHTML, /Agendado para/);
+    assert.match(caja.innerHTML, /Falta texto do Instagram/);
+  }
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Falta texto do Instagram"], "Falta el texto de Instagram");
+  assert.equal(local["Texto pronto"], "Texto listo");
 });
 
 test("Las leyendas consecutivas iguales comparten un solo evento y los pasos vacíos ocultan el globo", () => {

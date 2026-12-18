@@ -3,6 +3,7 @@
 // nunca en el código ni en el navegador.
 
 import { SISTEMA_COMPLETAR, pedidoCompletar, limpiarCompletado } from "./scripts/ia_completar.mjs";
+import { SOLUCIONES } from "./scripts/soluciones.mjs";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MAX_MENSAJES = 20;       // historial máximo enviado
 const MAX_CUERPO = 40000;        // tamaño máximo de la solicitud (caracteres)
@@ -1230,8 +1231,23 @@ async function buscarProyectosConIa(solicitud, entorno) {
   return responderJson({ resultados });
 }
 
+// Solución comentada de un problema: no va en la parte pública (web/datos.js);
+// se sirve de una en una, con límite por IP, solo cuando la persona la pide.
+async function solucion(solicitud, entorno) {
+  let cuerpo;
+  try { cuerpo = JSON.parse(await solicitud.text()); } catch { return responderJson({ error: "json" }, 400); }
+  const entrada = cuerpo && typeof cuerpo.problema === "string" ? SOLUCIONES[cuerpo.problema] : null;
+  if (!entrada) return responderJson({ error: "no_existe" }, 404);
+  const ip = solicitud.headers.get("CF-Connecting-IP") || "anon";
+  if (!(await limitar(entorno, "LIMITE_LECTURA", "solucion:ip:" + ip))) return responderJson({ error: "limite" }, 429);
+  const texto = (cuerpo.idioma === "es" && entrada.es) || entrada.pt;
+  if (!texto) return responderJson({ error: "no_existe" }, 404);
+  return responderJson({ solucion: texto });
+}
+
 const MANEJADORES = {
   "POST /api/entrevistador": entrevistador,
+  "POST /api/solucion": solucion,
   "POST /api/registro": registro,
   "POST /api/entrar": entrar,
   "POST /api/salir": salir,

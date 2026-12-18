@@ -1,6 +1,6 @@
 # Codestudio
 
-IDE y oficina personal de Heverton en Linux (Electron), usado en lugar de
+IDE y oficina personal de Heverton en Linux y Windows (Electron), usado en lugar de
 VS Code: proyectos, editor, terminal, depuración, Git, publicación y
 creación de aplicaciones web y móviles. En el mismo repositorio vive
 también la app de entrenamiento para entrevistas (sitio estático +
@@ -12,9 +12,54 @@ Cloudflare Worker), que comparte pantallas y Worker con el programa.
 > describe el proyecto tal como queda con ese trabajo; no afirma que ya
 > esté en GitHub ni publicado.
 
+## Instalación (Linux y Windows)
+
+Hay dos programas: **Codestudio** completo (editor, proyectos,
+publicaciones y orquestación) y **Codestudio Orquestrador** (solo el panel
+de orquestación de agentes, sin editor ni publicaciones). Los instaladores
+salen de los Releases de este repositorio y los comandos verifican el
+SHA-256 antes de instalar.
+
+Codestudio completo:
+
+```sh
+# Linux
+curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
+```
+
+Solo el Orquestrador:
+
+```sh
+# Linux
+curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | CODESTUDIO_VARIANTE=orquestrador sh
+```
+
+```powershell
+# Windows (PowerShell)
+$env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
+```
+
+Notas honestas:
+
+- El Orquestrador usa los agentes **del propio usuario**: necesita Claude
+  Code, Codex, Gemini u Ollama instalados y con sesión iniciada en su
+  cuenta, y gasta su cuota.
+- El instalador de Windows todavía no tiene firma digital: SmartScreen
+  puede avisar; se continúa con «Más información» → «Ejecutar de todas
+  formas».
+- En Linux se instala sin sudo en `~/.local/share/` con icono en el menú.
+  También hay versión portable de Windows en cada Release
+  (`Codestudio-Windows-Portable.exe` y
+  `Codestudio-Orquestrador-Windows-Portable.exe`).
+
 ## Estructura
 
-- `escritorio/` — programa de Linux (Electron): ventana, navegador interno
+- `escritorio/` — programa de Linux y Windows (Electron): ventana, navegador interno
   del editor, barra de foco/música y copias generadas del ayudante.
 - `web/` — pantallas del sitio y del programa (`index.html`), cabeceras de
   seguridad (`_headers`) y datos generados (`datos.js`, `interfaz_es.js`:

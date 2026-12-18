@@ -24,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { buscarSecretos, esSensible } from "./secretos.mjs";
 
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 export const OPCIONES_GIT_SEGURAS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=",
   "-c", "core.pager=cat", "-c", "core.untrackedCache=false", "-c", "protocol.ext.allow=never",
   "-c", "submodule.recurse=false", "-c", "fetch.recurseSubmodules=false"];

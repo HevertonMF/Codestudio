@@ -1,8 +1,10 @@
-// Lo único que el sitio ve del programa: que está dentro de Codestudio para Linux y cómo pedir el acceso a la puente del PC
+// Lo único que el sitio ve del programa: que está dentro de Codestudio y cómo pedir el acceso a la puente del PC
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("codestudioNativo", {
   version: "1.0.0",
-  plataforma: "linux",
+  plataforma: process.platform,
+  // variante «solo Orquestación»: el proceso principal lo marca con un argumento propio (modo.json al compilar)
+  soloOrquestacion: process.argv.includes("--codestudio-solo-orquestacion"),
   contextoFoco: proyecto => ipcRenderer.send("codestudio:foco-contexto", proyecto),
   registrarPruebasFoco: datos => ipcRenderer.send("codestudio:foco-pruebas", datos),
   obtenerToken: () => ipcRenderer.invoke("codestudio:token"),

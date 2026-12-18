@@ -16,7 +16,7 @@ import { entornoProceso } from "./entorno_agente.mjs";
 const BIN_LSP = path.join(os.homedir(), ".local/share/codestudio-lsp/node_modules/.bin");
 const error = (codigo, status, detalle) => Object.assign(new Error(codigo), { status, detalle });
 const existe = ruta => { try { fs.accessSync(ruta, fs.constants.X_OK); return true; } catch { return false; } };
-const pathCompleto = () => [BIN_LSP, path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const pathCompleto = () => [BIN_LSP, path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 // Bloco 4 (SEC-13): entorno mínimo por tipo de proceso, con el PATH de las herramientas de lenguaje
 const entornoLenguaje = (tipo, extra = {}) => entornoProceso(tipo, { PATH: pathCompleto(), ...extra });
 

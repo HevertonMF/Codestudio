@@ -1,0 +1,106 @@
+name: Release
+
+# Construye los instaladores (Codestudio completo y solo Orquestrador, en
+# Linux y Windows) y los publica como assets del Release con los nombres que
+# esperan instalar.sh / instalar.ps1, más SHA256SUMS.txt.
+# Se lanza a mano (con la etiqueta a crear) o al subir una etiqueta v*.
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta del release (ej.: v1.0.0)"
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    name: ${{ matrix.variante }} en ${{ matrix.sistema }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: ubuntu-latest
+            variante: completo
+            comando: empaquetar
+            assets: escritorio/dist/Codestudio-Linux.AppImage
+          - sistema: ubuntu-latest
+            variante: orquestrador
+            comando: empaquetar:orquestrador:linux
+            assets: escritorio/dist/Codestudio-Orquestrador-Linux.AppImage
+          - sistema: windows-latest
+            variante: completo
+            comando: empaquetar:win
+            assets: |
+              escritorio/dist/Codestudio-Windows.exe
+              escritorio/dist/Codestudio-Windows-Portable.exe
+          - sistema: windows-latest
+            variante: orquestrador
+            comando: empaquetar:orquestrador:win
+            assets: |
+              escritorio/dist/Codestudio-Orquestrador-Windows.exe
+              escritorio/dist/Codestudio-Orquestrador-Windows-Portable.exe
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: escritorio/package-lock.json
+
+      - name: Instalar dependencias del programa
+        working-directory: escritorio
+        run: npm ci
+
+      - name: Construir el instalador
+        working-directory: escritorio
+        run: npm run ${{ matrix.comando }}
+
+      - name: Guardar los instaladores
+        uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-${{ matrix.variante }}-${{ matrix.sistema }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar el release
+    needs: construir
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar los instaladores
+        uses: actions/download-artifact@v4
+        with:
+          path: instaladores
+          merge-multiple: true
+
+      - name: Calcular SHA-256
+        working-directory: instaladores
+        run: sha256sum Codestudio-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Crear o actualizar el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ inputs.etiqueta || github.ref_name }}
+        run: |
+          gh release create "$ETIQUETA" --repo "$GITHUB_REPOSITORY" \
+            --title "Codestudio $ETIQUETA" \
+            --notes "Instaladores de Codestudio y Codestudio Orquestrador para Linux y Windows. Comandos de instalación en el README." \
+            instaladores/* \
+          || gh release upload "$ETIQUETA" --repo "$GITHUB_REPOSITORY" --clobber instaladores/*

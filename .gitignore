@@ -27,3 +27,10 @@ escritorio/ayudante/
 escritorio/web_local/
 # origen de actualización generado con la ruta absoluta de este PC
 escritorio/origen_actualizacion.json
+
+# Notas y herramientas locales de agentes en este PC (no van a GitHub)
+.agents/
+.claude/
+avance-parcial.txt
+openscreen-demo-plan.md
+skills-lock.json

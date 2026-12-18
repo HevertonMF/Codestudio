@@ -28,7 +28,7 @@ import { correrJunitTodas, archivosDePrueba, junitDisponible } from "./java_prue
 import { entornoProceso } from "./entorno_agente.mjs";
 
 const ARCHIVO = path.join(os.homedir(), ".local", "share", "codestudio-publicaciones");
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 // lo que nunca sube a la web (código del servidor, notas, secretos, bases de datos y dependencias)
 const NO_SUBIR_DIR = new Set([".git", "node_modules", ".codestudio", "venv", ".venv", "__pycache__", ".idea", ".vscode"]);
 const NO_SUBIR = /(\.md|\.py|\.pyc|\.db|\.sqlite3?|\.sql|\.env|\.log|^\.gitignore|^package(-lock)?\.json|^vite\.config\.js)$/i;

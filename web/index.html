@@ -3069,7 +3069,23 @@
     .ide-lenguaje-pestana[data-lenguaje="css"] { --color-lenguaje:var(--lenguaje-css); }
     .ide-lenguaje-pestana[data-lenguaje="sql"] { --color-lenguaje:var(--lenguaje-sql); }
     .ide-lenguaje-pestana[data-lenguaje="java"] { --color-lenguaje:var(--lenguaje-java); }
+    .ide-lenguaje-pestana[data-lenguaje="php"] { --color-lenguaje:var(--lenguaje-php); }
+    .ide-lenguaje-pestana[data-lenguaje="markdown"] { --color-lenguaje:var(--lenguaje-markdown); }
+    .ide-lenguaje-pestana[data-lenguaje="json"] { --color-lenguaje:var(--lenguaje-json); }
     .ide-pestana-sucia { flex:none; width:9px; height:9px; border-radius:50%; background:var(--aviso); }
+    #idePestanas .ide-menu-pestana { position:fixed; inset:auto; margin:0; padding:4px; z-index:70; max-width:calc(100vw - 16px);
+      border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--text); box-shadow:var(--sombra-elevada, 0 10px 30px var(--gris-00)); }
+    #idePestanas .ide-menu-pestana:popover-open { display:grid; }
+    #idePestanas .ide-menu-pestana button { display:flex; align-items:center; width:100%; min-height:36px;
+      padding:6px 10px; margin:0; text-align:start; white-space:nowrap; background:transparent; color:var(--text); border:0; border-radius:6px; font:inherit; cursor:pointer; }
+    #idePestanas .ide-menu-pestana button:hover:not(:disabled) { background:var(--surface-2); }
+    #idePestanas .ide-menu-pestana button:disabled { opacity:.45; cursor:default; }
+    #orquestacion .orq-diff-archivo { margin:8px 0; }
+    #orquestacion .orq-diff { white-space:pre; overflow:auto; max-height:50vh; margin:4px 0; padding:8px;
+      border:1px solid var(--line); border-radius:8px; font:12px/1.5 var(--mono); }
+    #orquestacion .orq-diff .mas { color:var(--green); }
+    #orquestacion .orq-diff .menos { color:var(--red); }
+    #orquestacion .orq-diff .cabecera { color:var(--muted); font-weight:700; }
     #editor .ide[data-densidad="compacta"] .ide-rodape { font-size:12px; }
     .ide[data-densidad="compacta"] .ide-rodape-datos { gap:6px; }
     .ide .ide-divisor { flex:none; }
@@ -3144,6 +3160,7 @@
       --editor-reservada:#d1a9ff; --editor-cadena:#f1d58a; --editor-numero:#e7a9ef; --editor-definicion:#8be0bc;
       --lenguaje-python:#a6caff; --lenguaje-javascript:#f2d472; --lenguaje-typescript:#80bcff;
       --lenguaje-html:#ffaf8a; --lenguaje-css:#89ddf5; --lenguaje-sql:#d3afff; --lenguaje-java:#ffaab8;
+      --lenguaje-php:#c4b5fd; --lenguaje-markdown:#8be0bc; --lenguaje-json:#f1d58a;
       --git-azul:#4c83d6; --git-violeta:#b581c9; --git-verde:#419f80; --git-amarillo:#c89b48; --git-rosa:#d56f82;
     }
     [data-theme="light"] {
@@ -3152,6 +3169,7 @@
       --editor-reservada:#764393; --editor-cadena:#276545; --editor-numero:#a03725; --editor-definicion:#185b98;
       --lenguaje-python:#215590; --lenguaje-javascript:#715400; --lenguaje-typescript:#155c9d;
       --lenguaje-html:#a03725; --lenguaje-css:#066575; --lenguaje-sql:#6d28a3; --lenguaje-java:#a62c34;
+      --lenguaje-php:#5b21b6; --lenguaje-markdown:#276545; --lenguaje-json:#8a5500;
       --git-azul:#215590; --git-violeta:#764393; --git-verde:#276545; --git-amarillo:#805000; --git-rosa:#a62c34;
     }
     [data-theme="contrast"] {
@@ -4080,9 +4098,12 @@
       --editor-linea:var(--ed-panel-elevado); --editor-seleccion:var(--ed-seleccion); --editor-comentario:var(--ed-texto-secundario);
       --editor-reservada:var(--ed-palabra-clave); --editor-cadena:var(--ed-verde-agua); --editor-numero:var(--ed-ambar);
       --editor-definicion:var(--ed-funcion);
-      --lenguaje-python:var(--ed-ambar); --lenguaje-javascript:var(--ed-ambar); --lenguaje-typescript:var(--ed-funcion);
-      --lenguaje-html:var(--ed-rojo); --lenguaje-css:var(--ed-funcion); --lenguaje-sql:var(--ed-palabra-clave);
-      --lenguaje-java:var(--ed-ambar);
+      --lenguaje-python:var(--ed-funcion); --lenguaje-javascript:var(--ed-ambar);
+      --lenguaje-typescript:color-mix(in srgb,var(--ed-funcion) 55%,var(--ed-violeta));
+      --lenguaje-html:var(--ed-rojo); --lenguaje-css:color-mix(in srgb,var(--ed-verde-agua) 60%,var(--ed-funcion));
+      --lenguaje-sql:var(--ed-palabra-clave); --lenguaje-java:color-mix(in srgb,var(--ed-rojo) 60%,var(--ed-ambar));
+      --lenguaje-php:var(--ed-violeta); --lenguaje-markdown:var(--ed-verde-agua);
+      --lenguaje-json:color-mix(in srgb,var(--ed-ambar) 55%,var(--ed-verde-agua));
       --fuente:var(--ed-fuente-texto); --mono:var(--ed-fuente-codigo);
       --programa-fondo:var(--ed-fondo); --programa-panel:var(--ed-panel); --programa-superficie:var(--ed-panel);
       --programa-elevado:var(--ed-panel-elevado); --programa-texto:var(--ed-texto); --programa-secundario:var(--ed-texto-secundario);
@@ -4333,6 +4354,16 @@
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="azul"]::before { color:var(--ed-funcion); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="violeta"]::before { color:var(--ed-palabra-clave); }
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="verde"]::before { color:var(--ed-verde-agua); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="py"]::before { color:var(--lenguaje-python); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="js"]::before { color:var(--lenguaje-javascript); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="java"]::before { color:var(--lenguaje-java); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="php"]::before { color:var(--lenguaje-php); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="html"]::before { color:var(--lenguaje-html); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="css"]::before { color:var(--lenguaje-css); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="ts"]::before { color:var(--lenguaje-typescript); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="sql"]::before { color:var(--lenguaje-sql); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="md"]::before { color:var(--lenguaje-markdown); }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-color="json"]::before { color:var(--lenguaje-json); }
     /* el sello toma el lugar del icono del archivo (árbol de ejercicios): uno solo dice el tipo */
     :root:not([data-theme="contrast"]) .es-programa #editor #ideArbol .ide-arch[data-selo-tipo] > .icono-archivo { display:none; }
     /* punto ámbar a la derecha del nombre cuando hay cambios sin guardar; el «●» sigue en el texto (lectores y pruebas) */
@@ -4567,7 +4598,19 @@
       & #ideArbol .ide-arch[data-selo-tipo="HTML"]::before,
       & #ide .ide-pestana [data-lenguaje="html"] { background:var(--ds-rojo); color:var(--ds-fondo); }
       & #ideArbol .ide-arch[data-selo-tipo="CSS"]::before,
-      & #ide .ide-pestana [data-lenguaje="css"] { background:var(--ds-funcion); color:var(--ds-fondo); }
+      & #ide .ide-pestana [data-lenguaje="css"] { background:color-mix(in srgb,var(--ds-verde-agua) 60%,var(--ds-funcion)); color:var(--ds-fondo); }
+      & #ideArbol .ide-arch[data-selo-tipo="JAVA"]::before,
+      & #ide .ide-pestana [data-lenguaje="java"] { background:color-mix(in srgb,var(--ds-rojo) 60%,var(--ds-ambar)); color:var(--ds-fondo); }
+      & #ideArbol .ide-arch[data-selo-tipo="PHP"]::before,
+      & #ide .ide-pestana [data-lenguaje="php"] { background:var(--ds-palabra-clave); color:var(--ds-fondo); }
+      & #ideArbol .ide-arch[data-selo-tipo="TS"]::before,
+      & #ide .ide-pestana [data-lenguaje="typescript"] { background:color-mix(in srgb,var(--ds-funcion) 55%,var(--ds-violeta)); color:var(--ds-sobre-violeta); }
+      & #ideArbol .ide-arch[data-selo-tipo="SQL"]::before,
+      & #ide .ide-pestana [data-lenguaje="sql"] { background:color-mix(in srgb,var(--ds-palabra-clave) 55%,var(--ds-panel-elevado)); color:var(--ds-texto); }
+      & #ideArbol .ide-arch[data-selo-tipo="MD"]::before,
+      & #ide .ide-pestana [data-lenguaje="markdown"] { background:var(--ds-verde-agua); color:var(--ds-sobre-verde); }
+      & #ideArbol .ide-arch[data-selo-tipo="JSON"]::before,
+      & #ide .ide-pestana [data-lenguaje="json"] { background:color-mix(in srgb,var(--ds-ambar) 55%,var(--ds-verde-agua)); color:var(--ds-sobre-verde); }
       & #ideArbol .ide-carpeta-icono { color:var(--ds-palabra-clave); }
       & :is(.ide-menu-lista,#ideArbol .ide-menu-archivo,#ideHerramientasActividad:popover-open) { box-shadow:none; border-radius:8px; }
       & :is(.ide-filtro,.ide-buscar input) { font-size:var(--ed-letra-base); border-radius:8px; }
@@ -4645,12 +4688,214 @@
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa:has(#editor.view.active)
       :is(#editor .ide-fase-dialogo,#ideDialogoTexto,#confirmDialog) :is(button,.btn,input[type="text"],select) { min-height:44px; }
-    /* como en el modelo del Muse (pedido del Heverton): Executar en verde agua y Publicar en violeta */
-    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) { background:var(--ed-verde-agua); color:var(--ed-sobre-verde); border-color:var(--ed-verde-agua); font-weight:700; }
-    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled):hover { background:var(--ed-verde-agua); border-color:var(--ed-sobre-verde); outline:2px solid var(--ed-sobre-verde); outline-offset:-4px; }
-    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) svg { color:var(--ed-sobre-verde); }
-    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]) { background:var(--ed-violeta); color:var(--ed-sobre-violeta); border-color:var(--ed-violeta); font-weight:700; }
-    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]):hover { outline:2px solid var(--ed-sobre-violeta); outline-offset:-4px; }
+    /* colores del DESIGN (decisión de Heverton, 2026-12-17): Ejecutar en violeta y Publicar en verde agua; tamaños de hoy sin tocar */
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) { background:var(--ed-violeta); color:var(--ed-sobre-violeta); border-color:var(--ed-violeta); font-weight:700; }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled):hover { background:var(--ed-violeta); border-color:var(--ed-sobre-violeta); outline:2px solid var(--ed-sobre-violeta); outline-offset:-4px; }
+    :root:not([data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) svg { color:var(--ed-sobre-violeta); }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]) { background:var(--ed-verde-agua); color:var(--ed-sobre-verde); border-color:var(--ed-verde-agua); font-weight:700; }
+    :root:not([data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]):hover { outline:2px solid var(--ed-sobre-verde); outline-offset:-4px; }
+    /* Apertura (Heverton, 2026-12-18): tarjeta de carga SOLO dentro de la
+       pestana Editor mientras reabre el proyecto; al abrir la app se entra
+       directo en Inicio, sin tarjeta. Fondo azul marino con rejilla fina,
+       brillo violeta y las ondas del Inicio; tarjeta de vidrio con el Code
+       y pasos reales que se encienden cuando ocurren. Sin retrasar nada: en
+       cuanto el editor esta listo, sale. Claro y alto contraste legibles. */
+    #editor .ide-vacia { position:relative; }
+    #editor .apertura { position:absolute; inset:0; z-index:30; display:grid; place-items:center;
+      padding:24px 16px; overflow:hidden; background:
+      radial-gradient(900px 520px at 50% -10%, rgba(107, 94, 255, .26), transparent 70%),
+      radial-gradient(700px 460px at 92% 112%, rgba(61, 255, 192, .1), transparent 70%),
+      linear-gradient(rgba(180, 200, 255, .05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(180, 200, 255, .05) 1px, transparent 1px),
+      #080e19;
+      background-size:auto, auto, 56px 56px, 56px 56px, auto; }
+    #editor .apertura[hidden] { display:none; }
+    #editor .apertura::after { content:""; position:absolute; inset-inline:4%; top:6%; height:240px; pointer-events:none;
+      background:url(ondas.svg) center / 100% 100% no-repeat; opacity:.7; animation:ondas 18s ease-in-out infinite alternate; }
+    .apertura-esqueleto { position:absolute; inset:4% 3%; display:grid; grid-template-columns:220px 1fr; gap:14px; opacity:.32; pointer-events:none; }
+    .apertura-esqueleto > div { border:1px solid rgba(180, 200, 255, .22); border-radius:18px;
+      background:linear-gradient(165deg, rgba(42, 56, 98, .5), rgba(13, 22, 40, .66)); padding:20px; display:grid; gap:14px; align-content:start; }
+    .apertura-esqueleto i { display:block; height:12px; border-radius:6px; background:rgba(180, 200, 255, .28); }
+    .apertura-esqueleto i:nth-child(2n) { width:68%; } .apertura-esqueleto i:nth-child(3n) { width:82%; }
+    .apertura-tarjeta { position:relative; z-index:1; width:min(430px, 94vw); text-align:center; padding:34px 34px 28px;
+      border:1px solid rgba(180, 200, 255, .3); border-radius:24px; color:#f4f7ff;
+      background:linear-gradient(160deg, rgba(42, 56, 98, .66), rgba(13, 22, 40, .82));
+      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 72px rgba(107, 94, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .14); }
+    .apertura-code { display:block; margin:0 auto 6px; }
+    .apertura-cancelar { margin-top:20px; }
+    .apertura-nombre { font-size:42px; font-weight:800; letter-spacing:-.03em; margin:0 0 20px; }
+    .apertura-pasos { list-style:none; margin:0; padding:0; display:grid; gap:12px; text-align:left; font-size:19px; }
+    .apertura-pasos li { display:flex; align-items:center; gap:12px; color:#aebadd; }
+    .apertura-pasos li::before { content:""; flex:none; width:14px; height:14px; border-radius:50%;
+      border:2px solid rgba(180, 200, 255, .45); }
+    .apertura-pasos li.actual { color:#fff; }
+    .apertura-pasos li.actual::before { border-color:#a78bfa; background:#7c3aed; box-shadow:0 0 16px rgba(124, 58, 237, .8);
+      animation:aperturaPulso 1.1s ease-in-out infinite alternate; }
+    .apertura-pasos li.hecho { color:#dff7ec; }
+    .apertura-pasos li.hecho::before { content:"✓"; width:auto; height:auto; border:0; color:#3dffc0; font-weight:800; animation:none; box-shadow:none; background:none; }
+    @keyframes aperturaPulso { from { transform:scale(.82); } to { transform:scale(1.12); } }
+    .apertura-espera { margin:20px 0 0; font-size:17px; line-height:1.5; color:#ffe1a8; }
+    :root[data-theme="light"] #editor .apertura { background:var(--bg); }
+    :root[data-theme="light"] .apertura-tarjeta { background:var(--surface); color:var(--text); border-color:var(--line); box-shadow:var(--sombra-tarjeta); }
+    :root[data-theme="light"] .apertura-pasos li { color:var(--muted); }
+    :root[data-theme="light"] .apertura-pasos li.actual, :root[data-theme="light"] .apertura-pasos li.hecho { color:var(--text); }
+    :root[data-theme="light"] .apertura-espera { color:var(--text); }
+    :root[data-theme="contrast"] #editor .apertura { background:var(--bg); }
+    :root[data-theme="contrast"] #editor .apertura::after, :root[data-theme="contrast"] .apertura-esqueleto { display:none; }
+    :root[data-theme="contrast"] .apertura-tarjeta { background:var(--surface); color:var(--text); border:2px solid var(--text); box-shadow:none; }
+    :root[data-theme="contrast"] .apertura-pasos li, :root[data-theme="contrast"] .apertura-espera { color:var(--text); }
+    @media (prefers-reduced-motion: reduce) {
+      #editor .apertura::after, .apertura-pasos li.actual::before { animation:none; }
+    }
+    /* Vidrio violeta (Heverton, 2026-12-18): acabado de la referencia que mostro
+       -fondo azul marino casi negro, paneles de vidrio oscuro translucido, borde
+       fino claro, esquinas redondeadas y brillo violeta contenido- SOLO en el
+       Editor y en Publicaciones, que fueron las pantallas que le gustaron. La
+       Orquestracion y el resto quedan como hoy. Sin tocar funcion, posiciones,
+       tamanos ni orden: ni una propiedad de disposicion en este bloque.
+       Solo tema oscuro: el claro y el alto contraste quedan como estan.
+       Sin blur en paneles grandes (rendimiento en Electron): fondo translucido
+       con degradado e hilo de luz arriba; blur solo en dialogos y menus. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) {
+      --vidrio-fondo:#05070f;
+      --vidrio-panel:linear-gradient(160deg, rgba(30, 42, 78, .55), rgba(13, 22, 40, .72));
+      --vidrio-panel-elevado:linear-gradient(160deg, rgba(42, 56, 98, .6), rgba(20, 33, 60, .78));
+      --vidrio-borde:rgba(180, 200, 255, .16);
+      --vidrio-borde-fuerte:rgba(180, 200, 255, .34);
+      --vidrio-sombra:0 24px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .09);
+      --vidrio-brillo:0 8px 28px rgba(107, 94, 255, .45);
+    }
+    /* fondo con profundidad y rejilla fina solo con Editor o Publicaciones abiertos */
+    :root:not([data-theme="light"],[data-theme="contrast"]) body:has(#editor.active, #admin.active) {
+      background:
+        radial-gradient(900px 520px at 50% -10%, rgba(107, 94, 255, .22), transparent 70%),
+        radial-gradient(700px 460px at 88% 108%, rgba(61, 255, 192, .07), transparent 70%),
+        linear-gradient(rgba(180, 200, 255, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(180, 200, 255, .045) 1px, transparent 1px),
+        var(--vidrio-fondo);
+      background-size:auto, auto, 56px 56px, 56px 56px, auto;
+      background-attachment:fixed;
+    }
+    /* paneles y tarjetas de vidrio dentro de las dos pantallas */
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.card, .adm-paso, .adm-previa, .adm-proyecto) {
+      background:var(--vidrio-panel); border:1px solid rgba(180, 200, 255, .16); border-radius:18px;
+      box-shadow:var(--vidrio-sombra);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) body:has(#editor.active, #admin.active) dialog {
+      background:var(--vidrio-panel); border:1px solid rgba(180, 200, 255, .16); border-radius:18px;
+      box-shadow:var(--vidrio-sombra);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.ide-menu-lista, .CodeMirror-hints) {
+      background:var(--vidrio-panel-elevado); border:1px solid var(--vidrio-borde); border-radius:16px;
+      box-shadow:var(--vidrio-sombra);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) body:has(#editor.active, #admin.active) dialog,
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .ide-menu-lista { backdrop-filter:blur(14px) saturate(1.2); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa:has(#editor.active, #admin.active) :is(.barra-actividad, .barra-estado, #app > main > .cabecera-programa) {
+      background:linear-gradient(180deg, rgba(20, 33, 60, .72), rgba(13, 22, 40, .82));
+      border-color:var(--vidrio-borde);
+    }
+    /* botones de las dos pantallas: pildora; primario violeta con brillo, secundario de vidrio */
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn { border-radius:999px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn.primary:not(:disabled) {
+      background:linear-gradient(135deg, #7c3aed, #6b5eff); color:#fff; border:1px solid rgba(255, 255, 255, .28);
+      box-shadow:0 8px 28px rgba(107, 94, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn.primary:not(:disabled):hover {
+      box-shadow:0 10px 36px rgba(107, 94, 255, .62), inset 0 1px 0 rgba(255, 255, 255, .4);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn:not(.primary, .danger, .ghost):not(:disabled) {
+      background:linear-gradient(160deg, rgba(42, 56, 98, .5), rgba(20, 33, 60, .55));
+      border:1px solid var(--vidrio-borde); box-shadow:inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn:not(.primary, .danger):not(:disabled):hover {
+      border-color:var(--vidrio-borde-fuerte); box-shadow:0 6px 22px rgba(107, 94, 255, .28);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) .btn.ghost:not(:disabled):hover { background:rgba(107, 94, 255, .14); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa :is(#editor, #admin) :is(.btn, .boton-programa, .pestanas-programa > button) { border-radius:999px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa :is(#editor, #admin) .boton-programa.primario:not(:disabled) {
+      background:linear-gradient(135deg, #7c3aed, #6b5eff); color:#fff; border:1px solid rgba(255, 255, 255, .28);
+      box-shadow:var(--vidrio-brillo), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa :is(#editor, #admin) .boton-programa:not(.primario, .fantasma):not(:disabled) {
+      background:linear-gradient(160deg, rgba(42, 56, 98, .5), rgba(20, 33, 60, .55));
+      border:1px solid var(--vidrio-borde);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.tabs button, .adm-navegacion button) { border-radius:999px; }
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.tabs button.active, .adm-navegacion button[aria-pressed="true"]) {
+      background:linear-gradient(135deg, rgba(124, 58, 237, .5), rgba(107, 94, 255, .34));
+      border-color:rgba(180, 200, 255, .4); color:#fff;
+      box-shadow:0 6px 24px rgba(107, 94, 255, .38), inset 0 1px 0 rgba(255, 255, 255, .25);
+    }
+    /* campos de vidrio en las dos pantallas, sin tocar el area de codigo */
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.campo input, .ide-filtro) {
+      background:rgba(8, 14, 25, .66); border:1px solid var(--vidrio-borde); border-radius:12px;
+    }
+    /* editor: marco de vidrio y brillo en la accion; el codigo, solido y legible */
+    :root:not([data-theme="light"],[data-theme="contrast"]) #editor .ide {
+      border:1px solid var(--vidrio-borde); border-radius:18px;
+      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 64px rgba(107, 94, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-barra, .ide-rodape, .ide-panel-pestanas, .ide-actividad, .ide-carpeta-trabajo, .ide-zoom) {
+      background:linear-gradient(180deg, rgba(30, 42, 78, .6), rgba(13, 22, 40, .78));
+      border-color:var(--vidrio-borde);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor #ideEjecutar:not(:disabled) { box-shadow:0 6px 24px rgba(107, 94, 255, .5); }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide:not([data-modo="publicar"]) .ide-rodape #idePublicar:not(:disabled,[aria-pressed="true"]) { box-shadow:0 6px 24px rgba(61, 255, 192, .35); }
+    /* la luz del Inicio en el marco del editor, mas suave: el codigo manda */
+    :root:not([data-theme="light"],[data-theme="contrast"]) #editor .ide.luz-cursor::before {
+      background:radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(139, 92, 246, .09), rgba(34, 211, 238, .03) 40%, transparent 70%);
+    }
+    /* refuerzo solo del Editor (Heverton, 2026-12-18): en su PC el vidrio no
+       se veia porque los paneles opacos tapaban el fondo del body. Ahora el
+       fondo vive en el propio Editor y cada region es un panel de vidrio que
+       se distingue; el codigo sigue solido. Publicaciones no se toca. */
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor.active {
+      background:
+        radial-gradient(1100px 620px at 50% -12%, rgba(107, 94, 255, .34), transparent 70%),
+        radial-gradient(760px 500px at 92% 110%, rgba(61, 255, 192, .1), transparent 70%),
+        linear-gradient(rgba(180, 200, 255, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(180, 200, 255, .07) 1px, transparent 1px),
+        var(--vidrio-fondo);
+      background-size:auto, auto, 56px 56px, 56px 56px, auto;
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide {
+      background:linear-gradient(160deg, rgba(30, 42, 78, .34), rgba(8, 14, 25, .5));
+      border-color:rgba(180, 200, 255, .34);
+      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 72px rgba(107, 94, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-actividad, .ide-lateral, .ide-barra, .ide-zoom, .ide-pestanas, .ide-panel, .ide-panel-barra, .ide-rodape, .ide-chat) {
+      background:linear-gradient(165deg, rgba(62, 80, 140, .62), rgba(18, 28, 54, .88));
+      border-color:rgba(180, 200, 255, .3);
+      box-shadow:inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 42px rgba(107, 94, 255, .08);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-pestana.active {
+      background:linear-gradient(135deg, rgba(124, 58, 237, .55), rgba(107, 94, 255, .34));
+      border-color:rgba(196, 181, 253, .55);
+      box-shadow:0 6px 24px rgba(107, 94, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide-fila.active {
+      background:linear-gradient(90deg, rgba(124, 58, 237, .42), rgba(107, 94, 255, .16));
+      box-shadow:inset 3px 0 0 #a78bfa, inset 0 0 0 1px rgba(196, 181, 253, .4), 0 4px 18px rgba(107, 94, 255, .3);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-actividad button[aria-pressed="true"], .ide-modos button[aria-pressed="true"], .ide-panel-pestana:is([aria-pressed="true"],[aria-selected="true"])) {
+      background:linear-gradient(135deg, rgba(124, 58, 237, .55), rgba(107, 94, 255, .34));
+      border-color:rgba(196, 181, 253, .55); color:#fff;
+      box-shadow:0 6px 24px rgba(107, 94, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.btn:not(.primary, .danger, .ghost), .boton-programa:not(.primario, .fantasma)):not(:disabled) {
+      background:linear-gradient(160deg, rgba(64, 82, 140, .72), rgba(28, 42, 78, .78));
+      border:1px solid rgba(180, 200, 255, .38);
+      box-shadow:inset 0 1px 0 rgba(255, 255, 255, .16), 0 4px 16px rgba(0, 0, 0, .35);
+    }
+    :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.btn:not(.primary, .danger, .ghost), .boton-programa:not(.primario, .fantasma)):not(:disabled):hover {
+      border-color:rgba(196, 181, 253, .6);
+      box-shadow:inset 0 1px 0 rgba(255, 255, 255, .2), 0 6px 22px rgba(107, 94, 255, .36);
+    }
+    /* foco visible con anillo violeta en las dos pantallas, sin quitar el contorno */
+    :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(button, select, input, textarea, a[href], summary, [tabindex]):focus-visible {
+      outline:2px solid #a78bfa; outline-offset:2px; box-shadow:0 0 0 5px rgba(107, 94, 255, .3);
+    }
   </style>
 </head>
 <body>
@@ -6780,7 +7025,7 @@ async def _probar_proyecto(datos):
 json.dumps(await _probar_proyecto(json.loads(_datos_json)))
   </script>
   <script type="text/plain" id="pyRunner">
-import sys, io, json, time, traceback
+import sys, io, json, time, traceback, hashlib
 _bufer = io.StringIO()
 _antiguo = sys.stdout
 sys.stdout = _bufer
@@ -6799,12 +7044,25 @@ try:
         _resultado["error_cargar"] = f"{type(e).__name__}: {e}"
     if _f is not None and not _resultado["error_cargar"]:
         def _normalizar(x):
-            return [_normalizar(v) for v in x] if isinstance(x, (list, tuple)) else x
+            if isinstance(x, (list, tuple)):
+                return [_normalizar(v) for v in x]
+            if isinstance(x, dict):
+                return {k: _normalizar(v) for k, v in x.items()}
+            if isinstance(x, float) and x.is_integer():
+                return int(x)
+            return x
+        def _correcto(obt, esp):
+            # Prueba oculta: lo esperado viaja como huella sha256 del JSON
+            # canónico (exportar_web.py), nunca en claro en la parte pública.
+            if isinstance(esp, str) and esp.startswith("sha256:"):
+                canonico = json.dumps(_normalizar(obt), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+                return "sha256:" + hashlib.sha256(canonico.encode("utf-8")).hexdigest() == esp
+            return _normalizar(obt) == esp and isinstance(obt, bool) == isinstance(esp, bool)
         for _args, _esp in json.loads(_pruebas_json):
             _t = time.perf_counter()
             try:
                 _obt = _f(*_args)
-                _ok = _normalizar(_obt) == _esp and isinstance(_obt, bool) == isinstance(_esp, bool)
+                _ok = _correcto(_obt, _esp)
                 _resultado["resultados"].append({"ok": _ok, "obtenido": repr(_obt), "ms": round((time.perf_counter() - _t) * 1000, 2)})
             except Exception as e:
                 _traza = [q for q in traceback.extract_tb(e.__traceback__) if q.filename == "solucao.py"]
@@ -7073,6 +7331,71 @@ json.dumps(_resultado)
         };
       }
       // Página de inicio de sesión: aparece antes de la app para quien no ha iniciado sesión (y no eligió continuar sin cuenta)
+      // Apertura: tarjeta de carga solo dentro de la pestana Editor, mientras
+      // reabre el proyecto. Al abrir la app no aparece: se entra en Inicio.
+      // Pasos reales que se encienden cuando ocurren (puente, proyecto,
+      // editor), sin porcentaje inventado y sin retrasar nada.
+      let relojApertura = null;
+      function htmlAperturaEditor() {
+        // el Code de cuerpo entero: la cabeza de terminal de codi.svg
+        // (> violeta y _ ciano) con cuerpo negro pequeno, brazos y piernas
+        return `<div class="apertura" id="editorApertura" hidden>
+          <div class="apertura-esqueleto" aria-hidden="true"><div><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="apertura-tarjeta luz-cursor" role="status" aria-live="polite">
+            <svg class="apertura-code" width="112" height="140" viewBox="0 0 256 320" role="img" aria-label="Code">
+              <rect x="36" y="20" width="184" height="150" rx="30" fill="#18181B" stroke="#E4E4E7" stroke-width="8"/>
+              <path d="M40 62h176" stroke="#E4E4E7" stroke-width="6"/>
+              <circle cx="64" cy="42" r="7" fill="#8B5CF6"/><circle cx="86" cy="42" r="7" fill="#22D3EE"/>
+              <path d="M80 92l26 20-26 20" fill="none" stroke="#A78BFA" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M140 132h36" stroke="#22D3EE" stroke-width="14" stroke-linecap="round"/>
+              <path d="M112 152q16 10 32 0" fill="none" stroke="#E4E4E7" stroke-width="8" stroke-linecap="round"/>
+              <rect class="apertura-cuerpo" x="90" y="186" width="76" height="62" rx="20" fill="#18181B" stroke="#E4E4E7" stroke-width="7"/>
+              <path class="apertura-brazo" d="M92 202q-30 10-36 38" fill="none" stroke="#E4E4E7" stroke-width="11" stroke-linecap="round"/>
+              <path class="apertura-brazo" d="M164 202q30 10 36 38" fill="none" stroke="#E4E4E7" stroke-width="11" stroke-linecap="round"/>
+              <path class="apertura-pierna" d="M110 248v34M146 248v34" fill="none" stroke="#E4E4E7" stroke-width="11" stroke-linecap="round"/>
+              <path d="M94 288h32M130 288h32" fill="none" stroke="#E4E4E7" stroke-width="11" stroke-linecap="round"/>
+            </svg>
+            <p class="apertura-nombre">Codestudio</p>
+            <ol class="apertura-pasos">
+              <li class="actual" data-paso-apertura="puente"><span>${t("A ligar à ponte…")}</span></li>
+              <li data-paso-apertura="proyecto"><span>${t("A abrir o projeto…")}</span></li>
+              <li data-paso-apertura="editor"><span>${t("Editor pronto")}</span></li>
+            </ol>
+            <p class="apertura-espera" id="aperturaEspera" hidden></p>
+            <button type="button" class="btn ghost apertura-cancelar" id="aperturaCancelar">${t("Cancelar")}</button>
+          </div>
+        </div>`;
+      }
+      function pasoApertura(paso) {
+        const el = document.querySelector(`#editor [data-paso-apertura="${paso}"]`);
+        if (!el || el.classList.contains("hecho")) return;
+        el.classList.add("hecho"); el.classList.remove("actual");
+        const siguiente = document.querySelector("#editor [data-paso-apertura]:not(.hecho)");
+        if (siguiente) siguiente.classList.add("actual");
+      }
+      function vigilarApertura() {
+        if (relojApertura) return;
+        relojApertura = setTimeout(() => {
+          relojApertura = null;
+          const aviso = $("#aperturaEspera"), caja = $("#editorApertura");
+          const falta = document.querySelector("#editor [data-paso-apertura]:not(.hecho) span");
+          if (!aviso || !caja || caja.hidden || !$("#editor")?.classList.contains("active")) return;
+          aviso.hidden = false;
+          aviso.textContent = t("Ainda a preparar: {paso} Se demorar muito, feche e abra o Codestudio de novo.",
+            { paso: falta ? falta.textContent : "" });
+        }, 8000);
+      }
+      function mostrarAperturaEditor() {
+        const caja = $("#editorApertura");
+        if (!caja || !$("#editor")?.classList.contains("active")) return;
+        caja.hidden = false;
+        if (tokenPuenteIde()) pasoApertura("puente");
+        vigilarApertura();
+      }
+      function ocultarAperturaEditor() {
+        clearTimeout(relojApertura); relojApertura = null;
+        const caja = $("#editorApertura"); if (caja) caja.hidden = true;
+      }
       function mostrarEntrada() {
         if (window.codestudioNativo) return ocultarEntrada();
         setTimeout(() => { const d = $("#codiFlotante"); if (d) d.hidden = false; }, 0);   // en la entrada, el Code responde dudas sobre el sitio
@@ -7359,7 +7682,7 @@ SOFTWARE.
 
       const ico = (nombre, clase = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea ${clase}">${ICONOS_LUCIDE[{ ejecutar: "play", buscar: "search", pantalla: "maximize-2" }[nombre]] || TRAZOS[nombre] || TRAZOS.archivo}</svg>`;
       // Luz que sigue el cursor: marca las tarjetas y actualiza la posición al mover el ratón (un solo oyente para toda la página)
-      const SELECTOR_LUZ = ".card, .problem-card, .mode, .inicio-editor, .mapa-red, .metro-fila, .metro-parada";
+      const SELECTOR_LUZ = ".card, .problem-card, .mode, .inicio-editor, .mapa-red, .metro-fila, .metro-parada, #editor .ide, #admin .adm-paso, #admin .adm-previa, #admin .adm-proyecto, #orquestacion .orq-nodo, #orquestacion .orq-panel, .apertura-tarjeta";
       document.addEventListener("pointermove", ev => {
         const el = ev.target.closest && ev.target.closest(SELECTOR_LUZ); if (!el) return;
         if (!el.classList.contains("luz-cursor")) el.classList.add("luz-cursor");
@@ -7373,8 +7696,11 @@ SOFTWARE.
       function formatoTiempo(seg) { seg=Math.max(0,Math.floor(seg)); return `${String(Math.floor(seg/60)).padStart(2,"0")}:${String(seg%60).padStart(2,"0")}`; }
       function registrarDia() { const d=new Date().toISOString().slice(0,10); if (!progreso.dias.includes(d)) { progreso.dias.push(d); progreso.dias=progreso.dias.slice(-60); guardar(); } }
 
+      // Variante «solo Orquestación»: mismo programa, pero arranca en la Orquestación y no enseña el resto
+      const SOLO_ORQUESTACION = !!window.codestudioNativo?.soloOrquestacion;
       function destinosPrograma() {
         const iconoDeVista = vista => $(`.nav-btn[data-view="${vista}"] .ni`).innerHTML;
+        if (SOLO_ORQUESTACION) return [[["orquestacion", "Orquestração", iconoLucide("orquestacion")]], []];
         return [
           [["inicio", "Início", iconoLucide("house")],
            ["editor", "Editor", iconoLucide("code-xml")],
@@ -7450,9 +7776,11 @@ SOFTWARE.
       }
 
       function cambiarVista(vista, { retomarTrabajo = false } = {}) {
+        if (SOLO_ORQUESTACION && vista !== "cuenta") vista = "orquestacion";
         if ((vista === "crm" || vista === "orquestacion") && !window.codestudioNativo) return;
         if (vista !== "crm" && $("#crm")?.childElementCount) vaciarCrm();
         if (vista !== "editor") {
+          ocultarAperturaEditor();
           window.codestudioNativo?.contextoFoco?.(null);
           if (window.codestudioNativo) alternarFocoEscritorio(true);
           cancelarReaperturaPcIde();
@@ -8067,7 +8395,7 @@ SOFTWARE.
         h("#runBtn").onclick=()=>ejecutarPruebas(p);
         let mostradas=0;
         h("#hintBtn").onclick=()=>{ if(mostradas<pistas.length){ h("#hints").insertAdjacentHTML("beforeend",`<div class="hint">${ico("dica")}<b>${t("Dica {n}:",{n:mostradas+1})}</b> ${escaparHtml(pistas[mostradas])}</div>`); mostradas++; s.pistas=(s.pistas||0)+1; guardar(); if(mostradas===pistas.length) h("#hintBtn").disabled=true; } };
-        h("#solutionBtn").onclick=()=>confirm(t("Ver solução?"), esSim?t("A solução será exibida, mas este problema não contará no resultado do simulado."):t("A solução será exibida e este problema será marcado como desistido. Você ainda poderá testá-la e estudá-la."), ()=>{ if(esSim) sim.rendidos.add(p.nombre_funcion); else { s.rendido=true; guardar(); } h("#hints").insertAdjacentHTML("beforeend",`<h3 style="margin-top:18px">${t("Solução comentada")}</h3><pre>${escaparHtml(tx(p,"solucion"))}</pre>`); h("#solutionBtn").disabled=true; });
+        h("#solutionBtn").onclick=()=>confirm(t("Ver solução?"), esSim?t("A solução será exibida, mas este problema não contará no resultado do simulado."):t("A solução será exibida e este problema será marcado como desistido. Você ainda poderá testá-la e estudá-la."), async ()=>{ const boton=h("#solutionBtn"); boton.disabled=true; let solucion=""; try { const r=await fetch("/api/solucion",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({problema:p.nombre_funcion,idioma:idiomaActual})}); const d=r.ok?await r.json():null; solucion=d&&typeof d.solucion==="string"?d.solucion:""; } catch (_) {} if(!solucion){ boton.disabled=false; h("#runStatus").textContent=t("Algo deu errado. Tente de novo."); return; } if(esSim) sim.rendidos.add(p.nombre_funcion); else { s.rendido=true; guardar(); } h("#hints").insertAdjacentHTML("beforeend",`<h3 style="margin-top:18px">${t("Solução comentada")}</h3><pre>${escaparHtml(solucion)}</pre>`); });
         h("#iaBtn").onclick=()=>abrirEntrevistador(h("#iaBox"),"tecnico",()=>({titulo:tx(p,"titulo"),enunciado:tx(p,"enunciado"),codigo:ed.getValue(),pruebas:h("#runStatus").textContent}));
         h("#restoreBtn").onclick=()=>confirm(t("Restaurar código?"), t("Seu código atual será substituído pela assinatura inicial."),()=>ed.setValue(plantilla));
       }
@@ -8194,7 +8522,7 @@ SOFTWARE.
         h("#runStatus").textContent=all?(ocultas.length?t("Todos os testes passaram, inclusive os ocultos"):t("Todos os testes passaram")):okVisibles===nVisibles?t(fallosO>1?"Os visíveis passaram, mas {n} ocultos falharam.":"Os visíveis passaram, mas 1 oculto falhou.",{n:fallosO}):t("{ok} de {total} testes passaram.",{ok,total:data.resultados.length});
         const htmlOcultos=ocultas.length?`<h3 style="margin-top:20px">${t("Testes ocultos")} · ${okOcultas}/${ocultas.length}</h3>${ocultas.map((x,i)=>`<div class="test ${x.ok?"ok":"no"}"><span class="ico">${x.ok?"✓":"✘"}</span><div><strong>${t(x.ok?"Teste oculto {n} passou":"Teste oculto {n} falhou",{n:i+1})}</strong> <span class="muted">(${x.ms} ms)</span>${x.ok?"":`<div class="test-data">${t("Entrada escondida, como numa prova real. Pense em casos de borda: vazio, um elemento, repetidos, negativos, valores grandes.")}<br><button class="btn ghost small" data-reveal="${i}">${t("Revelar entrada (conta como dica)")}</button></div>`}</div></div>`).join("")}`:"";
         h("#results").innerHTML=`<h2>${t("Resultados")} · ${ok}/${data.resultados.length}</h2>${data.resultados.slice(0,nVisibles).map((x,i)=>`<div class="test ${x.ok?"ok":"no"}"><span class="ico">${x.ok?"✓":"✘"}</span><div><strong>${t(x.ok?"Teste {n} passou":"Teste {n} falhou",{n:i+1})}</strong> <span class="muted">(${x.ms} ms)</span><div class="test-data">${L.entrada} ${escaparHtml(p.nombre_funcion+"("+p.pruebas[i][0].map(formatear).join(", ")+")")}<br>${L.esperado} <strong>${escaparHtml(formatear(p.pruebas[i][1]))}</strong><br>${L.obtenido} <strong>${escaparHtml(x.obtenido)}</strong></div></div></div>`).join("")}${htmlOcultos}${stdout}`;
-        W.anfitrion.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=()=>{const i=+b.dataset.reveal,c=p.ocultos[i];s.pistas=(s.pistas||0)+1;guardar();b.parentElement.innerHTML=`${L.entrada} ${escaparHtml(p.nombre_funcion+"("+c[0].map(formatear).join(", ")+")")}<br>${L.esperado} <strong>${escaparHtml(formatear(c[1]))}</strong><br>${L.obtenido} <strong>${escaparHtml(ocultas[i].obtenido)}</strong>`;});
+        W.anfitrion.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=()=>{const i=+b.dataset.reveal,c=p.ocultos[i];s.pistas=(s.pistas||0)+1;guardar();b.parentElement.innerHTML=`${L.entrada} ${escaparHtml(p.nombre_funcion+"("+c[0].map(formatear).join(", ")+")")}<br>${L.obtenido} <strong>${escaparHtml(ocultas[i].obtenido)}</strong>`;});
         if(!all) return;
         const transcurrido=Math.floor((Date.now()-W.iniciadoEn)/1000);
         if(W.esSim){ if(sim&&!sim.rendidos.has(p.nombre_funcion)) sim.completados.add(p.nombre_funcion); }
@@ -8650,11 +8978,12 @@ SOFTWARE.
       const iconoArchivo = r => ico(ICONO_FAMILIA[ext(r)] || "archivo", "icono-archivo icono-" + (ICONO_FAMILIA[ext(r)] || "archivo"));
       // sello del tipo en el árbol del editor del programa (PY, HTML, MD…): solo atributos; el CSS lo dibuja con ::before, así el texto
       // del botón (nombre del archivo) no cambia. El color va por familia: ámbar, rojo, azul, violeta, verde agua o neutro.
-      const SELLOS_TIPO_IDE = { py: "ambar", js: "ambar", mjs: "ambar", cjs: "ambar", jsx: "ambar", java: "ambar", php: "ambar",
-        html: "rojo", htm: "rojo", xml: "rojo", svg: "rojo",
-        md: "azul", markdown: "azul", ts: "azul", tsx: "azul", db: "azul", sqlite: "azul", sqlite3: "azul",
-        css: "violeta", scss: "violeta", sql: "violeta", sh: "violeta",
-        json: "verde", jsonc: "verde", csv: "verde", yml: "verde", yaml: "verde", toml: "verde" };
+      // color propio por lenguaje principal (py, js, java, php… se distinguen de un vistazo); el resto sigue por familia
+      const SELLOS_TIPO_IDE = { py: "py", js: "js", mjs: "js", cjs: "js", jsx: "js", java: "java", php: "php",
+        html: "html", htm: "html", xml: "rojo", svg: "rojo",
+        md: "md", markdown: "md", ts: "ts", tsx: "ts", db: "azul", sqlite: "azul", sqlite3: "azul",
+        css: "css", scss: "css", sql: "sql", sh: "violeta",
+        json: "json", jsonc: "json", csv: "verde", yml: "verde", yaml: "verde", toml: "verde" };
       const NOMBRES_SELLO_IDE = { markdown: "MD", sqlite: "DB", sqlite3: "DB", jsonc: "JSON", yaml: "YML" };
       function datosSelloArchivoIde(ruta) {
         const nombre = String(ruta).split("/").pop(), punto = nombre.lastIndexOf(".");
@@ -8836,6 +9165,7 @@ SOFTWARE.
         let lectura = sinDisco;
         if (!lectura) {
           const carga = cargaEspacio = { cancelado: false };
+          ocultarAperturaEditor();
           mostrarCargaEspacio(dir.name);
           try { lectura = await leerCarpetaLocal(dir, avanceCargaEspacio, () => carga.cancelado || cargaEspacio !== carga || !$("#espaciosEstado")); }
           catch (err) {
@@ -8886,7 +9216,7 @@ SOFTWARE.
             ajustarAlturasIde();
             if (!ide.pc) setTimeout(() => { if ($("#ideAviso") && $("#ideAviso").hidden) avisarOmitidosLocal(espacioLocal); }, 300);   // después del aviso de borrador, si lo hay
           }
-          mostrarArchivos();
+          mostrarArchivos(); pasoApertura("editor"); ocultarAperturaEditor();
           return;
         }
         ide = null;
@@ -8899,8 +9229,14 @@ SOFTWARE.
             ${programa ? htmlCarpetaTrabajoIde() : `<button type="button" class="btn primary" id="ideAbrirCarpetaVacia">${ico("carpeta")}${t("Abrir pasta de trabalho…")}</button>`}
             <div class="muted" id="espaciosEstado" aria-live="polite"></div>
           </div></div>
+          ${htmlAperturaEditor()}
         </div>`;
         conectarCarpetaTrabajoIde();
+        $("#aperturaCancelar").onclick = () => { cancelarReaperturaPcIde(); ocultarAperturaEditor(); };
+        const candidatoPc = (programa || tokenPuenteIde()) && (retomarTrabajo || !intentoReaperturaPcIde);
+        const candidatoNavegador = PUEDE_DISCO && leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null) &&
+          (retomarTrabajo || !intentoReaperturaNavegadorIde);
+        if (candidatoPc || candidatoNavegador) mostrarAperturaEditor();
         if (!programa) $("#ideAbrirCarpetaVacia").onclick = elegirCarpetaTrabajoIde;
         if (retomarTrabajo) {
           if (leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null)) await reabrirCarpetaNavegadorIde(true);
@@ -9093,11 +9429,11 @@ SOFTWARE.
         if (!PUEDE_DISCO || !clave || (!forzar && intentoReaperturaNavegadorIde) || reaperturaPcIde) return;
         intentoReaperturaNavegadorIde = true;
         const carpeta = (await espaciosRecientes()).find(carpeta => carpeta.clave === clave);
-        if (!carpeta || espacioLocal || !$("#editor").classList.contains("active") || $("dialog[open]")) return;
+        if (!carpeta || espacioLocal || !$("#editor").classList.contains("active") || $("dialog[open]")) { ocultarAperturaEditor(); return; }
         const permiso = await carpeta.dir.queryPermission({ mode: "readwrite" }).catch(() => "denied");
         if (permiso === "granted" && !espacioLocal && $("#editor").classList.contains("active") && !$("dialog[open]")) {
           await abrirEspacioLocal(carpeta.dir, null, false, clave, true);
-        }
+        } else ocultarAperturaEditor();
       }
 
       function cerrarEspacioLocal() {
@@ -10030,11 +10366,70 @@ SOFTWARE.
         const [rotulo, lenguaje] = ({
           py: ["Py", "python"], js: ["JS", "javascript"], ts: ["TS", "typescript"],
           html: ["HTML", "html"], css: ["CSS", "css"], sql: ["SQL", "sql"], java: ["Java", "java"],
-          json: ["JSON", "javascript"], md: ["MD", "texto"]
+          json: ["JSON", "json"], md: ["MD", "markdown"], php: ["PHP", "php"]
         })[({ htm: "html", mjs: "js", cjs: "js", jsx: "js", tsx: "ts", markdown: "md" })[extension] || extension]
           ?? [extension.slice(0, 5).toUpperCase() || "TXT", "texto"];
         return `<span class="ide-lenguaje-pestana" data-lenguaje="${lenguaje}">${escaparHtml(rotulo)}</span><span class="ide-nombre-pestana">${escaparHtml(nombre)}</span>${
           sucia ? `<span class="ide-pestana-sucia" role="img" aria-label="${t("Alterações não salvas")}" title="${t("Alterações não salvas")}"></span>` : ""}`;
+      }
+
+      // Cierra pestañas en masa sin perder texto: las que tienen cambios sin guardar se quedan y se cuentan.
+      function cerrarPestanasIde(est, ruta, modo) {
+        const indice = est.abiertos.indexOf(ruta);
+        if (indice < 0) return { cerradas: 0, quedaron: 0 };
+        const candidatas = est.abiertos.filter((r, i) =>
+          r !== ruta && (modo === "otras" || (modo === "derecha" && i > indice) || modo === "guardadas"));
+        const cerrar = candidatas.filter(r => !est.sucios.has(r));
+        est.abiertos = est.abiertos.filter(r => !cerrar.includes(r));
+        if (est.derecha && cerrar.includes(est.derecha)) est.derecha = null;
+        if (!est.abiertos.includes(est.activo)) est.activo = ruta;
+        return { cerradas: cerrar.length, quedaron: candidatas.length - cerrar.length };
+      }
+
+      function menuPestanaIde(evento, est, ruta) {
+        evento.preventDefault();
+        document.querySelector(".ide-menu-pestana")?.remove();
+        const menu = document.createElement("div");
+        menu.className = "ide-menu-pestana";
+        menu.setAttribute("popover", "auto");
+        menu.setAttribute("role", "group");
+        menu.setAttribute("aria-label", t("Fechar abas"));
+        const indice = est.abiertos.indexOf(ruta);
+        const opciones = [
+          ["otras", t("Fechar as outras abas"), est.abiertos.length > 1],
+          ["derecha", t("Fechar as abas da direita"), indice >= 0 && indice < est.abiertos.length - 1],
+          ["guardadas", t("Fechar as abas já salvas"), est.abiertos.some(r => r !== ruta && !est.sucios.has(r))]
+        ];
+        for (const [modo, rotulo, posible] of opciones) {
+          const boton = document.createElement("button");
+          boton.type = "button"; boton.textContent = rotulo; boton.disabled = !posible;
+          boton.dataset.cerrarPestanas = modo;
+          boton.onclick = () => {
+            menu.hidePopover();
+            if (est.activo && est.activo !== ruta) programarAutoguardadoIde(est, true);
+            const { cerradas, quedaron } = cerrarPestanasIde(est, ruta, modo);
+            if (est.pc) guardarSesionIde(est);
+            pintarPestanasIde();
+            if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
+            const estado = $("#ideEstado");
+            if (estado) estado.textContent = quedaron
+              ? t("{n} aba(s) com alterações não salvas ficaram abertas.", { n: quedaron })
+              : cerradas ? t("{n} aba(s) fechadas.", { n: cerradas }) : "";
+          };
+          menu.append(boton);
+        }
+        (evento.currentTarget.closest(".ide-pestana") || document.body).append(menu);
+        menu.showPopover();
+        const x = Math.max(8, Math.min(evento.clientX, innerWidth - menu.offsetWidth - 8));
+        const y = Math.max(8, Math.min(evento.clientY, innerHeight - menu.offsetHeight - 8));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+        menu.addEventListener("toggle", () => { if (!menu.matches(":popover-open")) menu.remove(); });
+        menu.addEventListener("keydown", ev => {
+          if (ev.key !== "Escape") return;
+          ev.preventDefault(); ev.stopPropagation(); menu.hidePopover();
+        });
+        menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
       }
 
       function pintarPestanasIde() {
@@ -10045,7 +10440,10 @@ SOFTWARE.
         el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" ${window.codestudioNativo ? "" : `role="tab" aria-selected="${r === ide.activo}"`}>
             <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
             <button class="ide-mini" data-ide-cerrar="${escaparHtml(r)}" aria-label="${t("Fechar")}">${iconoLucide("x")}</button></div>`).join("");
-        el.querySelectorAll("[data-ide-tab]").forEach(b => b.onclick = () => abrirArchivoIde(b.dataset.ideTab));
+        el.querySelectorAll("[data-ide-tab]").forEach(b => {
+          b.onclick = () => abrirArchivoIde(b.dataset.ideTab);
+          b.oncontextmenu = evento => menuPestanaIde(evento, ide, b.dataset.ideTab);
+        });
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
           if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
           ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
@@ -13311,8 +13709,9 @@ SOFTWARE.
             // Migra la última carpeta que guardaba la primera versión del editor.
             await abrirConjuntoIde([vinculo], null, { reapertura });
           } else if (vinculo?.id) quitarCarpetaPcRecienteIde(vinculo.id);
+          pasoApertura("proyecto"); pasoApertura("editor");
         } catch (_) { /* Si la puente no responde, queda el aviso dentro del editor. */ }
-        finally { if (reaperturaPcIde === reapertura) cancelarReaperturaPcIde(); }
+        finally { if (reaperturaPcIde === reapertura) { cancelarReaperturaPcIde(); if (!espacioLocal) ocultarAperturaEditor(); } }
       }
 
       function cancelarReaperturaPcIde() {
@@ -17018,15 +17417,15 @@ SOFTWARE.
       function puenteDisponibleIde() { return !!window.codestudioNativo || !!tokenPuenteIde(); }
       // El programa concede el acceso sin la ventana de aprobación.
       const accesoNativoIde = window.codestudioNativo?.obtenerToken?.().then(token => {
-          if (!token) return;
-          tokenPuenteActualIde = token;
+          if (!token) { ocultarAperturaEditor(); return; }
+          tokenPuenteActualIde = token; pasoApertura("puente");
           const profesor = $("#ideAbrirProfesor");
           if (profesor) profesor.hidden = !tokenPuenteIde();
           reabrirUltimoPcIde();
           if (ide && $("#ideTerminalPc")) pintarTerminalPuenteIde();
           for (const { est } of espaciosPcIde.values()) vigilarEspacioPcIde(est);
           ajustarDocumentosLspIde();
-        }).catch(() => {});
+        }).catch(() => ocultarAperturaEditor());
       const claveVinculoPuenteIde = est => "codestudioPuenteVinculo:" + (est.ej.id ?? est.ej.titulo);
       const vinculoPuenteIde = est => est?.ej.pc || est?.vinculoPuente || (est && leerAjusteIde(claveVinculoPuenteIde(est), null));
 
@@ -18858,6 +19257,7 @@ SOFTWARE.
           abrir.type = "button"; abrir.title = proyecto.ruta + "/" + ruta;
           if (window.codestudioNativo) abrir.setAttribute("aria-pressed", String(activa));
           abrir.onclick = () => { activarProyectoEspacioIde(proyecto.id); abrirArchivoIde(ruta); };
+          abrir.oncontextmenu = evento => menuPestanaIde(evento, est, ruta);
           grupo.append(abrir);
           if (est.pc.conflictos.has(ruta)) {
             const a = est.archivos.find(a => a.ruta === ruta);
@@ -19164,6 +19564,11 @@ SOFTWARE.
 
       function abrirConjuntoIde(proyectos, nombre = null, { reapertura = null, despues, preferido = proyectos[0]?.id } = {}) {
         const abrir = async () => {
+          if (!espacioLocal) mostrarAperturaEditor();
+          try { return await abrirConjuntoCargando(); }
+          finally { if (!espacioLocal) ocultarAperturaEditor(); }
+        };
+        const abrirConjuntoCargando = async () => {
           // Una reapertura cancelada todavía puede estar cargando el árbol.
           while (!reapertura && espaciosOcupadosIde) await espaciosOcupadosIde;
           return operarConjuntoIde(async () => {
@@ -20397,6 +20802,15 @@ self.addEventListener("fetch", evento => {
         return total;
       }
 
+      // clasifica las líneas de un parche para pintarlas con color (solo lectura)
+      function lineasDiffOrq(parche) {
+        return String(parche || "").split("\n").map(texto => ({
+          texto,
+          clase: /^(diff --git|index |--- |\+\+\+ |@@)/.test(texto) ? "cabecera"
+            : texto.startsWith("+") ? "mas" : texto.startsWith("-") ? "menos" : ""
+        }));
+      }
+
       async function pintarModoPublicarIde(est) {
         const modo = $("#idePublicacionModo");
         modo.innerHTML = `
@@ -20433,7 +20847,8 @@ self.addEventListener("fetch", evento => {
           const ahora = new Date();
           const agenda = [...leerPlanAdmin().agenda, {
             id: crypto.randomUUID(), clave: clavePublicacionModoIde(est), proyecto: est.ej.pc?.nombre || est.ej.titulo,
-            fecha: fechaLocalAdmin(ahora), hora: ahora.toTimeString().slice(0, 5), instante: ahora.toISOString(), red: "X", publicada: true
+            fecha: fechaLocalAdmin(ahora), hora: ahora.toTimeString().slice(0, 5), instante: ahora.toISOString(), red: "X", publicada: true,
+            texto: entrada.value.trim()
           }];
           if (!guardarAjusteIde("adminPlanEditorial", { ...leerPlanAdmin(), agenda }, true)) {
             estadoPost.textContent = t("O navegador não conseguiu salvar o planejamento.");
@@ -20879,7 +21294,7 @@ self.addEventListener("fetch", evento => {
       function recibirLecturaPcIde(est, a, ruta, revision, lectura) {
         if (!espacioPcVivo(est) || a.ruta !== ruta || a.revisionPc !== revision) return;
         if (est.sucios.has(ruta)) {
-          if (a.mtime !== lectura.mtime) est.pc.conflictos.add(ruta);
+          if (a.mtime !== lectura.mtime) registrarConflictoPcIde(est, ruta, lectura.mtime);
           if (espacioPcVisible(est)) pintarPestanasIde();
           return;
         }
@@ -21079,7 +21494,7 @@ self.addEventListener("fetch", evento => {
           else {
             siguientes.push(a);
             if (a.mtime !== ficha.mtime || a.faltaPc) {
-              if (est.sucios.has(a.ruta)) est.pc.conflictos.add(a.ruta);
+              if (est.sucios.has(a.ruta)) registrarConflictoPcIde(est, a.ruta, ficha.mtime);
               else marcarLecturaPcIde(est, a, ficha);
             }
             a.faltaPc = false;
@@ -21166,8 +21581,7 @@ self.addEventListener("fetch", evento => {
             if (!a) { actualizar(); return; }
             if (a.mtime === cambio.mtime) return;
             if (est.sucios.has(a.ruta)) {
-              est.pc.conflictos.add(a.ruta);
-              if (espacioPcVisible(est)) pintarPestanasIde();
+              registrarConflictoPcIde(est, a.ruta, cambio.mtime);
               return;
             }
             // El tamaño se vuelve a consultar antes de leer un texto que haya crecido.
@@ -21241,6 +21655,20 @@ self.addEventListener("fetch", evento => {
         } finally { est.guardando = false; }
       }
 
+      // cambio externo con texto sin guardar: se avisa al detectarlo (una vez por
+      // versión del disco) y el texto de la persona no se toca; al guardar decide
+      function registrarConflictoPcIde(est, ruta, mtime) {
+        est.pc.conflictos.add(ruta);
+        est.pc.avisosConflicto ||= new Set();
+        const clave = ruta + "@" + (mtime ?? "");
+        if (est.pc.avisosConflicto.has(clave)) return;
+        est.pc.avisosConflicto.add(clave);
+        if (espacioPcVisible(est)) {
+          pintarPestanasIde();
+          estadoIde(t("{arquivo} mudou no disco. O seu texto não foi tocado; ao salvar, escolha o que vale.", { arquivo: ruta }));
+        }
+      }
+
       function abrirConflictoPcIde(est, a) {
         const ruta = a.ruta, dialogo = dialogoFaseIde(t("Mudou no disco"));
         const aviso = textoFaseIde("p", ruta), detalle = textoFaseIde("div", ""), acciones = textoFaseIde("div", "");
@@ -21274,6 +21702,7 @@ self.addEventListener("fetch", evento => {
             else { est.archivos = est.archivos.filter(x => x !== a); quitarRutaPcIde(est, ruta); }
             est.sucios.delete(ruta); est.pc.conflictos.delete(ruta);
           })),
+          botonFaseIde(t("Manter o meu"), () => dialogo.close()),
           botonFaseIde(t("Sobrescrever"), resolver(() => escribirArchivoPcIde(est, a, true)))
         );
         detalle.setAttribute("role", "status");
@@ -27596,6 +28025,9 @@ self.addEventListener("fetch", evento => {
       function guardarBorradorAdmin(id, texto) { try { localStorage.setItem("adminPost:" + id, texto); fecharBorradorAdmin(id); } catch (_) {} }
       function borradorIgAdmin(id) { try { return localStorage.getItem("adminPostIg:" + id) || ""; } catch (_) { return ""; } }
       function guardarBorradorIgAdmin(id, texto) { try { localStorage.setItem("adminPostIg:" + id, texto); fecharBorradorAdmin(id); } catch (_) {} }
+      // el borrador del X es el mismo que el del modo Publicar del Editor (codestudioPostX:<clave del proyecto>)
+      function borradorXAdmin(id) { const v = leerAjusteIde("codestudioPostX:" + id, ""); return typeof v === "string" ? v : ""; }
+      function guardarBorradorXAdmin(id, texto) { guardarAjusteIde("codestudioPostX:" + id, texto, true); fecharBorradorAdmin(id); }
       function fecharBorradorAdmin(id) {
         if (pcAdmin(id)) localStorage.setItem("adminPostFecha:" + id, new Date().toISOString());
       }
@@ -27916,7 +28348,9 @@ self.addEventListener("fetch", evento => {
           }
           if (boton?.dataset.quitarTarea) cambiar({ tareas: planAdmin.tareas.filter(tarea => tarea.id !== boton.dataset.quitarTarea) }, dibujarTareas);
           if (boton?.dataset.marcarPublicada) cambiar({ agenda: planAdmin.agenda.map(entrada =>
-            entrada.id === boton.dataset.marcarPublicada ? { ...entrada, publicada: !entrada.publicada } : entrada) }, dibujarCalendario);
+            entrada.id === boton.dataset.marcarPublicada ? { ...entrada, publicada: !entrada.publicada,
+              ...(!entrada.publicada ? { texto: entrada.red === "Instagram" ? borradorIgAdmin(entrada.clave) : borradorAdmin(entrada.clave),
+                enlace: /^https:\/\//.test(adm.enlace || "") ? adm.enlace : entrada.enlace || "" } : {}) } : entrada) }, dibujarCalendario);
           if (boton?.dataset.quitarFecha) cambiar({ agenda: planAdmin.agenda.filter(entrada => entrada.id !== boton.dataset.quitarFecha) }, dibujarCalendario);
         });
       }
@@ -28005,6 +28439,12 @@ self.addEventListener("fetch", evento => {
               </article>
               ${pcAdmin() ? `<article class="adm-post"><header class="adm-post-cabecera"><h3>Instagram</h3><output id="admLimiteInstagram"></output></header>
                 <div class="adm-post-texto" id="admPostTextoIg"></div><div class="adm-post-midia" id="admPostMidiaIg"></div>
+              </article>
+              <article class="adm-post"><header class="adm-post-cabecera"><h3>X</h3><output id="admLimiteX"></output></header>
+                <div class="adm-post-autor"><span class="adm-post-avatar">${perfilCuenta.foto ? `<img src="${escaparHtml(perfilCuenta.foto)}" alt="">` : escaparHtml((nombreVisible() || "?").charAt(0).toUpperCase())}</span><div><b>${escaparHtml(nombreVisible())}</b><small>${t("Estudante de DAM · agora")}</small></div></div>
+                <div class="adm-post-texto" id="admPostTextoX"></div><div class="adm-post-midia" id="admPostMidiaX"></div>
+                <label class="campo adm-campo-texto"><span class="adm-etiqueta">${t("Texto do post no X")}</span>
+                  <textarea id="admTextoX" rows="3" placeholder="${escaparHtml(t("Texto curto para o X, até 280."))}"${adm.sel ? "" : " disabled"}>${escaparHtml(adm.sel ? borradorXAdmin(adm.sel) : "")}</textarea></label>
               </article><div class="adm-fila">
                 <button class="btn ghost" type="button" id="admRegrabar">${t("Regravar só a demonstração")}</button>
                 <button class="btn ghost" type="button" id="admReescribir">${t("Reescrever só o texto")}</button>
@@ -28134,6 +28574,7 @@ self.addEventListener("fetch", evento => {
       function pintarPreviaAdmin() {
         const caja = $("#admPostTexto"); if (!caja) return;
         pintarPreviaIgAdmin();
+        pintarPreviaXAdmin();
         let texto = textoAdmin().trim();
         const enlace = ($("#admEnlace") || {}).value || adm.enlace;
         if (texto && enlace && !texto.includes(enlace)) texto += "\n\n" + enlace;
@@ -28727,6 +29168,8 @@ self.addEventListener("fetch", evento => {
         $("#admPublicar").onclick = publicarAdmin;
         const areaIg = $("#admTextoIg"), contarIg = () => { const c = $("#admContadorIg"); if (c) { c.textContent = `${areaIg.value.length}/2200`; c.classList.toggle("lleno", areaIg.value.length > 2000); } };
         contarIg(); areaIg.oninput = () => { if (adm.sel) guardarBorradorIgAdmin(adm.sel, areaIg.value); contarIg(); pintarPreviaIgAdmin(); pintarBorradoresPcAdmin(); };
+        const areaX = $("#admTextoX");
+        if (areaX) areaX.oninput = () => { if (adm.sel) guardarBorradorXAdmin(adm.sel, areaX.value); pintarPreviaXAdmin(); };
         $("#admEscribirIg").onclick = () => { if (areaIg.value.trim()) confirm(t("Trocar o texto atual pelo da IA?"), t("O texto que você escreveu vai ser substituído."), generarLeyendaIg); else generarLeyendaIg(); };
         $("#admVertical").onclick = () => convertirVerticalAdmin(true);
         if ($("#admBajarIg")) $("#admBajarIg").onclick = ev => { ev.preventDefault(); descargarBlob(adm.videoIg.nombre, adm.videoIg.blob); };
@@ -29510,7 +29953,79 @@ self.addEventListener("fetch", evento => {
           <div class="adm-fila">
             <button type="button" class="btn ghost small" id="admModeloTexto">${t("Inserir modelo no texto")}</button>
             <button type="button" class="btn ghost small" id="admModeloNuevo">${t("Salvar novo modelo")}</button>
-          </div></details><div id="admBorradores"></div>`;
+          </div></details><div id="admBorradores"></div><div id="admHistorialPosts"></div>`;
+      }
+
+      // estado del borrador sin inventar: agenda futura, texto que falta o texto listo;
+      // el vídeo solo se afirma del proyecto seleccionado (adm.video), nunca de los demás
+      function estadoBorradorPcAdmin(id) {
+        const hoy = fechaLocalAdmin();
+        const agendada = comoLista(planAdmin.agenda).filter(e => e && e.clave === id && !e.publicada && e.fecha >= hoy)
+          .sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")))[0];
+        if (agendada) {
+          const [ano, mes, dia] = agendada.fecha.split("-");
+          return t("Agendado para {data}", { data: `${dia}/${mes}/${ano}` }) + (agendada.hora ? ` · ${agendada.hora}` : "");
+        }
+        const partes = [];
+        if (!borradorAdmin(id).trim()) partes.push(t("Falta texto do LinkedIn"));
+        if (!borradorIgAdmin(id).trim()) partes.push(t("Falta texto do Instagram"));
+        if (!partes.length) partes.push(t("Texto pronto"));
+        if (adm.sel === id) partes.push(t(adm.video ? "Vídeo pronto" : "Falta vídeo"));
+        return partes.join(" · ");
+      }
+
+      // historial de posts ya publicados: sale de la misma agenda guardada (sin duplicar
+      // almacenamiento); el texto guardado manda y, si no hay, vale el borrador actual
+      function historialPostsAdmin() {
+        return comoLista(planAdmin.agenda).filter(e => e && e.publicada)
+          .map(e => {
+            const red = e.red || "LinkedIn";
+            const texto = typeof e.texto === "string" && e.texto.trim() ? e.texto
+              : red === "Instagram" ? borradorIgAdmin(e.clave)
+              : red === "X" ? leerAjusteIde("codestudioPostX:" + e.clave, "") : borradorAdmin(e.clave);
+            let enlace = "";
+            try { const url = new URL(String(e.enlace || e.url || "")); if (url.protocol === "https:") enlace = url.href; } catch (_) {}
+            return { ...e, red, texto: texto || "", enlace };
+          })
+          .sort((a, b) => String(b.instante || b.fecha + (b.hora || "")).localeCompare(String(a.instante || a.fecha + (a.hora || ""))));
+      }
+
+      function pintarHistorialPostsPcAdmin() {
+        const caja = $("#admHistorialPosts");
+        if (!caja) return;
+        const filas = historialPostsAdmin();
+        const abierto = caja.querySelector("details")?.open;
+        caja.innerHTML = `<details${abierto ? " open" : ""}><summary>${t("Histórico de posts")}</summary>
+          ${filas.length ? `<ul class="adm-registros">${filas.map(e => `<li>
+            <span>${escaparHtml(e.red)} · ${escaparHtml(e.proyecto || "")}<small>${escaparHtml(e.fecha + (e.hora ? " " + e.hora : ""))}</small></span>
+            ${e.enlace ? `<a class="btn ghost small" href="${escaparHtml(e.enlace)}" target="_blank" rel="noopener noreferrer">${t("Abrir post")}</a>` : ""}
+            <button type="button" class="btn ghost small" data-copiar-post="${escaparHtml(e.id)}">${t("Copiar texto")}</button>
+            <button type="button" class="btn ghost small" data-republicar-post="${escaparHtml(e.id)}">${t("Republicar")}</button>
+          </li>`).join("")}</ul>` : `<p class="muted">${t("Nenhuma publicação.")}</p>`}</details>`;
+        caja.onclick = async evento => {
+          const boton = evento.target.closest("button");
+          const entrada = filas.find(e => e.id === (boton?.dataset.copiarPost || boton?.dataset.republicarPost));
+          if (!entrada || adm.automatico || adm.convirtiendo || adm.grabacion) return;
+          if (boton.dataset.copiarPost) {
+            if (await copiarTexto(entrada.texto, boton)) boton.textContent = t("Texto copiado.");
+            return;
+          }
+          // republicar solo prepara: borrador con el texto y agenda para mañana;
+          // publicar sigue siendo un clic de la persona, nunca automático
+          if (entrada.red === "Instagram") guardarBorradorIgAdmin(entrada.clave, entrada.texto);
+          else guardarBorradorAdmin(entrada.clave, entrada.texto);
+          const manana = new Date(); manana.setDate(manana.getDate() + 1);
+          const fecha = fechaLocalAdmin(manana);
+          if (!planAdmin.agenda.some(e => e.clave === entrada.clave && e.red === entrada.red && !e.publicada && e.fecha >= fechaLocalAdmin())) {
+            const agenda = [...planAdmin.agenda, { id: crypto.randomUUID(), clave: entrada.clave,
+              proyecto: entrada.proyecto, fecha, hora: entrada.hora || "10:00", red: entrada.red, publicada: false }];
+            try { localStorage.setItem("adminPlanEditorial", JSON.stringify({ ...planAdmin, agenda })); planAdmin.agenda = agenda; } catch (_) {}
+          }
+          seleccionarAdmin(entrada.clave);
+          await mostrarAdmin();
+          const estado = $("#admTextoEstado");
+          if (estado) estado.textContent = t("Rascunho pronto para republicar. Confira e publique quando quiser.");
+        };
       }
 
       function pintarBorradoresPcAdmin() {
@@ -29524,7 +30039,7 @@ self.addEventListener("fetch", evento => {
         const abierto = caja.querySelector("details")?.open;
         caja.innerHTML = `<details${abierto ? " open" : ""}><summary>${t("Rascunhos por projeto")}</summary>
           ${borradores.length ? `<ul class="adm-registros">${borradores.map(p => `<li><button type="button" class="btn ghost small" data-borrador="${escaparHtml(p.id)}">${escaparHtml(p.nombre)}</button>
-            <time>${p.fecha ? new Date(p.fecha).toLocaleString(idiomaActual === "es" ? "es" : "pt-BR") : t("Sem data")}</time></li>`).join("")}</ul>`
+            <time>${p.fecha ? new Date(p.fecha).toLocaleString(idiomaActual === "es" ? "es" : "pt-BR") : t("Sem data")}</time><small>${escaparHtml(estadoBorradorPcAdmin(p.id))}</small></li>`).join("")}</ul>`
               : `<p class="muted">${t("Nenhum rascunho salvo.")}</p>`}</details>`;
         caja.onclick = evento => {
           const sel = evento.target.closest("[data-borrador]")?.dataset.borrador;
@@ -29585,6 +30100,7 @@ self.addEventListener("fetch", evento => {
           dialogo.append(formulario); dialogo.showModal();
         };
         pintarBorradoresPcAdmin();
+        pintarHistorialPostsPcAdmin();
       }
 
       function pintarLimitePostAdmin(selector, cantidad, limite) {
@@ -29607,6 +30123,22 @@ self.addEventListener("fetch", evento => {
         const mas = caja.querySelector("button");
         if (mas) mas.onclick = () => { caja.dataset.abierto = "1"; pintarPreviaIgAdmin(); };
         const url = adm.videoIg?.url || "";
+        if (midia.dataset.url !== url) {
+          midia.dataset.url = url;
+          midia.innerHTML = url ? `<video src="${escaparHtml(url)}" controls muted playsinline preload="metadata"></video>` :
+            `<span>${t("O vídeo aparece aqui.")}</span>`;
+        }
+      }
+
+      function pintarPreviaXAdmin() {
+        const caja = $("#admPostTextoX"), midia = $("#admPostMidiaX"), area = $("#admTextoX");
+        if (!caja || !midia || !area) return;
+        const texto = area.value.trim();
+        pintarLimitePostAdmin("#admLimiteX", pesoPostXIde(texto), 280);
+        caja.innerHTML = texto ? escaparHtml(texto)
+          .replace(/(https:\/\/[^\s<]+)/g, '<span class="adm-post-enlace">$1</span>').replace(/(^|\s)(#[\p{L}\d_]+)/gu, '$1<span class="adm-post-enlace">$2</span>')
+          : `<span class="adm-post-vacio">${t("O texto do post aparece aqui.")}</span>`;
+        const url = adm.video?.url || "";
         if (midia.dataset.url !== url) {
           midia.dataset.url = url;
           midia.innerHTML = url ? `<video src="${escaparHtml(url)}" controls muted playsinline preload="metadata"></video>` :
@@ -32798,12 +33330,21 @@ self.addEventListener("fetch", evento => {
         function textoCuota(id, cuota) {
           if (!cuota) {
             if (id === "ollama") return t("Sem cota de assinatura");
-            return t("Cota indisponível");
+            return t("Cota desconhecida");
           }
           const porcentaje = new Intl.NumberFormat(idiomaActual === "es" ? "es" : "pt-BR", {
             maximumFractionDigits: 1
           }).format(cuota.restante);
           return t("{porcentaje}% da cota disponível", { porcentaje });
+        }
+
+        function avisoCuota(cuotas) {
+          const menor = (cuotas || []).filter(c => Number.isFinite(c.restante))
+            .reduce((m, c) => m === null || c.restante < m ? c.restante : m, null);
+          if (menor === null) return "";
+          if (menor <= 0) return t("Cota esgotada: este agente não trabalha.");
+          if (menor < 15) return t("Reserva: abaixo de 15% da cota — só editar ou verificar.");
+          return "";
         }
 
         function pintarCuotas(id) {
@@ -32818,7 +33359,8 @@ self.addEventListener("fetch", evento => {
             lista.replaceChildren(nodo("li", texto));
             return;
           }
-          lista.replaceChildren(...cuotas.map(cuota => {
+          const aviso = avisoCuota(cuotas);
+          lista.replaceChildren(...(aviso ? [nodo("li", aviso)] : []), ...cuotas.map(cuota => {
             const periodo = cuota.minutos === 300 ? t("5 horas") : cuota.minutos === 10080 ? t("7 dias") : "";
             const renueva = cuota.renueva ? t("Renova em {data}", { data: fecha(cuota.renueva) }) : "";
             return nodo("li", [cuota.modelo, periodo, textoCuota(id, cuota), renueva].filter(Boolean).join(" · "));
@@ -32841,6 +33383,8 @@ self.addEventListener("fetch", evento => {
               const cuotas = (porAgente(agente.tipo)?.cuotas || []).filter(cuota => Number.isFinite(cuota.restante));
               const menor = cuotas.reduce((minima, cuota) => !minima || cuota.restante < minima.restante ? cuota : minima, null);
               agente.principal.append(nodo("span", textoCuota(agente.tipo, menor), "orq-estado"));
+              const avisoReserva = avisoCuota(cuotas);
+              if (avisoReserva) agente.principal.append(nodo("span", avisoReserva, "orq-estado"));
             }
             if (trabajadores.includes(agente.tipo)) {
               const estado = t(Object.hasOwn(estados, vivo?.estado) ? estados[vivo.estado] : datos ? "Inativo" : "Estado desconhecido");
@@ -33128,10 +33672,10 @@ self.addEventListener("fetch", evento => {
         };
         const ejecuciones = new Map(), detallesEjecucion = new Map(), altas = new Map();
         const enlaces = new Map(), instrucciones = new Map(), pasosActuales = new Set();
-        let ejecucionesFlujo = [], flujosGuardados = [], ejecucionFlujo, nodosEjecucionFlujo = [];
+        let ejecucionesFlujo = [], flujosGuardados = [], ejecucionFlujo, nodosEjecucionFlujo = [], colaPedidos = [];
         let relojEjecuciones, consultandoEjecuciones = false, sinRutas = false;
         let retornoHerramienta, vistaHerramienta = "", idDetalle, esDetalleFlujo, idEquipeDetalle, estadoEquipe, planoPendente;
-        let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, listaHistorial, revisionHistorial;
+        let salidaViva, contenidoEjecucion, avisoHerramienta, filtroAgente, filtroEstado, buscaHistorial, listaHistorial, revisionHistorial;
         let conexion, origenPuerto, enlaceSeleccionado, editandoFlujo = false, idFlujo, nombreFlujo = "", serieNodo = 0;
         const activa = entrada => ["iniciando", "trabajando"].includes(entrada?.estado);
         const estadoEjecucion = entrada => t(Object.hasOwn(estadosEjecucion, entrada.estado)
@@ -33161,6 +33705,8 @@ self.addEventListener("fetch", evento => {
             return t("O {agente} não está instalado no PC.", { agente: nombre });
           }
           if (codigo === "sin_orca") return t("Abra o Orca e tente de novo.");
+          if (codigo === "agente_sin_respuesta")
+            return t("O {agente} não respondeu à verificação de saúde. Nada foi despachado.", { agente: detalle || nombreAgente(agente) });
           if (codigo === "ocupado" || error.estado === 429) return t("Muitas tarefas rodando; espere uma terminar.");
           if (codigo === "existe" || error.estado === 409) return t("Já existe um projeto com esse nome.");
           if (codigo === "nombre_proyecto") return t("Nome inválido (letras, números, espaço, - e _).");
@@ -33218,6 +33764,7 @@ self.addEventListener("fetch", evento => {
           resumen.value = plan.resumen;
           resumen.required = true;
           const confirmar = botonEnviar("Começar trabalho");
+          confirmar.dataset.orqConfirmarPlano = "";
           const paralelo = nodo("input", "");
           paralelo.type = "checkbox";
           const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto && !anteriorEquipe;
@@ -33275,6 +33822,8 @@ self.addEventListener("fetch", evento => {
           editor.append(nodo("h3", t(plan.local ? "Plano de delegação" : "Plano do Muse")));
           if (destino) editor.append(nodo("p", destino, "orq-detalle"));
           editor.append(nodo("p", pedido, "orq-equipe-texto"), campo("Resumo", resumen));
+          editor.append(nodo("p", textoPresupuesto(plan.presupuesto), "meta-tarea"));
+          editor.append(nodo("p", t("Confira o plano e confirme para começar. Nada é executado antes do seu sim."), "meta-tarea"));
           for (const cambio of comoLista(cambios)) {
             editor.append(nodo("p", t("Passo {paso}: {agente} substituiu {anterior} por disponibilidade.", {
               paso: cambio.paso, agente: nombreAgente(cambio.agente), anterior: nombreAgente(cambio.anterior),
@@ -33363,13 +33912,15 @@ self.addEventListener("fetch", evento => {
           return editor;
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe, aoIniciar) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe, aoIniciar, prioridade) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
-            id, proyecto, tarea, ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
+            id, proyecto, tarea, encolar: true, prioridade: prioridade || "normal",
+            ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
             ...(evitarSinCuota ? { evitar_sin_cuota: true } : {}),
             ...(origenEquipe ? { origen_equipo: origenEquipe } : {}),
             ...(anteriorEquipe ? { anterior_equipo: anteriorEquipe } : {})
           } });
+          if (respuesta.encolado) { dialogo?.close(); aoIniciar?.(); abrirHistorial(origen); return; }
           ejecucionFlujo = { id: respuesta.ejecucion_flujo, flujo_id: id, nombre, pasos: respuesta.pasos,
             inicio: Date.now(), estado: "iniciando", paso_actual: 0 };
           nodosEjecucionFlujo = nodos;
@@ -33510,6 +34061,8 @@ self.addEventListener("fetch", evento => {
             nombreProyecto.title = t("Use de 1 a 60 caracteres: letras, números, espaços, hífen ou sublinhado.");
           }
           const selectorAgente = nodo("select", "");
+          const selectorPrioridade = nodo("select", "");
+          opciones(selectorPrioridade, [["alta", t("Alta")], ["normal", t("Normal")], ["baixa", t("Baixa")]], "normal");
           if (desdeInicio || permiteMuse) {
             opciones(selectorAgente, [
               ...(permiteMuse ? [["muse-plan", t("Deixar o Muse orquestrar")]] : []),
@@ -33550,6 +34103,7 @@ self.addEventListener("fetch", evento => {
             formulario.append(campo(flujo ? "Tarefa" : "Prompt", prompt));
           }
           if (campoNombre) formulario.append(campoNombre);
+          formulario.append(campo("Prioridade", selectorPrioridade));
           const bruto = nodo("pre", "", "orq-detalle"), usarCode = botonPanel(t("Planejar com agentes disponíveis"), () => {
             if (!proyecto.value || !prompt.value.trim()) { enviar.focus(); return; }
             void mostrarPlanAlternativo(prompt.value.trim());
@@ -33711,15 +34265,18 @@ self.addEventListener("fetch", evento => {
               }
               if (flujo) {
                 await ejecutarFlujoDialogo(configuracion.flujo, configuracion.nombre, proyecto.value, pedido,
-                  configuracion.nodos, dialogo, origen);
+                  configuracion.nodos, dialogo, origen, undefined, false, undefined, undefined, undefined,
+                  selectorPrioridade.value);
                 return;
               } else {
                 const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
                   agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(), evitar_sin_cuota: true,
+                  encolar: true, prioridade: selectorPrioridade.value,
                   ...(nuevo ? { nombre_proyecto: nombreProyecto.value.trim() } : {}),
                   ...(configuracion.tarea_id ? { tarea_id: configuracion.tarea_id } : {}),
                   ...(agente === "muse" && configuracion.canal_muse ? { canal_muse: configuracion.canal_muse } : {})
                 } });
+                if (respuesta.encolado) { dialogo.close(); abrirHistorial(origen); return; }
                 const nueva = { ...respuesta, ...(agente === "muse" ? { canal_muse: configuracion.canal_muse } : {}), titulo: titulo.value.trim(), inicio: Date.now() };
                 altas.set(nueva.id, nueva);
                 ejecuciones.set(nueva.id, nueva);
@@ -33800,6 +34357,7 @@ self.addEventListener("fetch", evento => {
             }
             listaProyectos = continuacion ? disponibles.filter(p => p.id === continuacion.proyecto) : disponibles;
             llenarProyectos(continuacion?.proyecto || vinculado?.id);
+            if (configuracion.proyecto && [...proyecto.options].some(o => o.value === configuracion.proyecto)) proyecto.value = configuracion.proyecto;
             actualizarProyecto();
             aviso.textContent = continuacion && !listaProyectos.length ? t("O projeto do pedido anterior não está disponível.")
               : requiereProyecto && !disponibles.length && !destinosNuevos ? t("Nenhuma pasta vinculada.") : "";
@@ -33878,13 +34436,42 @@ self.addEventListener("fetch", evento => {
           }
         }
 
+        // avisos de fin/fallo/confirmación: solo en la transición de estado, una
+        // vez por ejecución, y no a quien ya está mirando esa ejecución
+        function avisosTransicionOrquestacion(anteriores, actuales, mirandoId) {
+          const avisos = [];
+          for (const e of actuales) {
+            const antes = anteriores.get(e.id);
+            if (!antes || antes === e.estado || e.id === mirandoId) continue;
+            const titulo = e.titulo || e.nombre || "";
+            if (e.estado === "terminado") avisos.push({ id: e.id, texto: t("{agente} terminou: {titulo}", { agente: nombreAgente(e.agente), titulo }) });
+            else if (e.estado === "error") avisos.push({ id: e.id, texto: t("{agente} falhou: {titulo}", { agente: nombreAgente(e.agente), titulo }) });
+            else if (e.estado === "esperando_confirmacion") avisos.push({ id: e.id, texto: t("{agente} pede a sua confirmação: {titulo}", { agente: nombreAgente(e.agente), titulo }) });
+          }
+          return avisos;
+        }
+        const estadosAvisadosOrquestacion = new Map();
+        function avisarTransicionesOrquestacion() {
+          const actuales = [...ejecuciones.values(), ...ejecucionesFlujo];
+          const mirando = vistaHerramienta === "ejecucion" && document.hasFocus() ? idDetalle : "";
+          for (const aviso of avisosTransicionOrquestacion(estadosAvisadosOrquestacion, actuales, mirando)) {
+            avisarEscritorio(aviso.texto);
+            try {
+              if (typeof Notification === "function" && Notification.permission === "granted")
+                new Notification("Codestudio", { body: aviso.texto, tag: "orq-" + aviso.id });
+            } catch (_) {}
+          }
+          for (const e of actuales) estadosAvisadosOrquestacion.set(e.id, e.estado);
+        }
+
         async function consultarEjecuciones(forzar = false) {
           if (vistaHerramienta === "equipo" && visible()) void consultarEquipe();
           if (!visible() || consultandoEjecuciones || (sinRutas && !forzar)) return;
           consultandoEjecuciones = true;
           try {
-            const lecturas = await Promise.allSettled([pedirPuente("/ejecuciones"), pedirPuente("/flujos/ejecuciones")]);
-            const [individuales, grupales] = lecturas;
+            const lecturas = await Promise.allSettled([pedirPuente("/ejecuciones"), pedirPuente("/flujos/ejecuciones"), pedirPuente("/cola")]);
+            const [individuales, grupales, cola] = lecturas;
+            if (cola.status === "fulfilled") colaPedidos = comoLista(cola.value.cola);
             if (individuales.status === "rejected" && grupales.status === "rejected") {
               sinRutas = lecturas.every(r => r.reason.rutaAusente);
               throw individuales.reason;
@@ -33926,6 +34513,7 @@ self.addEventListener("fetch", evento => {
                   avisoHerramienta.textContent = errorOrquestacion(error);
               }
             }));
+            avisarTransicionesOrquestacion();
             pintar();
             if (vistaHerramienta === "ejecucion") pintarEjecucion();
             if (vistaHerramienta === "historial") {
@@ -33942,6 +34530,23 @@ self.addEventListener("fetch", evento => {
           if (!e.inicio && e.duracion_ms == null) return "—";
           const segundos = Math.max(0, Math.floor((e.duracion_ms ?? ((e.fin || Date.now()) - e.inicio)) / 1000));
           return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+        }
+
+        // Histórico pesquisável no painel, só com o que já está guardado: não gasta cota.
+        function coincideHistorial(e, hijos, busca) {
+          const termo = String(busca || "").trim().toLowerCase();
+          if (!termo) return true;
+          const texto = [e, ...(hijos || [])].map(x => [x.titulo, x.nombre, x.resumen, x.error, x.rama,
+            x.agente && nombreAgente(x.agente), ...(x.archivos_entrega || [])].filter(Boolean).join(" ")).join(" ").toLowerCase();
+          return termo.split(/\s+/).every(parte => texto.includes(parte));
+        }
+
+        // Tempo da tarefa e cota usada quando conhecida (sem fonte, não mostra cota).
+        function textoTiempoCuota(e) {
+          const partes = [t("Tempo: {tempo}", { tempo: duracion(e) })];
+          const usada = [e, ...(e.hijos || [])].map(x => x.cuota_usada).filter(Number.isFinite);
+          if (usada.length) partes.push(t("Cota usada: {cota}%", { cota: Math.round(usada.reduce((a, b) => a + b, 0) * 10) / 10 }));
+          return partes.join(" · ");
         }
 
         function metadatos(e) {
@@ -34011,6 +34616,96 @@ self.addEventListener("fetch", evento => {
           return [abrir, bajar];
         }
 
+        // Orçamento e vigia do orquestrador essencial, no padrão atual do painel.
+        function textoPresupuesto(presupuesto) {
+          const p = presupuesto || {};
+          const minutos = Math.round((Number(p.tiempo_ms) || 2 * 3600_000) / 60000);
+          const tempo = minutos >= 60 ? `${Math.round(minutos / 60 * 10) / 10} h` : `${minutos} min`;
+          return t("Orçamento: até {tempo}, {tentativas} tentativas e {agentes} agentes.",
+            { tempo, tentativas: Number(p.max_intentos) || 6, agentes: Number(p.max_agentes) || 4 });
+        }
+
+        function textoVigia(agente, vigia) {
+          if (vigia?.estado !== "sin_respuesta") return "";
+          const minutos = Math.max(1, Math.round((Number(vigia.sin_respuesta_ms) || 0) / 60000));
+          return t("Vigia: {agente} está sem responder há {minutos} min. Você pode esperar, retomar ou cancelar.",
+            { agente: nombreAgente(agente), minutos });
+        }
+
+        function pintarEstadoEsencial(item, hijos = []) {
+          const nodos = [];
+          if (item?.presupuesto) nodos.push(nodo("p", textoPresupuesto(item.presupuesto), "meta-tarea"));
+          for (const e of [item, ...hijos]) {
+            const texto = e && textoVigia(e.agente, e.vigia);
+            if (texto) nodos.push(nodo("p", texto, "orq-detalle"));
+          }
+          return nodos;
+        }
+
+        // Aviso claro de la entrega en el panel de ejecución, junto a «Meus projetos»/«Baixar projeto»:
+        // integrada → «Pronto: <archivos> está em <carpeta>»; sin integrar con rama → motivo y botón
+        // para traer los archivos a la carpeta del proyecto (la puente solo lo hace si es seguro).
+        function pintarEntregaEjecucion(item, hijos, aviso) {
+          const nodos = [];
+          if (!item || item.estado !== "terminado") return nodos;
+          const conEntrega = [item, ...hijos].find(e => e.integracion || e.aviso_integracion || e.archivos_entrega?.length || e.revisao_cruzada_parecer) || item;
+          const rama = hijos.find(e => e.rama)?.rama || item.rama;
+          const ruta = rutaEjecucion(item) || hijos.map(e => rutaEjecucion(e)).find(Boolean) || "";
+          const archivos = (conEntrega.archivos_entrega || []).filter(Boolean);
+          if (conEntrega.integracion === "integrada") {
+            const texto = archivos.length && ruta
+              ? t("Pronto: {arquivos} está em {pasta}", { arquivos: archivos.join(", "), pasta: ruta })
+              : ruta ? t("Pronto: a entrega está em {pasta}", { pasta: ruta }) : t("Pronto: a entrega está na pasta do projeto.");
+            nodos.push(nodo("p", texto, "orq-detalle"));
+            const proyectoId = [item, ...hijos].map(e => typeof e.proyecto === "string" ? e.proyecto : "").find(Boolean);
+            if (ruta && proyectoId) {
+              const abrirEditor = botonPanel(t("Abrir no editor"), () => {
+                const nombre = ruta.split(/[\\/]/).filter(Boolean).pop() || proyectoId;
+                abrirProyectoInicioPrograma({ id: proyectoId, nombre, ruta },
+                  archivos.length ? () => abrirArchivoIde(archivos[0]) : undefined);
+              });
+              abrirEditor.dataset.orqAbrirEditor = "";
+              nodos.push(abrirEditor);
+            }
+            return nodos;
+          }
+          if (!rama || conEntrega.integracion === "sin_cambios") return nodos;
+          if (conEntrega.revisao_cruzada_parecer) nodos.push(nodo("p",
+            t("Revisão cruzada de {agente} ({estado}): {parecer}", { agente: nombreAgente(conEntrega.revisao_cruzada_agente),
+              estado: conEntrega.revisao_cruzada_estado, parecer: conEntrega.revisao_cruzada_parecer }), "orq-detalle"));
+          const revisar = botonPanel(t("Pedir revisão cruzada"), async () => {
+            revisar.disabled = true;
+            if (aviso) aviso.textContent = t("Outro agente está a rever a entrega, só leitura…");
+            try {
+              const r = await pedirPuente("/revisao-cruzada", { espera: 180000, datos: { id: item.id } });
+              if (aviso) aviso.textContent = r.revisao_cruzada_estado === "reprovada"
+                ? t("Revisão cruzada reprovou a entrega; ela não foi juntada.")
+                : t("Revisão cruzada concluída: {estado}.", { estado: r.revisao_cruzada_estado });
+              await consultarEjecuciones(true);
+            } catch (error) { if (aviso) aviso.textContent = errorOrquestacion(error); }
+            finally { revisar.disabled = false; }
+          });
+          revisar.dataset.orqRevisaoCruzada = "";
+          nodos.push(revisar);
+          nodos.push(nodo("p", conEntrega.aviso_integracion
+            || t("Os arquivos ainda estão na branch {rama}, fora da pasta do projeto.", { rama }), "orq-detalle"));
+          const traer = botonPanel(t("Trazer arquivos para o projeto"), async () => {
+            traer.disabled = true;
+            if (aviso) aviso.textContent = t("Trazendo os arquivos para a pasta do projeto…");
+            try {
+              const r = await pedirPuente("/recuperar-entrega", { espera: 120000, datos: { id: item.id } });
+              if (aviso) aviso.textContent = r.integracion === "integrada"
+                ? t("Pronto: {arquivos} está em {pasta}", { arquivos: (r.archivos_entrega || []).join(", ") || t("a entrega"), pasta: r.ruta || ruta })
+                : r.aviso_integracion || t("Não foi possível trazer os arquivos.");
+              await consultarEjecuciones(true);
+            } catch (error) { if (aviso) aviso.textContent = errorOrquestacion(error); }
+            finally { traer.disabled = false; }
+          });
+          traer.dataset.orqRecuperarEntrega = "";
+          nodos.push(traer);
+          return nodos;
+        }
+
         function abrirEjecucion(id, flujo, origen, conversa) {
           idDetalle = id;
           esDetalleFlujo = flujo;
@@ -34046,6 +34741,41 @@ self.addEventListener("fetch", evento => {
           return document.body.classList.contains("es-programa") ? entrada.ruta || entrada.proyecto?.ruta || "" : "";
         }
 
+        async function pintarDiffCompleto(id, boton) {
+          const anterior = contenidoEjecucion.querySelector("[data-orq-diff-completo]");
+          if (anterior) { anterior.remove(); boton.textContent = t("Ver alterações"); return; }
+          boton.disabled = true;
+          try {
+            const datos = await pedirPuente("/diff?" + new URLSearchParams({ id }), { espera: 60000 });
+            if (!boton.isConnected) return;
+            const caja = nodo("div", "", "orq-cuerpo");
+            caja.dataset.orqDiffCompleto = "";
+            if (!datos.archivos?.length) caja.append(nodo("p", t("Sem alterações para mostrar.")));
+            for (const archivo of datos.archivos || []) {
+              const seccion = nodo("section", "", "orq-diff-archivo");
+              seccion.append(nodo("strong", archivo.ruta + "  +" + archivo.inserciones + " −" + archivo.borrados));
+              if (archivo.oculto) seccion.append(nodo("p", t("Conteúdo escondido: pode ter uma chave ou senha.")));
+              else {
+                const pre = nodo("pre", "", "orq-diff");
+                pre.tabIndex = 0;
+                pre.setAttribute("aria-label", archivo.ruta);
+                for (const linea of lineasDiffOrq(archivo.parche)) {
+                  const span = nodo("span", linea.texto + "\n", linea.clase);
+                  pre.append(span);
+                }
+                seccion.append(pre);
+                if (archivo.truncado) seccion.append(nodo("p", t("Diff cortado aqui: o arquivo mudou muito.")));
+              }
+              caja.append(seccion);
+            }
+            if (datos.truncado) caja.append(nodo("p", t("Há mais alterações do que as mostradas.")));
+            boton.after(caja);
+            boton.textContent = t("Esconder alterações");
+          } catch (error) {
+            avisoHerramienta.textContent = errorOrquestacion(error);
+          } finally { boton.disabled = false; }
+        }
+
         function pintarEjecucion() {
           const item = esDetalleFlujo
             ? ejecucionesFlujo.find(e => e.id === idDetalle) || (ejecucionFlujo?.id === idDetalle ? ejecucionFlujo : null)
@@ -34061,18 +34791,41 @@ self.addEventListener("fetch", evento => {
           const pasoConFoco = foco?.dataset.orqPaso;
           const focoCancelar = cancelarAnterior && cancelarAnterior === foco;
           const revision = JSON.stringify([rotulo, item.agente, metadatos({ ...item, rama }), item.resumen,
-            item.error, diff, ruta, hijos.map(e => [e.id, e.agente, metadatos(e)]), activa(item)]);
+            item.error, diff, ruta, item.estado, item.integracion, item.aviso_integracion, item.archivos_entrega, item.revisao_cruzada_estado, item.revisao_cruzada_parecer,
+            hijos.map(e => [e.id, e.agente, metadatos(e), e.integracion, e.aviso_integracion, e.archivos_entrega, e.vigia]), activa(item), item.presupuesto, item.vigia, item.continuar_desde]);
           if (contenidoEjecucion.dataset.revision !== revision && (!cancelarAnterior?.disabled || !activa(item))) {
             contenidoEjecucion.dataset.revision = revision;
             const titulo = nodo("strong", rotulo);
             contenidoEjecucion.replaceChildren(titulo, nodo("p", metadatos({ ...item, rama }), "meta-tarea"));
             if (item.agente) contenidoEjecucion.append(nodo("p", nombreAgente(item.agente)));
+            if (item.estado === "terminado" || item.estado === "error")
+              contenidoEjecucion.append(nodo("p", textoTiempoCuota({ ...item, hijos }), "meta-tarea"));
             if (ruta) contenidoEjecucion.append(nodo("p", ruta, "meta-tarea orq-detalle"));
             if (item.resumen) contenidoEjecucion.append(nodo("p", item.resumen, "orq-detalle"));
             if (item.error) contenidoEjecucion.append(nodo("p", errorOrquestacion({ message: item.error }, item.agente)));
-            if (diff) contenidoEjecucion.append(nodo("strong", t("Resumo do diff")),
-              nodo("p", t("{arquivos} arquivos · +{adicoes} −{remocoes}", { arquivos: diff.archivos, adicoes: diff.inserciones, remocoes: diff.borrados })),
-              nodo("pre", diff.stat || "", "orq-detalle"));
+            contenidoEjecucion.append(...pintarEntregaEjecucion(item, hijos, avisoHerramienta));
+            contenidoEjecucion.append(...pintarEstadoEsencial(item, hijos));
+            if (esDetalleFlujo && item.estado === "error" && Number.isFinite(item.continuar_desde)) {
+              const continuar = botonPanel(t("Continuar de onde parou"), async () => {
+                continuar.disabled = true;
+                try {
+                  await pedirPuente("/flujos/retomar", { espera: 120000, datos: { id: item.id } });
+                  avisoHerramienta.textContent = t("Continuando do passo {numero}, sem repetir os concluídos.", { numero: item.continuar_desde + 1 });
+                  await consultarEjecuciones(true);
+                } catch (error) { avisoHerramienta.textContent = errorOrquestacion(error); }
+                finally { continuar.disabled = false; }
+              });
+              continuar.dataset.orqContinuarFlujo = "";
+              contenidoEjecucion.append(continuar);
+            }
+            if (diff) {
+              contenidoEjecucion.append(nodo("strong", t("Resumo do diff")),
+                nodo("p", t("{arquivos} arquivos · +{adicoes} −{remocoes}", { arquivos: diff.archivos, adicoes: diff.inserciones, remocoes: diff.borrados })),
+                nodo("pre", diff.stat || "", "orq-detalle"));
+              const verDiff = botonPanel(t("Ver alterações"), () => void pintarDiffCompleto(item.id, verDiff));
+              verDiff.dataset.orqVerDiff = "";
+              contenidoEjecucion.append(verDiff);
+            }
             for (const e of hijos) {
               const fila = nodo("div", "", "orq-fila");
               const ver = botonPanel(t("Ver"), () => abrirEjecucion(e.id, false, retornoHerramienta));
@@ -34368,6 +35121,14 @@ self.addEventListener("fetch", evento => {
             verificando: "Verificando a correção…",
           };
           if (estados[estado]) panel.append(nodo("p", t(estados[estado])));
+          if (estado === "esperando_confirmacion") {
+            panel.append(nodo("p", t("A correção aguarda a sua confirmação."), "orq-detalle"));
+            if (revision.correccion_instruccion)
+              panel.append(nodo("p", revision.correccion_instruccion, "orq-equipe-texto"));
+            const confirmarCorreccion = solicitar("/equipo/confirmar-correccion", "Confirmar correção");
+            confirmarCorreccion.dataset.orqConfirmarCorreccion = "";
+            panel.append(confirmarCorreccion);
+          }
           if (revision.ajuste) panel.append(nodo("strong", t("Ajuste solicitado")),
             nodo("p", revision.ajuste, "orq-equipe-texto"));
           if (conversa.anteriores?.length) {
@@ -34459,6 +35220,7 @@ self.addEventListener("fetch", evento => {
             contenido.append(nodo("p", t("Em andamento com {agentes}", { agentes: ativos.join(", ") }), "orq-equipe-repasse"));
           }
           if (conversa.pedido) contenido.append(nodo("p", conversa.pedido, "orq-equipe-texto"));
+          if (conversa.presupuesto) contenido.append(nodo("p", textoPresupuesto(conversa.presupuesto), "meta-tarea"));
           if (conversa.continuar) contenido.append(botonPanel(t("Pedir ajuste"), evento => {
             void pedirEjecucion({ desdeInicio: true, continuar: conversa.continuar }, evento.currentTarget);
           }));
@@ -34497,6 +35259,8 @@ self.addEventListener("fetch", evento => {
             if (paso.entrega) fila.append(nodo("strong", t("Entrega de {agente}", { agente })),
               nodo("p", paso.entrega, "orq-equipe-texto"));
             if (paso.error) fila.append(nodo("p", errorOrquestacion(new Error(paso.error), paso.agente), "orq-equipe-texto"));
+            const vigiaPaso = textoVigia(paso.agente, paso.vigia);
+            if (vigiaPaso) fila.append(nodo("p", vigiaPaso, "orq-detalle"));
             if (paso.repasse) {
               const texto = paso.repasse.causa === "cota" ? "{agente} assumiu porque {anterior} atingiu o limite de uso."
                 : paso.repasse.causa === "retomada" ? "{agente} retomou a tarefa."
@@ -34523,9 +35287,12 @@ self.addEventListener("fetch", evento => {
           opciones(filtroAgente, [["", t("Todos")], ...trabajadores.map(id => [id, nombreAgente(id)])]);
           opciones(filtroEstado, [["", t("Todos")], ...Object.entries(estadosEjecucion).map(([id, estado]) => [id, t(estado)])]);
           filtroAgente.onchange = filtroEstado.onchange = pintarHistorial;
+          buscaHistorial = nodo("input", "");
+          buscaHistorial.type = "search";
+          buscaHistorial.oninput = pintarHistorial;
           listaHistorial = nodo("ul", "");
           avisoHerramienta = estadoLocal();
-          cuerpo.append(campo("Agente", filtroAgente), campo("Estado", filtroEstado), avisoHerramienta, listaHistorial);
+          cuerpo.append(campo(t("Pesquisar no histórico"), buscaHistorial), campo("Agente", filtroAgente), campo("Estado", filtroEstado), avisoHerramienta, listaHistorial);
           revisionHistorial = "";
           pintarHistorial();
           void consultarEjecuciones(true);
@@ -34534,31 +35301,71 @@ self.addEventListener("fetch", evento => {
           }).catch(() => {});
         }
 
+        // Fila de pedidos no histórico: espera com prioridade e cancelar; cancelado fica no histórico.
+        function pintarColaPedidos(cola, aoCancelar) {
+          return comoLista(cola).filter(x => ["esperando", "cancelado"].includes(x.estado)).map(x => {
+            const fila = nodo("li", "", "orq-fila");
+            fila.append(nodo("strong", x.titulo || t("Pedido")),
+              nodo("span", x.estado === "esperando" ? t("Na fila") : t("Cancelado"), "orq-sello"),
+              nodo("p", [t("Prioridade: {prioridade}", { prioridade: t(x.prioridade === "alta" ? "Alta" : x.prioridade === "baixa" ? "Baixa" : "Normal") }),
+                x.agente && nombreAgente(x.agente), fecha(x.creada)].filter(Boolean).join(" · "), "meta-tarea"));
+            if (x.estado === "esperando") {
+              const cancelar = botonPanel(t("Cancelar pedido"), async () => {
+                cancelar.disabled = true;
+                try { await aoCancelar(x.id); } finally { cancelar.disabled = false; }
+              });
+              cancelar.dataset.orqCancelarCola = x.id;
+              fila.append(cancelar);
+            }
+            return fila;
+          });
+        }
+
+        // repetir un pedido simple terminado o con error: abre el formulario ya rellenado
+        // para confirmar antes de enviar; nunca despacha solo. Pasos de flujo/equipo no se repiten sueltos.
+        function botonRepetirPedido(e, alRepetir) {
+          if (!e || e.flujo_id || e.ejecucion_flujo || !["terminado", "error"].includes(e.estado) || !String(e.prompt || "").trim()) return null;
+          const boton = botonPanel(t("Repetir pedido"), evento => alRepetir({ agente: e.agente, titulo: e.titulo || "",
+            prompt: e.prompt, proyecto: e.proyecto || "" }, evento));
+          boton.dataset.orqRepetir = e.id;
+          return boton;
+        }
+
         function pintarHistorial() {
           const grupos = ejecucionesFlujo.some(e => e.id === ejecucionFlujo?.id) || !ejecucionFlujo
             ? ejecucionesFlujo : [ejecucionFlujo, ...ejecucionesFlujo];
+          const hijosHistorial = e => e.flujo_id ? (e.pasos || []).map(id => ejecuciones.get(id)).filter(Boolean) : [];
           const filas = [...ejecuciones.values(), ...grupos].filter(e => {
             const coincide = !filtroAgente.value || e.agente === filtroAgente.value ||
               e.pasos?.some(id => ejecuciones.get(id)?.agente === filtroAgente.value) ||
               flujosGuardados.find(f => f.id === e.flujo_id)?.pasos.some(p => p.agente === filtroAgente.value);
-            return coincide && (!filtroEstado.value || e.estado === filtroEstado.value);
+            return coincide && (!filtroEstado.value || e.estado === filtroEstado.value)
+              && coincideHistorial(e, hijosHistorial(e), buscaHistorial.value);
           }).sort((a, b) => b.inicio - a.inicio);
-          const revision = JSON.stringify([idiomaActual, filas.map(e => [e.id, metadatos(e), e.titulo, e.nombre, rutaEjecucion(e), e.pasos?.map(id => ejecuciones.get(id)?.rama)])]);
+          const revision = JSON.stringify([idiomaActual, buscaHistorial.value, colaPedidos,
+            filas.map(e => [e.id, metadatos(e), e.titulo, e.nombre, rutaEjecucion(e), e.cuota_usada, e.estado, e.prompt, e.pasos?.map(id => ejecuciones.get(id)?.rama)])]);
           if (revision === revisionHistorial || listaHistorial.contains(document.activeElement)) return;
           revisionHistorial = revision;
-          listaHistorial.replaceChildren(...(filas.length ? filas.map(e => {
+          const nodosCola = pintarColaPedidos(colaPedidos, async id => {
+            await pedirPuente("/cola/cancelar", { datos: { id } });
+            avisoHerramienta.textContent = t("Pedido cancelado na fila.");
+            await consultarEjecuciones(true);
+          });
+          listaHistorial.replaceChildren(...nodosCola, ...(filas.length ? filas.map(e => {
             const fila = nodo("li", "", "orq-fila");
             const flujo = Boolean(e.flujo_id);
             const hijos = flujo ? (e.pasos || []).map(id => ejecuciones.get(id)).filter(Boolean) : [];
             const agentes = flujo ? [...new Set(hijos.map(h => nombreAgente(h.agente)))].join(", ") || t("Fluxo") : nombreAgente(e.agente);
             fila.append(nodo("strong", (flujo ? e.nombre : e.titulo) || agentes),
               nodo("span", estadoEjecucion(e), "orq-sello"),
-              nodo("p", [agentes, duracion(e), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
+              nodo("p", [agentes, textoTiempoCuota({ ...e, hijos }), e.rama || hijos.find(h => h.rama)?.rama, fecha(e.inicio)].filter(Boolean).join(" · "), "meta-tarea"),
               botonPanel(t("Ver"), evento => abrirEjecucion(e.id, flujo, evento.currentTarget)));
+            const repetir = botonRepetirPedido(e, (config, evento) => void pedirEjecucion(config, evento.currentTarget));
+            if (repetir) fila.append(repetir);
             const ruta = rutaEjecucion(e);
             if (ruta) fila.lastElementChild.before(nodo("p", ruta, "meta-tarea orq-detalle"));
             return fila;
-          }) : [nodo("li", t("Nenhuma execução neste filtro."))]));
+          }) : nodosCola.length ? [] : [nodo("li", t("Nenhuma execução neste filtro."))]));
         }
 
         const conversas = new Map(trabajadores.map(id => [id, { mensajes: [], esperando: false, error: "", turno: 0 }]));
@@ -35915,7 +36722,8 @@ self.addEventListener("fetch", evento => {
       function abrirAdminSiHash() { if (location.hash === "#admin") { $("#navAdmin").hidden = false; cambiarVista("admin"); } }
       addEventListener("hashchange", abrirAdminSiHash);
       if (window.codestudioNativo) iniciarEntornoEscritorio();
-      if (window.codestudioNativo && location.hash !== "#admin") {
+      if (SOLO_ORQUESTACION) cambiarVista("orquestacion");
+      else if (window.codestudioNativo && location.hash !== "#admin") {
         if (!volverAlLugar(false)) cambiarVista("inicio");
       } else if (location.hash !== "#admin" && (leerAjusteIde(CLAVE_CARPETA_NAVEGADOR_IDE, null) ||
           leerAjusteIde(CLAVE_ESPACIO_PC, null)?.id)) cambiarVista("editor");

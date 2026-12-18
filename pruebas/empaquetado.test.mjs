@@ -143,6 +143,8 @@ test("copiar_scripts.mjs también copia el worker local y las migraciones", () =
   // api_local.mjs busca sitio/worker.mjs y sitio/migrations dentro del paquete.
   assert.match(texto, /"worker\.js"[^;]*"worker\.mjs"/,
     "copiar_scripts.mjs debe copiar worker.js como ayudante/sitio/worker.mjs");
+  assert.match(texto, /"soluciones\.mjs"[^;]*sitio,\s*"scripts",\s*"soluciones\.mjs"/,
+    "copiar_scripts.mjs debe copiar scripts/soluciones.mjs a ayudante/sitio/scripts (lo importa el worker local)");
   assert.match(texto, /"migrations"[^;]*sitio,\s*"migrations"/,
     "copiar_scripts.mjs debe copiar migrations/ a ayudante/sitio/migrations");
   assert.ok(fs.existsSync(path.join(raiz, "worker.js")), "worker.js no existe en la raíz");

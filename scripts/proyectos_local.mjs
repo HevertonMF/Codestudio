@@ -55,18 +55,22 @@ export function asegurarCarpetaProyectos() {
   return actual;
 }
 
-// xdg-open con execFile y un solo argumento (sin shell: nada que inyectar). Algunos exploradores dejan el
-// proceso vivo: si a los 1,5 s sigue corriendo se da por abierto y se suelta; un fallo rápido sí es error.
-function abrirConXdgOpen(ruta) {
+// Abrir en el explorador del sistema con execFile y un solo argumento (sin shell: nada que inyectar):
+// xdg-open en Linux, explorer.exe en Windows (devuelve código 1 aunque abra: se acepta), open en macOS.
+// Algunos exploradores dejan el proceso vivo: si a los 1,5 s sigue corriendo se da por abierto y se suelta.
+export function comandoAbrirCarpeta(plataforma = process.platform) {
+  return plataforma === "win32" ? "explorer.exe" : plataforma === "darwin" ? "open" : "xdg-open";
+}
+function abrirEnExplorador(ruta) {
   return new Promise((ok, mal) => {
-    const hijo = execFile("xdg-open", [ruta],
+    const hijo = execFile(comandoAbrirCarpeta(), [ruta],
       { env: entornoProceso("herramienta"), timeout: 10_000, windowsHide: true },
-      error => { clearTimeout(reloj); if (error) mal(falla("proyectos_abrir", 503)); else ok(); });
+      error => { clearTimeout(reloj); if (error && process.platform !== "win32") mal(falla("proyectos_abrir", 503)); else ok(); });
     const reloj = setTimeout(() => { hijo.unref(); ok(); }, 1500);
   });
 }
 
-export async function abrirProyectosLocales(abrir = abrirConXdgOpen) {
+export async function abrirProyectosLocales(abrir = abrirEnExplorador) {
   const ruta = asegurarCarpetaProyectos();
   await abrir(ruta);
   return { ok: true, ruta };

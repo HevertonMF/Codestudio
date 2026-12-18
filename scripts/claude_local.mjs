@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 const CASA = os.homedir();
-const PATH_COMPLETO = [path.join(CASA, ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(CASA, ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 const CARPETA_VACIA = path.join(os.tmpdir(), "codestudio-claude");   // sin archivos ni CLAUDE.md de ningún proyecto
 const MAX_A_LA_VEZ = 3, ESPERA_MAX = 240_000, CALIENTE_MAX = 10 * 60_000;
 export const MODELO_RAPIDO = "haiku", MODELO_NORMAL = "sonnet";

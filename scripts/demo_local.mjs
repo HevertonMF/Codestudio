@@ -91,7 +91,7 @@ import { entornoProceso } from "./entorno_agente.mjs";
 import { claudeDisponible, pedirClaude, MODELO_RAPIDO } from "./claude_local.mjs";   // IA del roteiro automático (la misma que «publicacion»)
 import { modeloLocalOllama, pedirOllama } from "./crm_ia.mjs";   // la misma lista de archivos sensibles que «Publicar site»
 
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 const IGNORADAS = new Set(["node_modules", "dist", "build", "out", "target", ".git", ".venv", "venv", "env", "__pycache__", ".codestudio", ".next", "coverage", "videos"]);
 const DURACION_DEMO = 15 * 60_000, ESPERA_PUERTO = 20_000;
 const fallo = (mensaje, status, detalle) => Object.assign(new Error(mensaje), { status, detalle });

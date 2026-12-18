@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as dormir } from "node:timers/promises";
-import { cuotasAgentes, registrarCuotaClaude, ventanasCodex } from "../scripts/orquestracion_cuotas.mjs";
+import { cuotaUsadaEntre, cuotasAgentes, registrarCuotaClaude, restanteMinimo, ventanasCodex } from "../scripts/orquestracion_cuotas.mjs";
 
 test("la cuota expresa porcentaje restante y la fecha de renovación", () => {
   const resetsAt = Math.floor(Date.now() / 1000) + 3600;
@@ -44,4 +44,13 @@ readline.createInterface({ input: process.stdin }).on("line", linea => {
   } finally {
     await fs.rm(carpeta, { recursive: true, force: true });
   }
+});
+
+test("cuota usada por tarea: caída del restante, sin inventar sin fuente", () => {
+  assert.equal(restanteMinimo([{ restante: 80 }, { restante: 42 }]), 42);
+  assert.equal(restanteMinimo([]), null);
+  assert.equal(cuotaUsadaEntre(74, 70.5), 3.5);
+  assert.equal(cuotaUsadaEntre(74, 80), 0, "renovación de ventana no da negativo");
+  assert.equal(cuotaUsadaEntre(null, 70), null);
+  assert.equal(cuotaUsadaEntre(74, null), null);
 });

@@ -64,7 +64,8 @@ function origenSegura(origen, permitida) {
 
 // true si se está actualizando (el programa se cierra y la versión nueva se abre sola)
 export function buscarActualizacion(app, argumentos = []) {
-  if (!app.isPackaged) return false;
+  // la auto-actualización copia una build de Linux (linux-unpacked + sh): en Windows/macOS no se intenta
+  if (process.platform !== "linux" || !app.isPackaged) return false;
   let config;
   try { config = JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return false; }
   const { origen, sha256, sha256_arbol: sha256Arbol } = config || {};

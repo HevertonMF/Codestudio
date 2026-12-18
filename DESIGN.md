@@ -141,6 +141,11 @@ en un clic.
 - **Objetivos grandes:** nada clicable por debajo de 44px de altura
   (botón, pestaña, fila del árbol); el ⋯ mide 44 × 44px. Objetivo grande
   es lo que evita el clic en el icono equivocado de la fila.
+- **Excepción (decisión de Heverton, 2026-12-17):** los tamaños actuales
+  del Editor se quedan como están hoy (objetivos de 22–36px, p. ej.
+  Publicar 22px y la barra de ejecución 30px); no se agrandan a 44px.
+  Los 44px siguen siendo la meta en pantallas nuevas, salvo la excepción
+  ya existente de la barrita Foco/música de 42px con botones de 30px.
 - El estado nunca se comunica solo por color: texto o icono además.
 - Movimiento solo si comunica estado (carga, cambio, error); nada de
   animación decorativa.

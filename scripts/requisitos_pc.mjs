@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 const ESPERA = 5000;
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 const HERRAMIENTAS = path.join(os.homedir(), ".local/share/codestudio-lsp");
 
 // ejecuta un programa del PATH y devuelve { codigo, texto (stdout + stderr), agotado }; nunca lanza

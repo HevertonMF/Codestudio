@@ -27,7 +27,14 @@ const CONFIG_PUENTE = path.join(os.homedir(), ".config", "codestudio", "puente.j
 const ARCHIVO_TELAS = path.join(os.homedir(), ".config", "codestudio", "telas_locales.json");
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 
-app.setName("codestudio");
+// Variante «solo Orquestación» (mismo código, otro producto): al compilarla va un modo.json en resources;
+// en desarrollo se pide con CODESTUDIO_SOLO_ORQUESTACION=1. El programa completo no lleva modo.json.
+const SOLO_ORQUESTACION = process.env.CODESTUDIO_SOLO_ORQUESTACION === "1" || (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(process.resourcesPath || "", "modo.json"), "utf8")).soloOrquestacion === true; }
+  catch { return false; }
+})();
+
+app.setName(SOLO_ORQUESTACION ? "codestudio-orquestrador" : "codestudio");
 // argumentos del usuario: sin el ejecutable, sin opciones (-…) y sin la carpeta del propio programa (con «electron .»);
 // Chromium puede cambiar el orden en la segunda instancia, así que no se cuenta por posición
 const argumentosUsuario = (argv, desde = process.cwd()) => argv.slice(1)
@@ -277,10 +284,11 @@ async function confirmarPermisos(claves) {
 function crearVentana() {
   const marco = new BaseWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !PRUEBA, frame: false,
-    backgroundColor: "#111113", title: "Codestudio", icon: path.join(AQUI, "build", "icon.png"),
+    backgroundColor: "#111113", title: SOLO_ORQUESTACION ? "Codestudio Orquestrador" : "Codestudio", icon: path.join(AQUI, "build", "icon.png"),
   });
   const sitio = new WebContentsView({
     webPreferences: { preload: path.join(AQUI, "precarga.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+      additionalArguments: SOLO_ORQUESTACION ? ["--codestudio-solo-orquestacion"] : [],
       webviewTag: true },   // solo esta ventana: el navegador del Editor (navegador.mjs revisa cada webview antes de adjuntarlo)
   });
   const barra = new WebContentsView({

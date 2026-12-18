@@ -18,7 +18,9 @@ local (Ollama). Em caso de conflito, manda o Heverton; depois, este arquivo.
   `scripts/` (ponte local/ajudante, agentes, publicação), `escritorio/`
   (Electron), `worker.js` + `wrangler.toml` (Cloudflare Worker e D1),
   `datos/` → `exportar_web.py` → `web/datos.js` e `web/interfaz_es.js`
-  (gerados: não editar à mão), `pruebas/` (suite), `migrations/` (D1).
+  (gerados: não editar à mão; o exportador também gera
+  `scripts/soluciones.mjs`, só servidor, nunca parte pública), `pruebas/`
+  (suite), `migrations/` (D1).
 - O nome do Worker e do banco continuam `treino-entrevista` /
   `treino-entrevista-db`, porque mudar trocaria o endereço. Segredos só nos
   segredos do Worker/ambiente: nunca em arquivos nem no chat.

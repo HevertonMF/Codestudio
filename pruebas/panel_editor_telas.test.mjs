@@ -11,6 +11,48 @@ function funcion(nombre, entorno) {
   return runInNewContext(`(${codigo[1]})`, entorno);
 }
 
+test("archivo cambiado fuera: avisa una vez y el diálogo deja mantener lo mío", () => {
+  const avisos = [];
+  const entorno = {
+    t: (texto, valores = {}) => texto.replace(/\{(\w+)\}/g, (_, k) => valores[k] ?? ""),
+    espacioPcVisible: () => true,
+    estadoIde: texto => avisos.push(texto),
+    pintarPestanasIde() {},
+  };
+  const registrar = funcion("registrarConflictoPcIde", entorno);
+  const est = { sucios: new Set(["a.py"]), pc: { conflictos: new Set() } };
+  for (let vez = 0; vez < 2; vez++) registrar(est, "a.py", 123);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /mudou no disco/);
+  registrar(est, "a.py", 124);
+  assert.equal(avisos.length, 2);
+  assert.match(html, /botonFaseIde\(t\("Manter o meu"\)/);
+  assert.match(html, /botonFaseIde\(t\("Recarregar do disco"\)/);
+  const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
+  assert.equal(local["Manter o meu"], "Mantener lo mío");
+});
+
+test("fechar abas em massa: outras/direita/salvas sem fechar as não salvas", () => {
+  const entorno = {};
+  entorno.cerrarPestanasIde = funcion("cerrarPestanasIde", entorno);
+  const est = { abiertos: ["a.js", "b.js", "c.js", "d.js"], activo: "c.js", derecha: "d.js",
+    sucios: new Set(["b.js"]) };
+  assert.deepEqual({ ...entorno.cerrarPestanasIde(est, "c.js", "otras") }, { cerradas: 2, quedaron: 1 });
+  assert.deepEqual(est.abiertos, ["b.js", "c.js"]);
+  assert.equal(est.activo, "c.js");
+  assert.equal(est.derecha, null);
+  // segunda vez: já não há nada para fechar e a não salva continua
+  assert.deepEqual({ ...entorno.cerrarPestanasIde(est, "c.js", "otras") }, { cerradas: 0, quedaron: 1 });
+  const derecha = { abiertos: ["a.js", "b.js", "c.js"], activo: "a.js", sucios: new Set() };
+  entorno.cerrarPestanasIde(derecha, "a.js", "derecha");
+  assert.deepEqual(derecha.abiertos, ["a.js"]);
+  const guardadas = { abiertos: ["a.js", "b.js", "c.js"], activo: "a.js", sucios: new Set(["c.js"]) };
+  entorno.cerrarPestanasIde(guardadas, "a.js", "guardadas");
+  assert.deepEqual(guardadas.abiertos, ["a.js", "c.js"]);
+  assert.match(html, /oncontextmenu = evento => menuPestanaIde/);
+  assert.match(html, /Fechar as outras abas/);
+});
+
 test("El panel alcanza un 40 % en Linux y restaura la altura y el estado al salir con Esc", () => {
   const estilos = new Map(), clases = new Map();
   const atributos = new Map();
@@ -157,6 +199,20 @@ test("una sola carpeta muestra su nombre y varias carpetas usan un selector", ()
   selector.value = "dos";
   selector.onchange();
   assert.equal(elegido, "dos");
+});
+
+test("selos por linguagem têm cor própria e a aba ganha PHP", () => {
+  const bloque = html.match(/const SELLOS_TIPO_IDE[\s\S]*?(?=const LENGUAJE_POR_EXT)/)[0];
+  const f = runInNewContext(`const escaparHtml = v => String(v); ${bloque} ({ datosSelloArchivoIde })`);
+  const extensiones = ["py", "js", "java", "php", "html", "css", "ts", "sql", "md", "json"];
+  const colores = extensiones.map(ext => f.datosSelloArchivoIde("arquivo." + ext).color);
+  assert.equal(new Set(colores).size, extensiones.length, colores.join(","));
+  const pestana = funcion("contenidoPestanaIde", {
+    ext: ruta => ruta.split(".").pop().toLowerCase(), escaparHtml: v => String(v), t: texto => texto });
+  assert.match(pestana("index.php", "index.php", false), /data-lenguaje="php">PHP</);
+  assert.match(pestana("dados.json", "dados.json", false), /data-lenguaje="json">JSON</);
+  for (const ext of extensiones)
+    assert.match(html, new RegExp(`data-selo-color="${ext}"|data-selo-tipo="${ext.toUpperCase()}"`), ext);
 });
 
 test("el aviso separa la sincronización de cuenta del estado sin internet", () => {

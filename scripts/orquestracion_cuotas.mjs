@@ -100,3 +100,14 @@ export function cuotasAgentes(ejecutableCodex) {
       .map(({ observada, ...d }) => d),
   };
 }
+
+// Cuota usada por una tarea: caída del restante mínimo entre el inicio y el fin,
+// solo cuando las dos lecturas existen (sin fuente no se inventa ningún número).
+export function restanteMinimo(ventanas) {
+  const valores = (ventanas || []).map(v => v?.restante).filter(Number.isFinite);
+  return valores.length ? Math.min(...valores) : null;
+}
+export function cuotaUsadaEntre(antes, despues) {
+  if (!Number.isFinite(antes) || !Number.isFinite(despues)) return null;
+  return Math.round(Math.max(0, antes - despues) * 10) / 10;
+}

@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 
 const VARIABLES_BASE = ["HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "USER", "LOGNAME",
+  // Windows: las CLIs buscan su sesión en USERPROFILE/APPDATA y los procesos necesitan SystemRoot/COMSPEC/PATHEXT
+  "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "COMSPEC", "PATHEXT", "TEMP", "TMP",
   "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
   "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
   "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"];
@@ -18,9 +20,11 @@ const VARIABLES_AGENTE = {
 function entornoBase(variables, preservarPath = false) {
   const casa = os.homedir();
   const delProceso = String(process.env.PATH || "").split(path.delimiter).filter(r => path.isAbsolute(r));
-  const propias = [path.join(casa, ".local/bin"), path.join(casa, ".npm-global/bin"), "/usr/local/bin", "/usr/bin", "/bin"];
+  const propias = process.platform === "win32" ? []
+    : [path.join(casa, ".local/bin"), path.join(casa, ".npm-global/bin"), "/usr/local/bin", "/usr/bin", "/bin"];
   const rutasPath = preservarPath ? [...delProceso, ...propias] : [...propias, ...delProceso];
-  const e = { PATH: [...new Set(rutasPath)].join(path.delimiter), TERM: "dumb", SHELL: "/bin/bash", GIT_TERMINAL_PROMPT: "0" };
+  const e = { PATH: [...new Set(rutasPath)].join(path.delimiter), TERM: "dumb", GIT_TERMINAL_PROMPT: "0" };
+  if (process.platform !== "win32") e.SHELL = "/bin/bash";
   for (const k of [...VARIABLES_BASE, ...variables]) {
     if (process.env[k] !== undefined) e[k] = process.env[k];
   }

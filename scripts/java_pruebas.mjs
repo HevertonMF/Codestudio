@@ -59,13 +59,13 @@ export async function correrJunit(raiz, archivo, metodo, { cobertura = false } =
   try {
     const salidaClases = path.join(tmp, "clases"), informes = path.join(tmp, "informes"), lista = path.join(tmp, "archivos.txt");
     fs.writeFileSync(lista, java.map(f => `"${f.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join("\n"));
-    const cp = [JAR, ...jars].join(":");
+    const cp = [JAR, ...jars].join(path.delimiter);
     // -proc:none: no ejecutar annotation processors que vengan en los .jar del proyecto
     const base = ["-d", salidaClases, "-cp", cp, "-proc:none", "-encoding", "UTF-8", "-nowarn"];
     // primero solo el archivo de prueba: javac busca en -sourcepath lo que use y compila solo eso
     // (un archivo roto que la prueba no usa ya no impide correrla); si falla, el modo de antes con todos los .java
     const raices = raicesFuente(raiz, abs, paquete);
-    let comp = raices.length ? await ejecutar("javac", [...base, "-sourcepath", raices.join(":"), abs], raiz) : { codigo: 1 };
+    let comp = raices.length ? await ejecutar("javac", [...base, "-sourcepath", raices.join(path.delimiter), abs], raiz) : { codigo: 1 };
     if (comp.codigo !== 0) {
       fs.rmSync(salidaClases, { recursive: true, force: true });
       const todo = await ejecutar("javac", [...base, `@${lista}`], raiz);
@@ -76,7 +76,7 @@ export async function correrJunit(raiz, archivo, metodo, { cobertura = false } =
     const exec = path.join(tmp, "jacoco.exec");
     // la ruta del .exec va en las opciones del agente (separadas por coma): el temporal no lleva comas ni «=»
     const agente = cobertura ? [`-javaagent:${AGENTE_JACOCO}=destfile=${exec},output=file,dumponexit=true`] : [];
-    const r = await ejecutar("java", [...agente, "-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"), ...seleccion,
+    const r = await ejecutar("java", [...agente, "-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(path.delimiter), ...seleccion,
       "--reports-dir", informes, "--disable-banner", "--details=none"], raiz);
     const resultados = leerInformes(informes, () => path.relative(raiz, abs).split(path.sep).join("/"));
     const respuesta = { resultados, codigo: r.codigo, salida: r.salida };
@@ -152,9 +152,9 @@ export async function correrJunitTodas(raiz) {
   try {
     const salidaClases = path.join(tmp, "clases"), informes = path.join(tmp, "informes"), lista = path.join(tmp, "archivos.txt");
     fs.writeFileSync(lista, java.map(f => `"${f.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join("\n"));
-    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", [JAR, ...jars].join(":"), "-proc:none", "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
+    const comp = await ejecutar("javac", ["-d", salidaClases, "-cp", [JAR, ...jars].join(path.delimiter), "-proc:none", "-encoding", "UTF-8", "-nowarn", `@${lista}`], raiz);
     if (comp.codigo !== 0) return { resultados: [], compilacion: comp.salida.replaceAll(raiz + "/", ""), codigo: comp.codigo };
-    const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(":"),
+    const r = await ejecutar("java", ["-jar", JAR, "execute", "--class-path", [salidaClases, ...jars].join(path.delimiter),
       ...clases.flatMap(c => ["--select-class", c]), "--reports-dir", informes, "--disable-banner", "--details=none"], raiz, 600_000);
     return { resultados: leerInformes(informes, clase => rutas[clase] || ""), codigo: r.codigo, salida: r.salida };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

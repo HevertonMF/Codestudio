@@ -17,6 +17,7 @@ if (!process.argv.includes("--registrar")) {
   fs.mkdirSync(path.join(sitio, "scripts"), { recursive: true });
   fs.copyFileSync(path.join(aqui, "..", "worker.js"), path.join(sitio, "worker.mjs"));   // .mjs: en el programa no hay "type": "module"
   fs.copyFileSync(path.join(aqui, "..", "scripts", "ia_completar.mjs"), path.join(sitio, "scripts", "ia_completar.mjs"));
+  fs.copyFileSync(path.join(aqui, "..", "scripts", "soluciones.mjs"), path.join(sitio, "scripts", "soluciones.mjs"));
   fs.cpSync(path.join(aqui, "..", "migrations"), path.join(sitio, "migrations"), { recursive: true });
   console.log("worker local copiado en", sitio);
   // las telas de web/ que el programa abre siempre (telas_locales.mjs): copia nueva cada vez, sin restos de la anterior

@@ -55,7 +55,7 @@ import { atenderMuse } from "./orquestracion_muse.mjs";   // el Muse como orques
 const CONFIG = path.join(os.homedir(), ".config", "codestudio", "puente.json");
 const ENTORNO_GRAFICO = { DISPLAY: process.env.DISPLAY || ":0", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "wayland-0",
   XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}` };
-const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(":");
+const PATH_COMPLETO = [path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/bin", process.env.PATH || ""].join(path.delimiter);
 const MAX_CUERPO = 6_000_000, MAX_PROCESOS = 4;
 
 // ---- configuración guardada (hashes de tokens y carpetas vinculadas) ----
@@ -545,7 +545,7 @@ export async function correrPytest(raiz, nodo, { cobertura = false } = {}) {
   try {
     // con .venv en el proyecto, pytest corre con ese python (ve los paquetes instalados allí)
     const r = await ejecutarArchivo(pythonDelProyecto(raiz) || "python3", [...args, "--junitxml", xml], { cwd: raiz, timeout: 300_000,
-      env: entornoProceso("pruebas", { PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, cobertura && COBERTURA_PY].filter(Boolean).join(":"),
+      env: entornoProceso("pruebas", { PATH: PATH_COMPLETO, PYTHONPATH: [raiz, PYTEST, cobertura && COBERTURA_PY].filter(Boolean).join(path.delimiter),
         PYTHONDONTWRITEBYTECODE: "1", ...(cobertura ? { COVERAGE_FILE: path.join(tmp, ".coverage") } : {}) }) });
     let texto = ""; try { texto = fs.readFileSync(xml, "utf8"); } catch {}
     const resultados = [];

@@ -2,7 +2,7 @@
   "name": "codestudio",
   "productName": "Codestudio",
   "version": "1.0.0",
-  "description": "Codestudio como programa de Linux: el editor del sitio con el ayudante del PC (terminal, Git, IAs, vídeos) incluido",
+  "description": "Codestudio como programa de Linux y Windows: el editor del sitio con el ayudante del PC (terminal, Git, IAs, vídeos) incluido",
   "author": "Heverton",
   "license": "UNLICENSED",
   "private": true,
@@ -10,7 +10,10 @@
   "scripts": {
     "iniciar": "electron .",
     "copiar": "node copiar_scripts.mjs",
-    "empaquetar": "node copiar_scripts.mjs && electron-builder --linux AppImage && node copiar_scripts.mjs --registrar"
+    "empaquetar": "node copiar_scripts.mjs && electron-builder --linux AppImage && node copiar_scripts.mjs --registrar",
+    "empaquetar:win": "node copiar_scripts.mjs && electron-builder --win nsis portable",
+    "empaquetar:orquestrador:linux": "node copiar_scripts.mjs && electron-builder --linux AppImage --config electron-builder.orquestrador.json",
+    "empaquetar:orquestrador:win": "node copiar_scripts.mjs && electron-builder --win nsis portable --config electron-builder.orquestrador.json"
   },
   "build": {
     "appId": "dev.hmfapps.codestudio",
@@ -50,7 +53,28 @@
           "Name": "Codestudio",
           "Comment": "Editor de código e treino de entrevista"
         }
-      }
+      },
+      "artifactName": "Codestudio-Linux.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Codestudio-Windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Codestudio",
+      "artifactName": "Codestudio-Windows.${ext}"
+    },
+    "portable": {
+      "artifactName": "Codestudio-Windows-Portable.${ext}"
     },
     "directories": {
       "output": "dist"
