@@ -24,24 +24,24 @@ Codestudio completo:
 
 ```sh
 # Linux
-curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | sh
+curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.sh | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
+irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
 ```
 
 Solo el Orquestrador:
 
 ```sh
 # Linux
-curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | CODESTUDIO_VARIANTE=orquestrador sh
+curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.sh | CODESTUDIO_VARIANTE=orquestrador sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-$env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
+$env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
 ```
 
 Notas honestas:

@@ -1,11 +1,11 @@
 # Instala o Codestudio (ou só o Orquestrador) no Windows, a partir dos
 # Releases do GitHub. Uso (PowerShell):
-#   irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
-#   $env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.ps1 | iex
+#   irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
+#   $env:CODESTUDIO_VARIANTE='orquestrador'; irm https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.ps1 | iex
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Repo = 'HevertonMF/treino-entrevista'
+$Repo = 'HevertonMF/Codestudio'
 $Variante = if ($env:CODESTUDIO_VARIANTE) { $env:CODESTUDIO_VARIANTE } else { 'completo' }
 switch ($Variante) {
     'completo'     { $Asset = 'Codestudio-Windows.exe';              $Nome = 'Codestudio' }

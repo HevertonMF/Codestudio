@@ -1,11 +1,11 @@
 #!/bin/sh
 # Instala o Codestudio (ou só o Orquestrador) no Linux, sem administrador, a partir
 # dos Releases do GitHub. Uso:
-#   curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/HevertonMF/treino-entrevista/main/instalar.sh | CODESTUDIO_VARIANTE=orquestrador sh
+#   curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/HevertonMF/Codestudio/main/instalar.sh | CODESTUDIO_VARIANTE=orquestrador sh
 set -eu
 
-REPO="HevertonMF/treino-entrevista"
+REPO="HevertonMF/Codestudio"
 VARIANTE="${CODESTUDIO_VARIANTE:-completo}"
 case "$VARIANTE" in
   completo)

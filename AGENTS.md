@@ -69,7 +69,7 @@ local (Ollama). Em caso de conflito, manda o Heverton; depois, este arquivo.
   arquivos ou verificar; cota desconhecida não conta como disponível;
   "o que X disse?" responde-se do registo, sem gastar agente pago.
 - Uma IA por arquivo de cada vez. Antes de mexer, confirmar a base real
-  (GitHub `HevertonMF/treino-entrevista`, privado, ou a cópia local que o
+  (GitHub `HevertonMF/Codestudio`, público, ou a cópia local que o
   Heverton indicar) — nunca reaplicar patches antigos às cegas.
 
 ## Segurança que já existe (não desfazer)

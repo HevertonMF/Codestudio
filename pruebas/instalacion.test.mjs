@@ -54,7 +54,7 @@ test("instalar.sh e instalar.ps1 descargan de Releases y verifican SHA-256", () 
   const ps1 = leer("instalar.ps1");
   execFileSync("sh", ["-n", path.join(raiz, "instalar.sh")]);
   for (const texto of [sh, ps1]) {
-    assert.match(texto, /HevertonMF\/treino-entrevista/);
+    assert.match(texto, /HevertonMF\/Codestudio/);
     assert.match(texto, /releases\/latest\/download/);
     assert.match(texto, /SHA256SUMS\.txt/);
     assert.match(texto, /CODESTUDIO_VARIANTE/);
@@ -82,9 +82,9 @@ test("workflow de release construye los 4 y publica assets + SHA256SUMS", () => 
 
 test("README trae los 4 comandos y las notas honestas", () => {
   const readme = leer("README.md");
-  assert.match(readme, /curl -fsSL https:\/\/raw\.githubusercontent\.com\/HevertonMF\/treino-entrevista\/main\/instalar\.sh \| sh/);
+  assert.match(readme, /curl -fsSL https:\/\/raw\.githubusercontent\.com\/HevertonMF\/Codestudio\/main\/instalar\.sh \| sh/);
   assert.match(readme, /CODESTUDIO_VARIANTE=orquestrador sh/);
-  assert.match(readme, /irm https:\/\/raw\.githubusercontent\.com\/HevertonMF\/treino-entrevista\/main\/instalar\.ps1 \| iex/);
+  assert.match(readme, /irm https:\/\/raw\.githubusercontent\.com\/HevertonMF\/Codestudio\/main\/instalar\.ps1 \| iex/);
   assert.match(readme, /\$env:CODESTUDIO_VARIANTE='orquestrador'/);
   assert.match(readme, /SmartScreen/);
   assert.match(readme, /gasta su cuota/);
