@@ -35,5 +35,10 @@ jobs:
       - name: Instalar dependencias
         run: npm ci --ignore-scripts
 
+      # La suite usa ffmpeg/ffprobe de verdad (vídeo y requisitos del PC)
+      # y la imagen ubuntu-latest no lo trae instalado.
+      - name: Instalar ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Correr la suite
         run: npm test
