@@ -9730,7 +9730,6 @@ SOFTWARE.
           botonFaseIde(t("Preparar para o exame…"), abrirPreparacionExamenIde),
           botonFaseIde(t("Notas do projeto…"), abrirNotasProyectoIde),
           botonFaseIde(t("Tarefas"), abrirTareasProyectoIde),
-          botonFaseIde(t("Atualizar por patch…"), abrirAplicarPatchIde),
           botonFaseIde(t("Git"), () => $("#ideGit").click()),
           botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
@@ -12673,6 +12672,15 @@ SOFTWARE.
         if (cual === "mysql") pintarBancosIde();
         if (cual === "pruebas") pintarPruebasIde();
         if (cual === "requisiciones") pintarRequisicionesIde();
+        if (cual === "previa" && window.codestudioNativo) {
+          const url = ide.urlFlaskTerminal || (sesionDepuracionIde?.est === ide ? sesionDepuracionIde.urlFlask : null);
+          if (url) {
+            const previa = $("#idePrevia"), destino = url.replace(/\/$/, "") + "/";
+            previa.removeAttribute("srcdoc");
+            if (previa.src !== destino) previa.src = destino;
+            mostrarNavegadorIde(true, false);
+          }
+        }
         $("#ide").classList.toggle("ver-puente", cual === "pc");
         $("#ideTerminalPc").hidden = cual !== "pc";
         if (cual === "pc") {
@@ -13837,6 +13845,11 @@ SOFTWARE.
         demora.hidden = preferenciasIde().autoguardado !== "demora";
         const formato = seccion(t("Formatar ao salvar"));
         for (const [e, nombre] of lenguajesFormatoIde()) campo(formato, claveFormatoIde(e), nombre, "checkbox");
+        if (window.codestudioNativo && ide?.pc) {
+          const atualizacao = seccion(t("Atualização do projeto"));
+          atualizacao.append(textoFaseIde("p", t("Aplique um arquivo .patch no projeto local após conferir os arquivos afetados."), "muted"),
+            botonFaseIde(t("Atualizar por patch…"), abrirAplicarPatchIde));
+        }
 
         const atajos = seccion(t("Atalhos"), "ide-preferencias-atajos");
         const estado = textoFaseIde("p", "", "muted"), lista = document.createElement("div");
