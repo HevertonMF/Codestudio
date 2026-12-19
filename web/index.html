@@ -9730,6 +9730,7 @@ SOFTWARE.
           botonFaseIde(t("Preparar para o exame…"), abrirPreparacionExamenIde),
           botonFaseIde(t("Notas do projeto…"), abrirNotasProyectoIde),
           botonFaseIde(t("Tarefas"), abrirTareasProyectoIde),
+          botonFaseIde(t("Atualizar por patch…"), abrirAplicarPatchIde),
           botonFaseIde(t("Git"), () => $("#ideGit").click()),
           botonFaseIde(t("Flask no PC"), () => abrirClienteHttpIde("pc")),
           botonFaseIde(t("Gerar app Flask desta base"), () => abrirGeneradorIde(true))
@@ -10381,7 +10382,6 @@ SOFTWARE.
           if (ev.target.closest("#ideProfesor")) return;
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
-          else if (ev.ctrlKey && ev.key.toLowerCase() === "c" && ide?.ejecutando && ev.target.closest("#ideSalida") && !ev.target.closest(".ide-terminal-entrada")) { ev.preventDefault(); detenerEjecucionIde(); }
           else if (ev.defaultPrevented) return;   // ya lo atendió el editor o la barra de búsqueda
           else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "p" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) { ev.preventDefault(); enfocarFiltroIde(); }
           else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ["f", "h"].includes(ev.key.toLowerCase()) && !$("#ideEditor").hidden && !ev.target.closest(".ide-terminal-linea")) { ev.preventDefault(); abrirBusquedaIde(ev.key.toLowerCase() === "h"); }
@@ -15402,6 +15402,48 @@ SOFTWARE.
           }));
           if (!tareas.length) lista.append(textoFaseIde("p", t("Nenhuma tarefa encontrada.")));
         });
+      }
+
+      async function abrirAplicarPatchIde() {
+        const est = ide;
+        if (!herramientasProyectoPcIde(est)) return;
+        const dialogo = dialogoFaseIde(t("Atualizar por patch"), "ide-herramienta-pc", "ideAplicarPatch");
+        const escolher = textoFaseIde("button", t("Escolher arquivo .patch"), "btn primary");
+        const arquivo = document.createElement("input"); arquivo.type = "file"; arquivo.accept = ".patch,.diff,text/plain"; arquivo.hidden = true;
+        const nome = textoFaseIde("p", t("Nenhum patch selecionado."), "muted");
+        const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
+        const aviso = textoFaseIde("p", "", "muted"); aviso.setAttribute("role", "status");
+        const aplicar = textoFaseIde("button", t("Aplicar patch"), "btn primary"); aplicar.disabled = true;
+        const cancelar = textoFaseIde("button", t("Cancelar"), "btn ghost");
+        let patch = "", pronto = false;
+        escolher.onclick = () => arquivo.click();
+        cancelar.onclick = () => dialogo.close();
+        arquivo.onchange = async () => {
+          const selecionado = arquivo.files?.[0]; if (!selecionado) return;
+          nome.textContent = selecionado.name;
+          aviso.textContent = t("Validando…"); aplicar.disabled = true; pronto = false;
+          try {
+            patch = await selecionado.text();
+            const r = await solicitarPuenteIde("/patch", { datos: { proyecto: est.ej.pc.id, patch, acao: "verificar" }, espera: 70000 });
+            lista.replaceChildren(...(r.arquivos || []).map(ruta => textoFaseIde("li", ruta)));
+            aviso.textContent = r.quantidade ? t("{n} arquivo(s) prontos para atualizar.", { n: r.quantidade }) : t("Patch válido.");
+            aplicar.disabled = false; pronto = true;
+          } catch (error) { lista.replaceChildren(); aviso.textContent = mensajeHerramientaPcIde(error); }
+        };
+        aplicar.onclick = async () => {
+          if (!pronto || aplicar.disabled) return;
+          if (!await confirmarDisenoIde(t("Aplicar patch ao projeto?"), {
+            aviso: t("Os arquivos listados serão alterados no projeto local."), aceptar: t("Aplicar patch")
+          })) return;
+          aplicar.disabled = true; aviso.textContent = t("Aplicando…");
+          try {
+            await solicitarPuenteIde("/patch", { datos: { proyecto: est.ej.pc.id, patch, acao: "aplicar" }, espera: 90000 });
+            await cargarTextosPcIde(est, true); await cargarBinariosPcIde(est); pintarArbolIde(); mostrarArchivoIde();
+            aviso.textContent = t("Patch aplicado. O projeto foi atualizado."); pronto = false;
+          } catch (error) { aviso.textContent = mensajeHerramientaPcIde(error); aplicar.disabled = false; }
+        };
+        const acoes = textoFaseIde("div", "", "ide-herramienta-acciones"); acoes.append(escolher, arquivo, aplicar, cancelar);
+        dialogo.append(acoes, nome, lista, aviso); dialogo.showModal();
       }
 
       function abrirPaletaIde(global = false) {
@@ -22484,21 +22526,8 @@ self.addEventListener("fetch", evento => {
         const puerto = Number(coincidencia?.[1]);
         if (puerto > 0 && puerto < 65536) {
           est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
-          mostrarPreviaFlaskPcIde(est);
         }
         sesion.salidaFlask = texto.slice(texto.lastIndexOf("\n") + 1).slice(-200);
-      }
-
-      function mostrarPreviaFlaskPcIde(est) {
-        if (!window.codestudioNativo || ide !== est || !est.urlFlaskTerminal) return;
-        const previa = $("#idePrevia");
-        if (!previa) return;
-        const url = est.urlFlaskTerminal.replace(/\/$/, "") + "/";
-        mostrarNavegadorIde(true, false);
-        if (previa.src !== url) {
-          previa.removeAttribute("srcdoc");
-          previa.src = url;
-        }
       }
 
       function leerResultadoTerminalClaudeIde(est, sesion, bytes) {
@@ -26030,7 +26059,7 @@ self.addEventListener("fetch", evento => {
         const campo = document.createElement("input"); campo.className = "ide-terminal-entrada"; campo.spellcheck = false; campo.autocomplete = "off";
         campo.setAttribute("aria-label", t("Resposta para o input() do programa"));
         caja.append(campo); s.append(caja);
-        campo.focus({ preventScroll: true });
+        if (!window.codestudioNativo || panelVisible) campo.focus({ preventScroll: true });
         s.scrollTop = s.scrollHeight;
         let pos = est.historialEntradas.length;
         campo.onkeydown = ev => {

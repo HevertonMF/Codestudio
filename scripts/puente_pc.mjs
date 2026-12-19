@@ -244,27 +244,29 @@ function iniciarProceso(ruta, comando, entrada = null) {
   procesos.set(id, p);
   return id;
 }
-function detenerProceso(p) {
-  try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} }
-  setTimeout(() => {
-    if (p.fin || !p.hijo?.pid) return;
-    try { process.kill(-p.hijo.pid, "SIGKILL"); } catch { try { p.hijo.kill("SIGKILL"); } catch {} }
-  }, 1200).unref();
-}
-function detenerProcesosAlCerrar(forzar = false) {
-  for (const p of procesos.values()) if (!p.fin && p.hijo?.pid) {
-    try { process.kill(-p.hijo.pid, forzar ? "SIGKILL" : "SIGTERM"); }
-    catch { try { p.hijo.kill(forzar ? "SIGKILL" : "SIGTERM"); } catch {} }
+function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} } }
+
+const MAX_PATCH = 6_000_000;
+async function aplicarPatchProyecto(raiz, texto, aplicar) {
+  if (typeof texto !== "string" || !texto.trim() || texto.length > MAX_PATCH) {
+    throw Object.assign(new Error("patch"), { status: 400, detalle: "O arquivo .patch está vazio ou excede 6 MB." });
   }
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-patch-"));
+  const arquivo = path.join(pasta, "atualizacao.patch");
+  try {
+    fs.writeFileSync(arquivo, texto, { encoding: "utf8", mode: 0o600 });
+    const arquivos = [...texto.matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)].map(m => m[2]).slice(0, 200);
+    const conferir = await executarGit(raiz, ["apply", "--check", "--whitespace=nowarn", arquivo], { timeout: 60_000 });
+    if (conferir.codigo !== 0) throw Object.assign(new Error("patch"), { status: 422, detalhe: (conferir.stderr || conferir.stdout).trim().slice(-3000) });
+    if (aplicar) {
+      const resultado = await ejecutarPatch(raiz, arquivo);
+      if (resultado.codigo !== 0) throw Object.assign(new Error("patch"), { status: 422, detalhe: (resultado.stderr || resultado.stdout).trim().slice(-3000) });
+    }
+    return { ok: true, aplicado: !!aplicar, arquivos, quantidade: arquivos.length };
+  } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
 }
-// Los comandos del terminal se lanzan en grupos separados; al cerrar el ayudante se
-// termina el grupo completo para no dejar Flask/Node/Python escuchando en segundo plano.
-process.once("exit", () => detenerProcesosAlCerrar(true));
-for (const [senal, codigo] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]]) {
-  process.once(senal, () => {
-    detenerProcesosAlCerrar();
-    setTimeout(() => { detenerProcesosAlCerrar(true); process.exit(128 + codigo); }, 1500).unref();
-  });
+function ejecutarPatch(raiz, arquivo) {
+  return ejecutarGit(raiz, ["apply", "--whitespace=nowarn", arquivo], { timeout: 60_000 });
 }
 
 // ---- Git ----
@@ -1185,6 +1187,10 @@ export async function atenderPuente(req, res, cabeceras) {
       const c = await leerCuerpo(req), carpeta = await elegirCarpetaEnPc(c.nombre || "projeto");
       if (!carpeta) return responder(400, { error: "cancelado" });
       return responder(200, vincularCarpeta(c.nombre || path.basename(carpeta), carpeta));
+    }
+    if (req.method === "POST" && ruta === "/pc/patch") {
+      const c = await leerCuerpo(req), raiz = fs.realpathSync(carpetaDe(c.proyecto));
+      return responder(200, await aplicarPatchProyecto(raiz, c.patch, c.accion === "aplicar"));
     }
     if (req.method === "POST" && ruta === "/pc/ejecutar") {
       const c = await leerCuerpo(req);
