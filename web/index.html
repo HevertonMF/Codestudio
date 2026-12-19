@@ -150,6 +150,11 @@
     .ide-lienzo-editor > .CodeMirror { flex:1; min-width:0; }
     .ide-canal-minimapa { flex:0 0 clamp(48px, 7vw, 88px); position:relative; border-left:1px solid var(--line); }
     .ide-minimapa { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; touch-action:none; }
+    .ide-minimapa-ventana {
+      position:absolute; inset:0 0 auto; pointer-events:none; box-sizing:border-box;
+      background:color-mix(in srgb, currentColor 15%, transparent);
+      border:1px solid color-mix(in srgb, currentColor 55%, transparent);
+    }
     .ide-minimapa:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
     .ide-proyectos-abiertos:not([hidden]) { display:flex; gap:var(--espacio-1); overflow:auto; padding:var(--espacio-1) var(--espacio-2); border-bottom:1px solid var(--line); }
     .ide-proyectos-abiertos { align-items:center; }
@@ -4897,6 +4902,7 @@
       outline:2px solid #a78bfa; outline-offset:2px; box-shadow:0 0 0 5px rgba(107, 94, 255, .3);
     }
   </style>
+  <link rel="stylesheet" href="vidrio-guardado.css">
 </head>
 <body>
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -4953,7 +4959,38 @@
 
   <script type="text/plain" id="workerSrc">
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
-let py = null, idActual = 0;
+let py = null, idActual = 0, instalacionFlask = null;
+async function cargarDependenciasPython(codigos) {
+  const analisis = py.pyimport("pyodide.code");
+  const modulos = new Set();
+  try {
+    for (const codigo of codigos) {
+      let encontrados;
+      try {
+        encontrados = analisis.find_imports(codigo);
+        for (const nombre of encontrados.toJs()) modulos.add(nombre);
+      } catch (_) {
+        // Un archivo con sintaxis incompleta no impide cargar los imports del resto.
+      } finally { encontrados?.destroy(); }
+    }
+  } finally { analisis.destroy(); }
+  if (!modulos.size) return;
+  const importacion = nombre => "import " + nombre;
+  try {
+    await py.loadPackagesFromImports([...modulos].map(importacion).join("\n"));
+  } catch (_) {
+    for (const nombre of modulos) { try { await py.loadPackagesFromImports(importacion(nombre)); } catch (_) {} }
+  }
+}
+
+function asegurarFlask() {
+  if (!instalacionFlask) instalacionFlask = (async () => {
+    await py.loadPackage("micropip");
+    const pip = py.pyimport("micropip");
+    try { await pip.install("flask"); } finally { pip.destroy(); }
+  })().catch(error => { instalacionFlask = null; throw error; });
+  return instalacionFlask;
+}
 // terminal interactivo: la salida se manda en vivo y input() espera la línea en un SharedArrayBuffer
 self.salidaEnVivo = texto => self.postMessage({ id: idActual, evento: "salida", texto });
 self.leerLineaEnVivo = () => {
@@ -4999,11 +5036,10 @@ self.onmessage = async (e) => {
     if (m.type === "pruebas") await py.loadPackage("micropip");
     if (["exec", "pruebas"].includes(m.type) && m.datos) {
       const pys = (m.datos.archivos || []).filter(a => !a.binario && /\.py$/.test(a.ruta)).map(a => a.contenido);
-      for (const c of pys) { try { await py.loadPackagesFromImports(c); } catch (_) {} }
+      await cargarDependenciasPython(pys);
       await py.loadPackage("sqlite3");   // el MySQL simulado guarda en SQLite
       if (pys.some(c => /^\s*(from|import)\s+flask\b/m.test(c))) {
-        await py.loadPackage("micropip");
-        await py.pyimport("micropip").install("flask");
+        await asegurarFlask();
       }
     }
     py.globals.set("_datos_json", JSON.stringify(m.datos ?? null));
@@ -7074,6 +7110,7 @@ finally:
 _resultado["stdout"] = _bufer.getvalue()[:5000]
 json.dumps(_resultado)
   </script>
+  <script src="vidrio-guardado.js"></script>
   <script src="datos.js"></script>
   <script src="interfaz_es.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
@@ -8922,17 +8959,19 @@ SOFTWARE.
           const c = mapa.get(resolver(fuente));
           return c != null ? "<script" + a + b + ">" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>" : tag;
         });
+        // Los reemplazos de recursos recorren la página, no la copia serializada del proyecto.
+        html = conImagenes(html);
         // el puente de archivos va antes de cualquier script de la página
         // solo vale un <head> que esté antes del primer <script>: dentro del código puede haber textos como "<head>" (p. ej. preguntas de HTML)
         const puente = puenteArchivosPrevia(e, ruta), primerScript = html.search(/<script\b/i), cabezaHallada = html.match(/<head\b[^>]*>/i);
         const cabeza = cabezaHallada && (primerScript < 0 || cabezaHallada.index < primerScript) ? cabezaHallada : null;
         const doctype = !cabeza && html.match(/^\s*<!doctype[^>]*>/i);
-        html = cabeza ? html.replace(cabeza[0], cabeza[0] + puente) : doctype ? doctype[0] + puente + html.slice(doctype[0].length) : puente + html;
+        html = cabeza ? html.replace(cabeza[0], () => cabeza[0] + puente) : doctype ? doctype[0] + puente + html.slice(doctype[0].length) : puente + html;
         // en el móvil, las cajas del proyecto con letra menor de 16 px hacen que el navegador haga zoom al tocarlas;
         // solo en la vista previa (los archivos del proyecto no cambian)
         html += "<style>@media (pointer: coarse) { input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable] { font-size: 16px !important; } }</style>";
         html += DEMO_PREVIA;
-        return conImagenes(html);
+        return html;
       }
       // Para el vídeo automático de la pestaña Admin: la app pide la lista de cosas que se pueden tocar y las toca (solo responde a la app que la abrió)
       const DEMO_PREVIA = "<script>(()=>{let els=[];addEventListener('message',ev=>{const d=ev.data;if(ev.source!==parent||!d||!d.__demo)return;const r=x=>parent.postMessage(Object.assign({__demo:d.__demo},x),'*');" +
@@ -8970,6 +9009,7 @@ SOFTWARE.
       // Cada ejercicio conserva su propio estado: cambiar de ejercicio o de vista no pierde lo que no se guardó.
       const estadosIde = new Map();   // id del ejercicio -> { ej, archivos, abiertos, activo, sucios:Set, docs:Map, ejecutando }
       let profesorIde = null;
+      let desmontarVidrioGuardadoIde;
       let ide = null;                 // estado del ejercicio abierto ahora
       const ICONO_FAMILIA = { py: "codigo", js: "codigo", html: "codigo", htm: "codigo", css: "codigo", java: "codigo", php: "codigo", sh: "codigo", xml: "codigo",
         sql: "bd", db: "bd", sqlite: "bd", sqlite3: "bd", json: "datos", csv: "datos",
@@ -9559,7 +9599,11 @@ SOFTWARE.
             if (est.pc?.recargando) return;
             if (!est.sucios.has(ruta)) {
               est.sucios.add(ruta);
-              if (ide === est) { pintarPestanasIde(); pintarArbolIde(); estadoIde(); }
+              if (ide === est) {
+                pintarPestanasIde();
+                if (est.pc) actualizarSelloGuardadoPcIde(est, ruta); else pintarArbolIde();
+                estadoIde();
+              }
             }
             if (ide === est) {
               programarBorradorIde();
@@ -10117,6 +10161,33 @@ SOFTWARE.
         // clic en el terminal: vuelve a la línea de respuesta (sin estorbar si estás seleccionando texto)
         $("#ideSalida").onclick = () => { const c = $(".ide-terminal-entrada"); if (c && (!getSelection() || getSelection().isCollapsed)) c.focus(); };
         $("#ideGuardar").onclick = editorPrograma ? guardarArchivoActivoIde : guardarIde;
+        if (editorPrograma && window.VidrioGuardadoIde) {
+          desmontarVidrioGuardadoIde?.();
+          const boton = $("#ideGuardar");
+          const ancla = document.createElement("span");
+          ancla.className = "ide-vidrio-guardado";
+          boton.after(ancla);
+          desmontarVidrioGuardadoIde = window.VidrioGuardadoIde.montar(ancla, {
+            salvar: t("Salvar"),
+            salvando: t("Salvando…"),
+            salvo: t("✓ Salvo").replace("✓ ", ""),
+            fallo: t("Salvar") + " ↻",
+            reiniciar: 1650,
+            accion: async () => {
+              const est = ide;
+              const ruta = rutaDelEditorIde(editorActivoLspIde());
+              if (!est || !ruta || est.guardando || est.formateandoGuardado ||
+                  !est.archivos.some(archivo => archivo.ruta === ruta)) throw new Error("Guardado no disponible");
+              await mostrarEstadoPendienteGuardarIde();
+              if (ide !== est || !est.archivos.some(archivo => archivo.ruta === ruta)) throw new Error("Guardado no disponible");
+              await guardarIde(ruta);
+              if (ide !== est || est.sucios.has(ruta) || est.pc?.conflictos?.has(ruta)) {
+                throw new Error("Guardado pendiente");
+              }
+            }
+          });
+          boton.dataset.vidrio = "";
+        }
         $("#ideNuevo").onclick = nuevoArchivoIde;
         $("#ideNuevaCarpeta").onclick = () => nuevaCarpetaIde();
         $("#ideCodi").onclick = () => alternarChatIde();
@@ -10451,6 +10522,35 @@ SOFTWARE.
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
         });
       }
+      function raizArbolProyectoIde(est) {
+        return est?.ej.pc && $(`#ideArbol [data-proyecto-raiz="${CSS.escape(est.ej.pc.id)}"]`);
+      }
+
+      function actualizarSeleccionArbolIde() {
+        if (!ide.pc) { pintarArbolIde(); return; }
+        const raiz = raizArbolProyectoIde(ide);
+        if (!raiz) return;
+        for (const [clase, ruta] of [["active", ide.activo], ["lado", ide.derecha]]) {
+          const anterior = raiz.querySelector(".ide-fila." + clase);
+          const actual = ruta ? raiz.querySelector(`.ide-fila[data-ide-mover="${CSS.escape(ruta)}"]`) : null;
+          if (anterior === actual) continue;
+          anterior?.classList.remove(clase);
+          actual?.classList.add(clase);
+        }
+      }
+
+      function actualizarSelloGuardadoPcIde(est, ruta) {
+        const abrir = raizArbolProyectoIde(est)?.querySelector(`[data-ide-arch="${CSS.escape(ruta)}"]`);
+        if (!abrir) return;
+        const punto = abrir.querySelector(".ide-arch-sucio");
+        if (est.sucios.has(ruta)) {
+          if (punto) return;
+          const marca = textoFaseIde("span", "●", "ide-arch-sucio");
+          marca.title = t("Alterações não salvas");
+          abrir.append(marca);
+        } else punto?.remove();
+      }
+
       function abrirArchivoIde(ruta, enfocar = true) {
         if (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide) && ruta.startsWith("videos/") && videoDelProyectoIde(ruta)) {
           void abrirEditorVideoIde(ruta);
@@ -10459,7 +10559,7 @@ SOFTWARE.
         if (profesorIde?.est === ide && ruta !== ide.activo) limpiarMarcaProfesorIde(profesorIde);
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
-        ide.activo = ruta; pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde(enfocar);
+        ide.activo = ruta; pintarPestanasIde(); actualizarSeleccionArbolIde(); mostrarArchivoIde(enfocar);
       }
       // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
       const TESSERACT = ["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"];
@@ -10601,64 +10701,90 @@ SOFTWARE.
 
       const ambitosMigasEditorIde = new WeakMap();
 
-      function funcionEnCursorIde(cm, extension) {
+      function funcionEnCursorIde(cm, extension, inmediata = false) {
         const doc = cm.getDoc(), generacion = doc.changeGeneration();
         let cache = ambitosMigasEditorIde.get(doc);
-        if (!cache || cache.generacion !== generacion) {
-          cache = { generacion, funciones: [] };
+        if (!cache) {
+          cache = { generacion: null, solicitada: null, temporizador: 0, funciones: [] };
           ambitosMigasEditorIde.set(doc, cache);
-          const python = extension === "py";
-          for (let inicio = 0; inicio < cm.lineCount(); inicio++) {
-            const texto = cm.getLine(inicio), sangria = texto.match(/^\s*/)[0].length;
-            const asignada = !python && texto.match(/^\s*(?:(?:export|const|let|var)\s+)*([$\w]+)\s*[:=]\s*(?:async\s+)?(?=function\b|\(|[$\w]+\s*=>)/);
-            const declaracion = python ? texto.match(/^\s*(?:async\s+)?def\s+([\p{ID_Start}_][\p{ID_Continue}]*)(?=\s*\()/u)
-              : asignada || texto.match(/\bfunction\s*\*?\s*([$\w]+)\s*\(/)
-                || texto.match(/^\s*(?:(?:static|async|get|set)\s+)*(?!if\b|for\b|while\b|switch\b|catch\b|with\b)([$\w]+)\s*\([^)]*\)\s*\{/);
-            if (!declaracion) continue;
-            const columna = declaracion.index + declaracion[0].search(/\S/);
-            if (/comment|string/.test(cm.getTokenTypeAt({ line: inicio, ch: columna + 1 }) || "")) continue;
-            let fin = inicio, cierre = null, profundidad = 0;
-            let flecha = false, expresion = false, esFuncion = !asignada;
-            // Solo cuentan delimitadores de código. La firma puede ocupar varias líneas.
-            firma: for (let linea = inicio; linea < cm.lineCount(); linea++) {
-              for (const token of cm.getLineTokens(linea)) {
-                if ((linea === inicio && token.start < columna) || /comment|string/.test(token.type || "")) continue;
-                if (token.start === token.end || !token.string.trim()) continue;
-                if (token.string === "function" && asignada && !profundidad) esFuncion = true;
-                if (!profundidad && token.string === "=>") esFuncion = flecha = true;
-                else if (esFuncion && !profundidad && !expresion && token.string === (python ? ":" : "{")) {
-                  cierre = { line: linea, ch: token.start };
-                  break firma;
-                } else if (flecha && !expresion) expresion = true;
-                if (/^[([]$/.test(token.string)) profundidad++;
-                if (/^[)\]]$/.test(token.string)) profundidad = Math.max(0, profundidad - 1);
-              }
-              if (flecha) fin = linea;
-              if (!profundidad && (python || expresion || !esFuncion || !/^\s*\{/.test(cm.getLine(linea + 1) || ""))) break;
-            }
-            if (cierre && python) {
-              fin = cierre.line;
-              if (!cm.getLine(fin).slice(cierre.ch + 1).replace(/#.*$/, "").trim()) {
-                for (let linea = fin + 1; linea < cm.lineCount(); linea++) {
-                  const siguiente = cm.getLine(linea);
-                  if (!siguiente.trim()) continue;
-                  const nivel = siguiente.match(/^\s*/)[0].length;
-                  if (nivel <= sangria) {
-                    if (siguiente.trimStart().startsWith("#")) continue;
-                    break;
-                  }
-                  fin = linea;
-                }
-              }
-            } else if (cierre) {
-              const pareja = cm.findMatchingBracket(cierre, { afterCursor: true, maxScanLines: cm.lineCount() });
-              if (pareja?.match) fin = pareja.to.line;
-            } else if (!python && !flecha) continue;
-            cache.funciones.push({ nombre: declaracion[1], inicio, fin, columna });
+        }
+        if (cache.generacion !== generacion) {
+          const indexar = () => {
+            cache.funciones = indexarFuncionesMigasIde(cm, extension);
+            cache.generacion = doc.changeGeneration();
+          };
+          if (inmediata) {
+            clearTimeout(cache.temporizador);
+            cache.temporizador = 0;
+            indexar();
+          } else if (!cache.temporizador || cache.solicitada !== generacion) {
+            clearTimeout(cache.temporizador);
+            cache.solicitada = generacion;
+            // Guardar el índice previo mientras se escribe evita recorrer el documento por cada tecla.
+            cache.temporizador = setTimeout(() => {
+              cache.temporizador = 0;
+              if (editorActivoLspIde() !== cm || cm.getDoc() !== doc) return;
+              indexar();
+              pintarMigasEditorIde(cm);
+            }, 180);
           }
         }
         const linea = cm.getCursor().line;
         return cache.funciones.findLast(({ inicio, fin }) => inicio <= linea && linea <= fin);
+      }
+
+      function indexarFuncionesMigasIde(cm, extension) {
+        const funciones = [];
+        const python = extension === "py";
+        for (let inicio = 0; inicio < cm.lineCount(); inicio++) {
+          const texto = cm.getLine(inicio), sangria = texto.match(/^\s*/)[0].length;
+          const asignada = !python && texto.match(/^\s*(?:(?:export|const|let|var)\s+)*([$\w]+)\s*[:=]\s*(?:async\s+)?(?=function\b|\(|[$\w]+\s*=>)/);
+          const declaracion = python ? texto.match(/^\s*(?:async\s+)?def\s+([\p{ID_Start}_][\p{ID_Continue}]*)(?=\s*\()/u)
+            : asignada || texto.match(/\bfunction\s*\*?\s*([$\w]+)\s*\(/)
+              || texto.match(/^\s*(?:(?:static|async|get|set)\s+)*(?!if\b|for\b|while\b|switch\b|catch\b|with\b)([$\w]+)\s*\([^)]*\)\s*\{/);
+          if (!declaracion) continue;
+          const columna = declaracion.index + declaracion[0].search(/\S/);
+          if (/comment|string/.test(cm.getTokenTypeAt({ line: inicio, ch: columna + 1 }) || "")) continue;
+          let fin = inicio, cierre = null, profundidad = 0;
+          let flecha = false, expresion = false, esFuncion = !asignada;
+          // Solo cuentan delimitadores de código. La firma puede ocupar varias líneas.
+          firma: for (let linea = inicio; linea < cm.lineCount(); linea++) {
+            for (const token of cm.getLineTokens(linea)) {
+              if ((linea === inicio && token.start < columna) || /comment|string/.test(token.type || "")) continue;
+              if (token.start === token.end || !token.string.trim()) continue;
+              if (token.string === "function" && asignada && !profundidad) esFuncion = true;
+              if (!profundidad && token.string === "=>") esFuncion = flecha = true;
+              else if (esFuncion && !profundidad && !expresion && token.string === (python ? ":" : "{")) {
+                cierre = { line: linea, ch: token.start };
+                break firma;
+              } else if (flecha && !expresion) expresion = true;
+              if (/^[([]$/.test(token.string)) profundidad++;
+              if (/^[)\]]$/.test(token.string)) profundidad = Math.max(0, profundidad - 1);
+            }
+            if (flecha) fin = linea;
+            if (!profundidad && (python || expresion || !esFuncion || !/^\s*\{/.test(cm.getLine(linea + 1) || ""))) break;
+          }
+          if (cierre && python) {
+            fin = cierre.line;
+            if (!cm.getLine(fin).slice(cierre.ch + 1).replace(/#.*$/, "").trim()) {
+              for (let linea = fin + 1; linea < cm.lineCount(); linea++) {
+                const siguiente = cm.getLine(linea);
+                if (!siguiente.trim()) continue;
+                const nivel = siguiente.match(/^\s*/)[0].length;
+                if (nivel <= sangria) {
+                  if (siguiente.trimStart().startsWith("#")) continue;
+                  break;
+                }
+                fin = linea;
+              }
+            }
+          } else if (cierre) {
+            const pareja = cm.findMatchingBracket(cierre, { afterCursor: true, maxScanLines: cm.lineCount() });
+            if (pareja?.match) fin = pareja.to.line;
+          } else if (!python && !flecha) continue;
+          funciones.push({ nombre: declaracion[1], inicio, fin, columna });
+        }
+        return funciones;
       }
 
       function pintarMigasEditorIde(cm = editorActivoLspIde()) {
@@ -10682,7 +10808,10 @@ SOFTWARE.
         ];
         if (funcion) {
           const botonFuncion = botonFaseIde(funcion.nombre + "()", () => {
-            const pos = { line: funcion.inicio, ch: funcion.columna };
+            const actual = funcionEnCursorIde(cm, extension, true);
+            pintarMigasEditorIde(cm);
+            if (!actual || actual.nombre !== funcion.nombre) return;
+            const pos = { line: actual.inicio, ch: actual.columna };
             cm.focus(); cm.setCursor(pos); cm.scrollIntoView(pos, 32);
           });
           botonFuncion.classList.add("ide-migas-funcion");   // la función actual va en azul (--ed-funcion) en el programa
@@ -10744,19 +10873,35 @@ SOFTWARE.
           return;
         }
         editor.hidden = false; vista.hidden = true;
-        ide.cm.swapDoc(docDe(a.ruta)); alCambiarDocIde(); pintarDivisionIde();
+        const documento = docDe(a.ruta);
+        ide.cm.swapDoc(documento); alCambiarDocIde(); pintarDivisionIde();
         pintarPuntosIde(ide.cm, ide.cm.getDoc());
         if (ide.pc) {
           pintarAutoriaGitIde(ide);
           pintarMergeGitIde(ide);
         }
         const est = ide, cm = ide.cm;
-        setTimeout(() => {
-          if (ide !== est || ide.cm !== cm) return;
-          ide.cm.refresh();
-          restaurarPosicionIde(ide.cm, ide.posiciones);
-          if (enfocar && ide.cm.getWrapperElement().getClientRects().length) ide.cm.focus();
-        }, 0);
+        requestAnimationFrame(() => {
+          if (ide !== est || ide.cm !== cm || cm.getDoc() !== documento || ide.activo !== a.ruta) return;
+          if (actualizarMedidasCodeMirrorIde(cm, est.posiciones) && enfocar) cm.focus();
+        });
+      }
+
+      // Deja que se vea el estado pendiente antes de formatear o guardar.
+      // El límite también permite guardar si la ventana se oculta entre cuadros.
+      function mostrarEstadoPendienteGuardarIde() {
+        if (document.visibilityState !== "visible") return Promise.resolve();
+        return new Promise(resolver => {
+          let segundo = 0;
+          const continuar = () => {
+            clearTimeout(limite);
+            cancelAnimationFrame(primero);
+            cancelAnimationFrame(segundo);
+            resolver();
+          };
+          const primero = requestAnimationFrame(() => { segundo = requestAnimationFrame(continuar); });
+          const limite = setTimeout(continuar, 180);
+        });
       }
 
       function guardarArchivoActivoIde() {
@@ -11227,11 +11372,21 @@ SOFTWARE.
         const rutaEjecutar = (!comprobar && perfilActivo?.ruta) || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         const perfil = !comprobar || perfilActivo?.ruta === rutaEjecutar ? perfilActivo : null;
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
-        if (est.pc) {
-          await cargarTextosPcIde(est); await cargarBinariosPcIde(est);
+        const entrada = est.archivos.find(archivo => archivo.ruta === rutaEjecutar);
+        const extensionEntrada = ext(rutaEjecutar);
+        if (est.pc && entrada && !entrada.binario) {
+          if ((entrada.pendientePc || entrada.actualizarPc) && !est.sucios.has(rutaEjecutar)) await leerArchivoPcIde(est, entrada);
           if (!espacioPcVisible(est) || est.ejecutando) return;
-          if (est.archivos.find(a => a.ruta === rutaEjecutar)?.pendientePc) {
+          if (entrada.pendientePc) {
             estadoIde(t("Não foi possível carregar o arquivo para executar no navegador.")); return;
+          }
+          // Solo Python y la vista HTML usan el conjunto de archivos del proyecto.
+          // Java y Node leen sus dependencias directamente del disco.
+          if (["py", "html", "htm"].includes(extensionEntrada)) {
+            // En una ejecución en frío, Python puede arrancar mientras se preparan los archivos.
+            if (extensionEntrada === "py") void asegurarPython().catch(() => {});
+            await Promise.all([cargarTextosPcIde(est), cargarBinariosPcIde(est)]);
+            if (!espacioPcVisible(est) || est.ejecutando || !est.archivos.includes(entrada) || entrada.ruta !== rutaEjecutar) return;
           }
         }
         sincronizarDocs(est);
@@ -11254,7 +11409,8 @@ SOFTWARE.
         let turnoResultado;
         try {
           const e2 = ext(a.ruta), proyecto = { ...est.ej, archivos: est.pc ? est.archivos.filter(a => !a.pendientePc) : est.archivos };
-          mostrarNavegadorIde(false); salida.hidden = false; ajustarAlturasIde();
+          salida.hidden = false;
+          if (e2 !== "html" && e2 !== "htm") mostrarNavegadorIde(false);
           if (servidorIde) await detenerServidorIde();   // trae lo que la app guardó antes de volver a ejecutar
           if (depuracion?.detenida) return;
           if (seguirResultado && ["py", "js", "sql", "html", "htm"].includes(e2)) turnoResultado = iniciarEjecucionClaudeIde(est);
@@ -11306,7 +11462,7 @@ SOFTWARE.
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
             consolaPrevia = { est, lineas: 0, turnoResultado };
-            mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta); ajustarAlturasIde();
+            mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
             if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
             return true;
           } else if (e2 === "js") {
@@ -12060,9 +12216,11 @@ SOFTWARE.
         lienzo.tabIndex = 0;
         const cuerpo = textoFaseIde("div", "", "ide-lienzo-editor");
         const canal = textoFaseIde("div", "", "ide-canal-minimapa");
-        canal.append(lienzo); envoltura.before(cuerpo); cuerpo.append(envoltura, canal);
-        const capa = document.createElement("canvas"), salida = lienzo.getContext("2d"), trazos = capa.getContext("2d");
-        let reloj = 0, sucio = true, fondo, escala;
+        const ventanaVisible = textoFaseIde("span", "", "ide-minimapa-ventana");
+        ventanaVisible.setAttribute("aria-hidden", "true");
+        canal.append(lienzo, ventanaVisible); envoltura.before(cuerpo); cuerpo.append(envoltura, canal);
+        const trazos = lienzo.getContext("2d");
+        let reloj = 0, pausaEdicion = 0, sucio = true, fondo, escala;
         const pintar = () => {
           reloj = 0;
           const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
@@ -12071,9 +12229,10 @@ SOFTWARE.
           escala = Math.min(3, alto / lineas);
           if (sucio || lienzo.width !== ancho || lienzo.height !== alto) {
             sucio = false;
-            lienzo.width = capa.width = ancho; lienzo.height = capa.height = alto;
+            lienzo.width = ancho; lienzo.height = alto;
             const estilo = getComputedStyle(envoltura);
             fondo = estilo.color;
+            ventanaVisible.style.color = fondo;
             const colores = Object.fromEntries(Object.entries(variables).map(([tipo, variable]) => [tipo, estilo.getPropertyValue(variable).trim()]));
             trazos.fillStyle = estilo.backgroundColor; trazos.fillRect(0, 0, ancho, alto);
             const paso = Math.max(1, Math.ceil(lineas / Math.min(500, alto)));
@@ -12091,23 +12250,31 @@ SOFTWARE.
             }
             trazos.globalAlpha = 1;
           }
-          salida.clearRect(0, 0, ancho, alto); salida.drawImage(capa, 0, 0);
           const { top, clientHeight } = cm.getScrollInfo();
           const desde = (cm.lineAtHeight(top, "local") - primero) * escala;
           const hasta = (cm.lineAtHeight(top + clientHeight, "local") - primero + 1) * escala;
           const ventana = Math.max(5, hasta - desde), y = Math.max(0, Math.min(alto - ventana, desde));
-          salida.fillStyle = salida.strokeStyle = fondo;
-          salida.globalAlpha = 0.15; salida.fillRect(0, y, ancho, ventana);
-          salida.globalAlpha = 0.55; salida.strokeRect(0.5, y + 0.5, ancho - 1, ventana - 1);
-          salida.globalAlpha = 1;
+          ventanaVisible.style.height = Math.min(ventana, alto) + "px";
+          ventanaVisible.style.transform = "translateY(" + y + "px)";
         };
         const programar = () => { if (!reloj && !canal.hidden) reloj = requestAnimationFrame(pintar); };
-        const invalidar = () => { sucio = true; programar(); };
+        const invalidar = () => {
+          clearTimeout(pausaEdicion);
+          sucio = true;
+          programar();
+        };
+        const esperarEdicion = () => {
+          clearTimeout(pausaEdicion);
+          if (!canal.hidden) pausaEdicion = setTimeout(invalidar, 140);
+        };
         cm.actualizarMinimapaIde = () => {
           canal.hidden = !leerAjusteIde("ideMinimapa", true);
           cm.refresh(); invalidar();
         };
-        for (const evento of ["changes", "swapDoc", "refresh"]) cm.on(evento, invalidar);
+        // Durante la escritura, el indicador puede moverse sobre la última imagen.
+        // Volver a colorear el minimapa espera a que termine la ráfaga de cambios.
+        cm.on("changes", esperarEdicion);
+        for (const evento of ["swapDoc", "refresh"]) cm.on(evento, invalidar);
         cm.on("scroll", programar); cm.on("viewportChange", programar);
         const mover = evento => {
           if (!escala) return;
@@ -19273,7 +19440,7 @@ SOFTWARE.
             if (est.activo === ruta) est.activo = est.abiertos.at(-1) || null;
             guardarSesionIde(est);
             pintarPestanasIde();
-            if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
+            if (est === ide) { actualizarSeleccionArbolIde(); mostrarArchivoIde(); }
           };
           grupo.append(cerrar); fragmento.append(grupo);
         }
@@ -21645,10 +21812,11 @@ self.addEventListener("fetch", evento => {
             for (const a of est.archivos) {
               if ((rutaActiva && a.ruta !== rutaActiva) || !est.sucios.has(a.ruta)) continue;
               if (!a.faltaPc && !est.pc.conflictos.has(a.ruta)) await escribirArchivoPcIde(est, a);
+              if (espacioPcVisible(est)) actualizarSelloGuardadoPcIde(est, a.ruta);
               if (est.pc.conflictos.has(a.ruta) && (!conflicto || a.ruta === est.activo)) conflicto = a;
             }
             if (espacioPcVisible(est)) {
-              pintarPestanasIde(); pintarArbolIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo"));
+              pintarPestanasIde(); estadoIde(est.sucios.size ? undefined : t("✓ Salvo"));
               if (conflicto) abrirConflictoPcIde(est, conflicto);
             }
           });
@@ -25097,6 +25265,36 @@ self.addEventListener("fetch", evento => {
         guardarModoIde();
       }
 
+      const medidasCodeMirrorIde = new WeakMap();
+      const cuadrosMedidasEditorIde = new WeakSet();
+
+      function actualizarMedidasCodeMirrorIde(cm, posiciones) {
+        const marco = cm.getWrapperElement();
+        const ancho = marco.clientWidth, alto = marco.clientHeight;
+        if (!ancho || !alto) {
+          medidasCodeMirrorIde.delete(cm);
+          return false;
+        }
+        const anteriores = medidasCodeMirrorIde.get(cm);
+        if (!anteriores || ancho !== anteriores.ancho || alto !== anteriores.alto) {
+          medidasCodeMirrorIde.set(cm, { ancho, alto });
+          cm.refresh();
+        }
+        restaurarPosicionIde(cm, posiciones);
+        return true;
+      }
+
+      function programarMedidasEditorIde(est) {
+        if (cuadrosMedidasEditorIde.has(est)) return;
+        cuadrosMedidasEditorIde.add(est);
+        requestAnimationFrame(() => {
+          cuadrosMedidasEditorIde.delete(est);
+          if (ide !== est) return;
+          if (est.cm) actualizarMedidasCodeMirrorIde(est.cm, est.posiciones);
+          if (est.cm2) actualizarMedidasCodeMirrorIde(est.cm2, est.posicionesDerecha);
+        });
+      }
+
       function ajustarAlturasIde() {
         const raiz = $("#ide");
         if (!raiz || !ide) return;
@@ -25131,9 +25329,7 @@ self.addEventListener("fetch", evento => {
         raiz.querySelectorAll("[data-modo-ide]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modoIde === modo)));
         aplicarAnchoLateralIde();
         ajustarPreviaFaseIde();
-        for (const [cm, posiciones] of [[ide.cm, ide.posiciones], [ide.cm2, ide.posicionesDerecha]]) {
-          if (cm) { cm.refresh(); restaurarPosicionIde(cm, posiciones); }
-        }
+        programarMedidasEditorIde(ide);
       }
 
       function salirVistaIde() {
@@ -27182,12 +27378,11 @@ self.addEventListener("fetch", evento => {
         const nav = $("#ideNav"), previa = $("#idePrevia"); if (!nav) return;
         nav.hidden = !visible; previa.hidden = !visible;
         $("#ideSinPrevia").hidden = visible || ide.panel !== "previa";
-        if (visible && ["terminal", "salida"].includes(ide.panel)) {
-          mostrarPanelIde("previa", !window.codestudioNativo || !$("#idePanel").hidden);
-        }
         previa.classList.toggle("ide-previa-servidor", visible && servidor);
         for (const id of ["#ideAtras", "#ideRecargar", "#ideDireccion", "#ideParar"]) $(id).hidden = !servidor;
-        ajustarAlturasIde();
+        if (visible && ["terminal", "salida"].includes(ide.panel)) {
+          mostrarPanelIde("previa", !window.codestudioNativo || !$("#idePanel").hidden);
+        } else ajustarAlturasIde();
         if (!visible) previa.removeAttribute("srcdoc");
       }
       function iniciarServidorIde(est, puerto, depuracion = null) {

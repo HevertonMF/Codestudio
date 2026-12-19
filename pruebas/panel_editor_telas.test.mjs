@@ -71,7 +71,7 @@ test("El panel alcanza un 40 % en Linux y restaura la altura y el estado al sali
     window: {}, ide: { panelAbierto: false, altoPanelComun: 220 },
     $: selector => elementos[selector], innerHeight: 1000,
     document: { documentElement: { classList: { toggle() {} } } },
-    aplicarAnchoLateralIde() {}, ajustarPreviaFaseIde() {}, guardarModoIde() {}
+    aplicarAnchoLateralIde() {}, ajustarPreviaFaseIde() {}, guardarModoIde() {}, programarMedidasEditorIde() {}
   };
   for (const nombre of ["ajustarAlturasIde", "alternarPanelInferiorIde", "abrirPanelEjecucionIde", "alternarMaximoPanelIde", "salirVistaIde"]) {
     entorno[nombre] = funcion(nombre, entorno);
@@ -229,4 +229,41 @@ test("el aviso separa la sincronización de cuenta del estado sin internet", () 
   mostrar();
   assert.match(aviso.textContent, /^Sem internet\./);
   assert.match(html, /popovertarget="ideMenuDispositivos">\$\{t\("Dispositivos"\)\}<\/button>/);
+});
+
+test("El cambio de panel agrupa el refresco y respeta las medidas del editor", () => {
+  const marco = { clientWidth: 800, clientHeight: 600 }, cuadros = [];
+  let refrescos = 0;
+  const est = { cm: { getWrapperElement: () => marco, refresh: () => refrescos++ }, posiciones: new Map() };
+  const entorno = {
+    ide: est, medidasCodeMirrorIde: new WeakMap(), cuadrosMedidasEditorIde: new WeakSet(),
+    requestAnimationFrame: pintar => cuadros.push(pintar), restaurarPosicionIde() {}
+  };
+  entorno.actualizarMedidasCodeMirrorIde = funcion("actualizarMedidasCodeMirrorIde", entorno);
+  const programar = funcion("programarMedidasEditorIde", entorno);
+  const cuadro = () => cuadros.shift()();
+  programar(est);
+  programar(est);
+  assert.equal(cuadros.length, 1);
+  cuadro();
+  assert.equal(refrescos, 1);
+  programar(est);
+  cuadro();
+  assert.equal(refrescos, 1);
+  marco.clientWidth = 640;
+  programar(est);
+  cuadro();
+  assert.equal(refrescos, 2);
+  marco.clientHeight = 0;
+  programar(est);
+  cuadro();
+  assert.equal(refrescos, 2);
+  marco.clientHeight = 600;
+  programar(est);
+  cuadro();
+  assert.equal(refrescos, 3);
+  programar(est);
+  entorno.ide = null;
+  cuadro();
+  assert.equal(refrescos, 3);
 });
