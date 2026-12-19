@@ -1576,6 +1576,7 @@
       background: conic-gradient(from var(--angulo, 0deg), transparent 0 40%, var(--acento) 55%, var(--acento-2) 70%, transparent 85%);
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
     .luz-cursor:hover::after { opacity: 1; animation: girarBorde 4s linear infinite; }
+    .luz-cursor.luz-pausada::after { animation-play-state: paused; }
     @keyframes girarBorde { to { --angulo: 360deg; } }
     @media (prefers-reduced-motion: reduce) { .luz-cursor:hover::after { animation: none; } }
     .brand-mark svg { width: 22px; height: 22px; }
@@ -4725,7 +4726,7 @@
     .apertura-tarjeta { position:relative; z-index:1; width:min(430px, 94vw); text-align:center; padding:34px 34px 28px;
       border:1px solid rgba(180, 200, 255, .3); border-radius:24px; color:#f4f7ff;
       background:linear-gradient(160deg, rgba(42, 56, 98, .66), rgba(13, 22, 40, .82));
-      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 72px rgba(107, 94, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .14); }
+      box-shadow:0 18px 40px rgba(0, 0, 0, .6), 0 0 36px rgba(107, 94, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .14); }
     .apertura-code { display:block; margin:0 auto 6px; }
     .apertura-cancelar { margin-top:20px; }
     .apertura-nombre { font-size:42px; font-weight:800; letter-spacing:-.03em; margin:0 0 20px; }
@@ -4767,7 +4768,7 @@
       --vidrio-panel-elevado:linear-gradient(160deg, rgba(42, 56, 98, .6), rgba(20, 33, 60, .78));
       --vidrio-borde:rgba(180, 200, 255, .16);
       --vidrio-borde-fuerte:rgba(180, 200, 255, .34);
-      --vidrio-sombra:0 24px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .09);
+      --vidrio-sombra:0 16px 36px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .09);
       --vidrio-brillo:0 8px 28px rgba(107, 94, 255, .45);
     }
     /* fondo con profundidad y rejilla fina solo con Editor o Publicaciones abiertos */
@@ -4779,7 +4780,6 @@
         linear-gradient(90deg, rgba(180, 200, 255, .045) 1px, transparent 1px),
         var(--vidrio-fondo);
       background-size:auto, auto, 56px 56px, 56px 56px, auto;
-      background-attachment:fixed;
     }
     /* paneles y tarjetas de vidrio dentro de las dos pantallas */
     :root:not([data-theme="light"],[data-theme="contrast"]) :is(#editor, #admin) :is(.card, .adm-paso, .adm-previa, .adm-proyecto) {
@@ -4839,7 +4839,7 @@
     /* editor: marco de vidrio y brillo en la accion; el codigo, solido y legible */
     :root:not([data-theme="light"],[data-theme="contrast"]) #editor .ide {
       border:1px solid var(--vidrio-borde); border-radius:18px;
-      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 64px rgba(107, 94, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .08);
+      box-shadow:0 18px 40px rgba(0, 0, 0, .6), 0 0 32px rgba(107, 94, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .08);
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-barra, .ide-rodape, .ide-panel-pestanas, .ide-actividad, .ide-carpeta-trabajo, .ide-zoom) {
       background:linear-gradient(180deg, rgba(30, 42, 78, .6), rgba(13, 22, 40, .78));
@@ -4867,7 +4867,7 @@
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor .ide {
       background:linear-gradient(160deg, rgba(30, 42, 78, .34), rgba(8, 14, 25, .5));
       border-color:rgba(180, 200, 255, .34);
-      box-shadow:0 30px 80px rgba(0, 0, 0, .6), 0 0 72px rgba(107, 94, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .14);
+      box-shadow:0 18px 40px rgba(0, 0, 0, .6), 0 0 36px rgba(107, 94, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .14);
     }
     :root:not([data-theme="light"],[data-theme="contrast"]) .es-programa #editor :is(.ide-actividad, .ide-lateral, .ide-barra, .ide-zoom, .ide-pestanas, .ide-panel, .ide-panel-barra, .ide-rodape, .ide-chat) {
       background:linear-gradient(165deg, rgba(62, 80, 140, .62), rgba(18, 28, 54, .88));
@@ -5449,7 +5449,18 @@ import sys, io, json, os, shutil, runpy, builtins, traceback, base64
 _d = json.loads(_datos_json)
 _srv = None   # una ejecución nueva apaga el servidor Flask anterior
 _raiz = "/home/pyodide/projeto"
-shutil.rmtree(_raiz, ignore_errors=True); os.makedirs(_raiz, exist_ok=True)
+if "rutas" in _d:
+    # Incremental: la carpeta se conserva; fuera lo que ya no está en el proyecto
+    # (incluido lo que creó una ejecución anterior y el editor no recogió).
+    _quedan = set(_d["rutas"])
+    for _r, _ds, _fs in os.walk(_raiz):
+        _ds[:] = [x for x in _ds if x != "__pycache__"]
+        for _n in _fs:
+            _rel = os.path.relpath(os.path.join(_r, _n), _raiz).replace(os.sep, "/")
+            if _rel not in _quedan: os.remove(os.path.join(_r, _n))
+    os.makedirs(_raiz, exist_ok=True)
+else:
+    shutil.rmtree(_raiz, ignore_errors=True); os.makedirs(_raiz, exist_ok=True)
 for _a in _d["archivos"]:
     _p = os.path.join(_raiz, _a["ruta"]); os.makedirs(os.path.dirname(_p), exist_ok=True)
     if _a.get("binario"):
@@ -5459,7 +5470,7 @@ for _a in _d["archivos"]:
 _instalar_mysql(_raiz, _d.get("sql_extra"))
 # Flask: app.run() no abre un puerto; deja la app lista para el servidor virtual del editor
 _apps_flask = []
-if any(re.search(r"^\s*(from|import)\s+flask\b", _a["contenido"], re.M) for _a in _d["archivos"] if not _a.get("binario") and _a["ruta"].endswith(".py")):
+if _d.get("flask") or any(re.search(r"^\s*(from|import)\s+flask\b", _a["contenido"], re.M) for _a in _d["archivos"] if not _a.get("binario") and _a["ruta"].endswith(".py")):
     try:
         import flask
         def _run_virtual(self, host=None, port=None, *args, **kwargs):
@@ -5571,7 +5582,14 @@ builtins.open = _io.open = _abrir
 _error = None
 _g = {}
 _puntos_dep = _d.get("depuracion")
-_archivos_dep = [a["ruta"] for a in _d["archivos"] if not a.get("binario") and a["ruta"].endswith(".py")] if _puntos_dep is not None else []
+_archivos_dep = [r for r in _d.get("rutas", [a["ruta"] for a in _d["archivos"]]) if r.endswith(".py")] if _puntos_dep is not None else []
+# módulos del proyecto de una ejecución anterior no valen: el archivo pudo cambiar
+for _nombre, _modulo in list(sys.modules.items()):
+    if str(getattr(_modulo, "__file__", "") or "").startswith(_raiz + "/"):
+        del sys.modules[_nombre]
+for _r, _ds, _fs in os.walk(_raiz):
+    if "__pycache__" in _ds: shutil.rmtree(os.path.join(_r, "__pycache__"), ignore_errors=True)
+import importlib as _importlib; _importlib.invalidate_caches()
 os.chdir(os.path.dirname(_objetivo)); sys.path.insert(0, os.path.dirname(_objetivo))
 try:
     if _puntos_dep is None:
@@ -5601,7 +5619,13 @@ if _d.get("servidor") and not _error:
             _srv["archivos_dep"] = _archivos_dep
         _info_servidor = {"puerto": int(getattr(_app, "_puerto_virtual", 5000) or 5000)}
 # archivos del proyecto después de ejecutar (el editor muestra los creados o cambiados)
-_eran_binarios = {_a["ruta"] for _a in _d["archivos"] if _a.get("binario")}   # siguen binarios aunque sus bytes parezcan texto
+_eran_binarios = set(_d.get("binarios") or [_a["ruta"] for _a in _d["archivos"] if _a.get("binario")])   # siguen binarios aunque sus bytes parezcan texto
+def _huella(rel, b):
+    h = 0x811c9dc5
+    datos = base64.b64encode(b) if rel in _eran_binarios else b
+    for byte in datos:
+        h = ((h ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return ("b" if rel in _eran_binarios else "t") + format(h, "x") + ":" + str(len(datos))
 def _listar_archivos():
     lista = []
     for r, ds, fs in os.walk(_raiz):
@@ -5610,12 +5634,15 @@ def _listar_archivos():
             c = os.path.join(r, n); rel = os.path.relpath(c, _raiz).replace(os.sep, "/")
             if os.path.getsize(c) > 400000: continue
             with open(c, "rb") as f: b = f.read()
+            if (_d.get("huellas") or {}).get(rel) == _huella(rel, b): continue   # sin cambios: no vuelve
             try:
                 if rel in _eran_binarios: raise UnicodeDecodeError("utf-8", b"", 0, 1, "binario")
                 lista.append({"ruta": rel, "contenido": b.decode("utf-8")})
             except UnicodeDecodeError: lista.append({"ruta": rel, "contenido": base64.b64encode(b).decode("ascii"), "binario": True})
     return lista
-json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _listar_archivos(), "servidor": _info_servidor})
+_presentes = {os.path.relpath(os.path.join(r, n), _raiz).replace(os.sep, "/") for r, ds, fs in os.walk(_raiz) for n in fs}
+json.dumps({"salida": _salida.getvalue()[:100000], "error": _error, "archivos": _listar_archivos(), "servidor": _info_servidor,
+            "borrados": [r for r in _d.get("rutas", []) if r not in _presentes]})
   </script>
   <script type="text/plain" id="pyRed">
 # requests en el navegador: aquí no hay sockets, así que la página hace la petición (fetch) y el Python espera la respuesta.
@@ -7720,12 +7747,27 @@ SOFTWARE.
       const ico = (nombre, clase = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono-linea ${clase}">${ICONOS_LUCIDE[{ ejecutar: "play", buscar: "search", pantalla: "maximize-2" }[nombre]] || TRAZOS[nombre] || TRAZOS.archivo}</svg>`;
       // Luz que sigue el cursor: marca las tarjetas y actualiza la posición al mover el ratón (un solo oyente para toda la página)
       const SELECTOR_LUZ = ".card, .problem-card, .mode, .inicio-editor, .mapa-red, .metro-fila, .metro-parada, #editor .ide, #admin .adm-paso, #admin .adm-previa, #admin .adm-proyecto, #orquestacion .orq-nodo, #orquestacion .orq-panel, .apertura-tarjeta";
+      let luzPendiente = null, luzReloj = 0, luzUltimo = null, luzRect = null, luzQuieto = 0;
+      const pintarLuzCursor = () => {
+        luzReloj = 0;
+        if (!luzPendiente) return;
+        const { el, x, y } = luzPendiente; luzPendiente = null;
+        if (!el.isConnected) return;
+        if (luzUltimo !== el) { luzUltimo = el; luzRect = null; }
+        if (!luzRect) luzRect = el.getBoundingClientRect();
+        el.style.setProperty("--mx", (x - luzRect.left) + "px"); el.style.setProperty("--my", (y - luzRect.top) + "px");
+      };
       document.addEventListener("pointermove", ev => {
         const el = ev.target.closest && ev.target.closest(SELECTOR_LUZ); if (!el) return;
         if (!el.classList.contains("luz-cursor")) el.classList.add("luz-cursor");
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--mx", (ev.clientX - r.left) + "px"); el.style.setProperty("--my", (ev.clientY - r.top) + "px");
+        // el marco grande del Editor no gira el borde sin parar; las tarjetas pequeñas sí, hasta que el ratón se para
+        el.classList.toggle("luz-pausada", el.matches("#editor .ide"));
+        clearTimeout(luzQuieto);
+        luzQuieto = setTimeout(() => el.classList.add("luz-pausada"), 600);
+        luzPendiente = { el, x: ev.clientX, y: ev.clientY };
+        if (!luzReloj) luzReloj = requestAnimationFrame(pintarLuzCursor);
       }, { passive: true });
+      for (const evento of ["scroll", "resize"]) addEventListener(evento, () => { luzRect = null; }, { passive: true, capture: true });
       function escaparHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
       function formatear(v) { return typeof v === "string" ? '"' + v + '"' : JSON.stringify(v); }
       function claseNivel(n) { return n === "fácil" ? "easy" : n === "médio" ? "medium" : "hard"; }
@@ -8488,8 +8530,10 @@ SOFTWARE.
         } finally { if (pausa && limiteEjecucion === pausa) pausa.reanudar(); }
       }
 
+      let huellasPyodide = new Map();   // ruta -> huella del contenido que el worker ya tiene en su carpeta
       function crearWorker() {
         if(trabajador) trabajador.terminate();
+        huellasPyodide = new Map();
         pythonListo=false; cargandoPython=null;
         for(const q of solicitudesPendientes.values()) q.resolve(null);
         solicitudesPendientes.clear();
@@ -8800,8 +8844,28 @@ SOFTWARE.
 
       // Ejecución en el navegador (el mismo Pyodide de los problemas; bucle infinito -> reinicia el worker)
       const fuentePython = id => (id === "pySql" || id === "pyExec" ? $("#pySqlBase").textContent + "\n" : "") + (id === "pyExec" ? $("#pyRed").textContent + "\n" : "") + $("#" + id).textContent;
+      function huellaArchivoIde(a) {   // FNV-1a sobre los bytes (en binarios, sobre el base64: el worker hace lo mismo)
+        let h = 0x811c9dc5;
+        const texto = String(a.contenido ?? "");
+        const bytes = a.binario ? null : new TextEncoder().encode(texto);
+        const n = bytes ? bytes.length : texto.length;
+        for (let i = 0; i < n; i++) { h ^= bytes ? bytes[i] : texto.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+        return (a.binario ? "b" : "t") + (h >>> 0).toString(16) + ":" + n;
+      }
       async function ejecutarEnPython(tipo, datos, idEjecutor, elEstado, vivo = null) {
         if (datos && Array.isArray(datos.archivos)) datos = { ...datos, archivos: datos.archivos.filter(a => !a.medio) };   // vídeos y fotos grandes no caben en el Python del navegador
+        let huellasEnviadas = null;
+        if (tipo === "exec" && datos && Array.isArray(datos.archivos)) {
+          // Incremental: el worker conserva la carpeta; solo viajan los archivos cambiados
+          // y de vuelta solo vienen los que el programa creó o alteró.
+          huellasEnviadas = new Map(datos.archivos.map(a => [a.ruta, huellaArchivoIde(a)]));
+          datos = { ...datos,
+            flask: datos.archivos.some(a => !a.binario && a.ruta.endsWith(".py") && /^\s*(from|import)\s+flask\b/m.test(a.contenido || "")),
+            binarios: datos.archivos.filter(a => a.binario).map(a => a.ruta),
+            rutas: datos.archivos.map(a => a.ruta),
+            huellas: Object.fromEntries(huellasEnviadas),
+            archivos: datos.archivos.filter(a => huellasPyodide.get(a.ruta) !== huellasEnviadas.get(a.ruta)) };
+        }
         if (tipo !== "peticion" && tipo !== "parar" && tipo !== "bd" && servidorIde) await detenerServidorIde();   // ver el .db no apaga la app   // otra ejecución reinicia la carpeta del proyecto
         if (!pythonListo && elEstado) elEstado.textContent = t("⏳ Preparando o Python no navegador pela primeira vez (~10 MB). Isso pode levar alguns segundos; mantenha esta tela aberta.");
         const depuracion = vivo?.depuracion;
@@ -8852,6 +8916,11 @@ SOFTWARE.
         if (excedio) return { error: t("Passou do tempo limite: provável laço infinito ou o programa ficou esperando mais entrada.") };
         if (!r || !r.ok) return { error: (r && r.error) || t("Erro ao executar.") };
         const d = r.data;
+        if (huellasEnviadas) {
+          huellasPyodide = new Map(huellasEnviadas);
+          for (const a of comoLista(d.archivos)) huellasPyodide.set(a.ruta, huellaArchivoIde(a));
+          for (const ruta of comoLista(d.borrados)) huellasPyodide.delete(ruta);
+        }
         if (depuracion?.detenida || d.error === "MSG_DEPURACION_DETENIDA") {
           return { ...d, servidor: null, error: null, interrumpido: true };
         }
@@ -10381,11 +10450,70 @@ SOFTWARE.
         }
       }
 
+      // Árbol y pestañas sin reconstruir: si la lista de archivos no cambió, solo se
+      // mueven la clase activa y el punto de sucio (abrir/cerrar/tecla dejan de recrear miles de nodos).
+      function firmaArbolIde() {
+        const filtro = (ide.filtro || "") + "|" + (typeof idiomaActual !== "undefined" ? idiomaActual : "");
+        if (!ide.pc) return filtro + "|" + archivosFiltradosIde().map(a => a.ruta).join("\n")
+          + "|" + [...(ide.cerradas || [])].sort().join(",");
+        return filtro + "|" + ide.ej.pc.id + "|" + [...raicesCerradasEspacioIde].sort().join(",") + "|" +
+          [...espaciosPcIde.values()].map(({ est }) =>
+            est.ej.pc.id + ":" + archivosFiltradosIde(est).map(a => a.ruta).join("\n")
+            + ":" + [...est.pc.carpetas].sort().join(",") + ":" + [...(est.cerradas || [])].sort().join(",")).join("|");
+      }
+      function puntoSucioIde(boton, sucio) {
+        const punto = boton.querySelector(".ide-arch-sucio, .ide-pestana-sucia");
+        if (sucio && !punto) {
+          const nuevo = document.createElement("span");
+          nuevo.className = boton.classList.contains("ide-pestana-nombre") ? "ide-pestana-sucia" : "ide-arch-sucio";
+          nuevo.title = t("Alterações não salvas");
+          if (nuevo.className === "ide-arch-sucio") nuevo.textContent = "●";
+          else { nuevo.setAttribute("role", "img"); nuevo.setAttribute("aria-label", nuevo.title); }
+          boton.append(document.createTextNode(" "), nuevo);
+        } else if (!sucio && punto) punto.remove();
+      }
+      function actualizarActivoArbolIde(el) {
+        el.querySelectorAll("[data-ide-arch]").forEach(b => {
+          const id = b.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz;
+          const est = (id && espaciosPcIde.get(id)?.est) || ide;
+          const fila = b.closest(".ide-fila");
+          if (fila) {
+            fila.classList.toggle("active", est === ide && b.dataset.ideArch === est.activo);
+            fila.classList.toggle("lado", est === ide && b.dataset.ideArch === est.derecha);
+          }
+          puntoSucioIde(b, est.sucios.has(b.dataset.ideArch));
+        });
+      }
+      function firmaPestanasIde() {
+        if (!ide.pc) return (typeof idiomaActual !== "undefined" ? idiomaActual : "") + "|" + ide.abiertos.join("\n");
+        return (typeof idiomaActual !== "undefined" ? idiomaActual : "") + "|" + [...espaciosPcIde.values()].map(({ est }) =>
+          est.ej.pc.id + ":" + est.abiertos.join("\n") + ":" + [...est.pc.conflictos].sort().join(",")).join("|");
+      }
+      function actualizarActivoPestanasIde(el) {
+        const grupos = el.querySelectorAll(".ide-pestana");
+        let i = 0;
+        const estados = ide.pc ? [...espaciosPcIde.values()].map(({ est }) => est) : [ide];
+        for (const est of estados) for (const ruta of est.abiertos) {
+          const grupo = grupos[i++]; if (!grupo) return;
+          const activa = est === ide && ruta === est.activo;
+          grupo.classList.toggle("active", activa);
+          const boton = grupo.querySelector(".ide-pestana-nombre");
+          if (!boton) continue;
+          if (window.codestudioNativo) boton.setAttribute("aria-pressed", String(activa));
+          else grupo.setAttribute("aria-selected", String(activa));
+          puntoSucioIde(boton, est.sucios.has(ruta));
+        }
+      }
       function pintarArbolIde() {
         const el = $("#ideArbol"); if (!el) return;
         ide.cerradas = ide.cerradas || new Set();
         programarSesionIde();
         const filtrando = !!(terminosIde().length);
+        const firma = firmaArbolIde();
+        if (el._firmaArbolIde === firma && el.querySelector("[data-ide-arch]")) {
+          actualizarActivoArbolIde(el); return;
+        }
+        el._firmaArbolIde = firma;
         if (ide.pc) pintarRaicesEspacioIde(el, filtrando);
         else {
         const arbol = Object.create(null);
@@ -10457,6 +10585,23 @@ SOFTWARE.
         return { cerradas: cerrar.length, quedaron: candidatas.length - cerrar.length };
       }
 
+      // Cierre limpio: didClose inmediato y Doc liberado si no tiene cambios sin guardar.
+      function soltarArchivoCerradoIde(est, ruta) {
+        if (est.abiertos.includes(ruta) || est.activo === ruta || est.derecha === ruta || est.sucios.has(ruta)) return;
+        for (const sesion of est.pc?.lsp?.sesiones.values() || []) {
+          const documento = sesion.documentos.get(ruta);
+          if (!documento) continue;
+          soltarDocumentoLspIde(documento);
+          sesion.documentos.delete(ruta);
+          enviarLspIde(sesion, { method: "textDocument/didClose", params: {
+            textDocument: { uri: documento.uri }
+          } }).catch(() => cerrarLspIde(est, sesion));
+        }
+        est.problemas?.delete(ruta);
+        est.textoAnalizado?.delete(ruta);
+        est.docs.delete(ruta);
+      }
+
       function menuPestanaIde(evento, est, ruta) {
         evento.preventDefault();
         document.querySelector(".ide-menu-pestana")?.remove();
@@ -10478,10 +10623,12 @@ SOFTWARE.
           boton.onclick = () => {
             menu.hidePopover();
             if (est.activo && est.activo !== ruta) programarAutoguardadoIde(est, true);
+            const antes = [...est.abiertos];
             const { cerradas, quedaron } = cerrarPestanasIde(est, ruta, modo);
-            if (est.pc) guardarSesionIde(est);
+            if (est.pc) programarSesionIde(est);
             pintarPestanasIde();
             if (est === ide) { pintarArbolIde(); mostrarArchivoIde(); }
+            for (const r of antes) soltarArchivoCerradoIde(est, r);
             const estado = $("#ideEstado");
             if (estado) estado.textContent = quedaron
               ? t("{n} aba(s) com alterações não salvas ficaram abertas.", { n: quedaron })
@@ -10507,6 +10654,11 @@ SOFTWARE.
         programarSesionIde();
         pintarProyectosAbiertosIde();
         const el = $("#idePestanas"); if (!el) return;
+        const firma = firmaPestanasIde();
+        if (el._firmaPestanasIde === firma && el.querySelector(".ide-pestana")) {
+          actualizarActivoPestanasIde(el); return;
+        }
+        el._firmaPestanasIde = firma;
         if (ide.pc) { pintarPestanasPcIde(el); return; }
         el.innerHTML = ide.abiertos.map(r => `<div class="ide-pestana ${r === ide.activo ? "active" : ""}" ${window.codestudioNativo ? "" : `role="tab" aria-selected="${r === ide.activo}"`}>
             <button class="ide-pestana-nombre" ${window.codestudioNativo ? `aria-pressed="${r === ide.activo}"` : ""} data-ide-tab="${escaparHtml(r)}" title="${escaparHtml(r)}">${contenidoPestanaIde(r, r.split("/").pop(), ide.sucios.has(r))}</button>
@@ -10516,10 +10668,13 @@ SOFTWARE.
           b.oncontextmenu = evento => menuPestanaIde(evento, ide, b.dataset.ideTab);
         });
         el.querySelectorAll("[data-ide-cerrar]").forEach(b => b.onclick = () => {
-          if (ide.activo === b.dataset.ideCerrar) programarAutoguardadoIde(ide, true);
-          ide.abiertos = ide.abiertos.filter(x => x !== b.dataset.ideCerrar);
-          if (ide.activo === b.dataset.ideCerrar) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
+          const ruta = b.dataset.ideCerrar;
+          if (ide.activo === ruta) programarAutoguardadoIde(ide, true);
+          ide.abiertos = ide.abiertos.filter(x => x !== ruta);
+          if (ide.activo === ruta) ide.activo = ide.abiertos[ide.abiertos.length - 1] || null;
+          if (ide.derecha === ruta) ide.derecha = null;
           pintarPestanasIde(); pintarArbolIde(); mostrarArchivoIde();
+          soltarArchivoCerradoIde(ide, ruta);
         });
       }
       function raizArbolProyectoIde(est) {
@@ -11372,6 +11527,11 @@ SOFTWARE.
         const rutaEjecutar = (!comprobar && perfilActivo?.ruta) || (typeof rutaPedida === "string" ? rutaPedida : est?.activo);
         const perfil = !comprobar || perfilActivo?.ruta === rutaEjecutar ? perfilActivo : null;
         if (!est || !rutaEjecutar || est.ejecutando) return;   // una ejecución por vez
+        // En el programa nativo el .py corre en el PC con los archivos reales del disco
+        // (imports y .db garantizados sin cargar el proyecto entero al navegador).
+        if (window.codestudioNativo && est.pc && !comprobar && !depuracion && ext(rutaEjecutar) === "py") {
+          return ejecutarArchivoPcIde(rutaEjecutar);
+        }
         const entrada = est.archivos.find(archivo => archivo.ruta === rutaEjecutar);
         const extensionEntrada = ext(rutaEjecutar);
         if (est.pc && entrada && !entrada.binario) {
@@ -13839,7 +13999,8 @@ SOFTWARE.
           });
         }
         cm.on("cursorActivity", registrar);
-        cm.on("scroll", registrar);
+        let relojPosicion = 0;   // la posición se registra al terminar el scroll, no en cada frame
+        cm.on("scroll", () => { clearTimeout(relojPosicion); relojPosicion = setTimeout(registrar, 250); });
         cm.on("scroll", sincronizarMarkdownIde);
         cm.on("swapDoc", () => {
           cm.restaurandoSesionIde = cm.getDoc();
@@ -19438,9 +19599,10 @@ SOFTWARE.
             est.abiertos = est.abiertos.filter(r => r !== ruta);
             if (est.derecha === ruta) est.derecha = null;
             if (est.activo === ruta) est.activo = est.abiertos.at(-1) || null;
-            guardarSesionIde(est);
+            programarSesionIde(est);
             pintarPestanasIde();
             if (est === ide) { actualizarSeleccionArbolIde(); mostrarArchivoIde(); }
+            soltarArchivoCerradoIde(est, ruta);
           };
           grupo.append(cerrar); fragmento.append(grupo);
         }
@@ -19577,6 +19739,9 @@ SOFTWARE.
         const activo = ide?.pc ? ide.ej.pc : null;
         barra.hidden = !activo;
         if (!activo) return;
+        const firma = (typeof idiomaActual !== "undefined" ? idiomaActual : "") + "|" + activo.id + "|" + [...espaciosPcIde.keys()].join(",");
+        if (barra._firmaProyectosIde === firma && barra.childElementCount) return;
+        barra._firmaProyectosIde = firma;
         const abrir = botonFaseIde(t("Abrir pasta…"), elegirCarpetaTrabajoIde);
         if (espaciosPcIde.size < 2) {
           const nombre = textoFaseIde("strong", rotuloProyectoEspacioIde(activo));
@@ -22413,7 +22578,7 @@ self.addEventListener("fetch", evento => {
           catch (error) { if (ide === est) estadoIde(error.message); return; }
           if (ide !== est) return;
         }
-        if (est.pc && est.sucios.has(ruta)) {
+        if (est.pc && est.sucios.size) {   // los imports también: todo lo sucio va al disco antes de correr en el PC
           await guardarEspacioPcIde(est);
           if (ide !== est || est.sucios.has(ruta)) return;
         }

@@ -32,6 +32,85 @@ test("archivo cambiado fuera: avisa una vez y el diálogo deja mantener lo mío"
   assert.equal(local["Manter o meu"], "Mantener lo mío");
 });
 
+test("editor rápido: .py nativo executa no PC sem carregar o projeto; Ctrl+Enter fica", () => {
+  const inicio = html.indexOf("async function ejecutarIde(");
+  const trecho = html.slice(inicio, inicio + 3000);
+  assert.ok(trecho.indexOf('ext(rutaEjecutar) === "py"') < trecho.indexOf("cargarTextosPcIde"),
+    "o .py nativo tem de sair para o PC antes da carga em massa");
+  assert.match(trecho, /window\.codestudioNativo && est\.pc && !comprobar && !depuracion/);
+  assert.match(html, /"Ctrl-Enter": \(\) => ejecutarIde\(\)/);
+});
+
+test("editor rápido: huella distingue conteúdo e binário; payload Pyodide é incremental", () => {
+  const entorno = { TextEncoder };
+  entorno.huellaArchivoIde = funcion("huellaArchivoIde", entorno);
+  const a = { ruta: "a.py", contenido: "print('olá')\n" };
+  assert.equal(entorno.huellaArchivoIde(a), entorno.huellaArchivoIde({ ...a }));
+  assert.notEqual(entorno.huellaArchivoIde(a), entorno.huellaArchivoIde({ ...a, contenido: "print('adeus')\n" }));
+  assert.notEqual(entorno.huellaArchivoIde(a), entorno.huellaArchivoIde({ ...a, binario: true }));
+  assert.match(html, /huellasPyodide\.get\(a\.ruta\) !== huellasEnviadas\.get\(a\.ruta\)/);
+  assert.match(html, /if "rutas" in _d:/);
+  assert.match(html, /sin cambios: no vuelve/);
+});
+
+test("editor rápido: pintar ativo duas vezes em DOM falso não duplica ponto sujo", () => {
+  class Falso {
+    constructor(classe = "") { this.className = classe; this.filhos = []; this.dataset = {};
+      this.classList = { toggle: (c, v) => { this[c] = !!v; }, contains: c => this.className.split(" ").includes(c) }; }
+    querySelector(sel) { return this.filhos.find(f => sel.split(",").some(x => f.className === x.trim().slice(1))) || null; }
+    append(...nodos) { this.filhos.push(...nodos); }
+    remove() { this.removido = true; }
+    setAttribute() {}
+  }
+  const fila = new Falso("ide-fila"), boton = new Falso("ide-arch");
+  boton.dataset.ideArch = "a.py"; boton.closest = sel => sel === ".ide-fila" ? fila : null;
+  const el = { querySelectorAll: () => [boton] };
+  const entorno = { document: { createElement: () => new Falso(), createTextNode: t => ({ texto: t }) },
+    t: x => x, ide: { activo: "a.py", derecha: null, sucios: new Set(["a.py"]) }, espaciosPcIde: new Map() };
+  entorno.puntoSucioIde = funcion("puntoSucioIde", entorno);
+  entorno.actualizarActivoArbolIde = funcion("actualizarActivoArbolIde", entorno);
+  entorno.actualizarActivoArbolIde(el);
+  entorno.actualizarActivoArbolIde(el);
+  assert.equal(fila.active, true);
+  assert.equal(boton.filhos.filter(f => f.className === "ide-arch-sucio").length, 1);
+  entorno.ide.sucios.clear(); entorno.ide.activo = "b.py";
+  entorno.actualizarActivoArbolIde(el);
+  assert.equal(fila.active, false);
+  assert.equal(boton.filhos.find(f => f.className === "ide-arch-sucio").removido, true);
+  assert.match(html, /el\._firmaArbolIde === firma/);
+  assert.match(html, /el\._firmaPestanasIde === firma/);
+});
+
+test("editor rápido: luz com rAF e pausa, scroll sem fundo fixo, minimapa com debounce", () => {
+  assert.match(html, /requestAnimationFrame\(pintarLuzCursor\)/);
+  assert.match(html, /luz-pausada/);
+  assert.doesNotMatch(html, /background-attachment:fixed/);
+  assert.doesNotMatch(html, /box-shadow:0 30px 80px/);
+  assert.match(html, /pausaEdicion = setTimeout\(invalidar, 140\)/);   // debounce do minimapa já na main (GPT)
+  assert.match(html, /relojPosicion = setTimeout\(registrar, 250\)/);
+});
+
+test("editor rápido: fechar liberta Doc e manda didClose; sujo fica", () => {
+  const enviados = [];
+  const documento = { uri: "file:///a.py" };
+  const sesion = { documentos: new Map([["a.py", documento]]) };
+  const est = { abiertos: ["b.py"], activo: "b.py", derecha: null, sucios: new Set(),
+    docs: new Map([["a.py", {}], ["b.py", {}]]), problemas: new Map(), textoAnalizado: new Map(),
+    pc: { lsp: { sesiones: new Map([["python", sesion]]) } } };
+  const entorno = { soltarDocumentoLspIde() {}, cerrarLspIde() {},
+    enviarLspIde: (s, m) => { enviados.push(m); return Promise.resolve(); } };
+  entorno.soltarArchivoCerradoIde = funcion("soltarArchivoCerradoIde", entorno);
+  entorno.soltarArchivoCerradoIde(est, "a.py");
+  entorno.soltarArchivoCerradoIde(est, "a.py");
+  assert.equal(est.docs.has("a.py"), false);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].method, "textDocument/didClose");
+  est.sucios.add("b.py"); est.abiertos = []; est.activo = null;
+  entorno.soltarArchivoCerradoIde(est, "b.py");
+  assert.equal(est.docs.has("b.py"), true);
+  assert.match(html, /programarSesionIde\(est\);\n            pintarPestanasIde\(\);/);
+});
+
 test("fechar abas em massa: outras/direita/salvas sem fechar as não salvas", () => {
   const entorno = {};
   entorno.cerrarPestanasIde = funcion("cerrarPestanasIde", entorno);
