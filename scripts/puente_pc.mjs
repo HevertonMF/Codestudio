@@ -244,7 +244,13 @@ function iniciarProceso(ruta, comando, entrada = null) {
   procesos.set(id, p);
   return id;
 }
-function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} } }
+function detenerProceso(p) {
+  try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} }
+  setTimeout(() => {
+    if (p.fin || !p.hijo?.pid) return;
+    try { process.kill(-p.hijo.pid, "SIGKILL"); } catch { try { p.hijo.kill("SIGKILL"); } catch {} }
+  }, 1200).unref();
+}
 function detenerProcesosAlCerrar(forzar = false) {
   for (const p of procesos.values()) if (!p.fin && p.hijo?.pid) {
     try { process.kill(-p.hijo.pid, forzar ? "SIGKILL" : "SIGTERM"); }

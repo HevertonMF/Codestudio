@@ -10381,6 +10381,7 @@ SOFTWARE.
           if (ev.target.closest("#ideProfesor")) return;
           if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); guardarIde(); }
           else if (ev.key === "F5") { ev.preventDefault(); ev.shiftKey ? detenerEjecucionIde() : ejecutarIde(); }
+          else if (ev.ctrlKey && ev.key.toLowerCase() === "c" && ide?.ejecutando && ev.target.closest("#ideSalida") && !ev.target.closest(".ide-terminal-entrada")) { ev.preventDefault(); detenerEjecucionIde(); }
           else if (ev.defaultPrevented) return;   // ya lo atendió el editor o la barra de búsqueda
           else if ((ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "p" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) { ev.preventDefault(); enfocarFiltroIde(); }
           else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ["f", "h"].includes(ev.key.toLowerCase()) && !$("#ideEditor").hidden && !ev.target.closest(".ide-terminal-linea")) { ev.preventDefault(); abrirBusquedaIde(ev.key.toLowerCase() === "h"); }
@@ -22481,8 +22482,23 @@ self.addEventListener("fetch", evento => {
         const limpio = texto.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
         const coincidencia = [...limpio.matchAll(/Running on http:\/\/127\.0\.0\.1:(\d{1,5})(?=[\s/])/g)].at(-1);
         const puerto = Number(coincidencia?.[1]);
-        if (puerto > 0 && puerto < 65536) est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
+        if (puerto > 0 && puerto < 65536) {
+          est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
+          mostrarPreviaFlaskPcIde(est);
+        }
         sesion.salidaFlask = texto.slice(texto.lastIndexOf("\n") + 1).slice(-200);
+      }
+
+      function mostrarPreviaFlaskPcIde(est) {
+        if (!window.codestudioNativo || ide !== est || !est.urlFlaskTerminal) return;
+        const previa = $("#idePrevia");
+        if (!previa) return;
+        const url = est.urlFlaskTerminal.replace(/\/$/, "") + "/";
+        mostrarNavegadorIde(true, false);
+        if (previa.src !== url) {
+          previa.removeAttribute("srcdoc");
+          previa.src = url;
+        }
       }
 
       function leerResultadoTerminalClaudeIde(est, sesion, bytes) {
@@ -26014,7 +26030,7 @@ self.addEventListener("fetch", evento => {
         const campo = document.createElement("input"); campo.className = "ide-terminal-entrada"; campo.spellcheck = false; campo.autocomplete = "off";
         campo.setAttribute("aria-label", t("Resposta para o input() do programa"));
         caja.append(campo); s.append(caja);
-        if (!window.codestudioNativo || panelVisible) campo.focus({ preventScroll: true });
+        campo.focus({ preventScroll: true });
         s.scrollTop = s.scrollHeight;
         let pos = est.historialEntradas.length;
         campo.onkeydown = ev => {
@@ -37130,4 +37146,4 @@ self.addEventListener("fetch", evento => {
     })();
   </script>
 </body>
-</html>
+</html>
