@@ -34,3 +34,29 @@
   stroke-dasharray: none;
   stroke-dashoffset: 0;
 }
+
+
+/* Comandos principais: vidro compartilhado com o salvar, sem mudar os handlers do IDE. */
+.ide-vidrio-comando { display:inline-flex; flex:none; align-items:center; vertical-align:middle; }
+.ide-vidrio-comando .ide-comando-glass {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-width:32px; min-height:32px; padding:0 12px; border:0; border-radius:999px;
+  color:#fff; background:var(--ed-violeta, #6b5eff); font:600 13px/1 system-ui,sans-serif;
+  cursor:pointer; position:relative; isolation:isolate; white-space:nowrap;
+}
+.ide-vidrio-comando .ide-comando-glass svg { width:16px; height:16px; flex:none; }
+.ide-vidrio-comando .ide-comando-glass:focus-visible { outline:2px solid #9ed1ff; outline-offset:2px; }
+.ide-vidrio-comando .ide-comando-glass[hidden] { display:none; }
+.ide-vidrio-comando .ide-comando-glass[disabled] { opacity:.48; cursor:not-allowed; }
+
+
+/* Mesmas cores do Publicar nos comandos principais e texto sem ícones. */
+.ide-vidrio-comando [data-ide-glass-command][data-ide-glass-tone="verde"] {
+  background:var(--ed-verde-agua, #3dffc0) !important;
+  color:var(--ed-sobre-verde, #003c2d) !important;
+  border-color:transparent !important;
+}
+.ide-vidrio-comando [data-ide-glass-command][data-ide-glass-tone="neutro"] {
+  background:color-mix(in srgb, var(--surface-2, #ffffff) 72%, transparent) !important;
+  color:var(--text, #f5f7ff) !important;
+}

@@ -245,6 +245,21 @@ function iniciarProceso(ruta, comando, entrada = null) {
   return id;
 }
 function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} } }
+function detenerProcesosAlCerrar(forzar = false) {
+  for (const p of procesos.values()) if (!p.fin && p.hijo?.pid) {
+    try { process.kill(-p.hijo.pid, forzar ? "SIGKILL" : "SIGTERM"); }
+    catch { try { p.hijo.kill(forzar ? "SIGKILL" : "SIGTERM"); } catch {} }
+  }
+}
+// Los comandos del terminal se lanzan en grupos separados; al cerrar el ayudante se
+// termina el grupo completo para no dejar Flask/Node/Python escuchando en segundo plano.
+process.once("exit", () => detenerProcesosAlCerrar(true));
+for (const [senal, codigo] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]]) {
+  process.once(senal, () => {
+    detenerProcesosAlCerrar();
+    setTimeout(() => { detenerProcesosAlCerrar(true); process.exit(128 + codigo); }, 1500).unref();
+  });
+}
 
 // ---- Git ----
 async function git(ruta, args) {

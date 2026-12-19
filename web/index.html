@@ -7138,6 +7138,7 @@ _resultado["stdout"] = _bufer.getvalue()[:5000]
 json.dumps(_resultado)
   </script>
   <script src="vidrio-guardado.js"></script>
+  <script src="vidrio-comandos.js"></script>
   <script src="datos.js"></script>
   <script src="interfaz_es.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
@@ -9079,6 +9080,7 @@ SOFTWARE.
       const estadosIde = new Map();   // id del ejercicio -> { ej, archivos, abiertos, activo, sucios:Set, docs:Map, ejecutando }
       let profesorIde = null;
       let desmontarVidrioGuardadoIde;
+      let desmontarVidrioComandosIde;
       let ide = null;                 // estado del ejercicio abierto ahora
       const ICONO_FAMILIA = { py: "codigo", js: "codigo", html: "codigo", htm: "codigo", css: "codigo", java: "codigo", php: "codigo", sh: "codigo", xml: "codigo",
         sql: "bd", db: "bd", sqlite: "bd", sqlite3: "bd", json: "datos", csv: "datos",
@@ -10313,6 +10315,24 @@ SOFTWARE.
         $("#ideDireccion").onkeydown = ev => { if (ev.key === "Enter" && servidorIde) { ev.preventDefault(); navegarIde("GET", ev.target.value); } };
         $("#ideParar").onclick = () => detenerServidorIde();
         $("#ideDepurar").onclick = () => iniciarDepuracionIde();
+        if (editorPrograma && window.VidrioComandosIde) {
+          desmontarVidrioComandosIde?.();
+          const comandos = [
+            ["ideEjecutar", "verde"], ["ideDepurar", "verde"], ["ideDetener", "verde"],
+            ["ideAutoriaGit", "neutro"], ["idePaleta", "neutro"], ["ideAbrirMysql", "neutro"],
+            ["idePuente", "neutro"], ["ideAbrirProfesor", "neutro"]
+          ];
+          const desmontar = [];
+          for (const [id, cor] of comandos) {
+            const boton = $("#" + id);
+            if (!boton) continue;
+            const ancla = document.createElement("span");
+            ancla.className = "ide-vidrio-guardado ide-vidrio-comando";
+            boton.after(ancla);
+            desmontar.push(window.VidrioComandosIde.montarComando(ancla, { contenido: boton.textContent.trim(), cor }));
+          }
+          desmontarVidrioComandosIde = () => desmontar.splice(0).forEach(d => d());
+        }
         conectarPuntosIde(ide.cm, () => ide.activo);
         pintarBarraDepuracionIde();
         if (c.id === "editor") {
