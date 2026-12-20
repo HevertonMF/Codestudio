@@ -1,0 +1,29 @@
+/* Ajustes pedidos nas anotações do programa Linux. Só acrescenta regras; tudo sob .es-programa. */
+
+/* Cabeçalho da lista de arquivos fixo ao rolar a própria lista */
+.es-programa #editor #ideLateral > summary {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: inherit;
+}
+
+/* Botão da aba (fechar): cantos redondos, sem a sombra saindo para fora */
+.es-programa #editor .ide-pestana > button:nth-of-type(2) {
+  border-radius: 50%;
+}
+
+/* Ícones da barra principal e do rodapé centralizados no círculo (alguns estavam 3 px à esquerda) */
+.es-programa #barraActividad .boton-actividad {
+  padding: 0;
+}
+.es-programa #barraActividad .boton-actividad > svg {
+  display: block;
+  margin: auto;
+}
+
+/* Orquestração ocupa a largura toda, sem a faixa de margem ao lado da barra (só esta tela) */
+.es-programa #app > main > #orquestacion.view {
+  width: 100%;
+  margin-inline: 0;
+}
