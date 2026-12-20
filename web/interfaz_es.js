@@ -460,6 +460,8 @@ window.INTERFAZ_ES = {
  "Apagar: {caminho}": "Eliminar: {caminho}",
  "Mover {caminho} para {destino}": "Mover {caminho} a {destino}",
  "Configurações do editor": "Configuración del editor",
+ "Modo de anotação da tela": "Modo de anotación de la pantalla",
+ "Programa": "Programa",
  "Atalhos e configurações do editor": "Atajos y configuración del editor",
  "Correção rápida…": "Corrección rápida…",
  "Nenhuma correção rápida disponível.": "No hay correcciones rápidas disponibles.",

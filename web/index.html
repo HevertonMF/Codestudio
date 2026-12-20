@@ -4915,6 +4915,7 @@
   </style>
   <link rel="stylesheet" href="vidrio-guardado.css">
   <link rel="stylesheet" href="vidrio-navegacion.css">
+  <link rel="stylesheet" href="padrao-icones.css">
 </head>
 <body>
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -13601,7 +13602,8 @@ SOFTWARE.
         tamano: window.codestudioNativo ? 17 : 19, fuente: "actual", altura: 1.55, densidad: "comoda", espaciosVisibles: false, ajuste: false,
         regla: 0, tabulacion: 4, usarEspacios: true, cerrarPares: true, autoguardado: "no", demora: 3, formatear: false,
         tamanoArbol: 16.5,   // letra de la lista de archivos del programa (Configurações)
-        tamanoPestanas: 16.5   // letra de las pestañas del editor del programa (Configurações)
+        tamanoPestanas: 16.5,   // letra de las pestañas del editor del programa (Configurações)
+        anotacionesActivas: true   // modo de anotación de la pantalla (Configurações); activo por defecto
       };
 
       const lenguajesFormatoIde = () => [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"],
@@ -13856,6 +13858,7 @@ SOFTWARE.
           etiqueta.append(entrada); bloque.append(etiqueta);
           return etiqueta;
         };
+        if (window.codestudioNativo) campo(seccion(t("Programa")), "anotacionesActivas", t("Modo de anotação da tela"), "checkbox");
         const apariencia = seccion(t("Aparência"));
         campo(apariencia, "tamano", t("Tamanho da fonte (px)"), "number", [14, 28, 1]);
         if (window.codestudioNativo) campo(apariencia, "tamanoArbol", t("Tamanho do texto da lista de arquivos (px)"), "number", [12, 26, 0.5]);
@@ -15627,7 +15630,7 @@ SOFTWARE.
           ...comandosEditor,
           ...(window.codestudioNativo ? [
             ...destinosPrograma().flat().map(([vista, rotulo]) => [t(rotulo), "", () => abrirDestinoPrograma(vista)]),
-            ...(ANOTACIONES_ACTIVAS ? [
+            ...(anotacionesActivas() ? [
               [t("Anotar tela"), "Ctrl+Shift+A", () => anotacionesPantalla?.alternar()],
               ...($("#editor.active") ? [[t("Anotações"), "", () => anotacionesPantalla?.abrirPanel()]] : [])
             ] : []),
@@ -36487,7 +36490,7 @@ self.addEventListener("fetch", evento => {
         sincronizarOrquestacion?.();
       }
 
-      const ANOTACIONES_ACTIVAS = false;
+      const anotacionesActivas = () => preferenciasIde().anotacionesActivas !== false;
       let anotacionesPantalla;
 
       function selectorAnotacion(elemento) {
@@ -36529,7 +36532,7 @@ self.addEventListener("fetch", evento => {
       }
 
       function montarAnotacionesPantalla(cabecera) {
-        if (!window.codestudioNativo || !ANOTACIONES_ACTIVAS) return;
+        if (!window.codestudioNativo || !anotacionesActivas()) return;
         const nodo = textoFaseIde;
         const control = (rotulo, accion, icono) => {
           const boton = nodo("button", "", "boton-programa fantasma");

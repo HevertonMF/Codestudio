@@ -1,0 +1,27 @@
+/* Padrão dos ícones do programa Linux: círculo em repouso, sem mudar cores nem o item ativo.
+   Só acrescenta regras por cima; tudo sob .es-programa (o site não muda). */
+
+/* Barra principal (Início, Editor, Orquestração…): círculo como o fundo do hover que já existe */
+.es-programa #barraActividad .boton-actividad:not([aria-pressed="true"]) {
+  border-radius: 50% !important;
+  width: 36px !important;
+  height: 36px !important;
+  margin-inline: auto !important;
+  background: #27272a !important;
+}
+
+/* Coluna de ícones do Editor: mesmo círculo, com a cor do painel elevado que o Editor já usa */
+.es-programa #ideActividad button:not([aria-pressed="true"]) {
+  border-radius: 50% !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  margin: 4px auto !important;
+  background: #14213C !important;
+}
+
+/* Botão X das abas: de quadrado com borda para círculo, mesmo tamanho */
+.es-programa .ide-pestana .ide-mini {
+  border-radius: 50% !important;
+}
