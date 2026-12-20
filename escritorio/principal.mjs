@@ -297,6 +297,8 @@ function crearVentana() {
   });
   const contenidoSitio = sitio.webContents;
   const contenidoBarra = barra.webContents;
+  barra.setBackgroundColor("#00000000");
+  let listaVisible = false;
   ventana = marco;
   vistaSitio = sitio;
   marco.contentView.addChildView(sitio);
@@ -306,7 +308,7 @@ function crearVentana() {
     const [ancho, alto] = marco.getContentSize();
     const cabecera = marco.isFullScreen() || pantallaCompletaHtml ? 0 : ALTO_BARRA;
     barra.setVisible(cabecera > 0);
-    barra.setBounds({ x: 0, y: 0, width: ancho, height: ALTO_BARRA });
+    barra.setBounds({ x: 0, y: 0, width: ancho, height: listaVisible ? alto : ALTO_BARRA });
     sitio.setBounds({ x: 0, y: cabecera, width: ancho, height: Math.max(0, alto - cabecera) });
   }
   for (const evento of ["resize", "enter-full-screen", "leave-full-screen"]) marco.on(evento, repartirVentana);
@@ -318,6 +320,13 @@ function crearVentana() {
     cerrar: () => marco.close(),
   };
   const esBarra = evento => evento.sender === contenidoBarra && evento.senderFrame === contenidoBarra.mainFrame;
+  const cambiarLista = (evento, abierta) => {
+    if (!esBarra(evento) || typeof abierta !== "boolean" || abierta === listaVisible) return;
+    listaVisible = abierta;
+    repartirVentana();
+  };
+  ipcMain.on("codestudio:lista-musica", cambiarLista);
+  contenidoBarra.on("render-process-gone", () => { listaVisible = false; if (!marco.isDestroyed()) repartirVentana(); });
   conectarFoco(marco, contenidoBarra, contenidoSitio, esBarra, delSitio);
   ipcMain.handle("codestudio:musica-de-foco", evento => esBarra(evento) ? leerMusicaDeFoco() : []);
   const controlarVentana = (evento, accion) => {
@@ -337,6 +346,7 @@ function crearVentana() {
   });
   marco.once("closed", () => {
     ipcMain.removeListener("codestudio:barra-ventana", controlarVentana);
+    ipcMain.removeListener("codestudio:lista-musica", cambiarLista);
     ipcMain.removeHandler("codestudio:musica-de-foco");
     if (!contenidoBarra.isDestroyed()) contenidoBarra.close();
     ventana = vistaSitio = null;

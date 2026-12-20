@@ -60,3 +60,31 @@
   background:color-mix(in srgb, var(--surface-2, #ffffff) 72%, transparent) !important;
   color:var(--text, #f5f7ff) !important;
 }
+
+/* Reflejo local. El cuerpo de Guardar y su gota nunca comparten una capa. */
+@media (prefers-reduced-motion:no-preference) {
+  #editor #idePublicar { position:relative; }
+  #editor :is(#ideEjecutar,#ideDepurar,#ideGuardar) + .ide-vidrio-guardado > button {
+    position:relative;
+  }
+  #editor :is(#idePublicar, :is(#ideEjecutar,#ideDepurar,#ideGuardar) + .ide-vidrio-guardado > button):is(:hover,:focus-visible):not(:active,:disabled,[aria-disabled="true"])::after,
+  #editor #ideGuardar + .ide-vidrio-guardado > button[data-state="idle"]:is(:hover,:focus-visible):not(:active,:disabled)::before {
+    content:""; position:absolute; inset:var(--reflejo-inset,1px); border-radius:999px;
+    pointer-events:none; z-index:2;
+    background:linear-gradient(113deg,transparent 23%,#d7faff24 36%,#ffffffa6 48%,#ffffff45 54%,transparent 72%) no-repeat;
+    background-size:100% 100%; opacity:0;
+    animation:ide-reflejo-local var(--reflejo-tiempo,570ms) cubic-bezier(.27,.56,.47,.86) var(--reflejo-espera,0ms);
+  }
+  #editor #ideGuardar + .ide-vidrio-guardado > button[data-state="idle"]::after {
+    --reflejo-inset:2px 63px 2px 2px;
+  }
+  #editor #ideGuardar + .ide-vidrio-guardado > button[data-state="idle"]::before {
+    --reflejo-inset:2px 2px 2px auto; width:44px;
+    --reflejo-espera:220ms; --reflejo-tiempo:350ms;
+  }
+  @keyframes ide-reflejo-local {
+    from { background-position:-105px 0; opacity:0; }
+    12%,85% { opacity:1; }
+    to { background-position:105px 0; opacity:0; }
+  }
+}

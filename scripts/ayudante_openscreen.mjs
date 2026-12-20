@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { atenderPuente, precalentarEscritorio, tokenValido } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
+import { atenderPuente, precalentarEscritorio, tokenValido, actualizandoCodestudio } from "./puente_pc.mjs";   // terminal, Git, tareas e IAs del PC para el editor (/pc/…)
 import { narrarEscenas } from "./voz_local.mjs";   // narración con la voz de la persona (Chatterbox, en el PC)
 import { fileURLToPath } from "node:url";
 import { hayAgentesTrabajando } from "./puente_claude.mjs";
@@ -29,7 +29,7 @@ if (!process.versions.electron) {
       if (!/\.(mjs|py)$/.test(String(nombre || ""))) return;
       clearTimeout(reloj);
       const reiniciar = () => {   // espera a que no haya un vídeo ni un pedido del Claude en curso
-        if (ocupado || hayAgentesTrabajando()) { reloj = setTimeout(reiniciar, 10_000); return; }
+        if (ocupado || hayAgentesTrabajando() || actualizandoCodestudio()) { reloj = setTimeout(reiniciar, 10_000); return; }
         console.log("scripts cambiados: reiniciando con el código nuevo"); process.exit(75);
       };
       reloj = setTimeout(reiniciar, 3000);

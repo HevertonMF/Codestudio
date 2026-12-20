@@ -292,6 +292,16 @@ export async function atenderPublicar({ req, ruta, responder, leerCuerpo, carpet
     // con el PC sin memoria el wrangler tarda: 60 s y, si se agota, null (desconocido) en vez de «no instalado»
     const r = await ejecutar("wrangler", ["--version"], raiz, 60_000, "wrangler");
     const i = info(raiz, c.nombreProyecto);
+    if (typeof c.carpeta === "string" && c.carpeta && c.carpeta !== ".") {
+      const destino = dentroReal(raiz, c.carpeta, { debeExistir: true });
+      if (!fs.statSync(destino).isDirectory()) throw Object.assign(new Error("ruta"), { status: 400 });
+      const relativa = path.relative(raiz, destino).split(path.sep).join("/") || ".";
+      if (relativa !== i.carpeta) {
+        i.nombre = nombreCf(path.basename(destino));
+        i.construir = false;
+        i.carpeta = relativa;
+      }
+    }
     return responder(200, { ...i, ...resumenArchivos(raiz, i.carpeta), wrangler: r.tiempoAgotado ? null : r.codigo === 0 }), true;
   }
   // Bloco 1 (SEC-01): verificar corre las pruebas del proyecto y publicar puede correr «npm run build»:

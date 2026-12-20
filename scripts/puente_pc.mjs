@@ -213,6 +213,16 @@ function esperaEntradaProceso(pid, entrada) {
   return false;
 }
 
+// La ejecución interactiva pertenece al editor. No cerrar tareas de fondo ni otros servidores del PC.
+function vigilarSalidaEditor(p, plazo) {
+  clearTimeout(p.sinSalida);
+  if (!p.interactivo || p.fin || p.oyentes.size) return;
+  p.sinSalida = setTimeout(() => {
+    if (!p.fin && !p.oyentes.size) detenerProceso(p);
+  }, plazo);
+  p.sinSalida.unref();
+}
+
 function iniciarProceso(ruta, comando, entrada = null) {
   if ([...procesos.values()].filter(p => !p.fin).length >= MAX_PROCESOS) throw Object.assign(new Error("ocupado"), { status: 409 });
   const id = crypto.randomBytes(12).toString("base64url"), p = { eventos: [], oyentes: new Set(), fin: false };
@@ -238,13 +248,43 @@ function iniciarProceso(ruta, comando, entrada = null) {
   }
   p.hijo.on("close", codigo => {
     clearInterval(vigilar);
+    clearTimeout(p.sinSalida);
     p.fin = true; emitir({ t: "fin", codigo: codigo ?? -1 });
     setTimeout(() => procesos.delete(id), 10 * 60_000).unref();
   });
   procesos.set(id, p);
+  vigilarSalidaEditor(p, 30_000); // también si la ventana se cierra antes de abrir el flujo
   return id;
 }
-function detenerProceso(p) { try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} } }
+function detenerProceso(p) {
+  if (p.fin || !p.hijo.pid) return;
+  clearTimeout(p.sinSalida);
+  // El recargador de Flask y su hijo comparten el grupo creado con detached.
+  try { process.kill(-p.hijo.pid, "SIGTERM"); } catch { try { p.hijo.kill("SIGTERM"); } catch {} }
+}
+
+let actualizando = false;
+export const actualizandoCodestudio = () => actualizando;
+async function conActualizacion(accion) {
+  if (actualizando) throw Object.assign(new Error("ocupado"), { status: 409, detalle: "Já existe uma atualização em andamento." });
+  actualizando = true;
+  try { return await accion(); } finally { actualizando = false; }
+}
+async function recompilarCodestudio(id) {
+  const fuente = fuenteCodestudio();
+  if (!fuente || id !== fuente.id || fs.realpathSync(carpetaDe(id)) !== fuente.ruta || process.platform !== "linux") {
+    throw Object.assign(new Error("no_soportado"), { status: 403, detalle: "A recompilação requer o código local do CodeStudio no Linux." });
+  }
+  exigirConfianza(id);
+  const cwd = dentro(fuente.ruta, "escritorio");
+  if (!await preguntarEnPc("Recompilar o CodeStudio neste PC? Isso executa npm run empaquetar e prepara a atualização local. Só permita se confiar no código e no patch.")) {
+    throw Object.assign(new Error("cancelado"), { status: 403, detalle: "Recompilação não autorizada no PC." });
+  }
+  const r = await ejecutarArchivo("npm", ["run", "empaquetar"], { cwd, timeout: 600_000 });
+  if (r.codigo !== 0) throw Object.assign(new Error("build"), { status: 422,
+    detalle: r.error?.killed ? "Tempo limite de recompilação excedido." : "Falha ao recompilar. " + (r.stderr.trim() || r.stdout.trim() || r.error?.message || "").slice(-900) });
+  return { recompilado: true };
+}
 
 const MAX_PATCH = 6_000_000;
 async function aplicarPatchProyecto(raiz, texto, aplicar) {
@@ -255,12 +295,24 @@ async function aplicarPatchProyecto(raiz, texto, aplicar) {
   const arquivo = path.join(pasta, "atualizacao.patch");
   try {
     fs.writeFileSync(arquivo, texto, { encoding: "utf8", mode: 0o600 });
-    const arquivos = [...texto.matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)].map(m => m[2]).slice(0, 200);
-    const conferir = await executarGit(raiz, ["apply", "--check", "--whitespace=nowarn", arquivo], { timeout: 60_000 });
-    if (conferir.codigo !== 0) throw Object.assign(new Error("patch"), { status: 422, detalhe: (conferir.stderr || conferir.stdout).trim().slice(-3000) });
+    const resumen = await ejecutarGit(raiz, ["apply", "--numstat", "-z", arquivo], { timeout: 60_000 });
+    const arquivos = resumen.stdout.split("\0").filter(Boolean).map(linea => linea.replace(/^[^\t]+\t[^\t]+\t/, ""));
+    if (resumen.codigo !== 0 || !arquivos.length) throw Object.assign(new Error("patch"), {
+      status: 422, detalle: "Não encontrei alterações válidas. Escolha um arquivo .patch completo."
+    });
+    const conferir = await ejecutarGit(raiz, ["apply", "--check", "--whitespace=nowarn", arquivo], { timeout: 60_000 });
+    if (conferir.codigo !== 0) {
+      const inverso = ["apply", "--reverse", "--check", "--whitespace=nowarn", arquivo];
+      const aplicado = (await ejecutarGit(raiz, inverso)).codigo === 0;
+      const anterior = !aplicado && (await ejecutarGit(raiz, [...inverso.slice(0, -1), "--cached", arquivo])).codigo === 0;
+      const detalle = aplicado ? "Este patch já está aplicado. Nenhum arquivo foi alterado."
+        : anterior ? "Este patch já consta na versão de base. Os arquivos mudaram depois disso. Nenhum arquivo foi alterado."
+        : "O patch não é compatível com os arquivos atuais. Nenhuma alteração foi feita. " + arquivos.slice(0, 3).join(", ");
+      throw Object.assign(new Error("patch"), { status: 422, detalle });
+    }
     if (aplicar) {
       const resultado = await ejecutarPatch(raiz, arquivo);
-      if (resultado.codigo !== 0) throw Object.assign(new Error("patch"), { status: 422, detalhe: (resultado.stderr || resultado.stdout).trim().slice(-3000) });
+      if (resultado.codigo !== 0) throw Object.assign(new Error("patch"), { status: 422, detalle: "Não foi possível aplicar o patch. Confira se os arquivos mudaram ou estão protegidos contra gravação." });
     }
     return { ok: true, aplicado: !!aplicar, arquivos, quantidade: arquivos.length };
   } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
@@ -1190,7 +1242,15 @@ export async function atenderPuente(req, res, cabeceras) {
     }
     if (req.method === "POST" && ruta === "/pc/patch") {
       const c = await leerCuerpo(req), raiz = fs.realpathSync(carpetaDe(c.proyecto));
-      return responder(200, await aplicarPatchProyecto(raiz, c.patch, c.accion === "aplicar"));
+      const accion = c.accion ?? c.acao;
+      if (!["verificar", "aplicar"].includes(accion)) return responder(400, { error: "accion" });
+      const resultado = accion === "aplicar" ? await conActualizacion(() => aplicarPatchProyecto(raiz, c.patch, true))
+        : await aplicarPatchProyecto(raiz, c.patch, false);
+      return responder(200, resultado);
+    }
+    if (req.method === "POST" && ruta === "/pc/recompilar") {
+      const c = await leerCuerpo(req);
+      return responder(200, await conActualizacion(() => recompilarCodestudio(c.proyecto)));
     }
     if (req.method === "POST" && ruta === "/pc/ejecutar") {
       const c = await leerCuerpo(req);
@@ -1205,7 +1265,17 @@ export async function atenderPuente(req, res, cabeceras) {
       for (const ev of p.eventos) enviar(ev);
       if (p.fin) return res.end();
       const oyente = ev => { enviar(ev); if (ev.t === "fin") res.end(); };
-      p.oyentes.add(oyente); req.on("close", () => p.oyentes.delete(oyente));
+      p.oyentes.add(oyente);
+      clearTimeout(p.sinSalida);
+      res.once("close", () => {
+        p.oyentes.delete(oyente);
+        vigilarSalidaEditor(p, 800);
+      });
+      res.flushHeaders();
+      if (res.destroyed) {
+        p.oyentes.delete(oyente);
+        vigilarSalidaEditor(p, 800);
+      }
       return;
     }
     if (req.method === "POST" && (ruta === "/pc/entrada" || ruta === "/pc/detener")) {

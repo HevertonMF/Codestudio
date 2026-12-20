@@ -699,8 +699,17 @@
       min-width:0; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px;
     }
     .ide-sqlite-pc .ide-sqlite-grilla { max-height:clamp(150px, 50vh, 500px); }
-    .ide-sqlite-grilla th button { display:block; white-space:normal; text-align:left; margin:0; padding:2px 5px; font:inherit; }
-    .ide-sqlite-grilla th small { display:block; }
+    .ide-bd-tabla-res.ide-sqlite-grilla { min-width:0; max-width:100%; box-sizing:border-box; }
+    .ide-sqlite-grilla table { table-layout:auto; width:max-content; min-width:100%; }
+    .ide-sqlite-grilla :is(th,td) { white-space:nowrap; overflow-wrap:normal; word-break:normal; }
+    .ide-sqlite-grilla th { max-width:none; z-index:1; vertical-align:top; }
+    .ide-sqlite-grilla th[scope="col"] { min-width:8ch; }
+    #editor .ide-sqlite-grilla th button.btn {
+      display:block; width:max-content; min-width:100%; max-width:none; white-space:nowrap;
+      overflow-wrap:normal; word-break:normal; text-align:left; margin:0; padding:3px 4px;
+      font:inherit; font-weight:600; line-height:1.35; color:var(--text); border:0; border-radius:5px;
+    }
+    .ide-sqlite-grilla th small { display:block; white-space:nowrap; font-size:.85em; font-weight:400; }
     .ide-sqlite-grilla td.numero { text-align:right; font-variant-numeric:tabular-nums; }
     .ide-sqlite-grilla td.nulo { color:var(--muted); font-style:italic; }
     .ide-sqlite-grilla p { padding:0 8px; }
@@ -2743,7 +2752,9 @@
     .barra-estado > span:last-of-type { margin-inline-start:auto; }
     #idePonteEstado:hover { text-decoration:underline; }
     #app.en-foco > :is(aside,.barra-actividad,.barra-estado),
-    #app.en-foco main > header, #app.en-foco :is(.ide-panel,.ide-barra,.ide-lateral,#ideRodape,#ideProyectosAbiertos) { display:none !important; }
+    #app.en-foco main > header, #app.en-foco :is(.ide-panel,.ide-barra,.ide-lateral,#ideProyectosAbiertos) { display:none !important; }
+    /* O estado e o botão Publicar continuam acessíveis no modo foco. */
+    #app.en-foco #ideRodape { display:flex !important; }
     #app.en-foco main { padding:0; }
     #app.en-foco .ide-cuerpo { grid-template-columns:minmax(0,1fr) !important; }
     #app.en-foco :is(.ide-chat,.ide-profesor,.ide-tirador) { display:none !important; }
@@ -4903,6 +4914,7 @@
     }
   </style>
   <link rel="stylesheet" href="vidrio-guardado.css">
+  <link rel="stylesheet" href="vidrio-navegacion.css">
 </head>
 <body>
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -7139,6 +7151,9 @@ json.dumps(_resultado)
   </script>
   <script src="vidrio-guardado.js"></script>
   <script src="vidrio-comandos.js"></script>
+  <link rel="stylesheet" href="vidrio-select.css">
+  <script defer src="vidrio-select.js"></script>
+  <script defer src="vidrio-navegacion.js"></script>
   <script src="datos.js"></script>
   <script src="interfaz_es.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
@@ -9719,7 +9734,6 @@ SOFTWARE.
         if (nuevaCarpeta) nuevaCarpeta.textContent = t("Nova pasta");
         const abrirPasta = porId("ideSubirCarpeta")?.closest("details");
         const nuevoProyecto = botonFaseIde(t("Novo projeto…"), abrirNuevoProyectoIde);
-        const publicar = ide?.pc ? botonFaseIde(t("Publicar site…"), abrirPublicarSitioIde) : null;
         const archivo = menu("ideMenuArchivo", t("Arquivo"), [nuevoProyecto, separador(), nuevo, nuevaCarpeta, separador(), porId("ideSubir"), porId("ideSubirInput"),
           porId("ideAbrirCarpetaPc"), porId("ideSubirCarpeta"), porId("ideSubirCarpetaInput"), separador(), porId("ideZip")]);
         abrirPasta?.remove();
@@ -9746,7 +9760,7 @@ SOFTWARE.
           boton.textContent = boton.getAttribute("aria-label");
           return boton;
         });
-        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [publicar, ...herramientasVideo, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta"), ...accionesArbol]);
+        const herramientas = menu("ideMenuHerramientas", t("Ferramentas"), [...herramientasVideo, ...diseno, ...herramientasPc, requisitos, porId("ideAbrirMysql"), porId("ideAutoriaGit"), puente, separador(), porId("idePaleta"), ...accionesArbol]);
         if (herramientasProyectoPcIde(ide)) {
           const comandos = comandosOficinaIde();
           const lista = herramientas.querySelector(".ide-menu-lista");
@@ -9849,7 +9863,10 @@ SOFTWARE.
           datos.querySelector("#ideProblemas").after(guardado);
         }
         datos.querySelector("#ideProblemas").setAttribute("aria-describedby", "ideProblemaMsg");
-        const publicar = botonFaseIde(t("Publicar"), () => ponerModoIde("publicar"));
+        const publicar = botonFaseIde(t("Publicar"), () => {
+          if (ide.modo === "publicar" && !publicacionIdeEnCurso) void pintarModoPublicarIde(ide);
+          else ponerModoIde("publicar");
+        });
         publicar.setAttribute("aria-controls", "idePublicacionModo");
         publicar.id = "idePublicar";
         ocultos.append(...rodape.children);
@@ -10230,6 +10247,12 @@ SOFTWARE.
         $("#ideEjecutar").onclick = ejecutarIde;
         $("#ideDetener").onclick = detenerEjecucionIde;
         // clic en el terminal: vuelve a la línea de respuesta (sin estorbar si estás seleccionando texto)
+        $("#ideSalida").tabIndex = 0;
+        $("#ideSalida").onkeydown = ev => {
+          if (ev.ctrlKey && ev.key.toLowerCase() === "c" && !ev.defaultPrevented && getSelection()?.isCollapsed && ide.ejecutando) {
+            ev.preventDefault(); detenerEjecucionIde();
+          }
+        };
         $("#ideSalida").onclick = () => { const c = $(".ide-terminal-entrada"); if (c && (!getSelection() || getSelection().isCollapsed)) c.focus(); };
         $("#ideGuardar").onclick = editorPrograma ? guardarArchivoActivoIde : guardarIde;
         if (editorPrograma && window.VidrioGuardadoIde) {
@@ -10249,7 +10272,8 @@ SOFTWARE.
               const ruta = rutaDelEditorIde(editorActivoLspIde());
               if (!est || !ruta || est.guardando || est.formateandoGuardado ||
                   !est.archivos.some(archivo => archivo.ruta === ruta)) throw new Error("Guardado no disponible");
-              await mostrarEstadoPendienteGuardarIde();
+              // La escritura local ya cede el hilo al pedir el disco. No esperar dos cuadros antes de iniciarla.
+              if (!est.pc || formatearAlGuardarIde(ruta, preferenciasIde())) await mostrarEstadoPendienteGuardarIde();
               if (ide !== est || !est.archivos.some(archivo => archivo.ruta === ruta)) throw new Error("Guardado no disponible");
               await guardarIde(ruta);
               if (ide !== est || est.sucios.has(ruta) || est.pc?.conflictos?.has(ruta)) {
@@ -10556,8 +10580,17 @@ SOFTWARE.
         el.innerHTML = html(arbol, 0, "") || `<p class="muted" style="padding:8px">${filtrando ? t("Nenhum arquivo com esse nome.") : t("Nenhum arquivo.")}</p>`;
         }
         const activarRaiz = b => activarProyectoEspacioIde(b.closest("[data-proyecto-raiz]")?.dataset.proyectoRaiz);
+        if (window.codestudioNativo && ide.pc) el.onclick = evento => {
+          const resumen = evento.target.closest("details[data-carpeta] > summary, .ide-raiz-espacio > summary");
+          if (!resumen || evento.target.closest("button,.ide-menu-archivo") || publicacionIdeEnCurso) return;
+          const carpeta = resumen.parentElement.dataset.carpeta || ".";
+          activarRaiz(resumen);
+          ide.carpetaPublicacion = carpeta;
+          if (ide.modo === "publicar") void pintarModoPublicarIde(ide);
+        };
         el.querySelectorAll("[data-ide-arch]").forEach(b => b.onclick = ev => {
           activarRaiz(b);
+          delete ide.carpetaPublicacion;
           const r = b.dataset.ideArch, texto = ide.archivos.some(a => a.ruta === r && !a.binario);
           // con el editor dividido, el archivo se abre en el lado donde estabas trabajando (como en VS Code); Ctrl+clic lo abre siempre al lado
           if (texto && (ev.ctrlKey || ev.metaKey || (ide.derecha && ide.ladoActivo === "derecha"))) { alternarDivisionIde(r); pintarArbolIde(); return; }
@@ -10727,6 +10760,7 @@ SOFTWARE.
       }
 
       function abrirArchivoIde(ruta, enfocar = true) {
+        delete ide.carpetaPublicacion;
         if (herramientasDiscoNativoIde(ide) && espacioPcVisible(ide) && ruta.startsWith("videos/") && videoDelProyectoIde(ruta)) {
           void abrirEditorVideoIde(ruta);
           return;
@@ -10735,6 +10769,7 @@ SOFTWARE.
         if (ruta !== ide.activo) programarAutoguardadoIde(ide, true);
         if (!ide.abiertos.includes(ruta)) ide.abiertos.push(ruta);
         ide.activo = ruta; pintarPestanasIde(); actualizarSeleccionArbolIde(); mostrarArchivoIde(enfocar);
+        if (ide.pc && ide.modo === "publicar" && !publicacionIdeEnCurso) void pintarModoPublicarIde(ide);
       }
       // ---- Texto en las imágenes (como Live Text del iPhone): se lee con Tesseract en el navegador y queda seleccionable encima ----
       const TESSERACT = ["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"];
@@ -11642,7 +11677,9 @@ SOFTWARE.
             est.terminal = ""; salida.textContent = "";
             terminalEscribir(est, t("Prévia de {arquivo} · console da página:", { arquivo: a.ruta }) + "\n", "ide-comando");
             consolaPrevia = { est, lineas: 0, turnoResultado };
-            mostrarNavegadorIde(true, false); previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
+            mostrarNavegadorIde(true, false);
+            aislarPreviaIde(previa);
+            previa.srcdoc = CSP_PREVIA + armarHtml(proyecto, a.ruta);
             if (turnoResultado) registrarResultadoClaudeIde(est, turnoResultado, "");
             return true;
           } else if (e2 === "js") {
@@ -12673,13 +12710,8 @@ SOFTWARE.
         if (cual === "pruebas") pintarPruebasIde();
         if (cual === "requisiciones") pintarRequisicionesIde();
         if (cual === "previa" && window.codestudioNativo) {
-          const url = ide.urlFlaskTerminal || (sesionDepuracionIde?.est === ide ? sesionDepuracionIde.urlFlask : null);
-          if (url) {
-            const previa = $("#idePrevia"), destino = url.replace(/\/$/, "") + "/";
-            previa.removeAttribute("srcdoc");
-            if (previa.src !== destino) previa.src = destino;
-            mostrarNavegadorIde(true, false);
-          }
+          const url = (sesionDepuracionIde?.est === ide ? sesionDepuracionIde.urlFlask : null) || ide.urlFlaskTerminal;
+          if (url && cargarFlaskLocalIde(url)) mostrarNavegadorIde(true, false);
         }
         $("#ide").classList.toggle("ver-puente", cual === "pc");
         $("#ideTerminalPc").hidden = cual !== "pc";
@@ -13845,9 +13877,10 @@ SOFTWARE.
         demora.hidden = preferenciasIde().autoguardado !== "demora";
         const formato = seccion(t("Formatar ao salvar"));
         for (const [e, nombre] of lenguajesFormatoIde()) campo(formato, claveFormatoIde(e), nombre, "checkbox");
-        if (window.codestudioNativo && ide?.pc) {
-          const atualizacao = seccion(t("Atualização do projeto"));
-          atualizacao.append(textoFaseIde("p", t("Aplique um arquivo .patch no projeto local após conferir os arquivos afetados."), "muted"),
+        if (window.codestudioNativo) {
+          const atualizacao = seccion(t("Atualização do CodeStudio"));
+          cuerpo.prepend(atualizacao);
+          atualizacao.append(textoFaseIde("p", t("Confira os arquivos antes de aplicar o patch ao código do CodeStudio."), "muted"),
             botonFaseIde(t("Atualizar por patch…"), abrirAplicarPatchIde));
         }
 
@@ -14408,9 +14441,7 @@ SOFTWARE.
         if (ide !== sesion.est || sesion.cerrando || !sesion.urlFlask) return;
         clearTimeout(sesion.relojPrevia);
         mostrarPanelIde("terminal");
-        const previa = $("#idePrevia");
-        previa.removeAttribute("srcdoc");
-        if (recargar || previa.src !== sesion.urlFlask + "/") previa.src = sesion.urlFlask;
+        if (!cargarFlaskLocalIde(sesion.urlFlask, recargar)) return;
         if (sesion.flaskListo) sesion.previaAnticipada = false;
         mostrarNavegadorIde(true, false);
         ajustarPreviaFaseIde();
@@ -14429,7 +14460,7 @@ SOFTWARE.
         const previa = $("#idePrevia");
         if (sesion.urlFlask && previa?.src === sesion.urlFlask + "/") {
           if (!previa.hasAttribute("srcdoc")) mostrarNavegadorIde(false);
-          previa.removeAttribute("src");
+          aislarPreviaIde(previa);
         }
         finalizarDepuracionIde(sesion);
         if (error) {
@@ -15418,44 +15449,75 @@ SOFTWARE.
       }
 
       async function abrirAplicarPatchIde() {
-        const est = ide;
-        if (!herramientasProyectoPcIde(est)) return;
+        if (!window.codestudioNativo) return;
+        let destino;
         const dialogo = dialogoFaseIde(t("Atualizar por patch"), "ide-herramienta-pc", "ideAplicarPatch");
         const escolher = textoFaseIde("button", t("Escolher arquivo .patch"), "btn primary");
         const arquivo = document.createElement("input"); arquivo.type = "file"; arquivo.accept = ".patch,.diff,text/plain"; arquivo.hidden = true;
         const nome = textoFaseIde("p", t("Nenhum patch selecionado."), "muted");
         const lista = textoFaseIde("ul", "", "ide-herramienta-lista");
         const aviso = textoFaseIde("p", "", "muted"); aviso.setAttribute("role", "status");
-        const aplicar = textoFaseIde("button", t("Aplicar patch"), "btn primary"); aplicar.disabled = true;
+        const aplicar = textoFaseIde("button", t("Aplicar patch"), "btn ghost");
+        const ambos = textoFaseIde("button", t("Aplicar patch e recompilar"), "btn primary");
+        const recompilar = textoFaseIde("button", t("Recompilar"), "btn ghost");
         const cancelar = textoFaseIde("button", t("Cancelar"), "btn ghost");
-        let patch = "", pronto = false;
+        let patch = "", pronto = false, ocupado = false;
+        function bloquear(valor) {
+          ocupado = valor;
+          aplicar.disabled = ambos.disabled = ocupado || !pronto;
+          recompilar.disabled = ocupado || pronto;
+          escolher.disabled = arquivo.disabled = cancelar.disabled = ocupado;
+          dialogo.querySelector(".ide-fase-cabecera button").disabled = ocupado;
+        }
+        dialogo.oncancel = evento => { if (ocupado) evento.preventDefault(); };
+        bloquear(false);
         escolher.onclick = () => arquivo.click();
         cancelar.onclick = () => dialogo.close();
         arquivo.onchange = async () => {
           const selecionado = arquivo.files?.[0]; if (!selecionado) return;
           nome.textContent = selecionado.name;
-          aviso.textContent = t("Validando…"); aplicar.disabled = true; pronto = false;
+          arquivo.value = ""; lista.replaceChildren();
+          aviso.textContent = t("Validando…"); pronto = false; bloquear(true);
           try {
             patch = await selecionado.text();
-            const r = await solicitarPuenteIde("/patch", { datos: { proyecto: est.ej.pc.id, patch, acao: "verificar" }, espera: 70000 });
+            destino = await solicitarPuenteIde("/proyectos/fuente-codestudio", { datos: {} });
+            const r = await solicitarPuenteIde("/patch", { datos: { proyecto: destino.id, patch, accion: "verificar" }, espera: 70000 });
             lista.replaceChildren(...(r.arquivos || []).map(ruta => textoFaseIde("li", ruta)));
             aviso.textContent = r.quantidade ? t("{n} arquivo(s) prontos para atualizar.", { n: r.quantidade }) : t("Patch válido.");
-            aplicar.disabled = false; pronto = true;
+            pronto = true;
           } catch (error) { lista.replaceChildren(); aviso.textContent = mensajeHerramientaPcIde(error); }
+          finally { bloquear(false); }
         };
-        aplicar.onclick = async () => {
-          if (!pronto || aplicar.disabled) return;
-          if (!await confirmarDisenoIde(t("Aplicar patch ao projeto?"), {
-            aviso: t("Os arquivos listados serão alterados no projeto local."), aceptar: t("Aplicar patch")
-          })) return;
-          aplicar.disabled = true; aviso.textContent = t("Aplicando…");
+        async function actualizar(conPatch, compilar) {
+          if (ocupado || (conPatch && !pronto)) return;
+          bloquear(true);
+          let aplicado = false;
           try {
-            await solicitarPuenteIde("/patch", { datos: { proyecto: est.ej.pc.id, patch, acao: "aplicar" }, espera: 90000 });
-            await cargarTextosPcIde(est, true); await cargarBinariosPcIde(est); pintarArbolIde(); mostrarArchivoIde();
-            aviso.textContent = t("Patch aplicado. O projeto foi atualizado."); pronto = false;
-          } catch (error) { aviso.textContent = mensajeHerramientaPcIde(error); aplicar.disabled = false; }
-        };
-        const acoes = textoFaseIde("div", "", "ide-herramienta-acciones"); acoes.append(escolher, arquivo, aplicar, cancelar);
+            if (conPatch) {
+              if (!await confirmarDisenoIde(t("Aplicar patch ao projeto?"), {
+                aviso: t("Os arquivos listados serão alterados em ") + destino.ruta,
+                aceptar: compilar ? ambos.textContent : aplicar.textContent
+              })) return;
+              aviso.textContent = t("Aplicando…");
+              const resultado = await solicitarPuenteIde("/patch", { datos: { proyecto: destino.id, patch, accion: "aplicar" }, espera: 90000 });
+              if (!resultado.aplicado) throw new Error("patch");
+              pronto = false; aplicado = true;
+              aviso.textContent = t("Patch aplicado. Clique em Recompilar para preparar a atualização.");
+            }
+            if (!compilar) return;
+            if (!conPatch) destino = await solicitarPuenteIde("/proyectos/fuente-codestudio", { datos: {} });
+            aviso.textContent = t("Confirme no PC e aguarde a recompilação. Isso pode levar alguns minutos.");
+            const r = await solicitarPuenteIde("/recompilar", { datos: { proyecto: destino.id }, espera: 720000 });
+            if (!r.recompilado) throw new Error("build");
+            aviso.textContent = t("Recompilação concluída. Salve seu trabalho, feche e reabra o CodeStudio para atualizar.");
+          } catch (error) {
+            aviso.textContent = (aplicado ? t("Patch aplicado. Para tentar de novo, use Recompilar.") + " " : "") + mensajeHerramientaPcIde(error);
+          } finally { bloquear(false); }
+        }
+        aplicar.onclick = () => actualizar(true, false);
+        ambos.onclick = () => actualizar(true, true);
+        recompilar.onclick = () => actualizar(false, true);
+        const acoes = textoFaseIde("div", "", "ide-herramienta-acciones"); acoes.append(escolher, arquivo, ambos, aplicar, recompilar, cancelar);
         dialogo.append(acoes, nome, lista, aviso); dialogo.showModal();
       }
 
@@ -21219,8 +21281,27 @@ self.addEventListener("fetch", evento => {
         }));
       }
 
+      function carpetaPublicacionIde(est) {
+        if (!est.pc) return null;
+        if (est.carpetaPublicacion) return est.carpetaPublicacion === "." ? null : est.carpetaPublicacion;
+        const ruta = est.ladoActivo === "derecha" && est.derecha ? est.derecha : est.activo;
+        if (!ruta) return null;
+        const partes = ruta.split("/");
+        partes.pop();
+        const directa = partes.join("/") || ".";
+        const indices = new Set(est.archivos.filter(a => !a.faltaPc && !a.binario && a.ruta.endsWith("index.html")).map(a => a.ruta));
+        while (partes.length) {
+          const carpeta = partes.join("/");
+          if (indices.has(carpeta + "/index.html")) return carpeta;
+          partes.pop();
+        }
+        return indices.has("index.html") || directa === "." ? null : directa;
+      }
+
       async function pintarModoPublicarIde(est) {
         const modo = $("#idePublicacionModo");
+        modo.detenerPrevia?.();
+        const seleccion = carpetaPublicacionIde(est);
         modo.innerHTML = `
           <div data-publicar-sitio></div>
           <div class="ide-publicar-previas">
@@ -21299,7 +21380,7 @@ self.addEventListener("fetch", evento => {
             const prefijo = carpeta === "." ? "" : carpeta.replace(/\/$/, "") + "/";
             const candidatos = est.archivos.filter(a => !a.binario && !a.faltaPc && /\.html?$/i.test(a.ruta) && a.ruta.startsWith(prefijo));
             let archivo = candidatos.find(a => a.ruta === prefijo + "index.html") ||
-              (carpeta === "." ? lecturaAdmin(candidatos).archivos[0] : null);
+              (!est.pc && carpeta === "." ? lecturaAdmin(candidatos).archivos[0] : null);
             if (est.pc && archivo?.pendientePc) {
               const ruta = archivo.ruta;
               await cargarTextosPcIde(est);
@@ -21312,11 +21393,12 @@ self.addEventListener("fetch", evento => {
               marco.hidden = true;
               marco.removeAttribute("srcdoc");
               estadoPrevia.hidden = false;
-              estadoPrevia.textContent = t(archivo ? "Não foi possível carregar a prévia do site." : "Execute a página ou o app para ver a prévia.");
+              estadoPrevia.textContent = t(archivo ? "Não foi possível carregar a prévia do site." : est.pc ? "A pasta escolhida não contém index.html." : "Execute a página ou o app para ver a prévia.");
               return;
             }
             sincronizarDocs(est);
-            marco.srcdoc = CSP_PREVIA + armarHtml({ archivos: est.archivos.filter(a => !a.pendientePc && !a.faltaPc) }, archivo.ruta);
+            const archivos = est.archivos.filter(a => !a.pendientePc && !a.faltaPc && a.ruta.startsWith(prefijo));
+            marco.srcdoc = CSP_PREVIA + armarHtml({ archivos }, archivo.ruta);
           }
           marco.hidden = false;
           estadoPrevia.hidden = true;
@@ -21325,15 +21407,16 @@ self.addEventListener("fetch", evento => {
         const actualizarPreviaEjecutada = () => {
           if (vigente() && !previaEjecutada.hidden && previaEjecutada.hasAttribute("srcdoc") && servidorIde?.est === est) void previa();
         };
-        previaEjecutada.addEventListener("load", actualizarPreviaEjecutada);
+        if (!est.pc) previaEjecutada.addEventListener("load", actualizarPreviaEjecutada);
         modo.detenerPrevia = () => previaEjecutada.removeEventListener("load", actualizarPreviaEjecutada);
-        void previa();
+        if (!est.pc) void previa();
+        else void previa(seleccion || ".", false);
         if (!herramientasDiscoNativoIde(est)) {
           sitio.append(textoFaseIde("h3", t("Checklist do site")),
             textoFaseIde("p", t("Disponível em uma pasta do PC no aplicativo"), "muted"));
           return;
         }
-        await abrirPublicarSitioIde({ sitio, historial, previa, vigente, conectarHistorial: pintar => { pintarHistorial = pintar; } });
+        await abrirPublicarSitioIde({ sitio, historial, previa, vigente, seleccion, conectarHistorial: pintar => { pintarHistorial = pintar; } });
       }
 
       async function abrirPublicarSitioIde(enModo = null) {
@@ -21343,6 +21426,7 @@ self.addEventListener("fetch", evento => {
         if (!herramientasDiscoNativoIde(est)) { estadoIde(mensajePuenteIde(new Error("token"))); return; }
         if (publicacionIdeEnCurso) { estadoIde(t("Já há uma publicação em andamento.")); return; }
         const proyecto = est.ej.pc.id, nombreProyecto = est.ej.pc.nombre;
+        const seleccion = enModo ? enModo.seleccion : carpetaPublicacionIde(est);
         const dialogo = enModo?.sitio ?? dialogoFaseIde(t("Publicar site…"), "ide-oficina", "ideDialogoPublicarSitio");
         const abierto = () => enModo ? enModo.vigente() : dialogo.open;
         const estado = textoFaseIde("p", t("Carregando…"));
@@ -21363,7 +21447,7 @@ self.addEventListener("fetch", evento => {
 
         let info;
         try {
-          info = await solicitarPuenteIde("/publicar/info", { datos: { proyecto, nombreProyecto }, espera: 30000 });
+          info = await solicitarPuenteIde("/publicar/info", { datos: { proyecto, nombreProyecto, carpeta: seleccion }, espera: 65000 });
         } catch (error) { estado.textContent = mensajePublicacionIde(error); avisarEscritorio(estado.textContent); return; }
         finally { carga.remove(); }
         if (!abierto()) return;
@@ -21491,11 +21575,12 @@ self.addEventListener("fetch", evento => {
           form.append(etiqueta);
           return entrada;
         };
-        const claveBorrador = "codestudioBorradorSitio:" + proyecto;
+        const destino = seleccion ?? info.carpeta;
+        const claveBorrador = "codestudioBorradorSitio:" + proyecto + ":" + destino;
         const borrador = enModo ? leerAjusteIde(claveBorrador, {}) : {};
         const nombre = campo(t("Nome do site"), borrador.nombre ?? info.nombre);
-        const carpeta = campo(t("Pasta para publicar"), borrador.carpeta ?? info.carpeta);
-        if (enModo && carpeta.value.trim() && carpeta.value.trim() !== ".") void enModo.previa(carpeta.value.trim(), false);
+        const carpeta = campo(t("Pasta para publicar"), destino);
+        if (enModo && !seleccion && destino !== ".") void enModo.previa(destino, false);
         const lanzar = botonFaseIde(t("Publicar agora"), null);
         lanzar.className = "btn small primary";
         const sinConstruir = document.createElement("input");
@@ -22017,7 +22102,7 @@ self.addEventListener("fetch", evento => {
         const ruta = a.ruta, doc = est.docs.get(ruta);
         if (a.pendientePc) return;
         const texto = doc?.getValue() ?? a.contenido, generacion = doc?.changeGeneration();
-        const fotos = fotoHistorialIde(est, [ruta]);
+        const fotos = fotoHistorialIde(est, [ruta], a);
         try {
           let mtimeEsperado = sobrescribir ? undefined : a.mtime;
           if (!sobrescribir && mtimeEsperado == null) {
@@ -22045,13 +22130,15 @@ self.addEventListener("fetch", evento => {
 
       async function guardarEspacioPcIde(est, rutaActiva = null) {
         if (est.guardando) return;
+        if (rutaActiva && !est.sucios.has(rutaActiva) && !est.pc.conflictos.has(rutaActiva)) return;
         est.guardando = true; if (ide === est) estadoIde(t("Salvando…"));
         try {
           await encolarDiscoPcIde(est, async () => {
             if (!espacioPcVivo(est)) return;
             let conflicto;
-            for (const a of est.archivos) {
-              if ((rutaActiva && a.ruta !== rutaActiva) || !est.sucios.has(a.ruta)) continue;
+            const archivos = rutaActiva ? [est.archivos.find(a => a.ruta === rutaActiva)] : est.archivos;
+            for (const a of archivos) {
+              if (!a || !est.sucios.has(a.ruta)) continue;
               if (!a.faltaPc && !est.pc.conflictos.has(a.ruta)) await escribirArchivoPcIde(est, a);
               if (espacioPcVisible(est)) actualizarSelloGuardadoPcIde(est, a.ruta);
               if (est.pc.conflictos.has(a.ruta) && (!conflicto || a.ruta === est.activo)) conflicto = a;
@@ -22532,13 +22619,39 @@ self.addEventListener("fetch", evento => {
         return est.turnoEjecucionClaude;
       }
 
+      function aislarPreviaIde(previa) {
+        // El HTML generado nunca debe compartir el origen del editor.
+        previa.sandbox.remove("allow-same-origin");
+        previa.removeAttribute("credentialless");
+        previa.removeAttribute("src");
+      }
+
+      function cargarFlaskLocalIde(url, recargar = false) {
+        const previa = $("#idePrevia");
+        if (!previa || !window.codestudioNativo || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)) return false;
+        const puerto = Number(url.split(":").pop());
+        if (!puerto || puerto > 65535 || puerto === 8790) return false;
+        const destino = new URL(url);
+        if (destino.origin === location.origin) return false;
+        // Flask conserva su propio origen para fetch y formularios, sin las credenciales del editor.
+        previa.credentialless = true;
+        previa.sandbox.add("allow-same-origin");
+        const cambiar = recargar || previa.src !== destino.href || previa.hasAttribute("srcdoc");
+        if (cambiar) previa.src = destino.href;
+        previa.removeAttribute("srcdoc");
+        return true;
+      }
+
       function detectarFlaskTerminalIde(est, sesion, fragmento) {
         const texto = (sesion.salidaFlask || "") + fragmento;
         const limpio = texto.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
-        const coincidencia = [...limpio.matchAll(/Running on http:\/\/127\.0\.0\.1:(\d{1,5})(?=[\s/])/g)].at(-1);
+        const coincidencia = [...limpio.matchAll(/Running on http:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0):(\d{1,5})(?=[\s/])/gi)].at(-1);
         const puerto = Number(coincidencia?.[1]);
         if (puerto > 0 && puerto < 65536) {
           est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
+          if (!sesion.detener && est.procesoSalidaPc === sesion && ide === est) {
+            mostrarPanelIde("previa");
+          }
         }
         sesion.salidaFlask = texto.slice(texto.lastIndexOf("\n") + 1).slice(-200);
       }
@@ -22614,6 +22727,17 @@ self.addEventListener("fetch", evento => {
         return entorno.length ? "env " + entorno.join(" ") + " /bin/bash -pc " + citarBashIde(comando) : comando;
       }
 
+      // Los archivos relativos (SQLite, CSV, etc.) se buscan junto al script.
+      // Guardar primero la ruta del intérprete del proyecto, incluso si hay espacios.
+      function comandoPythonLocalIde(ruta, interprete) {
+        const corte = ruta.lastIndexOf("/");
+        if (corte < 0) return interprete + " " + citarBashIde("./" + ruta);
+        const carpeta = citarBashIde("./" + ruta.slice(0, corte));
+        const archivo = citarBashIde("./" + ruta.slice(corte + 1));
+        const python = interprete === "python3" ? "python3" : '"$PWD/.venv/bin/python"';
+        return "cs_python=" + python + " && cd -- " + carpeta + ' && exec "$cs_python" ' + archivo;
+      }
+
       async function ejecutarArchivoPcIde(rutaPedida) {
         const est = ide;
         if (window.codestudioNativo && est.ejecutando) return;
@@ -22640,7 +22764,8 @@ self.addEventListener("fetch", evento => {
           if (ide !== est) return;
         }
         let comando;
-        if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
+        if (extension === "py" && window.codestudioNativo && est.pc) comando = comandoPythonLocalIde(ruta, ejecutores.py);
+        else if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
         else if (extension === "java") {
           const paquete = (est.docs.get(ruta)?.getValue() ?? a?.contenido ?? "")
             .match(/^\s*package\s+([\w.]+)\s*;/m)?.[1];
@@ -22679,6 +22804,7 @@ self.addEventListener("fetch", evento => {
         }
         const proceso = { token };
         est.procesoSalidaPc = proceso;
+        est.urlFlaskTerminal = null;
         est.ejecutando = true;
         est.terminal = "";
         est.esperandoEntrada = false;
@@ -22701,7 +22827,7 @@ self.addEventListener("fetch", evento => {
               if (evento.t === "entrada" && !proceso.detener) terminalPedirEntrada(est);
               else if (evento.t === "fin") resolver(evento.codigo);
               else if (evento.t === "out" || evento.t === "err") {
-                if (!grabacion && herramientasProyectoPcIde(est)) detectarFlaskTerminalIde(est, proceso, evento.d);
+                if (!grabacion && !proceso.detener) detectarFlaskTerminalIde(est, proceso, evento.d);
                 terminalEscribir(est, evento.d, evento.t === "err" ? "ide-error" : undefined);
               }
             };
@@ -22717,6 +22843,11 @@ self.addEventListener("fetch", evento => {
         } finally {
           proceso.flujo?.close();
           est.procesoSalidaPc = null;
+          if (est.urlFlaskTerminal && ide === est) {
+            aislarPreviaIde($("#idePrevia"));
+            mostrarNavegadorIde(false);
+          }
+          est.urlFlaskTerminal = null;
           est.ejecutando = est.esperandoEntrada = false;
           if (!grabacion && !proceso.detener) registrarResultadoClaudeIde(est, turno, est.terminal, codigo);
           if (ide === est && $("#ideSalida")) {
@@ -24948,8 +25079,8 @@ self.addEventListener("fetch", evento => {
             });
             celda.setAttribute("aria-sort", orden === nombre ? (desc ? "descending" : "ascending") : "none");
             const rotulo = [info?.tipo, claves].filter(Boolean).join(" ");
-            if (rotulo) ordenar.append(textoFaseIde("small", rotulo, "muted"));
             if (orden === nombre) ordenar.append(desc ? " ↓" : " ↑");
+            if (rotulo) ordenar.append(textoFaseIde("small", rotulo, "muted"));
             celda.replaceChildren(ordenar);
           };
           const grilla = crearGrillaSqlitePcIde(columnas, filas.map(fila => rowid ? fila.slice(1) : fila), cabecera,
@@ -25323,8 +25454,8 @@ self.addEventListener("fetch", evento => {
         }
         return abrirBancoHistorialIde.promesa;
       }
-      function fotoHistorialIde(est, rutas) {
-        const archivo = new Map(est.archivos.map(a => [a.ruta, a]));
+      function fotoHistorialIde(est, rutas, unico = null) {
+        const archivo = unico ? new Map([[unico.ruta, unico]]) : new Map(est.archivos.map(a => [a.ruta, a]));
         const fotos = [];
         for (const ruta of rutas) {
           const a = archivo.get(ruta);
@@ -25438,7 +25569,8 @@ self.addEventListener("fetch", evento => {
           ["previa", "Prévia", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', "", ""]
         ].map(([panel, nombre, dibujo, atajo, tecla]) =>
           `<button type="button" data-panel-barra="${panel}" aria-controls="idePanel" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}${atajo}"${tecla ? ` aria-keyshortcuts="${tecla}"` : ""}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>`).join("") : "";
-        return `<span class="ide-modos" role="group" aria-label="${t("Modo do editor")}">${MODOS_IDE.map(([modo, nombre, dibujo]) =>
+        const modos = window.codestudioNativo ? MODOS_IDE.filter(([modo]) => modo !== "publicar") : MODOS_IDE;
+        return `<span class="ide-modos" role="group" aria-label="${t("Modo do editor")}">${modos.map(([modo, nombre, dibujo]) =>
           `<button type="button" data-modo-ide="${modo}" aria-pressed="false" aria-label="${t(nombre)}" title="${t(nombre)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujo}</svg><span>${t(nombre)}</span></button>${modo === "ejecutar" ? controlesPanel : ""}`).join("")}</span>`;
       }
 
@@ -25628,7 +25760,13 @@ self.addEventListener("fetch", evento => {
         est.altoPanelComun = Number.isFinite(almacenado) ? almacenado : est.altoPanel;
         est.chatAbiertoInicial ??= est.chatAbierto === true;
         est.lateralAbiertaInicial ??= est.lateralCerrado === false || !raiz.closest("#editor");
-        raiz.querySelectorAll("[data-modo-ide]").forEach(b => b.onclick = () => ponerModoIde(b.dataset.modoIde));
+        window.conectarNavegacionVidrio?.();
+        raiz.querySelectorAll("[data-modo-ide]").forEach(b => b.onclick = () => {
+          const modo = b.dataset.modoIde;
+          const volver = window.codestudioNativo && raiz.closest("#editor") && modo === "editor";
+          ponerModoIde(modo);
+          if (volver && ide?.modo === modo && (ide.panelAbierto || ide.panelMaximizado)) alternarPanelInferiorIde(false);
+        });
         $("#ideAlternarPanel").onclick = () => alternarPanelInferiorIde();
         raiz.querySelectorAll("[data-panel-barra]").forEach(b => b.onclick = () => mostrarPanelBarraIde(b.dataset.panelBarra));
         if (window.codestudioNativo) {
@@ -27696,6 +27834,7 @@ self.addEventListener("fetch", evento => {
         if (servidorIde !== s || s.ruta !== r.ruta || ide !== s.est) return;   // llegó otra navegación mientras tanto
         $("#ideDireccion").value = s.origen + r.ruta;
         $("#ideAtras").disabled = !s.historial.length;
+        aislarPreviaIde($("#idePrevia"));
         $("#idePrevia").srcdoc = pagina;
       }
       async function paginaServidorIde(s, r) {

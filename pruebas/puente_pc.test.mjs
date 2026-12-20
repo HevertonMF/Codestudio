@@ -55,6 +55,10 @@ function resposta() {
     writeHead(codigo, cab) { this.status = codigo; this.cabeceras = cab; },
     write(d) { this.corpo += d; },
     end(d) { if (d) this.corpo += d; },
+    // como http.ServerResponse: la ruta de salida en vivo usa estos métodos
+    once() { return this; },
+    flushHeaders() {},
+    destroyed: false,
   };
   return res;
 }

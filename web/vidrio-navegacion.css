@@ -1,0 +1,34 @@
+/* Navegación del programa de escritorio. Los botones conservan sus acciones. */
+.es-programa [data-navegacion] { position:relative; isolation:isolate; }
+.es-programa [data-navegacion] > .capa-lente {
+  position:absolute; inset:0; pointer-events:none; overflow:clip; z-index:30;
+}
+.capa-lente canvas { position:absolute; width:0; height:0; max-width:none; pointer-events:none; }
+.es-programa #editor [data-navegacion="modos"] {
+  border-radius:40px; padding:4px; gap:3px; align-items:center;
+  background:#10182bd9; box-shadow:inset 0 0 0 1px #384462,inset 0 2px 6px #0004;
+}
+.es-programa #editor [data-navegacion="archivos"] { gap:3px; padding-inline:4px; }
+.es-programa #idePestanas[data-navegacion] > .ide-pestana { margin-block:3px; }
+.es-programa [data-navegacion] :is([data-destino],.ide-pestana,[data-panel-barra],[data-modo-ide]) {
+  position:relative; isolation:isolate; border-radius:40px !important; border-color:transparent !important;
+  box-shadow:none !important; background:transparent !important;
+}
+.es-programa #barraActividad [data-destino][aria-current]::after { display:none; }
+.es-programa [data-navegacion] :is([data-destino],.ide-pestana,[data-panel-barra],[data-modo-ide]):hover {
+  background:#ffffff0b !important;
+}
+.es-programa [data-navegacion] [data-glass-highlight] {
+  position:absolute; inset:0; z-index:-1; border-radius:40px; pointer-events:none;
+  background:linear-gradient(174deg,#fff3,transparent 48%,#897dff40),#5248af;
+  box-shadow:inset 0 1px 2px #ffffff9e,inset 0 -1px 2px #c6ccff88,inset 0 0 0 1px #bbbcff54,0 2px 9px #060d2255;
+}
+.es-programa #idePestanas [data-glass-highlight] { background-color:#354570; }
+.es-programa [data-navegacion][data-glass-moving] [data-glass-highlight] { opacity:0; }
+.es-programa [data-navegacion] :has(> [data-glass-highlight]),
+.es-programa #idePestanas .ide-pestana.active > button { color:white !important; }
+.es-programa #editor [data-navegacion="modos"] > button { color:#c5d0e7 !important; padding-inline:clamp(6px, .75vw, 16px); }
+.es-programa #editor [data-navegacion="modos"] > button:has(> [data-glass-highlight]) { color:white !important; }
+@media (forced-colors:active) {
+  [data-navegacion] :has(> [data-glass-highlight]) { outline:2px solid Highlight; outline-offset:-3px; }
+}

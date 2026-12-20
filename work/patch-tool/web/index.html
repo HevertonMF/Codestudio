@@ -22539,8 +22539,22 @@ self.addEventListener("fetch", evento => {
         const puerto = Number(coincidencia?.[1]);
         if (puerto > 0 && puerto < 65536) {
           est.urlFlaskTerminal = "http://127.0.0.1:" + puerto;
+          cargarPreviaFlaskPcIde(est);
         }
         sesion.salidaFlask = texto.slice(texto.lastIndexOf("\n") + 1).slice(-200);
+      }
+
+      function cargarPreviaFlaskPcIde(est) {
+        if (!window.codestudioNativo || ide !== est || !est.urlFlaskTerminal) return;
+        const previa = $("#idePrevia"), marco = $("#ideMarcoPrevia");
+        if (!previa || !marco) return;
+        const destino = est.urlFlaskTerminal.replace(/\/$/, "") + "/";
+        marco.hidden = false;
+        previa.hidden = false;
+        previa.classList.add("ide-previa-servidor");
+        $("#ideSinPrevia").hidden = true;
+        previa.removeAttribute("srcdoc");
+        if (previa.src !== destino) previa.src = destino;
       }
 
       function leerResultadoTerminalClaudeIde(est, sesion, bytes) {

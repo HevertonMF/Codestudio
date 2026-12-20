@@ -60,3 +60,7 @@ svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.75
 .ventana { gap:0; border-inline-start:1px solid var(--ds-linea); }
 .ventana button { border-radius:0; width:42px; height:40px; outline-offset:-4px; }
 .ventana button[data-accion="cerrar"]:hover { background:var(--ds-rojo); color:var(--ds-fondo); }
+:root { background:transparent; }
+header { background:var(--ds-panel-elevado); }
+#pistas { width:clamp(150px,18vw,256px);height:36px;border-radius:999px; }
+.reproductor .cs-selector { app-region:no-drag; }
