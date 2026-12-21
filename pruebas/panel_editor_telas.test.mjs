@@ -287,9 +287,11 @@ test("selos por linguagem têm cor própria e a aba ganha PHP", () => {
   const colores = extensiones.map(ext => f.datosSelloArchivoIde("arquivo." + ext).color);
   assert.equal(new Set(colores).size, extensiones.length, colores.join(","));
   const pestana = funcion("contenidoPestanaIde", {
-    ext: ruta => ruta.split(".").pop().toLowerCase(), escaparHtml: v => String(v), t: texto => texto });
-  assert.match(pestana("index.php", "index.php", false), /data-lenguaje="php">PHP</);
-  assert.match(pestana("dados.json", "dados.json", false), /data-lenguaje="json">JSON</);
+    ext: ruta => ruta.split(".").pop().toLowerCase(), escaparHtml: v => String(v), t: texto => texto,
+    ICONOS_LENGUAJE_IDE: { php: "<svg></svg>", json: "<svg></svg>" },
+    iconoArchivo: () => '<span class="icono-archivo icono-lenguaje"><svg></svg></span>' });
+  assert.match(pestana("index.php", "index.php", false), /data-lenguaje="php"><span class="icono-archivo icono-lenguaje">/);
+  assert.match(pestana("dados.json", "dados.json", false), /data-lenguaje="json"><span class="icono-archivo icono-lenguaje">/);
   for (const ext of extensiones)
     assert.match(html, new RegExp(`data-selo-color="${ext}"|data-selo-tipo="${ext.toUpperCase()}"`), ext);
 });

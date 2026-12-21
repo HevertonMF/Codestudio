@@ -25,3 +25,119 @@
 .es-programa .ide-pestana .ide-mini {
   border-radius: 50% !important;
 }
+
+/* Una columna estable para los logotipos y los archivos sin logotipo. */
+.es-programa #ide .ide-pestana .ide-lenguaje-pestana:has(> .icono-archivo) {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  box-shadow:none !important; min-width:0 !important; padding:0 !important;
+  display:inline-flex; align-items:center; margin:0;
+}
+.es-programa #ide .ide-pestana .ide-lenguaje-pestana > .icono-archivo {
+  --lado-icono:clamp(15px, calc(var(--ide-letra-pestanas, 16.5px) + 1.5px), 24px);
+  margin:0;
+}
+.es-programa #editor #ideArbol .ide-arch > .icono-archivo {
+  --lado-icono:clamp(16px, calc(var(--ide-letra-arbol, 16.5px) + 3.5px), 26px);
+  display:inline-flex !important; vertical-align:middle; margin-inline-end:4px;
+  color:var(--ed-texto-secundario, var(--muted));
+}
+.es-programa :is(#ideArbol .ide-arch, #ide .ide-lenguaje-pestana) > .icono-archivo {
+  width:var(--lado-icono); height:var(--lado-icono); flex:none;
+}
+.es-programa :is(#ideArbol .ide-arch, #ide .ide-lenguaje-pestana) > .icono-lenguaje > svg {
+  width:100%; height:100%; display:block;
+}
+
+/* Árbol compacto: misma sangría por nivel y una columna común para los iconos. */
+.es-programa #editor #ide #ideArbol {
+  --letra-fila:var(--ide-letra-arbol,16.5px);
+  --alto-fila-explorador:max(22px,calc(var(--letra-fila) * 1.4));
+  --lado-fila:clamp(16px,calc(var(--letra-fila) + 3.5px),26px);
+  --columna-flecha:16px;
+  --paso-fila:calc(var(--letra-fila) * .73);
+}
+.es-programa #editor #ide #ideArbol :is(details > summary,.ide-fila) {
+  align-items:center; gap:0;
+  padding:0 2px 0 calc(var(--n,0) * var(--paso-fila));
+  min-height:var(--alto-fila-explorador) !important; line-height:1.2;
+}
+.es-programa #editor #ide #ideArbol :is(.ide-abrir-acciones,.ide-arch) {
+  min-height:var(--alto-fila-explorador) !important; padding-block:0; line-height:1.2;
+}
+.es-programa #editor #ide #ideArbol .ide-abrir-acciones {
+  width:max(28px,var(--alto-fila-explorador)) !important; display:inline-flex; align-items:center; justify-content:center;
+}
+.es-programa #editor #ide #ideArbol .ide-carpeta-icono {
+  display:inline-flex; align-items:center; flex:none; margin:0;
+}
+.es-programa #editor #ide #ideArbol :is(.ide-raiz-espacio > summary,.ide-carpeta-icono)::before {
+  content:""; flex:none; width:var(--columna-flecha); height:16px;
+  margin:0; border:0; background:currentColor;
+  clip-path:polygon(5px 4px,6.5px 2.5px,12px 8px,6.5px 13.5px,5px 12px,9px 8px);
+  transform:rotate(0deg);
+}
+.es-programa #editor #ide #ideArbol :is(.ide-raiz-espacio[open] > summary,details[data-carpeta][open] > summary .ide-carpeta-icono)::before {
+  margin:0; transform:rotate(90deg);
+}
+.es-programa #editor #ide #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::after {
+  width:var(--lado-fila); height:var(--lado-fila); margin:0 6px 0 0;
+  background-position:center; background-size:contain;
+}
+.es-programa #editor #ide #ideArbol .ide-arch {
+  position:relative; padding-inline-start:calc(var(--columna-flecha) + var(--lado-fila) + 6px);
+  white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+}
+.es-programa #editor #ide #ideArbol .ide-arch > .icono-archivo {
+  position:absolute; inset-inline-start:var(--columna-flecha); top:50%; transform:translateY(-50%); margin:0;
+}
+
+/* Espacio de trabajo: flechas finas, raíces circulares y guías por nivel. */
+.es-programa #editor #ide #ideLateral[data-vista-lateral="archivos"] > summary {
+  gap:2px; padding-inline:2px; min-height:30px;
+}
+.es-programa #editor #ide #ideLateral > summary .ide-carpeta-identidad {
+  gap:2px; font-size:var(--ide-letra-arbol,16.5px);
+}
+.es-programa #editor #ide #ideLateral > summary .ide-lateral-acciones { gap:0; }
+.es-programa #editor #ide #ideLateral > summary :is(.ide-mini,.ide-nombre-carpeta,.ide-flecha-espacio) {
+  min-height:26px; padding:0;
+}
+.es-programa #editor #ide #ideLateral > summary .ide-mini { width:23px; min-width:0; }
+.es-programa #editor #ide #ideLateral .ide-flecha-espacio {
+  display:grid; place-items:center; flex:0 0 16px; border:0; color:inherit; background:none; cursor:pointer;
+}
+.es-programa #editor #ide #ideLateral:has(.ide-flecha-espacio[aria-expanded="false"]) #ideArbol { display:none; }
+.es-programa #editor #ide #ideLateral .ide-flecha-espacio::before,
+.es-programa #editor #ide #ideArbol :is(.ide-raiz-espacio > summary,.ide-carpeta-icono)::before {
+  content:""; display:block; width:16px; height:16px; background:#91a5b1;
+  clip-path:polygon(5px 3.5px,5.8px 2.7px,11.1px 8px,5.8px 13.3px,5px 12.5px,9.5px 8px);
+}
+.es-programa #editor #ide #ideLateral .ide-flecha-espacio[aria-expanded="true"]::before { transform:rotate(90deg); }
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio { border:0; }
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > summary { padding-inline-start:5px; }
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > summary .ide-carpeta-nombre::before {
+  content:""; display:inline-block; box-sizing:border-box; width:1.04em; height:1.04em;
+  vertical-align:-.15em; margin-inline:5px 7px; border:2px solid #91a5b1; border-radius:50%;
+}
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > summary[aria-current="true"] .ide-carpeta-nombre::before {
+  background:radial-gradient(circle,#91a5b1 40%,transparent 45%);
+}
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > div { margin-inline-start:12px; }
+.es-programa #editor #ide #ideArbol :is(.ide-carpeta-nombre,.ide-arch) { font-weight:400; }
+.es-programa #editor #ide #ideArbol details[data-carpeta] > summary .ide-carpeta-nombre::after { content:none; }
+.es-programa #editor #ide #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::after {
+  background:#91a5b1;
+  clip-path:polygon(5% 21%,40% 21%,50% 32%,95% 32%,95% 83%,5% 83%);
+}
+.es-programa #editor #ide #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::after {
+  clip-path:polygon(4% 84%,4% 21%,39% 21%,50% 30%,86% 30%,86% 39%,78% 39%,78% 37%,47% 37%,36% 28%,11% 28%,11% 69%,26% 43%,100% 43%,80% 84%);
+}
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > div,
+.es-programa #editor #ide #ideArbol details[data-carpeta][open] { position:relative; }
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > div::before,
+.es-programa #editor #ide #ideArbol details[data-carpeta][open]::before {
+  content:""; position:absolute; pointer-events:none; width:1px;
+  inset-block:var(--alto-fila-explorador) 0; inset-inline-start:calc(var(--n,0) * var(--paso-fila) + 7px);
+  background:color-mix(in srgb,currentColor 15%,transparent);
+}
+.es-programa #editor #ide #ideArbol .ide-raiz-espacio > div::before { inset-block-start:0; inset-inline-start:0; }

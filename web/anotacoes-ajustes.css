@@ -1,11 +1,11 @@
 /* Ajustes pedidos nas anotações do programa Linux. Só acrescenta regras; tudo sob .es-programa. */
 
-/* Cabeçalho da lista de arquivos fixo ao rolar a própria lista */
+/* Cabeçalho da lista de arquivos fixo ao rolar a própria lista; fundo sólido para os arquivos não aparecerem por trás */
 .es-programa #editor #ideLateral > summary {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: inherit;
+  background: var(--ed-panel, var(--panel));
 }
 
 /* Botão da aba (fechar): cantos redondos, sem a sombra saindo para fora */
@@ -26,4 +26,89 @@
 .es-programa #app > main > #orquestacion.view {
   width: 100%;
   margin-inline: 0;
+}
+
+/* Anotações desta rodada (Editor e Orquestração). Só acrescenta regras; tudo sob .es-programa. */
+
+/* Barra do Editor (coluna de ícones): ícone centralizado dentro do círculo */
+.es-programa #ideActividad button:not([aria-pressed="true"]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.es-programa #ideActividad button > svg {
+  display: block;
+  margin: 0;
+}
+
+/* Setinhas das pastas: alinhadas ao ícone da pasta, na mesma linha (sem o deslocamento de 3 px para cima) */
+.es-programa #editor #ideArbol details[data-carpeta] > summary .ide-carpeta-icono::before,
+.es-programa #editor #ideArbol details[data-carpeta][open] > summary .ide-carpeta-icono::before {
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
+}
+
+/* Lista de arquivos: a distância entre um arquivo e outro cai pela metade (linha de 36 px para 18 px) */
+.es-programa #editor #ideArbol .ide-arch {
+  min-height: 18px !important;
+  padding-block: 0 !important;
+}
+.es-programa #editor #ideArbol .ide-fila .ide-acciones .ide-mini {
+  min-height: 0;
+  padding-block: 0;
+}
+
+/* Orquestração: o botão play do Início usa o mesmo fundo degradê violeta-ciano dos ícones das IAs */
+.es-programa #orquestacion .orq-nodo[data-orq-nodo="inicio"] .orq-icono {
+  background: linear-gradient(135deg, #7c5cff, #a78bfa 45%, #67e8f9);
+  color: #fff;
+}
+
+/* Progresso: o desenho das barras fica 2 unidades à direita do centro do círculo; desloca o ícone 1,5 px para a esquerda */
+.es-programa #barraActividad #actividad-progreso > svg {
+  transform: translateX(-1.5px);
+}
+
+/* Todas as abas: o X de fechar é um círculo escuro com sombra, igual ao da aba do Navegador */
+.es-programa .ide-pestana > .ide-mini:last-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 6px 0 2px !important;
+  border-radius: 50% !important;
+  background: var(--ed-fondo, #0b1220) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45) !important;
+}
+.es-programa .ide-pestana > .ide-mini:last-child > svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+/* Barra principal expandida: volta o layout com nome ao lado do ícone (as regras de círculo valem só recolhida) */
+.es-programa #app.con-actividad-ampliada #barraActividad .boton-actividad:not([aria-pressed="true"]) {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 36px;
+  margin-inline: 0 !important;
+  border-radius: var(--programa-radio) !important;
+  background: transparent !important;
+  justify-content: start;
+  padding-inline: 12px;
+}
+.es-programa #app.con-actividad-ampliada #barraActividad .boton-actividad:not([aria-pressed="true"]):hover {
+  background: var(--programa-elevado) !important;
+}
+.es-programa #app.con-actividad-ampliada #barraActividad .boton-actividad[aria-current] {
+  background: var(--acento-suave) !important;
+}
+.es-programa #app.con-actividad-ampliada #barraActividad .boton-actividad > svg {
+  margin: 0;
+}
+.es-programa #app.con-actividad-ampliada #barraActividad #actividad-progreso > svg {
+  transform: none;
 }
