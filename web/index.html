@@ -34565,7 +34565,7 @@ self.addEventListener("fetch", evento => {
           let estado;
           try {
             const respuesta = await pedirPuente("/muse/" + ruta, { datos, espera: 255000 });
-            estado = "abierto";
+            estado = respuesta.plan?.chefe === "groq" ? "cerrado" : "abierto";
             return respuesta;
           } catch (error) {
             if (error.message === "sin_muse") estado = "cerrado";
@@ -34591,7 +34591,11 @@ self.addEventListener("fetch", evento => {
         function montarPlanoEquipe(config) {
           const { plan, pedido, proyecto, titulo, origen, nombreProyecto, cambios, destino, anteriorEquipe } = config;
           const editor = nodo("form", "", "orq-formulario orq-plan-equipe");
-          const origenEquipe = plan.local ? "code" : "muse";
+          const conJefe = !plan.local && ["muse", "groq"].includes(plan.chefe);
+          const origenEquipe = plan.local ? "code" : plan.chefe || "muse";
+          const piloto = nodo("input", "");
+          piloto.type = "checkbox";
+          piloto.checked = config.piloto ?? true;
           const pasos = nodo("ol", "", "orq-plan"), aviso = estadoLocal();
           const resumen = nodo("textarea", "");
           resumen.rows = 2;
@@ -34601,7 +34605,7 @@ self.addEventListener("fetch", evento => {
           confirmar.dataset.orqConfirmarPlano = "";
           const paralelo = nodo("input", "");
           paralelo.type = "checkbox";
-          const permiteParalelo = !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto && !anteriorEquipe;
+          const permiteParalelo = !conJefe && !!proyecto && !["nuevo", "ninguno"].includes(proyecto) && !plan.requiereContexto && !anteriorEquipe;
           paralelo.checked = permiteParalelo && plan.paralelo === true && plan.pasos.length > 1
             && new Set(plan.pasos.map(p => p.agente)).size === plan.pasos.length;
           const campoParalelo = campo("Executar tarefas independentes em paralelo", paralelo);
@@ -34627,7 +34631,10 @@ self.addEventListener("fetch", evento => {
           };
           paralelo.onchange = modoAtual;
           verificacao.oninput = modoAtual;
-          const definicao = () => [...campos.values()].map(({ agente, instruccion }) => ({
+          const dependencias = paso => comoLista(paso.depende_de)
+            .map(numero => [...campos.values()].findIndex(c => c.paso === plan.pasos[numero - 1]) + 1).filter(Boolean);
+          const definicao = () => [...campos.values()].map(({ agente, instruccion, paso }) => ({
+            ...(conJefe ? { criterio: paso.criterio, trabajo: paso.trabajo, depende_de: dependencias(paso) } : {}),
             agente: agente.value, instruccion: instruccion.value.trim(),
           }));
           let guardado, enviando = false;
@@ -34643,21 +34650,29 @@ self.addEventListener("fetch", evento => {
             instruccion.required = true;
             const quitar = botonPanel(t("Remover passo"), () => {
               campos.delete(fila);
+              for (const c of campos.values()) c.actualizar();
               fila.remove();
               confirmar.disabled = !campos.size;
               if (campos.size < 2) { paralelo.checked = false; campoParalelo.hidden = true; }
               modoAtual();
               (campos.values().next().value?.agente || volver).focus();
             });
-            campos.set(fila, { agente, instruccion });
-            controles.append(campo("Agente", agente), campo("Instrução", instruccion), quitar);
+            const depende = nodo("p", "", "meta-tarea");
+            const actualizar = () => {
+              depende.textContent = t("Depende de") + " · " + (dependencias(paso).join(", ") || t("Nenhum passo"));
+            };
+            campos.set(fila, { agente, instruccion, paso, actualizar });
+            controles.append(campo("Agente", agente), campo("Instrução", instruccion));
+            if (conJefe) controles.append(nodo("p", t("Critério de aceite") + " · " + (paso.criterio || "—"), "orq-detalle"), depende);
+            controles.append(quitar);
             fila.append(controles);
             pasos.append(fila);
           }
-          editor.append(nodo("h3", t(plan.local ? "Plano de delegação" : "Plano do Muse")));
+          for (const c of campos.values()) c.actualizar();
+          editor.append(nodo("h3", t(plan.chefe === "groq" ? "Plano do Groq" : plan.local ? "Plano de delegação" : "Plano do Muse")));
           if (destino) editor.append(nodo("p", destino, "orq-detalle"));
           editor.append(nodo("p", pedido, "orq-equipe-texto"), campo("Resumo", resumen));
-          editor.append(nodo("p", textoPresupuesto(plan.presupuesto), "meta-tarea"));
+          editor.append(nodo("p", conJefe ? textoPresupuesto({ max_intentos: 10, ...plan.presupuesto }) : textoPresupuesto(plan.presupuesto), "meta-tarea"));
           editor.append(nodo("p", t("Confira o plano e confirme para começar. Nada é executado antes do seu sim."), "meta-tarea"));
           for (const cambio of comoLista(cambios)) {
             editor.append(nodo("p", t("Passo {paso}: {agente} substituiu {anterior} por disponibilidade.", {
@@ -34666,12 +34681,16 @@ self.addEventListener("fetch", evento => {
           }
           modoAtual();
           editor.append(pasos, campoParalelo, campoVerificacao, modo);
+          if (conJefe) {
+            modo.hidden = true;
+            editor.append(campo("Piloto automático", piloto));
+          }
           if (!plan.local) {
             const ajuste = nodo("textarea", "");
             ajuste.rows = 2;
             ajuste.maxLength = 1000;
             conectarVozIde(ajuste, () => revisar.click());
-            const revisar = botonPanel(t("Revisar plano com Muse"), async () => {
+            const revisar = botonPanel(t(plan.chefe === "groq" ? "Revisar plano com Groq" : "Revisar plano com Muse"), async () => {
               const nota = ajuste.value.trim();
               if (!nota || enviando) return;
               const atualizado = `${pedido}\n\nAjuste do usuário: ${nota}`;
@@ -34688,7 +34707,7 @@ self.addEventListener("fetch", evento => {
                   anterior_equipo: anteriorEquipe, plano_anterior: { resumen: resumen.value, pasos: definicao(), paralelo: paralelo.checked,
                     verificacion: campoVerificacao.hidden ? "" : verificacao.value } });
                 if (planoPendente?.config !== config) return;
-                const atual = { ...config, plan: proposta.plan, cambios: proposta.cambios, pedido: atualizado };
+                const atual = { ...config, piloto: piloto.checked, plan: proposta.plan, cambios: proposta.cambios, pedido: atualizado };
                 planoPendente = { config: atual, editor: montarPlanoEquipe(atual) };
                 if (vistaHerramienta === "equipo" && estadoEquipe?.plano) abrirEquipe(origen, "", true);
               } catch (error) {
@@ -34737,7 +34756,7 @@ self.addEventListener("fetch", evento => {
               if (!respuesta.flujo?.id) throw new Error("flujo");
               guardado = respuesta.flujo.id;
               await ejecutarFlujoDialogo(guardado, nombre, proyecto, pedido, [], null, origen, nombreProyecto, true, origenEquipe, anteriorEquipe,
-                () => { planoPendente = null; });
+                () => { planoPendente = null; }, undefined, conJefe ? { chefe: true, piloto: piloto.checked } : {});
             } catch (error) {
               aviso.textContent = error.mensaje || errorOrquestacion(error);
             } finally {
@@ -34748,7 +34767,7 @@ self.addEventListener("fetch", evento => {
           return editor;
         }
 
-        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe, aoIniciar, prioridade) {
+        async function ejecutarFlujoDialogo(id, nombre, proyecto, tarea, nodos, dialogo, origen, nombreProyecto, evitarSinCuota = false, origenEquipe, anteriorEquipe, aoIniciar, prioridade, opcionesJefe = {}) {
           const respuesta = await pedirPuente("/flujos/ejecutar", { espera: 75000, datos: {
             id, proyecto, tarea, encolar: true, prioridade: prioridade || "normal",
             ...(proyecto === "nuevo" ? { nombre_proyecto: nombreProyecto } : {}),
@@ -35095,7 +35114,7 @@ self.addEventListener("fetch", evento => {
                   ...(continuacion ? { anterior_equipo: continuacion.id } : {}),
                 });
                 if (typeof plan?.resumen !== "string" || !plan.resumen.trim() || !Array.isArray(plan.pasos) ||
-                    plan.pasos.length < 1 || plan.pasos.length > 6 || plan.pasos.some(paso =>
+                    plan.pasos.length < 1 || plan.pasos.length > 8 || plan.pasos.some(paso =>
                       !trabajadores.includes(paso?.agente) || typeof paso.instruccion !== "string" ||
                       !paso.instruccion.trim() || paso.instruccion.length > 4000)) {
                   throw Object.assign(new Error("respuesta_invalida"), { bruto });
