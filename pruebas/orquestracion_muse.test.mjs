@@ -158,6 +158,7 @@ before(async () => {
   for (const k of ENV) antes[k] = process.env[k];
   casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-muse-casa-"));
   process.env.HOME = casa;
+  delete process.env.GROQ_API_KEY;
   process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
   process.env.GIT_CONFIG_GLOBAL = path.join(casa, ".gitconfig");
   fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, "[user]\n\tname = Prueba\n\temail = prueba@ejemplo.invalid\n");
@@ -223,7 +224,7 @@ test("planear: crea el chat «Codestudio · Orquestração», escribe, envía co
   muse.responder = () => "Claro, aquí va:\n```json\n{\"resumen\": \"Añadir login\", \"pasos\": [{\"agente\": \"Claude\", \"instruccion\": \" Crear el formulario \"}, {\"agente\": \"codex\", \"instruccion\": \"Revisar\"}]}\n```";
   const r = await planear({ pedido: "Quiero login con correo", proyecto: PROYECTO });
   assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
-  assert.deepEqual(r.cuerpo.plan, { resumen: "Añadir login", pasos: [{ agente: "claude", instruccion: "Crear el formulario" }, { agente: "codex", instruccion: "Revisar" }] });
+  assert.deepEqual(r.cuerpo.plan, { chefe: "muse", resumen: "Añadir login", pasos: [{ agente: "claude", instruccion: "Crear el formulario" }, { agente: "codex", instruccion: "Revisar" }] });
   assert.match(r.cuerpo.bruto, /Claro, aquí va/);
   assert.equal(muse.chats.length, 2, "creó un chat paralelo");
   assert.equal(muse.abierto, 1);
@@ -263,6 +264,7 @@ test("planear: datos malos → 400 sin hablar con el Muse", async () => {
     assert.equal(r.status, 400); assert.equal(r.cuerpo.error, error);
   }
   assert.equal(muse.conexiones, 0);
+  muse.responder = () => JSON.stringify({ resumen: "Plan", pasos: ["claude", "codex"].map(agente => ({ agente, instruccion: "Revisar" })) });
   assert.equal((await planear({ pedido: "x".repeat(8000) })).status, 200, "8000 justos valen");
 });
 
@@ -280,7 +282,7 @@ test("respuestas inválidas → 502 respuesta_invalida con el bruto", async () =
     "```json\n{\"resumen\":\"x\",\"pasos\":[{\"agente\":\"bash\",\"instruccion\":\"rm -rf /\"}]}\n```",
     "```json\n{\"resumen\":\"\",\"pasos\":[{\"agente\":\"claude\",\"instruccion\":\"a\"}]}\n```",
     "```json\n{\"resumen\":\"x\",\"pasos\":[{\"agente\":\"claude\",\"instruccion\":\"" + "a".repeat(4001) + "\"}]}\n```",
-    "```json\n{\"resumen\":\"x\",\"pasos\":" + JSON.stringify(Array.from({ length: 7 }, () => ({ agente: "claude", instruccion: "a" }))) + "}\n```",
+    "```json\n{\"resumen\":\"x\",\"pasos\":" + JSON.stringify(Array.from({ length: 9 }, () => ({ agente: "claude", instruccion: "a" }))) + "}\n```",
     "```json\n{\"resumen\":\"x\",\"pasos\":[{\"agente\":\"claude\"}]}\n```",
   ];
   for (const t of malas) {
@@ -403,7 +405,7 @@ test("planear: acepta seis instrucciones largas incluso si el JSON supera el lí
   muse.responder = () => JSON.stringify(plan);
   const respuesta = await planear({ pedido: "Un plan largo" });
   assert.equal(respuesta.status, 200);
-  assert.deepEqual(respuesta.cuerpo.plan, plan);
+  assert.deepEqual(respuesta.cuerpo.plan, { ...plan, chefe: "muse" });
   assert.ok(respuesta.cuerpo.bruto.length <= 20_000);
 });
 
