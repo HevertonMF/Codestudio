@@ -32,6 +32,7 @@ import { atenderLenguajes, puertosDepuracion } from "./puente_lenguajes.mjs";   
 import { claudeDisponible, pedirClaude } from "./claude_local.mjs";   // el Claude del PC
 import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
 import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración
+import { atenderTranscripcion } from "./voz_transcribir.mjs";   // dictado por voz en los campos de IA (Whisper de Groq)
 import { atenderCopias, iniciarCopias } from "./copias_local.mjs";   // puntos de restauración automáticos
 import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo projeto»
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
@@ -1294,6 +1295,7 @@ export async function atenderPuente(req, res, cabeceras) {
       try { return responder(200, await accionGit(carpetaDe(c.proyecto), c)); }
       finally { marcarEscritorioSucio(c.proyecto); }   // commit, checkout, descartar…: el Inicio lo recalcula
     }
+    if (await atenderTranscripcion({ req, ruta, url, responder })) return;
     if (await atenderVoz({ req, ruta, responder })) return;
     if (await atenderVideo({ req, res, ruta, url, responder, carpetaDe, cabeceras })) return;
     if (await atenderCopias({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;

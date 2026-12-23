@@ -112,3 +112,48 @@
 .es-programa #app.con-actividad-ampliada #barraActividad #actividad-progreso > svg {
   transform: none;
 }
+
+/* Luz do cursor no Editor: camada própria; o JS move só o círculo com transform (sem recalcular o editor inteiro).
+   Mesmo degradê, raio e cores do ::before antigo, que fica sem fundo só no Editor. */
+#editor .ide.luz-cursor::before { background: none !important; }
+#editor .ide > .luz-capa {
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+  pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s ease-out;
+}
+#editor .ide.luz-cursor:hover > .luz-capa { opacity: 1; }
+#editor .ide > .luz-capa > i {
+  position: absolute; left: -380px; top: -380px; width: 760px; height: 760px; will-change: transform;
+  background: radial-gradient(380px circle at center, rgba(139, 92, 246, .14), rgba(34, 211, 238, .05) 40%, transparent 70%);
+}
+:root:not([data-theme="light"],[data-theme="contrast"]) #editor .ide > .luz-capa > i {
+  left: -520px; top: -520px; width: 1040px; height: 1040px;
+  background: radial-gradient(520px circle at center, rgba(139, 92, 246, .09), rgba(34, 211, 238, .03) 40%, transparent 70%);
+}
+@media (prefers-reduced-motion: reduce) { #editor .ide > .luz-capa { transition: none; } }
+
+/* Voz nos campos de IA: microfone redondo ao lado do campo; gravando = vermelho com o tempo; transcrevendo = esmaecido */
+.es-programa .voz-ide { display: inline-flex; align-items: center; gap: 4px; flex: none; align-self: flex-end; }
+.es-programa :is(.voz-ide-boton, .voz-ide-enviar) {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50% !important;
+}
+.es-programa .voz-ide-boton[data-estado="gravando"] { color: #fff; background: var(--error, #ef4444); }
+.es-programa .voz-ide-boton[data-estado="transcrevendo"] { opacity: .6; cursor: progress; }
+.es-programa .voz-ide-tiempo { font: 500 12px/1 var(--mono, monospace); color: var(--ed-texto-secundario, var(--muted)); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .es-programa .voz-ide-boton[data-estado="gravando"] { animation: voz-ide-pulso 1.2s ease-in-out infinite; }
+}
+@keyframes voz-ide-pulso { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--error, #ef4444) 35%, transparent); } }
+
+/* Botões só de ícone: ícone no centro exato (medido: diferença entre o centro do ícone e o do botão ≤ 0,5 px).
+   1) A margem de 6 px à direita dos ícones (feita para ícone + texto) sai só destes botões, que não têm texto. */
+.es-programa :is(#ideAlternarPanel, .voz-ide-boton, .voz-ide-enviar, .boton-programa[data-i18n-aria]) > svg.icono-linea { margin-inline: 0 !important; }
+.es-programa .boton-programa[data-i18n-aria]:has(> svg.icono-linea) { justify-content: center; justify-items: center; }
+.es-programa #ideAlternarPanel { display: inline-flex; align-items: center; justify-content: center; }
+/* 2) Coluna do Editor (Arquivos, Git, Buscar, pastas, Anotar tela…): a borda de 2 px à esquerda (marca da aba ativa)
+      empurrava o ícone 1 px; o mesmo espaço do outro lado devolve o centro, sem mexer na marca. */
+.es-programa #editor .ide-actividad button { padding-inline-end: 2px !important; }
+/* 3) Topo da lista de arquivos (Recolher, Novo arquivo, Nova pasta, Renomear…) e o X do chat da IA: só ícone, centralizado
+      (medido no programa com o projeto aberto: estavam 3 px à esquerda pela mesma margem de 6 px). */
+.es-programa :is(.ide-lateral-acciones > .ide-mini, #ideChatCerrar) { display: inline-flex; align-items: center; justify-content: center; }
+.es-programa :is(.ide-lateral-acciones > .ide-mini, #ideChatCerrar) > svg.icono-linea { margin-inline: 0 !important; vertical-align: 0; }

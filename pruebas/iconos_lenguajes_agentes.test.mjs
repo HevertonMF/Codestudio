@@ -47,3 +47,29 @@ test("IAs con símbolo original en blanco sobre degradado violeta-ciano", () => 
   assert.match(html, /linear-gradient\(135deg,#7c5cff,#a78bfa 45%,#67e8f9\)/);
   assert.match(html, /simbolo: SIMBOLOS_AGENTES\.muse/);
 });
+
+test("con documento, cada lenguaje se dibuja una vez en el depósito y las copias usan <use>", () => {
+  const bloque = html.match(/const ICONOS_LENGUAJE_IDE = \{[\s\S]*?\n      \};/)[0];
+  const nodos = {}, simbolos = [];
+  const deposito = { id: "", style: {}, setAttribute() {}, insertAdjacentHTML(_, h) {
+    for (const [, id] of h.matchAll(/<symbol id="([^"]+)"/g)) { nodos[id] = {}; simbolos.push(h); }
+  } };
+  const document = { body: { prepend(d) { nodos[d.id] = d; } }, getElementById: id => nodos[id] || null, createElementNS: () => deposito };
+  const f = runInNewContext(`const ext = r => r.split(".").pop().toLowerCase();
+    const ico = nombre => "<i>" + nombre + "</i>";
+    const ICONO_FAMILIA = {};
+    ${bloque}
+    ${html.match(/let serieIconoIde = 0;[\s\S]*?\n      \};/)[0]}
+    ({ iconoArchivo })`, { document });
+  for (let vez = 0; vez < 2; vez++) {
+    assert.match(f.iconoArchivo("app.py"), /icono-lenguaje.*<svg[^>]*viewBox="0 0 128 128"><use href="#ico-lenguaje-py"\/><\/svg>/);
+    assert.match(f.iconoArchivo("otro.py"), /<use href="#ico-lenguaje-py"\/>/);
+    assert.match(f.iconoArchivo("base.sql"), /<use href="#ico-lenguaje-sql"\/>/);
+  }
+  assert.equal(simbolos.length, 2);   // py y sql, una sola vez cada uno
+  for (const h of simbolos) {
+    const ids = new Set([...h.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
+    for (const [, ref] of h.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.has(ref), ref);
+  }
+  assert.equal(f.iconoArchivo("notas.xyz"), "<i>archivo</i>");
+});

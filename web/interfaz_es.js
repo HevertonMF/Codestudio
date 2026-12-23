@@ -3040,5 +3040,15 @@ window.INTERFAZ_ES = {
  "Não foi possível abrir a pasta de projetos no explorador de arquivos.": "No se pudo abrir la carpeta de proyectos en el explorador de archivos.",
  "O projeto é grande demais para baixar em .zip.": "El proyecto es demasiado grande para descargar en .zip.",
  "O .zip foi bloqueado: parece haver uma chave ou senha no projeto ({detalhe}).": "El .zip se bloqueó: parece que hay una clave o contraseña en el proyecto ({detalhe}).",
- "Esse projeto não pode ser baixado daqui.": "Ese proyecto no se puede descargar desde aquí."
+ "Esse projeto não pode ser baixado daqui.": "Ese proyecto no se puede descargar desde aquí.",
+ "Ditar por voz (Esc cancela)": "Dictar por voz (Esc cancela)",
+ "Parar e enviar (Enter)": "Parar y enviar (Enter)",
+ "Parar e escrever no campo": "Parar y escribir en el campo",
+ "Transcrevendo…": "Transcribiendo…",
+ "Falta a chave do Groq em ~/.config/codestudio/groq.env.": "Falta la clave de Groq en ~/.config/codestudio/groq.env.",
+ "O Groq não aceitou a chave. Crie outra em console.groq.com.": "Groq no aceptó la clave. Crea otra en console.groq.com.",
+ "A cota do Groq acabou por agora. Tente de novo em alguns minutos.": "La cuota de Groq se acabó por ahora. Vuelve a intentarlo en unos minutos.",
+ "Sem internet para transcrever o áudio.": "Sin internet para transcribir el audio.",
+ "O áudio ficou longo demais. Grave em partes menores.": "El audio quedó demasiado largo. Graba en partes más cortas.",
+ "Não deu para transcrever o áudio.": "No se pudo transcribir el audio."
 };
