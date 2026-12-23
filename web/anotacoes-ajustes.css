@@ -157,3 +157,8 @@
       (medido no programa com o projeto aberto: estavam 3 px à esquerda pela mesma margem de 6 px). */
 .es-programa :is(.ide-lateral-acciones > .ide-mini, #ideChatCerrar) { display: inline-flex; align-items: center; justify-content: center; }
 .es-programa :is(.ide-lateral-acciones > .ide-mini, #ideChatCerrar) > svg.icono-linea { margin-inline: 0 !important; vertical-align: 0; }
+
+/* El papel de Groq ocupa dos líneas dentro del mismo nodo. */
+#orquestacion [data-orq-nodo="groq"] .orq-modelo {
+  white-space: normal;
+}

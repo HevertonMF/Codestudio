@@ -41,7 +41,7 @@ test("iconos reales de lenguajes incrustados, solo el icono en el árbol", () =>
 test("IAs con símbolo original en blanco sobre degradado violeta-ciano", () => {
   const bloque = html.match(/const SIMBOLOS_AGENTES = \{[\s\S]*?\n        \};/)[0];
   const simbolos = runInNewContext(`${bloque} SIMBOLOS_AGENTES`);
-  assert.deepEqual(Object.keys(simbolos).sort(), ["claude", "codex", "gemini", "muse", "ollama"]);
+  assert.deepEqual(Object.keys(simbolos).sort(), ["claude", "codex", "gemini", "groq", "muse", "ollama"]);
   assert.equal(simbolos.muse.vista, "0 0 144 144");
   for (const s of Object.values(simbolos)) assert.ok(s.trazo.length > 40);
   assert.match(html, /linear-gradient\(135deg,#7c5cff,#a78bfa 45%,#67e8f9\)/);
