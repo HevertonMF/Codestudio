@@ -42,8 +42,21 @@ test("Groq cambia al modelo de reserva solo por modelo indisponible", async () =
       modelos.push(JSON.parse(o.body).model);
       return modelos.length === 1 ? Response.json({ error: { code: "model_not_found" } }, { status }) : exito();
     });
-    assert.equal(r.modelo, "llama-3.3-70b-versatile");
+    assert.equal(r.modelo, "openai/gpt-oss-20b");
     assert.equal(modelos.length, 2);
   }
   await assert.rejects(pedir(() => new Response(null, { status: 400 })), { message: "servicio" });
+});
+
+test("gpt-oss razona con esfuerzo bajo y, si la respuesta sale vacía por falta de tokens, repite una vez con el doble", async () => {
+  const cuerpos = [];
+  const pedir = async (_, o) => {
+    cuerpos.push(JSON.parse(o.body));
+    return cuerpos.length === 1
+      ? new Response(JSON.stringify({ choices: [{ message: { content: "" }, finish_reason: "length" }] }), { status: 200 })
+      : new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200 });
+  };
+  const r = await pedirGroq({ mensajes: [{ role: "user", content: "hola" }], max_tokens: 20, pedir, entorno: { GROQ_API_KEY: "gsk_" + "x".repeat(30) } });
+  assert.equal(r.texto, "ok");
+  assert.deepEqual(cuerpos.map(c => [c.max_tokens, c.reasoning_effort]), [[1024, "low"], [2048, "low"]]);
 });

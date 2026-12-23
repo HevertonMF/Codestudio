@@ -1,7 +1,8 @@
 import { setTimeout as esperar } from "node:timers/promises";
 import { leerClave } from "./voz_transcribir.mjs";
 
-const principal = "openai/gpt-oss-120b", reserva = "llama-3.3-70b-versatile";
+// modelos con acceso en la cuenta (GET /openai/v1/models, 23/12/2026): gpt-oss-120b, gpt-oss-20b, qwen3.8-27b
+const principal = "openai/gpt-oss-120b", reserva = "openai/gpt-oss-20b";
 const falla = (codigo, status) => Object.assign(new Error(codigo), { codigo, status });
 
 export async function pedirGroq({ mensajes, modelo = principal, max_tokens = 4096, temperatura = 0.2, senal,
@@ -14,7 +15,9 @@ export async function pedirGroq({ mensajes, modelo = principal, max_tokens = 409
       mensajes.reduce((n, m) => n + m.content.length, 0) > 40000) throw falla("mensajes", 400);
   const inicio = Date.now(), plazo = AbortSignal.timeout(tiempo);
   const signal = senal ? AbortSignal.any([senal, plazo]) : plazo;
-  let repetido = false;
+  let repetido = false, ampliado = false;
+  // gpt-oss razona antes de responder: con pocos tokens la respuesta sale vacía (finish_reason «length»)
+  const razona = m => m.startsWith("openai/gpt-oss");
   for (;;) {
     let r;
     try {
@@ -22,7 +25,8 @@ export async function pedirGroq({ mensajes, modelo = principal, max_tokens = 409
         method: "POST", redirect: "error", signal,
         headers: { Authorization: "Bearer " + clave, "Content-Type": "application/json" },
         body: JSON.stringify({ model: modelo, messages: mensajes.map(({ role, content }) => ({ role, content })),
-          max_tokens, temperature: temperatura }),
+          max_tokens: razona(modelo) ? Math.max(max_tokens, 1024) : max_tokens, temperature: temperatura,
+          ...(razona(modelo) ? { reasoning_effort: "low" } : {}) }),
       });
     } catch { throw falla("red", 502); }
     if ([401, 403].includes(r.status)) throw falla("clave_invalida", 503);
@@ -41,6 +45,11 @@ export async function pedirGroq({ mensajes, modelo = principal, max_tokens = 409
       continue;
     }
     const texto = datos?.choices?.[0]?.message?.content;
+    if (r.ok && !ampliado && datos?.choices?.[0]?.finish_reason === "length" && !String(texto ?? "").trim()) {
+      ampliado = true;
+      max_tokens = Math.min(8192, Math.max(max_tokens, 1024) * 2);
+      continue;
+    }
     if (!r.ok || typeof texto !== "string" || !texto.trim()) throw falla("servicio", 502);
     return { texto: texto.trim().replaceAll(clave, "[omitido]"), modelo, ms: Date.now() - inicio };
   }

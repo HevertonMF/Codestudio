@@ -145,6 +145,7 @@ function datosSupervisados(f) {
     presupuesto: { limite, usado: { tiempo_ms: usado.tiempo_ms, intentos: usado.intentos,
       agentes: usado.agentes.filter(a => AGENTES_EJECUTAN.includes(a)).slice(0, 6) } } };
   if (f.chefe.pendiente) chefe.pendiente = f.chefe.pendiente;
+  if (typeof f.chefe.nota_persona === "string" && f.chefe.nota_persona.trim()) chefe.nota_persona = f.chefe.nota_persona.trim().slice(0, 1000);
   return { chefe, instancias: f.instancias.filter(a => indice(a?.paso)).slice(0, 12),
     aceptados: f.aceptados.filter(indice).slice(0, 12), pasos: f.pasos.slice(0, 12).map(p => idValido(p) ? p : ""),
     informe: texto(f.informe, 1500), concluir: f.concluir === true };
@@ -1593,9 +1594,12 @@ async function avanzarSupervisado(id, manual) {
       const d = f.chefe.pendiente;
       if (!d || typeof manual.aplicar !== "boolean") throw falla("sin_decision", 409);
       if (!manual.aplicar) {
+        // descartar = pedir otra decisión al jefe en la próxima vuelta; el ajuste de la persona va con el informe
+        const nota = typeof manual.instruccion === "string" ? manual.instruccion.trim().slice(0, 1000) : "";
         modificarFlujo(id, (x, estado) => {
           delete x.chefe.pendiente;
-          anotarOrquestacion(estado, "Decisão do chefe descartada no passo " + d.paso);
+          if (nota) x.chefe.nota_persona = nota; else delete x.chefe.nota_persona;
+          anotarOrquestacion(estado, "Decisão do chefe descartada no passo " + d.paso + "; o chefe vai decidir de novo");
         });
         return;
       }
@@ -1603,7 +1607,9 @@ async function avanzarSupervisado(id, manual) {
         if (!texto(manual.instruccion, 4000) || manual.instruccion.length > 4000) throw falla("instruccion");
         d.instruccion = manual.instruccion.trim();
       }
-      await aplicarDecision(f, buscarEj(e, f.pasos[d.paso - 1]), d);
+      const alvo = buscarEj(e, f.pasos[d.paso - 1]);
+      if (!alvo) throw falla("sin_decision", 409);
+      await aplicarDecision(f, alvo, d);
       return;
     }
     if (f.chefe.pendiente || (!f.pasos.length && Date.now() - f.inicio < SIN_AGENTE_MS)) return;
@@ -1616,6 +1622,10 @@ async function avanzarSupervisado(id, manual) {
     if (ej.worktree && principal && !f.worktree) modificarFlujo(id, x => { x.worktree = ej.worktree; });
     if (f.chefe.rodada >= f.presupuesto.max_intentos) return await pararConInforme(f, "presupuesto:intentos");
     const informe = await verificarPaso(f, ej);
+    if (f.chefe.nota_persona) {
+      informe.nota_persona = f.chefe.nota_persona;
+      modificarFlujo(id, x => { delete x.chefe.nota_persona; });
+    }
     if (!consumo(f).dentro) return await pararConInforme(f, "presupuesto:tiempo");
     modificarFlujo(id, x => { x.chefe.rodada++; });
     const { origen, ...decision } = await decidirChefe(informe, { origen: f.chefe.origen, pedirGroq,

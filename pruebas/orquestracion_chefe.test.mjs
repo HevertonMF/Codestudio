@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { setTimeout as esperar } from "node:timers/promises";
-import { planearConChefe, decidirChefe, relatorioParaChefe } from "../scripts/orquestracion_chefe.mjs";
+import { planearConChefe, decidirChefe, relatorioParaChefe, pideEdicionPaso } from "../scripts/orquestracion_chefe.mjs";
 
 const casa = fs.mkdtempSync(path.join(os.tmpdir(), "chefe-"));
 process.env.HOME = casa;
@@ -229,4 +229,54 @@ test("ocho pasos iniciales pueden crecer hasta doce mediante decisiones", async 
   assert.equal(f.total_pasos, 12);
   assert.equal(f.pasos.length, 12);
   assert.equal(f.chefe.rodada, 12);
+});
+
+test("la decisión del Muse envuelta en ```json o con una frase alrededor se entiende igual", async () => {
+  const informe = { estado: "terminado", paso: 1, plan: [{ agente: "codex", instruccion: "x", criterio: "y" }] };
+  for (const texto of [
+    '```json\n{"decision":"corrigir","motivo":"faltan pruebas","instruccion":"Añade las pruebas del formulario"}\n```',
+    'Revisé la entrega. {"decision":"corrigir","motivo":"faltan pruebas","instruccion":"Añade las pruebas del formulario"} Listo.',
+  ]) {
+    for (let vez = 0; vez < 2; vez++) {
+      const d = await decidirChefe(informe, { preguntarMuse: async () => texto, pedirGroq: async () => { throw new Error("no debería usarse"); } });
+      assert.deepEqual([d.decision, d.instruccion, d.origen], ["corrigir", "Añade las pruebas del formulario", "muse"]);
+    }
+  }
+});
+
+test("lo que crea o cambia archivos pasa a codex; lo que es solo texto se queda en el agente gratuito", async () => {
+  assert.equal(pideEdicionPaso({ instruccion: "Implementar el backend con Express" }), true);
+  assert.equal(pideEdicionPaso({ instruccion: "Redactar los textos del portafolio" }), false);
+  assert.equal(pideEdicionPaso({ trabajo: "texto", instruccion: "Implementar..." }), false);
+  const plan = { resumen: "Sitio", pasos: [
+    { agente: "groq", instruccion: "Redactar los textos de la página de inicio", trabajo: "texto", criterio: "Textos listos" },
+    { agente: "groq", instruccion: "Implementar el backend con Express y la base de datos", criterio: "API funcionando", depende_de: [1] },
+  ] };
+  for (let vez = 0; vez < 2; vez++) {
+    const r = await planearConChefe("Crear un sitio con textos y backend", {}, { preguntarMuse: async () => JSON.stringify(plan), pedirGroq: async () => { throw new Error("no"); } });
+    assert.deepEqual(r.plan.pasos.map(p => p.agente), ["groq", "codex"]);
+  }
+});
+
+test("un plan con más de 8 pasos vuelve una vez al jefe con el motivo", async () => {
+  const mensajes = [];
+  const largo = { resumen: "x", pasos: Array.from({ length: 12 }, (_, i) => ({ agente: "groq", instruccion: "Redactar parte " + (i + 1), trabajo: "texto", criterio: "ok" })) };
+  const corto = { resumen: "x", pasos: largo.pasos.slice(0, 3) };
+  const r = await planearConChefe("Pedido corto", {}, { preguntarMuse: async m => { mensajes.push(m); return JSON.stringify(mensajes.length === 1 ? largo : corto); }, pedirGroq: async () => { throw new Error("no"); } });
+  assert.equal(r.plan.pasos.length, 3);
+  assert.equal(mensajes.length, 2);
+  assert.match(mensajes[1], /tenía 12 pasos: el máximo es 8/);
+});
+
+test("al descartar con un ajuste, la nota de la persona llega al jefe en la siguiente decisión y luego se borra", async () => {
+  const id = await iniciar([paso], [aceptar, corregir, concluir], { piloto: false });
+  const decidir = datos => ruta("chefe/decidir", { ejecucion_flujo: id, ...datos });
+  assert.equal((await hasta(id, true)).chefe.pendiente.decision, "aceitar");
+  await decidir({ aplicar: false, instruccion: "Faltan las pruebas del formulario de contacto" });
+  assert.equal((await hasta(id, true)).chefe.pendiente.decision, "corrigir");
+  assert.equal(informes.at(-1).nota_persona, "Faltan las pruebas del formulario de contacto");
+  await decidir({ aplicar: true });
+  await hasta(id, true);
+  assert.equal(informes.at(-1).nota_persona, undefined);
+  assert.equal((await decidir({ aplicar: true })).estado, "terminado");
 });

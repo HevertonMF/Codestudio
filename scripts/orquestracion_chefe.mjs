@@ -10,7 +10,8 @@ async function consultar(mensaje, opciones) {
   if (opciones.origen !== "groq") {
     try { return { origen: "muse", texto: await opciones.preguntarMuse(mensaje) }; }
     catch (error) {
-      if ((error.codigo || error.message) !== "sin_muse") throw error;
+      // cerrado, sin respuesta a tiempo u ocupado con otra conversación: decide el Groq (reserva del jefe)
+      if (!["sin_muse", "tiempo", "ocupado"].includes(error.codigo || error.message)) throw error;
       cerrado = error;
     }
   }
@@ -53,17 +54,26 @@ export function validarPasos(pasos, maximo = 8) {
   return lista;
 }
 
+// el paso pide crear o cambiar archivos del proyecto (no solo texto, revisión o pruebas como texto)
+export function pideEdicionPaso(paso) {
+  if (/^(?:codigo|código|editar|implementar|configurar|desplegar)$/i.test(paso.trabajo || "")) return true;
+  if (/^(?:texto|revision|revisión|revisar|resumen|resumir|analisis|análisis)$/i.test(paso.trabajo || "")) return false;
+  return /\b(?:implementa|implementar|implemente|desarrolla|desarrollar|programa|programar|configura|configurar|despliega|desplegar|migraci[oó]n|dockerfile|crea(?:r)? (?:el|la|los|las) (?:c[oó]digo|archivo|p[aá]gina|backend|frontend|api|base)|aplica(?:r)? (?:los|las|el|la) (?:cambios|pruebas|parche))/i.test(paso.instruccion || "");
+}
+
 export async function planearConChefe(pedido, contexto, opciones) {
-  let origen = "muse";
+  let origen = "muse", avisoPlan = "";
   const mensaje = [
     "Divide por papeles en 1 a 8 pasos con criterio de aceptación y depende_de (números anteriores desde 1).",
-    "Codex y Claude solo para editar código. Groq para textos, pruebas como patch y revisión, Gemini para revisión, Ollama local y Muse para análisis.",
+    "Solo codex y claude CREAN o CAMBIAN archivos del proyecto (implementar, configurar, crear páginas, backend, base de datos, despliegue).",
+    "groq, gemini, ollama y muse SOLO responden texto, nunca crean archivos: groq (gratis) redacta contenido, escribe pruebas como texto para que codex las aplique, revisa y resume; gemini da segunda opinión; ollama tareas pequeñas privadas; muse analiza.",
+    "Prefiere groq para todo lo que sea solo texto. Máximo 8 pasos: agrupa en un mismo paso el trabajo relacionado del mismo agente.",
     "Divide pedidos compuestos o de más de 300 caracteres. No copies el pedido como único paso.",
     'Solo JSON {"resumen":"…","pasos":[{"agente":"groq","instruccion":"…","trabajo":"texto","criterio":"…","depende_de":[]}]}',
     typeof contexto === "string" ? contexto : JSON.stringify(contexto), pedido,
   ].join("\n");
   for (let intento = 0; intento < 2; intento++) {
-    const respuesta = await consultar(mensaje + (intento ? "\nEs obligatorio dividir en varias entregas." : ""), { ...opciones, origen });
+    const respuesta = await consultar(mensaje + (intento ? "\n" + (avisoPlan || "Es obligatorio dividir en varias entregas.") : ""), { ...opciones, origen });
     origen = respuesta.origen;
     const bruto = respuesta.texto.slice(0, 20000);
     let datos;
@@ -75,7 +85,18 @@ export async function planearConChefe(pedido, contexto, opciones) {
       return { plan: { ...dividir(), chefe: origen }, bruto };
     }
     const pasos = validarPasos(datos?.pasos), resumen = cadena(datos?.resumen, 2001);
-    if (!pasos || !resumen || resumen.length > 2000) throw Object.assign(new Error("respuesta_invalida"), { status: 502, bruto });
+    if (!pasos || !resumen || resumen.length > 2000) {
+      // un plan inválido vuelve una vez al jefe con el motivo (p. ej., más de 8 pasos) antes de rendirse
+      if (!intento) {
+        avisoPlan = Array.isArray(datos?.pasos) && datos.pasos.length > 8
+          ? `El plan anterior tenía ${datos.pasos.length} pasos: el máximo es 8. Agrupa el trabajo relacionado.`
+          : "El plan anterior no era válido: devuelve solo el JSON pedido, con 1 a 8 pasos y agentes conocidos.";
+        continue;
+      }
+      throw Object.assign(new Error("respuesta_invalida"), { status: 502, bruto });
+    }
+    // lo que crea o cambia archivos no puede ir a un agente que solo responde texto: pasa a codex
+    for (const paso of pasos) if (["groq", "gemini", "ollama", "muse"].includes(paso.agente) && pideEdicionPaso(paso)) paso.agente = "codex";
     const plan = { resumen, chefe: origen, pasos };
     if (datos.paralelo === true && !pasos.some(p => p.depende_de?.length)) plan.paralelo = true;
     if (plan.paralelo && pasos.filter(p => ["codex", "claude", "gemini"].includes(p.agente)).length >= 2 &&
@@ -128,7 +149,8 @@ export async function decidirChefe(informe, opciones) {
     const r = await consultar(mensaje + (i ? "\nRespuesta inválida. Devuelve solo JSON válido." : ""), { ...opciones, origen });
     origen = r.origen;
     let datos;
-    try { datos = JSON.parse(r.texto); } catch {}
+    // el Muse suele envolver el JSON en un bloque ```json o en una frase: se toma el primer objeto, como en el plan
+    try { datos = JSON.parse(String(r.texto).match(/\{[\s\S]*\}/)?.[0]); } catch {}
     const decision = validarDecision(datos, informe);
     if (decision) return { ...decision, origen };
   }
