@@ -46,11 +46,14 @@ test("dos decisiones inválidas solo permiten aceptar una entrega terminada", as
   assert.equal(n, 4);
 });
 
-test("informe recortado y resumen de entrega larga", async () => {
+// el jefe ve el comienzo de la entrega y su tamaño (no un resumen del Groq, que hacía todo parecer «solo un resumen»)
+test("informe recortado: comienzo de la entrega larga y su tamaño", async () => {
   const largo = "z".repeat(4000);
   const r = await relatorioParaChefe({ pedido: largo, plan, paso: 1, estado: "terminado", entrega: largo, stat: largo },
-    { pedirGroq: () => ({ texto: "resumen" }) });
-  assert.deepEqual([r.pedido.length, r.entrega, r.stat.length], [1500, "resumen", 2000]);
+    { pedirGroq: () => { throw new Error("no debería resumir"); } });
+  assert.deepEqual([r.pedido.length, r.stat.length], [1500, 2000]);
+  assert.ok(r.entrega.startsWith("z".repeat(1300)));
+  assert.match(r.entrega, /la entrega completa tiene 4000 caracteres\]$/);
 });
 
 let decisiones, informes;
@@ -191,10 +194,11 @@ test("pruebas fallidas se comunican sin salida privada y se repiten al corregir"
   assert.ok(!JSON.stringify(informes).includes("detalle privado"));
 });
 
-test("reasignación conserva el worktree y el límite de agentes impide gastar de más", async () => {
+// sin límite de agentes con jefe (pedido del Heverton, 23/12/2026): aun con max_agentes 1 no se para por agentes
+test("reasignación conserva el worktree y no hay límite de agentes", async () => {
   const asignar = { decision: "reatribuir", agente: "codex", instruccion: "completa" };
-  const limitado = await hasta(await iniciar([paso], [asignar], { presupuesto: { max_agentes: 1 } }));
-  assert.equal(limitado.error, "presupuesto:agentes");
+  const sinLimite = await hasta(await iniciar([paso], [asignar], { presupuesto: { max_agentes: 1 } }));
+  assert.notEqual(sinLimite.error, "presupuesto:agentes", JSON.stringify(sinLimite));
   simularCodex("touch final");
   fs.writeFileSync(path.join(casa, "gemini"), '#!/bin/sh\ncat >/dev/null\necho revisado\n', { mode: 0o755 });
   const id = await iniciar([{ agente: "gemini", instruccion: "revisa" }], [asignar, concluir], { proyecto: "ninguno" });
@@ -279,4 +283,24 @@ test("al descartar con un ajuste, la nota de la persona llega al jefe en la sigu
   await hasta(id, true);
   assert.equal(informes.at(-1).nota_persona, undefined);
   assert.equal((await decidir({ aplicar: true })).estado, "terminado");
+});
+
+test("lo aceptado entra en la carpeta del proyecto en seguida, sin esperar al final del flujo", async () => {
+  simularCodex('echo hecho > "$(echo "$pedido" | head -1)"');
+  const id = await iniciar([{ ...editar, instruccion: "primero" }, { ...editar, instruccion: "segundo" }],
+    [aceptar, aceptar], { proyecto: "ninguno", piloto: false });
+  const decidir = datos => ruta("chefe/decidir", { ejecucion_flujo: id, ...datos });
+  const antes = await hasta(id, true);
+  assert.equal(antes.chefe.pendiente.decision, "aceitar");
+  assert.equal(fs.existsSync(path.join(antes.ruta, "primero")), false, "antes de aceptar todavía no está en la carpeta");
+  await decidir({ aplicar: true });
+  const durante = (await ruta("flujos/ejecuciones")).find(x => x.id === id);
+  assert.equal(durante.estado, "ejecutando");
+  assert.ok(fs.existsSync(path.join(durante.ruta, "primero")), "el paso aceptado ya está en la carpeta mientras sigue el flujo");
+  assert.ok(leerGuardado().registro.some(r => r.texto === "Passo 1 já está na pasta do projeto"));
+  await hasta(id, true);
+  await decidir({ aplicar: true });   // aceptados todos los pasos, el flujo se cierra solo
+  const f = await hasta(id);
+  assert.equal(f.estado, "terminado", JSON.stringify(f));
+  for (const archivo of ["primero", "segundo"]) assert.ok(fs.existsSync(path.join(f.ruta, archivo)));
 });

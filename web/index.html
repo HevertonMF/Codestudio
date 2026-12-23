@@ -34715,7 +34715,9 @@ self.addEventListener("fetch", evento => {
           editor.append(nodo("h3", t(plan.chefe === "groq" ? "Plano do Groq" : plan.local ? "Plano de delegação" : "Plano do Muse")));
           if (destino) editor.append(nodo("p", destino, "orq-detalle"));
           editor.append(nodo("p", pedido, "orq-equipe-texto"), campo("Resumo", resumen));
-          editor.append(nodo("p", conJefe ? textoPresupuesto({ max_intentos: 10, ...plan.presupuesto }) : textoPresupuesto(plan.presupuesto), "meta-tarea"));
+          // con jefe: rondas según el tamaño del plan (como en la puente) y sin límite de agentes
+          editor.append(nodo("p", conJefe ? textoPresupuestoJefe({ max_intentos: Math.max(10, plan.pasos.length * 2 + 4), ...plan.presupuesto })
+            : textoPresupuesto(plan.presupuesto), "meta-tarea"));
           editor.append(nodo("p", t("Confira o plano e confirme para começar. Nada é executado antes do seu sim."), "meta-tarea"));
           for (const cambio of comoLista(cambios)) {
             editor.append(nodo("p", t("Passo {paso}: {agente} substituiu {anterior} por disponibilidade.", {
@@ -35495,8 +35497,12 @@ self.addEventListener("fetch", evento => {
           const abrir = botonPanel(t("Meus projetos"), async () => {
             abrir.disabled = true; decir("");
             try {
-              await pedirPuente("/proyectos/abrir", { datos: {} });
-              decir(t("Pasta de projetos aberta no explorador de arquivos."));
+              // con el proyecto de la ejecución se abre SU carpeta (o la copia de trabajo del fluxo, si los archivos aún están allí)
+              const destino = obtenerProyecto();
+              const { en_curso: enCurso } = await pedirPuente("/proyectos/abrir", { datos: destino?.proyecto || destino?.ruta ? destino : {} });
+              decir(destino?.proyecto || destino?.ruta
+                ? t(enCurso ? "Pasta do projeto aberta (cópia de trabalho do fluxo, ainda em andamento)." : "Pasta do projeto aberta no explorador de arquivos.")
+                : t("Pasta de projetos aberta no explorador de arquivos."));
             } catch (error) { decir(errorOrquestacion(error)); }
             finally { abrir.disabled = false; }
           });
@@ -35506,13 +35512,15 @@ self.addEventListener("fetch", evento => {
             if (!destino?.proyecto && !destino?.ruta) { decir(t("Esta execução não tem um projeto para baixar.")); return; }
             bajar.disabled = true; decir(t("Preparando o .zip do projeto…"));
             try {
-              const { nombre, b64 } = await pedirPuente("/proyectos/descargar", { espera: 120000, datos: destino });
+              const { nombre, b64, en_curso: enCurso } = await pedirPuente("/proyectos/descargar", { espera: 120000, datos: destino });
               if (typeof b64 !== "string" || !b64) throw new Error("respuesta_invalida");
               const binario = atob(b64), bytes = new Uint8Array(binario.length);
               for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
               const nombreSeguro = String(nombre || "proyecto.zip").split(/[\\/]/).pop() || "proyecto.zip";
               descargarBlob(nombreSeguro, new Blob([bytes], { type: "application/zip" }));
-              decir(t("Projeto baixado: {nome}", { nome: nombreSeguro }));
+              // el trabajo del fluxo todavía no está en la carpeta del proyecto: se bajó la versión en andamento
+              decir(enCurso ? t("Projeto baixado em andamento (ainda na branch do fluxo): {nome}", { nome: nombreSeguro })
+                : t("Projeto baixado: {nome}", { nome: nombreSeguro }));
             } catch (error) { decir(errorOrquestacion(error)); }
             finally { bajar.disabled = false; }
           });
@@ -35521,6 +35529,12 @@ self.addEventListener("fetch", evento => {
         }
 
         // Orçamento e vigia do orquestrador essencial, no padrão atual do painel.
+        function textoPresupuestoJefe(presupuesto) {
+          const p = presupuesto || {};
+          const minutos = Math.round((Number(p.tiempo_ms) || 2 * 3600_000) / 60000);
+          const tempo = minutos >= 60 ? `${Math.round(minutos / 60 * 10) / 10} h` : `${minutos} min`;
+          return t("Orçamento: até {tempo} e {rodadas} rodadas, sem limite de agentes.", { tempo, rodadas: Number(p.max_intentos) || 10 });
+        }
         function textoPresupuesto(presupuesto) {
           const p = presupuesto || {};
           const minutos = Math.round((Number(p.tiempo_ms) || 2 * 3600_000) / 60000);
@@ -35848,8 +35862,7 @@ self.addEventListener("fetch", evento => {
           const { usado = {}, limite = {} } = jefe.presupuesto || {};
           for (const [nombre, valor, maximo] of [
             ["Rodadas", usado.intentos ?? jefe.rodada, limite.max_intentos ?? 10],
-            ["Tempo (min)", Math.floor((usado.tiempo_ms || 0) / 60000), (limite.tiempo_ms ?? 7200000) / 60000],
-            ["Agentes", comoLista(usado.agentes).length, limite.max_agentes ?? 4]
+            ["Tempo (min)", Math.floor((usado.tiempo_ms || 0) / 60000), (limite.tiempo_ms ?? 7200000) / 60000]
           ]) {
             const barra = nodo("progress", "");
             barra.max = maximo;
@@ -35858,6 +35871,8 @@ self.addEventListener("fetch", evento => {
             etiqueta.append(barra);
             seguimiento.append(etiqueta, nodo("br", ""));
           }
+          // sin límite de agentes: solo se informa cuántos trabajaron
+          seguimiento.append(nodo("p", t("Agentes usados: {n}, sem limite", { n: comoLista(usado.agentes).length }), "meta-tarea"));
           const lista = nodo("ol", "", "orq-equipe-pasos");
           const entrega = d => {
             const intentos = pasos.filter((p, i) => (p.numero ?? i + 1) === d.paso);

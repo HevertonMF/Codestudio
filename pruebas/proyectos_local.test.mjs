@@ -77,10 +77,16 @@ test("«Meus projetos» crea ~/Codestudio/projetos si falta y lo abre tal cual",
     assert.ok(fs.statSync(abiertas[0]).isDirectory());
     assert.equal(carpetaProyectos(), abiertas[0]);
     // Segunda vez: ya existe, se abre igual y no se recrea nada.
-    const otra = await pedirRuta("/pc/orquestacion/proyectos/abrir", { ruta: "/etc" },
+    const otra = await pedirRuta("/pc/orquestacion/proyectos/abrir", {},
       { abrir: async ruta => { abiertas.push(ruta); } });
     assert.equal(otra.codigo, 200);
-    assert.deepEqual(abiertas, [abiertas[0], abiertas[0]], "el cuerpo no puede cambiar la carpeta");
+    assert.deepEqual(abiertas, [abiertas[0], abiertas[0]]);
+    // El cuerpo puede pedir la carpeta de UN proyecto (23/12/2026), pero nunca una carpeta fuera de los proyectos:
+    // «/etc» se rechaza (403) y no se abre nada.
+    const fuera = await pedirRuta("/pc/orquestacion/proyectos/abrir", { ruta: "/etc" },
+      { abrir: async ruta => { abiertas.push(ruta); } });
+    assert.equal(fuera.codigo, 403);
+    assert.deepEqual(abiertas, [abiertas[0], abiertas[0]], "nada fuera de los proyectos se abre");
   });
 });
 
@@ -227,7 +233,8 @@ test("el panel de ejecución lleva los dos botones tras «Conversa da equipe», 
     "Conversa da equipe, después los dos botones, después el contenido de siempre");
   assert.match(panel, /botonPanel\(t\("Meus projetos"\)/);
   assert.match(panel, /botonPanel\(t\("Baixar projeto"\)/);
-  assert.match(panel, /pedirPuente\("\/proyectos\/abrir", \{ datos: \{\} \}\)/);
+  // con el proyecto de la ejecución abre SU carpeta; sin proyecto, la de todos los proyectos
+  assert.match(panel, /pedirPuente\("\/proyectos\/abrir", \{ datos: destino\?\.proyecto \|\| destino\?\.ruta \? destino : \{\} \}\)/);
   assert.match(panel, /pedirPuente\("\/proyectos\/descargar"/);
   const local = JSON.parse(readFileSync(new URL("../datos/interfaz_es.json", import.meta.url), "utf8"));
   for (const texto of ["Meus projetos", "Baixar projeto",
@@ -259,7 +266,7 @@ test("montar los botones dos veces en un DOM falso y pulsar abre y baja una vez 
     cuerpo.append(...montar(() => ({ proyecto: "abc123", ruta: "/casa/Codestudio/projetos/minha-loja" }), aviso));
     assert.deepEqual(cuerpo.hijos.map(b => b.texto), ["Meus projetos", "Baixar projeto"]);
     await cuerpo.hijos[0].accion();
-    assert.equal(aviso.textContent, "Pasta de projetos aberta no explorador de arquivos.");
+    assert.equal(aviso.textContent, "Pasta do projeto aberta no explorador de arquivos.");   // con proyecto: SU carpeta
     await cuerpo.hijos[1].accion();
     assert.equal(aviso.textContent, "Projeto baixado: minha-loja.zip");
   }
@@ -267,6 +274,8 @@ test("montar los botones dos veces en un DOM falso y pulsar abre y baja una vez 
     ["/proyectos/abrir", "/proyectos/descargar", "/proyectos/abrir", "/proyectos/descargar"]);
   assert.deepEqual(pedidos[1].opciones.datos,
     { proyecto: "abc123", ruta: "/casa/Codestudio/projetos/minha-loja" });
+  assert.deepEqual(pedidos[0].opciones.datos,
+    { proyecto: "abc123", ruta: "/casa/Codestudio/projetos/minha-loja" }, "abrir pide la carpeta del proyecto de la ejecución");
   assert.equal(bajadas.length, 2);
   assert.ok(bajadas.every(b => b.nombre === "minha-loja.zip" && b.tipo === "application/zip" && b.tamano > 0));
 

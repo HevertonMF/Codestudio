@@ -1,4 +1,5 @@
 import { leerClave } from "./voz_transcribir.mjs";
+import { claudeConSesion } from "./claude_local.mjs";   // Claude instalado pero sin sesión no recibe pasos
 // Puente con el PC, parte del «Painel de Orquestração»: quién trabaja ahora (Code, Claude, Codex, Gemini, Ollama) y en qué.
 // Lo usa scripts/puente_pc.mjs, que ya comprobó el Host y el token (X-Codestudio-Token), como las demás /pc/*.
 //
@@ -235,6 +236,7 @@ export async function vistaOrquestacion() {
 
   const codex = rutaEjecutable("codex");
   const cuotas = cuotasAgentes(codex);
+  const claudeSesion = rutaEjecutable("claude") ? await claudeConSesion().catch(() => true) : false;
   const agentes = AGENTES.filter(id => id !== "code").map(id => {
     const ocupadas = activas(id), fila = enFila(id);
     let estado, detalle;
@@ -251,6 +253,7 @@ export async function vistaOrquestacion() {
       const cli = id === "claude" ? "claude" : id;
       estado = (id === "codex" ? codex : rutaEjecutable(cli)) ? "espera" : "inactivo";
       detalle = estado === "espera" ? "pronto" : `CLI «${cli}» não encontrada`;
+      if (id === "claude" && estado === "espera" && !claudeSesion) { estado = "inactivo"; detalle = "sem login (claude auth login)"; }
     }
     if (ocupadas.length && (estado !== "inactivo" || ejec.agentes.has(id) || ocupadas.some(t => t.origen === "orca" || t.origen === "ejecucion"))) {
       estado = "trabajando";
@@ -322,10 +325,26 @@ export async function accionOrquestacion(c) {
   return vistaOrquestacion();
 }
 
+// Worktree del flujo más reciente de un proyecto si su trabajo todavía no se integró en la carpeta del proyecto.
+// Solo carpetas de trabajo del orquestador (directo u Orca), resueltas sin enlaces simbólicos.
+export function worktreeEnCurso(rutaProyecto, flujos = leerGuardado().flujos_ejec, basesPermitidas) {
+  const real = p => { try { return fs.realpathSync(p); } catch { return null; } };
+  const raiz = real(rutaProyecto);
+  if (!raiz || !Array.isArray(flujos)) return null;
+  const bases = (basesPermitidas || [path.join(os.homedir(), ".local", "share", "codestudio", "orq-worktrees"), path.join(os.homedir(), "orca", "workspaces")])
+    .map(real).filter(Boolean);
+  const ultimo = flujos.filter(f => f && typeof f.ruta === "string" && real(f.ruta) === raiz)
+    .sort((a, b) => (b.inicio || 0) - (a.inicio || 0))[0];
+  if (!ultimo || ultimo.integracion === "integrada" || typeof ultimo.worktree !== "string") return null;
+  const wt = real(ultimo.worktree);
+  if (!wt || !bases.some(b => wt.startsWith(b + path.sep))) return null;
+  try { return fs.statSync(wt).isDirectory() ? wt : null; } catch { return null; }
+}
+
 // ---- rutas ----
 export async function atenderOrquestacion({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable }) {
   if (ruta.startsWith("/pc/orquestacion/proyectos/"))
-    return atenderProyectosLocales({ req, ruta, responder, leerCuerpo, proyectos });
+    return atenderProyectosLocales({ req, ruta, responder, leerCuerpo, proyectos, enCurso: r => worktreeEnCurso(r) });
   if (ruta.startsWith("/pc/orquestacion/")) return atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable });
   if (ruta !== "/pc/orquestacion") return false;
   try {

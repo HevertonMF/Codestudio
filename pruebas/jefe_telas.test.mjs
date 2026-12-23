@@ -50,7 +50,7 @@ test("Groq muestra el estado, el detalle y la cuota del puente", () => {
 });
 
 test("el plan conserva dependencias y envía el piloto solo con jefe", async () => {
-  const c = entorno("campo", "montarPlanoEquipe", "textoPresupuesto", "ejecutarFlujoDialogo");
+  const c = entorno("campo", "montarPlanoEquipe", "textoPresupuesto", "textoPresupuestoJefe", "ejecutarFlujoDialogo");
   for (const chefe of ["groq", "muse", null]) {
     const plan = { chefe, local: !chefe, resumen: "Plan", paralelo: !!chefe, pasos: [
       { agente: "groq", instruccion: "Texto" }, { agente: "codex", instruccion: "Editar", criterio: "Visible", depende_de: [1] }] };
@@ -85,7 +85,7 @@ test("rondas, presupuesto y decisión manual conservan el borrador al actualizar
     pintar();
     buscar(vista.propuesta, "Ajustar instrução").hijos[0].value = "Ajuste";
     pintar();
-    assert.match(textos(vista.seguimiento), /5\/8.*1\/120.*1\/4.*Informe.*aceitou.*pediu correção.*passou.*contratou.*concluiu.*Motivo/);
+    assert.match(textos(vista.seguimiento), /5\/8.*1\/120.*Agentes usados.*sem limite.*Informe.*aceitou.*pediu correção.*passou.*contratou.*concluiu.*Motivo/);
     await buscar(vista.propuesta, aplicar ? "Aplicar" : "Descartar").click();
     const { ruta, datos } = c.solicitudes.at(-1);
     assert.equal(ruta, "/chefe/decidir");

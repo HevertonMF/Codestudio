@@ -13,7 +13,7 @@
 //        credenciales, .ssh…), no sigue enlaces simbólicos ni archivos especiales, y se bloquea entero
 //        (422 proyecto_secreto, solo archivo:línea:tipo) si un archivo parece llevar una clave o contraseña.
 //        Límites: 5000 entradas, 100 MB sin comprimir, 25 MB por archivo, 64 MB de .zip (413 proyecto_limite).
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -70,10 +70,25 @@ function abrirEnExplorador(ruta) {
   });
 }
 
-export async function abrirProyectosLocales(abrir = abrirEnExplorador) {
+export async function abrirProyectosLocales(abrir = abrirEnExplorador, cuerpo = {}, proyectos, enCurso) {
+  // con un proyecto (el de la ejecución abierta) se abre SU carpeta, no la de todos los proyectos; si su trabajo todavía
+  // está solo en la rama del flujo (commits que la carpeta no tiene), se abre esa copia de trabajo, donde están los archivos
+  if (cuerpo && (typeof cuerpo.proyecto === "string" || typeof cuerpo.ruta === "string")) {
+    const { ruta } = resolverProyectoZip(cuerpo, proyectos);
+    const worktree = typeof enCurso === "function" ? enCurso(ruta) : null;
+    const destino = worktree && cabezaGit(worktree) && cabezaGit(worktree) !== cabezaGit(ruta) ? worktree : ruta;
+    await abrir(destino);
+    return { ok: true, ruta: destino, ...(destino === worktree ? { en_curso: true } : {}) };
+  }
   const ruta = asegurarCarpetaProyectos();
   await abrir(ruta);
   return { ok: true, ruta };
+}
+
+// commit actual de una carpeta git (sin shell); null si no se puede leer
+function cabezaGit(carpeta) {
+  try { return execFileSync("git", ["-C", carpeta, "rev-parse", "HEAD"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim() || null; }
+  catch { return null; }
 }
 
 // Qué carpeta se puede comprimir: la del proyecto vinculado o una dentro de ~/Codestudio/projetos.
@@ -224,19 +239,25 @@ export function crearZipProyecto({ ruta, nombre }, opciones = {}) {
   return { nombre: `${prefijo}.zip`, zip, archivos, bytes };
 }
 
-export async function descargarProyectoZip(cuerpo, proyectos) {
-  const { nombre, zip, archivos, bytes } = crearZipProyecto(resolverProyectoZip(cuerpo, proyectos));
-  return { nombre, b64: zip.toString("base64"), archivos, bytes };
+// El trabajo del orquestador vive en la rama orq-… (su propio worktree) hasta integrarse en la carpeta al final:
+// mientras el flujo más reciente del proyecto no se integre, «Baixar projeto» baja esa versión en andamento
+// (si no, solo salía el README inicial). enCurso(ruta) → carpeta del worktree o null; las mismas reglas del .zip.
+export async function descargarProyectoZip(cuerpo, proyectos, enCurso) {
+  const proyecto = resolverProyectoZip(cuerpo, proyectos);
+  const worktree = typeof enCurso === "function" ? enCurso(proyecto.ruta) : null;
+  const elegido = worktree ? { ruta: worktree, nombre: `${proyecto.nombre}-em-andamento` } : proyecto;
+  const { nombre, zip, archivos, bytes } = crearZipProyecto(elegido);
+  return { nombre, b64: zip.toString("base64"), archivos, bytes, ...(worktree ? { en_curso: true } : {}) };
 }
 
 // ---- rutas (las llama orquestracion.mjs antes que las de ejecuciones) ----
-export async function atenderProyectosLocales({ req, ruta, responder, leerCuerpo, proyectos, abrir }) {
+export async function atenderProyectosLocales({ req, ruta, responder, leerCuerpo, proyectos, abrir, enCurso }) {
   if (ruta !== "/pc/orquestacion/proyectos/abrir" && ruta !== "/pc/orquestacion/proyectos/descargar") return false;
   try {
     if (req.method !== "POST") return responder(405, { error: "metodo" }), true;
     const cuerpo = await leerCuerpo(req).catch(() => ({}));
-    if (ruta.endsWith("/abrir")) responder(200, await abrirProyectosLocales(abrir));
-    else responder(200, await descargarProyectoZip(cuerpo && typeof cuerpo === "object" ? cuerpo : {}, proyectos));
+    if (ruta.endsWith("/abrir")) responder(200, await abrirProyectosLocales(abrir, cuerpo && typeof cuerpo === "object" ? cuerpo : {}, proyectos, enCurso));
+    else responder(200, await descargarProyectoZip(cuerpo && typeof cuerpo === "object" ? cuerpo : {}, proyectos, enCurso));
   } catch (err) {
     responder(err.status || 500, { error: err.status ? err.message : "error", ...(err.detalle ? { detalle: err.detalle } : {}) });
   }

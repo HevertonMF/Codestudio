@@ -13,6 +13,9 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// estas pruebas simulan el Orca listo y esperan el orden anterior (Orca primero); el orden por defecto (directo
+// primero, Orca solo de reserva) tiene su propia prueba en orquestracion_modo_directo.test.mjs
+process.env.CODESTUDIO_ORQ_PREFERIR_ORCA = "1";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const faltaGit = (() => {
@@ -1621,4 +1624,17 @@ test("revisão cruzada: outro agente só leitura, parecer guardado e reprovada n
     assert.equal(git(repo, "rev-parse", "HEAD").trim(), antesMain, "reprovada não junta sozinha");
     assert.ok(ea.rama);
   } finally { fs.rmSync(sucio, { force: true }); }
+});
+
+test("por defecto la puente lanza directo aunque el Orca esté listo; el Orca solo es la reserva", async () => {
+  const antes = process.env.CODESTUDIO_ORQ_PREFERIR_ORCA;
+  delete process.env.CODESTUDIO_ORQ_PREFERIR_ORCA;
+  try {
+    ponerOrca({ listo: true });
+    const n = llamadasOrca().length;
+    const r = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "x", proyecto: PROYECTO });
+    assert.deepEqual([r.status, r.cuerpo.modo], [200, "directo"]);
+    assert.equal(llamadasOrca().slice(n).filter((a) => a[0] === "worktree" || a[0] === "agent").length, 0, "nada se lanzó por el Orca");
+    await esperar(async () => (await ejecucion(r.cuerpo.id)).estado === "terminado", { revisar: false });
+  } finally { process.env.CODESTUDIO_ORQ_PREFERIR_ORCA = antes ?? "1"; }
 });

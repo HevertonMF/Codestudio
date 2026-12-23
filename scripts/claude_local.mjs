@@ -26,6 +26,32 @@ export function rutaClaude() {
 }
 export const claudeDisponible = () => !!rutaClaude();
 
+// ¿El Claude del PC tiene sesión? «claude auth status» → { loggedIn }. Instalado sin sesión, cada paso que se le
+// delegaba fallaba y el jefe alternaba Claude ↔ Codex hasta agotar el presupuesto (23/12/2026). Se guarda 5 min.
+// Si la respuesta no se entiende (otra versión), cuenta como con sesión: solo se bloquea con un «false» claro.
+let sesionClaude = null;
+export function claudeConSesion({ ahora = Date.now(), ejecutar } = {}) {
+  if (sesionClaude && ahora - sesionClaude.t < 5 * 60_000) return Promise.resolve(sesionClaude.ok);
+  const exe = rutaClaude();
+  if (!exe && !ejecutar) return Promise.resolve(false);   // en las pruebas «ejecutar» simula la respuesta
+  const correr = ejecutar || (() => new Promise(ok => {
+    let salida = "";
+    try {
+      const hijo = spawn(exe, ["auth", "status"], { env: entornoAgente("claude"), stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+      const reloj = setTimeout(() => { try { hijo.kill(); } catch {} ok(""); }, 8000);
+      hijo.stdout.on("data", t => { if (salida.length < 20_000) salida += t; });
+      hijo.once("error", () => { clearTimeout(reloj); ok(""); });
+      hijo.once("close", () => { clearTimeout(reloj); ok(salida); });
+    } catch { ok(""); }
+  }));
+  return Promise.resolve(correr()).then(salida => {
+    let ok = true;
+    try { if (JSON.parse(String(salida).match(/\{[\s\S]*\}/)?.[0]).loggedIn === false) ok = false; } catch {}
+    sesionClaude = { t: ahora, ok };
+    return ok;
+  });
+}
+
 // ---- procesos ----
 function arrancar(modelo) {
   fs.mkdirSync(CARPETA_VACIA, { recursive: true });

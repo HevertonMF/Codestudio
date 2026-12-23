@@ -3078,5 +3078,10 @@ window.INTERFAZ_ES = {
  "Passar para outra IA": "Reasignar a otra IA",
  "Criar um passo": "Crear un paso",
  "Contratar": "Contratar",
- "Concluir": "Concluir"
+ "Concluir": "Concluir",
+ "Projeto baixado em andamento (ainda na branch do fluxo): {nome}": "Proyecto descargado en curso (todavía en la rama del flujo): {nome}",
+ "Pasta do projeto aberta (cópia de trabalho do fluxo, ainda em andamento).": "Carpeta del proyecto abierta (copia de trabajo del flujo, todavía en curso).",
+ "Pasta do projeto aberta no explorador de arquivos.": "Carpeta del proyecto abierta en el explorador de archivos.",
+ "Orçamento: até {tempo} e {rodadas} rodadas, sem limite de agentes.": "Presupuesto: hasta {tempo} y {rodadas} rondas, sin límite de agentes.",
+ "Agentes usados: {n}, sem limite": "Agentes usados: {n}, sin límite"
 };

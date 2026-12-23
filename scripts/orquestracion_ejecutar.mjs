@@ -55,7 +55,8 @@ import path from "node:path";
 import { ejecutarGit, buscarSecretosPreparados, describirSecretos } from "./git_seguro.mjs";
 import { buscarSecretos, esSensible } from "./secretos.mjs";
 import { entornoAgente } from "./entorno_agente.mjs";
-import { claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
+import { claudeConSesion, claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
+import { leerClave as claveGroq } from "./voz_transcribir.mjs";
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
@@ -554,7 +555,7 @@ async function correrGroq(id, prompt) {
     const { texto, modelo } = await pedirGroq({ mensajes: [{ role: "user", content: prompt }], senal: controlador.signal });
     terminar(id, "terminado", { modelo, texto, resumen: corto(texto, MAX_RESUMEN) });
   } catch (error) {
-    terminar(id, "error", { error: error.codigo || "servicio" });
+    terminar(id, "error", { error: (error.codigo || "servicio") + (error.detalle ? ": " + error.detalle : "") });
   } finally { ollamaVivos.delete(id); }
 }
 
@@ -1185,7 +1186,11 @@ function promptDePaso(fe, i, resumenAnterior, diff, historial = []) {
       p += "\n\nEntregas anteriores da equipe:\n" + anteriores.map(e =>
         `- Etapa ${e.paso + 1} (${nombreAgente(e.agente)}): ${corto(e.resumen || "(sem resumo)", MAX_RESUMEN)}`).join("\n");
     }
-    p += "\n\nPasse o trabalho adiante: diga o que entregou, o que verificou e o que ainda precisa de atenção. Use as entregas anteriores como contexto e confira o que for relevante.";
+    // quien solo responde texto (Groq, Gemini, Ollama, Muse) entrega el CONTENIDO: con «diga o que entregou» el Groq
+    // devolvía un resumen de lo que había hecho («Entreguei o documento…») y el jefe lo rechazaba una y otra vez
+    p += fe.chefe && !usaRama(paso.agente)
+      ? "\n\nResponda com o CONTEÚDO completo da entrega (o próprio documento, texto, especificação, revisão ou código sugerido), não com um resumo do que fez. No fim, em no máximo 3 linhas, diga o que ainda precisa de atenção."
+      : "\n\nPasse o trabalho adiante: diga o que entregou, o que verificou e o que ainda precisa de atenção. Use as entregas anteriores como contexto e confira o que for relevante.";
   }
   if (!usaRama(paso.agente) && diff) p += `\n\nAlterações na branch ${fe.rama} (${diff.commits} commit(s)):\n${diff.stat}\n\n${diff.parche || ""}`;
   return p.slice(0, MAX_PROMPT);
@@ -1423,8 +1428,11 @@ function modificarFlujo(id, fn) {
 
 function consumo(f, agente) {
   const usado = f.chefe.presupuesto.usado;
-  return evaluarPresupuesto({ inicio: f.inicio, intentos: usado.intentos + Number(Boolean(agente)),
+  const r = evaluarPresupuesto({ inicio: f.inicio, intentos: usado.intentos + Number(Boolean(agente)),
     agentes: agente ? [...usado.agentes, agente] : usado.agentes }, f.presupuesto);
+  // con jefe no hay límite de agentes (pedido del Heverton, 23/12/2026): solo tiempo y rondas; los agentes usados se anotan
+  const motivos = r.motivos.filter(m => m !== "agentes");
+  return { ...r, motivos, dentro: motivos.length === 0, decision_necesaria: motivos.length > 0 };
 }
 
 async function pararConInforme(f, error) {
@@ -1556,6 +1564,18 @@ async function aplicarDecision(f, ej, d) {
       anotarOrquestacion(e, "Chefe concluiu: " + d.resumen);
     }
   });
+  // lo aceptado entra ya en la carpeta del proyecto (la misma integración segura del final: merge --ff-only, carpeta
+  // limpia, sin secretos): «Abrir pasta» y «Baixar projeto» enseñan el avance aunque el flujo siga (23/12/2026)
+  if (!corregir && !instancia && usaRama(ej.agente) && f.repo) {
+    const actual = flujoActual(f.id);
+    const r = await integrarEntrega({ repo: actual.repo, base: actual.base, base_sha: actual.base_sha,
+      rama: ramaValida(actual.rama) ? actual.rama : ej.rama, worktree: actual.worktree || ej.worktree,
+      agente: ej.agente, titulo: actual.nombre }).catch(() => null);
+    modificarFlujo(f.id, (x, e) => {
+      if (r?.integracion === "integrada") anotarOrquestacion(e, "Passo " + (i + 1) + " já está na pasta do projeto");
+      else if (r?.aviso_integracion) anotarOrquestacion(e, r.aviso_integracion);
+    });
+  }
   await despacharPasos(f.id, ej.resumen);
 }
 
@@ -1576,8 +1596,8 @@ async function despacharPasos(id, anterior) {
     if (f.estado !== "ejecutando" || (f.concluir && !f.instancias.some(a => a.paso === i && a.ejecucion_id))) return;
     const activas = leerGuardado().ejecuciones.filter(e => ACTIVOS.has(e.estado));
     const propias = activas.filter(e => e.ejecucion_flujo === id);
-    if (activas.length >= MAX_ACTIVAS || propias.length >= f.presupuesto.max_agentes ||
-        propias.filter(e => e.agente === f.definicion[i].agente).length >= 2) continue;
+    // sin límite de agentes: solo el tope general de ejecuciones activas y dos instancias por agente a la vez
+    if (activas.length >= MAX_ACTIVAS || propias.filter(e => e.agente === f.definicion[i].agente).length >= 2) continue;
     await iniciarSupervisado(f, i, anterior || buscarEj(estado, f.pasos[f.aceptados.at(-1)])?.resumen);
   }
 }
@@ -1622,6 +1642,9 @@ async function avanzarSupervisado(id, manual) {
     if (ej.worktree && principal && !f.worktree) modificarFlujo(id, x => { x.worktree = ej.worktree; });
     if (f.chefe.rodada >= f.presupuesto.max_intentos) return await pararConInforme(f, "presupuesto:intentos");
     const informe = await verificarPaso(f, ej);
+    // a quién NO se puede reasignar ahora (sin sesión o sin clave): el jefe no alterna entre agentes que no van a arrancar
+    informe.no_disponibles = [...(rutaClaude() && !await claudeConSesion().catch(() => true) ? ["claude"] : []),
+      ...(claveGroq() ? [] : ["groq"])];
     if (f.chefe.nota_persona) {
       informe.nota_persona = f.chefe.nota_persona;
       modificarFlujo(id, x => { delete x.chefe.nota_persona; });
@@ -1630,9 +1653,12 @@ async function avanzarSupervisado(id, manual) {
     modificarFlujo(id, x => { x.chefe.rodada++; });
     const { origen, ...decision } = await decidirChefe(informe, { origen: f.chefe.origen, pedirGroq,
       preguntarMuse: mensaje => preguntarMuse(mensaje, { esperar: true }) });
-    const d = { ...decision, paso: ej.paso + 1 };
-    modificarFlujo(id, x => {
+    const { trecho, ...limpia } = decision;
+    const d = { ...limpia, paso: ej.paso + 1 };
+    modificarFlujo(id, (x, estado) => {
       x.chefe.origen = origen;
+      // la respuesta del jefe vino fuera de formato dos veces: queda un trozo en el registro para diagnosticar
+      if (trecho) anotarOrquestacion(estado, "Chefe respondeu fora do formato (passo " + d.paso + "): " + trecho);
       if (!x.chefe.piloto) x.chefe.pendiente = d;
     });
     f = flujoActual(id);
@@ -1641,6 +1667,8 @@ async function avanzarSupervisado(id, manual) {
   } catch (error) {
     if (manual && ["sin_decision", "instruccion", "no_activa"].includes(error.message)) throw error;
     const actual = flujoActual(id);
+    if (error.trecho && actual?.estado === "ejecutando")
+      modificarFlujo(id, (x, estado) => anotarOrquestacion(estado, "Chefe respondeu fora do formato: " + error.trecho));
     if (actual?.estado === "ejecutando") await pararConInforme(actual, error.status ? error.message : "chefe");
   } finally { enDecision.delete(id); }
 }
@@ -1801,13 +1829,22 @@ async function comprobarSaludDirecta(agentes) {
     if (!usaRama(a)) continue;
     if (!comandoDirecto(a, "", "")) throw falla("sin_cli", 503, `${nombreAgente(a)} não instalado`);
     if (!await cliResponde(a)) throw falla("agente_sin_respuesta", 503, nombreAgente(a));
+    if (a === "claude" && !await claudeConSesion().catch(() => true)) throw falla("sin_sesion", 503, "Claude sem login (claude auth login)");
   }
 }
-// "orca" si el Orca está listo; si no, "directo" (y entonces la CLI de cada agente tiene que responder)
+// "directo" primero: la puente lanza la CLI de cada agente en su propio worktree. El Orca solo es la reserva cuando el
+// modo directo no está sano (falta la CLI o no responde) y el Orca está listo (pedido del Heverton, 23/12/2026:
+// con el Orca abierto los lanzamientos fallaban con «could not confirm the launch outcome»).
 async function elegirModo(agentes) {
-  if (await asegurarOrca()) return "orca";
-  await comprobarSaludDirecta(agentes);
-  return "directo";
+  // CODESTUDIO_ORQ_PREFERIR_ORCA=1 vuelve al orden anterior (Orca primero); lo usan las pruebas del modo Orca
+  if (process.env.CODESTUDIO_ORQ_PREFERIR_ORCA === "1" && await asegurarOrca()) return "orca";
+  try {
+    await comprobarSaludDirecta(agentes);
+    return "directo";
+  } catch (error) {
+    if (await asegurarOrca()) return "orca";
+    throw error;
+  }
 }
 async function comprobarModo(repo, agentes) {
   const modo = await elegirModo(agentes);
@@ -2004,7 +2041,9 @@ async function ejecutarFlujo(c, proyectos, vincular, confiable = () => true) {
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true,
     origen_equipo: origenEquipo(c.origen_equipo) };
   const agentes = flujo.pasos.map(p => p.agente);
-  fe.presupuesto = normalizarPresupuesto(c.chefe === true ? { ...c.presupuesto, max_intentos: c.presupuesto?.max_intentos ?? 10 } : c.presupuesto);
+  // con jefe, cada paso gasta al menos una ronda y cada corrección otra: el tope crece con el plan (7 pasos → 18 rondas)
+  fe.presupuesto = normalizarPresupuesto(c.chefe === true
+    ? { ...c.presupuesto, max_intentos: c.presupuesto?.max_intentos ?? Math.max(10, flujo.pasos.length * 2 + 4) } : c.presupuesto);
   if (c.chefe === true) {
     fe.chefe = { origen: "muse", piloto: c.piloto !== false, rodada: 0, decisiones: [],
       presupuesto: { usado: { tiempo_ms: 0, intentos: 0, agentes: [] }, limite: fe.presupuesto } };

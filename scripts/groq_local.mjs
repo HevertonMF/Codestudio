@@ -50,7 +50,8 @@ export async function pedirGroq({ mensajes, modelo = principal, max_tokens = 409
       max_tokens = Math.min(8192, Math.max(max_tokens, 1024) * 2);
       continue;
     }
-    if (!r.ok || typeof texto !== "string" || !texto.trim()) throw falla("servicio", 502);
+    // el código HTTP (o «vacío») va en el error para saber por qué falló, sin el texto del servicio
+    if (!r.ok || typeof texto !== "string" || !texto.trim()) throw Object.assign(falla("servicio", 502), { detalle: r.ok ? "vacio" : "http_" + r.status });
     return { texto: texto.trim().replaceAll(clave, "[omitido]"), modelo, ms: Date.now() - inicio };
   }
 }
