@@ -33934,8 +33934,45 @@ self.addEventListener("fetch", evento => {
           agente.boton.style.top = `${y}px`;
         }
 
+        const temporales = new Map();
+        function pintarInstancias(flujos) {
+          const presentes = new Set();
+          const x = Math.max(...Object.values(agentes).map(a => a.actual.x + a.boton.offsetWidth)) + 48;
+          for (const flujo of flujos) {
+            for (const instancia of comoLista(flujo.instancias)) {
+              if (!activa(instancia) || !trabajadores.includes(instancia.agente)) continue;
+              const id = instancia.ejecucion_id;
+              let temporal = temporales.get(id);
+              if (!temporal) {
+                const boton = botonPanel("", () => abrirEquipe(boton, flujo.id), "orq-nodo orq-vidrio");
+                boton.toggleAttribute("data-activo", true);
+                boton.style.setProperty("--acento", agentes[instancia.agente].color);
+                const curva = svg("path", { class: "orq-curva", stroke: agentes[instancia.agente].color });
+                curva.toggleAttribute("data-activa", true);
+                conexiones.append(curva);
+                plano.append(boton);
+                temporal = { boton, curva };
+                temporales.set(id, temporal);
+              }
+              const y = presentes.size * 169;
+              temporal.actual = { x, y };
+              temporal.origen = flujo.chefe?.origen === "groq" ? "groq" : "code";
+              temporal.boton.style.left = x + "px";
+              temporal.boton.style.top = y + "px";
+              temporal.boton.replaceChildren(identidad(instancia.agente, instancia.rotulo, t("Trabalhando")));
+              presentes.add(id);
+            }
+          }
+          for (const [id, temporal] of temporales) {
+            if (presentes.has(id)) continue;
+            temporal.boton.remove();
+            temporal.curva.remove();
+            temporales.delete(id);
+          }
+        }
+
         function limites() {
-          const nodos = Object.values(agentes);
+          const nodos = [...Object.values(agentes), ...temporales.values()];
           return {
             x: Math.min(...nodos.map(a => a.actual.x)),
             y: Math.min(...nodos.map(a => a.actual.y)),
@@ -33947,6 +33984,11 @@ self.addEventListener("fetch", evento => {
         let proyeccionMapa;
         let agenteEnInicio;
         function dibujar() {
+          for (const { origen, actual, boton, curva } of temporales.values()) {
+            const jefe = agentes[origen];
+            trazarEnlace(curva, { x: jefe.actual.x + jefe.boton.offsetWidth, y: jefe.actual.y + jefe.boton.offsetHeight / 2 },
+              { x: actual.x, y: actual.y + boton.offsetHeight / 2 });
+          }
           for (const { origen, destino, curva } of aristas) {
             const activa = origen === "inicio"
               ? trabajadores.some(agente => agenteEnInicio === agente || agenteActivo(agente))
@@ -34418,6 +34460,7 @@ self.addEventListener("fetch", evento => {
           }
           pintarEstadoNodos();
           for (const id of Object.keys(agentes)) situar(id, arrastre?.id === id && arrastre.nueva ? arrastre.nueva : posicion(id));
+          pintarInstancias(ejecucionesFlujo);
           if (ajustado && !arrastre) ajustar();
           else dibujar();
           pintarPaleta();
