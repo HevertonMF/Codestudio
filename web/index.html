@@ -35326,7 +35326,6 @@ self.addEventListener("fetch", evento => {
         }
 
         async function consultarEjecuciones(forzar = false) {
-          if (vistaHerramienta === "equipo" && visible()) void consultarEquipe();
           if (!visible() || consultandoEjecuciones || (sinRutas && !forzar)) return;
           consultandoEjecuciones = true;
           try {
@@ -35353,6 +35352,7 @@ self.addEventListener("fetch", evento => {
               ejecucionesFlujo = grupales.value;
               ejecucionFlujo = ejecucionesFlujo.find(e => e.id === ejecucionFlujo?.id) || ejecucionFlujo;
             }
+            if (vistaHerramienta === "equipo" && visible()) void consultarEquipe();
             const ids = new Set([...ejecuciones.values()].filter(activa).map(e => e.id));
             if (vistaHerramienta === "ejecucion") {
               const grupo = ejecucionesFlujo.find(e => e.id === idDetalle) || (ejecucionFlujo?.id === idDetalle ? ejecucionFlujo : null);
@@ -35772,16 +35772,97 @@ self.addEventListener("fetch", evento => {
           const contenido = nodo("div", "");
           const estado = estadoLocal();
           estado.textContent = t("Carregando…");
-          estadoEquipe = { id, selector, contenido, estado, enfocarAprobacion };
+          const seguimiento = nodo("section", ""), propuesta = nodo("section", "");
+          estadoEquipe = { id, selector, contenido, estado, enfocarAprobacion, seguimiento, propuesta };
           selector.onchange = () => {
             estadoEquipe.enfocarAprobacion = false;
             estadoEquipe.id = selector.value;
+            estadoEquipe.clave = estadoEquipe.revision = null;
+            seguimiento.replaceChildren();
+            propuesta.replaceChildren();
             estado.textContent = t("Carregando…");
             contenido.replaceChildren();
             void consultarEquipe(true);
           };
-          cuerpo.append(campo("Pedido", selector), estado, contenido);
+          cuerpo.append(campo("Pedido", selector), estado, propuesta, seguimiento, contenido);
           void consultarEquipe(true);
+        }
+
+        function pintarJefe(vista, flujo, pasos) {
+          const { seguimiento, propuesta } = vista;
+          const jefe = flujo?.chefe, pendiente = jefe?.pendiente;
+          const clave = JSON.stringify([flujo?.id, jefe?.rodada, pendiente, idiomaActual]);
+          seguimiento.replaceChildren();
+          if (vista.clave !== clave) propuesta.replaceChildren();
+          if (!jefe) { vista.clave = clave; return; }
+          const describir = d => {
+            const accion = { aceitar: "Chefe aceitou o passo", corrigir: "Chefe pediu correção",
+              reatribuir: "Chefe passou para outra IA", novo_passo: d.paralelo === false ? "Chefe criou um passo" : "Chefe contratou",
+              concluir: "Chefe concluiu" }[d.decision];
+            return [t(accion || "Decisão do chefe") + (d.decision === "aceitar" ? " " + d.paso : ""), d.agente && nombreAgente(d.agente), d.motivo, d.resumen].filter(Boolean).join(" · ");
+          };
+          seguimiento.append(nodo("h3", nombreAgente(jefe.origen) + " · " + t("Rodada") + " " + jefe.rodada));
+          const { usado = {}, limite = {} } = jefe.presupuesto || {};
+          for (const [nombre, valor, maximo] of [
+            ["Rodadas", usado.intentos ?? jefe.rodada, limite.max_intentos ?? 10],
+            ["Tempo (min)", Math.floor((usado.tiempo_ms || 0) / 60000), (limite.tiempo_ms ?? 7200000) / 60000],
+            ["Agentes", comoLista(usado.agentes).length, limite.max_agentes ?? 4]
+          ]) {
+            const barra = nodo("progress", "");
+            barra.max = maximo;
+            barra.value = valor;
+            const etiqueta = nodo("label", t(nombre) + " · " + valor + "/" + maximo + " ", "meta-tarea");
+            etiqueta.append(barra);
+            seguimiento.append(etiqueta, nodo("br", ""));
+          }
+          const lista = nodo("ol", "", "orq-equipe-pasos");
+          const entrega = d => {
+            const intentos = pasos.filter((p, i) => (p.numero ?? i + 1) === d.paso);
+            const paso = d.t ? intentos.filter(p => !p.inicio || new Date(p.inicio) <= new Date(d.t)).at(-1) : intentos.at(-1);
+            const fila = nodo("li", "");
+            fila.append(nodo("strong", [t("Entrega do passo") + " " + d.paso, paso?.agente && nombreAgente(paso.agente),
+              d.t && fecha(d.t)].filter(Boolean).join(" · ")));
+            if (paso?.entrega) fila.append(nodo("p", paso.entrega, "orq-equipe-texto"));
+            if (paso?.error) fila.append(nodo("p", errorOrquestacion(new Error(paso.error), paso.agente)));
+            return fila;
+          };
+          for (const d of comoLista(jefe.decisiones)) {
+            const fila = entrega(d);
+            fila.append(nodo("p", "→ " + describir(d), "orq-detalle"));
+            if (d.instruccion) fila.append(nodo("p", d.instruccion, "orq-equipe-texto"));
+            lista.append(fila);
+          }
+          if (pendiente) lista.append(entrega(pendiente));
+          seguimiento.append(lista);
+          if (vista.clave === clave) return;
+          vista.clave = clave;
+          if (!pendiente) return;
+          const ajuste = nodo("textarea", ""), aviso = estadoLocal();
+          ajuste.value = pendiente.instruccion || "";
+          ajuste.rows = 3;
+          ajuste.maxLength = 4000;
+          const decidir = async aplicar => {
+            if (aceptar.disabled || vista.clave !== clave) return;
+            aceptar.disabled = descartar.disabled = true;
+            try {
+              await pedirPuente("/chefe/decidir", { datos: { ejecucion_flujo: flujo.id, aplicar,
+                ...(aplicar && ajuste.value.trim() ? { instruccion: ajuste.value.trim() } : {}) } });
+              if (vista.clave === clave) propuesta.replaceChildren();
+              await consultarEjecuciones(true);
+              await consultarEquipe(true);
+            } catch (error) {
+              aviso.textContent = errorOrquestacion(error);
+              aceptar.disabled = descartar.disabled = false;
+            }
+          };
+          const acciones = { aceitar: "Aceitar o passo", corrigir: "Pedir correção", reatribuir: "Passar para outra IA",
+            novo_passo: pendiente.paralelo === false ? "Criar um passo" : "Contratar", concluir: "Concluir" };
+          const aceptar = botonPanel(t("Aplicar"), () => decidir(true));
+          const descartar = botonPanel(t("Descartar"), () => decidir(false));
+          propuesta.className = "orq-formulario";
+          propuesta.append(nodo("strong", t("Decisão pendente") + " · " + t("Entrega do passo") + " " + pendiente.paso),
+            nodo("p", [t(acciones[pendiente.decision] || "Decisão do chefe"), pendiente.agente && nombreAgente(pendiente.agente),
+              pendiente.motivo].filter(Boolean).join(" · "), "orq-detalle"), campo("Ajustar instrução", ajuste), aceptar, descartar, aviso);
         }
 
         async function consultarEquipe(forzar = false) {
@@ -35804,6 +35885,8 @@ self.addEventListener("fetch", evento => {
             vista.selector.disabled = !entradas.length;
             if (conversa) vista.id = vista.selector.value = conversa.id;
             vista.estado.textContent = conversa ? "" : t("Nenhuma conversa de equipe registrada.");
+            const flujo = ejecucionesFlujo.find(f => f.id === conversa?.id);
+            pintarJefe(vista, flujo, comoLista(conversa?.pasos));
             const revision = JSON.stringify([idiomaActual, conversa]);
             if (vista.revision !== revision) {
               vista.revision = revision;
@@ -36063,7 +36146,7 @@ self.addEventListener("fetch", evento => {
         function pintarEquipe(contenido, conversa) {
           contenido.replaceChildren();
           if (!conversa) return;
-          const autores = { muse: "Plano do Muse", code: "Plano de delegação" };
+          const autores = { groq: "Plano do Groq", muse: "Plano do Muse", code: "Plano de delegação" };
           const origen = autores[conversa.origen];
           const estado = conversa.estado === "ejecutando" ? t("Trabalhando") : estadoEjecucion(conversa);
           contenido.append(nodo("strong", conversa.nombre));
