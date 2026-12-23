@@ -169,8 +169,16 @@ function normalizarDecision(d) {
   const decision = Object.keys(SINONIMOS_DECISION).find(k => SINONIMOS_DECISION[k].some(s => valor === plano(s)));
   const motivo = d.motivo ?? d.razon ?? d.razón ?? d.razao ?? d.reason ?? d.justificacion;
   const instruccion = d.instruccion ?? d.instrucción ?? d.instrucao ?? d.instruction;
-  return { ...d, ...(decision ? { decision } : {}), ...(motivo !== undefined ? { motivo } : {}),
+  const salida = { ...d, ...(decision ? { decision } : {}), ...(motivo !== undefined ? { motivo } : {}),
     ...(instruccion !== undefined ? { instruccion } : {}), ...(typeof d.agente === "string" ? { agente: plano(d.agente) } : {}) };
+  // el modelo del pedido enseña todos los campos y el jefe los rellena aunque no apliquen: «agente» vacío o nulo
+  // cuenta como ausente, «paralelo» puede venir como texto y «concluir» sin resumen usa el motivo (23/12/2026)
+  if (salida.agente === "" || salida.agente === null || salida.agente === undefined) delete salida.agente;
+  if (salida.paralelo === "true" || salida.paralelo === "false") salida.paralelo = salida.paralelo === "true";
+  if (salida.paralelo === null || salida.paralelo === "") delete salida.paralelo;
+  if (salida.decision === "concluir" && !(typeof salida.resumen === "string" && salida.resumen.trim()) && typeof salida.motivo === "string")
+    salida.resumen = salida.motivo;
+  return salida;
 }
 // candidatos JSON en orden: bloques ```json, después cada objeto {…} balanceado (el último primero)
 export function objetosJson(texto) {

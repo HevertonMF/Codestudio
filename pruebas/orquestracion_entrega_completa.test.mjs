@@ -131,3 +131,21 @@ test("la decisión del jefe se entiende en español, con frases y llaves alreded
   assert.equal(raro.decision, "aceitar");
   assert.match(raro.trecho, /No sé qué decidir/);   // queda un trozo para diagnosticar
 });
+
+test("el jefe rellena campos que no aplican (agente vacío, paralelo en texto, concluir sin resumen) y aun así vale", async () => {
+  const { decidirChefe } = await import("../scripts/orquestracion_chefe.mjs");
+  const informe = { estado: "terminado", paso: 1, plan: [{ agente: "groq", instruccion: "x" }] };
+  const casos = [
+    ['{"decision":"aceitar","motivo":"cumple el criterio","agente":"","instruccion":"","paralelo":false,"resumen":""}', "aceitar"],
+    ['{"decision":"aceitar","motivo":"cumple","agente":null,"paralelo":"false"}', "aceitar"],
+    ['{"decision":"concluir","motivo":"existen los siete archivos y node --test pasa","agente":"","resumen":""}', "concluir"],
+  ];
+  for (const [texto, esperado] of casos) {
+    for (let vez = 0; vez < 2; vez++) {
+      const d = await decidirChefe(informe, { preguntarMuse: async () => texto });
+      assert.deepEqual([d.decision, d.trecho], [esperado, undefined], texto);
+    }
+  }
+  const fin = await decidirChefe(informe, { preguntarMuse: async () => casos[2][0] });
+  assert.equal(fin.resumen, "existen los siete archivos y node --test pasa");
+});
