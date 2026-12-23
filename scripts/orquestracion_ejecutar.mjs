@@ -1,9 +1,10 @@
+import { pedirGroq } from "./groq_local.mjs";
 // Puente con el PC, parte de la Orquestación que EJECUTA de verdad: mandar una tarea a un agente (Claude, Codex y Gemini
 // por el Orca si está abierto, o directo por la puente si no, en un worktree propio del proyecto elegido; Ollama directo en
 // este PC), seguirla, cancelarla, el chat de prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
 // Host y del token de scripts/puente_pc.mjs. Fechas en ms.
 //
-//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo?,
+//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (opcional para ollama, groq y muse), tarea_id?, titulo?,
 //        nombre_proyecto? } → 200 { id, agente, estado: "iniciando", proyecto?: { id?, nombre, ruta } } | 400 sin_git
 //          | 400 nombre_proyecto | 409 existe | 503 sin_cli | 503 orca_repo | 503 sin_ollama/sin_modelo_local | 429 ocupado
 //        proyecto puede ser el id de un proyecto vinculado o:
@@ -11,7 +12,7 @@
 //            existe, 409 existe) con git init -b main, un README.md con el nombre y la tarea y el commit «Inicio del proyecto»;
 //            queda vinculado como proyecto de la puente (lo mismo que /pc/vincular, sin zenity) y registrado en el Orca.
 //          · "ninguno" → tarea suelta: ~/.local/share/codestudio/tareas/<id corto>-<slug del título> con git y README, sin
-//            vincular (solo sale en el historial). Con ollama no se crea nada (solo responde).
+//            vincular (solo sale en el historial). Con ollama, groq o muse no se crea nada (solo responde).
 //   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   GET  /pc/orquestacion/diff?id= → { archivos: [{ ruta, inserciones, borrados, parche, truncado?, oculto? }], truncado }
@@ -59,8 +60,8 @@ import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRE
 import { comprobarMuseDisponible, preguntarMuse, sacarJson } from "./orquestracion_muse.mjs";
 import { crearPlan, puedeArrancar, normalizarPresupuesto, evaluarPresupuesto, vigiaEjecucion, checkpointFlujo, decisionReanudacion, evaluarPortones, puedePublicar, decisionCorreccion, informeFinal, elegirAgente, responderDesdeRegistro } from "./orquestracion_esencial.mjs";
 
-export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
-const usaRama = agente => agente !== "ollama" && agente !== "muse";
+export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse", "groq"];
+const usaRama = agente => agente !== "groq" && agente !== "ollama" && agente !== "muse";
 export function pedidoPideEdicion(pedido) {
   const frase = pedido.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   return !/^(?:(?:me|por favor)\s+)?(?:explique|explica|avalie|analise|como|o que|que opinas)\b/.test(frase)
@@ -415,7 +416,8 @@ function iniciarEjecucion(o) {
     moverTarea(e, o.tarea_id, "ejecutando");
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
-  if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
+  if (o.agente === "groq") void correrGroq(ej.id, o.prompt);
+  else if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
   else if (o.agente === "muse") void correrMuse(ej.id, o.prompt, o.canal_muse);
   else if (ej.modo === "directo") lanzarDirecto(ej.id, o.prompt);
   else lanzarOrca(ej.id, o.prompt);
@@ -519,6 +521,18 @@ async function elegirModelo() {
   if (!modelo) throw falla(motivo || "sin_modelo_local", 503);
   return modelo;
 }
+async function correrGroq(id, prompt) {
+  const controlador = new AbortController();
+  ollamaVivos.set(id, { controlador, texto: "" });
+  try {
+    actualizarEj(id, { estado: "trabajando" });
+    const { texto, modelo } = await pedirGroq({ mensajes: [{ role: "user", content: prompt }], senal: controlador.signal });
+    terminar(id, "terminado", { modelo, texto, resumen: corto(texto, MAX_RESUMEN) });
+  } catch (error) {
+    terminar(id, "error", { error: error.codigo || "servicio" });
+  } finally { ollamaVivos.delete(id); }
+}
+
 async function correrOllama(id, prompt, modeloElegido) {
   const controlador = new AbortController(), vivo = { controlador, texto: "" };
   ollamaVivos.set(id, vivo);
@@ -979,7 +993,7 @@ export function reanudar(forzar = false) {
     }
   }));
   const huerfanas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) &&
-    ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
+    ((["groq", "ollama"].includes(x.agente) && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
   for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
   if (hayActivas()) vigilar();
   void avanzarVerificacionesPendientes();
@@ -1060,7 +1074,7 @@ async function cancelar(id) {
   }
   if (!ACTIVOS.has(ej.estado)) throw falla("no_activa", 409);
   let detenido = false;
-  if (ej.agente === "ollama") {
+  if (["groq", "ollama"].includes(ej.agente)) {
     const vivo = ollamaVivos.get(id);
     terminar(id, "cancelado", vivo ? { texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) } : {});
     if (vivo) { vivo.controlador.abort(); detenido = true; }
@@ -2376,7 +2390,7 @@ async function detalle(id) {
   if (!ej) throw falla("no_existe", 404);
   const r = publica(ej);
   if (ej.agente === "muse") r.salida = ej.texto ? [{ t: ej.inicio, texto: ej.texto }] : [];
-  else if (ej.agente === "ollama") {
+  else if (["groq", "ollama"].includes(ej.agente)) {
     const vivo = ollamaVivos.get(id);
     const t = vivo ? vivo.texto : ej.texto || "";
     r.salida = t ? [{ t: ej.inicio, texto: t }] : [];
@@ -2446,6 +2460,10 @@ async function chat(c) {
       respuesta = await preguntarMuse(conversacionTexto(lista), { nombre: "Codestudio · Chat Muse" });
       modelo = "Muse";
       break;
+    }
+    case "groq": {
+      const resultado = await pedirGroq({ mensajes: lista });
+      return { respuesta: resultado.texto, modelo: resultado.modelo, ms: resultado.ms, agente: "groq" };
     }
     case "ollama": {
       try { modelo = await elegirModelo(); } catch (err) { throw falla("no_disponible", 503, err.message); }
@@ -2590,7 +2608,7 @@ async function revisaoCruzada(id, agentePedido) {
   const restante = a => a === "ollama" ? 100 : restanteMinimo(cuotas[a]);
   let agente;
   if (agentePedido) {
-    if (!["claude", "codex", "gemini", "ollama"].includes(agentePedido) || autores.has(agentePedido))
+    if (!["claude", "codex", "gemini", "ollama", "groq"].includes(agentePedido) || autores.has(agentePedido))
       throw falla("revisao_agente", 409, "O revisor tem de ser outro agente.");
     if (restante(agentePedido) === 0 || bloqueoCuota(agentePedido)) throw falla("agente_sin_cuota", 429, agentePedido);
     agente = agentePedido;
