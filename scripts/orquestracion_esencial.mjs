@@ -5,10 +5,12 @@ export const CAPACIDADES_AGENTE = Object.freeze({
   claude: ["puente", "programa", "editar", "verificar"],
   codex: ["pantallas", "editar", "verificar"],
   gemini: ["segunda_opinion", "verificar"],
+  groq: ["texto", "revisar", "testes", "resumir", "verificar", "planear"],
   ollama: ["local", "privado", "verificar"],
   muse: ["orquestar", "verificar"],
 });
 const ORDEN_POR_TRABAJO = {
+  texto: ["groq"], revisar: ["groq"], testes: ["groq"], resumir: ["groq"], planear: ["groq"],
   puente: ["claude", "codex", "gemini"],
   programa: ["claude", "codex", "gemini"],
   pantallas: ["codex", "claude", "gemini"],
@@ -26,6 +28,7 @@ const texto = (v, max = 500) => typeof v === "string" ? v.replace(/\s+/g, " ").t
 // desconocida no cuenta como libre para despachos automáticos.
 export function estadoCuota(agente, cuotas = {}, bloqueado = false) {
   if (bloqueado) return { agente, estado: "agotada", restante: 0, puede: [] };
+  if (agente === "groq") return { agente, estado: "gratis", restante: null, puede: [...CAPACIDADES_AGENTE.groq] };
   if (agente === "ollama") return { agente, estado: "local", restante: null, puede: [...CAPACIDADES_AGENTE.ollama] };
   const ventanas = Array.isArray(cuotas?.[agente]) ? cuotas[agente] : [];
   const restantes = ventanas.map(v => numero(v?.restante)).filter(v => v !== null);

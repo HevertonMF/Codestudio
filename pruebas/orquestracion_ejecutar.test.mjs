@@ -639,7 +639,7 @@ test("flujos: guardar, editar, validar y borrar", async () => {
   const malos = [
     { accion: "guardar", nombre: "", pasos },
     { accion: "guardar", nombre: "x", pasos: [] },
-    { accion: "guardar", nombre: "x", pasos: Array(7).fill(pasos[0]) },
+    { accion: "guardar", nombre: "x", pasos: Array(9).fill(pasos[0]) },
     { accion: "guardar", nombre: "x", pasos: [{ agente: "agente-inexistente", instruccion: "x" }] },
     { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: "x".repeat(4001) }] },
     { accion: "guardar", nombre: "x", pasos: [{ agente: "codex", instruccion: " " }] },

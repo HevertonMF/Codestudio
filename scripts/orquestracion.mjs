@@ -1,3 +1,4 @@
+import { leerClave } from "./voz_transcribir.mjs";
 // Puente con el PC, parte del «Painel de Orquestração»: quién trabaja ahora (Code, Claude, Codex, Gemini, Ollama) y en qué.
 // Lo usa scripts/puente_pc.mjs, que ya comprobó el Host y el token (X-Codestudio-Token), como las demás /pc/*.
 //
@@ -29,9 +30,9 @@ import { atenderProyectosLocales } from "./proyectos_local.mjs";   // «Meus pro
 
 import { bloqueoCuota, cuotasAgentes } from "./orquestracion_cuotas.mjs";
 
-export const AGENTES = ["code", "claude", "codex", "gemini", "ollama", "muse"];
+export const AGENTES = ["code", "claude", "codex", "gemini", "ollama", "muse", "groq"];
 export const FASES = ["fila", "delegando", "ejecutando", "resuelto"];
-export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama", muse: "Muse" };
+export const NOMBRES_AGENTES = { code: "Code", claude: "Claude", codex: "Codex", gemini: "Gemini", ollama: "Ollama", muse: "Muse", groq: "Groq" };
 const MAX_TITULO = 140, MAX_DETALLE = 300, MAX_REGISTRO = 50, MAX_MANUALES = 100, MAX_MOVIDAS = 300;
 const MAX_RESUELTAS_MD = 15, MAX_PENDIENTES_MD = 150, MAX_ORCA_HECHAS = 10, MAX_TAREAS_MD_BYTES = 4_000_000;
 const ESPERA_ORCA = 4000, ESPERA_OLLAMA = 1500, CACHE_MS = 2000;
@@ -110,10 +111,11 @@ export function agenteDeDono(dono) {
   if (/\bclaude\b/.test(d)) return "claude";
   if (/\b(gpt|codex)\b/.test(d)) return "codex";
   if (/\bgemini\b/.test(d)) return "gemini";
+  if (/\bgroq\b/.test(d)) return "groq";
   if (/\b(local|ollama)\b/.test(d)) return "ollama";
   return "code";   // Muse, usuário o sin dono: lo coordina el Code
 }
-const ES_DONO = /^(claude|gpt|codex|gemini|local|ollama|muse|usu[aá]rio)\b/i;
+const ES_DONO = /^(claude|gpt|codex|gemini|local|ollama|groq|muse|usu[aá]rio)\b/i;
 const idDe = (prefijo, base) => prefijo + crypto.createHash("sha1").update(base).digest("hex").slice(0, 12);
 
 export function tareasDeMarkdown(contenido) {
@@ -236,7 +238,10 @@ export async function vistaOrquestacion() {
   const agentes = AGENTES.filter(id => id !== "code").map(id => {
     const ocupadas = activas(id), fila = enFila(id);
     let estado, detalle;
-    if (id === "muse") {
+    if (id === "groq") {
+      estado = leerClave() ? "espera" : "inactivo";
+      detalle = estado === "espera" ? "Grátis · textos, revisão e testes" : "sem chave";
+    } else if (id === "muse") {
       estado = "espera";
       detalle = "Muse";
     } else if (id === "ollama") {

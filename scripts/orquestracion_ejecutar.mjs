@@ -1,9 +1,11 @@
+import { decidirChefe, relatorioParaChefe, validarPasos } from "./orquestracion_chefe.mjs";
+import { pedirGroq } from "./groq_local.mjs";
 // Puente con el PC, parte de la Orquestación que EJECUTA de verdad: mandar una tarea a un agente (Claude, Codex y Gemini
 // por el Orca si está abierto, o directo por la puente si no, en un worktree propio del proyecto elegido; Ollama directo en
 // este PC), seguirla, cancelarla, el chat de prueba y los flujos (pasos en secuencia sobre la misma rama). Lo usa scripts/orquestracion.mjs, que ya está detrás del
 // Host y del token de scripts/puente_pc.mjs. Fechas en ms.
 //
-//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (obligatorio menos para ollama), tarea_id?, titulo?,
+//   POST /pc/orquestacion/ejecutar { agente, prompt (≤ 20000), proyecto (opcional para ollama, groq y muse), tarea_id?, titulo?,
 //        nombre_proyecto? } → 200 { id, agente, estado: "iniciando", proyecto?: { id?, nombre, ruta } } | 400 sin_git
 //          | 400 nombre_proyecto | 409 existe | 503 sin_cli | 503 orca_repo | 503 sin_ollama/sin_modelo_local | 429 ocupado
 //        proyecto puede ser el id de un proyecto vinculado o:
@@ -11,7 +13,7 @@
 //            existe, 409 existe) con git init -b main, un README.md con el nombre y la tarea y el commit «Inicio del proyecto»;
 //            queda vinculado como proyecto de la puente (lo mismo que /pc/vincular, sin zenity) y registrado en el Orca.
 //          · "ninguno" → tarea suelta: ~/.local/share/codestudio/tareas/<id corto>-<slug del título> con git y README, sin
-//            vincular (solo sale en el historial). Con ollama no se crea nada (solo responde).
+//            vincular (solo sale en el historial). Con ollama, groq o muse no se crea nada (solo responde).
 //   GET  /pc/orquestacion/ejecuciones → { ejecuciones: [...] } (las 50 más recientes; cada una con la ruta del proyecto usado)
 //   GET  /pc/orquestacion/ejecucion?id= → la ejecución + { salida: [{ t, texto }], diff?: { archivos, inserciones, borrados, stat } }
 //   GET  /pc/orquestacion/diff?id= → { archivos: [{ ruta, inserciones, borrados, parche, truncado?, oculto? }], truncado }
@@ -22,7 +24,8 @@
 //        que quedó en su rama orq-… (mismo merge --ff-only seguro; si no es seguro, aviso y no toca)
 //   POST /pc/orquestacion/chat { agente, mensajes } → { respuesta, agente, modelo, ms } | 504 tiempo | 503 no_disponible
 //   GET  /pc/orquestacion/flujos → { flujos }   POST { accion: "guardar"|"borrar", ... } → { flujo?, flujos }
-//   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea } → { ejecucion_flujo, pasos: [ids] }
+//   POST /pc/orquestacion/chefe/decidir { ejecucion_flujo, aplicar, instruccion? } → flujo publicado
+//   POST /pc/orquestacion/flujos/ejecutar { id, proyecto, tarea, chefe?, piloto?, presupuesto? } → { ejecucion_flujo, pasos: [ids] }
 //   GET  /pc/orquestacion/flujos/ejecuciones → [{ id, flujo_id, nombre, estado, paso_actual, pasos, inicio, fin? }]
 //
 // Seguridad: nada de shell (execFile/spawn con argumentos); el prompt va siempre como UN argumento (Orca) o por stdin (CLIs
@@ -59,8 +62,8 @@ import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRE
 import { comprobarMuseDisponible, preguntarMuse, sacarJson } from "./orquestracion_muse.mjs";
 import { crearPlan, puedeArrancar, normalizarPresupuesto, evaluarPresupuesto, vigiaEjecucion, checkpointFlujo, decisionReanudacion, evaluarPortones, puedePublicar, decisionCorreccion, informeFinal, elegirAgente, responderDesdeRegistro } from "./orquestracion_esencial.mjs";
 
-export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse"];
-const usaRama = agente => agente !== "ollama" && agente !== "muse";
+export const AGENTES_EJECUTAN = ["claude", "codex", "gemini", "ollama", "muse", "groq"];
+const usaRama = agente => agente !== "groq" && agente !== "ollama" && agente !== "muse";
 export function pedidoPideEdicion(pedido) {
   const frase = pedido.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   return !/^(?:(?:me|por favor)\s+)?(?:explique|explica|avalie|analise|como|o que|que opinas)\b/.test(frase)
@@ -74,7 +77,7 @@ const MAX_PROMPT = 20_000, MAX_TITULO = 140, MAX_RESUMEN = 600, MAX_ERROR = 300,
 const MAX_GUARDADAS = 100, MAX_LISTA = 50, MAX_ACTIVAS = 6, MAX_SALIDA = 100, MAX_TEXTO_SALIDA = 4000;
 const MAX_OLLAMA_MEMORIA = 256 * 1024, MAX_OLLAMA_GUARDADO = 32 * 1024, MAX_STAT = 20_000, MAX_DIFF_PARA_OLLAMA = 12_000;
 const MAX_DIFF_ARCHIVOS = 100, MAX_DIFF_ARCHIVO = 60_000, MAX_DIFF_TOTAL = 300_000;
-const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 6, MAX_NOMBRE = 80;
+const MAX_FLUJOS = 50, MAX_FLUJOS_EJEC = 50, MAX_PASOS = 8, MAX_NOMBRE = 80;
 const MAX_MENSAJES_CHAT = 20, MAX_CHARS_CHAT = 40_000, MAX_SALIDA_CLI = 1_000_000;
 const TIEMPO_OLLAMA_EJEC = 15 * 60_000, TIEMPO_MAX_EJECUCION = 12 * 3600_000;
 const SIN_AGENTE_MS = 10 * 60_000, DONE_MINIMO_MS = 20_000;
@@ -106,7 +109,7 @@ function buscarEjecutable(nombre) {
 
 // ---- lo guardado (forma y límites; lo llama normalizar() de orquestracion.mjs) ----
 const CAMPOS_EJ = {
-  id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
+  verificada_sha: "s", id: "s", agente: "s", titulo: "s", estado: "s", inicio: "n", fin: "n", duracion_ms: "n", rama: "s", worktree: "s",
   resumen: "s", error: "s", proyecto: "s", repo: "s", base: "s", base_sha: "s", sesion: "s", handle: "s", tipo: "s",
   tarea_id: "s", ejecucion_flujo: "s", paso: "n", texto: "s", modelo: "s", visto: "b", visto_trabajando: "b", atencion: "b",
   en_worktree: "b", prompt: "s", ruta: "s", modo: "s", inicio_sha: "s", canal_muse: "s",
@@ -123,17 +126,28 @@ function copiarCampos(o, campos) {
   }
   return r;
 }
-function pasosValidos(pasos) {
-  if (!Array.isArray(pasos) || pasos.length < 1 || pasos.length > MAX_PASOS) return null;
-  const r = [];
-  for (const p of pasos) {
-    if (!p || !AGENTES_EJECUTAN.includes(p.agente) || typeof p.instruccion !== "string") return null;
-    const instruccion = p.instruccion.trim();
-    if (!instruccion || instruccion.length > MAX_INSTRUCCION) return null;
-    const canal = p.agente === "muse" ? canalMuse(p.canal_muse) : undefined;
-    r.push({ agente: p.agente, instruccion, ...(canal ? { canal_muse: canal } : {}) });
-  }
-  return r;
+function pasosValidos(pasos, maximo = MAX_PASOS) {
+  const lista = validarPasos(pasos, maximo);
+  lista?.forEach((p, i) => {
+    const canal = canalMuse(pasos[i].canal_muse);
+    if (p.agente === "muse" && canal) p.canal_muse = canal;
+  });
+  return lista;
+}
+
+function datosSupervisados(f) {
+  if (!f.chefe) return {};
+  const indice = n => Number.isInteger(n) && n >= 0 && n < f.definicion.length;
+  const limite = normalizarPresupuesto(f.presupuesto);
+  const usado = f.chefe.presupuesto.usado;
+  const chefe = { origen: f.chefe.origen === "groq" ? "groq" : "muse", piloto: f.chefe.piloto !== false,
+    rodada: f.chefe.rodada, decisiones: f.chefe.decisiones.slice(-50),
+    presupuesto: { limite, usado: { tiempo_ms: usado.tiempo_ms, intentos: usado.intentos,
+      agentes: usado.agentes.filter(a => AGENTES_EJECUTAN.includes(a)).slice(0, 6) } } };
+  if (f.chefe.pendiente) chefe.pendiente = f.chefe.pendiente;
+  return { chefe, instancias: f.instancias.filter(a => indice(a?.paso)).slice(0, 12),
+    aceptados: f.aceptados.filter(indice).slice(0, 12), pasos: f.pasos.slice(0, 12).map(p => idValido(p) ? p : ""),
+    informe: texto(f.informe, 1500), concluir: f.concluir === true };
 }
 export function normalizarEjecutar(d) {
   const lista = (v) => (Array.isArray(v) ? v : []);
@@ -145,10 +159,11 @@ export function normalizarEjecutar(d) {
     .map(f => ({ id: f.id.slice(0, 40), nombre: texto(f.nombre, MAX_NOMBRE), pasos: pasosValidos(f.pasos),
       creado: Number(f.creado) || 0, actualizado: Number(f.actualizado) || 0 })).slice(0, MAX_FLUJOS);
   const flujos_ejec = lista(d?.flujos_ejec)
-    .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion))
+    .filter(f => f && typeof f.id === "string" && f.id.startsWith("fe-") && pasosValidos(f.definicion, f.chefe ? 12 : MAX_PASOS)
+      && (!f.chefe || [f.pasos, f.instancias, f.aceptados, f.chefe.decisiones, f.chefe.presupuesto?.usado?.agentes].every(Array.isArray)))
     .map(f => ({ ...copiarCampos(f, { id: "s", flujo_id: "s", nombre: "s", estado: "s", paso_actual: "n", inicio: "n", fin: "n",
       proyecto: "s", ruta: "s", tarea: "s", repo: "s", base: "s", base_sha: "s", rama: "s", worktree: "s", error: "s", pasos: "a", modo: "s", colaborar: "b", origen_equipo: "s", anterior_equipo: "s", contexto_equipo: "s", integracion: "s", aviso_integracion: "s", archivos_entrega: "a", revisao_cruzada_agente: "s", revisao_cruzada_estado: "s", revisao_cruzada_parecer: "s", revisao_cruzada_fin: "n" }),
-      definicion: pasosValidos(f.definicion), presupuesto: normalizarPresupuesto(f.presupuesto),
+      ...datosSupervisados(f), definicion: pasosValidos(f.definicion, f.chefe ? 12 : MAX_PASOS), presupuesto: normalizarPresupuesto(f.presupuesto),
       checkpoint: f.checkpoint && Number.isFinite(f.checkpoint.paso_completado) ? f.checkpoint : null }))
     .filter(f => ["ejecutando", "terminado", "error", "cancelado"].includes(f.estado)).slice(-MAX_FLUJOS_EJEC);
   const revisiones_equipo = lista(d?.revisiones_equipo).filter(r => typeof r?.grupo === "string" && r.grupo.startsWith("pa-"))
@@ -169,9 +184,13 @@ export function normalizarEjecutar(d) {
     .map(x => ({ ...copiarCampos(x, { id: "s", tipo: "s", estado: "s", prioridade: "s", titulo: "s", agente: "s",
         ejecucion_id: "s", error: "s", creada: "n", fin: "n" }),
       prioridade: ["alta", "normal", "baixa"].includes(x.prioridade) ? x.prioridade : "normal",
-      datos: copiarCampos(x.datos || {}, { agente: "s", prompt: "s", titulo: "s", proyecto: "s", nombre_proyecto: "s",
+      datos: { ...(x.datos?.chefe === true ? { chefe: true, piloto: x.datos.piloto !== false, presupuesto: x.datos.presupuesto } : {}), ...copiarCampos(x.datos || {}, { agente: "s", prompt: "s", titulo: "s", proyecto: "s", nombre_proyecto: "s",
         tarea_id: "s", canal_muse: "s", id: "s", tarea: "s", origen_equipo: "s", anterior_equipo: "s",
-        evitar_sin_cuota: "b" }) })).slice(-100);
+        evitar_sin_cuota: "b" }) } })).slice(-100);
+  for (const f of flujos_ejec) for (const a of f.instancias || []) {
+    const ej = ejecuciones.find(x => x.id === a.ejecucion_id);
+    if (ej) a.estado = ej.estado;
+  }
   return { ejecuciones, flujos, flujos_ejec, revisiones_equipo, cola_pedidos };
 }
 // leer → cambiar → guardar, sin «await» en medio (todo en el mismo proceso: nadie escribe entre medias)
@@ -205,9 +224,15 @@ const publicaFlujoEj = f => {
   const r = { id: f.id, flujo_id: f.flujo_id, nombre: f.nombre, estado: f.estado, paso_actual: f.paso_actual, pasos: f.pasos || [], inicio: f.inicio,
     total_pasos: f.definicion.length };
   for (const k of ["fin", "rama", "worktree", "error", "modo", "presupuesto", "checkpoint", "integracion", "aviso_integracion", "archivos_entrega", "proyecto", "revisao_cruzada_agente", "revisao_cruzada_estado", "revisao_cruzada_parecer"]) if (f[k] !== undefined) r[k] = f[k];
+  if (f.chefe) {
+    r.chefe = structuredClone(f.chefe);
+    r.chefe.presupuesto.usado.tiempo_ms = (f.fin || Date.now()) - f.inicio;
+    r.instancias = f.instancias.map(({ paso, ...datos }) => datos);
+    if (f.informe) r.informe = f.informe;
+  }
   if (f.ruta || f.repo) r.ruta = f.ruta || f.repo;
   // flujo interrumpido: desde qué paso se puede continuar sin repetir los completados
-  if (f.estado === "error") {
+  if (!f.chefe && f.estado === "error") {
     const desde = Number.isFinite(f.checkpoint?.siguiente_paso) ? f.checkpoint.siguiente_paso : f.paso_actual;
     if (Number.isFinite(desde) && desde >= 0 && desde < f.definicion.length) r.continuar_desde = desde;
   }
@@ -415,7 +440,8 @@ function iniciarEjecucion(o) {
     moverTarea(e, o.tarea_id, "ejecutando");
     anotarOrquestacion(e, `Execução enviada para ${nombreAgente(o.agente)}: ${ej.titulo}`);
   });
-  if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
+  if (o.agente === "groq") void correrGroq(ej.id, o.prompt);
+  else if (o.agente === "ollama") correrOllama(ej.id, o.prompt, o.modelo);
   else if (o.agente === "muse") void correrMuse(ej.id, o.prompt, o.canal_muse);
   else if (ej.modo === "directo") lanzarDirecto(ej.id, o.prompt);
   else lanzarOrca(ej.id, o.prompt);
@@ -519,6 +545,18 @@ async function elegirModelo() {
   if (!modelo) throw falla(motivo || "sin_modelo_local", 503);
   return modelo;
 }
+async function correrGroq(id, prompt) {
+  const controlador = new AbortController();
+  ollamaVivos.set(id, { controlador, texto: "" });
+  try {
+    actualizarEj(id, { estado: "trabajando" });
+    const { texto, modelo } = await pedirGroq({ mensajes: [{ role: "user", content: prompt }], senal: controlador.signal });
+    terminar(id, "terminado", { modelo, texto, resumen: corto(texto, MAX_RESUMEN) });
+  } catch (error) {
+    terminar(id, "error", { error: error.codigo || "servicio" });
+  } finally { ollamaVivos.delete(id); }
+}
+
 async function correrOllama(id, prompt, modeloElegido) {
   const controlador = new AbortController(), vivo = { controlador, texto: "" };
   ollamaVivos.set(id, vivo);
@@ -681,6 +719,11 @@ async function autorSiFalta(carpeta) {
   return autor;
 }
 // si el agente dejó cambios sin commit (sus permisos no siempre dejan usar git), se confirman en la rama del worktree
+// Los informes reciben ubicaciones estructuradas, nunca líneas de contenido.
+function ubicacionesSecretos(hallados) {
+  return hallados.map(({ archivo, linea, tipo }) => [archivo, linea || 0, tipo].join(":")).join(", ").slice(0, 1500);
+}
+
 async function confirmarPendientes(worktree, ej) {
   const estado = await ejecutarGit(worktree, ["status", "--porcelain"], { timeout: 30_000 });
   if (estado.codigo !== 0 || !estado.stdout.trim()) return;
@@ -689,7 +732,9 @@ async function confirmarPendientes(worktree, ej) {
   const segredos = await buscarSecretosPreparados(worktree);
   if (segredos.length) {
     await ejecutarGit(worktree, ["reset", "-q"], { timeout: 30_000 }).catch(() => {});
-    throw falla("segredos", 422, `mudanças não confirmadas: parece haver chave ou senha em ${describirSecretos(segredos)}`);
+    const error = falla("segredos", 422, `mudanças não confirmadas: parece haver chave ou senha em ${describirSecretos(segredos)}`);
+    error.ubicaciones = ubicacionesSecretos(segredos);
+    throw error;
   }
   const r = await ejecutarGit(worktree, [...(await autorSiFalta(worktree)), "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify",
     "-m", corto(`Cambios pendientes de ${nombreAgente(ej.agente)}: ${ej.titulo}`, 200)], { timeout: 60_000 });
@@ -854,12 +899,18 @@ async function lanzarDirecto(id, pedido) {
         if (vivo.porTiempo) return terminar(id, "error", { error: "tiempo" });
         if (codigo === 0 && !vivo.errorCli && !pareceErrorDeCuota(vivo.colas.stderr)) {
           try { await confirmarPendientes(worktree, ej); }
-          catch (err) { return terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message }); }
+          catch (err) {
+            const ubicaciones = err.ubicaciones && ej.ejecucion_flujo && flujoActual(ej.ejecucion_flujo)?.chefe;
+            return terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message,
+              ...(ubicaciones ? { verificacion_error: err.ubicaciones } : {}) });
+          }
           let final = "";
           try { final = fs.readFileSync(archivoFinal, "utf8").trim(); } catch {}
           const resto = vivo.colas.stdout.trim();
           const resumen = corto(final || vivo.ultimoTexto, MAX_RESUMEN) || (resto.length > MAX_RESUMEN ? "…" + resto.slice(-(MAX_RESUMEN - 1)) : resto);
-          return terminar(id, "terminado", { resumen: resumen || "(sem resposta)" });
+          const supervisado = ej.ejecucion_flujo && flujoActual(ej.ejecucion_flujo)?.chefe;
+          const entrega = supervisado ? (final || vivo.ultimoTexto || resto).slice(0, MAX_OLLAMA_GUARDADO) : "";
+          return terminar(id, "terminado", { resumen: resumen || "(sem resposta)", ...(entrega ? { texto: entrega } : {}) });
         }
         const motivo = vivo.errorCli || texto(vivo.colas.stderr || vivo.colas.stdout, 4000).slice(-MAX_ERROR) || (senal ? `sinal ${senal}` : `código ${codigo}`);
         terminar(id, "error", { error: `${nombreAgente(ej.agente)} saiu com ${senal ? `sinal ${senal}` : `código ${codigo}`}: ${motivo}`,
@@ -979,7 +1030,7 @@ export function reanudar(forzar = false) {
     }
   }));
   const huerfanas = leerGuardado().ejecuciones.filter(x => ACTIVOS.has(x.estado) &&
-    ((x.agente === "ollama" && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
+    ((["groq", "ollama"].includes(x.agente) && !ollamaVivos.has(x.id)) || (x.agente === "muse" && !museVivos.has(x.id)) || (x.modo === "directo" && !directosVivos.has(x.id))));
   for (const x of huerfanas) terminar(x.id, "error", { error: "interrumpido" });
   if (hayActivas()) vigilar();
   void avanzarVerificacionesPendientes();
@@ -1055,12 +1106,13 @@ async function cancelar(id) {
     const actual = fe.pasos[fe.paso_actual];
     cambiar(e => { const f = e.flujos_ejec.find(x => x.id === id); Object.assign(f, { estado: "cancelado", fin: Date.now() }); anotarOrquestacion(e, `Fluxo cancelado: ${f.nombre}`); });
     let detenido = true;
+    if (fe.chefe) for (const otro of fe.pasos.filter(p => p && p !== actual)) await cancelar(otro).catch(() => {});
     if (actual) { try { detenido = (await cancelar(actual)).detenido; } catch {} }
     return { id, estado: "cancelado", detenido };
   }
   if (!ACTIVOS.has(ej.estado)) throw falla("no_activa", 409);
   let detenido = false;
-  if (ej.agente === "ollama") {
+  if (["groq", "ollama"].includes(ej.agente)) {
     const vivo = ollamaVivos.get(id);
     terminar(id, "cancelado", vivo ? { texto: vivo.texto.slice(0, MAX_OLLAMA_GUARDADO) } : {});
     if (vivo) { vivo.controlador.abort(); detenido = true; }
@@ -1118,8 +1170,14 @@ function accionFlujos(c) {
 function promptDePaso(fe, i, resumenAnterior, diff, historial = []) {
   const paso = fe.definicion[i];
   let p = `${paso.instruccion}\n\nTarefa: ${fe.tarea}`;
+  if (fe.chefe && paso.criterio) p += "\nCritério de aceite: " + paso.criterio;
   if (fe.contexto_equipo) p += `\n\nContexto do pedido anterior (resultados de referência):\n${fe.contexto_equipo}`;
   if (i > 0) p += `\n\nResultado do passo anterior: ${resumenAnterior || "(sem resumo)"}`;
+  if (fe.chefe) {
+    const entregas = historial.filter(e => e?.texto && !usaRama(e.agente) && fe.aceptados.includes(e.paso) &&
+      (paso.depende_de?.includes(e.paso + 1) || e.paso === i - 1));
+    for (const e of entregas) p += "\nEntrega do passo " + (e.paso + 1) + ": " + corto(e.texto, 6000);
+  }
   if (fe.colaborar) {
     const anteriores = historial.filter(e => e?.estado === "terminado" && e.paso < i - 1);
     if (anteriores.length) {
@@ -1136,7 +1194,8 @@ async function lanzarPaso(feId, i, resumenAnterior, relevo) {
   const fe = e.flujos_ejec.find(f => f.id === feId);
   if (!fe || fe.estado !== "ejecutando") return null;
   const paso = fe.definicion[i];
-  const diff = !usaRama(paso.agente) && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
+  const instancia = fe.instancias?.find(a => a.paso === i);
+  const diff = !usaRama(paso.agente) && paso.agente !== "groq" && fe.rama ? await diffDeRama({ repo: fe.repo, rama: fe.rama, base_sha: fe.base_sha }, true).catch(() => null) : null;
   const o = { agente: paso.agente, prompt: promptDePaso(fe, i, resumenAnterior, diff, fe.pasos.map(id => buscarEj(e, id))), titulo: corto(`${fe.nombre} · passo ${i + 1}/${fe.definicion.length}`, MAX_TITULO),
     proyecto: fe.proyecto, ruta: fe.ruta, ejecucion_flujo: fe.id, paso: i, canal_muse: paso.canal_muse };
   if (relevo) Object.assign(o, { reemplaza: relevo.ej.id, causa_relevo: relevo.causa,
@@ -1146,11 +1205,32 @@ async function lanzarPaso(feId, i, resumenAnterior, relevo) {
   if (leerGuardado().flujos_ejec.find(f => f.id === feId)?.estado !== "ejecutando") return null;
   if (usaRama(paso.agente)) Object.assign(o, { repo: fe.repo, base: fe.base, base_sha: fe.base_sha, rama: fe.rama || undefined, worktree: fe.worktree || undefined,
     modo: fe.modo });
+  if (instancia && usaRama(paso.agente)) {
+    const previo = buscarEj(e, instancia.ejecucion_id);
+    const cabeza = previo?.base_sha || (fe.rama ? await punta(fe.repo, fe.rama) : fe.base_sha);
+    if (!shaValido(cabeza)) throw falla("git");
+    Object.assign(o, { rama: previo?.rama, worktree: previo?.worktree, base_sha: cabeza, inicio_sha: cabeza, modo: "directo" });
+  }
+  if (fe.chefe) {
+    if (flujoActual(feId)?.estado !== "ejecutando") return null;
+    if (contarActivas(leerGuardado()) >= MAX_ACTIVAS) throw falla("ocupado", 429);
+    if (!consumo(fe, paso.agente).dentro) throw falla("presupuesto:tiempo");
+  }
   // el paso queda apuntado en el flujo antes de lanzarse: el seguimiento no lo lanza dos veces
   const ej = iniciarEjecucion(o);
   cambiar(e => {
     const f = e.flujos_ejec.find(x => x.id === feId);
-    f.pasos[i] = ej.id; f.paso_actual = i;
+    f.pasos[i] = ej.id;
+    if (f.chefe) {
+      f.chefe.presupuesto.usado = consumo(f, ej.agente).usado;
+      if (instancia) {
+        Object.assign(f.instancias.find(a => a.paso === i), { agente: ej.agente, rotulo: nombreAgente(ej.agente) + " 2",
+          ejecucion_id: ej.id, estado: ej.estado });
+        return;
+      }
+      if (ej.worktree) f.worktree = ej.worktree;
+    }
+    f.paso_actual = i;
     if (!f.rama && ej.rama) f.rama = ej.rama;
   });
   return ej.id;
@@ -1286,7 +1366,7 @@ async function validarRetomadaGit(ej) {
 async function retomarEquipo(grupo, intento) {
   const inicial = leerGuardado();
   const ej = tareasRecuperables(inicial, grupo).find(t => t.id === intento);
-  if (!ej) throw falla("retomar_ocupado", 409);
+  if (!ej || inicial.flujos_ejec.some(f => f.chefe && f.id === ej.ejecucion_flujo)) throw falla("retomar_ocupado", 409);
   const llave = ej.worktree || ej.id;
   if (retomadas.has(llave) || repassesParalelos.has(ej.id)) throw falla("retomar_ocupado", 409);
   retomadas.add(llave);
@@ -1329,11 +1409,241 @@ async function retomarEquipo(grupo, intento) {
 }
 
 let avanzando = null;
+// Cada flujo arbitra sus entregas por separado. Una consulta lenta no bloquea los flujos clásicos.
+const enDecision = new Set();
+const flujoActual = id => leerGuardado().flujos_ejec.find(f => f.id === id);
+function modificarFlujo(id, fn) {
+  return cambiar(e => {
+    const f = e.flujos_ejec.find(x => x.id === id);
+    if (f?.estado !== "ejecutando") throw falla("no_activa", 409);
+    return fn(f, e);
+  });
+}
+
+function consumo(f, agente) {
+  const usado = f.chefe.presupuesto.usado;
+  return evaluarPresupuesto({ inicio: f.inicio, intentos: usado.intentos + Number(Boolean(agente)),
+    agentes: agente ? [...usado.agentes, agente] : usado.agentes }, f.presupuesto);
+}
+
+async function pararConInforme(f, error) {
+  const pendientes = f.definicion.flatMap((p, i) => f.aceptados.includes(i) ? [] : [i + 1]);
+  modificarFlujo(f.id, x => {
+    x.informe = 'Passos aceitos: ' + (f.aceptados.map(i => i + 1).join(", ") || "nenhum") +
+      '. Pendentes: ' + (pendientes.join(", ") || "nenhum");
+    delete x.chefe.pendiente;
+  });
+  await cerrarFlujo(f.id, "error", error);
+  for (const id of f.pasos.filter(Boolean)) await cancelar(id).catch(() => {});
+}
+
+async function iniciarSupervisado(f, i, anterior) {
+  const { agente } = f.definicion[i];
+  const presupuesto = consumo(f, agente);
+  if (!presupuesto.dentro) return pararConInforme(f, "presupuesto:" + presupuesto.motivos.join(","));
+  if (usaRama(agente) && !f.repo) {
+    // Un plan de texto puede recibir después un paso de código. Solo ahora se abre el proyecto.
+    if (!f.proyecto || !contextoCola?.confiable) throw falla("proyecto");
+    const repo = await comprobarProyecto(f.proyecto, contextoCola.proyectos, contextoCola.confiable);
+    const modo = await comprobarModo(repo.repo, [agente]);
+    modificarFlujo(f.id, x => Object.assign(x, repo, { modo }));
+    f = flujoActual(f.id);
+  }
+  if (usaRama(agente) && !f.rama && f.instancias.some(a => a.paso === i)) {
+    const rama = idNuevo("orq-"), worktree = carpetaWorktreeDirecto(f.repo, rama);
+    fs.mkdirSync(carpetaWorktreesDirectos(), { recursive: true, mode: 0o700 });
+    const resultado = await ejecutarGit(f.repo, ["worktree", "add", "-q", "-b", rama, worktree, f.base_sha]);
+    if (resultado.codigo !== 0) throw falla("worktree");
+    modificarFlujo(f.id, x => Object.assign(x, { rama, worktree }));
+  }
+  if (f.colaborar && !tieneCupo(agente, cuotasAgentes(buscarEjecutable("codex")))) throw falla("agente_sin_cuota", 429);
+  await lanzarPaso(f.id, i, anterior);
+}
+
+async function verificarPaso(f, ej) {
+  let stat = "", pruebas = ej.verificacion_equipo || "sin_pruebas";
+  if (ej.estado === "terminado" && ej.worktree && ej.rama) {
+    try {
+      const ref = await ejecutarGit(ej.worktree, ["symbolic-ref", "--short", "HEAD"]);
+      if (ref.codigo !== 0 || ref.stdout.trim() !== ej.rama) throw falla("git");
+      await confirmarPendientes(ej.worktree, ej);
+      const estado = await ejecutarGit(ej.worktree, ["status", "--porcelain"]);
+      if (estado.codigo !== 0 || estado.stdout.trim()) throw falla("git");
+      const sha = await punta(f.repo, ej.rama);
+      if (!sha || !shaValido(ej.base_sha)) throw falla("git");
+      const diff = await ejecutarGit(ej.worktree, ["diff", "--no-color", "--no-renames", "-U0", ej.base_sha, sha],
+        { timeout: 60000, maxBuffer: 50000000 });
+      if (diff.codigo !== 0) throw falla("git");
+      const secretos = buscarSecretos(diff.stdout);
+      if (secretos.length) throw Object.assign(falla("segredos", 422), { ubicaciones: ubicacionesSecretos(secretos) });
+      stat = await statEntre(f.repo, ej.inicio_sha || ej.base_sha, sha);
+      pruebas = (await correrPruebasRevision(ej.worktree, ej.base_sha)).pruebas;
+      if (!["aprobadas", "sin_pruebas"].includes(pruebas)) throw falla("testes");
+      actualizarEj(ej.id, { verificacion_equipo: pruebas, verificada_sha: sha });
+    } catch (error) {
+      ej = actualizarEj(ej.id, { estado: "error", error: error.message === "segredos" ?
+        "segredos" : error.message === "testes" ? "testes" : "git",
+        verificacion_error: error.ubicaciones, verificacion_equipo: pruebas });
+    }
+  }
+  if (ej.estado === "terminado" && ej.rama && !ej.worktree)
+    ej = actualizarEj(ej.id, { estado: "error", error: "git" });
+  const error = ej.error?.startsWith("segredos") ? "segredos: " + (ej.verificacion_error || "") :
+    ["testes", "conflito", "git", "cota", "sin_clave"].includes(ej.error) ? ej.error : ej.estado === "error" ? "error" : undefined;
+  return relatorioParaChefe({ pedido: f.tarea, plan: f.definicion, paso: ej.paso + 1, estado: ej.estado,
+    entrega: ej.texto || ej.resumen, stat, verificacion: { pruebas, error,
+      ...(error === "conflito" ? { archivos: ej.verificacion_error, rama: f.rama } : {}) } }, { pedirGroq });
+}
+
+async function integrarInstancia(f, ej) {
+  if (!ej.rama) return true;
+  const sha = await punta(f.repo, ej.rama);
+  const ref = await ejecutarGit(f.worktree, ["symbolic-ref", "--short", "HEAD"]);
+  const estado = await ejecutarGit(f.worktree, ["status", "--porcelain"]);
+  if (!sha || sha !== ej.verificada_sha || ref.codigo || ref.stdout.trim() !== f.rama || estado.codigo || estado.stdout.trim())
+    throw falla("revision_merge");
+  const conflicto = await integrarRevision(f.worktree, [{ agente: ej.agente, sha }]);
+  if (!conflicto) return true;
+  if ((await ejecutarGit(f.worktree, ["merge", "--abort"])).codigo !== 0) throw falla("revision_merge");
+  actualizarEj(ej.id, { estado: "error", error: "conflito",
+    verificacion_error: conflicto.conflictos.join(", ").slice(0, 1000) });
+  modificarFlujo(f.id, x => {
+    delete x.chefe.pendiente;
+    x.instancias.find(a => a.paso === ej.paso).estado = "error";
+  });
+  return false;
+}
+
+async function aplicarDecision(f, ej, d) {
+  const i = ej.paso, accion = d.decision, agente = d.agente || ej.agente;
+  const corregir = ["corrigir", "reatribuir"].includes(accion);
+  const instancia = f.instancias.find(a => a.paso === i);
+  if (accion === "novo_passo" && f.definicion.length >= 12) return pararConInforme(f, "presupuesto:pasos");
+  if (!corregir && ej.estado !== "terminado") throw falla("chefe");
+  if (!corregir && ej.rama && (!ej.verificada_sha || await punta(f.repo, ej.rama) !== ej.verificada_sha))
+    throw falla("revision_rama", 409);
+  if (corregir && ej.worktree && (instancia || ej.estado === "error") && !usaRama(agente)) throw falla("chefe");
+  if (instancia && !corregir && !await integrarInstancia(f, ej)) return;
+  modificarFlujo(f.id, (x, e) => {
+    delete x.chefe.pendiente;
+    x.chefe.decisiones = [...x.chefe.decisiones, { ...d, t: Date.now() }].slice(-50);
+    const contratada = x.instancias.find(a => a.paso === i);
+    if (contratada) contratada.estado = ej.estado;
+    if (corregir) {
+      x.concluir = false;
+      Object.assign(x.definicion[i], { agente, instruccion: d.instruccion });
+      x.pasos[i] = "";
+      anotarOrquestacion(e, accion === "corrigir" ? 'Chefe pediu correção a ' + nombreAgente(agente) + ': ' + d.motivo :
+        'Chefe reatribuiu o passo ' + (i + 1) + ' a ' + nombreAgente(agente));
+      return;
+    }
+    x.aceptados.push(i);
+    anotarOrquestacion(e, 'Chefe aceitou o passo ' + (i + 1));
+    if (accion === "novo_passo") {
+      const paso = x.definicion.length;
+      x.definicion.push({ agente, instruccion: d.instruccion });
+      while (x.pasos.length <= paso) x.pasos.push("");
+      if (d.paralelo) {
+        const rotulo = nombreAgente(agente) + " 2";
+        x.instancias.push({ paso, agente, rotulo, ejecucion_id: "", estado: "espera" });
+        anotarOrquestacion(e, "Chefe contratou " + rotulo);
+      } else anotarOrquestacion(e, "Chefe criou o passo " + (paso + 1));
+    }
+    if (accion === "concluir") {
+      x.informe = d.resumen;
+      x.concluir = true;
+      anotarOrquestacion(e, "Chefe concluiu: " + d.resumen);
+    }
+  });
+  await despacharPasos(f.id, ej.resumen);
+}
+
+async function despacharPasos(id, anterior) {
+  let f = flujoActual(id);
+  const estado = leerGuardado();
+  const abiertos = f.pasos.filter((p, i) => p && !f.aceptados.includes(i));
+  if (!abiertos.length && (f.concluir || f.aceptados.length === f.definicion.length))
+    return cerrarFlujo(id, "terminado");
+  const paralelo = i => f.instancias.some(a => a.paso === i);
+  if (abiertos.some(p => !buscarEj(estado, p))) throw falla("paso_perdido");
+  const pendientes = f.definicion.flatMap((p, i) => !f.pasos[i] && (p.depende_de || []).every(n => f.aceptados.includes(n - 1)) ? [i] : []);
+  const principal = pendientes.find(i => !paralelo(i));
+  const indices = pendientes.filter(paralelo);
+  if (principal !== undefined && !f.pasos.some((p, i) => p && !paralelo(i) && !f.aceptados.includes(i))) indices.push(principal);
+  for (const i of indices) {
+    f = flujoActual(id);
+    if (f.estado !== "ejecutando" || (f.concluir && !f.instancias.some(a => a.paso === i && a.ejecucion_id))) return;
+    const activas = leerGuardado().ejecuciones.filter(e => ACTIVOS.has(e.estado));
+    const propias = activas.filter(e => e.ejecucion_flujo === id);
+    if (activas.length >= MAX_ACTIVAS || propias.length >= f.presupuesto.max_agentes ||
+        propias.filter(e => e.agente === f.definicion[i].agente).length >= 2) continue;
+    await iniciarSupervisado(f, i, anterior || buscarEj(estado, f.pasos[f.aceptados.at(-1)])?.resumen);
+  }
+}
+
+async function avanzarSupervisado(id, manual) {
+  if (enDecision.has(id)) { if (manual) throw falla("ocupado", 409); return; }
+  enDecision.add(id);
+  try {
+    let f = flujoActual(id);
+    if (!f?.chefe || f.estado !== "ejecutando") throw falla("no_activa", 409);
+    if (!consumo(f).dentro) return await pararConInforme(f, "presupuesto:tiempo");
+    const e = leerGuardado();
+    if (manual) {
+      const d = f.chefe.pendiente;
+      if (!d || typeof manual.aplicar !== "boolean") throw falla("sin_decision", 409);
+      if (!manual.aplicar) {
+        modificarFlujo(id, (x, estado) => {
+          delete x.chefe.pendiente;
+          anotarOrquestacion(estado, "Decisão do chefe descartada no passo " + d.paso);
+        });
+        return;
+      }
+      if (manual.instruccion !== undefined) {
+        if (!texto(manual.instruccion, 4000) || manual.instruccion.length > 4000) throw falla("instruccion");
+        d.instruccion = manual.instruccion.trim();
+      }
+      await aplicarDecision(f, buscarEj(e, f.pasos[d.paso - 1]), d);
+      return;
+    }
+    if (f.chefe.pendiente || (!f.pasos.length && Date.now() - f.inicio < SIN_AGENTE_MS)) return;
+    const entregas = f.pasos.map(p => buscarEj(e, p)).filter(x => x && !f.aceptados.includes(x.paso));
+    const principal = entregas.find(x => !f.instancias.some(a => a.paso === x.paso));
+    // Las integraciones esperan a que la rama principal quede libre.
+    const ej = principal || entregas.find(x => !ACTIVOS.has(x.estado)) || entregas[0];
+    if (!ej || ACTIVOS.has(ej.estado)) return await despacharPasos(id);
+    if (ej.estado === "cancelado") return await cancelar(id);
+    if (ej.worktree && principal && !f.worktree) modificarFlujo(id, x => { x.worktree = ej.worktree; });
+    if (f.chefe.rodada >= f.presupuesto.max_intentos) return await pararConInforme(f, "presupuesto:intentos");
+    const informe = await verificarPaso(f, ej);
+    if (!consumo(f).dentro) return await pararConInforme(f, "presupuesto:tiempo");
+    modificarFlujo(id, x => { x.chefe.rodada++; });
+    const { origen, ...decision } = await decidirChefe(informe, { origen: f.chefe.origen, pedirGroq,
+      preguntarMuse: mensaje => preguntarMuse(mensaje, { esperar: true }) });
+    const d = { ...decision, paso: ej.paso + 1 };
+    modificarFlujo(id, x => {
+      x.chefe.origen = origen;
+      if (!x.chefe.piloto) x.chefe.pendiente = d;
+    });
+    f = flujoActual(id);
+    if (!consumo(f).dentro) return await pararConInforme(f, "presupuesto:tiempo");
+    if (f.chefe.piloto) await aplicarDecision(f, buscarEj(leerGuardado(), ej.id), d);
+  } catch (error) {
+    if (manual && ["sin_decision", "instruccion", "no_activa"].includes(error.message)) throw error;
+    const actual = flujoActual(id);
+    if (actual?.estado === "ejecutando") await pararConInforme(actual, error.status ? error.message : "chefe");
+  } finally { enDecision.delete(id); }
+}
+
 function avanzarFlujos() {
   if (avanzando) return avanzando.then(() => avanzarFlujos());
   avanzando = (async () => {
     const e = leerGuardado();
     for (const fe of e.flujos_ejec.filter(f => f.estado === "ejecutando")) {
+      if (fe.chefe) {
+        void avanzarSupervisado(fe.id).catch(() => cerrarFlujo(fe.id, "error", "chefe"));
+        continue;
+      }
       const idPaso = fe.pasos[fe.paso_actual];
       // todavía lanzándose (el id se apunta justo después): se espera, salvo que lleve demasiado
       if (!idPaso) { if (Date.now() - fe.inicio > SIN_AGENTE_MS) cerrarFlujo(fe.id, "error", "paso_perdido"); continue; }
@@ -1379,7 +1689,7 @@ async function retomarFlujo(id) {
     const e = leerGuardado();
     const fe = e.flujos_ejec.find(f => f.id === id);
     if (!fe) throw falla("no_existe", 404);
-    if (fe.estado !== "error") throw falla("retomar_ocupado", 409);
+    if (fe.chefe || fe.estado !== "error") throw falla("retomar_ocupado", 409);
     const checkpoint = checkpointFlujo(fe, e.ejecuciones, { sha: fe.base_sha, archivos: [] });
     const decision = decisionReanudacion(checkpoint);
     if (!decision.puede) throw falla("sin_checkpoint", 409);
@@ -1684,7 +1994,13 @@ async function ejecutarFlujo(c, proyectos, vincular, confiable = () => true) {
     tarea: c.tarea.trim(), definicion: flujo.pasos.map(p => ({ ...p })), colaborar: c.evitar_sin_cuota === true,
     origen_equipo: origenEquipo(c.origen_equipo) };
   const agentes = flujo.pasos.map(p => p.agente);
-  fe.presupuesto = normalizarPresupuesto(c.presupuesto);
+  fe.presupuesto = normalizarPresupuesto(c.chefe === true ? { ...c.presupuesto, max_intentos: c.presupuesto?.max_intentos ?? 10 } : c.presupuesto);
+  if (c.chefe === true) {
+    fe.chefe = { origen: "muse", piloto: c.piloto !== false, rodada: 0, decisiones: [],
+      presupuesto: { usado: { tiempo_ms: 0, intentos: 0, agentes: [] }, limite: fe.presupuesto } };
+    fe.instancias = [];
+    fe.aceptados = [];
+  }
   const plan = planDePasos(fe.tarea, flujo.pasos, fe.presupuesto);
   const arranque = puedeArrancar(plan, c);
   if (!arranque.puede) return { requiere_confirmacion: true, plan };
@@ -2376,7 +2692,7 @@ async function detalle(id) {
   if (!ej) throw falla("no_existe", 404);
   const r = publica(ej);
   if (ej.agente === "muse") r.salida = ej.texto ? [{ t: ej.inicio, texto: ej.texto }] : [];
-  else if (ej.agente === "ollama") {
+  else if (["groq", "ollama"].includes(ej.agente)) {
     const vivo = ollamaVivos.get(id);
     const t = vivo ? vivo.texto : ej.texto || "";
     r.salida = t ? [{ t: ej.inicio, texto: t }] : [];
@@ -2446,6 +2762,10 @@ async function chat(c) {
       respuesta = await preguntarMuse(conversacionTexto(lista), { nombre: "Codestudio · Chat Muse" });
       modelo = "Muse";
       break;
+    }
+    case "groq": {
+      const resultado = await pedirGroq({ mensajes: lista });
+      return { respuesta: resultado.texto, modelo: resultado.modelo, ms: resultado.ms, agente: "groq" };
     }
     case "ollama": {
       try { modelo = await elegirModelo(); } catch (err) { throw falla("no_disponible", 503, err.message); }
@@ -2590,7 +2910,7 @@ async function revisaoCruzada(id, agentePedido) {
   const restante = a => a === "ollama" ? 100 : restanteMinimo(cuotas[a]);
   let agente;
   if (agentePedido) {
-    if (!["claude", "codex", "gemini", "ollama"].includes(agentePedido) || autores.has(agentePedido))
+    if (!["claude", "codex", "gemini", "ollama", "groq"].includes(agentePedido) || autores.has(agentePedido))
       throw falla("revisao_agente", 409, "O revisor tem de ser outro agente.");
     if (restante(agentePedido) === 0 || bloqueoCuota(agentePedido)) throw falla("agente_sin_cuota", 429, agentePedido);
     agente = agentePedido;
@@ -2627,7 +2947,7 @@ async function revisaoCruzada(id, agentePedido) {
 
 // ---- rutas ----
 export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo, proyectos, vincular, confiable = () => true }) {
-  const rutas = ["/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
+  const rutas = ["/pc/orquestacion/chefe/decidir", "/pc/orquestacion/ejecutar", "/pc/orquestacion/ejecuciones", "/pc/orquestacion/ejecucion", "/pc/orquestacion/cancelar",
     "/pc/orquestacion/chat", "/pc/orquestacion/flujos", "/pc/orquestacion/flujos/ejecutar", "/pc/orquestacion/flujos/retomar", "/pc/orquestacion/flujos/ejecuciones", "/pc/orquestacion/delegar", "/pc/orquestacion/equipo", "/pc/orquestacion/equipo/reunir", "/pc/orquestacion/equipo/abrir-revision",
     "/pc/orquestacion/equipo/revision-muse", "/pc/orquestacion/equipo/aprobar-revision", "/pc/orquestacion/equipo/ajuste-revision",
     "/pc/orquestacion/equipo/resultado", "/pc/orquestacion/equipo/retomar", "/pc/orquestacion/equipo/confirmar-correccion", "/pc/orquestacion/recuperar-entrega", "/pc/orquestacion/cola", "/pc/orquestacion/cola/cancelar", "/pc/orquestacion/revisao-cruzada", "/pc/orquestacion/diff"];
@@ -2640,6 +2960,12 @@ export async function atenderEjecuciones({ req, ruta, url, responder, leerCuerpo
     contextoCola = { proyectos, vincular, confiable };
     void despacharCola();
     switch (ruta) {
+      case "/pc/orquestacion/chefe/decidir": {
+        const c = await leerCuerpo(req);
+        await avanzarSupervisado(c?.ejecucion_flujo, c || {});
+        responder(200, publicaFlujoEj(flujoActual(c.ejecucion_flujo)));
+        break;
+      }
       case "/pc/orquestacion/cola": {
         const cola = leerGuardado().cola_pedidos || [];
         responder(200, { cola: [...ordenarCola(cola),

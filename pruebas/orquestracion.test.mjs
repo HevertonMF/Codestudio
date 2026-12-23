@@ -56,8 +56,9 @@ const accion = (corpo) => llamar({ metodo: "POST", corpo });
 const agente = (v, id) => v.agentes.find((a) => a.id === id);
 
 before(async () => {
-  for (const k of ["HOME", "XDG_CONFIG_HOME", "PATH", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_OLLAMA_PUERTO"]) antes[k] = process.env[k];
+  for (const k of ["GROQ_API_KEY", "HOME", "XDG_CONFIG_HOME", "PATH", "CODESTUDIO_ORQ_TAREAS", "CODESTUDIO_ORQ_OLLAMA_PUERTO"]) antes[k] = process.env[k];
   casa = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orquestacion-casa-"));
+  delete process.env.GROQ_API_KEY;
   process.env.HOME = casa;
   process.env.XDG_CONFIG_HOME = path.join(casa, ".config");
   // solo «codex» instalado (claude, gemini: no); PATH controlado con enlaces
@@ -123,14 +124,16 @@ test("GET: forma del contrato", async () => {
   assert.equal(r.status, 200);
   const v = r.cuerpo;
   assert.deepEqual(Object.keys(v).sort(), ["actualizado", "agentes", "posiciones", "registro", "tareas"]);
-  assert.deepEqual(v.agentes.map((a) => a.id), ["code", "claude", "codex", "gemini", "ollama", "muse"]);
+  assert.deepEqual(v.agentes.map((a) => a.id), ["code", "claude", "codex", "gemini", "ollama", "muse", "groq"]);
+  const groq = v.agentes.find(a => a.id === "groq");
+  assert.deepEqual([groq.estado, groq.detalle], ["inactivo", "sem chave"]);
   for (const a of v.agentes) {
     assert.ok(["espera", "trabajando", "inactivo"].includes(a.estado), a.id);
     assert.equal(typeof a.nombre, "string"); assert.equal(typeof a.detalle, "string");
   }
   for (const t of v.tareas) {
     assert.equal(typeof t.id, "string"); assert.ok(t.titulo.length > 0 && t.titulo.length <= 140);
-    assert.ok(["code", "claude", "codex", "gemini", "ollama", "muse"].includes(t.agente), t.titulo);
+    assert.ok(["code", "claude", "codex", "gemini", "ollama", "muse", "groq"].includes(t.agente), t.titulo);
     assert.ok(["fila", "delegando", "ejecutando", "resuelto"].includes(t.fase));
     assert.ok(["tareas_md", "orca", "manual"].includes(t.origen));
   }

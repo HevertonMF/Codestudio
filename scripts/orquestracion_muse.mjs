@@ -1,9 +1,11 @@
+import { planearConChefe, validarPasos } from "./orquestracion_chefe.mjs";
+import { pedirGroq } from "./groq_local.mjs";
 // Puente con el PC: el Muse (app de la Meta) como ORQUESTADOR de la Orquestación del programa. Solo planea y revisa:
 // nunca ejecuta nada por su cuenta (la pantalla enseña el plan y la persona decide si lo lanza como flujo).
 // Está detrás del Host y del token de scripts/puente_pc.mjs, como las otras /pc/*.
 //
 //   POST /pc/orquestacion/muse/planear { pedido (≤ 8000), proyecto? }
-//        → 200 { plan: { resumen, pasos: [{ agente: "claude"|"codex"|"gemini"|"ollama", instruccion (≤ 4000) }] (1–6) }, bruto }
+//        → 200 { plan: { resumen, chefe, pasos: [{ agente, instruccion (≤ 4000), criterio?, depende_de? }] (1–8) }, bruto }
 //        | 400 pedido / pedido_grande | 503 sin_muse | 504 tiempo | 502 { error: "respuesta_invalida", bruto } | 429 ocupado
 //   POST /pc/orquestacion/muse/revisar { ejecucion_flujo }
 //        → 200 { texto } (el parecer del Muse sobre el resumen y el diff --stat de cada paso) | 404 no_existe | 503 | 504 | 429
@@ -18,7 +20,7 @@
 import { AGENTES_EJECUTAN, datosContinuacionEquipo, datosRevisionFlujo, pedidoPideEdicion } from "./orquestracion_ejecutar.mjs";
 
 export const NOMBRE_CHAT = "Codestudio · Orquestração";
-const MAX_PEDIDO = 8000, MAX_INSTRUCCION = 4000, MAX_PASOS = 6, MAX_RESUMEN = 2000, MAX_BRUTO = 20_000, MAX_MENSAJE = 30_000;
+const MAX_PEDIDO = 8000, MAX_INSTRUCCION = 4000, MAX_PASOS = 8, MAX_RESUMEN = 2000, MAX_BRUTO = 20_000, MAX_MENSAJE = 30_000;
 const SELECTOR = {
   fila: "[data-testid=hatch-thread-row]",
   nuevo: "button[aria-label='Nuevo chat paralelo']",
@@ -184,17 +186,18 @@ function mensajePlan(pedido, proyecto, agentes, contexto, anterior) {
     "- claude: Claude Code (programa, prueba y hace commit)",
     "- codex: Codex de OpenAI (programa o revisa código)",
     "- gemini: Gemini CLI (investiga o revisa)",
+    "- groq: textos, revisión y pruebas como patch, sin editar archivos",
     "- ollama: modelo local pequeño (borradores y revisiones cortas; no cambia archivos)",
     "- muse: ejecuta tareas de análisis, investigación y revisión en su chat propio, sin acceso a los archivos del PC",
     "Actúa como líder del equipo: asigna entregas concretas, indica qué recibe cada agente del anterior y termina los pedidos de cambios con un paso que implemente o verifique el código en el proyecto.",
-    "Para pedidos de cambiar la apariencia, botones, pantallas, diseño o código, incluye como mínimo un paso de Claude, Codex o Gemini que edite archivos. Muse u Ollama pueden preparar propuestas y revisar; no son los únicos responsables de un cambio de código.",
+    "Para pedidos de cambiar la apariencia, botones, pantallas, diseño o código, incluye como mínimo un paso de Claude o Codex que edite archivos. Muse u Ollama pueden preparar propuestas y revisar; no son los únicos responsables de un cambio de código.",
     "Elige por aptitud para cada paso y evita agentes no disponibles o con cuota agotada. No supongas que una cuota desconocida está disponible ni reemplaces un agente que modifica archivos con uno de solo texto.",
     `Estado observado de los agentes: ${agentes.map(a => `${a.id}: ${a.estado}, ${a.restante === null ? "cuota desconocida" : `${a.restante}% restante`}`).join("; ") || "desconocido"}`,
     `De 1 a ${MAX_PASOS} pasos. Cada instrucción, completa y autónoma (el agente no ve esta conversación), con como mucho ${MAX_INSTRUCCION} caracteres.`,
     "Incluye paralelo: true solo si cada paso es independiente, en una parte distinta, y usa un agente diferente. Si un paso consume el resultado de otro, paralelo: false.",
     "Para dos o más tareas que editan archivos distintos y deben validarse juntas, usa paralelo: true y un campo verificacion con una instrucción concreta para el Muse, que revisará el resultado después de integrar y probar. En ese caso pon solo las tareas independientes en pasos, sin repetir la revisión final.",
     "Responde SOLO con un bloque ```json, sin nada más, con esta forma exacta:",
-    '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…"}]}\n```',
+    '```json\n{"resumen": "…", "pasos": [{"agente": "claude", "instruccion": "…", "criterio": "…", "depende_de": []}]}\n```',
     "",
     `Proyecto: ${proyecto}`,
     ...(contexto ? ["Resultados del pedido anterior, solo como referencia:", contexto, "Continúa desde esa entrega y realiza solo el ajuste nuevo."] : []),
@@ -218,16 +221,11 @@ export function validarPlan(d) {
   const resumen = typeof d.resumen === "string" ? d.resumen.trim() : "";
   if (!resumen || resumen.length > MAX_RESUMEN) return null;
   if (!Array.isArray(d.pasos) || d.pasos.length < 1 || d.pasos.length > MAX_PASOS) return null;
-  const pasos = [];
-  for (const p of d.pasos) {
-    const agente = typeof p?.agente === "string" ? p.agente.trim().toLowerCase() : "";
-    const instruccion = typeof p?.instruccion === "string" ? p.instruccion.trim() : "";
-    if (!AGENTES_EJECUTAN.includes(agente) || !instruccion || instruccion.length > MAX_INSTRUCCION) return null;
-    pasos.push({ agente, instruccion });
-  }
+  const pasos = validarPasos(d.pasos);
+  if (!pasos) return null;
   const paralelo = d.paralelo === true;
   const verificacion = typeof d.verificacion === "string" ? d.verificacion.trim().slice(0, 2000) : "";
-  const revisable = paralelo && verificacion && pasos.filter(p => !["muse", "ollama"].includes(p.agente)).length >= 2
+  const revisable = paralelo && verificacion && pasos.filter(p => !["muse", "ollama", "groq"].includes(p.agente)).length >= 2
     && new Set(pasos.map(p => p.agente)).size === pasos.length;
   return { resumen, pasos, ...(paralelo ? { paralelo: true } : {}), ...(revisable ? { verificacion } : {}) };
 }
@@ -239,7 +237,7 @@ function nombreProyecto(proyecto, proyectos) {
 }
 const agentesEquivalentes = {
   claude: ["codex", "gemini"], codex: ["claude", "gemini"], gemini: ["codex", "claude"],
-  ollama: [], muse: [],
+  ollama: [], muse: [], groq: [],
 };
 
 export function ajustarAgentesPlan(plan, agentes) {
@@ -268,11 +266,9 @@ async function planear(c, proyectos, vistaOrquestacion) {
     restante: a.cuotas?.length ? Math.min(...a.cuotas.map(q => q.restante)) : null,
   }));
   const contexto = c.anterior_equipo ? datosContinuacionEquipo(c.anterior_equipo, proyecto).contexto : "";
-  const respuesta = await preguntarMuse(mensajePlan(pedido, nombreProyecto(proyecto, proyectos), agentes, contexto, validarPlan(c.plano_anterior)));
-  const plan = validarPlan(sacarJson(respuesta));
-  const bruto = corto(respuesta, MAX_BRUTO);
-  if (!plan) throw falla("respuesta_invalida", 502, { bruto });
-  if (proyecto && proyecto !== "ninguno" && pedidoPideEdicion(pedido) && plan.pasos.every(p => ["muse", "ollama"].includes(p.agente))) {
+  const { plan, bruto } = await planearConChefe(pedido,
+    mensajePlan("", nombreProyecto(proyecto, proyectos), agentes, contexto, validarPlan(c.plano_anterior)), { preguntarMuse, pedirGroq });
+  if (proyecto && proyecto !== "ninguno" && pedidoPideEdicion(pedido) && plan.pasos.every(p => ["muse", "ollama", "groq"].includes(p.agente))) {
     const instruccion = "Implemente no projeto o que o usuário pediu, usando as recomendações da equipe, e verifique as mudanças.";
     if (plan.pasos.length < MAX_PASOS) plan.pasos.push({ agente: "codex", instruccion });
     else plan.pasos[MAX_PASOS - 1] = { agente: "codex", instruccion };
