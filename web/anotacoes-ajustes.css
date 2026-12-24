@@ -162,3 +162,21 @@
 #orquestacion [data-orq-nodo="groq"] .orq-modelo {
   white-space: normal;
 }
+
+/* «Importar do orquestrador» (Meus projetos): lista de projetos com caixa, nome e contagem de arquivos. */
+.ej-orq-dialogo .ej-orq-lista { display: grid; gap: 4px; margin: 8px 0 16px; max-height: 48dvh; overflow: auto; }
+.ej-orq-dialogo .ej-orq-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.ej-orq-dialogo .ej-orq-item:has(:checked) { border-color: var(--primary); background: var(--acento-suave, transparent); }
+.ej-orq-dialogo .ej-orq-item input[type="checkbox"] { width: auto; margin: 0; padding: 0; accent-color: var(--primary); }
+.ej-orq-dialogo .ej-orq-item strong { overflow-wrap: anywhere; font-weight: 500; }
+.ej-orq-dialogo .ej-orq-item .muted { font-size: 13px; font-variant-numeric: tabular-nums; }
+/* X de fechar desta janela: círculo com o ícone no centro exato (sem a margem de 6 px dos ícones com texto). */
+.ej-orq-dialogo .ide-fase-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ej-orq-dialogo .ide-fase-cabecera > button { display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50% !important; }
+.ej-orq-dialogo .ide-fase-cabecera > button > svg { margin: 0 !important; }
+
+/* Projetos: botão «Navegador» logo depois de Editor · Execução · Terminal · Saída · Prévia (o mesmo navegador do Editor). */
+.ide-barra .ide-navegador-proyecto { display: inline-flex; align-items: center; justify-content: center; gap: 0; margin-left: 8px; flex: none; }
+.ide-barra .ide-navegador-proyecto > svg { margin-inline: 0 6px; }

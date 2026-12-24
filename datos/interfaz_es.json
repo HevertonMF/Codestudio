@@ -3083,5 +3083,18 @@
  "Pasta do projeto aberta (cópia de trabalho do fluxo, ainda em andamento).": "Carpeta del proyecto abierta (copia de trabajo del flujo, todavía en curso).",
  "Pasta do projeto aberta no explorador de arquivos.": "Carpeta del proyecto abierta en el explorador de archivos.",
  "Orçamento: até {tempo} e {rodadas} rodadas, sem limite de agentes.": "Presupuesto: hasta {tempo} y {rodadas} rondas, sin límite de agentes.",
- "Agentes usados: {n}, sem limite": "Agentes usados: {n}, sin límite"
+ "Agentes usados: {n}, sem limite": "Agentes usados: {n}, sin límite",
+ "Importar do orquestrador": "Importar del orquestador",
+ "Procurando os projetos do orquestrador…": "Buscando los proyectos del orquestador…",
+ "A ponte do PC não respondeu. Confira se o programa está com a ponte conectada.": "El puente del PC no respondió. Comprueba que el programa tiene el puente conectado.",
+ "Nenhum projeto do orquestrador em ~/Codestudio/projetos ainda.": "Todavía no hay proyectos del orquestador en ~/Codestudio/projetos.",
+ "Escolha os projetos para trazer para Meus projetos. Se já existirem, são atualizados.": "Elige los proyectos que quieres traer a Mis proyectos. Si ya existen, se actualizan.",
+ "Contando arquivos…": "Contando archivos…",
+ "{n} arquivos": "{n} archivos",
+ "não deu para ler a pasta": "no se pudo leer la carpeta",
+ "Marque pelo menos um projeto.": "Marca al menos un proyecto.",
+ "Importando {i} de {n}: {nome}…": "Importando {i} de {n}: {nome}…",
+ "{novos} importados, {atualizados} atualizados.": "{novos} importados, {atualizados} actualizados.",
+ "Com erro: {lista}": "Con error: {lista}",
+ "Importar": "Importar"
 }

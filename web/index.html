@@ -10167,6 +10167,7 @@ SOFTWARE.
                 </div>
               </div>
               ${htmlModosIde()}
+              ${proyectoPrograma ? `<button class="btn small ghost ide-navegador-proyecto" type="button" id="ideNavegadorProyecto" title="${t("Navegador")}">${iconoLucide("globe")}<span>${t("Navegador")}</span></button>` : ""}
               <span class="muted ide-estado" id="ideEstado" aria-live="polite"></span>
               ${proyectoPrograma ? `<button class="btn small ghost" type="button" id="ideExpandirProyecto" aria-controls="ide" title="${t("Expandir editor")}" aria-label="${t("Expandir editor")}">${ico("pantalla")}</button>` : ""}
             </div>
@@ -25915,6 +25916,9 @@ self.addEventListener("fetch", evento => {
         });
         $("#ideAlternarPanel").onclick = () => alternarPanelInferiorIde();
         raiz.querySelectorAll("[data-panel-barra]").forEach(b => b.onclick = () => mostrarPanelBarraIde(b.dataset.panelBarra));
+        // Projetos: el mismo navegador del Editor (mismas pestañas, favoritos e historial), sobre el código de aquí
+        const navegadorProyecto = raiz.querySelector("#ideNavegadorProyecto");
+        if (navegadorProyecto) navegadorProyecto.onclick = () => abrirNavegadorIde();
         if (window.codestudioNativo) {
           raiz.classList.add("panel-nativo");
           $(".ide-panel-barra").ondblclick = evento => {
@@ -28063,13 +28067,14 @@ self.addEventListener("fetch", evento => {
         recordarLugar();
         if (ejSel) return mostrarEjDetalle(ejSel);
         anfitrion.innerHTML = `<div class="topline"><div><h1>${t("Meus projetos")}</h1><p class="muted">${t("Seus projetos, incluindo os trabalhos de aula: código, explicação, testes e onde reaproveitar.")}</p></div>
-            <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo projeto")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button><button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
+            <div class="actions" style="margin:0"><button class="btn primary" id="ejNuevo">${t("+ Novo projeto")}</button><button class="btn" id="ejImportar">${t("Importar (.json)")}</button>${window.codestudioNativo ? `<button class="btn" id="ejImportarOrq">${t("Importar do orquestrador")}</button>` : ""}<button class="btn ghost" id="ejExportar">${t("Exportar tudo")}</button><input type="file" id="ejArchivoImp" accept=".json,application/json" hidden></div></div>
           <div class="ej-barra"><input type="search" id="ejBusqueda" placeholder="${t("Buscar por nome, tag ou trecho de código...")}" aria-label="${t("Buscar projetos")}" value="${escaparHtml(ejBusqueda)}"><button class="btn" id="ejBuscarIa" title="Ctrl+Enter">${t("🔎 Busca avançada")}</button></div>
           <div class="filters" id="ejFiltros" style="margin-top:0"></div>
           <div id="ejStatus" class="muted" aria-live="polite"></div>
           <div class="problem-list" id="ejCuadricula"></div>`;
         $("#ejNuevo").onclick = () => { ejSel = { form: true, datos: null }; mostrarEjercicios(); scrollTo(0, 0); };
         $("#ejImportar").onclick = () => $("#ejArchivoImp").click();
+        if ($("#ejImportarOrq")) $("#ejImportarOrq").onclick = abrirImportarOrquestador;
         $("#ejArchivoImp").onchange = evento => importarEjercicios(evento.target.files[0]);
         $("#ejExportar").onclick = exportarTodo;
         $("#ejBusqueda").oninput = evento => { ejBusqueda = evento.target.value.trim(); ejIa = null; clearTimeout(ejBusquedaTimer); ejBusquedaTimer = setTimeout(cargarLista, 350); };
@@ -28479,6 +28484,98 @@ self.addEventListener("fetch", evento => {
         }
         const msg = t("{ok} de {n} importados.", { ok, n: elementos.length }) + (actualizados ? " " + t("({a} já existiam e foram atualizados)", { a: actualizados }) : "") + (fallos.length ? " " + fallos.join(" · ") : "");
         ejLista = null; await cargarLista(); if ($("#ejStatus")) $("#ejStatus").textContent = msg;
+      }
+      // ---- «Importar do orquestrador»: los proyectos que el orquestador creó en ~/Codestudio/projetos entran en
+      // Meus projetos (solo en el programa). La puente lista los proyectos vinculados (/pc/proyectos), el árbol de
+      // cada uno (/pc/fs/arbol) y lee los archivos de texto (/pc/fs/leer-varios). Quedan fuera binarios, .env, claves,
+      // bases SQLite y storage/ (datos de personas), y un archivo con algo que parece una clave. Reimportar actualiza
+      // el mismo proyecto (slug «orquestrador-<id>»), como «Importar (.json)».
+      const ARCHIVO_FUERA_ORQ = /(^|\/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|sqlite3?|db))$|(^|\/)storage\//i;
+      const CLAVE_EN_TEXTO_ORQ = /gsk_[A-Za-z0-9]{20,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+      const LENGUAJE_ORQ = { py: "python", js: "javascript", mjs: "javascript", cjs: "javascript", ts: "typescript", html: "html", htm: "html",
+        css: "css", php: "php", sql: "sql", java: "java", json: "json", md: "markdown", xml: "xml", sh: "bash" };
+      const esProyectoOrquestador = p => typeof p?.ruta === "string" && /[\\/]Codestudio[\\/]projetos[\\/][^\\/]+[\\/]?$/.test(p.ruta);
+      function archivosImportablesOrq(lista) {
+        return comoLista(lista).filter(a => a && typeof a.ruta === "string" && !a.binario && !ARCHIVO_FUERA_ORQ.test(a.ruta)
+          && (Number(a.tam) || 0) <= 1_000_000).sort((x, y) => x.ruta.localeCompare(y.ruta)).slice(0, 400);
+      }
+      function resumenDeReadmeOrq(texto) {
+        const parrafo = String(texto || "").split(/\n\s*\n/).map(b => b.trim()).find(b => b && !b.startsWith("#") && !b.startsWith("```"));
+        return parrafo ? parrafo.replace(/\s+/g, " ").slice(0, 500) : "";
+      }
+      function ejercicioDeProyectoOrq(p, archivos) {
+        const lenguajes = [...new Set(archivos.map(a => a.lenguaje).filter(l => l && !["markdown", "json"].includes(l)))];
+        const readme = archivos.find(a => /^readme\.md$/i.test(a.ruta));
+        const principal = ["index.html", "public/index.php", "index.php", "main.py", "app.py", "README.md"].find(r => archivos.some(a => a.ruta === r))
+          || archivos[0]?.ruta || "";
+        return { titulo: String(p.nombre || "").slice(0, 200) || "Projeto do orquestrador", resumen: resumenDeReadmeOrq(readme?.contenido),
+          slug: "orquestrador-" + p.id, lenguajes, etiquetas: ["orquestrador", ...lenguajes], archivo_principal: principal, archivos };
+      }
+      async function leerProyectoOrq(p) {
+        const lista = p.arbol || archivosImportablesOrq((await solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto: p.id }))).archivos);
+        const archivos = [];
+        for (let i = 0; i < lista.length; i += 100) {
+          const rutas = lista.slice(i, i + 100).map(a => a.ruta);
+          const { archivos: leidos } = await solicitarPuenteIde("/fs/leer-varios", { datos: { proyecto: p.id, rutas }, espera: 60000 });
+          for (const ruta of rutas) {
+            const a = leidos?.[ruta];
+            if (typeof a?.texto === "string" && !CLAVE_EN_TEXTO_ORQ.test(a.texto))
+              archivos.push({ ruta, lenguaje: LENGUAJE_ORQ[ext(ruta)] || "", contenido: a.texto });
+          }
+        }
+        return archivos;
+      }
+      async function abrirImportarOrquestador() {
+        const dialogo = dialogoFaseIde(t("Importar do orquestrador"), "ej-orq-dialogo", "ejImportarOrqDialogo");
+        const estado = textoFaseIde("p", t("Procurando os projetos do orquestrador…"), "muted");
+        estado.setAttribute("aria-live", "polite");
+        const lista = textoFaseIde("div", "", "ej-orq-lista");
+        const importar = botonFaseIde(t("Importar"), null);
+        importar.className = "btn primary"; importar.disabled = true;
+        dialogo.append(estado, lista, importar);
+        dialogo.showModal();
+        let proyectos;
+        try { ({ proyectos } = await solicitarPuenteIde("/proyectos")); }
+        catch (_) { estado.textContent = t("A ponte do PC não respondeu. Confira se o programa está com a ponte conectada."); return; }
+        const doOrquestador = comoLista(proyectos).filter(esProyectoOrquestador);
+        if (!doOrquestador.length) { estado.textContent = t("Nenhum projeto do orquestrador em ~/Codestudio/projetos ainda."); return; }
+        estado.textContent = t("Escolha os projetos para trazer para Meus projetos. Se já existirem, são atualizados.");
+        const elegidos = doOrquestador.map(p => {
+          const fila = document.createElement("label"), caja = document.createElement("input");
+          fila.className = "ej-orq-item"; caja.type = "checkbox"; caja.checked = true;
+          const detalle = textoFaseIde("span", t("Contando arquivos…"), "muted");
+          fila.append(caja, textoFaseIde("strong", p.nombre || p.id), detalle);
+          lista.append(fila);
+          solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto: p.id })).then(r => {
+            p.arbol = archivosImportablesOrq(r.archivos);
+            detalle.textContent = t("{n} arquivos", { n: p.arbol.length });
+          }).catch(() => { detalle.textContent = t("não deu para ler a pasta"); caja.checked = false; caja.disabled = true; });
+          return { caja, p };
+        });
+        importar.disabled = false;
+        importar.onclick = async () => {
+          const marcados = elegidos.filter(x => x.caja.checked && !x.caja.disabled).map(x => x.p);
+          if (!marcados.length) { estado.textContent = t("Marque pelo menos um projeto."); return; }
+          importar.disabled = true;
+          let existentes = new Map();
+          try { existentes = new Map(comoLista((await api("/api/ejercicios?slugs=1")).ejercicios).filter(x => x.slug).map(x => [x.slug, x.id])); } catch (_) {}
+          let nuevos = 0, actualizados = 0; const fallos = [];
+          for (const [i, p] of marcados.entries()) {
+            estado.textContent = t("Importando {i} de {n}: {nome}…", { i: i + 1, n: marcados.length, nome: p.nombre || p.id });
+            try {
+              const datos = ejercicioDeProyectoOrq(p, await leerProyectoOrq(p));
+              datos.archivos = await apartarGrandes(datos.archivos, [], null);
+              const id = existentes.get(datos.slug);
+              if (id) { await api("/api/ejercicios/" + id, { method: "PUT", body: JSON.stringify(datos) }); actualizados++; }
+              else { await api("/api/ejercicios", { method: "POST", body: JSON.stringify(datos) }); nuevos++; }
+            } catch (e) { fallos.push((p.nombre || p.id) + ": " + (e?.status ? errorApi(e) : t("não deu para ler a pasta"))); }
+          }
+          const mensaje = t("{novos} importados, {atualizados} atualizados.", { novos: nuevos, atualizados: actualizados })
+            + (fallos.length ? " " + t("Com erro: {lista}", { lista: fallos.join("; ") }) : "");
+          dialogo.close();
+          ejLista = null; await cargarLista();
+          if ($("#ejStatus")) $("#ejStatus").textContent = mensaje;
+        };
       }
       async function exportarTodo() {
         const st = $("#ejStatus"); st.textContent = t("Carregando…");
@@ -31301,7 +31398,7 @@ self.addEventListener("fetch", evento => {
 
       // as abas do navegador ficam no fim da fila de abas de arquivo; o editor redesenha a fila, então se recolocam
       function engancharPestanasNavweb() {
-        const fila = $("#editor #idePestanas");
+        const fila = $(":is(#editor, #ejercicios) #idePestanas");
         if (navweb.observado !== fila) {
           navweb.observador?.disconnect();
           navweb.observado = fila;
@@ -31354,17 +31451,17 @@ self.addEventListener("fetch", evento => {
         navweb.reloj = setInterval(colocarNavweb, 250);
       }
 
-      // o painel cobre exatamente a área de código do editor visível; sem editor à vista, fica escondido (e carregado)
+      // o painel cobre exatamente a área de código do editor visível (Editor ou Projetos); sem editor à vista, fica escondido (e carregado)
       function colocarNavweb() {
         if (!navweb.panel) return;
         engancharPestanasNavweb();
-        const zona = $("#editor.active .ide-editores"), r = zona?.getBoundingClientRect();
+        const zona = $(":is(#editor, #ejercicios).active .ide-editores"), r = zona?.getBoundingClientRect();
         const ver = navweb.encima && !!pestanaNavweb() && !!r && r.width > 40 && r.height > 40;
         navweb.panel.classList.toggle("navweb-visible", ver);
         navweb.panel.inert = !ver;
         if (!ver) return;
         // a trilha do arquivo (pasta › arquivo) logo acima do código também fica coberta: não é desta aba
-        const migas = $("#editor.active #ideMigasEspacio:not([hidden])")?.getBoundingClientRect();
+        const migas = $(":is(#editor, #ejercicios).active #ideMigasEspacio:not([hidden])")?.getBoundingClientRect();
         const arriba = migas && migas.height && migas.bottom <= r.top + 1 && migas.bottom >= r.top - 2 ? migas.top : r.top;
         Object.assign(navweb.panel.style, { left: r.left + "px", top: arriba + "px", width: r.width + "px", height: (r.bottom - arriba) + "px" });
       }
@@ -31427,10 +31524,12 @@ self.addEventListener("fetch", evento => {
           else if (evento.altKey && evento.key === "ArrowRight" && evento.target !== direccion) p?.webview?.goForward();
         });
         addEventListener("resize", colocarNavweb);
+        // Projetos rueda la página (el Editor no): el panel sigue al código en el mismo cuadro, no 250 ms después
+        addEventListener("scroll", colocarNavweb, { capture: true, passive: true });
         // clicar numa aba de arquivo (mesmo a que já estava ativa) ou num arquivo da árvore traz o editor de volta
         document.addEventListener("click", evento => {
           if (!navweb.encima) return;
-          if (evento.target.closest?.("#editor #idePestanas .ide-pestana:not(.navweb-pestana), #editor .ide-arch")) mostrarEditorNavweb();
+          if (evento.target.closest?.(":is(#editor, #ejercicios) #idePestanas .ide-pestana:not(.navweb-pestana), :is(#editor, #ejercicios) .ide-arch")) mostrarEditorNavweb();
         }, true);
       }
 
