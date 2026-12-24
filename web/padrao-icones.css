@@ -141,3 +141,9 @@
   background:color-mix(in srgb,currentColor 15%,transparent);
 }
 .es-programa #editor #ide #ideArbol .ide-raiz-espacio > div::before { inset-block-start:0; inset-inline-start:0; }
+
+/* Projetos (y cualquier árbol fuera del Editor): el mismo tamaño de icono que en el Editor; sin la variable el
+ * icono de lenguaje tomaba todo el ancho. En el Editor sigue mandando la regla más específica de arriba. */
+.es-programa #ideArbol .ide-arch > .icono-archivo {
+  --lado-icono: clamp(16px, calc(var(--ide-letra-arbol, 16.5px) + 3.5px), 26px);
+}
