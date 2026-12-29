@@ -3115,5 +3115,6 @@ window.INTERFAZ_ES = {
  "Conecte o PC para anexar arquivos.": "Conecta el PC para adjuntar archivos.",
  "{nome} não é um arquivo de texto ou PDF válido.": "{nome} no es un archivo de texto o PDF válido.",
  "Não foi possível enviar {nome}.": "No se pudo enviar {nome}.",
- "O pedido está cheio: não cabe a referência de {nome}.": "El pedido está lleno: no cabe la referencia de {nome}."
+ "O pedido está cheio: não cabe a referência de {nome}.": "El pedido está lleno: no cabe la referencia de {nome}.",
+ "Tirar {nome} do pedido": "Quitar {nome} del pedido"
 };

@@ -234,3 +234,14 @@
   top: var(--luz-rolagem, 0px);
   bottom: calc(var(--luz-rolagem, 0px) * -1);
 }
+
+/* Anexos do pedido como etiquetas (o campo mostra só o que foi escrito): nome · tamanho e um X redondo para tirar. */
+.es-programa .anexo-ide-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.es-programa .anexo-ide-etiquetas[hidden] { display: none; }
+.es-programa .anexo-ide-etiqueta { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 3px 3px 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2, transparent); font-size: 13px; color: var(--text); }
+.es-programa .anexo-ide-etiqueta > svg.icono-linea { flex: none; width: 14px; height: 14px; margin: 0 !important; color: var(--ed-texto-secundario, var(--muted)); }
+.es-programa .anexo-ide-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.es-programa .anexo-ide-quitar { display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px !important; height: 22px !important; min-width: 22px; min-height: 22px !important; padding: 0 !important; border-radius: 50% !important; }
+.es-programa .anexo-ide-quitar > svg.icono-linea { width: 12px; height: 12px; margin: 0 !important; }

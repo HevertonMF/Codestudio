@@ -22,37 +22,75 @@ const subidor = (extractos = {}) => { const subidos = []; let n = 0;
     return { id: "a1b2c3d4e5f" + n, nombre: a.name, tam: a.size, texto: true, extracto: extractos[a.name] ?? "" }; };
   return { subir, subidos }; };
 
-test("cada archivo sube al PC y en el pedido entra [Anexo: nombre · tamaño · id] con el extracto", async () => {
+test("cada archivo sube al PC y queda en la lista de anexos; el campo no cambia", async () => {
   const c = entorno(), f = campo("Faça o site."), avisos = [], { subir, subidos } = subidor({ "spec.pdf": "Especificação\nCores: azul\n\n", "dados.json": "{}" });
-  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.pdf", 12 * 1048576), archivo("foto.png"), archivo("dados.json", 2048)], m => avisos.push(m), subir), true);
+  let pintadas = 0;
+  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.pdf", 12 * 1048576), archivo("foto.png"), archivo("dados.json", 2048)], m => avisos.push(m), subir, () => pintadas++), true);
   assert.deepEqual(subidos, ["spec.pdf", "dados.json"]);
-  assert.equal(f.value, "Faça o site.\n\n[Anexo: spec.pdf · 12,0 MB · a1b2c3d4e5f1]\nEspecificação\nCores: azul\n[Fim do anexo]"
-    + "\n\n[Anexo: dados.json · 2,0 KB · a1b2c3d4e5f2]\n{}\n[Fim do anexo]");
-  assert.equal(f.eventos, 2);
-  assert.equal(f.dataset.anexosBytes, String(12 * 1048576 + 2048));
+  assert.equal(f.value, "Faça o site.", "el campo muestra solo lo escrito");
+  assert.deepEqual(Array.from(f.anexosIde, a => a.nombre), ["spec.pdf", "dados.json"]);
+  assert.equal(pintadas, 2);
   assert.ok(avisos.includes("Enviando spec.pdf… 50%"));
   assert.equal(avisos.at(-1), "Só arquivos de texto e PDF: ficou de fora foto.png.");
+  // al enviar: lo escrito + cada anexo con su extracto
+  assert.equal(c.textoConAnexosIde(f), "Faça o site.\n\n[Anexo: spec.pdf · 12,0 MB · a1b2c3d4e5f1]\nEspecificação\nCores: azul\n[Fim do anexo]"
+    + "\n\n[Anexo: dados.json · 2,0 KB · a1b2c3d4e5f2]\n{}\n[Fim do anexo]");
+  assert.equal(c.textoConAnexosIde(campo("  Só texto  ")), "Só texto");
   assert.ok(c.TIPOS_ANEXO_IDE.test("relatorio.PDF") && c.TIPOS_ANEXO_IDE.test("index.php") && !c.TIPOS_ANEXO_IDE.test("video.mp4"));
 });
 
-test("300 MB por pedido; sin sitio para el extracto va solo la referencia; errores de la puente claros", async () => {
+test("300 MB por pedido; sin sitio para el extracto se envía solo la referencia; errores de la puente claros", async () => {
   const c = entorno();
-  const lleno = campo(""); lleno.dataset.anexosBytes = String(250 * 1048576);
+  const lleno = campo(""); lleno.anexosIde = [{ id: "aaaaaaaaaaaa", nombre: "a.pdf", tam: 250 * 1048576, extracto: "" }];
   const avisos = [];
   assert.equal(await c.anexarArchivosCampoIde(lleno, [archivo("b.pdf", 60 * 1048576)], m => avisos.push(m), subidor().subir), false);
   assert.deepEqual(avisos, ["Os anexos passam de 300 MB neste pedido."]);
-  assert.equal(lleno.value, "");
+  assert.equal(lleno.anexosIde.length, 1);
   const corto = campo("Pedido", 60);
   await c.anexarArchivosCampoIde(corto, [archivo("a.txt", 5)], () => {}, subidor({ "a.txt": "x".repeat(200) }).subir);
-  assert.equal(corto.value, "Pedido\n\n[Anexo: a.txt · 5 B · a1b2c3d4e5f1]");
+  assert.equal(corto.value, "Pedido");
+  assert.equal(c.textoConAnexosIde(corto), "Pedido\n\n[Anexo: a.txt · 5 B · a1b2c3d4e5f1]");
   const sinPc = campo(""), msg = [];
   await c.anexarArchivosCampoIde(sinPc, [archivo("a.txt")], m => msg.push(m), async () => { throw Object.assign(new Error("token"), { error: "token" }); });
-  assert.deepEqual([sinPc.value, msg.at(-1)], ["", "Conecte o PC para anexar arquivos."]);
+  assert.deepEqual([sinPc.anexosIde.length, msg.at(-1)], [0, "Conecte o PC para anexar arquivos."]);
   await c.anexarArchivosCampoIde(sinPc, [archivo("falso.pdf")], m => msg.push(m), async () => { throw Object.assign(new Error("tipo"), { error: "tipo" }); });
   assert.equal(msg.at(-1), "falso.pdf não é um arquivo de texto ou PDF válido.");
+  // los 3 puntos de envío del diálogo usan lo escrito + los anexos
+  assert.equal((html.match(/textoConAnexosIde\(prompt\)/g) || []).length, 3);
+  assert.match(html, /void mostrarPlanAlternativo\(textoConAnexosIde\(prompt\)\);/);
+  assert.match(html, /const pedido = textoConAnexosIde\(prompt\);/);
+  assert.match(html, /prompt: textoConAnexosIde\(prompt\), evitar_sin_cuota: true/);
 });
 
-test("el botón va en la caja del micrófono, una sola vez aunque se llame dos veces", () => {
+function domFalso() {
+  const el = tag => ({ tagName: tag, hijos: [], attrs: {}, html: "", hidden: false,
+    append(...h) { this.hijos.push(...h); }, replaceChildren(...h) { this.hijos = h; },
+    insertAdjacentHTML(_p, x) { this.html += x; }, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } });
+  return { createElement: el };
+}
+test("etiquetas: nombre · tamaño y un X que saca el anexo del pedido (dos veces seguidas)", () => {
+  const c = entorno();
+  c.document = domFalso(); c.iconoLucide = n => "<svg data-n='" + n + "'></svg>";
+  const f = campo("Pedido"); f.focus = () => {};
+  f.anexosIde = [{ id: "a1b2c3d4e5f1", nombre: "spec.pdf", tam: 12 * 1048576, extracto: "x" }, { id: "a1b2c3d4e5f2", nombre: "notas.md", tam: 300, extracto: "" }];
+  const caja = c.document.createElement("div");
+  for (let vez = 0; vez < 2; vez++) {
+    c.pintarEtiquetasAnexosIde(f, caja);
+    assert.equal(caja.hidden, false);
+    assert.deepEqual(caja.hijos.map(e => e.hijos[0].textContent), ["spec.pdf · 12,0 MB", "notas.md · 300 B"]);
+    assert.match(caja.hijos[0].html, /paperclip/);
+    assert.equal(caja.hijos[0].hijos[1].attrs["aria-label"], "Tirar spec.pdf do pedido");
+  }
+  caja.hijos[0].hijos[1].onclick();
+  assert.deepEqual(Array.from(f.anexosIde, a => a.nombre), ["notas.md"]);
+  assert.deepEqual(caja.hijos.map(e => e.hijos[0].textContent), ["notas.md · 300 B"]);
+  assert.equal(c.textoConAnexosIde(f), "Pedido\n\n[Anexo: notas.md · 300 B · a1b2c3d4e5f2]");
+  caja.hijos[0].hijos[1].onclick();
+  assert.equal(caja.hidden, true);
+  assert.equal(c.textoConAnexosIde(f), "Pedido");
+});
+
+test("el botón va en la caja del micrófono y las etiquetas debajo, una sola vez aunque se llame dos veces", () => {
   const hijos = [];
   const nodo = tag => ({ tagName: tag, dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
   const caja = { classList: { contains: c => c === "voz-ide" }, hijos: [], append(...h) { this.hijos.push(...h); h.forEach(x => x.isConnected = true); }, after(...h) { hijos.push(...h); h.forEach(x => x.isConnected = true); } };
@@ -68,9 +106,8 @@ test("el botón va en la caja del micrófono, una sola vez aunque se llame dos v
   assert.match(boton.innerHTML, /paperclip/);
   assert.equal(boton.attrs["aria-label"], "Anexar arquivo (texto ou PDF, até 300 MB)");
   assert.match(entrada.accept, /\.pdf$/);
-  assert.equal(entrada.type, "file");
-  assert.equal(entrada.multiple, true);
-  assert.equal(hijos.length, 1, "el aviso va debajo de la caja");
+  assert.deepEqual(hijos.map(h => h.className), ["anexo-ide-aviso", "anexo-ide-etiquetas"], "aviso y etiquetas debajo de la caja");
+  assert.equal(prompt.anexosIde.length, 0);
   assert.match(html, /conectarVozIde\(prompt\);\n\s*conectarAnexosIde\(prompt\);\n\s*enviar\.disabled = true;/);
   assert.equal((html.match(/conectarAnexosIde\(prompt\)/g) || []).length, 1, "solo en «O que você quer fazer?»");
 });

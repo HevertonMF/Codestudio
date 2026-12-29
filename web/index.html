@@ -31994,10 +31994,12 @@ self.addEventListener("fetch", evento => {
           x.send(archivo);
         });
       }
-      async function anexarArchivosCampoIde(campo, archivos, avisar, subir = subirAnexoIde) {
+      // Los anexos quedan en campo.anexosIde (no en el texto): se ven como etiquetas y entran en el pedido al enviarlo
+      async function anexarArchivosCampoIde(campo, archivos, avisar, subir = subirAnexoIde, pintar = () => {}) {
+        campo.anexosIde ||= [];
         const fuera = archivos.filter(a => !TIPOS_ANEXO_IDE.test(a.name)).map(a => a.name);
         const validos = archivos.filter(a => TIPOS_ANEXO_IDE.test(a.name));
-        const usados = Number(campo.dataset.anexosBytes || 0), nuevos = validos.reduce((s, a) => s + a.size, 0);
+        const usados = campo.anexosIde.reduce((s, a) => s + a.tam, 0), nuevos = validos.reduce((s, a) => s + a.size, 0);
         if (usados + nuevos > MAX_ANEXOS_IDE) { avisar(t("Os anexos passam de 300 MB neste pedido.")); return false; }
         const avisoFuera = fuera.length ? t("Só arquivos de texto e PDF: ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
         if (!validos.length) { avisar(avisoFuera); return false; }
@@ -32010,41 +32012,68 @@ self.addEventListener("fetch", evento => {
               : e.error === "grande" ? t("Os anexos passam de 300 MB neste pedido.") : t("Não foi possível enviar {nome}.", { nome: archivo.name }));
             return algum;
           }
-          const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity;
-          const separador = campo.value ? (campo.value.endsWith("\n") ? "\n" : "\n\n") : "";
-          let bloque = bloqueAnexoIde(anexo);
-          if ((campo.value + separador + bloque).length > maximo) bloque = bloqueAnexoIde(anexo, false);
-          if ((campo.value + separador + bloque).length > maximo) { avisar(t("O pedido está cheio: não cabe a referência de {nome}.", { nome: anexo.nombre })); return algum; }
-          campo.value += separador + bloque;
-          campo.dataset.anexosBytes = String(Number(campo.dataset.anexosBytes || 0) + anexo.tam);
-          campo.dispatchEvent(new Event("input", { bubbles: true }));
+          campo.anexosIde.push(anexo);
+          pintar();
           algum = true;
         }
         avisar(avisoFuera);
         return true;
       }
+      // Texto que se envía: lo escrito + el bloque de cada anexo (referencia y extracto). Si no cabe en el límite del
+      // campo, los anexos van solo con la referencia (el archivo entero sigue llegando a las IAs que trabajan en carpeta).
+      function textoConAnexosIde(campo) {
+        const escrito = campo.value.trim(), anexos = campo.anexosIde || [];
+        if (!anexos.length) return escrito;
+        const juntar = completos => [escrito, ...anexos.map(a => bloqueAnexoIde(a, completos))].filter(Boolean).join("\n\n");
+        const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity, completo = juntar(true);
+        return completo.length <= maximo ? completo : juntar(false);
+      }
+      function pintarEtiquetasAnexosIde(campo, contenedor) {
+        const anexos = campo.anexosIde || [];
+        contenedor.replaceChildren(...anexos.map(anexo => {
+          const etiqueta = document.createElement("span"), nombre = document.createElement("span"), quitar = document.createElement("button");
+          etiqueta.className = "anexo-ide-etiqueta";
+          nombre.className = "anexo-ide-nombre"; nombre.textContent = anexo.nombre + " · " + tamanoAnexoIde(anexo.tam); nombre.title = anexo.nombre;
+          quitar.type = "button"; quitar.className = "ide-mini anexo-ide-quitar"; quitar.innerHTML = iconoLucide("x");
+          quitar.setAttribute("aria-label", t("Tirar {nome} do pedido", { nome: anexo.nombre })); quitar.title = quitar.getAttribute("aria-label");
+          quitar.onclick = () => {
+            campo.anexosIde = (campo.anexosIde || []).filter(a => a !== anexo);
+            pintarEtiquetasAnexosIde(campo, contenedor);
+            campo.dispatchEvent(new Event("input", { bubbles: true }));
+            campo.focus();
+          };
+          etiqueta.insertAdjacentHTML("afterbegin", iconoLucide("paperclip"));
+          etiqueta.append(nombre, quitar);
+          return etiqueta;
+        }));
+        contenedor.hidden = !anexos.length;
+      }
       function conectarAnexosIde(campo) {
         if (!campo || campo.dataset.anexosIde) return;
         campo.dataset.anexosIde = "1";
+        campo.anexosIde ||= [];
         const boton = document.createElement("button"), entrada = document.createElement("input"), aviso = document.createElement("small");
+        const etiquetas = document.createElement("div");
         boton.type = "button"; boton.className = "ide-mini voz-ide-boton anexo-ide-boton";
         boton.innerHTML = iconoLucide("paperclip");
         boton.setAttribute("aria-label", t("Anexar arquivo (texto ou PDF, até 300 MB)")); boton.title = t("Anexar arquivo (texto ou PDF, até 300 MB)");
         entrada.type = "file"; entrada.multiple = true; entrada.hidden = true;
         entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml,.pdf";
         aviso.className = "anexo-ide-aviso"; aviso.setAttribute("role", "status"); aviso.hidden = true;
+        etiquetas.className = "anexo-ide-etiquetas"; etiquetas.hidden = true;
         const avisar = texto => { aviso.textContent = texto; aviso.hidden = !texto; };
+        const pintar = () => pintarEtiquetasAnexosIde(campo, etiquetas);
         boton.onclick = () => entrada.click();
         entrada.onchange = async () => {
           const lista = [...entrada.files]; entrada.value = "";
           if (!lista.length) return;
           boton.disabled = true;
-          try { await anexarArchivosCampoIde(campo, lista, avisar); } finally { boton.disabled = false; campo.focus(); }
+          try { await anexarArchivosCampoIde(campo, lista, avisar, subirAnexoIde, pintar); } finally { boton.disabled = false; campo.focus(); }
         };
         const colocar = () => {   // junto al micrófono (su caja va justo después del campo); sin micrófono, después del campo
           if (boton.isConnected || !campo.parentNode) return;
           const caja = campo.nextElementSibling?.classList.contains("voz-ide") ? campo.nextElementSibling : null;
-          if (caja) { caja.append(boton, entrada); caja.after(aviso); } else campo.after(boton, entrada, aviso);
+          if (caja) { caja.append(boton, entrada); caja.after(aviso, etiquetas); } else campo.after(boton, entrada, aviso, etiquetas);
         };
         colocar(); if (!boton.isConnected) { queueMicrotask(colocar); requestAnimationFrame(colocar); }
       }
@@ -35323,7 +35352,7 @@ self.addEventListener("fetch", evento => {
           formulario.append(campo("Prioridade", selectorPrioridade));
           const bruto = nodo("pre", "", "orq-detalle"), usarCode = botonPanel(t("Planejar com agentes disponíveis"), () => {
             if (!proyecto.value || !prompt.value.trim()) { enviar.focus(); return; }
-            void mostrarPlanAlternativo(prompt.value.trim());
+            void mostrarPlanAlternativo(textoConAnexosIde(prompt));
           });
           bruto.hidden = usarCode.hidden = true;
           formulario.append(confirmacion, aviso, bruto, usarCode, enviar);
@@ -35434,7 +35463,7 @@ self.addEventListener("fetch", evento => {
           formulario.onsubmit = async evento => {
             evento.preventDefault();
             if (formulario.hidden || enviar.disabled || !prompt.value.trim() || (requiereProyecto && !proyecto.value)) return;
-            const pedido = prompt.value.trim();
+            const pedido = textoConAnexosIde(prompt);   // lo escrito + los anexos (etiquetas)
             if (esInstalacion()) {
               aviso.textContent = t("Escolha a pasta do código-fonte. A pasta codestudio-app é a instalação.");
               return;
@@ -35491,7 +35520,7 @@ self.addEventListener("fetch", evento => {
                 return;
               } else {
                 const respuesta = await pedirPuente("/ejecutar", { espera: 75000, datos: {
-                  agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: prompt.value.trim(), evitar_sin_cuota: true,
+                  agente, proyecto: proyecto.value, titulo: titulo.value.trim(), prompt: textoConAnexosIde(prompt), evitar_sin_cuota: true,
                   encolar: true, prioridade: selectorPrioridade.value,
                   ...(nuevo ? { nombre_proyecto: nombreProyecto.value.trim() } : {}),
                   ...(configuracion.tarea_id ? { tarea_id: configuracion.tarea_id } : {}),
