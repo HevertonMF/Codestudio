@@ -812,6 +812,8 @@ async function integrarEntrega({ repo, base, base_sha, rama, worktree, agente, t
     for (const otra of leerGuardado().ejecuciones) {
       if (!otra || otra.rama === rama || otra.repo !== repo || otra.estado !== "terminado"
           || otra.integracion === "integrada" || !ramaValida(otra.rama) || otra.agente === agente) continue;
+      // su rama ya está dentro de la rama principal (la juntaron a mano o por otra vía): no hay nada pendiente con ella
+      if (await ancestro(`refs/heads/${otra.rama}`, cabeza.stdout.trim())) continue;
       const suyos = otra.archivos_entrega?.length ? otra.archivos_entrega
         : otra.base_sha ? (await ejecutarGit(repo, ["diff", "--name-only", "-z", `${otra.base_sha}..refs/heads/${otra.rama}`],
             { timeout: 30_000 })).stdout.split("\0").filter(Boolean) : [];

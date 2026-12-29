@@ -1598,6 +1598,41 @@ test("fila: prioridade depois chegada, persiste, cancelar só espera e não apag
   assert.ok(!pedidos.some(x => x.includes("pedido normal")), "cancelado não foi despachado");
 });
 
+test("conflicto: una entrega antigua que ya está en la rama principal no bloquea la nueva", async () => {
+  ponerOrca({ listo: false });
+  modoDirecto("calculadora");
+  const sucio = path.join(repo, "sin-guardar-ya-integrada.txt");
+  fs.writeFileSync(path.join(repo, "calculadora_iva.py"), "# base ya integrada\n");
+  git(repo, "add", "calculadora_iva.py");
+  git(repo, "commit", "-q", "-m", "Base ya integrada");
+  fs.writeFileSync(sucio, "sin guardar\n");
+  try {
+    // 1) entrega de Codex que no se integró sola (carpeta sucia) y después se juntó a mano en la rama principal
+    const vieja = await post("/pc/orquestacion/ejecutar", { agente: "codex", prompt: "Crear calculadora_iva.py", proyecto: PROYECTO });
+    const ev = await esperar(async () => { const v = await ejecucion(vieja.cuerpo.id);
+      return v.estado === "terminado" && v.integracion === "no_integrada" && v; }, { ms: 45000, revisar: false });
+    git(repo, "merge", "--ff-only", "-q", `refs/heads/${ev.rama}`);
+    // después de juntarla, la rama principal sigue: así la entrega nueva tiene un cambio real en el mismo archivo
+    fs.writeFileSync(path.join(repo, "calculadora_iva.py"), "# depois de juntar a entrega antiga\n");
+    git(repo, "commit", "-q", "-am", "Sigue la rama principal");
+    // 2) entrega nueva de Claude sobre la rama principal, en el mismo archivo
+    const nueva = await post("/pc/orquestacion/ejecutar", { agente: "claude", prompt: "Crear calculadora_iva.py", proyecto: PROYECTO });
+    const en = await esperar(async () => { const v = await ejecucion(nueva.cuerpo.id);
+      return ["terminado", "error"].includes(v.estado) && v; }, { ms: 45000, revisar: false });
+    assert.equal(en.estado, "terminado", JSON.stringify({ error: en.error, integracion: en.integracion, aviso: en.aviso_integracion }));
+    fs.rmSync(sucio, { force: true });
+    const intento = await post("/pc/orquestacion/recuperar-entrega", { id: nueva.cuerpo.id });
+    assert.equal(intento.status, 200, JSON.stringify(intento.cuerpo));
+    assert.equal(intento.cuerpo.integracion, "integrada", intento.cuerpo.aviso_integracion);
+    assert.equal(git(repo, "rev-parse", "HEAD").trim(), git(repo, "rev-parse", `refs/heads/${en.rama}`).trim(), "la nueva quedó en la carpeta principal");
+  } finally {
+    fs.rmSync(sucio, { force: true });
+    // la carpeta principal queda con un contenido propio: las pruebas siguientes tienen un cambio real que entregar
+    fs.writeFileSync(path.join(repo, "calculadora_iva.py"), "# despues de la prueba ya integrada\n");
+    git(repo, "commit", "-q", "-am", "Despues de la prueba ya integrada");
+  }
+});
+
 test("revisão cruzada: outro agente só leitura, parecer guardado e reprovada não junta", async () => {
   ponerOrca({ listo: false });
   modoDirecto("calculadora");
