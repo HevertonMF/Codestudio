@@ -219,3 +219,13 @@
 .es-programa .ide-comando-oficial { padding-inline: 16px; }
 /* Limpar a busca (Admin): só ícone, dentro do campo; centraliza também na vertical (some com o atributo hidden). */
 .es-programa #admFiltroLimpar:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Luz do cursor (cartões e painéis): com o mouse em cima, a borda inteira acende com as duas cores, que seguem girando;
+   antes era só um arco, que ficava parado pela metade quando o mouse parava. */
+.es-programa .luz-cursor::after {
+  background: conic-gradient(from var(--angulo, 0deg), var(--acento), var(--acento-2), var(--acento)) !important;
+}
+
+/* Anexar arquivo de texto no pedido (ao lado do microfone): mesmo círculo do microfone; aviso logo abaixo. */
+.es-programa .anexo-ide-boton > svg.icono-linea { margin-inline: 0 !important; }
+.es-programa .anexo-ide-aviso { display: block; margin-top: 4px; font-size: 13px; color: var(--ed-texto-secundario, var(--muted)); }

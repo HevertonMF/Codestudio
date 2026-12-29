@@ -31960,6 +31960,56 @@ self.addEventListener("fetch", evento => {
         red: "Sem internet para transcrever o áudio.",
         grande: "O áudio ficou longo demais. Grave em partes menores.",
       };
+      // ---- Anexar archivos de texto a un pedido (al lado del micrófono) ----
+      // El contenido entra en el propio texto, en un bloque «[Anexo: nombre] … [Fim do anexo]», así llega al jefe y a
+      // todas las IAs del equipo. Si no cabe en el límite del campo, se avisa y no se corta nada. Imágenes y PDF no.
+      Object.assign(ICONOS_LUCIDE, { "paperclip": '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>' });
+      const TIPOS_ANEXO_IDE = /\.(txt|md|json|csv|html?|css|js|mjs|ts|php|py|java|sql|xml|ya?ml)$/i;
+      const bloqueAnexoIde = (nombre, texto) => "[Anexo: " + nombre + "]\n" + String(texto).replace(/\s+$/, "") + "\n[Fim do anexo]";
+      async function anexarArchivosCampoIde(campo, archivos, avisar) {
+        const bloques = [], fuera = [];
+        for (const archivo of archivos) {
+          if (!TIPOS_ANEXO_IDE.test(archivo.name)) { fuera.push(archivo.name); continue; }
+          bloques.push(bloqueAnexoIde(archivo.name, await archivo.text()));
+        }
+        const avisoFuera = fuera.length ? t("Só arquivos de texto (txt, md, json, código…): ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
+        if (!bloques.length) { avisar(avisoFuera); return false; }
+        const nuevo = campo.value + (campo.value ? (campo.value.endsWith("\n") ? "\n" : "\n\n") : "") + bloques.join("\n\n");
+        const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity;
+        if (nuevo.length > maximo) {
+          avisar(t("O anexo não cabe no pedido: ficaria com {n} de {max} caracteres.", { n: nuevo.length, max: maximo }));
+          return false;
+        }
+        campo.value = nuevo;
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+        avisar(avisoFuera);
+        return true;
+      }
+      function conectarAnexosIde(campo) {
+        if (!campo || campo.dataset.anexosIde) return;
+        campo.dataset.anexosIde = "1";
+        const boton = document.createElement("button"), entrada = document.createElement("input"), aviso = document.createElement("small");
+        boton.type = "button"; boton.className = "ide-mini voz-ide-boton anexo-ide-boton";
+        boton.innerHTML = iconoLucide("paperclip");
+        boton.setAttribute("aria-label", t("Anexar arquivo de texto")); boton.title = t("Anexar arquivo de texto");
+        entrada.type = "file"; entrada.multiple = true; entrada.hidden = true;
+        entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml";
+        aviso.className = "anexo-ide-aviso"; aviso.setAttribute("role", "status"); aviso.hidden = true;
+        const avisar = texto => { aviso.textContent = texto; aviso.hidden = !texto; };
+        boton.onclick = () => entrada.click();
+        entrada.onchange = async () => {
+          const lista = [...entrada.files]; entrada.value = "";
+          if (lista.length) await anexarArchivosCampoIde(campo, lista, avisar);
+          campo.focus();
+        };
+        const colocar = () => {   // junto al micrófono (su caja va justo después del campo); sin micrófono, después del campo
+          if (boton.isConnected || !campo.parentNode) return;
+          const caja = campo.nextElementSibling?.classList.contains("voz-ide") ? campo.nextElementSibling : null;
+          if (caja) { caja.append(boton, entrada); caja.after(aviso); } else campo.after(boton, entrada, aviso);
+        };
+        colocar(); if (!boton.isConnected) { queueMicrotask(colocar); requestAnimationFrame(colocar); }
+      }
+
       function conectarVozIde(campo, enviar = "form") {
         if (!window.codestudioNativo || !campo || campo.dataset.vozIde) return;
         campo.dataset.vozIde = "1";
@@ -35216,6 +35266,7 @@ self.addEventListener("fetch", evento => {
           }
           prompt.required = true;
           conectarVozIde(prompt);
+          conectarAnexosIde(prompt);
           enviar.disabled = true;
           if (desdeInicio) {
             const destino = nodo("div", "", "orq-destino-tarea");

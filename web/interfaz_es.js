@@ -3105,5 +3105,8 @@ window.INTERFAZ_ES = {
  "Levar para a pasta e executar": "Llevar a la carpeta y ejecutar",
  "Executar a pasta como está": "Ejecutar la carpeta tal como está",
  "{n} arquivo(s) de Projetos estão diferentes da pasta {pasta}. O site roda com os arquivos da pasta.": "{n} archivo(s) de Proyectos son distintos de la carpeta {pasta}. El sitio se ejecuta con los archivos de la carpeta.",
- "Levar grava só esses arquivos na pasta, depois de salvar um ponto de restauração. Nada é apagado.": "Llevar graba solo esos archivos en la carpeta, después de guardar un punto de restauración. No se borra nada."
+ "Levar grava só esses arquivos na pasta, depois de salvar um ponto de restauração. Nada é apagado.": "Llevar graba solo esos archivos en la carpeta, después de guardar un punto de restauración. No se borra nada.",
+ "Anexar arquivo de texto": "Adjuntar archivo de texto",
+ "Só arquivos de texto (txt, md, json, código…): ficou de fora {lista}.": "Solo archivos de texto (txt, md, json, código…): quedó fuera {lista}.",
+ "O anexo não cabe no pedido: ficaria com {n} de {max} caracteres.": "El adjunto no cabe en el pedido: quedaría con {n} de {max} caracteres."
 };
