@@ -3122,5 +3122,8 @@ window.INTERFAZ_ES = {
  "Preparando o vídeo {nome} (quadros e áudio)…": "Preparando el vídeo {nome} (cuadros y audio)…",
  "Lendo a imagem {nome}…": "Leyendo la imagen {nome}…",
  "Anexar arquivo (texto, PDF, imagem ou vídeo, até 300 MB)": "Adjuntar archivo (texto, PDF, imagen o vídeo, hasta 300 MB)",
- "{nome} não é um arquivo válido (o conteúdo não bate com o tipo).": "{nome} no es un archivo válido (el contenido no coincide con el tipo)."
+ "{nome} não é um arquivo válido (o conteúdo não bate com o tipo).": "{nome} no es un archivo válido (el contenido no coincide con el tipo).",
+ "Atualizado do orquestrador: {lista}": "Actualizado desde el orquestador: {lista}",
+ "{nome} mudou no orquestrador, mas tem edições suas em Projetos.": "{nome} cambió en el orquestador, pero tiene ediciones tuyas en Proyectos.",
+ "Atualizar mesmo assim": "Actualizar de todos modos"
 };

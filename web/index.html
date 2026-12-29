@@ -28238,6 +28238,7 @@ self.addEventListener("fetch", evento => {
         try { ejLista = (await api("/api/ejercicios" + (ejBusqueda ? "?q=" + encodeURIComponent(ejBusqueda) : ""))).ejercicios; st.textContent = ""; }
         catch (e) { ejLista = []; st.textContent = errorApi(e); }
         dibujarLista();
+        if (window.codestudioNativo && !ejBusqueda) void sincronizarOrquestadorIde();   // lo que el orquestador cambió aparece solo
       }
       function dibujarLista() {
         const cuadricula = $("#ejCuadricula"); if (!cuadricula) return;
@@ -28709,6 +28710,74 @@ self.addEventListener("fetch", evento => {
           if ($("#ejStatus")) $("#ejStatus").textContent = mensaje;
         };
       }
+      // ---- Projetos se actualiza solo con las carpetas del orquestador (~/Codestudio/projetos) ----
+      // Al abrir Projetos (y cada 2 minutos mientras está a la vista) se mira la firma de cada carpeta (rutas, tamaños y
+      // fechas de lo importable); si cambió desde la última importación, el proyecto se actualiza (o se crea). Si la
+      // persona lo editó en Projetos después de la última importación, no se pisa: queda un aviso con «Atualizar mesmo
+      // assim». La firma y la fecha de la última importación quedan en este PC (localStorage del programa).
+      const CLAVE_SINCRONIA_ORQ = "codestudioSincroniaOrquestador";
+      const leerSincroniaOrq = () => { try { return JSON.parse(localStorage.getItem(CLAVE_SINCRONIA_ORQ)) || {}; } catch (_) { return {}; } };
+      const guardarSincroniaOrq = d => { try { localStorage.setItem(CLAVE_SINCRONIA_ORQ, JSON.stringify(d)); } catch (_) {} };
+      function firmaArbolOrq(lista) {
+        let h = 5381;
+        for (const a of [...lista].sort((x, y) => x.ruta.localeCompare(y.ruta))) for (const c of a.ruta + "|" + (a.tam || 0) + "|" + Math.round(a.mtime || 0) + ";")
+          h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+        return lista.length + "-" + h.toString(16);
+      }
+      async function importarUnoOrq(p, idExistente) {
+        const datos = ejercicioDeProyectoOrq(p, await leerProyectoOrq(p));
+        datos.archivos = await apartarGrandes(datos.archivos, [], null);
+        if (idExistente) await api("/api/ejercicios/" + idExistente, { method: "PUT", body: JSON.stringify(datos) });
+        else await api("/api/ejercicios", { method: "POST", body: JSON.stringify(datos) });
+        return datos.slug;
+      }
+      let sincronizandoOrq = false, ultimaSincroniaOrq = -Infinity;
+      async function sincronizarOrquestadorIde({ forzar = [] } = {}) {
+        if (!window.codestudioNativo || sincronizandoOrq || !tokenPuenteIde()) return;
+        if (!forzar.length && Date.now() - ultimaSincroniaOrq < 30_000) return;   // como mucho cada 30 s (búsquedas, recargas)
+        sincronizandoOrq = true; ultimaSincroniaOrq = Date.now();
+        try {
+          const { proyectos } = await solicitarPuenteIde("/proyectos");
+          const delOrq = comoLista(proyectos).filter(esProyectoOrquestador);
+          if (!delOrq.length) return;
+          const slugs = new Map(comoLista((await api("/api/ejercicios?slugs=1")).ejercicios).filter(x => x.slug).map(x => [x.slug, x.id]));
+          const fechas = new Map(comoLista((await api("/api/ejercicios")).ejercicios).map(x => [x.id, x.actualizado_en]));
+          const sincronia = leerSincroniaOrq(), hechos = [], editados = [];
+          for (const p of delOrq) {
+            const slug = "orquestrador-" + p.id, id = slugs.get(slug), antes = sincronia[slug];
+            let arbol; try { arbol = archivosImportablesOrq((await solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto: p.id }))).archivos); } catch (_) { continue; }
+            const firma = firmaArbolOrq(arbol);
+            if (id && antes?.firma === firma && !forzar.includes(slug)) continue;   // nada nuevo en la carpeta
+            if (id && antes && antes.actualizado !== fechas.get(id) && !forzar.includes(slug)) { editados.push({ slug, nombre: p.nombre || p.id }); continue; }
+            try { await importarUnoOrq({ ...p, arbol }, id); hechos.push({ slug, nombre: p.nombre || p.id, firma }); } catch (_) {}
+          }
+          if (hechos.length) {
+            const nuevas = new Map(comoLista((await api("/api/ejercicios")).ejercicios).map(x => [x.id, x.actualizado_en]));
+            const ids = new Map(comoLista((await api("/api/ejercicios?slugs=1")).ejercicios).filter(x => x.slug).map(x => [x.slug, x.id]));
+            for (const h of hechos) sincronia[h.slug] = { firma: h.firma, actualizado: nuevas.get(ids.get(h.slug)) };
+            guardarSincroniaOrq(sincronia);
+          }
+          avisarSincroniaOrq(hechos, editados);
+          if (hechos.length && $("#ejCuadricula")) { ejLista = null; sincronizandoOrq = false; await cargarLista(); }
+        } catch (_) {
+          // sin puente o sin sesión: Projetos sigue como estaba
+        } finally { sincronizandoOrq = false; }
+      }
+      function avisarSincroniaOrq(hechos, editados) {
+        const st = $("#ejStatus"); if (!st) return;
+        let caja = $("#ejAvisoOrq");
+        if (!caja) { caja = document.createElement("div"); caja.id = "ejAvisoOrq"; caja.className = "ej-aviso-orq"; caja.setAttribute("role", "status"); st.after(caja); }
+        caja.replaceChildren();
+        if (hechos.length) caja.append(textoFaseIde("p", t("Atualizado do orquestrador: {lista}", { lista: hechos.map(h => h.nombre).join(", ") }), "muted"));
+        for (const e of editados) {
+          const linha = textoFaseIde("p", t("{nome} mudou no orquestrador, mas tem edições suas em Projetos.", { nome: e.nombre }));
+          const botao = botonFaseIde(t("Atualizar mesmo assim"), () => { botao.disabled = true; void sincronizarOrquestadorIde({ forzar: [e.slug] }); });
+          linha.append(" ", botao); caja.append(linha);
+        }
+        caja.hidden = !caja.childNodes.length;
+      }
+      setInterval(() => { if ($("#ejercicios.active #ejCuadricula") && !document.hidden) void sincronizarOrquestadorIde(); }, 120_000);
+
       async function exportarTodo() {
         const st = $("#ejStatus"); st.textContent = t("Carregando…");
         try {

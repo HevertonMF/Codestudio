@@ -19,7 +19,7 @@ const textos = n => todos(n).map(h => h.textContent).join(" | ");
 function entorno({ proyectos, arboles, contenidos, existentes = [] }) {
   const llamadas = [], estado = nodo("p");
   const contexto = {
-    URLSearchParams, llamadas, dialogos: [], comoLista: v => Array.isArray(v) ? v : [],
+    URLSearchParams, setInterval() {}, llamadas, dialogos: [], comoLista: v => Array.isArray(v) ? v : [],
     t: (x, v) => x.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ""), ext: c => (c.split(".").pop() || "").toLowerCase(),
     errorApi: e => "erro " + e.status, apartarGrandes: async a => a, cargarLista: async () => { contexto.recargado = true; },
     $: sel => sel === "#ejStatus" ? estado : null, estado,

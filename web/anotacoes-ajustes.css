@@ -245,3 +245,8 @@
 .es-programa .anexo-ide-quitar { display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 22px !important; height: 22px !important; min-width: 22px; min-height: 22px !important; padding: 0 !important; border-radius: 50% !important; }
 .es-programa .anexo-ide-quitar > svg.icono-linea { width: 12px; height: 12px; margin: 0 !important; }
+
+/* Projetos: aviso da sincronização com o orquestrador (atualizados e os que têm edições em Projetos). */
+.es-programa .ej-aviso-orq { display: grid; gap: 6px; margin: 4px 0 12px; }
+.es-programa .ej-aviso-orq[hidden] { display: none; }
+.es-programa .ej-aviso-orq p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
