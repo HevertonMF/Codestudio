@@ -88,6 +88,24 @@
   width: 12px !important;
   height: 12px !important;
 }
+/* Aba selecionada: o vidro põe um brilho depois do X, então o X é o último botão (não o último elemento) */
+.es-programa .ide-pestana > .ide-mini:last-of-type {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 6px 0 2px !important;
+  border-radius: 50% !important;
+  background: var(--ed-fondo, #0b1220) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45) !important;
+}
+.es-programa .ide-pestana > .ide-mini:last-of-type > svg {
+  width: 12px !important;
+  height: 12px !important;
+}
 
 /* Barra principal expandida: volta o layout com nome ao lado do ícone (as regras de círculo valem só recolhida) */
 .es-programa #app.con-actividad-ampliada #barraActividad .boton-actividad:not([aria-pressed="true"]) {

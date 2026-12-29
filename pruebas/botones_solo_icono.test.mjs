@@ -71,3 +71,10 @@ test("solo en el programa y el CSS centra el icono, el X de los diálogos y el e
   assert.match(css, /\.es-programa \.ide-comando-oficial \{ padding-inline: 16px; \}/);
   assert.match(css, /\.es-programa #admFiltroLimpar:not\(\[hidden\]\) \{ display: inline-flex; align-items: center; justify-content: center; \}/);
 });
+
+test("el X de la pestaña seleccionada también es un círculo (el vidrio pone un brillo después del X)", () => {
+  const bloque = css.match(/\.es-programa \.ide-pestana > \.ide-mini:last-of-type \{([^}]*)\}/)[1];
+  const viejo = css.match(/\.es-programa \.ide-pestana > \.ide-mini:last-child \{([^}]*)\}/)[1];
+  assert.equal(bloque.trim(), viejo.trim(), "las mismas declaraciones del círculo de las otras pestañas");
+  assert.match(css, /\.es-programa \.ide-pestana > \.ide-mini:last-of-type > svg \{\s*width: 12px !important;\s*height: 12px !important;\s*\}/);
+});
