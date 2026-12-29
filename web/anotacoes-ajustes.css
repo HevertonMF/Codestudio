@@ -185,3 +185,19 @@
 .ide-php-llevar .ide-php-llevar-lista { margin: 8px 0 12px; padding-left: 20px; max-height: 32dvh; overflow: auto; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 .ide-php-llevar .ide-php-llevar-lista li { padding: 2px 0; }
 .ide-php-llevar .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Botões só de ícone em todo o programa (marcados com data-solo-icono por vigilarBotonesSoloIconoIde): o ícone fica no
+   centro exato, sem a margem de 6 px pensada para ícone + texto. Tamanho, cor e posição do botão não mudam. */
+.es-programa button[data-solo-icono] > svg.icono-linea { margin-inline: 0 !important; vertical-align: middle; }
+.es-programa button[data-solo-icono] { justify-content: center; align-items: center; }
+/* Os que têm o nome escondido dentro (ferramentas do topo e o sino de Notificações): a mesma centralização. */
+.es-programa :is(#accionesEditorPrograma .boton-programa, #actividadAvisos) > svg.icono-linea { margin-inline: 0 !important; }
+/* X de fechar dos diálogos do Editor: círculo de 44 px (os mesmos 44 px de alvo de hoje) com o ícone no centro. */
+.es-programa .ide-fase-dialogo .ide-fase-cabecera > button[data-solo-icono] {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50% !important;
+}
+/* Executar e Depurar (botões de vidro do topo do Editor): os 16 px laterais que o pacote pede (px-4 não está no CSS carregado). */
+.es-programa .ide-comando-oficial { padding-inline: 16px; }
+/* Limpar a busca (Admin): só ícone, dentro do campo; centraliza também na vertical (some com o atributo hidden). */
+.es-programa #admFiltroLimpar:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }

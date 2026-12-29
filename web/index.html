@@ -37732,9 +37732,34 @@ self.addEventListener("fetch", evento => {
         return { alternar, abrirPanel };
       }
 
+      // ---- Botones solo de icono: el icono va al centro exacto ----
+      // «button .icono-linea» deja 6 px a la derecha del icono (pensado para icono + texto); en un botón sin texto lo
+      // empujaba 3 px a la izquierda. Se marcan con data-solo-icono, también los que aparecen después (menús, paneles,
+      // diálogos), y el CSS del programa les quita ese margen. El editor de código (CodeMirror) no se revisa.
+      function marcarSoloIconoIde(boton) {
+        const solo = !!boton.querySelector(":scope > svg.icono-linea") && !boton.textContent.trim();
+        if (solo !== boton.hasAttribute("data-solo-icono")) boton.toggleAttribute("data-solo-icono", solo);
+      }
+      function vigilarBotonesSoloIconoIde() {
+        const revisar = nodo => {
+          if (nodo.nodeType !== 1 || nodo.closest(".CodeMirror")) return;
+          if (nodo.tagName === "BUTTON") marcarSoloIconoIde(nodo);
+          for (const boton of nodo.getElementsByTagName("button")) if (!boton.closest(".CodeMirror")) marcarSoloIconoIde(boton);
+        };
+        revisar(document.body);
+        new MutationObserver(cambios => {
+          for (const cambio of cambios) {
+            const boton = cambio.target.nodeType === 1 ? cambio.target.closest("button") : null;   // el contenido de un botón cambió
+            if (boton) marcarSoloIconoIde(boton);
+            for (const nodo of cambio.addedNodes) revisar(nodo);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      }
+
       function iniciarEntornoEscritorio() {
         if (!window.codestudioNativo) return;
         document.body.classList.add("escritorio-nativo", "es-programa");
+        vigilarBotonesSoloIconoIde();
         const modulo = textoFaseIde("section", "", "view");
         modulo.id = "crm";
         const orquestacion = textoFaseIde("section", "", "view");
