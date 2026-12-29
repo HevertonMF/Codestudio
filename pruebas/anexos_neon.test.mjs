@@ -68,3 +68,18 @@ test("la luz del cursor enciende la borda entera (sin parte apagada)", () => {
   assert.doesNotMatch(regla, /transparent/);
   assert.match(css, /\.es-programa \.anexo-ide-boton > svg\.icono-linea \{ margin-inline: 0 !important; \}/);
 });
+
+test("en un panel que rueda, la luz queda en el contorno visible", () => {
+  const regla = css.match(/\.es-programa \.luz-cursor::after, \.es-programa \.luz-cursor::before \{([^}]*)\}/)[1];
+  assert.match(regla, /top: var\(--luz-rolagem, 0px\);/);
+  assert.match(regla, /bottom: calc\(var\(--luz-rolagem, 0px\) \* -1\);/);
+  const oyente = html.match(/addEventListener\("scroll", evento => \{[^]*?\}, \{ passive: true, capture: true \}\);/)[0];
+  const estilos = {};
+  const el = { scrollTop: 650, matches: s => s === "SEL", style: { setProperty: (k, v) => { estilos[k] = v; } } };
+  let f;
+  runInNewContext(oyente, { SELECTOR_LUZ: "SEL", Element: Object, addEventListener: (_, g) => { f = g; } });
+  Object.setPrototypeOf(el, Object.prototype);
+  for (let vez = 0; vez < 2; vez++) f({ target: el });
+  assert.deepEqual(estilos, { "--luz-rolagem": "650px" });
+  f({ target: { ...el, matches: () => false, style: { setProperty: () => { throw new Error("no debía"); } } } });
+});

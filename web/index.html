@@ -7823,6 +7823,12 @@ SOFTWARE.
         if (!luzReloj) luzReloj = requestAnimationFrame(pintarLuzCursor);
       }, { passive: true });
       for (const evento of ["scroll", "resize"]) addEventListener(evento, () => { luzRect = null; }, { passive: true, capture: true });
+      // Paneles con luz que ruedan (Orquestração): el borde de luz es absoluto y rodaba con el contenido, quedando a la
+      // mitad; --luz-rolagem lo deja pegado al contorno visible (el CSS lo usa en ::before y ::after)
+      addEventListener("scroll", evento => {
+        const el = evento.target;
+        if (el instanceof Element && el.matches(SELECTOR_LUZ)) el.style.setProperty("--luz-rolagem", el.scrollTop + "px");
+      }, { passive: true, capture: true });
       function escaparHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
       function formatear(v) { return typeof v === "string" ? '"' + v + '"' : JSON.stringify(v); }
       function claseNivel(n) { return n === "fácil" ? "easy" : n === "médio" ? "medium" : "hard"; }

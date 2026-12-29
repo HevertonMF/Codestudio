@@ -229,3 +229,8 @@
 /* Anexar arquivo de texto no pedido (ao lado do microfone): mesmo círculo do microfone; aviso logo abaixo. */
 .es-programa .anexo-ide-boton > svg.icono-linea { margin-inline: 0 !important; }
 .es-programa .anexo-ide-aviso { display: block; margin-top: 4px; font-size: 13px; color: var(--ed-texto-secundario, var(--muted)); }
+/* Painéis com luz que rolam: a borda e o brilho acompanham a rolagem e ficam no contorno visível (--luz-rolagem). */
+.es-programa .luz-cursor::after, .es-programa .luz-cursor::before {
+  top: var(--luz-rolagem, 0px);
+  bottom: calc(var(--luz-rolagem, 0px) * -1);
+}
