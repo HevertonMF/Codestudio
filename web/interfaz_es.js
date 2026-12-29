@@ -3096,5 +3096,6 @@ window.INTERFAZ_ES = {
  "Importando {i} de {n}: {nome}…": "Importando {i} de {n}: {nome}…",
  "{novos} importados, {atualizados} atualizados.": "{novos} importados, {atualizados} actualizados.",
  "Com erro: {lista}": "Con error: {lista}",
- "Importar": "Importar"
+ "Importar": "Importar",
+ "PHP roda no PC: abra a pasta do projeto no Editor (Abrir pasta do PC…) e clique em Executar.": "PHP se ejecuta en el PC: abre la carpeta del proyecto en el Editor (Abrir carpeta del PC…) y pulsa Ejecutar."
 };

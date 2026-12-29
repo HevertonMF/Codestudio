@@ -11730,6 +11730,12 @@ SOFTWARE.
         if (window.codestudioNativo && est.pc && !comprobar && !depuracion && ext(rutaEjecutar) === "py") {
           return ejecutarArchivoPcIde(rutaEjecutar);
         }
+        // PHP: el servidor del propio proyecto corre en el PC; en Projetos los archivos son una copia del programa
+        if (window.codestudioNativo && !comprobar && !depuracion && ext(rutaEjecutar) === "php") {
+          if (est.pc) return ejecutarArchivoPcIde(rutaEjecutar);
+          estadoIde(t("PHP roda no PC: abra a pasta do projeto no Editor (Abrir pasta do PC…) e clique em Executar."));
+          return;
+        }
         const entrada = est.archivos.find(archivo => archivo.ruta === rutaEjecutar);
         const extensionEntrada = ext(rutaEjecutar);
         if (est.pc && entrada && !entrada.binario) {
@@ -22788,6 +22794,36 @@ self.addEventListener("fetch", evento => {
         return true;
       }
 
+      // ---- PHP en el PC: el servidor del propio proyecto (php -S) en un puerto libre ----
+      // Raíz del sitio: public/ si el proyecto tiene public/index.php; si no, la carpeta del archivo. Con router.php en
+      // esa raíz, va como router (sitios que deciden la página por la ruta, como Web Samara). camino: la página que se abre.
+      function servidorPhpIde(rutas, ruta) {
+        const hay = new Set(rutas);
+        const raiz = hay.has("public/index.php") ? "public" : ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/")) : "";
+        const prefijo = raiz ? raiz + "/" : "";
+        const router = hay.has(prefijo + "router.php") ? prefijo + "router.php" : "";
+        const dentro = ruta.startsWith(prefijo) ? ruta.slice(prefijo.length) : "";
+        const camino = router ? "/" : "/" + dentro.replace(/(^|\/)index\.php$/, "$1");
+        return { raiz: raiz || ".", router, camino };
+      }
+      // El puerto lo elige el sistema (puerto 0) con el propio PHP; la primera línea avisa la dirección a la pantalla.
+      function comandoServidorPhpIde({ raiz, router, camino }) {
+        const libre = "php -r " + citarBashIde('$s=stream_socket_server("tcp://127.0.0.1:0");echo explode(":",stream_socket_get_name($s,false))[1];');
+        return "p=$(" + libre + ") && echo \"Codestudio: servidor PHP em http://127.0.0.1:$p\"" + citarBashIde(camino)
+          + " && exec php -d display_errors=1 -S \"127.0.0.1:$p\" -t " + citarBashIde(raiz) + (router ? " " + citarBashIde(router) : "");
+      }
+      // Solo la línea que escribe el propio comando de Executar: la dirección se autoriza como si se escribiera en la barra
+      function detectarPhpTerminalIde(est, sesion, fragmento) {
+        const texto = (sesion.salidaPhp || "") + fragmento;
+        const encontrado = texto.match(/Codestudio: servidor PHP em (http:\/\/127\.0\.0\.1:\d{1,5}\/[^\s]*)/);
+        sesion.salidaPhp = texto.slice(texto.lastIndexOf("\n") + 1).slice(-300);
+        if (!encontrado) return;
+        est.phpPendiente = false;
+        const api = apiNavweb();
+        if (!api || ide !== est || est.procesoSalidaPc !== sesion) return;
+        void api.direccion(encontrado[1]).then(url => { if (url && ide === est) abrirNavegadorIde(url); }).catch(() => {});
+      }
+
       function detectarFlaskTerminalIde(est, sesion, fragmento) {
         const texto = (sesion.salidaFlask || "") + fragmento;
         const limpio = texto.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
@@ -22912,6 +22948,11 @@ self.addEventListener("fetch", evento => {
         let comando;
         if (extension === "py" && window.codestudioNativo && est.pc) comando = comandoPythonLocalIde(ruta, ejecutores.py);
         else if (Object.hasOwn(ejecutores, extension)) comando = ejecutores[extension] + " " + archivo;
+        else if (extension === "php" && window.codestudioNativo && est.pc) {
+          const servidor = servidorPhpIde(est.archivos.map(x => x.ruta), ruta);
+          comando = comandoServidorPhpIde(servidor);
+          est.phpPendiente = true;   // detectarPhpTerminalIde abre el Navegador cuando el servidor avisa su dirección
+        }
         else if (extension === "java") {
           const paquete = (est.docs.get(ruta)?.getValue() ?? a?.contenido ?? "")
             .match(/^\s*package\s+([\w.]+)\s*;/m)?.[1];
@@ -22921,6 +22962,7 @@ self.addEventListener("fetch", evento => {
             : "javac " + archivo + " && java -cp " + citarBashIde(carpeta) + " " + citarBashIde(clase);
         }
         if (!comando) { estadoIde(t("Escolha um arquivo Python, JavaScript, Bash ou Java.")); return; }
+        if (extension !== "php") est.phpPendiente = false;
         if (perfil?.ruta === ruta) {
           if (perfil.argumentos) comando += " " + perfil.argumentos.split(/\r?\n/).map(citarBashIde).join(" ");
           try { comando = await aplicarEntornoPerfilIde(est, comando, ruta, perfil); }
@@ -22974,6 +23016,7 @@ self.addEventListener("fetch", evento => {
               else if (evento.t === "fin") resolver(evento.codigo);
               else if (evento.t === "out" || evento.t === "err") {
                 if (!grabacion && !proceso.detener) detectarFlaskTerminalIde(est, proceso, evento.d);
+                if (!grabacion && !proceso.detener && est.phpPendiente) detectarPhpTerminalIde(est, proceso, evento.d);
                 terminalEscribir(est, evento.d, evento.t === "err" ? "ide-error" : undefined);
               }
             };
