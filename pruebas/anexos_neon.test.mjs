@@ -25,19 +25,19 @@ const subidor = (extractos = {}) => { const subidos = []; let n = 0;
 test("cada archivo sube al PC y queda en la lista de anexos; el campo no cambia", async () => {
   const c = entorno(), f = campo("Faça o site."), avisos = [], { subir, subidos } = subidor({ "spec.pdf": "Especificação\nCores: azul\n\n", "dados.json": "{}" });
   let pintadas = 0;
-  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.pdf", 12 * 1048576), archivo("foto.png"), archivo("dados.json", 2048)], m => avisos.push(m), subir, () => pintadas++), true);
+  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.pdf", 12 * 1048576), archivo("programa.exe"), archivo("dados.json", 2048)], m => avisos.push(m), subir, () => pintadas++), true);
   assert.deepEqual(subidos, ["spec.pdf", "dados.json"]);
   assert.equal(f.value, "Faça o site.", "el campo muestra solo lo escrito");
   assert.deepEqual(Array.from(f.anexosIde, a => a.nombre), ["spec.pdf", "dados.json"]);
   assert.equal(pintadas, 2);
   assert.ok(avisos.includes("Enviando spec.pdf… 50%"));
   assert.ok(avisos.includes("Lendo as imagens do PDF spec.pdf…"), "al terminar de subir un PDF, avisa que lee las imágenes");
-  assert.equal(avisos.at(-1), "Só arquivos de texto e PDF: ficou de fora foto.png.");
+  assert.equal(avisos.at(-1), "Só texto, PDF, imagens e vídeos: ficou de fora programa.exe.");
   // al enviar: lo escrito + cada anexo con su extracto
   assert.equal(c.textoConAnexosIde(f), "Faça o site.\n\n[Anexo: spec.pdf · 12,0 MB · a1b2c3d4e5f1]\nEspecificação\nCores: azul\n[Fim do anexo]"
     + "\n\n[Anexo: dados.json · 2,0 KB · a1b2c3d4e5f2]\n{}\n[Fim do anexo]");
   assert.equal(c.textoConAnexosIde(campo("  Só texto  ")), "Só texto");
-  assert.ok(c.TIPOS_ANEXO_IDE.test("relatorio.PDF") && c.TIPOS_ANEXO_IDE.test("index.php") && !c.TIPOS_ANEXO_IDE.test("video.mp4"));
+  assert.ok(c.TIPOS_ANEXO_IDE.test("relatorio.PDF") && c.TIPOS_ANEXO_IDE.test("index.php") && c.TIPOS_ANEXO_IDE.test("aula.MP4") && c.TIPOS_ANEXO_IDE.test("foto.jpeg") && !c.TIPOS_ANEXO_IDE.test("programa.exe"));
 });
 
 test("300 MB por pedido; sin sitio para el extracto se envía solo la referencia; errores de la puente claros", async () => {
@@ -55,7 +55,7 @@ test("300 MB por pedido; sin sitio para el extracto se envía solo la referencia
   await c.anexarArchivosCampoIde(sinPc, [archivo("a.txt")], m => msg.push(m), async () => { throw Object.assign(new Error("token"), { error: "token" }); });
   assert.deepEqual([sinPc.anexosIde.length, msg.at(-1)], [0, "Conecte o PC para anexar arquivos."]);
   await c.anexarArchivosCampoIde(sinPc, [archivo("falso.pdf")], m => msg.push(m), async () => { throw Object.assign(new Error("tipo"), { error: "tipo" }); });
-  assert.equal(msg.at(-1), "falso.pdf não é um arquivo de texto ou PDF válido.");
+  assert.equal(msg.at(-1), "falso.pdf não é um arquivo válido (o conteúdo não bate com o tipo).");
   // los 3 puntos de envío del diálogo usan lo escrito + los anexos
   assert.equal((html.match(/textoConAnexosIde\(prompt\)/g) || []).length, 3);
   assert.match(html, /void mostrarPlanAlternativo\(textoConAnexosIde\(prompt\)\);/);
@@ -105,8 +105,8 @@ test("el botón va en la caja del micrófono y las etiquetas debajo, una sola ve
   const [boton, entrada] = caja.hijos;
   assert.equal(boton.className, "ide-mini voz-ide-boton anexo-ide-boton");
   assert.match(boton.innerHTML, /paperclip/);
-  assert.equal(boton.attrs["aria-label"], "Anexar arquivo (texto ou PDF, até 300 MB)");
-  assert.match(entrada.accept, /\.pdf$/);
+  assert.equal(boton.attrs["aria-label"], "Anexar arquivo (texto, PDF, imagem ou vídeo, até 300 MB)");
+  assert.match(entrada.accept, /\.pdf,\.png,\.jpg,\.jpeg,\.webp,\.gif,\.mp4,\.webm,\.mov,\.mkv$/);
   assert.deepEqual(hijos.map(h => h.className), ["anexo-ide-aviso", "anexo-ide-etiquetas"], "aviso y etiquetas debajo de la caja");
   assert.equal(prompt.anexosIde.length, 0);
   assert.match(html, /conectarVozIde\(prompt\);\n\s*conectarAnexosIde\(prompt\);\n\s*enviar\.disabled = true;/);
@@ -133,4 +133,19 @@ test("en un panel que rueda, la luz queda en el contorno visible", () => {
   for (let vez = 0; vez < 2; vez++) f({ target: el });
   assert.deepEqual(estilos, { "--luz-rolagem": "650px" });
   f({ target: { ...el, matches: () => false, style: { setProperty: () => { throw new Error("no debía"); } } } });
+});
+
+test("imagen y vídeo: mensajes mientras el PC trabaja y la duración del vídeo en la etiqueta", async () => {
+  const c = entorno(), f = campo(""), avisos = [];
+  const subir = async (a, progreso) => { progreso(0.4); progreso(1);
+    return a.name.endsWith(".mp4") ? { id: "a1b2c3d4e5f1", nombre: a.name, tam: a.size, duracion: 750, extracto: "Vídeo de 12:30" } : { id: "a1b2c3d4e5f2", nombre: a.name, tam: a.size, extracto: "" }; };
+  await c.anexarArchivosCampoIde(f, [archivo("aula.mp4", 85 * 1048576), archivo("tela.png", 2048)], m => avisos.push(m), subir);
+  assert.ok(avisos.includes("Preparando o vídeo aula.mp4 (quadros e áudio)…"));
+  assert.ok(avisos.includes("Lendo a imagem tela.png…"));
+  assert.ok(avisos.includes("Enviando aula.mp4… 40%"));
+  c.document = domFalso(); c.iconoLucide = n => "<svg data-n='" + n + "'></svg>";
+  const caja = c.document.createElement("div");
+  c.pintarEtiquetasAnexosIde(f, caja);
+  assert.deepEqual(caja.hijos.map(e => e.hijos[0].textContent), ["aula.mp4 · 85,0 MB · 12:30", "tela.png · 2,0 KB"]);
+  assert.equal(c.textoConAnexosIde(f), "[Anexo: aula.mp4 · 85,0 MB · a1b2c3d4e5f1]\nVídeo de 12:30\n[Fim do anexo]\n\n[Anexo: tela.png · 2,0 KB · a1b2c3d4e5f2]");
 });

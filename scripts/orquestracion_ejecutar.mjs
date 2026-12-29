@@ -881,8 +881,10 @@ export async function prepararAnexosWorktree(worktree, textos, { copiar = copiar
         fs.appendFileSync(exclude, (actual && !actual.endsWith("\n") ? "\n" : "") + linea + "\n");
       }
     }
-    const paginas = copiados.some(c => c.includes("-paginas/"))
-      ? " As pastas «-paginas» têm cada página dos PDF como imagem: abra-as para ver imagens, layout e cores (o .txt traz o texto, inclusive o lido das imagens)."
+    const visuales = copiados.some(c => /-(paginas|quadros)\/ /.test(c) || /\.(png|jpe?g|webp|gif)$/i.test(c));
+    const paginas = visuales
+      ? " Abra as imagens anexadas, as pastas «-paginas» (cada página dos PDF) e «-quadros» (quadros dos vídeos) para ver imagens, layout e cores;"
+        + " cada .txt traz o texto, inclusive o lido das imagens e a transcrição dos vídeos."
       : "";
     return `\n\nAnexos do pedido (só leitura, fora do Git) em ${CARPETA_EN_WORKTREE.split(path.sep).join("/")}/: ${copiados.join(", ")}. `
       + "Use-os como referência; não os altere nem os inclua em commits." + paginas;

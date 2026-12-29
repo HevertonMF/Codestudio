@@ -31972,7 +31972,9 @@ self.addEventListener("fetch", evento => {
       // 1500 caracteres, para el jefe y las IAs de texto; el orquestador copia el archivo a la carpeta de trabajo de las
       // IAs que trabajan en carpeta (.codestudio/anexos/). Si el bloque no cabe en el límite del campo, va sin extracto.
       Object.assign(ICONOS_LUCIDE, { "paperclip": '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>' });
-      const TIPOS_ANEXO_IDE = /\.(txt|md|json|csv|html?|css|js|mjs|ts|php|py|java|sql|xml|ya?ml|pdf)$/i;
+      const TIPOS_ANEXO_IDE = /\.(txt|md|json|csv|html?|css|js|mjs|ts|php|py|java|sql|xml|ya?ml|pdf|png|jpe?g|webp|gif|mp4|webm|mov|mkv)$/i;
+      const duracionAnexoIde = s => { const t = Math.max(0, Math.round(s)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = String(t % 60).padStart(2, "0");
+        return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
       const MAX_ANEXOS_IDE = 300 * 1024 * 1024;
       const tamanoAnexoIde = bytes => bytes < 1024 ? bytes + " B" : bytes < 1048576 ? (bytes / 1024).toFixed(1).replace(".", ",") + " KB"
         : (bytes / 1048576).toFixed(1).replace(".", ",") + " MB";
@@ -32001,18 +32003,22 @@ self.addEventListener("fetch", evento => {
         const validos = archivos.filter(a => TIPOS_ANEXO_IDE.test(a.name));
         const usados = campo.anexosIde.reduce((s, a) => s + a.tam, 0), nuevos = validos.reduce((s, a) => s + a.size, 0);
         if (usados + nuevos > MAX_ANEXOS_IDE) { avisar(t("Os anexos passam de 300 MB neste pedido.")); return false; }
-        const avisoFuera = fuera.length ? t("Só arquivos de texto e PDF: ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
+        const avisoFuera = fuera.length ? t("Só texto, PDF, imagens e vídeos: ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
         if (!validos.length) { avisar(avisoFuera); return false; }
         let algum = false;
         for (const archivo of validos) {
           let anexo;
           // al terminar de subir, el PC aún convierte las páginas del PDF en imágenes y lee su texto (OCR)
-          const progreso = p => avisar(p >= 1 && /\.pdf$/i.test(archivo.name) ? t("Lendo as imagens do PDF {nome}…", { nome: archivo.name })
-            : t("Enviando {nome}… {p}%", { nome: archivo.name, p: Math.round(p * 100) }));
+          const progreso = p => avisar(p < 1 ? t("Enviando {nome}… {p}%", { nome: archivo.name, p: Math.round(p * 100) })
+            : /\.pdf$/i.test(archivo.name) ? t("Lendo as imagens do PDF {nome}…", { nome: archivo.name })
+            : /\.(mp4|webm|mov|mkv)$/i.test(archivo.name) ? t("Preparando o vídeo {nome} (quadros e áudio)…", { nome: archivo.name })
+            : /\.(png|jpe?g|webp|gif)$/i.test(archivo.name) ? t("Lendo a imagem {nome}…", { nome: archivo.name })
+            : t("Enviando {nome}… {p}%", { nome: archivo.name, p: 100 }));
           try { anexo = await subir(archivo, progreso); }
           catch (e) {
-            avisar(e.error === "token" ? t("Conecte o PC para anexar arquivos.") : e.error === "tipo" ? t("{nome} não é um arquivo de texto ou PDF válido.", { nome: archivo.name })
+            avisar(e.error === "token" ? t("Conecte o PC para anexar arquivos.") : e.error === "tipo" ? t("{nome} não é um arquivo válido (o conteúdo não bate com o tipo).", { nome: archivo.name })
               : e.error === "grande" ? t("Os anexos passam de 300 MB neste pedido.") : t("Não foi possível enviar {nome}.", { nome: archivo.name }));
+            // (tipo: el PC comprueba el formato real; una imagen o vídeo con otro contenido también se rechaza)
             return algum;
           }
           campo.anexosIde.push(anexo);
@@ -32036,7 +32042,8 @@ self.addEventListener("fetch", evento => {
         contenedor.replaceChildren(...anexos.map(anexo => {
           const etiqueta = document.createElement("span"), nombre = document.createElement("span"), quitar = document.createElement("button");
           etiqueta.className = "anexo-ide-etiqueta";
-          nombre.className = "anexo-ide-nombre"; nombre.textContent = anexo.nombre + " · " + tamanoAnexoIde(anexo.tam); nombre.title = anexo.nombre;
+          nombre.className = "anexo-ide-nombre"; nombre.title = anexo.nombre;
+          nombre.textContent = anexo.nombre + " · " + tamanoAnexoIde(anexo.tam) + (anexo.duracion ? " · " + duracionAnexoIde(anexo.duracion) : "");
           quitar.type = "button"; quitar.className = "ide-mini anexo-ide-quitar"; quitar.innerHTML = iconoLucide("x");
           quitar.setAttribute("aria-label", t("Tirar {nome} do pedido", { nome: anexo.nombre })); quitar.title = quitar.getAttribute("aria-label");
           quitar.onclick = () => {
@@ -32059,9 +32066,9 @@ self.addEventListener("fetch", evento => {
         const etiquetas = document.createElement("div");
         boton.type = "button"; boton.className = "ide-mini voz-ide-boton anexo-ide-boton";
         boton.innerHTML = iconoLucide("paperclip");
-        boton.setAttribute("aria-label", t("Anexar arquivo (texto ou PDF, até 300 MB)")); boton.title = t("Anexar arquivo (texto ou PDF, até 300 MB)");
+        boton.setAttribute("aria-label", t("Anexar arquivo (texto, PDF, imagem ou vídeo, até 300 MB)")); boton.title = t("Anexar arquivo (texto, PDF, imagem ou vídeo, até 300 MB)");
         entrada.type = "file"; entrada.multiple = true; entrada.hidden = true;
-        entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml,.pdf";
+        entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml,.pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.mkv";
         aviso.className = "anexo-ide-aviso"; aviso.setAttribute("role", "status"); aviso.hidden = true;
         etiquetas.className = "anexo-ide-etiquetas"; etiquetas.hidden = true;
         const avisar = texto => { aviso.textContent = texto; aviso.hidden = !texto; };

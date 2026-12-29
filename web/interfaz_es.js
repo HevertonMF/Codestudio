@@ -3117,5 +3117,10 @@ window.INTERFAZ_ES = {
  "Não foi possível enviar {nome}.": "No se pudo enviar {nome}.",
  "O pedido está cheio: não cabe a referência de {nome}.": "El pedido está lleno: no cabe la referencia de {nome}.",
  "Tirar {nome} do pedido": "Quitar {nome} del pedido",
- "Lendo as imagens do PDF {nome}…": "Leyendo las imágenes del PDF {nome}…"
+ "Lendo as imagens do PDF {nome}…": "Leyendo las imágenes del PDF {nome}…",
+ "Só texto, PDF, imagens e vídeos: ficou de fora {lista}.": "Solo texto, PDF, imágenes y vídeos: quedó fuera {lista}.",
+ "Preparando o vídeo {nome} (quadros e áudio)…": "Preparando el vídeo {nome} (cuadros y audio)…",
+ "Lendo a imagem {nome}…": "Leyendo la imagen {nome}…",
+ "Anexar arquivo (texto, PDF, imagem ou vídeo, até 300 MB)": "Adjuntar archivo (texto, PDF, imagen o vídeo, hasta 300 MB)",
+ "{nome} não é um arquivo válido (o conteúdo não bate com o tipo).": "{nome} no es un archivo válido (el contenido no coincide con el tipo)."
 };
