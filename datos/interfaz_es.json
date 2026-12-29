@@ -3097,5 +3097,13 @@
  "{novos} importados, {atualizados} atualizados.": "{novos} importados, {atualizados} actualizados.",
  "Com erro: {lista}": "Con error: {lista}",
  "Importar": "Importar",
- "PHP roda no PC: abra a pasta do projeto no Editor (Abrir pasta do PC…) e clique em Executar.": "PHP se ejecuta en el PC: abre la carpeta del proyecto en el Editor (Abrir carpeta del PC…) y pulsa Ejecutar."
+ "PHP roda no PC: abra a pasta do projeto no Editor (Abrir pasta do PC…) e clique em Executar.": "PHP se ejecuta en el PC: abre la carpeta del proyecto en el Editor (Abrir carpeta del PC…) y pulsa Ejecutar.",
+ "Para rodar PHP em Projetos, vincule uma pasta do PC (PC → Vincular pasta).": "Para ejecutar PHP en Proyectos, vincula una carpeta del PC (PC → Vincular carpeta).",
+ "Arquivos diferentes da pasta do PC": "Archivos distintos de la carpeta del PC",
+ "novo": "nuevo",
+ "e mais {n}": "y {n} más",
+ "Levar para a pasta e executar": "Llevar a la carpeta y ejecutar",
+ "Executar a pasta como está": "Ejecutar la carpeta tal como está",
+ "{n} arquivo(s) de Projetos estão diferentes da pasta {pasta}. O site roda com os arquivos da pasta.": "{n} archivo(s) de Proyectos son distintos de la carpeta {pasta}. El sitio se ejecuta con los archivos de la carpeta.",
+ "Levar grava só esses arquivos na pasta, depois de salvar um ponto de restauração. Nada é apagado.": "Llevar graba solo esos archivos en la carpeta, después de guardar un punto de restauración. No se borra nada."
 }

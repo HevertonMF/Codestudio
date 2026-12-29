@@ -11733,8 +11733,7 @@ SOFTWARE.
         // PHP: el servidor del propio proyecto corre en el PC; en Projetos los archivos son una copia del programa
         if (window.codestudioNativo && !comprobar && !depuracion && ext(rutaEjecutar) === "php") {
           if (est.pc) return ejecutarArchivoPcIde(rutaEjecutar);
-          estadoIde(t("PHP roda no PC: abra a pasta do projeto no Editor (Abrir pasta do PC…) e clique em Executar."));
-          return;
+          return ejecutarPhpProyectoIde(est, rutaEjecutar);
         }
         const entrada = est.archivos.find(archivo => archivo.ruta === rutaEjecutar);
         const extensionEntrada = ext(rutaEjecutar);
@@ -22822,6 +22821,90 @@ self.addEventListener("fetch", evento => {
         const api = apiNavweb();
         if (!api || ide !== est || est.procesoSalidaPc !== sesion) return;
         void api.direccion(encontrado[1]).then(url => { if (url && ide === est) abrirNavegadorIde(url); }).catch(() => {});
+      }
+
+      // ---- PHP en Projetos: corre en la carpeta del PC vinculada al proyecto ----
+      // Sin carpeta vinculada, un proyecto que vino del orquestador se vincula a la carpeta de donde vino (como «Vincular
+      // pasta»). Si los archivos de Projetos difieren de la carpeta, se pregunta antes de grabar (con punto de restauración).
+      async function ejecutarPhpProyectoIde(est, ruta) {
+        if (est.ejecutando) return;
+        if (!tokenPuenteIde()) { abrirPuenteIde(); return; }
+        let vinculo = vinculoPuenteIde(est);
+        try { vinculo ||= await vincularOrquestadorIde(est); } catch (_) { vinculo = null; }
+        if (ide !== est) return;
+        if (!vinculo) { estadoIde(t("Para rodar PHP em Projetos, vincule uma pasta do PC (PC → Vincular pasta).")); return; }
+        sincronizarDocs(est);
+        let comparacion;
+        try { comparacion = await diferenciasProyectoPcIde(est, vinculo.id); }
+        catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); return; }
+        if (ide !== est || est.ejecutando) return;
+        if (comparacion.diferentes.length) {
+          const eleccion = await preguntarLlevarPhpIde(comparacion.diferentes, vinculo);
+          if (!eleccion || ide !== est || est.ejecutando) return;
+          if (eleccion === "llevar") {
+            try {
+              await solicitarPuenteIde("/copias/ahora", { datos: { proyecto: vinculo.id, motivo: "Antes de levar os arquivos de Projetos" }, espera: 60000 });
+              for (const a of comparacion.diferentes)
+                await solicitarPuenteIde("/fs/escribir", { datos: { proyecto: vinculo.id, ruta: a.ruta, texto: a.contenido }, espera: 30000 });
+            } catch (error) { if (ide === est) estadoIde(mensajePuenteIde(error)); return; }
+            if (ide !== est) return;
+            comparacion.rutasPc = [...new Set([...comparacion.rutasPc, ...comparacion.diferentes.map(a => a.ruta)])];
+          }
+        }
+        est.phpPendiente = true;
+        mostrarPanelIde("salida");
+        abrirPanelEjecucionIde();
+        return ejecutarConSalidaPcIde(est, comandoServidorPhpIde(servidorPhpIde(comparacion.rutasPc, ruta)), "");
+      }
+      // proyecto importado del orquestador (slug «orquestrador-<id>», o mismo nombre en ~/Codestudio/projetos) → su carpeta
+      async function vincularOrquestadorIde(est) {
+        const { proyectos } = await solicitarPuenteIde("/proyectos");
+        const lista = comoLista(proyectos).filter(p => p?.id && typeof p.ruta === "string" && /[\\/]Codestudio[\\/]projetos[\\/][^\\/]+[\\/]?$/.test(p.ruta));
+        const id = /^orquestrador-(.+)$/.exec(String(est.ej?.slug || ""))?.[1];
+        const elegido = lista.find(p => p.id === id) || (est.ej?.titulo ? lista.find(p => p.nombre === est.ej.titulo) : null);
+        if (!elegido || ide !== est) return null;
+        const vinculo = { id: elegido.id, nombre: elegido.nombre, ruta: elegido.ruta };
+        est.vinculoPuente = vinculo;
+        guardarAjusteIde(claveVinculoPuenteIde(est), vinculo);
+        pintarTerminalPuenteIde();
+        return vinculo;
+      }
+      // archivos de texto de Projetos que faltan en la carpeta o tienen otro contenido; rutasPc: lo que hay en el disco
+      async function diferenciasProyectoPcIde(est, proyecto) {
+        const { archivos } = await solicitarPuenteIde("/fs/arbol?" + new URLSearchParams({ proyecto }), { espera: 30000 });
+        const enPc = new Set(comoLista(archivos).map(a => a.ruta));
+        const textos = est.archivos.filter(a => !a.binario && !a.medio && !a.aparte && typeof a.contenido === "string");
+        const leidos = {};
+        const existentes = textos.filter(a => enPc.has(a.ruta)).map(a => a.ruta);
+        for (let i = 0; i < existentes.length; i += 100) {
+          const r = await solicitarPuenteIde("/fs/leer-varios", { datos: { proyecto, rutas: existentes.slice(i, i + 100) }, espera: 60000 });
+          Object.assign(leidos, r.archivos || {});
+        }
+        const diferentes = textos.filter(a => !enPc.has(a.ruta) || leidos[a.ruta]?.texto !== a.contenido)
+          .map(a => ({ ruta: a.ruta, contenido: a.contenido, nuevo: !enPc.has(a.ruta) }));
+        return { diferentes, rutasPc: [...enPc] };
+      }
+      // «Levar para a pasta e executar» | «Executar a pasta como está»; cerrar = no ejecutar
+      function preguntarLlevarPhpIde(diferentes, vinculo) {
+        return new Promise(resolver => {
+          const dialogo = dialogoFaseIde(t("Arquivos diferentes da pasta do PC"), "ide-php-llevar", "idePhpLlevar");
+          let respuesta = null;
+          dialogo.addEventListener("close", () => resolver(respuesta), { once: true });
+          const lista = textoFaseIde("ul", "", "ide-php-llevar-lista");
+          for (const a of diferentes.slice(0, 12)) lista.append(textoFaseIde("li", a.ruta + (a.nuevo ? " · " + t("novo") : "")));
+          if (diferentes.length > 12) lista.append(textoFaseIde("li", t("e mais {n}", { n: diferentes.length - 12 }), "muted"));
+          const elegir = valor => () => { respuesta = valor; dialogo.close(); };
+          const llevar = botonFaseIde(t("Levar para a pasta e executar"), elegir("llevar"));
+          llevar.className = "btn primary";
+          const acciones = textoFaseIde("div", "", "actions");
+          acciones.append(llevar, botonFaseIde(t("Executar a pasta como está"), elegir("como_esta")));
+          dialogo.append(
+            textoFaseIde("p", t("{n} arquivo(s) de Projetos estão diferentes da pasta {pasta}. O site roda com os arquivos da pasta.", { n: diferentes.length, pasta: vinculo.ruta || vinculo.nombre || "" })),
+            lista,
+            textoFaseIde("p", t("Levar grava só esses arquivos na pasta, depois de salvar um ponto de restauração. Nada é apagado."), "muted"),
+            acciones);
+          dialogo.showModal();
+        });
       }
 
       function detectarFlaskTerminalIde(est, sesion, fragmento) {

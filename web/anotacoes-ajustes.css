@@ -180,3 +180,8 @@
 /* Projetos: botão «Navegador» logo depois de Editor · Execução · Terminal · Saída · Prévia (o mesmo navegador do Editor). */
 .ide-barra .ide-navegador-proyecto { display: inline-flex; align-items: center; justify-content: center; gap: 0; margin-left: 8px; flex: none; }
 .ide-barra .ide-navegador-proyecto > svg { margin-inline: 0 6px; }
+
+/* Executar PHP em Projetos: lista dos arquivos diferentes da pasta do PC antes de levar. */
+.ide-php-llevar .ide-php-llevar-lista { margin: 8px 0 12px; padding-left: 20px; max-height: 32dvh; overflow: auto; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.ide-php-llevar .ide-php-llevar-lista li { padding: 2px 0; }
+.ide-php-llevar .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
