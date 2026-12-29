@@ -57,7 +57,7 @@ import { buscarSecretos, esSensible } from "./secretos.mjs";
 import { entornoAgente } from "./entorno_agente.mjs";
 import { claudeConSesion, claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
 import { leerClave as claveGroq } from "./voz_transcribir.mjs";
-import { copiarAnexosA, CARPETA_EN_WORKTREE } from "./anexos_local.mjs";   // anexos del pedido → carpeta de trabajo de la IA
+import { copiarAnexosA, CARPETA_EN_WORKTREE, imagenesAnexosWorktree } from "./anexos_local.mjs";   // anexos del pedido → carpeta de trabajo de la IA
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
@@ -625,7 +625,7 @@ export function carpetaWorktreeDirecto(repo, rama) {
   return path.join(carpetaWorktreesDirectos(), `${slug(path.basename(repo || ""), 40) || "repo"}-${rama}`);
 }
 // el ejecutable y los argumentos de cada agente; null si la CLI no está instalada
-function comandoDirecto(agente, worktree, archivoFinal) {
+export function comandoDirecto(agente, worktree, archivoFinal, imagenes = []) {
   if (agente === "claude") {
     const exe = rutaClaude() || buscarEjecutable("claude");
     // --setting-sources "" + --strict-mcp-config: sin ajustes/hooks/MCP del proyecto ni del usuario (el mismo
@@ -637,7 +637,9 @@ function comandoDirecto(agente, worktree, archivoFinal) {
   if (agente === "codex") {
     const exe = buscarEjecutable("codex");
     // --ignore-rules: sin .rules del usuario ni del proyecto (confirmado en la ayuda local de codex exec)
-    return exe && { exe, args: ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "workspace-write", "--color", "never", "-C", worktree, "-o", archivoFinal, "-"] };
+    // imágenes de las páginas de los PDF anexados: «--image=<png>» (con «=», para que «-» siga siendo el pedido por stdin)
+    return exe && { exe, args: ["exec", "--skip-git-repo-check", "--ignore-rules", "-s", "workspace-write", "--color", "never",
+      ...imagenes.map(i => `--image=${i}`), "-C", worktree, "-o", archivoFinal, "-"] };
   }
   if (agente === "gemini") {
     const exe = buscarEjecutable("gemini");
@@ -879,8 +881,11 @@ export async function prepararAnexosWorktree(worktree, textos, { copiar = copiar
         fs.appendFileSync(exclude, (actual && !actual.endsWith("\n") ? "\n" : "") + linea + "\n");
       }
     }
+    const paginas = copiados.some(c => c.includes("-paginas/"))
+      ? " As pastas «-paginas» têm cada página dos PDF como imagem: abra-as para ver imagens, layout e cores (o .txt traz o texto, inclusive o lido das imagens)."
+      : "";
     return `\n\nAnexos do pedido (só leitura, fora do Git) em ${CARPETA_EN_WORKTREE.split(path.sep).join("/")}/: ${copiados.join(", ")}. `
-      + "Use-os como referência; não os altere nem os inclua em commits.";
+      + "Use-os como referência; não os altere nem os inclua em commits." + paginas;
   } catch { return ""; }
 }
 
@@ -902,7 +907,7 @@ async function lanzarDirecto(id, pedido) {
     const notaAnexos = await prepararAnexosWorktree(worktree, [pedido, ej.pedido_equipo, ej.prompt]);
     carpetaTemporal = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-directo-"));
     const archivoFinal = path.join(carpetaTemporal, "ultima.txt");
-    const cmd = comandoDirecto(ej.agente, worktree, archivoFinal);
+    const cmd = comandoDirecto(ej.agente, worktree, archivoFinal, notaAnexos ? imagenesAnexosWorktree(worktree) : []);
     if (!cmd) throw falla("sin_cli", 503, `${nombreAgente(ej.agente)} não instalado`);
     const p = spawn(cmd.exe, cmd.args, { cwd: worktree, env: entornoAgente(ej.agente), stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
     vivo.proceso = p;

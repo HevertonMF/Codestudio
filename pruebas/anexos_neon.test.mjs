@@ -31,6 +31,7 @@ test("cada archivo sube al PC y queda en la lista de anexos; el campo no cambia"
   assert.deepEqual(Array.from(f.anexosIde, a => a.nombre), ["spec.pdf", "dados.json"]);
   assert.equal(pintadas, 2);
   assert.ok(avisos.includes("Enviando spec.pdf… 50%"));
+  assert.ok(avisos.includes("Lendo as imagens do PDF spec.pdf…"), "al terminar de subir un PDF, avisa que lee las imágenes");
   assert.equal(avisos.at(-1), "Só arquivos de texto e PDF: ficou de fora foto.png.");
   // al enviar: lo escrito + cada anexo con su extracto
   assert.equal(c.textoConAnexosIde(f), "Faça o site.\n\n[Anexo: spec.pdf · 12,0 MB · a1b2c3d4e5f1]\nEspecificação\nCores: azul\n[Fim do anexo]"

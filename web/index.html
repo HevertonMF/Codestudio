@@ -32006,7 +32006,10 @@ self.addEventListener("fetch", evento => {
         let algum = false;
         for (const archivo of validos) {
           let anexo;
-          try { anexo = await subir(archivo, p => avisar(t("Enviando {nome}… {p}%", { nome: archivo.name, p: Math.round(p * 100) }))); }
+          // al terminar de subir, el PC aún convierte las páginas del PDF en imágenes y lee su texto (OCR)
+          const progreso = p => avisar(p >= 1 && /\.pdf$/i.test(archivo.name) ? t("Lendo as imagens do PDF {nome}…", { nome: archivo.name })
+            : t("Enviando {nome}… {p}%", { nome: archivo.name, p: Math.round(p * 100) }));
+          try { anexo = await subir(archivo, progreso); }
           catch (e) {
             avisar(e.error === "token" ? t("Conecte o PC para anexar arquivos.") : e.error === "tipo" ? t("{nome} não é um arquivo de texto ou PDF válido.", { nome: archivo.name })
               : e.error === "grande" ? t("Os anexos passam de 300 MB neste pedido.") : t("Não foi possível enviar {nome}.", { nome: archivo.name }));

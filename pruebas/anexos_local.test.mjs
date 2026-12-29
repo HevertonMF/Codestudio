@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { crearAtenderAnexos, copiarAnexosA, marcasAnexos, limpiarAnexos, nombreSeguro, tamanoLegible, MAX_ANEXO } from "../scripts/anexos_local.mjs";
-import { prepararAnexosWorktree } from "../scripts/orquestracion_ejecutar.mjs";
+import { crearAtenderAnexos, copiarAnexosA, marcasAnexos, limpiarAnexos, nombreSeguro, tamanoLegible, MAX_ANEXO, imagenesAnexosWorktree } from "../scripts/anexos_local.mjs";
+import { prepararAnexosWorktree, comandoDirecto } from "../scripts/orquestracion_ejecutar.mjs";
 
 // Anexos del pedido del orquestador: suben directo al disco (hasta 300 MB), el PDF pasa por pdftotext, se copian a la
 // carpeta de trabajo de la IA y esa carpeta queda fuera del Git. Todo en carpetas temporales.
@@ -23,7 +23,7 @@ test("un archivo de texto sube en trozos y devuelve id, tamaño y extracto", asy
   const r = await llamar(atender, "spec.md", ["# Spec\n", "Cores: azul\n"]);
   assert.equal(r.estado, 200);
   assert.match(r.datos.id, /^[a-f0-9]{12}$/);
-  assert.deepEqual({ ...r.datos, id: "x" }, { id: "x", nombre: "spec.md", tam: 19, texto: true, extracto: "# Spec\nCores: azul\n" });
+  assert.deepEqual({ ...r.datos, id: "x" }, { id: "x", nombre: "spec.md", tam: 19, texto: true, paginas: 0, ocr: false, extracto: "# Spec\nCores: azul\n" });
   assert.equal(fs.readFileSync(path.join(base, r.datos.id, "spec.md"), "utf8"), "# Spec\nCores: azul\n");
   assert.equal(fs.statSync(path.join(base, r.datos.id)).mode & 0o777, 0o700);
   // otra ruta no es suya
@@ -32,7 +32,9 @@ test("un archivo de texto sube en trozos y devuelve id, tamaño y extracto", asy
 
 test("PDF: cabecera %PDF- y texto con pdftotext; un falso PDF o binario como texto se rechaza y no queda nada", async () => {
   const base = tmp();
-  const ejecutar = (cmd, args, _o, cb) => { assert.equal(cmd, "pdftotext"); assert.deepEqual(args.slice(0, 3), ["-enc", "UTF-8", "-q"]); cb(null, Buffer.from("Texto do PDF\nPágina 1")); };
+  const ejecutar = (cmd, args, _o, cb) => {
+    if (cmd !== "pdftotext") return cb(null, Buffer.alloc(0));   // pdftoppm sin páginas: sin imágenes ni OCR
+    assert.deepEqual(args.slice(0, 3), ["-enc", "UTF-8", "-q"]); cb(null, Buffer.from("Texto do PDF\nPágina 1")); };
   const atender = crearAtenderAnexos({ base, ejecutar });
   const r = await llamar(atender, "relatorio.pdf", ["%PDF-1.7\n", "conteudo binario"]);
   assert.equal(r.estado, 200);
@@ -89,4 +91,67 @@ test("los anexos con más de 30 días se borran solos", () => {
   fs.utimesSync(path.join(base, "aaaaaaaaaaaa"), viejo, viejo);
   assert.equal(limpiarAnexos(base), 1);
   assert.deepEqual(fs.readdirSync(base).sort(), ["bbbbbbbbbbbb", "nao-e-anexo"]);
+});
+
+// ---- PDF con imágenes: páginas en PNG (pdftoppm), OCR (tesseract) y Codex con --image ----
+function ejecutarFalso({ imagenes = 1, paginas = 2, ocr = "Texto da imagem", idiomas = "eng\npor\n" } = {}) {
+  const llamadas = [];
+  const ejecutar = (cmd, args, _o, cb) => {
+    llamadas.push([cmd, ...args]);
+    if (cmd === "pdftotext") return cb(null, Buffer.from("Texto do PDF"));
+    if (cmd === "pdftoppm") { const prefijo = args.at(-1); for (let i = 1; i <= paginas; i++) fs.writeFileSync(`${prefijo}-${String(i).padStart(2, "0")}.png`, "png"); return cb(null, Buffer.alloc(0)); }
+    if (cmd === "pdfimages") return cb(null, Buffer.from("page   num  type   width height\n--------------------------------\n" + Array.from({ length: imagenes }, (_, i) => `   1     ${i} image    100   100\n`).join("")));
+    if (cmd === "tesseract" && args[0] === "--list-langs") return cb(null, Buffer.from('List of available languages in "/x" (2):\n' + idiomas));
+    if (cmd === "tesseract") return cb(null, Buffer.from(ocr + "\n\f"));
+    cb(new Error("?"), Buffer.alloc(0));
+  };
+  return { ejecutar, llamadas };
+}
+
+test("PDF con imágenes: páginas en PNG (hasta 20), OCR con los idiomas instalados y el texto leído en el .txt", async () => {
+  const base = tmp(), { ejecutar, llamadas } = ejecutarFalso();
+  const r = await llamar(crearAtenderAnexos({ base, ejecutar }), "design.pdf", ["%PDF-1.7 imagem"]);
+  assert.equal(r.estado, 200);
+  assert.deepEqual([r.datos.paginas, r.datos.ocr, r.datos.texto], [2, true, true]);
+  const pdftoppm = llamadas.find(l => l[0] === "pdftoppm");
+  assert.deepEqual(pdftoppm.slice(1, 7), ["-r", "110", "-png", "-l", "20", path.join(base, r.datos.id, "design.pdf")]);
+  assert.deepEqual(llamadas.filter(l => l[0] === "tesseract" && l[1] !== "--list-langs").map(l => l.slice(-2)), [["-l", "por+eng"], ["-l", "por+eng"]]);
+  const txt = fs.readFileSync(path.join(base, r.datos.id, "design.pdf.txt"), "utf8");
+  assert.equal(txt, "Texto do PDF\n\n[Texto lido das imagens (OCR)]\n— Página 1 —\nTexto da imagem\n\n— Página 2 —\nTexto da imagem\n");
+  assert.deepEqual(fs.readdirSync(path.join(base, r.datos.id, "paginas")), ["pagina-01.png", "pagina-02.png"]);
+  // sin imágenes y con texto de sobra: páginas sí (para ver el layout), OCR no
+  const largo = ejecutarFalso({ imagenes: 0 });
+  const original = largo.ejecutar;
+  const conTexto = (cmd, args, o, cb) => cmd === "pdftotext" ? cb(null, Buffer.from("x".repeat(500))) : original(cmd, args, o, cb);
+  const s = await llamar(crearAtenderAnexos({ base, ejecutar: conTexto }), "texto.pdf", ["%PDF-1.7"]);
+  assert.deepEqual([s.datos.paginas, s.datos.ocr], [2, false]);
+  assert.ok(!largo.llamadas.some(l => l[0] === "tesseract"));
+});
+
+test("copia las páginas a <nombre>-paginas/, Codex recibe hasta 10 imágenes y la nota lo explica", async () => {
+  const base = tmp(), { ejecutar } = ejecutarFalso({ paginas: 12 });
+  const a = (await llamar(crearAtenderAnexos({ base, ejecutar }), "design.pdf", ["%PDF-1.7"])).datos;
+  const texto = `Pedido\n[Anexo: design.pdf · 8 B · ${a.id}]`, worktree = tmp();
+  const copiados = copiarAnexosA(worktree, texto, { base });
+  assert.deepEqual(copiados.sort(), ["design.pdf", "design.pdf-paginas/ (12 páginas em imagem)", "design.pdf.txt"]);
+  assert.equal(fs.readdirSync(path.join(worktree, ".codestudio", "anexos", "design.pdf-paginas")).length, 12);
+  const imagenes = imagenesAnexosWorktree(worktree);
+  assert.equal(imagenes.length, 10);
+  assert.equal(path.basename(imagenes[0]), "pagina-01.png");
+  const git = async () => ({ codigo: 0, stdout: ".git-comun\n" });
+  const nota = await prepararAnexosWorktree(worktree, [texto], { copiar: (w, t) => copiarAnexosA(w, t, { base }), git });
+  assert.match(nota, /As pastas «-paginas» têm cada página dos PDF como imagem: abra-as para ver imagens, layout e cores/);
+  assert.deepEqual(imagenesAnexosWorktree(tmp()), []);
+});
+
+test("el comando de Codex lleva las imágenes con --image= sin tocar el «-» del pedido; Claude y Gemini igual que antes", () => {
+  const con = comandoDirecto("codex", "/w", "/f", ["/w/a.png", "/w/b.png"]), sin = comandoDirecto("codex", "/w", "/f");
+  if (!con) return;   // sin codex instalado en esta máquina
+  assert.deepEqual(con.args.filter(a => a.startsWith("--image")), ["--image=/w/a.png", "--image=/w/b.png"]);
+  assert.equal(con.args.at(-1), "-");
+  assert.deepEqual(sin.args, con.args.filter(a => !a.startsWith("--image")));
+  for (const agente of ["claude", "gemini"]) {
+    const c = comandoDirecto(agente, "/w", "/f", ["/w/a.png"]);
+    if (c) assert.ok(!c.args.some(a => String(a).includes("a.png")));
+  }
 });
