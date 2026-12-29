@@ -3108,5 +3108,12 @@ window.INTERFAZ_ES = {
  "Levar grava só esses arquivos na pasta, depois de salvar um ponto de restauração. Nada é apagado.": "Llevar graba solo esos archivos en la carpeta, después de guardar un punto de restauración. No se borra nada.",
  "Anexar arquivo de texto": "Adjuntar archivo de texto",
  "Só arquivos de texto (txt, md, json, código…): ficou de fora {lista}.": "Solo archivos de texto (txt, md, json, código…): quedó fuera {lista}.",
- "O anexo não cabe no pedido: ficaria com {n} de {max} caracteres.": "El adjunto no cabe en el pedido: quedaría con {n} de {max} caracteres."
+ "O anexo não cabe no pedido: ficaria com {n} de {max} caracteres.": "El adjunto no cabe en el pedido: quedaría con {n} de {max} caracteres.",
+ "Anexar arquivo (texto ou PDF, até 300 MB)": "Adjuntar archivo (texto o PDF, hasta 300 MB)",
+ "Os anexos passam de 300 MB neste pedido.": "Los adjuntos superan 300 MB en este pedido.",
+ "Só arquivos de texto e PDF: ficou de fora {lista}.": "Solo archivos de texto y PDF: quedó fuera {lista}.",
+ "Conecte o PC para anexar arquivos.": "Conecta el PC para adjuntar archivos.",
+ "{nome} não é um arquivo de texto ou PDF válido.": "{nome} no es un archivo de texto o PDF válido.",
+ "Não foi possível enviar {nome}.": "No se pudo enviar {nome}.",
+ "O pedido está cheio: não cabe a referência de {nome}.": "El pedido está lleno: no cabe la referencia de {nome}."
 };

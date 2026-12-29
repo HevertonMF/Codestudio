@@ -57,6 +57,7 @@ import { buscarSecretos, esSensible } from "./secretos.mjs";
 import { entornoAgente } from "./entorno_agente.mjs";
 import { claudeConSesion, claudeDisponible, pedirClaude, rutaClaude, MODELO_NORMAL } from "./claude_local.mjs";
 import { leerClave as claveGroq } from "./voz_transcribir.mjs";
+import { copiarAnexosA, CARPETA_EN_WORKTREE } from "./anexos_local.mjs";   // anexos del pedido → carpeta de trabajo de la IA
 import { modeloLocalOllama } from "./crm_ia.mjs";
 import { leerGuardado, guardarOrquestacion, anotarOrquestacion, rutaOrca, NOMBRES_AGENTES } from "./orquestracion.mjs";
 
@@ -861,6 +862,28 @@ async function recuperarEntrega(id) {
   return { ...(flujo ? publicaFlujoEj(actual) : publica(actual)), ruta: actual.ruta || repo };
 }
 
+// Anexos citados en el pedido («[Anexo: nombre · tamaño · id]»): se copian a <worktree>/.codestudio/anexos/, que queda
+// fuera del Git (info/exclude del repositorio, válido para todos sus worktrees), y la instrucción dice dónde están.
+// Un fallo aquí no para la tarea: la IA sigue con el extracto que ya va en el texto del pedido.
+export async function prepararAnexosWorktree(worktree, textos, { copiar = copiarAnexosA, git = ejecutarGit } = {}) {
+  try {
+    const copiados = copiar(worktree, textos.filter(Boolean).join("\n"));
+    if (!copiados.length) return "";
+    const r = await git(worktree, ["rev-parse", "--git-common-dir"], { timeout: 15_000 });
+    if (r.codigo === 0) {
+      const exclude = path.join(path.resolve(worktree, String(r.stdout).trim()), "info", "exclude");
+      const actual = fs.existsSync(exclude) ? fs.readFileSync(exclude, "utf8") : "";
+      const linea = "/" + CARPETA_EN_WORKTREE.split(path.sep).join("/") + "/";
+      if (!actual.split(/\r?\n/).includes(linea)) {
+        fs.mkdirSync(path.dirname(exclude), { recursive: true });
+        fs.appendFileSync(exclude, (actual && !actual.endsWith("\n") ? "\n" : "") + linea + "\n");
+      }
+    }
+    return `\n\nAnexos do pedido (só leitura, fora do Git) em ${CARPETA_EN_WORKTREE.split(path.sep).join("/")}/: ${copiados.join(", ")}. `
+      + "Use-os como referência; não os altere nem os inclua em commits.";
+  } catch { return ""; }
+}
+
 async function lanzarDirecto(id, pedido) {
   const ej = { ...buscarEj(leerGuardado(), id) };
   const vivo = { proceso: null, salida: [], cola: { stdout: "", stderr: "" }, colas: { stdout: "", stderr: "" }, ultimoTexto: "", guardado: 0 };
@@ -876,6 +899,7 @@ async function lanzarDirecto(id, pedido) {
       if (r.codigo !== 0) throw falla("worktree", 500, corto(texto(r.stderr || r.stdout || "git", 1000), MAX_ERROR));
     } else if (!fs.existsSync(worktree)) throw falla("worktree", 404, "o worktree do passo anterior não existe");
     if (!ACTIVOS.has(buscarEj(leerGuardado(), id)?.estado)) return;   // cancelada mientras se creaba el worktree
+    const notaAnexos = await prepararAnexosWorktree(worktree, [pedido, ej.pedido_equipo, ej.prompt]);
     carpetaTemporal = fs.mkdtempSync(path.join(os.tmpdir(), "codestudio-orq-directo-"));
     const archivoFinal = path.join(carpetaTemporal, "ultima.txt");
     const cmd = comandoDirecto(ej.agente, worktree, archivoFinal);
@@ -925,7 +949,7 @@ async function lanzarDirecto(id, pedido) {
     };
     p.on("error", err => cerrar(null, null, err));
     p.on("close", (codigo, senal) => cerrar(codigo, senal));
-    p.stdin.end(`${pedido}\n\n${COMMIT_AL_TERMINAR}\n`);
+    p.stdin.end(`${pedido}${notaAnexos}\n\n${COMMIT_AL_TERMINAR}\n`);
   } catch (err) {
     terminar(id, "error", { error: err.detalle ? `${err.message}: ${err.detalle}` : err.message });
   } finally {

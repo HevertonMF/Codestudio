@@ -3,41 +3,53 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
-// Pedido del orquestador: anexar archivos de texto al lado del micrófono; y la luz del cursor con la borda entera.
+// Pedido del orquestador: anexar texto y PDF (hasta 300 MB) al lado del micrófono; y la luz del cursor con la borda entera.
 const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replaceAll("\r", "");
 const css = readFileSync(new URL("../web/anotacoes-ajustes.css", import.meta.url), "utf8").replaceAll("\r", "");
 const trozo = html.slice(html.indexOf("      const TIPOS_ANEXO_IDE"), html.indexOf("      function conectarAnexosIde("));
 const conectar = html.match(/      function conectarAnexosIde\([^]*?\n      }/)[0];
-const archivo = (name, contenido) => ({ name, text: async () => contenido });
+const archivo = (name, size = 10) => ({ name, size });
 
 function entorno() {
   const c = { Event: class { constructor(tipo) { this.type = tipo; } }, t: (x, v) => x.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? "") };
-  runInNewContext(trozo + "\n;this.TIPOS_ANEXO_IDE = TIPOS_ANEXO_IDE; this.bloqueAnexoIde = bloqueAnexoIde;", c);
+  runInNewContext(trozo + "\n;this.TIPOS_ANEXO_IDE = TIPOS_ANEXO_IDE; this.bloqueAnexoIde = bloqueAnexoIde; this.tamanoAnexoIde = tamanoAnexoIde;", c);
   return c;
 }
-const campo = (valor = "", maxLength = 8000) => ({ value: valor, maxLength, eventos: 0, dispatchEvent() { this.eventos++; } });
+const campo = (valor = "", maxLength = 8000) => ({ value: valor, maxLength, dataset: {}, eventos: 0, dispatchEvent() { this.eventos++; } });
+// puente falsa: devuelve lo que la de verdad devolvería (id de 12 hex, extracto del texto)
+const subidor = (extractos = {}) => { const subidos = []; let n = 0;
+  const subir = async (a, progreso) => { progreso(0.5); progreso(1); subidos.push(a.name); n++;
+    return { id: "a1b2c3d4e5f" + n, nombre: a.name, tam: a.size, texto: true, extracto: extractos[a.name] ?? "" }; };
+  return { subir, subidos }; };
 
-test("el contenido entra en un bloque [Anexo] al final del pedido y avisa lo que quedó fuera", async () => {
-  const c = entorno(), f = campo("Faça o site.");
-  const avisos = [];
-  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.md", "# Spec\nCores: azul\n\n"), archivo("foto.png", "x"), archivo("dados.json", "{}")], m => avisos.push(m)), true);
-  assert.equal(f.value, "Faça o site.\n\n[Anexo: spec.md]\n# Spec\nCores: azul\n[Fim do anexo]\n\n[Anexo: dados.json]\n{}\n[Fim do anexo]");
-  assert.equal(f.eventos, 1);
-  assert.deepEqual(avisos, ["Só arquivos de texto (txt, md, json, código…): ficou de fora foto.png."]);
-  // campo vacío: sin líneas en blanco al principio
-  const vacio = campo("");
-  await c.anexarArchivosCampoIde(vacio, [archivo("a.txt", "oi")], () => {});
-  assert.equal(vacio.value, "[Anexo: a.txt]\noi\n[Fim do anexo]");
+test("cada archivo sube al PC y en el pedido entra [Anexo: nombre · tamaño · id] con el extracto", async () => {
+  const c = entorno(), f = campo("Faça o site."), avisos = [], { subir, subidos } = subidor({ "spec.pdf": "Especificação\nCores: azul\n\n", "dados.json": "{}" });
+  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("spec.pdf", 12 * 1048576), archivo("foto.png"), archivo("dados.json", 2048)], m => avisos.push(m), subir), true);
+  assert.deepEqual(subidos, ["spec.pdf", "dados.json"]);
+  assert.equal(f.value, "Faça o site.\n\n[Anexo: spec.pdf · 12,0 MB · a1b2c3d4e5f1]\nEspecificação\nCores: azul\n[Fim do anexo]"
+    + "\n\n[Anexo: dados.json · 2,0 KB · a1b2c3d4e5f2]\n{}\n[Fim do anexo]");
+  assert.equal(f.eventos, 2);
+  assert.equal(f.dataset.anexosBytes, String(12 * 1048576 + 2048));
+  assert.ok(avisos.includes("Enviando spec.pdf… 50%"));
+  assert.equal(avisos.at(-1), "Só arquivos de texto e PDF: ficou de fora foto.png.");
+  assert.ok(c.TIPOS_ANEXO_IDE.test("relatorio.PDF") && c.TIPOS_ANEXO_IDE.test("index.php") && !c.TIPOS_ANEXO_IDE.test("video.mp4"));
 });
 
-test("si no cabe en el límite no se corta nada; sin archivos de texto tampoco cambia", async () => {
-  const c = entorno(), f = campo("Pedido", 60), avisos = [];
-  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("grande.txt", "x".repeat(100))], m => avisos.push(m)), false);
-  assert.equal(f.value, "Pedido");
-  assert.match(avisos[0], /^O anexo não cabe no pedido: ficaria com \d+ de 60 caracteres\.$/);
-  assert.equal(await c.anexarArchivosCampoIde(f, [archivo("video.mp4", "x")], m => avisos.push(m)), false);
-  assert.equal(f.value, "Pedido");
-  assert.ok(c.TIPOS_ANEXO_IDE.test("index.PHP") && !c.TIPOS_ANEXO_IDE.test("relatorio.pdf"));
+test("300 MB por pedido; sin sitio para el extracto va solo la referencia; errores de la puente claros", async () => {
+  const c = entorno();
+  const lleno = campo(""); lleno.dataset.anexosBytes = String(250 * 1048576);
+  const avisos = [];
+  assert.equal(await c.anexarArchivosCampoIde(lleno, [archivo("b.pdf", 60 * 1048576)], m => avisos.push(m), subidor().subir), false);
+  assert.deepEqual(avisos, ["Os anexos passam de 300 MB neste pedido."]);
+  assert.equal(lleno.value, "");
+  const corto = campo("Pedido", 60);
+  await c.anexarArchivosCampoIde(corto, [archivo("a.txt", 5)], () => {}, subidor({ "a.txt": "x".repeat(200) }).subir);
+  assert.equal(corto.value, "Pedido\n\n[Anexo: a.txt · 5 B · a1b2c3d4e5f1]");
+  const sinPc = campo(""), msg = [];
+  await c.anexarArchivosCampoIde(sinPc, [archivo("a.txt")], m => msg.push(m), async () => { throw Object.assign(new Error("token"), { error: "token" }); });
+  assert.deepEqual([sinPc.value, msg.at(-1)], ["", "Conecte o PC para anexar arquivos."]);
+  await c.anexarArchivosCampoIde(sinPc, [archivo("falso.pdf")], m => msg.push(m), async () => { throw Object.assign(new Error("tipo"), { error: "tipo" }); });
+  assert.equal(msg.at(-1), "falso.pdf não é um arquivo de texto ou PDF válido.");
 });
 
 test("el botón va en la caja del micrófono, una sola vez aunque se llame dos veces", () => {
@@ -54,7 +66,8 @@ test("el botón va en la caja del micrófono, una sola vez aunque se llame dos v
   const [boton, entrada] = caja.hijos;
   assert.equal(boton.className, "ide-mini voz-ide-boton anexo-ide-boton");
   assert.match(boton.innerHTML, /paperclip/);
-  assert.equal(boton.attrs["aria-label"], "Anexar arquivo de texto");
+  assert.equal(boton.attrs["aria-label"], "Anexar arquivo (texto ou PDF, até 300 MB)");
+  assert.match(entrada.accept, /\.pdf$/);
   assert.equal(entrada.type, "file");
   assert.equal(entrada.multiple, true);
   assert.equal(hijos.length, 1, "el aviso va debajo de la caja");

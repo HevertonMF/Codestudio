@@ -34,6 +34,7 @@ import { atenderClaude, atenderPermisoInterno } from "./puente_claude.mjs";
 import { atenderVoz } from "./voz_local.mjs";   // muestra de la voz para la narración
 import { atenderTranscripcion } from "./voz_transcribir.mjs";   // dictado por voz en los campos de IA (Whisper de Groq)
 import { atenderCopias, iniciarCopias } from "./copias_local.mjs";   // puntos de restauración automáticos
+import { atenderAnexos, iniciarLimpiezaAnexos } from "./anexos_local.mjs";   // anexos del pedido del orquestador (texto y PDF, hasta 300 MB)
 import { listaPlantillas, crearPlantilla } from "./plantillas.mjs";   // «Novo projeto»
 import { atenderPublicar } from "./publicar_web.mjs";   // publicar sitios en Cloudflare Pages
 import { correrJunit, junitDisponible } from "./java_pruebas.mjs";   // pruebas JUnit de una clase Java
@@ -1158,6 +1159,7 @@ function ejecutarSqlitePy(pedido, limite = 20_000) {
   });
 }
 iniciarCopias(() => leerConfig().proyectos);   // un punto de restauración por hora en cada carpeta vinculada
+iniciarLimpiezaAnexos();   // los anexos con más de 30 días se borran solos
 
 // ---- rutas ----
 const RUTAS_QUE_CAMBIAN_DISCO = new Set(["/pc/fs/escribir", "/pc/fs/crear", "/pc/fs/renombrar", "/pc/fs/borrar", "/pc/fs/lixeira/restaurar"]);
@@ -1296,6 +1298,7 @@ export async function atenderPuente(req, res, cabeceras) {
       finally { marcarEscritorioSucio(c.proyecto); }   // commit, checkout, descartar…: el Inicio lo recalcula
     }
     if (await atenderTranscripcion({ req, ruta, url, responder })) return;
+    if (await atenderAnexos({ req, ruta, url, responder })) return;   // lee su propio cuerpo (hasta 300 MB, directo al disco)
     if (await atenderVoz({ req, ruta, responder })) return;
     if (await atenderVideo({ req, res, ruta, url, responder, carpetaDe, cabeceras })) return;
     if (await atenderCopias({ req, ruta, url, responder, leerCuerpo, carpetaDe })) return;

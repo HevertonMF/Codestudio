@@ -31966,28 +31966,60 @@ self.addEventListener("fetch", evento => {
         red: "Sem internet para transcrever o áudio.",
         grande: "O áudio ficou longo demais. Grave em partes menores.",
       };
-      // ---- Anexar archivos de texto a un pedido (al lado del micrófono) ----
-      // El contenido entra en el propio texto, en un bloque «[Anexo: nombre] … [Fim do anexo]», así llega al jefe y a
-      // todas las IAs del equipo. Si no cabe en el límite del campo, se avisa y no se corta nada. Imágenes y PDF no.
+      // ---- Anexar archivos de texto y PDF a un pedido (al lado del micrófono) ----
+      // Cada archivo sube al PC (POST /pc/anexos, hasta 300 MB sumando los del pedido) y queda en una carpeta privada; un
+      // PDF pasa por pdftotext. En el texto del pedido entra «[Anexo: nombre · tamaño · id]» con un extracto de hasta
+      // 1500 caracteres, para el jefe y las IAs de texto; el orquestador copia el archivo a la carpeta de trabajo de las
+      // IAs que trabajan en carpeta (.codestudio/anexos/). Si el bloque no cabe en el límite del campo, va sin extracto.
       Object.assign(ICONOS_LUCIDE, { "paperclip": '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>' });
-      const TIPOS_ANEXO_IDE = /\.(txt|md|json|csv|html?|css|js|mjs|ts|php|py|java|sql|xml|ya?ml)$/i;
-      const bloqueAnexoIde = (nombre, texto) => "[Anexo: " + nombre + "]\n" + String(texto).replace(/\s+$/, "") + "\n[Fim do anexo]";
-      async function anexarArchivosCampoIde(campo, archivos, avisar) {
-        const bloques = [], fuera = [];
-        for (const archivo of archivos) {
-          if (!TIPOS_ANEXO_IDE.test(archivo.name)) { fuera.push(archivo.name); continue; }
-          bloques.push(bloqueAnexoIde(archivo.name, await archivo.text()));
+      const TIPOS_ANEXO_IDE = /\.(txt|md|json|csv|html?|css|js|mjs|ts|php|py|java|sql|xml|ya?ml|pdf)$/i;
+      const MAX_ANEXOS_IDE = 300 * 1024 * 1024;
+      const tamanoAnexoIde = bytes => bytes < 1024 ? bytes + " B" : bytes < 1048576 ? (bytes / 1024).toFixed(1).replace(".", ",") + " KB"
+        : (bytes / 1048576).toFixed(1).replace(".", ",") + " MB";
+      const bloqueAnexoIde = (anexo, conExtracto = true) => "[Anexo: " + anexo.nombre + " · " + tamanoAnexoIde(anexo.tam) + " · " + anexo.id + "]"
+        + (conExtracto && anexo.extracto ? "\n" + String(anexo.extracto).replace(/\s+$/, "") + "\n[Fim do anexo]" : "");
+      // sube un archivo a la puente con progreso (XMLHttpRequest: fetch no informa el avance del envío)
+      function subirAnexoIde(archivo, progreso) {
+        return new Promise((resolver, rechazar) => {
+          const token = tokenPuenteIde();
+          if (!token) { rechazar(Object.assign(new Error("token"), { error: "token" })); return; }
+          const x = new XMLHttpRequest();
+          x.open("POST", AYUDANTE + "/pc/anexos?" + new URLSearchParams({ nombre: archivo.name }));
+          x.setRequestHeader("X-Codestudio-Token", token);
+          x.setRequestHeader("Content-Type", "application/octet-stream");
+          x.upload.onprogress = e => { if (e.lengthComputable) progreso(e.loaded / e.total); };
+          x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (_) {}
+            if (x.status === 200 && d.id) resolver(d); else rechazar(Object.assign(new Error(d.error || "red"), { error: d.error || "red", status: x.status })); };
+          x.onerror = () => rechazar(Object.assign(new Error("red"), { error: "red" }));
+          x.send(archivo);
+        });
+      }
+      async function anexarArchivosCampoIde(campo, archivos, avisar, subir = subirAnexoIde) {
+        const fuera = archivos.filter(a => !TIPOS_ANEXO_IDE.test(a.name)).map(a => a.name);
+        const validos = archivos.filter(a => TIPOS_ANEXO_IDE.test(a.name));
+        const usados = Number(campo.dataset.anexosBytes || 0), nuevos = validos.reduce((s, a) => s + a.size, 0);
+        if (usados + nuevos > MAX_ANEXOS_IDE) { avisar(t("Os anexos passam de 300 MB neste pedido.")); return false; }
+        const avisoFuera = fuera.length ? t("Só arquivos de texto e PDF: ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
+        if (!validos.length) { avisar(avisoFuera); return false; }
+        let algum = false;
+        for (const archivo of validos) {
+          let anexo;
+          try { anexo = await subir(archivo, p => avisar(t("Enviando {nome}… {p}%", { nome: archivo.name, p: Math.round(p * 100) }))); }
+          catch (e) {
+            avisar(e.error === "token" ? t("Conecte o PC para anexar arquivos.") : e.error === "tipo" ? t("{nome} não é um arquivo de texto ou PDF válido.", { nome: archivo.name })
+              : e.error === "grande" ? t("Os anexos passam de 300 MB neste pedido.") : t("Não foi possível enviar {nome}.", { nome: archivo.name }));
+            return algum;
+          }
+          const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity;
+          const separador = campo.value ? (campo.value.endsWith("\n") ? "\n" : "\n\n") : "";
+          let bloque = bloqueAnexoIde(anexo);
+          if ((campo.value + separador + bloque).length > maximo) bloque = bloqueAnexoIde(anexo, false);
+          if ((campo.value + separador + bloque).length > maximo) { avisar(t("O pedido está cheio: não cabe a referência de {nome}.", { nome: anexo.nombre })); return algum; }
+          campo.value += separador + bloque;
+          campo.dataset.anexosBytes = String(Number(campo.dataset.anexosBytes || 0) + anexo.tam);
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+          algum = true;
         }
-        const avisoFuera = fuera.length ? t("Só arquivos de texto (txt, md, json, código…): ficou de fora {lista}.", { lista: fuera.join(", ") }) : "";
-        if (!bloques.length) { avisar(avisoFuera); return false; }
-        const nuevo = campo.value + (campo.value ? (campo.value.endsWith("\n") ? "\n" : "\n\n") : "") + bloques.join("\n\n");
-        const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity;
-        if (nuevo.length > maximo) {
-          avisar(t("O anexo não cabe no pedido: ficaria com {n} de {max} caracteres.", { n: nuevo.length, max: maximo }));
-          return false;
-        }
-        campo.value = nuevo;
-        campo.dispatchEvent(new Event("input", { bubbles: true }));
         avisar(avisoFuera);
         return true;
       }
@@ -31997,16 +32029,17 @@ self.addEventListener("fetch", evento => {
         const boton = document.createElement("button"), entrada = document.createElement("input"), aviso = document.createElement("small");
         boton.type = "button"; boton.className = "ide-mini voz-ide-boton anexo-ide-boton";
         boton.innerHTML = iconoLucide("paperclip");
-        boton.setAttribute("aria-label", t("Anexar arquivo de texto")); boton.title = t("Anexar arquivo de texto");
+        boton.setAttribute("aria-label", t("Anexar arquivo (texto ou PDF, até 300 MB)")); boton.title = t("Anexar arquivo (texto ou PDF, até 300 MB)");
         entrada.type = "file"; entrada.multiple = true; entrada.hidden = true;
-        entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml";
+        entrada.accept = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.mjs,.ts,.php,.py,.java,.sql,.xml,.yml,.yaml,.pdf";
         aviso.className = "anexo-ide-aviso"; aviso.setAttribute("role", "status"); aviso.hidden = true;
         const avisar = texto => { aviso.textContent = texto; aviso.hidden = !texto; };
         boton.onclick = () => entrada.click();
         entrada.onchange = async () => {
           const lista = [...entrada.files]; entrada.value = "";
-          if (lista.length) await anexarArchivosCampoIde(campo, lista, avisar);
-          campo.focus();
+          if (!lista.length) return;
+          boton.disabled = true;
+          try { await anexarArchivosCampoIde(campo, lista, avisar); } finally { boton.disabled = false; campo.focus(); }
         };
         const colocar = () => {   // junto al micrófono (su caja va justo después del campo); sin micrófono, después del campo
           if (boton.isConnected || !campo.parentNode) return;
